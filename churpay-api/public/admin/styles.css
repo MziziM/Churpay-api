@@ -1639,6 +1639,390 @@ html[data-theme="light"] .btn.danger {
   background: #f2fbfc;
 }
 
+#panel-dashboard.super-overview-panel {
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid #e4e8f0;
+  border-radius: 30px;
+  background: #f7f9fc;
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
+}
+
+#panel-dashboard.super-overview-panel .super-overview-shell-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: var(--space-5);
+  padding: calc(var(--space-xl) + 4px);
+  border-color: rgba(14, 165, 163, 0.18);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.16), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(148, 163, 184, 0.12), transparent 24%),
+    #e6f7fa;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-intro {
+  display: grid;
+  gap: 16px;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  width: fit-content;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 165, 163, 0.18);
+  background: rgba(255, 255, 255, 0.9);
+  color: #0ea5a3;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-header {
+  margin-bottom: 0;
+  align-items: flex-start;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-header h2 {
+  margin: 0;
+  font-size: clamp(2.2rem, 3.6vw, 3rem);
+  line-height: 0.98;
+  letter-spacing: -0.06em;
+  color: #0b1324;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-header .meta-line {
+  margin-top: var(--space-2);
+  margin-bottom: 0;
+  max-width: 760px;
+  color: #667085;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-filter-grid {
+  padding: 18px;
+  border: 1px solid #e4e8f0;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04);
+}
+
+#panel-dashboard.super-overview-panel .super-overview-filter-grid .field span {
+  color: #66758f;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-filter-grid input,
+#panel-dashboard.super-overview-panel .super-overview-filter-grid select {
+  background: #ffffff;
+  border-color: #d8e5ed;
+  color: #0b1324;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-kpi-line {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #4f5d75;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-stat-grid {
+  border-color: #e4e8f0;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-dashboard.super-overview-panel .super-overview-stat-grid .stat-card {
+  border-color: rgba(14, 165, 163, 0.12);
+  border-radius: 20px;
+  background: rgba(230, 247, 250, 0.64);
+  box-shadow: 0 8px 18px rgba(11, 19, 36, 0.04);
+  padding: 18px 16px;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-stat-grid .stat-card p {
+  color: #66758f;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-stat-grid .stat-card h3 {
+  margin-top: 10px;
+  font-size: clamp(1.6rem, 2vw, 2rem);
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-detail-grid {
+  border-color: #e4e8f0;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-dashboard.super-overview-panel .super-overview-section {
+  display: grid;
+  gap: 12px;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-section-head {
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-section-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-section .meta-line {
+  margin: 0;
+  color: #667085;
+  max-width: 720px;
+}
+
+#panel-dashboard.super-overview-panel .inline-metric-list {
+  padding: 18px;
+  border: 1px solid #e4e8f0;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04);
+}
+
+#panel-dashboard.super-overview-panel .inline-metric {
+  padding: 12px 0;
+}
+
+#panel-dashboard.super-overview-panel .inline-metric span {
+  color: #66758f;
+}
+
+#panel-dashboard.super-overview-panel .inline-metric strong {
+  color: #0b1324;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-table-wrap {
+  border-color: #e4e8f0;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-dashboard.super-overview-panel .super-overview-table-wrap thead th {
+  background: #f7f9fc;
+  color: #66758f;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-table-wrap th,
+#panel-dashboard.super-overview-panel .super-overview-table-wrap td {
+  border-bottom-color: #e9edf4;
+  color: #0b1324;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-table-wrap tbody tr:nth-child(even) {
+  background: #fbfcfe;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-table-wrap tbody tr:hover {
+  background: #f2fbfc;
+}
+
+#panel-churches.super-churches-panel {
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid #e4e8f0;
+  border-radius: 30px;
+  background: #f7f9fc;
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
+}
+
+#panel-churches.super-churches-panel .super-churches-shell-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: var(--space-5);
+  padding: calc(var(--space-xl) + 4px);
+  border-color: rgba(14, 165, 163, 0.18);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.16), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(148, 163, 184, 0.12), transparent 24%),
+    #e6f7fa;
+}
+
+#panel-churches.super-churches-panel .super-churches-intro {
+  display: grid;
+  gap: 16px;
+}
+
+#panel-churches.super-churches-panel .super-churches-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  width: fit-content;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 165, 163, 0.18);
+  background: rgba(255, 255, 255, 0.9);
+  color: #0ea5a3;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#panel-churches.super-churches-panel .super-churches-header {
+  margin-bottom: 0;
+  align-items: flex-start;
+}
+
+#panel-churches.super-churches-panel .super-churches-header h2 {
+  margin: 0;
+  font-size: clamp(2.2rem, 3.6vw, 3rem);
+  line-height: 0.98;
+  letter-spacing: -0.06em;
+  color: #0b1324;
+}
+
+#panel-churches.super-churches-panel .super-churches-header .meta-line {
+  margin-top: var(--space-2);
+  margin-bottom: 0;
+  max-width: 760px;
+  color: #667085;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+#panel-churches.super-churches-panel .super-churches-filter-grid,
+#panel-churches.super-churches-panel .super-churches-action-grid,
+#panel-churches.super-churches-panel .super-churches-access-grid {
+  padding: 18px;
+  border: 1px solid #e4e8f0;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04);
+}
+
+#panel-churches.super-churches-panel .super-churches-filter-grid .field span,
+#panel-churches.super-churches-panel .super-churches-access-grid .field span {
+  color: #66758f;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+#panel-churches.super-churches-panel .super-churches-filter-grid input,
+#panel-churches.super-churches-panel .super-churches-filter-grid select,
+#panel-churches.super-churches-panel .super-churches-access-grid input {
+  background: #ffffff;
+  border-color: #d8e5ed;
+  color: #0b1324;
+}
+
+#panel-churches.super-churches-panel .super-churches-table-wrap {
+  border-color: #e4e8f0;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-churches.super-churches-panel .super-churches-table-wrap thead th {
+  background: #f7f9fc;
+  color: #66758f;
+}
+
+#panel-churches.super-churches-panel .super-churches-table-wrap th,
+#panel-churches.super-churches-panel .super-churches-table-wrap td {
+  border-bottom-color: #e9edf4;
+  color: #0b1324;
+}
+
+#panel-churches.super-churches-panel .super-churches-table-wrap tbody tr:nth-child(even) {
+  background: #fbfcfe;
+}
+
+#panel-churches.super-churches-panel .super-churches-table-wrap tbody tr:hover {
+  background: #f2fbfc;
+}
+
+#panel-churches.super-churches-panel .super-churches-detail-card {
+  border-color: #e4e8f0;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-churches.super-churches-panel .super-churches-section-head,
+#panel-churches.super-churches-panel .super-churches-bank-head {
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+
+#panel-churches.super-churches-panel .super-churches-section-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-churches.super-churches-panel .super-churches-detail-meta,
+#panel-churches.super-churches-panel .super-churches-action-meta {
+  color: #667085;
+}
+
+#panel-churches.super-churches-panel .super-churches-stat-grid {
+  border-color: rgba(14, 165, 163, 0.12);
+  border-radius: 22px;
+  background: #f9fcfd;
+  box-shadow: none;
+}
+
+#panel-churches.super-churches-panel .super-churches-stat-grid .stat-card {
+  border-color: rgba(14, 165, 163, 0.12);
+  border-radius: 20px;
+  background: rgba(230, 247, 250, 0.64);
+  box-shadow: 0 8px 18px rgba(11, 19, 36, 0.04);
+}
+
+#panel-churches.super-churches-panel .super-churches-stat-grid .stat-card p {
+  color: #66758f;
+}
+
+#panel-churches.super-churches-panel .super-churches-stat-grid .stat-card h3 {
+  color: #0b1324;
+}
+
+#panel-churches.super-churches-panel .super-churches-two-col,
+#panel-churches.super-churches-panel .super-churches-subsection {
+  gap: 12px;
+}
+
+#panel-churches.super-churches-panel .super-churches-subtitle {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+  color: #0b1324;
+}
+
+#panel-churches.super-churches-panel .super-churches-bank-head {
+  margin-top: 10px;
+}
+
 .filter-actions {
   display: flex;
   gap: var(--space-2);
@@ -2108,6 +2492,33 @@ html[data-theme="light"] .badge.inactive {
   }
 
   #panel-members.people-panel .people-shell-header {
+    flex-direction: column;
+  }
+
+  #panel-dashboard.super-overview-panel {
+    padding: var(--space-4);
+    border-radius: 24px;
+  }
+
+  #panel-dashboard.super-overview-panel .super-overview-shell-card {
+    padding: var(--space-5);
+  }
+
+  #panel-dashboard.super-overview-panel .super-overview-header {
+    flex-direction: column;
+  }
+
+  #panel-churches.super-churches-panel {
+    padding: var(--space-4);
+    border-radius: 24px;
+  }
+
+  #panel-churches.super-churches-panel .super-churches-shell-card,
+  #panel-churches.super-churches-panel .super-churches-detail-card {
+    padding: var(--space-5);
+  }
+
+  #panel-churches.super-churches-panel .super-churches-header {
     flex-direction: column;
   }
 
