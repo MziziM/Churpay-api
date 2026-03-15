@@ -173,46 +173,67 @@
       </section>
 
       <main class="content">
-        <section id="panel-dashboard" class="panel">
-          <div class="card card-grid">
-            <article class="stat-card">
-              <p>Today total</p>
-              <h3 id="statTodayTotal">R 0.00</h3>
-            </article>
-            <article class="stat-card">
-              <p>7-day total</p>
-              <h3 id="statWeekTotal">R 0.00</h3>
-            </article>
-            <article class="stat-card">
-              <p>This month</p>
-              <h3 id="statMonthTotal">R 0.00</h3>
-            </article>
-            <article class="stat-card">
-              <p>Active donors</p>
-              <h3 id="statDonors">0</h3>
-            </article>
-            <article class="stat-card">
-              <p>Transactions</p>
-              <h3 id="statTransactions">0</h3>
-            </article>
+        <section id="panel-dashboard" class="panel home-panel">
+          <div class="card home-hero-card">
+            <div class="home-hero-head">
+              <div class="home-hero-copy">
+                <span class="home-chip is-primary">Home</span>
+                <h2>Today at your church</h2>
+                <p class="home-hero-lead">See giving, donors, and recent activity in one calm workspace.</p>
+              </div>
+              <div class="home-chip-row" aria-hidden="true">
+                <span class="home-chip">Giving</span>
+                <span class="home-chip">People</span>
+                <span class="home-chip">Recent activity</span>
+              </div>
+            </div>
+            <div class="card-grid home-stat-grid">
+              <article class="stat-card">
+                <p>Today total</p>
+                <h3 id="statTodayTotal">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>7-day total</p>
+                <h3 id="statWeekTotal">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>This month</p>
+                <h3 id="statMonthTotal">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>Active donors</p>
+                <h3 id="statDonors">0</h3>
+              </article>
+              <article class="stat-card">
+                <p>Transactions</p>
+                <h3 id="statTransactions">0</h3>
+              </article>
+            </div>
           </div>
 
-          <div class="card">
-            <div class="card-head">
-              <h2>Donations over time</h2>
+          <div class="card home-chart-card">
+            <div class="card-head home-card-head">
+              <div>
+                <p class="home-section-kicker">Giving trend</p>
+                <h2>Donations over time</h2>
+              </div>
               <select id="chartRangeSelect" class="compact-select">
                 <option value="14">Last 14 days</option>
                 <option value="30">Last 30 days</option>
               </select>
             </div>
+            <p class="home-card-note">A quick read on generosity over the last few weeks.</p>
             <div id="chartSkeleton" class="skeleton-chart"></div>
             <div id="donationChart" class="chart-bars hidden"></div>
           </div>
 
-          <div class="card two-col-grid">
-            <section>
-              <div class="card-head">
-                <h2>Recent transactions</h2>
+          <div class="card two-col-grid home-data-card">
+            <section class="home-table-section">
+              <div class="card-head home-card-head">
+                <div>
+                  <p class="home-section-kicker">Recent activity</p>
+                  <h2>Recent transactions</h2>
+                </div>
               </div>
               <div class="table-wrap">
                 <table>
@@ -228,9 +249,12 @@
                 </table>
               </div>
             </section>
-            <section>
-              <div class="card-head">
-                <h2>Fund totals</h2>
+            <section class="home-table-section">
+              <div class="card-head home-card-head">
+                <div>
+                  <p class="home-section-kicker">Giving health</p>
+                  <h2>Fund totals</h2>
+                </div>
               </div>
               <div class="table-wrap">
                 <table>
