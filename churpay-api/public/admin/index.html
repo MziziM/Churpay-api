@@ -593,14 +593,20 @@
           </div>
         </section>
 
-        <section id="panel-members" class="panel hidden">
-          <div class="card">
-            <div class="card-head">
-              <h2>People</h2>
-              <button id="refreshMembersBtn" class="btn ghost" type="button">Refresh</button>
+        <section id="panel-members" class="panel hidden people-panel">
+          <div class="card people-shell-card">
+            <div class="people-shell-intro">
+              <span class="people-shell-chip">People</span>
+              <div class="card-head people-shell-header">
+                <div>
+                  <h2>People</h2>
+                  <p class="meta-line">Keep member records, roles, and search in one calm church workspace.</p>
+                </div>
+                <button id="refreshMembersBtn" class="btn ghost" type="button">Refresh</button>
+              </div>
             </div>
 
-            <div class="filter-grid compact-grid">
+            <div class="filter-grid compact-grid people-filter-grid">
               <label class="field">
                 <span>Search</span>
                 <input id="memberSearchInput" type="text" placeholder="Name, email or phone" />
@@ -621,9 +627,9 @@
               <button id="applyMemberFiltersBtn" class="btn primary" type="button">Apply</button>
             </div>
 
-            <div id="memberMeta" class="meta-line">Loading...</div>
+            <div id="memberMeta" class="meta-line people-meta-line">Loading...</div>
 
-            <div class="table-wrap">
+            <div class="table-wrap people-table-wrap">
               <table>
                 <thead>
                   <tr>
