@@ -271,6 +271,7 @@
     refreshOperationsBtn: $("refreshOperationsBtn"),
     operationsTitle: $("operationsTitle"),
     operationsMeta: $("operationsMeta"),
+    operationsShellChip: $("operationsShellChip"),
     communicationsGuideCard: $("communicationsGuideCard"),
     operationsFollowupsTitle: $("operationsFollowupsTitle"),
     operationsInsightsMeta: $("operationsInsightsMeta"),
@@ -1212,7 +1213,10 @@
 
   function syncOperationsShellMode() {
     if (!el.operationsPanel) return;
-    el.operationsPanel.classList.toggle("church-life-shell", state.currentTab === "operations");
+    const churchLifeActive = state.currentTab === "operations";
+    const commsActive = isCommunicationsTab();
+    el.operationsPanel.classList.toggle("church-life-shell", churchLifeActive);
+    el.operationsPanel.classList.toggle("comms-shell", commsActive);
   }
 
   function communicationsEntryView(entryName) {
@@ -1234,6 +1238,7 @@
     const commsActive = isCommunicationsTab();
     const visitorsActive = commsActive && String(state.communicationsEntry || "").trim().toLowerCase() === "visitors";
     if (el.operationsTitle) el.operationsTitle.textContent = commsActive ? "Comms" : "Church Life";
+    if (el.operationsShellChip) el.operationsShellChip.textContent = commsActive ? "Comms" : "Church Life";
     if (el.refreshOperationsBtn) {
       el.refreshOperationsBtn.textContent = commsActive ? "Refresh Comms" : "Refresh Church Life";
     }

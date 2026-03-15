@@ -1358,6 +1358,148 @@ html[data-theme="light"] .btn.danger {
   background: #f2fbfc;
 }
 
+#panel-operations.comms-shell {
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid #e4e8f0;
+  border-radius: 30px;
+  background: #f7f9fc;
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
+}
+
+#panel-operations.comms-shell .card {
+  border-color: #e4e8f0;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+  color: #0b1324;
+}
+
+#panel-operations.comms-shell .operations-shell-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: var(--space-5);
+  padding: calc(var(--space-xl) + 4px);
+  border-color: rgba(14, 165, 163, 0.18);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.16), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(148, 163, 184, 0.12), transparent 24%),
+    #e6f7fa;
+}
+
+#panel-operations.comms-shell .operations-shell-intro {
+  display: grid;
+  gap: 16px;
+}
+
+#panel-operations.comms-shell .operations-shell-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  width: fit-content;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 165, 163, 0.18);
+  background: rgba(255, 255, 255, 0.9);
+  color: #0ea5a3;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#panel-operations.comms-shell .operations-shell-header {
+  margin-bottom: 0;
+  align-items: flex-start;
+}
+
+#panel-operations.comms-shell .operations-shell-header h2 {
+  margin: 0;
+  font-size: clamp(2.2rem, 3.6vw, 3.1rem);
+  line-height: 0.98;
+  letter-spacing: -0.06em;
+  color: #0b1324;
+}
+
+#panel-operations.comms-shell .operations-shell-header .meta-line {
+  margin-top: var(--space-2);
+  margin-bottom: 0;
+  max-width: 760px;
+  color: #667085;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+#panel-operations.comms-shell .operations-shell-card #refreshOperationsBtn {
+  border-color: #d8e5ed;
+  background: rgba(255, 255, 255, 0.82);
+  color: #0b1324;
+}
+
+#panel-operations.comms-shell #communicationsGuideCard {
+  border-color: rgba(14, 165, 163, 0.16);
+  background: #f4fbfc;
+}
+
+#panel-operations.comms-shell #communicationsGuideCard .card-head {
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+#panel-operations.comms-shell #communicationsGuideCard h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-operations.comms-shell #communicationsGuideCard .meta-line {
+  color: #667085;
+  max-width: 760px;
+}
+
+#panel-operations.comms-shell #communicationsGuideCard .workspace-tab,
+#panel-operations.comms-shell .operations-shell-card .workspace-tab {
+  border-color: #d8e5ed;
+  background: rgba(255, 255, 255, 0.82);
+  color: #58657d;
+}
+
+#panel-operations.comms-shell #communicationsGuideCard .workspace-tab.is-active,
+#panel-operations.comms-shell .operations-shell-card .workspace-tab.is-active {
+  border-color: rgba(14, 165, 163, 0.18);
+  background: #ffffff;
+  color: #0ea5a3;
+}
+
+#panel-operations.comms-shell .operations-view {
+  gap: var(--space-5);
+}
+
+#panel-operations.comms-shell .operations-view > .card {
+  border-color: #e4e8f0;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-operations.comms-shell .card-head {
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+#panel-operations.comms-shell .card-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-operations.comms-shell .meta-line {
+  color: #667085;
+}
+
 .filter-actions {
   display: flex;
   gap: var(--space-2);
@@ -1801,6 +1943,19 @@ html[data-theme="light"] .badge.inactive {
   }
 
   #panel-operations.church-life-shell .operations-shell-header {
+    flex-direction: column;
+  }
+
+  #panel-operations.comms-shell {
+    padding: var(--space-4);
+    border-radius: 24px;
+  }
+
+  #panel-operations.comms-shell .operations-shell-card {
+    padding: var(--space-5);
+  }
+
+  #panel-operations.comms-shell .operations-shell-header {
     flex-direction: column;
   }
 
