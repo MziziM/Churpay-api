@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260216e" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260314f" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -297,17 +297,22 @@
       </a>
       <div class="sidebar-divider"></div>
       <nav id="navTabs" class="sidebar-nav" aria-label="Super admin navigation">
-        <button class="nav-link active" data-tab="dashboard" type="button">Dashboard</button>
+        <p class="meta-line" style="margin:0 0 6px; padding:0 14px; font-size:11px; letter-spacing:0.08em; text-transform:uppercase;">Core</p>
+        <button class="nav-link active" data-tab="dashboard" type="button">Overview</button>
+        <button class="nav-link" data-tab="analytics" type="button">Revenue</button>
         <button class="nav-link" data-tab="churches" type="button">Churches</button>
         <button class="nav-link" data-tab="onboarding" type="button">
           <span>Onboarding</span>
           <span id="onboardingPendingBadge" class="nav-count-badge hidden" aria-live="polite">0</span>
         </button>
-        <button class="nav-link" data-tab="jobs" type="button">Jobs</button>
+        <button class="nav-link" data-tab="bookings" type="button">Growth Ops</button>
+        <button class="nav-link" data-tab="settings" type="button">Platform</button>
+        <div class="sidebar-divider" style="margin:6px 0 4px;"></div>
+        <p class="meta-line" style="margin:0 0 6px; padding:0 14px; font-size:11px; letter-spacing:0.08em; text-transform:uppercase;">Tools</p>
         <button class="nav-link" data-tab="transactions" type="button">Transactions</button>
         <button class="nav-link" data-tab="funds" type="button">Funds</button>
+        <button class="nav-link" data-tab="jobs" type="button">Jobs</button>
         <button class="nav-link" data-tab="members" type="button">Members</button>
-        <button class="nav-link" data-tab="settings" type="button">Settings</button>
         <button class="nav-link" data-tab="audit" type="button">Audit Logs</button>
       </nav>
       <div class="sidebar-footer">
@@ -326,7 +331,7 @@
           <img src="/assets/brand/churpay-logo.svg?v=20260216e" alt="Churpay" class="topbar-logo" data-logo />
           <div>
             <p id="pageKicker" class="page-kicker">Super Admin Portal</p>
-            <h1 id="pageTitle">Dashboard</h1>
+            <h1 id="pageTitle">Overview</h1>
           </div>
         </div>
         <div class="topbar-right">
@@ -340,11 +345,29 @@
       </header>
 
       <div id="statusInline" class="status-inline hidden"></div>
+      <section id="workspaceDock" class="workspace-dock hidden" aria-label="Workspace shortcuts">
+        <div class="workspace-dock-head">
+          <div>
+            <p id="workspaceDockLabel" class="meta-line">Workspace flow</p>
+            <h2 id="workspaceDockTitle" class="workspace-dock-title">Core workspaces</h2>
+          </div>
+        </div>
+        <div id="workspaceDockActions" class="workspace-tab-strip"></div>
+      </section>
 
       <main class="content">
-        <section id="panel-dashboard" class="panel">
-          <div class="card">
-            <div class="filter-grid compact-grid">
+        <section id="panel-dashboard" class="panel super-overview-panel">
+          <div class="card super-overview-shell-card">
+            <div class="super-overview-intro">
+              <span class="super-overview-chip">Platform Overview</span>
+              <div class="card-head super-overview-header">
+                <div>
+                  <h2>Overview</h2>
+                  <p class="meta-line">System health and activity across all churches, without turning the platform into a noisy analytics wall.</p>
+                </div>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid super-overview-filter-grid">
               <label class="field">
                 <span>Church</span>
                 <select id="dashChurchSelect"><option value="">All churches</option></select>
@@ -359,68 +382,170 @@
               </label>
               <button id="applyDashFiltersBtn" class="btn primary" type="button">Apply</button>
             </div>
+            <p class="meta-line super-overview-kpi-line">Today: <strong id="statTodayTotal">R 0.00</strong> | 7-day: <strong id="statWeekTotal">R 0.00</strong></p>
           </div>
 
-          <div class="card card-grid">
-            <article class="stat-card"><p>Total donations (30 days)</p><h3 id="statMonthTotal">R 0.00</h3></article>
-            <article class="stat-card"><p>Total processed (all time)</p><h3 id="statTotalProcessed">R 0.00</h3></article>
-            <article class="stat-card"><p>PayFast fees (all time)</p><h3 id="statTotalPayfastFees">R 0.00</h3></article>
-            <article class="stat-card"><p>Total fees collected</p><h3 id="statTotalFeesCollected">R 0.00</h3></article>
-            <article class="stat-card"><p>Super Admin cut</p><h3 id="statTotalSuperadminCut">R 0.00</h3></article>
+          <div class="card card-grid super-overview-stat-grid">
+            <article class="stat-card"><p>Donations (30 days)</p><h3 id="statMonthTotal">R 0.00</h3></article>
+            <article class="stat-card"><p>Total processed</p><h3 id="statTotalProcessed">R 0.00</h3></article>
             <article class="stat-card"><p>Net platform revenue</p><h3 id="statNetPlatformRevenue">R 0.00</h3></article>
-            <article class="stat-card"><p>Today donations</p><h3 id="statTodayTotal">R 0.00</h3></article>
-            <article class="stat-card"><p>7-day donations</p><h3 id="statWeekTotal">R 0.00</h3></article>
-            <article class="stat-card"><p>Total churches</p><h3 id="statChurches">0</h3></article>
+            <article class="stat-card"><p>Active churches</p><h3 id="statChurches">0</h3></article>
             <article class="stat-card"><p>Active funds</p><h3 id="statFunds">0</h3></article>
             <article class="stat-card"><p>Failed payments</p><h3 id="statFailed">0</h3></article>
           </div>
 
-          <div class="card">
-            <div class="card-head"><h2>Recent transactions</h2></div>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Reference</th><th>Donation</th><th>Fee</th><th>Total charged</th><th>Super cut</th><th>Church</th><th>Fund</th><th>Status</th><th>Date</th></tr></thead>
-                <tbody id="dashboardRecentBody"></tbody>
-              </table>
-            </div>
+          <div class="card card-grid super-overview-stat-grid">
+            <article class="stat-card"><p>Growth active</p><h3 id="statActiveSubscriptions">0</h3></article>
+            <article class="stat-card"><p>Growth trialing</p><h3 id="statTrialingSubscriptions">0</h3></article>
+            <article class="stat-card"><p>Growth past due</p><h3 id="statPastDueSubscriptions">0</h3></article>
+            <article class="stat-card"><p>Projected MRR</p><h3 id="statProjectedMrr">R 0.00</h3></article>
+            <article class="stat-card"><p>Projected ARR</p><h3 id="statProjectedArr">R 0.00</h3></article>
+            <article class="stat-card"><p>Renewals next 30d</p><h3 id="statRenewalsNext30Days">0</h3></article>
+          </div>
+
+          <div class="card two-col-grid super-overview-detail-grid">
+            <section class="super-overview-section">
+              <div class="card-head super-overview-section-head"><h2>Revenue breakdown</h2></div>
+              <p class="meta-line">Keep the full money picture visible without repeating shortcut tiles in every panel.</p>
+              <div class="inline-metric-list">
+                <article class="inline-metric"><span>Fees collected</span><strong id="statTotalFeesCollected">R 0.00</strong></article>
+                <article class="inline-metric"><span>PayFast fees</span><strong id="statTotalPayfastFees">R 0.00</strong></article>
+                <article class="inline-metric"><span>Super cut</span><strong id="statTotalSuperadminCut">R 0.00</strong></article>
+                <article class="inline-metric"><span>Month fees</span><strong id="statMonthFeeTotal">R 0.00</strong></article>
+                <article class="inline-metric"><span>Subscriptions this month</span><strong id="statSubscriptionMonthTotal">R 0.00</strong></article>
+              </div>
+            </section>
+
+            <section class="super-overview-section">
+              <div class="card-head super-overview-section-head"><h2>Recent platform transactions</h2></div>
+              <div class="table-wrap super-overview-table-wrap">
+                <table>
+                  <thead><tr><th>Reference</th><th>Donation</th><th>Fee</th><th>Total charged</th><th>Super cut</th><th>Church</th><th>Fund</th><th>Status</th><th>Date</th></tr></thead>
+                  <tbody id="dashboardRecentBody"></tbody>
+                </table>
+              </div>
+            </section>
           </div>
         </section>
 
-        <section id="panel-churches" class="panel hidden">
+        <section id="panel-analytics" class="panel hidden">
           <div class="card">
             <div class="card-head">
-              <h2>Churches</h2>
-              <button id="openCreateChurchBtn" class="btn primary" type="button">Create church</button>
+              <h2>Revenue & Growth</h2>
+              <button id="refreshAnalyticsBtn" class="btn ghost" type="button">Refresh revenue</button>
             </div>
+            <p id="analyticsMeta" class="meta-line">Track site demand, demo bookings, and activation momentum without extra clutter.</p>
             <div class="filter-grid compact-grid">
+              <label class="field">
+                <span>Lookback window</span>
+                <select id="analyticsDaysSelect">
+                  <option value="14">Last 14 days</option>
+                  <option value="30" selected>Last 30 days</option>
+                  <option value="90">Last 90 days</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="card card-grid">
+            <article class="stat-card"><p>Website sessions</p><h3 id="analyticsSessionsTotal">0</h3></article>
+            <article class="stat-card"><p>Page views</p><h3 id="analyticsPageViewsTotal">0</h3></article>
+            <article class="stat-card"><p>Demo bookings</p><h3 id="analyticsBookingsTotal">0</h3></article>
+            <article class="stat-card"><p>Contact messages</p><h3 id="analyticsContactMessagesTotal">0</h3></article>
+            <article class="stat-card"><p>Trial starts</p><h3 id="analyticsTrialsTotal">0</h3></article>
+            <article class="stat-card"><p>New members</p><h3 id="analyticsNewMembersTotal">0</h3></article>
+          </div>
+
+          <div class="card two-col-grid">
+            <section>
+              <div class="card-head"><h2>Traffic trend</h2></div>
+              <p class="meta-line">Sessions and page views over time.</p>
+              <div id="analyticsTrafficChart" class="insight-chart"></div>
+            </section>
+            <section>
+              <div class="card-head"><h2>Growth trend</h2></div>
+              <p class="meta-line">Bookings, contact messages, trials, and new members.</p>
+              <div id="analyticsPipelineChart" class="insight-chart"></div>
+            </section>
+          </div>
+
+          <div class="card two-col-grid">
+            <section>
+              <div class="card-head"><h2>Top pages</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Page</th><th>Views</th><th>Sessions</th><th>Users</th></tr></thead>
+                  <tbody id="analyticsTopPagesBody"></tbody>
+                </table>
+              </div>
+            </section>
+            <section>
+              <div class="card-head"><h2>Growth funnel</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th><th>Bookings</th><th>Contacts</th><th>Trials</th><th>Members</th></tr></thead>
+                  <tbody id="analyticsGrowthBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="panel-churches" class="panel hidden super-churches-panel">
+          <div class="card super-churches-shell-card">
+            <div class="super-churches-intro">
+              <span class="super-churches-chip">Churches</span>
+              <div class="card-head super-churches-header">
+                <div>
+                  <h2>Churches</h2>
+                  <p class="meta-line">Keep church records, growth status, and admin access in one clear platform workspace.</p>
+                </div>
+                <button id="openCreateChurchBtn" class="btn primary" type="button">Create church</button>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid super-churches-filter-grid">
               <label class="field"><span>Search</span><input id="churchSearchInput" type="text" placeholder="Church name or join code" /></label>
               <label class="field"><span>Limit</span><input id="churchLimitInput" type="number" min="1" max="200" value="50" /></label>
               <button id="applyChurchFiltersBtn" class="btn ghost" type="button">Apply</button>
             </div>
-            <div class="table-wrap">
+            <div class="table-wrap super-churches-table-wrap">
               <table>
-                <thead><tr><th>Church</th><th>Join code</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Church</th><th>Join code</th><th>Status</th><th>Growth</th><th>Created</th><th>Actions</th></tr></thead>
                 <tbody id="churchesBody"></tbody>
               </table>
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-head"><h2>Church details</h2></div>
-            <div id="churchDetailsMeta" class="meta-line">Select a church to view details.</div>
-            <div class="two-col-grid">
-              <section>
-                <h3>Funds</h3>
-                <div class="table-wrap">
+          <div class="card super-churches-detail-card">
+            <div class="card-head super-churches-section-head"><h2>Church details</h2></div>
+            <div id="churchDetailsMeta" class="meta-line super-churches-detail-meta">Select a church to view details.</div>
+            <div class="card card-grid super-churches-stat-grid">
+              <article class="stat-card"><p>Growth status</p><h3 id="churchDetailGrowthStatus">-</h3></article>
+              <article class="stat-card"><p>Total processed</p><h3 id="churchDetailProcessedTotal">R 0.00</h3></article>
+              <article class="stat-card"><p>Recent transactions</p><h3 id="churchDetailRecentTxCount">0</h3></article>
+              <article class="stat-card"><p>Staff</p><h3 id="churchDetailStaffCount">0</h3></article>
+              <article class="stat-card"><p>Funds</p><h3 id="churchDetailFundsCount">0</h3></article>
+              <article class="stat-card"><p>Last activity</p><h3 id="churchDetailLastActivity">-</h3></article>
+            </div>
+            <div class="filter-grid compact-grid super-churches-action-grid">
+              <button id="inviteChurchAdminBtn" class="btn ghost" type="button">Invite admin</button>
+              <button id="markChurchGrowthPastDueBtn" class="btn ghost" type="button">Mark growth past due</button>
+              <button id="cancelChurchGrowthBtn" class="btn danger ghost" type="button">Cancel growth</button>
+            </div>
+            <div id="churchGrowthActionMeta" class="meta-line super-churches-action-meta">Select a church to manage Growth access and admin setup.</div>
+            <div class="two-col-grid super-churches-two-col">
+              <section class="super-churches-subsection">
+                <h3 class="super-churches-subtitle">Funds</h3>
+                <div class="table-wrap super-churches-table-wrap">
                   <table>
                     <thead><tr><th>Name</th><th>Code</th><th>Status</th><th>Created</th></tr></thead>
                     <tbody id="churchDetailFundsBody"></tbody>
                   </table>
                 </div>
               </section>
-              <section>
-                <h3>Staff</h3>
-                <div class="table-wrap">
+              <section class="super-churches-subsection">
+                <h3 class="super-churches-subtitle">Staff</h3>
+                <div class="table-wrap super-churches-table-wrap">
                   <table>
                     <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Role</th></tr></thead>
                     <tbody id="churchDetailAdminsBody"></tbody>
@@ -428,23 +553,23 @@
                 </div>
               </section>
             </div>
-            <section>
-              <div class="card-head" style="margin-top:10px;">
-                <h3 style="margin:0;">Bank accounts</h3>
+            <section class="super-churches-subsection">
+              <div class="card-head super-churches-bank-head">
+                <h3 class="super-churches-subtitle">Bank accounts</h3>
                 <button id="editChurchBankAccountsBtn" class="btn ghost" type="button">Edit bank accounts</button>
               </div>
               <div id="churchBankAccountsMeta" class="meta-line">Select a church to view bank accounts.</div>
-              <div class="table-wrap">
+              <div class="table-wrap super-churches-table-wrap">
                 <table>
                   <thead><tr><th>Bank</th><th>Account</th><th>Number</th><th>Branch</th><th>Type</th><th>Primary</th></tr></thead>
                   <tbody id="churchBankAccountsBody"></tbody>
                 </table>
               </div>
             </section>
-            <section id="churchAccountantAccessSection" class="hidden">
-              <h3>Accountant portal access</h3>
+            <section id="churchAccountantAccessSection" class="hidden super-churches-subsection">
+              <h3 class="super-churches-subtitle">Accountant portal access</h3>
               <p class="meta-line">Choose what accountants can see in the church admin portal.</p>
-              <div class="filter-grid compact-grid">
+              <div class="filter-grid compact-grid super-churches-access-grid">
                 <label class="field field-checkbox">
                   <input id="churchAccTabDashboard" type="checkbox" />
                   <span>Dashboard</span>
@@ -473,9 +598,9 @@
               </div>
               <div id="churchAccountantAccessMeta" class="meta-line">Select a church to configure access.</div>
             </section>
-            <section>
-              <h3>Recent transactions</h3>
-              <div class="table-wrap">
+            <section class="super-churches-subsection">
+              <h3 class="super-churches-subtitle">Recent transactions</h3>
+              <div class="table-wrap super-churches-table-wrap">
                 <table>
                   <thead><tr><th>Reference</th><th>Amount</th><th>Fund</th><th>Status</th><th>Date</th></tr></thead>
                   <tbody id="churchDetailTransactionsBody"></tbody>
@@ -557,6 +682,92 @@
               <button id="onboardingDeleteBtn" class="btn danger ghost" type="button">Delete (rejected)</button>
             </div>
             <div id="onboardingActionMeta" class="meta-line">Approval creates/promotes the church admin account.</div>
+          </div>
+        </section>
+
+        <section id="panel-bookings" class="panel hidden">
+          <div class="card">
+            <div class="card-head">
+              <h2>Growth Ops & CRM</h2>
+              <button id="refreshBookingsBtn" class="btn ghost" type="button">Refresh growth ops</button>
+            </div>
+            <p id="bookingsMeta" class="meta-line">Run demos from one clean queue, then jump straight into the next growth action.</p>
+            <div class="card-grid">
+              <article class="stat-card"><p>Leads</p><h3 id="crmLeadsTotal">0</h3></article>
+              <article class="stat-card"><p>Demos booked</p><h3 id="crmBookedTotal">0</h3></article>
+              <article class="stat-card"><p>Onboarding pending</p><h3 id="crmPendingOnboardingTotal">0</h3></article>
+              <article class="stat-card"><p>Growth active</p><h3 id="crmGrowthActiveTotal">0</h3></article>
+              <article class="stat-card"><p>At risk</p><h3 id="crmAtRiskTotal">0</h3></article>
+              <article class="stat-card"><p>Pipeline rows</p><h3 id="crmPipelineRowsTotal">0</h3></article>
+            </div>
+          </div>
+
+          <div class="card two-col-grid">
+            <section>
+              <div class="card-head"><h2>CRM pipeline</h2></div>
+              <p id="crmPipelineMeta" class="meta-line">Loading growth pipeline...</p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Church</th>
+                      <th>Stage</th>
+                      <th>Growth</th>
+                      <th>Contact</th>
+                      <th>Source</th>
+                      <th>Next step</th>
+                      <th>Updated</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crmPipelineBody"></tbody>
+                </table>
+              </div>
+            </section>
+            <section>
+              <div class="card-head"><h2>Growth demand graph</h2></div>
+              <p id="crmTrendMeta" class="meta-line">Bookings and trials trend for the current lookback window.</p>
+              <div id="crmTrendChart" class="insight-chart"></div>
+            </section>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>Demo bookings</h2></div>
+            <div class="filter-grid compact-grid">
+              <label class="field">
+                <span>Status</span>
+                <select id="bookingsStatusSelect">
+                  <option value="">All statuses</option>
+                  <option value="BOOKED">Booked</option>
+                  <option value="CONFIRMED">Confirmed</option>
+                  <option value="CANCELED">Canceled</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Search</span>
+                <input id="bookingsSearchInput" type="text" placeholder="Church, contact, email, phone" />
+              </label>
+              <label class="field">
+                <span>Limit</span>
+                <input id="bookingsLimitInput" type="number" min="1" max="200" value="50" />
+              </label>
+              <button id="applyBookingsFiltersBtn" class="btn primary" type="button">Apply</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Church</th>
+                    <th>Contact</th>
+                    <th>Preferred slot</th>
+                    <th>Meeting</th>
+                    <th>Status</th>
+                    <th>Submitted</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="bookingsBody"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -750,7 +961,7 @@
 
         <section id="panel-settings" class="panel hidden">
           <div class="card">
-            <div class="card-head"><h2>System settings</h2></div>
+            <div class="card-head"><h2>Platform settings</h2></div>
             <div class="two-col-grid">
               <section>
                 <h3>Environment</h3>
@@ -802,6 +1013,6 @@
     </div>
   </section>
 
-  <script src="/super/app.js?v=20260216e"></script>
+  <script src="/super/app.js?v=20260314j"></script>
 </body>
 </html>
