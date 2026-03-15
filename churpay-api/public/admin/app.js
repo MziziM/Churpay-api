@@ -267,6 +267,7 @@
     refreshMembersBtn: $("refreshMembersBtn"),
     memberMeta: $("memberMeta"),
     membersBody: $("membersBody"),
+    operationsPanel: $("panel-operations"),
     refreshOperationsBtn: $("refreshOperationsBtn"),
     operationsTitle: $("operationsTitle"),
     operationsMeta: $("operationsMeta"),
@@ -1209,6 +1210,11 @@
     return state.currentTab === "communications";
   }
 
+  function syncOperationsShellMode() {
+    if (!el.operationsPanel) return;
+    el.operationsPanel.classList.toggle("church-life-shell", state.currentTab === "operations");
+  }
+
   function communicationsEntryView(entryName) {
     const entry = String(entryName || "").trim().toLowerCase();
     if (entry === "broadcasts" || entry === "messaging") return "broadcasts";
@@ -1224,6 +1230,7 @@
   }
 
   function syncCommunicationsGuideUi() {
+    syncOperationsShellMode();
     const commsActive = isCommunicationsTab();
     const visitorsActive = commsActive && String(state.communicationsEntry || "").trim().toLowerCase() === "visitors";
     if (el.operationsTitle) el.operationsTitle.textContent = commsActive ? "Comms" : "Church Life";

@@ -642,15 +642,18 @@
         </section>
 
         <section id="panel-operations" class="panel hidden">
-          <div class="card">
-            <div class="card-head">
-              <div>
-                <h2 id="operationsTitle">Church Life</h2>
-                <p id="operationsMeta" class="meta-line">Keep live ministry work visible without turning this into a wall of broken widgets.</p>
+          <div class="card operations-shell-card">
+            <div class="operations-shell-intro">
+              <span class="operations-shell-chip">Church Life</span>
+              <div class="card-head operations-shell-header">
+                <div>
+                  <h2 id="operationsTitle">Church Life</h2>
+                  <p id="operationsMeta" class="meta-line">Keep live ministry work visible without turning this into a wall of broken widgets.</p>
+                </div>
+                <button id="refreshOperationsBtn" class="btn ghost" type="button">Refresh Church Life</button>
               </div>
-              <button id="refreshOperationsBtn" class="btn ghost" type="button">Refresh Church Life</button>
             </div>
-            <div class="workspace-tab-strip" role="tablist" aria-label="Church Life tabs">
+            <div class="workspace-tab-strip operations-shell-tabs" role="tablist" aria-label="Church Life tabs">
               <button class="btn ghost workspace-tab is-active" type="button" data-operations-view="overview">Overview</button>
               <button class="btn ghost workspace-tab" type="button" data-operations-view="insights">Insights</button>
               <button class="btn ghost workspace-tab" type="button" data-operations-view="services">Services</button>
@@ -681,28 +684,10 @@
 
           <section id="operationsViewOverview" class="operations-view">
             <div class="card card-grid">
-              <article class="stat-card"><p>Attendance this Sunday</p><h3 id="operationsAttendance">0</h3></article>
-              <article class="stat-card"><p>Services today</p><h3 id="operationsServicesToday">0</h3></article>
-              <article class="stat-card"><p>Follow-ups due</p><h3 id="operationsFollowupsDue">0</h3></article>
-              <article class="stat-card"><p>Urgent prayer</p><h3 id="operationsUrgentPrayer">0</h3></article>
-            </div>
-
-            <div class="card">
-              <div class="card-head">
-                <h2>Church Life tabs</h2>
-              </div>
-              <p class="meta-line">Everything that was split across the old Church Life center is back here in one calmer workspace.</p>
-              <div class="filter-grid compact-grid">
-                <button class="btn ghost" type="button" data-operations-view="insights">Insights</button>
-                <button class="btn ghost" type="button" data-operations-view="services">Services</button>
-                <button class="btn ghost" type="button" data-operations-view="followups">Follow-ups</button>
-                <button class="btn ghost" type="button" data-operations-view="prayer">Prayer</button>
-                <button class="btn ghost" type="button" data-operations-view="broadcasts">Broadcasts</button>
-                <button class="btn ghost" type="button" data-operations-view="volunteers">Volunteers</button>
-                <button class="btn ghost" type="button" data-operations-view="groups">Groups</button>
-                <button class="btn ghost" type="button" data-operations-view="children">Children</button>
-                <button class="btn ghost" type="button" data-operations-view="schedules">Schedules</button>
-              </div>
+              <article class="stat-card"><p>Attendance</p><h3 id="operationsAttendance">0</h3></article>
+              <article class="stat-card"><p>Services</p><h3 id="operationsServicesToday">0</h3></article>
+              <article class="stat-card"><p>Follow-ups</p><h3 id="operationsFollowupsDue">0</h3></article>
+              <article class="stat-card"><p>Prayer</p><h3 id="operationsUrgentPrayer">0</h3></article>
             </div>
 
             <div class="card two-col-grid">
