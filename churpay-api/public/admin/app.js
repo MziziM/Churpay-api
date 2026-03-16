@@ -2128,26 +2128,31 @@
       needsAttention.push({
         label: "Urgent prayer",
         text: `${prayerPreview?.error || "Prayer requests are unavailable right now."} Open Church Life to review the prayer inbox directly.`,
+        actionTarget: "prayer",
       });
     } else if (urgentPrayerRows.length > 0) {
       needsAttention.push({
         label: "Urgent prayer",
         text: `${formatCount(urgentPrayerRows.length)} prayer request${urgentPrayerRows.length === 1 ? " is" : "s are"} waiting for care. Someone may appreciate a response today.`,
+        actionTarget: "prayer",
       });
     } else if (activePrayerRows.length > 0) {
       needsAttention.push({
         label: "Urgent prayer",
         text: "Prayer needs are already being cared for.",
+        actionTarget: "prayer",
       });
     } else if (!confirmedRows.length) {
       needsAttention.push({
         label: "Urgent prayer",
         text: "No new prayer requests waiting right now.",
+        actionTarget: "prayer",
       });
     } else {
       needsAttention.push({
         label: "Urgent prayer",
         text: "No new prayer requests waiting right now.",
+        actionTarget: "prayer",
       });
     }
 
@@ -2155,26 +2160,31 @@
       needsAttention.push({
         label: "Absent-member care",
         text: `${visitorPreview?.error || "Absent-member care preview is unavailable right now."} Open Church Life to review care needs directly.`,
+        actionTarget: "absent-member-care",
       });
     } else if (absentMemberCareCount.size > 0 && missedThreeWeeksRows.length > 0 && atRiskRows.length > 0) {
       needsAttention.push({
         label: "Absent-member care",
         text: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks. A few members may be drifting away recently.`,
+        actionTarget: "absent-member-care",
       });
     } else if (missedThreeWeeksRows.length > 0) {
       needsAttention.push({
         label: "Absent-member care",
         text: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks. A quick check-in may mean a lot.`,
+        actionTarget: "absent-member-care",
       });
     } else if (atRiskRows.length > 0) {
       needsAttention.push({
         label: "Absent-member care",
         text: "A few members may be drifting away recently.",
+        actionTarget: "absent-member-care",
       });
     } else {
       needsAttention.push({
         label: "Absent-member care",
         text: "No members currently flagged for follow-up care.",
+        actionTarget: "absent-member-care",
       });
     }
 
@@ -2182,16 +2192,19 @@
       needsAttention.push({
         label: "Visitor follow-up",
         text: `${visitorPreview?.error || "Visitor follow-up preview is unavailable right now."} Open Comms to review visitors directly.`,
+        actionTarget: "visitor-followup",
       });
     } else if (firstTimeVisitorRows.length > 0) {
       needsAttention.push({
         label: "Visitor follow-up",
         text: `${formatCount(firstTimeVisitorRows.length)} visitor${firstTimeVisitorRows.length === 1 ? " is" : "s are"} waiting for a follow-up. A short message or call can help them feel welcomed.`,
+        actionTarget: "visitor-followup",
       });
     } else {
       needsAttention.push({
         label: "Visitor follow-up",
         text: "No new visitors waiting for follow-up.",
+        actionTarget: "visitor-followup",
       });
     }
 
@@ -2269,10 +2282,24 @@
     if (!container) return;
     container.innerHTML = items
       .map((item) => {
-        return `
-          <article class="home-health-item">
+        const actionTarget = String(item?.actionTarget || "").trim();
+        const content = `
+          <span class="home-health-item-main">
             <span class="home-health-item-label">${escapeHtml(item.label || "Signal")}</span>
             <p>${escapeHtml(item.text || "")}</p>
+          </span>
+        `;
+        if (actionTarget) {
+          return `
+            <button class="home-health-item home-health-item-link" type="button" data-home-care-action="${escapeHtml(actionTarget)}">
+              ${content}
+              <span class="home-health-item-chevron" aria-hidden="true">›</span>
+            </button>
+          `;
+        }
+        return `
+          <article class="home-health-item">
+            ${content}
           </article>
         `;
       })
