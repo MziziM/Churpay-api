@@ -195,6 +195,9 @@
     donationChart: $("donationChart"),
     dashboardRecentBody: $("dashboardRecentBody"),
     dashboardTotalsBody: $("dashboardTotalsBody"),
+    homeCareFocusTitle: $("homeCareFocusTitle"),
+    homeCareFocusMessage: $("homeCareFocusMessage"),
+    homeCareFocusActionBtn: $("homeCareFocusActionBtn"),
     homeNeedsAttentionList: $("homeNeedsAttentionList"),
     homeGrowthSignalsList: $("homeGrowthSignalsList"),
     financeWeeksSelect: $("financeWeeksSelect"),
@@ -1344,6 +1347,26 @@
     window.setTimeout(() => scrollToCommunicationsEntry(entry), 120);
   }
 
+  function openHomeCareFocusAction(actionName) {
+    const action = String(actionName || "").trim().toLowerCase();
+    if (!action) return;
+    if (action === "prayer") {
+      state.operationsView = "prayer";
+      switchTab("operations", true);
+      return;
+    }
+    if (action === "visitor-followup") {
+      state.communicationsEntry = "followups";
+      state.operationsView = "followups";
+      switchTab("communications", true);
+      return;
+    }
+    if (action === "absent-member-care") {
+      state.operationsView = "followups";
+      switchTab("operations", true);
+    }
+  }
+
   function syncChurchLifeViewUi() {
     const currentView = normalizeChurchLifeView(state.operationsView);
     $$("[data-operations-view]").forEach((button) => {
@@ -2209,7 +2232,37 @@
       });
     }
 
-    return { needsAttention, growthSignals };
+    let careFocus = {
+      title: "Everything looks calm today.",
+      message: "Keep encouraging your people.",
+      actionLabel: "",
+      actionTarget: "",
+    };
+
+    if (urgentPrayerRows.length > 0) {
+      careFocus = {
+        title: `${formatCount(urgentPrayerRows.length)} prayer request(s) are waiting for care.`,
+        message: "Someone may appreciate a response today.",
+        actionLabel: "Open Prayer Inbox",
+        actionTarget: "prayer",
+      };
+    } else if (firstTimeVisitorRows.length > 0) {
+      careFocus = {
+        title: `${formatCount(firstTimeVisitorRows.length)} visitor${firstTimeVisitorRows.length === 1 ? " is" : "s are"} waiting for a follow-up.`,
+        message: "A warm message can help them feel welcomed.",
+        actionLabel: "Review Follow-ups",
+        actionTarget: "visitor-followup",
+      };
+    } else if (absentMemberCareCount.size > 0) {
+      careFocus = {
+        title: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks.`,
+        message: "A quick check-in could mean a lot.",
+        actionLabel: "Open Church Life",
+        actionTarget: "absent-member-care",
+      };
+    }
+
+    return { needsAttention, growthSignals, careFocus };
   }
 
   function renderDashboardHealthList(container, items) {
@@ -2226,9 +2279,21 @@
       .join("");
   }
 
+  function renderDashboardCareFocus(summary) {
+    if (!el.homeCareFocusTitle || !el.homeCareFocusMessage || !el.homeCareFocusActionBtn) return;
+    const focus = summary?.careFocus || {};
+    el.homeCareFocusTitle.textContent = focus.title || "Everything looks calm today.";
+    el.homeCareFocusMessage.textContent = focus.message || "Keep encouraging your people.";
+    const hasAction = !!focus.actionLabel && !!focus.actionTarget;
+    el.homeCareFocusActionBtn.classList.toggle("hidden", !hasAction);
+    el.homeCareFocusActionBtn.textContent = focus.actionLabel || "Open Church Life";
+    el.homeCareFocusActionBtn.setAttribute("data-home-care-action", focus.actionTarget || "");
+  }
+
   function renderDashboardHealthSummary(stats = calculateDashboardStats()) {
     if (!el.homeNeedsAttentionList || !el.homeGrowthSignalsList) return;
     const summary = buildDashboardHealthSummary(stats);
+    renderDashboardCareFocus(summary);
     renderDashboardHealthList(el.homeNeedsAttentionList, summary.needsAttention);
     renderDashboardHealthList(el.homeGrowthSignalsList, summary.growthSignals);
   }
@@ -5453,6 +5518,14 @@
         const entry = String(communicationsTrigger.getAttribute("data-communications-entry") || "").trim();
         if (entry) {
           openCommunicationsEntry(entry);
+          return;
+        }
+      }
+      const homeCareTrigger = origin.closest("[data-home-care-action]");
+      if (homeCareTrigger) {
+        const action = String(homeCareTrigger.getAttribute("data-home-care-action") || "").trim();
+        if (action) {
+          openHomeCareFocusAction(action);
           return;
         }
       }
