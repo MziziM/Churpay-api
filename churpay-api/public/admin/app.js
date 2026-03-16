@@ -19,6 +19,7 @@
     totals: [],
     dashboardTransactions: [],
     homeVisitorFollowupPreview: null,
+    homePrayerRequests: null,
     chartDays: 14,
     financeWeeks: 12,
     txRows: [],
@@ -2007,6 +2008,15 @@
     return data;
   }
 
+  async function loadHomePrayerRequests() {
+    const data = await safeWorkspaceRequest(
+      () => apiRequest("/api/admin/church-life/prayer-requests" + buildQuery({ limit: 40 })),
+      { prayerRequests: [] }
+    );
+    state.homePrayerRequests = data;
+    return data;
+  }
+
   function calculateDashboardStats() {
     const tx = state.dashboardTransactions.slice();
     const now = new Date();
@@ -2064,9 +2074,11 @@
       return status === "PAID" || status === "CONFIRMED";
     });
     const visitorPreview = state.homeVisitorFollowupPreview || {};
+    const prayerPreview = state.homePrayerRequests || {};
     const firstTimeVisitorRows = Array.isArray(visitorPreview?.firstTimeVisitors) ? visitorPreview.firstTimeVisitors : [];
     const missedThreeWeeksRows = Array.isArray(visitorPreview?.missedThreeWeeks) ? visitorPreview.missedThreeWeeks : [];
     const atRiskRows = Array.isArray(visitorPreview?.atRiskPredicted) ? visitorPreview.atRiskPredicted : [];
+    const prayerRows = Array.isArray(prayerPreview?.prayerRequests) ? prayerPreview.prayerRequests : [];
     const topFund = state.totals
       .map((row) => ({
         name: String(row?.name || row?.code || "General fund").trim(),
@@ -2079,22 +2091,40 @@
         String(row?.memberId || row?.phone || row?.email || row?.fullName || "").trim().toLowerCase()
       )
     );
+    const urgentPrayerRows = prayerRows.filter((row) => {
+      const status = String(row?.status || "").trim().toUpperCase();
+      return status === "NEW";
+    });
+    const activePrayerRows = prayerRows.filter((row) => {
+      const status = String(row?.status || "").trim().toUpperCase();
+      return status === "NEW" || status === "ASSIGNED" || status === "IN_PROGRESS";
+    });
 
     const needsAttention = [];
-    if (!confirmedRows.length) {
+    if (prayerPreview?.unavailable) {
       needsAttention.push({
-        label: "Giving window",
-        text: `No confirmed giving has landed in the current ${state.chartDays}-day Home view yet.`,
+        label: "Urgent prayer",
+        text: `${prayerPreview?.error || "Prayer requests are unavailable right now."} Open Church Life to review the prayer inbox directly.`,
       });
-    } else if (stats.todayTotal <= 0) {
+    } else if (urgentPrayerRows.length > 0) {
       needsAttention.push({
-        label: "Giving today",
-        text: "No confirmed giving has landed today yet. Check in with the team before the day gets away from you.",
+        label: "Urgent prayer",
+        text: `${formatCount(urgentPrayerRows.length)} prayer request(s) are new and still waiting for a pastoral response.`,
+      });
+    } else if (activePrayerRows.length > 0) {
+      needsAttention.push({
+        label: "Urgent prayer",
+        text: "No new prayer requests are waiting right now. The current prayer needs already have someone caring for them.",
+      });
+    } else if (!confirmedRows.length) {
+      needsAttention.push({
+        label: "Urgent prayer",
+        text: "No urgent prayer requests are waiting right now.",
       });
     } else {
       needsAttention.push({
-        label: "Giving today",
-        text: "No urgent giving warning surfaced from Home right now. Keep a gentle eye on what comes in next.",
+        label: "Urgent prayer",
+        text: "No urgent prayer requests are waiting right now.",
       });
     }
 
@@ -2282,7 +2312,7 @@
     el.chartSkeleton.classList.remove("hidden");
     el.donationChart.classList.add("hidden");
 
-    await Promise.all([loadTotals(), loadDashboardTransactions(), loadHomeVisitorFollowupPreview()]);
+    await Promise.all([loadTotals(), loadDashboardTransactions(), loadHomeVisitorFollowupPreview(), loadHomePrayerRequests()]);
     const stats = calculateDashboardStats();
     renderDashboardStats(stats);
     renderDashboardHealthSummary(stats);
