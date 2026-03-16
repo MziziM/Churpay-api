@@ -2473,6 +2473,56 @@ html[data-theme="light"] .btn.danger {
   background: #f2fbfc;
 }
 
+#panel-dashboard.home-panel .stat-card,
+#panel-operations.church-life-shell .stat-card,
+#panel-finance.finance-panel .finance-stat-grid .stat-card,
+#panel-dashboard.super-overview-panel .super-overview-stat-grid .stat-card,
+#panel-churches.super-churches-panel .super-churches-stat-grid .stat-card,
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid .stat-card {
+  padding: 18px 16px;
+}
+
+#panel-dashboard.home-panel .stat-card p,
+#panel-operations.church-life-shell .stat-card p,
+#panel-finance.finance-panel .finance-stat-grid .stat-card p,
+#panel-dashboard.super-overview-panel .super-overview-stat-grid .stat-card p,
+#panel-churches.super-churches-panel .super-churches-stat-grid .stat-card p,
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid .stat-card p {
+  color: #66758f;
+}
+
+#panel-dashboard.home-panel .stat-card h3,
+#panel-operations.church-life-shell .stat-card h3,
+#panel-finance.finance-panel .finance-stat-grid .stat-card h3,
+#panel-dashboard.super-overview-panel .super-overview-stat-grid .stat-card h3,
+#panel-churches.super-churches-panel .super-churches-stat-grid .stat-card h3,
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid .stat-card h3 {
+  margin-top: 10px;
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-members.people-panel .people-filter-grid,
+#panel-finance.finance-panel .finance-filter-grid,
+#panel-dashboard.super-overview-panel .super-overview-filter-grid,
+#panel-churches.super-churches-panel .super-churches-filter-grid,
+#panel-analytics.super-revenue-panel .super-revenue-filter-grid {
+  gap: 14px;
+}
+
+#panel-operations.church-life-shell #refreshOperationsBtn,
+#panel-operations.comms-shell #refreshOperationsBtn,
+#panel-members.people-panel #refreshMembersBtn,
+#panel-members.people-panel #applyMemberFiltersBtn,
+#panel-finance.finance-panel #refreshFinanceBtn,
+#panel-dashboard.super-overview-panel #applyDashFiltersBtn,
+#panel-churches.super-churches-panel #openCreateChurchBtn,
+#panel-churches.super-churches-panel #applyChurchFiltersBtn,
+#panel-analytics.super-revenue-panel #refreshAnalyticsBtn {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+
 .filter-actions {
   display: flex;
   gap: var(--space-2);
