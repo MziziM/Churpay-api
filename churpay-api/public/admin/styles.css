@@ -1918,8 +1918,8 @@ html[data-theme="light"] .btn.danger {
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  margin: 0;
-  padding: 8px 12px;
+  margin-top: 4px;
+  padding: 10px 14px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.88);
   color: #4f5d75;
@@ -2148,6 +2148,8 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-churches.super-churches-panel .super-churches-detail-card {
+  display: grid;
+  gap: 18px;
   border-color: #e4e8f0;
   border-radius: 24px;
   background: #ffffff;
@@ -2178,6 +2180,7 @@ html[data-theme="light"] .btn.danger {
 
 #panel-churches.super-churches-panel .super-churches-detail-meta,
 #panel-churches.super-churches-panel .super-churches-action-meta {
+  margin: 0;
   color: #667085;
 }
 
@@ -2205,7 +2208,7 @@ html[data-theme="light"] .btn.danger {
 
 #panel-churches.super-churches-panel .super-churches-two-col,
 #panel-churches.super-churches-panel .super-churches-subsection {
-  gap: 12px;
+  gap: 16px;
 }
 
 #panel-churches.super-churches-panel .super-churches-subtitle {
