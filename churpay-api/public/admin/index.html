@@ -272,28 +272,33 @@
           </div>
         </section>
 
-        <section id="panel-finance" class="panel hidden">
-          <div class="card">
-            <div class="card-head">
-              <h2>Finance</h2>
-              <button id="refreshFinanceBtn" class="btn ghost" type="button">Refresh finance</button>
+        <section id="panel-finance" class="panel hidden finance-panel">
+          <div class="card finance-shell-card">
+            <div class="finance-shell-intro">
+              <span class="finance-shell-chip">Finance</span>
+              <div class="card-head finance-shell-header">
+                <div>
+                  <h2>Finance</h2>
+                  <p id="financeMeta" class="meta-line">See what is moving in giving, then open the finance tool you need.</p>
+                </div>
+                <button id="refreshFinanceBtn" class="btn ghost" type="button">Refresh finance</button>
+              </div>
+              <div class="filter-grid compact-grid finance-filter-grid">
+                <label class="field">
+                  <span>Trend window</span>
+                  <select id="financeWeeksSelect">
+                    <option value="4">Last 4 weeks</option>
+                    <option value="8">Last 8 weeks</option>
+                    <option value="12" selected>Last 12 weeks</option>
+                    <option value="24">Last 24 weeks</option>
+                  </select>
+                </label>
+              </div>
+              <p class="meta-line finance-shell-note">Use the workspace rail above to move between giving analytics, transactions, statements, funds, and QR tools.</p>
             </div>
-            <p id="financeMeta" class="meta-line">See what is moving in giving, then open the finance tool you need.</p>
-            <div class="filter-grid compact-grid">
-              <label class="field">
-                <span>Trend window</span>
-                <select id="financeWeeksSelect">
-                  <option value="4">Last 4 weeks</option>
-                  <option value="8">Last 8 weeks</option>
-                  <option value="12" selected>Last 12 weeks</option>
-                  <option value="24">Last 24 weeks</option>
-                </select>
-              </label>
-            </div>
-            <p class="meta-line">Use the workspace rail above to move between giving analytics, transactions, statements, funds, and QR tools.</p>
           </div>
 
-          <div class="card card-grid">
+          <div class="card card-grid finance-stat-grid">
             <article class="stat-card">
               <p>This month</p>
               <h3 id="financeThisMonthAmount">R 0.00</h3>
@@ -316,12 +321,12 @@
             </article>
           </div>
 
-          <div class="card two-col-grid">
-            <section>
-              <div class="card-head">
+          <div class="card two-col-grid finance-detail-grid">
+            <section class="finance-section">
+              <div class="card-head finance-section-head">
                 <h2>Weekly giving trend</h2>
               </div>
-              <div class="table-wrap">
+              <div class="table-wrap finance-table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -334,11 +339,11 @@
                 </table>
               </div>
             </section>
-            <section>
-              <div class="card-head">
+            <section class="finance-section">
+              <div class="card-head finance-section-head">
                 <h2>Recent finance activity</h2>
               </div>
-              <div class="table-wrap">
+              <div class="table-wrap finance-table-wrap">
                 <table>
                   <thead>
                     <tr>
