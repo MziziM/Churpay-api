@@ -1998,6 +1998,8 @@
       () => apiRequest("/api/admin/church-life/auto-followups/preview" + buildQuery({ sampleLimit: 24 })),
       {
         firstTimeVisitors: [],
+        missedThreeWeeks: [],
+        atRiskPredicted: [],
         meta: {},
       }
     );
@@ -2063,6 +2065,8 @@
     });
     const visitorPreview = state.homeVisitorFollowupPreview || {};
     const firstTimeVisitorRows = Array.isArray(visitorPreview?.firstTimeVisitors) ? visitorPreview.firstTimeVisitors : [];
+    const missedThreeWeeksRows = Array.isArray(visitorPreview?.missedThreeWeeks) ? visitorPreview.missedThreeWeeks : [];
+    const atRiskRows = Array.isArray(visitorPreview?.atRiskPredicted) ? visitorPreview.atRiskPredicted : [];
     const topFund = state.totals
       .map((row) => ({
         name: String(row?.name || row?.code || "General fund").trim(),
@@ -2070,6 +2074,11 @@
       }))
       .filter((row) => row.name && Number.isFinite(row.total) && row.total > 0)
       .sort((left, right) => right.total - left.total)[0];
+    const absentMemberCareCount = new Set(
+      [...missedThreeWeeksRows, ...atRiskRows].map((row) =>
+        String(row?.memberId || row?.phone || row?.email || row?.fullName || "").trim().toLowerCase()
+      )
+    );
 
     const needsAttention = [];
     if (!confirmedRows.length) {
@@ -2089,20 +2098,30 @@
       });
     }
 
-    if (stats.donorCount <= 1) {
+    if (visitorPreview?.unavailable) {
       needsAttention.push({
-        label: "Donor activity",
-        text: `Only ${stats.donorCount || 0} active donor${stats.donorCount === 1 ? "" : "s"} appear in the current Home window.`,
+        label: "Absent-member care",
+        text: `${visitorPreview?.error || "Absent-member care preview is unavailable right now."} Open Church Life to review care needs directly.`,
       });
-    } else if (confirmedRows.length <= 3) {
+    } else if (absentMemberCareCount.size > 0 && missedThreeWeeksRows.length > 0 && atRiskRows.length > 0) {
       needsAttention.push({
-        label: "Activity",
-        text: `Only ${confirmedRows.length} confirmed transaction${confirmedRows.length === 1 ? "" : "s"} appear in the current trend window.`,
+        label: "Absent-member care",
+        text: `${formatCount(absentMemberCareCount.size)} member(s) may need care right now. Some have missed multiple recent services, and some are trending at risk.`,
+      });
+    } else if (missedThreeWeeksRows.length > 0) {
+      needsAttention.push({
+        label: "Absent-member care",
+        text: `${formatCount(absentMemberCareCount.size)} member(s) have missed multiple recent services and may need a gentle check-in.`,
+      });
+    } else if (atRiskRows.length > 0) {
+      needsAttention.push({
+        label: "Absent-member care",
+        text: `${formatCount(absentMemberCareCount.size)} member(s) are trending at risk and may need a gentle check-in soon.`,
       });
     } else {
       needsAttention.push({
-        label: "Coverage",
-        text: "Giving activity looks steady from Home. Use Church Life to check pastoral queues that Home does not show yet.",
+        label: "Absent-member care",
+        text: "No absent-member care candidates are waiting in the current preview right now.",
       });
     }
 
