@@ -827,12 +827,6 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   line-height: 1.55;
 }
 
-#panel-dashboard.home-panel .home-chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 #panel-dashboard.home-panel .home-chip {
   display: inline-flex;
   align-items: center;
