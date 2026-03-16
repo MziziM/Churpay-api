@@ -193,6 +193,8 @@
     donationChart: $("donationChart"),
     dashboardRecentBody: $("dashboardRecentBody"),
     dashboardTotalsBody: $("dashboardTotalsBody"),
+    homeNeedsAttentionList: $("homeNeedsAttentionList"),
+    homeGrowthSignalsList: $("homeGrowthSignalsList"),
     financeWeeksSelect: $("financeWeeksSelect"),
     refreshFinanceBtn: $("refreshFinanceBtn"),
     financeMeta: $("financeMeta"),
@@ -2033,13 +2035,126 @@
     };
   }
 
-  function renderDashboardStats() {
-    const stats = calculateDashboardStats();
+  function renderDashboardStats(stats = calculateDashboardStats()) {
     el.statTodayTotal.textContent = formatMoney(stats.todayTotal);
     el.statWeekTotal.textContent = formatMoney(stats.weekTotal);
     el.statMonthTotal.textContent = formatMoney(stats.monthTotal);
     el.statDonors.textContent = String(stats.donorCount);
     el.statTransactions.textContent = String(stats.txCount);
+  }
+
+  function buildDashboardHealthSummary(stats = calculateDashboardStats()) {
+    const confirmedRows = state.dashboardTransactions.filter((row) => {
+      const status = parseTransactionStatus(row);
+      return status === "PAID" || status === "CONFIRMED";
+    });
+    const topFund = state.totals
+      .map((row) => ({
+        name: String(row?.name || row?.code || "General fund").trim(),
+        total: Number(row?.total || 0),
+      }))
+      .filter((row) => row.name && Number.isFinite(row.total) && row.total > 0)
+      .sort((left, right) => right.total - left.total)[0];
+
+    const needsAttention = [];
+    if (!confirmedRows.length) {
+      needsAttention.push({
+        label: "Giving window",
+        text: `No confirmed giving has landed in the current ${state.chartDays}-day Home view yet.`,
+      });
+    } else if (stats.todayTotal <= 0) {
+      needsAttention.push({
+        label: "Giving today",
+        text: "No confirmed giving has landed today yet. Check in with the team before the day gets away from you.",
+      });
+    } else {
+      needsAttention.push({
+        label: "Giving today",
+        text: "No urgent giving warning surfaced from Home right now. Keep a gentle eye on what comes in next.",
+      });
+    }
+
+    if (stats.donorCount <= 1) {
+      needsAttention.push({
+        label: "Donor activity",
+        text: `Only ${stats.donorCount || 0} active donor${stats.donorCount === 1 ? "" : "s"} appear in the current Home window.`,
+      });
+    } else if (confirmedRows.length <= 3) {
+      needsAttention.push({
+        label: "Activity",
+        text: `Only ${confirmedRows.length} confirmed transaction${confirmedRows.length === 1 ? "" : "s"} appear in the current trend window.`,
+      });
+    } else {
+      needsAttention.push({
+        label: "Coverage",
+        text: "Giving activity looks steady from Home. Use Church Life to check pastoral queues that Home does not show yet.",
+      });
+    }
+
+    needsAttention.push({
+      label: "Pastoral queue",
+      text: "Home does not surface follow-up or prayer counts yet. Open Church Life to review today’s pastoral queue.",
+    });
+
+    const growthSignals = [];
+    if (stats.weekTotal > 0) {
+      growthSignals.push({
+        label: "Giving trend",
+        text: `${formatMoney(stats.weekTotal)} has landed in the last 7 days shown on Home.`,
+      });
+    } else {
+      growthSignals.push({
+        label: "Giving trend",
+        text: "Giving is still quiet in the current Home window, so this is a good time to stay close to people and momentum.",
+      });
+    }
+
+    if (stats.donorCount > 0) {
+      growthSignals.push({
+        label: "Donor activity",
+        text: `${stats.donorCount} donor${stats.donorCount === 1 ? "" : "s"} are active in the current Home window.`,
+      });
+    } else {
+      growthSignals.push({
+        label: "Donor activity",
+        text: "No active donors are visible in the current Home view yet.",
+      });
+    }
+
+    if (topFund) {
+      growthSignals.push({
+        label: "Fund mix",
+        text: `${topFund.name} is currently the strongest fund at ${formatMoney(topFund.total)}.`,
+      });
+    } else {
+      growthSignals.push({
+        label: "Fund mix",
+        text: "Fund totals will appear here once giving starts landing across the funds already configured.",
+      });
+    }
+
+    return { needsAttention, growthSignals };
+  }
+
+  function renderDashboardHealthList(container, items) {
+    if (!container) return;
+    container.innerHTML = items
+      .map((item) => {
+        return `
+          <article class="home-health-item">
+            <span class="home-health-item-label">${escapeHtml(item.label || "Signal")}</span>
+            <p>${escapeHtml(item.text || "")}</p>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function renderDashboardHealthSummary(stats = calculateDashboardStats()) {
+    if (!el.homeNeedsAttentionList || !el.homeGrowthSignalsList) return;
+    const summary = buildDashboardHealthSummary(stats);
+    renderDashboardHealthList(el.homeNeedsAttentionList, summary.needsAttention);
+    renderDashboardHealthList(el.homeGrowthSignalsList, summary.growthSignals);
   }
 
   function renderDashboardRecent() {
@@ -2122,7 +2237,9 @@
     el.donationChart.classList.add("hidden");
 
     await Promise.all([loadTotals(), loadDashboardTransactions()]);
-    renderDashboardStats();
+    const stats = calculateDashboardStats();
+    renderDashboardStats(stats);
+    renderDashboardHealthSummary(stats);
     renderDashboardRecent();
     renderChart();
   }
