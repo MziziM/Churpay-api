@@ -2132,22 +2132,22 @@
     } else if (urgentPrayerRows.length > 0) {
       needsAttention.push({
         label: "Urgent prayer",
-        text: `${formatCount(urgentPrayerRows.length)} prayer request(s) are new and still waiting for a pastoral response.`,
+        text: `${formatCount(urgentPrayerRows.length)} prayer request${urgentPrayerRows.length === 1 ? " is" : "s are"} waiting for care. Someone may appreciate a response today.`,
       });
     } else if (activePrayerRows.length > 0) {
       needsAttention.push({
         label: "Urgent prayer",
-        text: "No new prayer requests are waiting right now. The current prayer needs already have someone caring for them.",
+        text: "Prayer needs are already being cared for.",
       });
     } else if (!confirmedRows.length) {
       needsAttention.push({
         label: "Urgent prayer",
-        text: "No urgent prayer requests are waiting right now.",
+        text: "No new prayer requests waiting right now.",
       });
     } else {
       needsAttention.push({
         label: "Urgent prayer",
-        text: "No urgent prayer requests are waiting right now.",
+        text: "No new prayer requests waiting right now.",
       });
     }
 
@@ -2159,22 +2159,22 @@
     } else if (absentMemberCareCount.size > 0 && missedThreeWeeksRows.length > 0 && atRiskRows.length > 0) {
       needsAttention.push({
         label: "Absent-member care",
-        text: `${formatCount(absentMemberCareCount.size)} member(s) may need care right now. Some have missed multiple recent services, and some are trending at risk.`,
+        text: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks. A few members may be drifting away recently.`,
       });
     } else if (missedThreeWeeksRows.length > 0) {
       needsAttention.push({
         label: "Absent-member care",
-        text: `${formatCount(absentMemberCareCount.size)} member(s) have missed multiple recent services and may need a gentle check-in.`,
+        text: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks. A quick check-in may mean a lot.`,
       });
     } else if (atRiskRows.length > 0) {
       needsAttention.push({
         label: "Absent-member care",
-        text: `${formatCount(absentMemberCareCount.size)} member(s) are trending at risk and may need a gentle check-in soon.`,
+        text: "A few members may be drifting away recently.",
       });
     } else {
       needsAttention.push({
         label: "Absent-member care",
-        text: "No absent-member care candidates are waiting in the current preview right now.",
+        text: "No members currently flagged for follow-up care.",
       });
     }
 
@@ -2186,12 +2186,12 @@
     } else if (firstTimeVisitorRows.length > 0) {
       needsAttention.push({
         label: "Visitor follow-up",
-        text: `${formatCount(firstTimeVisitorRows.length)} first-time visitor follow-up candidate(s) are ready for review in the current preview.`,
+        text: `${formatCount(firstTimeVisitorRows.length)} visitor${firstTimeVisitorRows.length === 1 ? " is" : "s are"} waiting for a follow-up. A short message or call can help them feel welcomed.`,
       });
     } else {
       needsAttention.push({
         label: "Visitor follow-up",
-        text: "No first-time visitor follow-up candidates are waiting in the current preview right now.",
+        text: "No new visitors waiting for follow-up.",
       });
     }
 
