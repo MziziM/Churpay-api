@@ -18,6 +18,7 @@
     funds: [],
     totals: [],
     dashboardTransactions: [],
+    homeVisitorFollowupPreview: null,
     chartDays: 14,
     financeWeeks: 12,
     txRows: [],
@@ -1992,6 +1993,18 @@
     return data;
   }
 
+  async function loadHomeVisitorFollowupPreview() {
+    const data = await safeWorkspaceRequest(
+      () => apiRequest("/api/admin/church-life/auto-followups/preview" + buildQuery({ sampleLimit: 24 })),
+      {
+        firstTimeVisitors: [],
+        meta: {},
+      }
+    );
+    state.homeVisitorFollowupPreview = data;
+    return data;
+  }
+
   function calculateDashboardStats() {
     const tx = state.dashboardTransactions.slice();
     const now = new Date();
@@ -2048,6 +2061,8 @@
       const status = parseTransactionStatus(row);
       return status === "PAID" || status === "CONFIRMED";
     });
+    const visitorPreview = state.homeVisitorFollowupPreview || {};
+    const firstTimeVisitorRows = Array.isArray(visitorPreview?.firstTimeVisitors) ? visitorPreview.firstTimeVisitors : [];
     const topFund = state.totals
       .map((row) => ({
         name: String(row?.name || row?.code || "General fund").trim(),
@@ -2091,10 +2106,22 @@
       });
     }
 
-    needsAttention.push({
-      label: "Pastoral queue",
-      text: "Home does not surface follow-up or prayer counts yet. Open Church Life to review today’s pastoral queue.",
-    });
+    if (visitorPreview?.unavailable) {
+      needsAttention.push({
+        label: "Visitor follow-up",
+        text: `${visitorPreview?.error || "Visitor follow-up preview is unavailable right now."} Open Comms to review visitors directly.`,
+      });
+    } else if (firstTimeVisitorRows.length > 0) {
+      needsAttention.push({
+        label: "Visitor follow-up",
+        text: `${formatCount(firstTimeVisitorRows.length)} first-time visitor follow-up candidate(s) are ready for review in the current preview.`,
+      });
+    } else {
+      needsAttention.push({
+        label: "Visitor follow-up",
+        text: "No first-time visitor follow-up candidates are waiting in the current preview right now.",
+      });
+    }
 
     const growthSignals = [];
     if (stats.weekTotal > 0) {
@@ -2236,7 +2263,7 @@
     el.chartSkeleton.classList.remove("hidden");
     el.donationChart.classList.add("hidden");
 
-    await Promise.all([loadTotals(), loadDashboardTransactions()]);
+    await Promise.all([loadTotals(), loadDashboardTransactions(), loadHomeVisitorFollowupPreview()]);
     const stats = calculateDashboardStats();
     renderDashboardStats(stats);
     renderDashboardHealthSummary(stats);
