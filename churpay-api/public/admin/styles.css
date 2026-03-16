@@ -1639,6 +1639,185 @@ html[data-theme="light"] .btn.danger {
   background: #f2fbfc;
 }
 
+#panel-finance.finance-panel {
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid #e4e8f0;
+  border-radius: 30px;
+  background: #f7f9fc;
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
+}
+
+#panel-finance.finance-panel .card {
+  border-color: #e4e8f0;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+  color: #0b1324;
+}
+
+#panel-finance.finance-panel .finance-shell-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: var(--space-5);
+  padding: calc(var(--space-xl) + 4px);
+  border-color: rgba(14, 165, 163, 0.18);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.16), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(148, 163, 184, 0.12), transparent 24%),
+    #e6f7fa;
+}
+
+#panel-finance.finance-panel .finance-shell-intro {
+  display: grid;
+  gap: 16px;
+}
+
+#panel-finance.finance-panel .finance-shell-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  width: fit-content;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 165, 163, 0.18);
+  background: rgba(255, 255, 255, 0.9);
+  color: #0ea5a3;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#panel-finance.finance-panel .finance-shell-header {
+  margin-bottom: 0;
+  align-items: flex-start;
+}
+
+#panel-finance.finance-panel .finance-shell-header h2 {
+  margin: 0;
+  font-size: clamp(2.2rem, 3.6vw, 3rem);
+  line-height: 0.98;
+  letter-spacing: -0.06em;
+  color: #0b1324;
+}
+
+#panel-finance.finance-panel .finance-shell-header .meta-line,
+#panel-finance.finance-panel .finance-shell-note {
+  margin-top: var(--space-2);
+  margin-bottom: 0;
+  max-width: 760px;
+  color: #667085;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+#panel-finance.finance-panel #refreshFinanceBtn {
+  border-color: #d8e5ed;
+  background: rgba(255, 255, 255, 0.82);
+  color: #0b1324;
+}
+
+#panel-finance.finance-panel .finance-filter-grid {
+  padding: 18px;
+  border: 1px solid #e4e8f0;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04);
+}
+
+#panel-finance.finance-panel .finance-filter-grid .field span {
+  color: #66758f;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+#panel-finance.finance-panel .finance-filter-grid input,
+#panel-finance.finance-panel .finance-filter-grid select {
+  background: #ffffff;
+  border-color: #d8e5ed;
+  color: #0b1324;
+}
+
+#panel-finance.finance-panel .finance-stat-grid {
+  border-color: #e4e8f0;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-finance.finance-panel .finance-stat-grid .stat-card {
+  border-color: rgba(14, 165, 163, 0.12);
+  border-radius: 20px;
+  background: rgba(230, 247, 250, 0.64);
+  box-shadow: 0 8px 18px rgba(11, 19, 36, 0.04);
+  padding: 18px 16px;
+}
+
+#panel-finance.finance-panel .finance-stat-grid .stat-card p {
+  color: #66758f;
+}
+
+#panel-finance.finance-panel .finance-stat-grid .stat-card h3 {
+  margin-top: 10px;
+  font-size: clamp(1.6rem, 2vw, 2rem);
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-finance.finance-panel .finance-detail-grid {
+  border-color: #e4e8f0;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-finance.finance-panel .finance-section {
+  display: grid;
+  gap: 12px;
+}
+
+#panel-finance.finance-panel .finance-section-head {
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+
+#panel-finance.finance-panel .finance-section-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-finance.finance-panel .finance-table-wrap {
+  border-color: #e4e8f0;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-finance.finance-panel .finance-table-wrap thead th {
+  background: #f7f9fc;
+  color: #66758f;
+}
+
+#panel-finance.finance-panel .finance-table-wrap th,
+#panel-finance.finance-panel .finance-table-wrap td {
+  border-bottom-color: #e9edf4;
+  color: #0b1324;
+}
+
+#panel-finance.finance-panel .finance-table-wrap tbody tr:nth-child(even) {
+  background: #fbfcfe;
+}
+
+#panel-finance.finance-panel .finance-table-wrap tbody tr:hover {
+  background: #f2fbfc;
+}
+
 #panel-dashboard.super-overview-panel {
   gap: var(--space-5);
   padding: var(--space-5);
@@ -2021,6 +2200,277 @@ html[data-theme="light"] .btn.danger {
 
 #panel-churches.super-churches-panel .super-churches-bank-head {
   margin-top: 10px;
+}
+
+#panel-analytics.super-revenue-panel {
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid #e4e8f0;
+  border-radius: 30px;
+  background: #f7f9fc;
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-shell-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: var(--space-5);
+  padding: calc(var(--space-xl) + 4px);
+  border-color: rgba(14, 165, 163, 0.18);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.16), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(148, 163, 184, 0.12), transparent 24%),
+    #e6f7fa;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-intro {
+  display: grid;
+  gap: 16px;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  width: fit-content;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(14, 165, 163, 0.18);
+  background: rgba(255, 255, 255, 0.9);
+  color: #0ea5a3;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-header {
+  margin-bottom: 0;
+  align-items: flex-start;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-header h2 {
+  margin: 0;
+  font-size: clamp(2.2rem, 3.6vw, 3rem);
+  line-height: 0.98;
+  letter-spacing: -0.06em;
+  color: #0b1324;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-header .meta-line {
+  margin-top: var(--space-2);
+  margin-bottom: 0;
+  max-width: 760px;
+  color: #667085;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+#panel-analytics.super-revenue-panel #refreshAnalyticsBtn {
+  border-color: #d8e5ed;
+  background: rgba(255, 255, 255, 0.82);
+  color: #0b1324;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-filter-grid {
+  padding: 18px;
+  border: 1px solid #e4e8f0;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04);
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-filter-grid .field span {
+  color: #66758f;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-filter-grid input,
+#panel-analytics.super-revenue-panel .super-revenue-filter-grid select {
+  background: #ffffff;
+  border-color: #d8e5ed;
+  color: #0b1324;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid {
+  border-color: #e4e8f0;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid .stat-card {
+  border-color: rgba(14, 165, 163, 0.12);
+  border-radius: 20px;
+  background: rgba(230, 247, 250, 0.64);
+  box-shadow: 0 8px 18px rgba(11, 19, 36, 0.04);
+  padding: 18px 16px;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid .stat-card p {
+  color: #66758f;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid .stat-card h3 {
+  margin-top: 10px;
+  font-size: clamp(1.6rem, 2vw, 2rem);
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-chart-grid,
+#panel-analytics.super-revenue-panel .super-revenue-table-grid {
+  border-color: #e4e8f0;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-section {
+  display: grid;
+  gap: 12px;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-section-head {
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-section-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-section .meta-line {
+  margin: 0;
+  color: #667085;
+  max-width: 720px;
+}
+
+#panel-analytics.super-revenue-panel .insight-chart {
+  border-color: #e4e8f0;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap {
+  border-color: #e4e8f0;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap thead th {
+  background: #f7f9fc;
+  color: #66758f;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap th,
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap td {
+  border-bottom-color: #e9edf4;
+  color: #0b1324;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap tbody tr:nth-child(even) {
+  background: #fbfcfe;
+}
+
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap tbody tr:hover {
+  background: #f2fbfc;
+}
+
+#panel-dashboard.home-panel .home-card-head,
+#panel-operations.church-life-shell .card-head,
+#panel-operations.comms-shell .card-head,
+#panel-finance.finance-panel .finance-section-head,
+#panel-dashboard.super-overview-panel .super-overview-section-head,
+#panel-churches.super-churches-panel .super-churches-section-head,
+#panel-analytics.super-revenue-panel .super-revenue-section-head {
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+#panel-dashboard.home-panel .home-card-head h2,
+#panel-operations.church-life-shell .card-head h2,
+#panel-operations.comms-shell .card-head h2,
+#panel-finance.finance-panel .finance-section-head h2,
+#panel-dashboard.super-overview-panel .super-overview-section-head h2,
+#panel-churches.super-churches-panel .super-churches-section-head h2,
+#panel-analytics.super-revenue-panel .super-revenue-section-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-dashboard.home-panel .table-wrap,
+#panel-operations.church-life-shell .table-wrap,
+#panel-operations.comms-shell .table-wrap,
+#panel-members.people-panel .people-table-wrap,
+#panel-finance.finance-panel .finance-table-wrap,
+#panel-dashboard.super-overview-panel .super-overview-table-wrap,
+#panel-churches.super-churches-panel .super-churches-table-wrap,
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap {
+  border-color: #e4e8f0;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-dashboard.home-panel thead th,
+#panel-operations.church-life-shell thead th,
+#panel-operations.comms-shell thead th,
+#panel-finance.finance-panel .finance-table-wrap thead th,
+#panel-dashboard.super-overview-panel .super-overview-table-wrap thead th,
+#panel-churches.super-churches-panel .super-churches-table-wrap thead th,
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap thead th {
+  background: #f7f9fc;
+  color: #66758f;
+}
+
+#panel-dashboard.home-panel th,
+#panel-dashboard.home-panel td,
+#panel-operations.church-life-shell th,
+#panel-operations.church-life-shell td,
+#panel-operations.comms-shell th,
+#panel-operations.comms-shell td,
+#panel-finance.finance-panel .finance-table-wrap th,
+#panel-finance.finance-panel .finance-table-wrap td,
+#panel-dashboard.super-overview-panel .super-overview-table-wrap th,
+#panel-dashboard.super-overview-panel .super-overview-table-wrap td,
+#panel-churches.super-churches-panel .super-churches-table-wrap th,
+#panel-churches.super-churches-panel .super-churches-table-wrap td,
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap th,
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap td {
+  border-bottom-color: #e9edf4;
+  color: #0b1324;
+}
+
+#panel-dashboard.home-panel tbody tr:nth-child(even),
+#panel-operations.church-life-shell tbody tr:nth-child(even),
+#panel-operations.comms-shell tbody tr:nth-child(even),
+#panel-finance.finance-panel .finance-table-wrap tbody tr:nth-child(even),
+#panel-dashboard.super-overview-panel .super-overview-table-wrap tbody tr:nth-child(even),
+#panel-churches.super-churches-panel .super-churches-table-wrap tbody tr:nth-child(even),
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap tbody tr:nth-child(even) {
+  background: #fbfcfe;
+}
+
+#panel-dashboard.home-panel tbody tr:hover,
+#panel-operations.church-life-shell tbody tr:hover,
+#panel-operations.comms-shell tbody tr:hover,
+#panel-finance.finance-panel .finance-table-wrap tbody tr:hover,
+#panel-dashboard.super-overview-panel .super-overview-table-wrap tbody tr:hover,
+#panel-churches.super-churches-panel .super-churches-table-wrap tbody tr:hover,
+#panel-analytics.super-revenue-panel .super-revenue-table-wrap tbody tr:hover {
+  background: #f2fbfc;
 }
 
 .filter-actions {
@@ -2495,6 +2945,19 @@ html[data-theme="light"] .badge.inactive {
     flex-direction: column;
   }
 
+  #panel-finance.finance-panel {
+    padding: var(--space-4);
+    border-radius: 24px;
+  }
+
+  #panel-finance.finance-panel .finance-shell-card {
+    padding: var(--space-5);
+  }
+
+  #panel-finance.finance-panel .finance-shell-header {
+    flex-direction: column;
+  }
+
   #panel-dashboard.super-overview-panel {
     padding: var(--space-4);
     border-radius: 24px;
@@ -2519,6 +2982,19 @@ html[data-theme="light"] .badge.inactive {
   }
 
   #panel-churches.super-churches-panel .super-churches-header {
+    flex-direction: column;
+  }
+
+  #panel-analytics.super-revenue-panel {
+    padding: var(--space-4);
+    border-radius: 24px;
+  }
+
+  #panel-analytics.super-revenue-panel .super-revenue-shell-card {
+    padding: var(--space-5);
+  }
+
+  #panel-analytics.super-revenue-panel .super-revenue-header {
     flex-direction: column;
   }
 
