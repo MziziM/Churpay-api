@@ -428,14 +428,19 @@
           </div>
         </section>
 
-        <section id="panel-analytics" class="panel hidden">
-          <div class="card">
-            <div class="card-head">
-              <h2>Revenue & Growth</h2>
-              <button id="refreshAnalyticsBtn" class="btn ghost" type="button">Refresh revenue</button>
+        <section id="panel-analytics" class="panel hidden super-revenue-panel">
+          <div class="card super-revenue-shell-card">
+            <div class="super-revenue-intro">
+              <span class="super-revenue-chip">Revenue</span>
+              <div class="card-head super-revenue-header">
+                <div>
+                  <h2>Revenue & Growth</h2>
+                  <p id="analyticsMeta" class="meta-line">Track site demand, demo bookings, and activation momentum without extra clutter.</p>
+                </div>
+                <button id="refreshAnalyticsBtn" class="btn ghost" type="button">Refresh revenue</button>
+              </div>
             </div>
-            <p id="analyticsMeta" class="meta-line">Track site demand, demo bookings, and activation momentum without extra clutter.</p>
-            <div class="filter-grid compact-grid">
+            <div class="filter-grid compact-grid super-revenue-filter-grid">
               <label class="field">
                 <span>Lookback window</span>
                 <select id="analyticsDaysSelect">
@@ -447,7 +452,7 @@
             </div>
           </div>
 
-          <div class="card card-grid">
+          <div class="card card-grid super-revenue-stat-grid">
             <article class="stat-card"><p>Website sessions</p><h3 id="analyticsSessionsTotal">0</h3></article>
             <article class="stat-card"><p>Page views</p><h3 id="analyticsPageViewsTotal">0</h3></article>
             <article class="stat-card"><p>Demo bookings</p><h3 id="analyticsBookingsTotal">0</h3></article>
@@ -456,32 +461,32 @@
             <article class="stat-card"><p>New members</p><h3 id="analyticsNewMembersTotal">0</h3></article>
           </div>
 
-          <div class="card two-col-grid">
-            <section>
-              <div class="card-head"><h2>Traffic trend</h2></div>
+          <div class="card two-col-grid super-revenue-chart-grid">
+            <section class="super-revenue-section">
+              <div class="card-head super-revenue-section-head"><h2>Traffic trend</h2></div>
               <p class="meta-line">Sessions and page views over time.</p>
               <div id="analyticsTrafficChart" class="insight-chart"></div>
             </section>
-            <section>
-              <div class="card-head"><h2>Growth trend</h2></div>
+            <section class="super-revenue-section">
+              <div class="card-head super-revenue-section-head"><h2>Growth trend</h2></div>
               <p class="meta-line">Bookings, contact messages, trials, and new members.</p>
               <div id="analyticsPipelineChart" class="insight-chart"></div>
             </section>
           </div>
 
-          <div class="card two-col-grid">
-            <section>
-              <div class="card-head"><h2>Top pages</h2></div>
-              <div class="table-wrap">
+          <div class="card two-col-grid super-revenue-table-grid">
+            <section class="super-revenue-section">
+              <div class="card-head super-revenue-section-head"><h2>Top pages</h2></div>
+              <div class="table-wrap super-revenue-table-wrap">
                 <table>
                   <thead><tr><th>Page</th><th>Views</th><th>Sessions</th><th>Users</th></tr></thead>
                   <tbody id="analyticsTopPagesBody"></tbody>
                 </table>
               </div>
             </section>
-            <section>
-              <div class="card-head"><h2>Growth funnel</h2></div>
-              <div class="table-wrap">
+            <section class="super-revenue-section">
+              <div class="card-head super-revenue-section-head"><h2>Growth funnel</h2></div>
+              <div class="table-wrap super-revenue-table-wrap">
                 <table>
                   <thead><tr><th>Date</th><th>Bookings</th><th>Contacts</th><th>Trials</th><th>Members</th></tr></thead>
                   <tbody id="analyticsGrowthBody"></tbody>
