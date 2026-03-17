@@ -2160,6 +2160,14 @@
     return formatCount(value);
   }
 
+  function homeQueueActionLabel(actionTarget) {
+    const action = String(actionTarget || "").trim().toLowerCase();
+    if (action === "prayer") return "Open prayer";
+    if (action === "visitor-followup") return "Open follow-ups";
+    if (action === "absent-member-care") return "Open care";
+    return "";
+  }
+
   function pickHomePrimaryService(servicesData = state.homeServicesData) {
     const services = Array.isArray(servicesData?.services) ? servicesData.services : [];
     if (!services.length) return null;
@@ -2216,10 +2224,15 @@
     const churchName = String(state.church?.name || state.profile?.churchName || "your church").trim() || "your church";
 
     const heroHighlights = [];
-    if (servicesToday > 0) heroHighlights.push(`${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} scheduled`);
-    if (firstTimeGuests > 0) heroHighlights.push(`${formatCount(firstTimeGuests)} first-time guest${firstTimeGuests === 1 ? "" : "s"} to welcome`);
-    if (followupsDue > 0) heroHighlights.push(`${formatCount(followupsDue)} follow-up item${followupsDue === 1 ? "" : "s"} due`);
-    heroHighlights.push(`${formatMoney(stats.monthTotal)} received this month`);
+    if (servicesToday > 0) heroHighlights.push(`${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} today`);
+    if (followupsDue > 0) {
+      heroHighlights.push(`${formatCount(followupsDue)} follow-up item${followupsDue === 1 ? "" : "s"} due`);
+    } else if (firstTimeGuests > 0) {
+      heroHighlights.push(`${formatCount(firstTimeGuests)} first-time guest${firstTimeGuests === 1 ? "" : "s"} to welcome`);
+    } else {
+      heroHighlights.push("No urgent follow-ups in view");
+    }
+    heroHighlights.push(`${formatMoney(stats.monthTotal)} this month`);
 
     const readinessTitle = primaryService?.serviceName
       ? primaryService.serviceName
@@ -2229,10 +2242,10 @@
     const readinessSummary = servicesData?.unavailable
       ? servicesData?.error || "Live service detail is unavailable right now."
       : primaryService
-        ? `${primaryServiceStatus?.label || "Published"} and ready to review from Home.`
+        ? `${primaryServiceStatus?.label || "Published"} and ready from Home.`
         : servicesToday > 0
-          ? "Services are scheduled today. Open Church Life to confirm rooms, people, and timing."
-          : "No live service summary is loaded on Home right now.";
+          ? "Services are scheduled today."
+          : "No live service summary on Home right now.";
     const readinessService = primaryService
       ? `${primaryService.serviceName || "Service"}${primaryService?.serviceDate ? ` on ${formatDateOnly(primaryService.serviceDate)}` : ""}`
       : servicesToday > 0
@@ -2252,10 +2265,10 @@
           ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} scheduled.`
           : "Waiting for a live service snapshot.";
     const readinessVolunteer = primaryService?.checkInOpen
-      ? "Check-in is open. Confirm volunteers and room teams in Church Life."
+      ? "Check-in is open. Confirm team coverage in Church Life."
       : primaryService
-        ? "Volunteer coverage is managed in Church Life for this service."
-        : "Volunteer readiness is managed in Church Life.";
+        ? "Volunteer coverage lives in Church Life for this service."
+        : "Volunteer readiness lives in Church Life.";
 
     const queueItems = [];
     const queueKeys = new Set();
@@ -2269,18 +2282,16 @@
     if (prayerPreview?.unavailable) {
       addQueueItem({
         key: "prayer-unavailable",
-        label: "Prayer",
         title: "Prayer inbox unavailable",
-        detail: prayerPreview?.error || "Open Church Life to review the prayer queue directly.",
+        detail: prayerPreview?.error || "Open Church Life to review prayer directly.",
         actionTarget: "prayer",
       });
     } else {
       urgentPrayerRows.slice(0, 2).forEach((row) =>
         addQueueItem({
           key: `prayer-${homeDisplayName(row, row?.id || "request")}`,
-          label: "Prayer",
           title: homeDisplayName(row, "Prayer request"),
-          detail: "Awaiting a care response today.",
+          detail: "Needs a response today.",
           actionTarget: "prayer",
         })
       );
@@ -2289,36 +2300,32 @@
     if (visitorPreview?.unavailable) {
       addQueueItem({
         key: "visitor-unavailable",
-        label: "Follow-up",
         title: "Visitor follow-up unavailable",
-        detail: visitorPreview?.error || "Open Comms to review visitor follow-ups directly.",
+        detail: visitorPreview?.error || "Open Comms to review visitors directly.",
         actionTarget: "visitor-followup",
       });
     } else {
       firstTimeVisitorRows.slice(0, 2).forEach((row) =>
         addQueueItem({
           key: `visitor-${homeDisplayName(row, row?.visitorId || row?.memberId || "guest")}`,
-          label: "Visitor",
           title: homeDisplayName(row, "New visitor"),
-          detail: "A warm message or call can help them feel welcomed.",
+          detail: "A warm follow-up can help them feel welcomed.",
           actionTarget: "visitor-followup",
         })
       );
       missedThreeWeeksRows.slice(0, 2).forEach((row) =>
         addQueueItem({
           key: `care-${homeDisplayName(row, row?.memberId || "member")}`,
-          label: "Care",
           title: homeDisplayName(row, "Member care"),
-          detail: "Has not been seen in a few weeks and may appreciate a check-in.",
+          detail: "Hasn't been seen in a few weeks.",
           actionTarget: "absent-member-care",
         })
       );
       atRiskRows.slice(0, 1).forEach((row) =>
         addQueueItem({
           key: `risk-${homeDisplayName(row, row?.memberId || "member")}`,
-          label: "Risk signal",
           title: homeDisplayName(row, "At-risk member"),
-          detail: "Recent signals suggest a pastoral touch could help.",
+          detail: "Recent signals suggest a check-in could help.",
           actionTarget: "absent-member-care",
         })
       );
@@ -2327,9 +2334,8 @@
     if (!queueItems.length) {
       addQueueItem({
         key: "calm-day",
-        label: "Calm day",
         title: "No one is waiting for a follow-up right now.",
-        detail: "Use Comms or Church Life if you want to review the broader queue anyway.",
+        detail: "Open Comms or Church Life if you want a deeper review.",
         actionTarget: "",
       });
     }
@@ -2387,9 +2393,9 @@
       churchName,
       heroSummary: heroHighlights.join(" • "),
       heroDateLine: `Live on ${formatHomeLongDate(new Date())}`,
-      heroKpiLine: `Today ${formatMoney(stats.todayTotal)} • ${formatCount(stats.donorCount)} active donor${
+      heroKpiLine: `Today ${formatMoney(stats.todayTotal)} • ${formatCount(stats.donorCount)} donor${
         stats.donorCount === 1 ? "" : "s"
-      } • ${formatCount(stats.txCount)} transaction${stats.txCount === 1 ? "" : "s"} in view`,
+      } • ${formatCount(stats.txCount)} transaction${stats.txCount === 1 ? "" : "s"}`,
       readinessTitle,
       readinessSummary,
       readinessService,
@@ -2442,18 +2448,18 @@
     el.homeFollowupQueue.innerHTML = model.queueItems
       .map((item) => {
         const actionTarget = String(item?.actionTarget || "").trim();
+        const actionLabel = homeQueueActionLabel(actionTarget);
         const content = `
-          <span class="home-followup-badge">${escapeHtml(item.label || "Signal")}</span>
           <span class="home-followup-copy">
             <strong>${escapeHtml(item.title || "Follow-up")}</strong>
             <p>${escapeHtml(item.detail || "")}</p>
           </span>
+          ${actionLabel ? `<span class="home-followup-action">${escapeHtml(actionLabel)}</span>` : ""}
         `;
         if (actionTarget) {
           return `
             <button class="home-followup-item" type="button" data-home-care-action="${escapeHtml(actionTarget)}">
               ${content}
-              <span class="home-followup-chevron" aria-hidden="true">›</span>
             </button>
           `;
         }
