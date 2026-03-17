@@ -2679,7 +2679,16 @@ html[data-theme="light"] .btn.danger {
   background: #f2fbfc;
 }
 
-.super-workspace-panel {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) {
   gap: var(--space-5);
   padding: var(--space-5);
   border: 1px solid #e4e8f0;
@@ -2688,7 +2697,16 @@ html[data-theme="light"] .btn.danger {
   box-shadow: 0 16px 34px rgba(15, 23, 42, 0.08);
 }
 
-.super-workspace-panel .card {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .card {
   border-color: #e4e8f0;
   border-radius: 24px;
   background: #ffffff;
@@ -2696,7 +2714,16 @@ html[data-theme="light"] .btn.danger {
   color: #0b1324;
 }
 
-.super-workspace-panel .super-workspace-shell-card {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-shell-card {
   position: relative;
   overflow: hidden;
   display: grid;
@@ -2710,12 +2737,30 @@ html[data-theme="light"] .btn.danger {
     linear-gradient(180deg, #edf8fb 0%, #f7fbfd 100%);
 }
 
-.super-workspace-panel .super-workspace-shell-intro {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-shell-intro {
   display: grid;
   gap: 16px;
 }
 
-.super-workspace-panel .super-workspace-chip {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2730,20 +2775,56 @@ html[data-theme="light"] .btn.danger {
   font-weight: 700;
 }
 
-.super-workspace-panel .super-workspace-header {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-header {
   margin-bottom: 0;
   align-items: flex-start;
   gap: var(--space-4);
 }
 
-.super-workspace-panel .super-workspace-header > div,
-.super-workspace-panel .super-workspace-section-head > div {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-header > div,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-section-head > div {
   display: grid;
   gap: 8px;
   max-width: 760px;
 }
 
-.super-workspace-panel .super-workspace-header h2 {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-header h2 {
   margin: 0;
   font-size: clamp(2.05rem, 3.4vw, 2.85rem);
   line-height: 1;
@@ -2751,15 +2832,42 @@ html[data-theme="light"] .btn.danger {
   color: #0b1324;
 }
 
-.super-workspace-panel .super-workspace-header .meta-line {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-header .meta-line {
   margin: 0;
   color: #667085;
   font-size: 15px;
   line-height: 1.55;
 }
 
-.super-workspace-panel .super-workspace-filter-grid,
-.super-workspace-panel .super-workspace-action-grid {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-filter-grid,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-action-grid {
   gap: 14px;
   margin-bottom: 0;
   padding: 18px;
@@ -2769,21 +2877,66 @@ html[data-theme="light"] .btn.danger {
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04);
 }
 
-.super-workspace-panel .super-workspace-action-area {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-action-area {
   display: grid;
   gap: 14px;
 }
 
-.super-workspace-panel .super-workspace-action-grid--decision {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-action-grid--decision {
   background: #f9fcfd;
 }
 
-.super-workspace-panel .super-workspace-full {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-full {
   grid-column: 1 / -1;
 }
 
-.super-workspace-panel .field span,
-.super-workspace-panel .super-workspace-form-grid .field span {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .field span,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-form-grid .field span {
   color: #66758f;
   font-size: 12px;
   font-weight: 700;
@@ -2791,16 +2944,61 @@ html[data-theme="light"] .btn.danger {
   text-transform: uppercase;
 }
 
-.super-workspace-panel input,
-.super-workspace-panel select,
-.super-workspace-panel textarea {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) input,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) select,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) textarea {
   background: #ffffff;
   border-color: #d8e5ed;
   color: #0b1324;
 }
 
-.super-workspace-panel .super-workspace-summary,
-.super-workspace-panel #jobFormMeta {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-summary,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) #jobFormMeta {
   width: 100%;
   margin: 0;
   padding: 10px 14px;
@@ -2812,33 +3010,96 @@ html[data-theme="light"] .btn.danger {
   line-height: 1.5;
 }
 
-.super-workspace-panel #jobFormMeta.error {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) #jobFormMeta.error {
   border-color: rgba(248, 113, 113, 0.3);
   background: #fff5f5;
   color: #b42318;
 }
 
-.super-workspace-panel .super-workspace-surface-card {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-surface-card {
   display: grid;
   gap: 18px;
   padding: calc(var(--space-4) + 2px);
 }
 
-.super-workspace-panel .super-workspace-content-grid,
-.super-workspace-panel .super-workspace-detail-grid {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-content-grid,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-detail-grid {
   gap: 18px;
 }
 
-.super-workspace-panel .super-workspace-section {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-section {
   display: grid;
   gap: 12px;
 }
 
-.super-workspace-panel .super-workspace-info-grid {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-info-grid {
   gap: 18px;
 }
 
-.super-workspace-panel .super-workspace-info-card {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-info-card {
   align-content: start;
   padding: 18px;
   border: 1px solid #e4e8f0;
@@ -2847,12 +3108,30 @@ html[data-theme="light"] .btn.danger {
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.04);
 }
 
-.super-workspace-panel .super-workspace-data-list {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-data-list {
   display: grid;
   gap: 14px;
 }
 
-.super-workspace-panel .super-workspace-data-row {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-data-row {
   display: grid;
   gap: 6px;
   padding: 14px 16px;
@@ -2861,7 +3140,16 @@ html[data-theme="light"] .btn.danger {
   background: #fbfcfe;
 }
 
-.super-workspace-panel .super-workspace-data-label {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-data-label {
   color: #66758f;
   font-size: 12px;
   font-weight: 700;
@@ -2869,18 +3157,45 @@ html[data-theme="light"] .btn.danger {
   text-transform: uppercase;
 }
 
-.super-workspace-panel .super-workspace-data-value {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-data-value {
   margin: 0;
   color: #0b1324;
   font-size: 14px;
   line-height: 1.55;
 }
 
-.super-workspace-panel .super-workspace-checkbox-row {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-checkbox-row {
   padding-top: 0;
 }
 
-.super-workspace-panel .super-workspace-checkbox-row span:last-child {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-checkbox-row span:last-child {
   color: #0b1324;
   font-size: 14px;
   font-weight: 600;
@@ -2888,66 +3203,183 @@ html[data-theme="light"] .btn.danger {
   text-transform: none;
 }
 
-.super-workspace-panel .super-workspace-section-head {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-section-head {
   align-items: flex-start;
   margin-bottom: 0;
 }
 
-.super-workspace-panel .super-workspace-section-head h2 {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-section-head h2 {
   margin: 0;
   font-size: 1.45rem;
   letter-spacing: -0.04em;
   color: #0b1324;
 }
 
-.super-workspace-panel .super-workspace-section-head .meta-line,
-.super-workspace-panel .super-workspace-section .meta-line {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-section-head .meta-line,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-section .meta-line {
   margin: 0;
   color: #667085;
   max-width: 720px;
 }
 
-.super-workspace-panel .super-workspace-subtitle {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-subtitle {
   margin: 0;
   font-size: 1.05rem;
   letter-spacing: -0.02em;
   color: #0b1324;
 }
 
-.super-workspace-panel .super-workspace-table-wrap {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-table-wrap {
   border-color: #e4e8f0;
   border-radius: 22px;
   background: #ffffff;
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
 }
 
-.super-workspace-panel .super-workspace-table-wrap thead th {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-table-wrap thead th {
   background: #f7f9fc;
   color: #66758f;
 }
 
-.super-workspace-panel .super-workspace-table-wrap th,
-.super-workspace-panel .super-workspace-table-wrap td {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-table-wrap th,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-table-wrap td {
   border-bottom-color: #e9edf4;
   color: #0b1324;
 }
 
-.super-workspace-panel .super-workspace-table-wrap tbody tr:nth-child(even) {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-table-wrap tbody tr:nth-child(even) {
   background: #fbfcfe;
 }
 
-.super-workspace-panel .super-workspace-table-wrap tbody tr:hover {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-table-wrap tbody tr:hover {
   background: #f2fbfc;
 }
 
-.super-workspace-panel .super-workspace-stat-grid {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-stat-grid {
   border-color: #e4e8f0;
   border-radius: 24px;
   background: #ffffff;
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
 }
 
-.super-workspace-panel .super-workspace-stat-grid .stat-card {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-stat-grid .stat-card {
   border-color: rgba(14, 165, 163, 0.12);
   border-radius: 20px;
   background: rgba(230, 247, 250, 0.64);
@@ -2955,40 +3387,121 @@ html[data-theme="light"] .btn.danger {
   padding: 18px 16px;
 }
 
-.super-workspace-panel .super-workspace-stat-grid .stat-card p {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-stat-grid .stat-card p {
   color: #66758f;
 }
 
-.super-workspace-panel .super-workspace-stat-grid .stat-card h3 {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-stat-grid .stat-card h3 {
   margin-top: 10px;
   font-size: clamp(1.6rem, 2vw, 2rem);
   letter-spacing: -0.04em;
   color: #0b1324;
 }
 
-.super-workspace-panel .insight-chart {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .insight-chart {
   border-color: #e4e8f0;
   border-radius: 22px;
   background: #ffffff;
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
 }
 
-.super-workspace-panel .super-workspace-header .btn,
-.super-workspace-panel .super-workspace-filter-grid .btn,
-.super-workspace-panel .super-workspace-action-grid .btn {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-header .btn,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-filter-grid .btn,
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-action-grid .btn {
   min-height: 44px;
   padding-inline: 16px;
 }
 
-.super-workspace-panel .btn.primary {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .btn.primary {
   box-shadow: 0 10px 20px rgba(14, 165, 163, 0.18);
 }
 
-.super-workspace-panel .super-workspace-form-grid {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-form-grid {
   gap: 14px 16px;
 }
 
-.super-workspace-panel .super-workspace-form-grid textarea {
+:is(
+  #panel-onboarding,
+  #panel-bookings,
+  #panel-jobs,
+  #panel-funds,
+  #panel-members,
+  #panel-transactions,
+  #panel-settings,
+  #panel-audit
+) .super-workspace-form-grid textarea {
   min-height: 96px;
 }
 
@@ -3671,17 +4184,53 @@ html[data-theme="light"] .badge.inactive {
     flex-direction: column;
   }
 
-  .super-workspace-panel {
+  :is(
+    #panel-onboarding,
+    #panel-bookings,
+    #panel-jobs,
+    #panel-funds,
+    #panel-members,
+    #panel-transactions,
+    #panel-settings,
+    #panel-audit
+  ) {
     padding: var(--space-4);
     border-radius: 24px;
   }
 
-  .super-workspace-panel .super-workspace-shell-card,
-  .super-workspace-panel .super-workspace-surface-card {
+  :is(
+    #panel-onboarding,
+    #panel-bookings,
+    #panel-jobs,
+    #panel-funds,
+    #panel-members,
+    #panel-transactions,
+    #panel-settings,
+    #panel-audit
+  ) .super-workspace-shell-card,
+  :is(
+    #panel-onboarding,
+    #panel-bookings,
+    #panel-jobs,
+    #panel-funds,
+    #panel-members,
+    #panel-transactions,
+    #panel-settings,
+    #panel-audit
+  ) .super-workspace-surface-card {
     padding: var(--space-5);
   }
 
-  .super-workspace-panel .super-workspace-header {
+  :is(
+    #panel-onboarding,
+    #panel-bookings,
+    #panel-jobs,
+    #panel-funds,
+    #panel-members,
+    #panel-transactions,
+    #panel-settings,
+    #panel-audit
+  ) .super-workspace-header {
     flex-direction: column;
   }
 
