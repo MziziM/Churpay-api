@@ -2233,6 +2233,19 @@ html[data-theme="light"] .btn.danger {
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
 }
 
+#panel-dashboard.super-overview-panel .super-overview-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 24px;
+  align-items: start;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-left,
+#panel-dashboard.super-overview-panel .super-overview-right {
+  min-width: 0;
+}
+
 #panel-dashboard.super-overview-panel .super-overview-section {
   display: grid;
   gap: 12px;
@@ -2277,10 +2290,16 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-dashboard.super-overview-panel .super-overview-table-wrap {
+  width: 100%;
+  overflow-x: auto;
   border-color: #e4e8f0;
   border-radius: 22px;
   background: #ffffff;
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-dashboard.super-overview-panel .card {
+  height: auto;
 }
 
 #panel-dashboard.super-overview-panel .super-overview-table-wrap thead th {
@@ -4048,6 +4067,12 @@ html[data-theme="light"] .badge.inactive {
   }
 
   .inline-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  #panel-dashboard.super-overview-panel .super-overview-grid {
     grid-template-columns: 1fr;
   }
 }
