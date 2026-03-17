@@ -855,6 +855,13 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   align-items: stretch;
 }
 
+#panel-dashboard.home-panel .home-hero-stack {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+
 #panel-dashboard.home-panel .home-hero-card {
   min-height: 100%;
   align-content: start;
