@@ -2680,14 +2680,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) {
   gap: var(--space-5);
   padding: var(--space-5);
@@ -2698,14 +2698,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .card {
   border-color: #e4e8f0;
   border-radius: 24px;
@@ -2715,14 +2715,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-shell-card {
   position: relative;
   overflow: hidden;
@@ -2738,28 +2738,28 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-shell-intro {
   display: grid;
   gap: 16px;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-chip {
   display: inline-flex;
   align-items: center;
@@ -2776,14 +2776,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-header {
   margin-bottom: 0;
   align-items: flex-start;
@@ -2791,24 +2791,24 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-header > div,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-section-head > div {
   display: grid;
   gap: 8px;
@@ -2816,14 +2816,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-header h2 {
   margin: 0;
   font-size: clamp(2.05rem, 3.4vw, 2.85rem);
@@ -2833,14 +2833,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-header .meta-line {
   margin: 0;
   color: #667085;
@@ -2849,24 +2849,24 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-filter-grid,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-action-grid {
   gap: 14px;
   margin-bottom: 0;
@@ -2878,64 +2878,64 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-action-area {
   display: grid;
   gap: 14px;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-action-grid--decision {
   background: #f9fcfd;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-full {
   grid-column: 1 / -1;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .field span,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-form-grid .field span {
   color: #66758f;
   font-size: 12px;
@@ -2945,34 +2945,34 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) input,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) select,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) textarea {
   background: #ffffff;
   border-color: #d8e5ed;
@@ -2980,24 +2980,24 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-summary,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) #jobFormMeta {
   width: 100%;
   margin: 0;
@@ -3011,14 +3011,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) #jobFormMeta.error {
   border-color: rgba(248, 113, 113, 0.3);
   background: #fff5f5;
@@ -3026,14 +3026,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-surface-card {
   display: grid;
   gap: 18px;
@@ -3041,64 +3041,64 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-content-grid,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-detail-grid {
   gap: 18px;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-section {
   display: grid;
   gap: 12px;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-info-grid {
   gap: 18px;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-info-card {
   align-content: start;
   padding: 18px;
@@ -3109,28 +3109,28 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-data-list {
   display: grid;
   gap: 14px;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-data-row {
   display: grid;
   gap: 6px;
@@ -3141,14 +3141,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-data-label {
   color: #66758f;
   font-size: 12px;
@@ -3158,14 +3158,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-data-value {
   margin: 0;
   color: #0b1324;
@@ -3174,27 +3174,27 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-checkbox-row {
   padding-top: 0;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-checkbox-row span:last-child {
   color: #0b1324;
   font-size: 14px;
@@ -3204,28 +3204,28 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-section-head {
   align-items: flex-start;
   margin-bottom: 0;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-section-head h2 {
   margin: 0;
   font-size: 1.45rem;
@@ -3234,24 +3234,24 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-section-head .meta-line,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-section .meta-line {
   margin: 0;
   color: #667085;
@@ -3259,14 +3259,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-subtitle {
   margin: 0;
   font-size: 1.05rem;
@@ -3275,14 +3275,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-table-wrap {
   border-color: #e4e8f0;
   border-radius: 22px;
@@ -3291,78 +3291,78 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-table-wrap thead th {
   background: #f7f9fc;
   color: #66758f;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-table-wrap th,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-table-wrap td {
   border-bottom-color: #e9edf4;
   color: #0b1324;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-table-wrap tbody tr:nth-child(even) {
   background: #fbfcfe;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-table-wrap tbody tr:hover {
   background: #f2fbfc;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-stat-grid {
   border-color: #e4e8f0;
   border-radius: 24px;
@@ -3371,14 +3371,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-stat-grid .stat-card {
   border-color: rgba(14, 165, 163, 0.12);
   border-radius: 20px;
@@ -3388,27 +3388,27 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-stat-grid .stat-card p {
   color: #66758f;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-stat-grid .stat-card h3 {
   margin-top: 10px;
   font-size: clamp(1.6rem, 2vw, 2rem);
@@ -3417,14 +3417,14 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .insight-chart {
   border-color: #e4e8f0;
   border-radius: 22px;
@@ -3433,74 +3433,74 @@ html[data-theme="light"] .btn.danger {
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-header .btn,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-filter-grid .btn,
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-action-grid .btn {
   min-height: 44px;
   padding-inline: 16px;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .btn.primary {
   box-shadow: 0 10px 20px rgba(14, 165, 163, 0.18);
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-form-grid {
   gap: 14px 16px;
 }
 
 :is(
-  #panel-onboarding,
-  #panel-bookings,
-  #panel-jobs,
-  #panel-funds,
-  #panel-members,
-  #panel-transactions,
-  #panel-settings,
-  #panel-audit
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
 ) .super-workspace-form-grid textarea {
   min-height: 96px;
 }
@@ -4185,51 +4185,51 @@ html[data-theme="light"] .badge.inactive {
   }
 
   :is(
-    #panel-onboarding,
-    #panel-bookings,
-    #panel-jobs,
-    #panel-funds,
-    #panel-members,
-    #panel-transactions,
-    #panel-settings,
-    #panel-audit
+    #panel-onboarding.super-workspace-panel,
+    #panel-bookings.super-workspace-panel,
+    #panel-jobs.super-workspace-panel,
+    #panel-funds.super-workspace-panel,
+    #panel-members.super-workspace-panel,
+    #panel-transactions.super-workspace-panel,
+    #panel-settings.super-workspace-panel,
+    #panel-audit.super-workspace-panel
   ) {
     padding: var(--space-4);
     border-radius: 24px;
   }
 
   :is(
-    #panel-onboarding,
-    #panel-bookings,
-    #panel-jobs,
-    #panel-funds,
-    #panel-members,
-    #panel-transactions,
-    #panel-settings,
-    #panel-audit
+    #panel-onboarding.super-workspace-panel,
+    #panel-bookings.super-workspace-panel,
+    #panel-jobs.super-workspace-panel,
+    #panel-funds.super-workspace-panel,
+    #panel-members.super-workspace-panel,
+    #panel-transactions.super-workspace-panel,
+    #panel-settings.super-workspace-panel,
+    #panel-audit.super-workspace-panel
   ) .super-workspace-shell-card,
   :is(
-    #panel-onboarding,
-    #panel-bookings,
-    #panel-jobs,
-    #panel-funds,
-    #panel-members,
-    #panel-transactions,
-    #panel-settings,
-    #panel-audit
+    #panel-onboarding.super-workspace-panel,
+    #panel-bookings.super-workspace-panel,
+    #panel-jobs.super-workspace-panel,
+    #panel-funds.super-workspace-panel,
+    #panel-members.super-workspace-panel,
+    #panel-transactions.super-workspace-panel,
+    #panel-settings.super-workspace-panel,
+    #panel-audit.super-workspace-panel
   ) .super-workspace-surface-card {
     padding: var(--space-5);
   }
 
   :is(
-    #panel-onboarding,
-    #panel-bookings,
-    #panel-jobs,
-    #panel-funds,
-    #panel-members,
-    #panel-transactions,
-    #panel-settings,
-    #panel-audit
+    #panel-onboarding.super-workspace-panel,
+    #panel-bookings.super-workspace-panel,
+    #panel-jobs.super-workspace-panel,
+    #panel-funds.super-workspace-panel,
+    #panel-members.super-workspace-panel,
+    #panel-transactions.super-workspace-panel,
+    #panel-settings.super-workspace-panel,
+    #panel-audit.super-workspace-panel
   ) .super-workspace-header {
     flex-direction: column;
   }
