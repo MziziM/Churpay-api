@@ -615,10 +615,18 @@
           </div>
         </section>
 
-        <section id="panel-onboarding" class="panel hidden">
-          <div class="card">
-            <div class="card-head"><h2>Church onboarding requests</h2></div>
-            <div class="filter-grid compact-grid">
+        <section id="panel-onboarding" class="panel hidden super-workspace-panel super-onboarding-panel">
+          <div class="card super-workspace-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Activation</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Church onboarding requests</h2>
+                  <p class="meta-line">Review documents, fix details, and approve churches from one calmer activation queue.</p>
+                </div>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid super-workspace-filter-grid">
               <label class="field">
                 <span>Status</span>
                 <select id="onboardingStatusSelect">
@@ -638,8 +646,8 @@
               </label>
               <button id="applyOnboardingFiltersBtn" class="btn primary" type="button">Apply</button>
             </div>
-            <div id="onboardingMeta" class="meta-line">Loading...</div>
-            <div class="table-wrap">
+            <div id="onboardingMeta" class="meta-line super-workspace-summary">Loading...</div>
+            <div class="table-wrap super-workspace-table-wrap">
               <table>
                 <thead>
                   <tr>
@@ -659,59 +667,70 @@
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-head"><h2>Request detail</h2></div>
-            <div id="onboardingDetailsMeta" class="meta-line">Select a request to view details.</div>
-            <div class="two-col-grid">
-              <section>
-                <h3>Church details</h3>
+          <div class="card super-workspace-surface-card super-workspace-detail-card">
+            <div class="card-head super-workspace-section-head"><h2>Request detail</h2></div>
+            <div id="onboardingDetailsMeta" class="meta-line super-workspace-summary">Select a request to view details.</div>
+            <div class="two-col-grid super-workspace-detail-grid">
+              <section class="super-workspace-section">
+                <h3 class="super-workspace-subtitle">Church details</h3>
                 <div id="onboardingDetailsChurch" class="meta-stack"></div>
               </section>
-              <section>
-                <h3>Admin details</h3>
+              <section class="super-workspace-section">
+                <h3 class="super-workspace-subtitle">Admin details</h3>
                 <div id="onboardingDetailsAdmin" class="meta-stack"></div>
               </section>
             </div>
-            <div class="filter-grid compact-grid">
-              <label class="field" style="grid-column: 1 / -1;">
+            <div class="super-workspace-action-area">
+              <label class="field super-workspace-full">
                 <span>Review comment</span>
                 <textarea id="onboardingReviewNoteInput" rows="2" placeholder="Required when rejecting. Optional when approving."></textarea>
               </label>
-              <button id="onboardingDownloadCipcBtn" class="btn ghost" type="button">Preview CIPC</button>
-              <button id="onboardingDownloadBankBtn" class="btn ghost" type="button">Preview bank letter</button>
-              <button id="onboardingEditBtn" class="btn ghost" type="button">Edit details</button>
-              <button id="onboardingReplaceCipcBtn" class="btn ghost" type="button">Replace CIPC</button>
-              <button id="onboardingReplaceBankBtn" class="btn ghost" type="button">Replace bank letter</button>
-              <button id="onboardingApproveBtn" class="btn primary" type="button">Approve</button>
-              <button id="onboardingRejectBtn" class="btn danger" type="button">Reject</button>
-              <button id="onboardingDeleteBtn" class="btn danger ghost" type="button">Delete (rejected)</button>
+              <div class="filter-grid compact-grid super-workspace-action-grid">
+                <button id="onboardingDownloadCipcBtn" class="btn ghost" type="button">Preview CIPC</button>
+                <button id="onboardingDownloadBankBtn" class="btn ghost" type="button">Preview bank letter</button>
+                <button id="onboardingEditBtn" class="btn ghost" type="button">Edit details</button>
+                <button id="onboardingReplaceCipcBtn" class="btn ghost" type="button">Replace CIPC</button>
+                <button id="onboardingReplaceBankBtn" class="btn ghost" type="button">Replace bank letter</button>
+              </div>
+              <div class="filter-grid compact-grid super-workspace-action-grid super-workspace-action-grid--decision">
+                <button id="onboardingApproveBtn" class="btn primary" type="button">Approve</button>
+                <button id="onboardingRejectBtn" class="btn danger" type="button">Reject</button>
+                <button id="onboardingDeleteBtn" class="btn danger ghost" type="button">Delete (rejected)</button>
+              </div>
             </div>
-            <div id="onboardingActionMeta" class="meta-line">Approval creates/promotes the church admin account.</div>
+            <div id="onboardingActionMeta" class="meta-line super-workspace-summary">Approval creates/promotes the church admin account.</div>
           </div>
         </section>
 
-        <section id="panel-bookings" class="panel hidden">
-          <div class="card">
-            <div class="card-head">
-              <h2>Growth Ops & CRM</h2>
-              <button id="refreshBookingsBtn" class="btn ghost" type="button">Refresh growth ops</button>
+        <section id="panel-bookings" class="panel hidden super-workspace-panel super-growth-panel">
+          <div class="card super-workspace-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Growth Ops</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Growth Ops & CRM</h2>
+                  <p class="meta-line">Keep demos, onboarding momentum, and at-risk churches inside one quieter operating rail.</p>
+                </div>
+                <button id="refreshBookingsBtn" class="btn ghost" type="button">Refresh growth ops</button>
+              </div>
             </div>
-            <p id="bookingsMeta" class="meta-line">Run demos from one clean queue, then jump straight into the next growth action.</p>
-            <div class="card-grid">
-              <article class="stat-card"><p>Leads</p><h3 id="crmLeadsTotal">0</h3></article>
-              <article class="stat-card"><p>Demos booked</p><h3 id="crmBookedTotal">0</h3></article>
-              <article class="stat-card"><p>Onboarding pending</p><h3 id="crmPendingOnboardingTotal">0</h3></article>
-              <article class="stat-card"><p>Growth active</p><h3 id="crmGrowthActiveTotal">0</h3></article>
-              <article class="stat-card"><p>At risk</p><h3 id="crmAtRiskTotal">0</h3></article>
-              <article class="stat-card"><p>Pipeline rows</p><h3 id="crmPipelineRowsTotal">0</h3></article>
-            </div>
+            <p id="bookingsMeta" class="meta-line super-workspace-summary">Run demos from one clean queue, then jump straight into the next growth action.</p>
           </div>
 
-          <div class="card two-col-grid">
-            <section>
-              <div class="card-head"><h2>CRM pipeline</h2></div>
+          <div class="card card-grid super-workspace-stat-grid">
+            <article class="stat-card"><p>Leads</p><h3 id="crmLeadsTotal">0</h3></article>
+            <article class="stat-card"><p>Demos booked</p><h3 id="crmBookedTotal">0</h3></article>
+            <article class="stat-card"><p>Onboarding pending</p><h3 id="crmPendingOnboardingTotal">0</h3></article>
+            <article class="stat-card"><p>Growth active</p><h3 id="crmGrowthActiveTotal">0</h3></article>
+            <article class="stat-card"><p>At risk</p><h3 id="crmAtRiskTotal">0</h3></article>
+            <article class="stat-card"><p>Pipeline rows</p><h3 id="crmPipelineRowsTotal">0</h3></article>
+          </div>
+
+          <div class="card two-col-grid super-workspace-surface-card super-workspace-content-grid">
+            <section class="super-workspace-section">
+              <div class="card-head super-workspace-section-head"><h2>CRM pipeline</h2></div>
               <p id="crmPipelineMeta" class="meta-line">Loading growth pipeline...</p>
-              <div class="table-wrap">
+              <div class="table-wrap super-workspace-table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -728,16 +747,21 @@
                 </table>
               </div>
             </section>
-            <section>
-              <div class="card-head"><h2>Growth demand graph</h2></div>
+            <section class="super-workspace-section">
+              <div class="card-head super-workspace-section-head"><h2>Growth demand graph</h2></div>
               <p id="crmTrendMeta" class="meta-line">Bookings and trials trend for the current lookback window.</p>
-              <div id="crmTrendChart" class="insight-chart"></div>
+              <div id="crmTrendChart" class="insight-chart super-workspace-chart"></div>
             </section>
           </div>
 
-          <div class="card">
-            <div class="card-head"><h2>Demo bookings</h2></div>
-            <div class="filter-grid compact-grid">
+          <div class="card super-workspace-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Demo bookings</h2>
+                <p class="meta-line">Keep the live queue, filters, and next actions close together.</p>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid super-workspace-filter-grid">
               <label class="field">
                 <span>Status</span>
                 <select id="bookingsStatusSelect">
@@ -757,7 +781,7 @@
               </label>
               <button id="applyBookingsFiltersBtn" class="btn primary" type="button">Apply</button>
             </div>
-            <div class="table-wrap">
+            <div class="table-wrap super-workspace-table-wrap">
               <table>
                 <thead>
                   <tr>
@@ -776,13 +800,19 @@
           </div>
         </section>
 
-        <section id="panel-jobs" class="panel hidden">
-          <div class="card">
-            <div class="card-head">
-              <h2>Job adverts</h2>
-              <button id="openCreateJobBtn" class="btn primary" type="button">Create advert</button>
+        <section id="panel-jobs" class="panel hidden super-workspace-panel super-jobs-panel">
+          <div class="card super-workspace-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Jobs</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Job adverts</h2>
+                  <p class="meta-line">Keep the advert queue readable, with creation and publishing controls anchored in one place.</p>
+                </div>
+                <button id="openCreateJobBtn" class="btn primary" type="button">Create advert</button>
+              </div>
             </div>
-            <div class="filter-grid compact-grid">
+            <div class="filter-grid compact-grid super-workspace-filter-grid">
               <label class="field">
                 <span>Status</span>
                 <select id="jobsStatusSelect">
@@ -808,8 +838,8 @@
               </label>
               <button id="applyJobsFiltersBtn" class="btn ghost" type="button">Apply</button>
             </div>
-            <div id="jobsMeta" class="meta-line">Loading...</div>
-            <div class="table-wrap">
+            <div id="jobsMeta" class="meta-line super-workspace-summary">Loading...</div>
+            <div class="table-wrap super-workspace-table-wrap">
               <table>
                 <thead>
                   <tr>
@@ -828,9 +858,14 @@
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-head"><h2 id="jobFormHeading">Create job advert</h2></div>
-            <form id="jobForm" class="form-grid">
+          <div class="card super-workspace-surface-card super-workspace-form-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2 id="jobFormHeading">Create job advert</h2>
+                <p class="meta-line">Create or revise adverts without leaving the jobs workspace.</p>
+              </div>
+            </div>
+            <form id="jobForm" class="form-grid super-workspace-form-grid">
               <input id="jobIdInput" type="hidden" />
               <label class="field">
                 <span>Title</span>
@@ -892,7 +927,7 @@
                 <span>Expires at (optional)</span>
                 <input id="jobExpiresAtInput" type="datetime-local" />
               </label>
-              <div class="filter-grid compact-grid">
+              <div class="filter-grid compact-grid super-workspace-action-grid super-workspace-action-grid--form">
                 <button id="saveJobBtn" class="btn primary" type="submit">Save advert</button>
                 <button id="resetJobFormBtn" class="btn ghost" type="button">Reset</button>
                 <button id="deleteJobBtn" class="btn danger" type="button" disabled>Delete advert</button>
@@ -929,15 +964,24 @@
           </div>
         </section>
 
-        <section id="panel-funds" class="panel hidden">
-          <div class="card">
-            <div class="card-head"><h2>Funds</h2></div>
-            <div class="filter-grid compact-grid">
+        <section id="panel-funds" class="panel hidden super-workspace-panel super-funds-panel">
+          <div class="card super-workspace-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Revenue Tools</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Funds</h2>
+                  <p class="meta-line">Maintain fund records, QR access, and availability without crowding the revenue workspace.</p>
+                </div>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid super-workspace-filter-grid">
               <label class="field"><span>Church</span><select id="fundChurchSelect"><option value="">All churches</option></select></label>
               <label class="field"><span>Search</span><input id="fundSearchInput" type="text" placeholder="Fund or code" /></label>
-              <button id="applyFundFiltersBtn" class="btn ghost" type="button">Apply</button>
+              <button id="applyFundFiltersBtn" class="btn primary" type="button">Apply</button>
             </div>
-            <div class="table-wrap">
+            <p class="meta-line super-workspace-summary">Use row actions to view QR, rename funds, or toggle availability.</p>
+            <div class="table-wrap super-workspace-table-wrap">
               <table>
                 <thead><tr><th>Name</th><th>Code</th><th>Church</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
                 <tbody id="fundsBody"></tbody>
@@ -946,16 +990,25 @@
           </div>
         </section>
 
-        <section id="panel-members" class="panel hidden">
-          <div class="card">
-            <div class="card-head"><h2>Members</h2></div>
-            <div class="filter-grid compact-grid">
+        <section id="panel-members" class="panel hidden super-workspace-panel super-members-panel">
+          <div class="card super-workspace-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Members</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Members</h2>
+                  <p class="meta-line">Review accounts, church assignment, and recovery actions from one calmer member control surface.</p>
+                </div>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid super-workspace-filter-grid">
               <label class="field"><span>Search</span><input id="memberSearchInput" type="text" placeholder="Name, email, phone" /></label>
               <label class="field"><span>Role</span><select id="memberRoleSelect"><option value="">All roles</option><option value="super">Super</option><option value="admin">Admin</option><option value="accountant">Accountant</option><option value="member">Member</option></select></label>
               <label class="field"><span>Church</span><select id="memberChurchSelect"><option value="">All churches</option></select></label>
-              <button id="applyMemberFiltersBtn" class="btn ghost" type="button">Apply</button>
+              <button id="applyMemberFiltersBtn" class="btn primary" type="button">Apply</button>
             </div>
-            <div class="table-wrap">
+            <p class="meta-line super-workspace-summary">Use Manage in the row to edit details, role, DOB, password resets, or inactive-member cleanup.</p>
+            <div class="table-wrap super-workspace-table-wrap">
               <table>
                 <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Date of birth</th><th>Church</th><th>Role</th><th>Last active</th><th>Inactive for</th><th>Joined</th><th class="member-actions-header-col">Actions</th></tr></thead>
                 <tbody id="membersBody"></tbody>
