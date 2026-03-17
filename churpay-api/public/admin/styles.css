@@ -848,6 +848,350 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   color: #0ea5a3;
 }
 
+#panel-dashboard.home-panel .home-shell-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.9fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+#panel-dashboard.home-panel .home-hero-card {
+  min-height: 100%;
+  align-content: start;
+  gap: 22px;
+}
+
+#panel-dashboard.home-panel .home-hero-copy {
+  gap: 14px;
+  max-width: 720px;
+}
+
+#panel-dashboard.home-panel .home-hero-summary {
+  margin: 0;
+  max-width: 720px;
+  color: #0b1324;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+#panel-dashboard.home-panel .home-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+#panel-dashboard.home-panel .home-hero-actions .btn,
+#panel-dashboard.home-panel .home-readiness-card .btn {
+  min-height: 46px;
+  padding-inline: 18px;
+}
+
+#panel-dashboard.home-panel .home-hero-meta,
+#panel-dashboard.home-panel .home-giving-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#panel-dashboard.home-panel .home-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #dbe4ec;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  color: #4f5d75;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#panel-dashboard.home-panel .home-meta-pill strong {
+  color: #0b1324;
+  font-weight: 700;
+}
+
+#panel-dashboard.home-panel .home-readiness-card,
+#panel-dashboard.home-panel .home-ministry-card,
+#panel-dashboard.home-panel .home-followup-card,
+#panel-dashboard.home-panel .home-giving-card,
+#panel-dashboard.home-panel .home-health-card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+#panel-dashboard.home-panel .home-readiness-card {
+  align-content: start;
+  border-color: rgba(14, 165, 163, 0.12);
+  background: linear-gradient(180deg, #fbfeff 0%, #f5f9fd 100%);
+}
+
+#panel-dashboard.home-panel .home-readiness-list {
+  display: grid;
+  gap: 12px;
+}
+
+#panel-dashboard.home-panel .home-readiness-item {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid #e6ebf2;
+  border-radius: 18px;
+  background: #ffffff;
+}
+
+#panel-dashboard.home-panel .home-readiness-label {
+  color: #66758f;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+#panel-dashboard.home-panel .home-readiness-item strong {
+  color: #0b1324;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+#panel-dashboard.home-panel .home-quick-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#panel-dashboard.home-panel .home-action-card {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 18px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+
+#panel-dashboard.home-panel .home-action-card:hover {
+  border-color: rgba(14, 165, 163, 0.22);
+  background: #f9fcfd;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
+  transform: translateY(-1px);
+}
+
+#panel-dashboard.home-panel .home-action-card:focus-visible {
+  outline: 2px solid rgba(14, 165, 163, 0.3);
+  outline-offset: 2px;
+}
+
+#panel-dashboard.home-panel .home-action-kicker {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(14, 165, 163, 0.08);
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#panel-dashboard.home-panel .home-action-card strong {
+  font-size: 1.02rem;
+  letter-spacing: -0.02em;
+}
+
+#panel-dashboard.home-panel .home-action-card p {
+  margin: 0;
+  color: #58657d;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+#panel-dashboard.home-panel .home-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+  gap: 18px;
+  align-items: start;
+}
+
+#panel-dashboard.home-panel .home-ministry-grid,
+#panel-dashboard.home-panel .home-giving-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#panel-dashboard.home-panel .home-mini-stat {
+  height: 100%;
+}
+
+#panel-dashboard.home-panel .home-mini-stat-note {
+  margin-top: 4px;
+  color: #667085;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+#panel-dashboard.home-panel .home-followup-list {
+  display: grid;
+  gap: 12px;
+}
+
+#panel-dashboard.home-panel .home-followup-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #e6ebf2;
+  border-radius: 18px;
+  background: #fbfcfe;
+}
+
+#panel-dashboard.home-panel button.home-followup-item {
+  appearance: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+#panel-dashboard.home-panel button.home-followup-item:hover {
+  border-color: rgba(14, 165, 163, 0.22);
+  background: #f2fbfc;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.06);
+  transform: translateY(-1px);
+}
+
+#panel-dashboard.home-panel button.home-followup-item:focus-visible {
+  outline: 2px solid rgba(14, 165, 163, 0.3);
+  outline-offset: 2px;
+}
+
+#panel-dashboard.home-panel .home-followup-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(14, 165, 163, 0.08);
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#panel-dashboard.home-panel .home-followup-copy {
+  display: grid;
+  gap: 6px;
+}
+
+#panel-dashboard.home-panel .home-followup-copy strong {
+  color: #0b1324;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+#panel-dashboard.home-panel .home-followup-copy p {
+  margin: 0;
+  color: #58657d;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+#panel-dashboard.home-panel .home-followup-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  color: #0f766e;
+  font-size: 22px;
+  line-height: 1;
+}
+
+#panel-dashboard.home-panel .home-health-signal-list {
+  display: grid;
+  gap: 12px;
+}
+
+#panel-dashboard.home-panel .home-signal-item {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e6ebf2;
+  border-radius: 18px;
+  background: #fbfcfe;
+}
+
+#panel-dashboard.home-panel .home-signal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#panel-dashboard.home-panel .home-signal-label {
+  color: #0b1324;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#panel-dashboard.home-panel .home-signal-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(14, 165, 163, 0.08);
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#panel-dashboard.home-panel .home-signal-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e9eef4;
+}
+
+#panel-dashboard.home-panel .home-signal-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #20b5b2 0%, #0ea5a3 100%);
+}
+
+#panel-dashboard.home-panel .home-signal-item p {
+  margin: 0;
+  color: #58657d;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
 #panel-dashboard.home-panel .home-stat-grid {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 14px;
@@ -910,6 +1254,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel .table-wrap {
+  overflow-x: auto;
   border-color: #e4e8f0;
   border-radius: 18px;
   background: #ffffff;
@@ -961,7 +1306,12 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 
 #panel-dashboard.home-panel .home-table-section {
   display: grid;
-  gap: 0;
+  gap: 14px;
+}
+
+#panel-dashboard.home-panel .home-chart-card,
+#panel-dashboard.home-panel .home-data-card {
+  background: #fcfdff;
 }
 
 #panel-dashboard.home-panel .home-focus-card {
@@ -4045,6 +4395,15 @@ html[data-theme="light"] .badge.inactive {
 }
 
 @media (max-width: 1240px) {
+  #panel-dashboard.home-panel .home-shell-grid,
+  #panel-dashboard.home-panel .home-dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #panel-dashboard.home-panel .home-quick-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .card-grid {
     grid-template-columns: repeat(3, minmax(130px, 1fr));
   }
@@ -4067,6 +4426,16 @@ html[data-theme="light"] .badge.inactive {
   }
 
   .inline-form {
+    grid-template-columns: 1fr;
+  }
+
+  #panel-dashboard.home-panel .home-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #panel-dashboard.home-panel .home-ministry-grid,
+  #panel-dashboard.home-panel .home-giving-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -4100,21 +4469,32 @@ html[data-theme="light"] .badge.inactive {
     width: 100%;
   }
 
-  #panel-dashboard.home-panel .home-focus-card {
+  #panel-dashboard.home-panel .home-shell-grid,
+  #panel-dashboard.home-panel .home-dashboard-grid,
+  #panel-dashboard.home-panel .home-quick-actions-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #panel-dashboard.home-panel .home-hero-actions .btn,
+  #panel-dashboard.home-panel .home-readiness-card .btn {
+    width: 100%;
+  }
+
+  #panel-dashboard.home-panel .home-hero-meta {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  #panel-dashboard.home-panel .home-focus-card .btn {
-    width: 100%;
-  }
-
-  #panel-dashboard.home-panel .home-health-grid {
-    grid-template-columns: 1fr;
-  }
-
+  #panel-dashboard.home-panel .home-readiness-card,
+  #panel-dashboard.home-panel .home-ministry-card,
+  #panel-dashboard.home-panel .home-followup-card,
+  #panel-dashboard.home-panel .home-giving-card,
   #panel-dashboard.home-panel .home-health-card {
     padding: var(--space-5);
+  }
+
+  #panel-dashboard.home-panel .home-followup-item {
+    grid-template-columns: 1fr;
   }
 
   #panel-operations.church-life-shell {

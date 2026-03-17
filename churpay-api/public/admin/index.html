@@ -174,101 +174,178 @@
 
       <main class="content">
         <section id="panel-dashboard" class="panel home-panel">
-          <div class="card home-hero-card">
-            <div class="home-hero-head">
+          <div class="home-shell-grid">
+            <div class="card home-hero-card">
               <div class="home-hero-copy">
-                <span class="home-chip is-primary">Home</span>
-                <h2>Today at your church</h2>
-                <p class="home-hero-lead">See giving, donors, and recent activity in one calm workspace.</p>
+                <span class="home-chip is-primary">Admin Home</span>
+                <h2 id="homeHeroTitle">Today at your church</h2>
+                <p id="homeHeroSummary" class="home-hero-summary">Loading your live ministry snapshot...</p>
+                <p class="home-hero-lead">Stay close to ministry readiness, care signals, and giving momentum without leaving the live portal flow.</p>
+              </div>
+              <div class="home-hero-actions">
+                <button class="btn primary" type="button" data-jump-tab="operations">Open Church Life</button>
+                <button class="btn ghost" type="button" data-jump-tab="communications">Review Follow-ups</button>
+              </div>
+              <div class="home-hero-meta">
+                <span id="homeHeroDateLine" class="home-meta-pill">Loading today's snapshot...</span>
+                <span id="homeHeroKpiLine" class="home-meta-pill">Giving, guests, and care signals will settle here.</span>
               </div>
             </div>
-            <div class="card-grid home-stat-grid">
-              <article class="stat-card">
-                <p>Today total</p>
-                <h3 id="statTodayTotal">R 0.00</h3>
-              </article>
-              <article class="stat-card">
-                <p>7-day total</p>
-                <h3 id="statWeekTotal">R 0.00</h3>
-              </article>
-              <article class="stat-card">
-                <p>This month</p>
-                <h3 id="statMonthTotal">R 0.00</h3>
-              </article>
-              <article class="stat-card">
-                <p>Active donors</p>
-                <h3 id="statDonors">0</h3>
-              </article>
-              <article class="stat-card">
-                <p>Transactions</p>
-                <h3 id="statTransactions">0</h3>
-              </article>
-            </div>
+
+            <aside class="card home-readiness-card">
+              <div class="card-head home-card-head">
+                <div>
+                  <p class="home-section-kicker">Live readiness</p>
+                  <h2 id="homeReadinessTitle">Church Life readiness</h2>
+                </div>
+              </div>
+              <p id="homeReadinessSummary" class="home-card-note">Loading today's service and care readiness...</p>
+              <div class="home-readiness-list">
+                <article class="home-readiness-item">
+                  <span class="home-readiness-label">Current service</span>
+                  <strong id="homeReadinessService">Open Church Life to confirm today's plan.</strong>
+                </article>
+                <article class="home-readiness-item">
+                  <span class="home-readiness-label">Location / schedule</span>
+                  <strong id="homeReadinessSchedule">No live service detail loaded yet.</strong>
+                </article>
+                <article class="home-readiness-item">
+                  <span class="home-readiness-label">Quick status</span>
+                  <strong id="homeReadinessStatus">Waiting for today's readiness snapshot.</strong>
+                </article>
+                <article class="home-readiness-item">
+                  <span class="home-readiness-label">Volunteer readiness</span>
+                  <strong id="homeReadinessVolunteer">Confirm team coverage in Church Life.</strong>
+                </article>
+              </div>
+              <button class="btn primary" type="button" data-jump-tab="operations">Open Church Life</button>
+            </aside>
           </div>
 
-          <div class="card home-focus-card">
-            <div class="home-focus-copy">
-              <span class="home-focus-chip">Today's Care Focus</span>
-              <div class="home-focus-text">
-                <h2 id="homeCareFocusTitle">Everything looks calm today.</h2>
-                <p id="homeCareFocusMessage">Keep encouraging your people.</p>
-              </div>
-            </div>
-            <button id="homeCareFocusActionBtn" class="btn primary hidden" type="button" data-home-care-action="">
-              Open Church Life
+          <div class="home-quick-actions-grid">
+            <button class="card home-action-card" type="button" data-jump-tab="operations">
+              <span class="home-action-kicker">Next action</span>
+              <strong>Church Life</strong>
+              <p>Services, prayer, volunteers, groups, and children in one place.</p>
+            </button>
+            <button class="card home-action-card" type="button" data-jump-tab="communications">
+              <span class="home-action-kicker">Care queue</span>
+              <strong>Comms & follow-up</strong>
+              <p>Review visitor follow-ups, care tasks, and next steps already in motion.</p>
+            </button>
+            <button class="card home-action-card" type="button" data-jump-tab="finance">
+              <span class="home-action-kicker">Giving</span>
+              <strong>Finance</strong>
+              <p>Open giving analytics, transactions, statements, funds, and QR tools.</p>
+            </button>
+            <button class="card home-action-card" type="button" data-jump-tab="members">
+              <span class="home-action-kicker">People</span>
+              <strong>Members</strong>
+              <p>Move into people records, roles, and follow-up context without losing Home.</p>
             </button>
           </div>
 
-          <div class="card home-health-card">
-            <div class="card-head home-card-head">
-              <div>
-                <p class="home-section-kicker">Church health</p>
-                <h2>Church Health Command Center</h2>
+          <div class="home-dashboard-grid">
+            <section class="card home-ministry-card">
+              <div class="card-head home-card-head">
+                <div>
+                  <p class="home-section-kicker">Ministry overview</p>
+                  <h2>Readiness at a glance</h2>
+                </div>
               </div>
-            </div>
-            <p class="home-card-note">A gentle read on who may appreciate care today, using the Home signals already in view.</p>
-            <div class="card-grid home-health-grid">
-              <section class="home-health-section">
-                <div class="home-health-head">
-                  <span class="home-health-chip">Needs Attention</span>
-                  <p>People and needs that may appreciate a response or check-in today.</p>
+              <p class="home-card-note">Keep a calm read on attendance, children, guests, and the care queue from the same starting point.</p>
+              <div class="card-grid home-ministry-grid">
+                <article class="stat-card home-mini-stat">
+                  <p>Attendance</p>
+                  <h3 id="homeMinistryAttendance">n/a</h3>
+                  <span class="home-mini-stat-note">Latest Church Life snapshot</span>
+                </article>
+                <article class="stat-card home-mini-stat">
+                  <p>Children</p>
+                  <h3 id="homeMinistryChildren">n/a</h3>
+                  <span class="home-mini-stat-note">Open children check-ins</span>
+                </article>
+                <article class="stat-card home-mini-stat">
+                  <p>First-time visitors</p>
+                  <h3 id="homeMinistryVisitors">n/a</h3>
+                  <span class="home-mini-stat-note">Guests needing a welcome</span>
+                </article>
+                <article class="stat-card home-mini-stat">
+                  <p>Follow-ups due</p>
+                  <h3 id="homeMinistryFollowupsDue">n/a</h3>
+                  <span class="home-mini-stat-note">Current care queue</span>
+                </article>
+              </div>
+            </section>
+
+            <section class="card home-followup-card">
+              <div class="card-head home-card-head">
+                <div>
+                  <p class="home-section-kicker">Needs follow-up</p>
+                  <h2>Who may appreciate a touch today</h2>
                 </div>
-                <div id="homeNeedsAttentionList" class="home-health-list"></div>
-              </section>
-              <section class="home-health-section">
-                <div class="home-health-head">
-                  <span class="home-health-chip">Growth Signals</span>
-                  <p>A simple read on generosity and momentum across the church today.</p>
+                <button class="btn ghost" type="button" data-jump-tab="communications">Open Comms</button>
+              </div>
+              <p class="home-card-note">A human-centered queue built from the same care, prayer, and visitor signals already in Home.</p>
+              <div id="homeFollowupQueue" class="home-followup-list"></div>
+            </section>
+
+            <section class="card home-giving-card">
+              <div class="card-head home-card-head">
+                <div>
+                  <p class="home-section-kicker">Giving summary</p>
+                  <h2>Today and this month</h2>
                 </div>
-                <div id="homeGrowthSignalsList" class="home-health-list"></div>
-              </section>
-              <section class="home-health-section">
-                <div class="home-health-head">
-                  <span class="home-health-chip">Suggested Actions</span>
-                  <p>Open the next workspace you need without leaving the calmer Home overview.</p>
+              </div>
+              <p class="home-card-note">A calmer financial pulse before you decide whether you need deeper finance tools.</p>
+              <div class="card-grid home-giving-grid">
+                <article class="stat-card">
+                  <p>Today</p>
+                  <h3 id="statTodayTotal">R 0.00</h3>
+                </article>
+                <article class="stat-card">
+                  <p>7-day</p>
+                  <h3 id="statWeekTotal">R 0.00</h3>
+                </article>
+                <article class="stat-card">
+                  <p>This month</p>
+                  <h3 id="statMonthTotal">R 0.00</h3>
+                </article>
+                <article class="stat-card">
+                  <p>Active donors</p>
+                  <h3 id="statDonors">0</h3>
+                </article>
+              </div>
+              <div class="home-giving-footer">
+                <span id="homeGivingTopFund" class="home-meta-pill">Top fund momentum will appear here.</span>
+                <span class="home-meta-pill"><strong id="statTransactions">0</strong>&nbsp;transactions in view</span>
+              </div>
+            </section>
+
+            <section class="card home-health-card">
+              <div class="card-head home-card-head">
+                <div>
+                  <p class="home-section-kicker">Church health</p>
+                  <h2>Signal summary</h2>
                 </div>
-                <div class="home-health-actions">
-                  <button class="btn primary" type="button" data-jump-tab="communications">Review follow-ups</button>
-                  <button class="btn ghost" type="button" data-jump-tab="operations">Open Church Life</button>
-                  <button class="btn ghost" type="button" data-jump-tab="finance">View Finance</button>
-                  <button class="btn ghost" type="button" data-jump-tab="members">Review members</button>
-                </div>
-              </section>
-            </div>
+              </div>
+              <p class="home-card-note">Simple bars to read readiness, care load, guest follow-up, and giving pace without turning Home into a report wall.</p>
+              <div id="homeHealthSignals" class="home-health-signal-list"></div>
+            </section>
           </div>
 
           <div class="card home-chart-card">
             <div class="card-head home-card-head">
               <div>
                 <p class="home-section-kicker">Giving trend</p>
-                <h2>Donations over time</h2>
+                <h2>Recent generosity</h2>
               </div>
               <select id="chartRangeSelect" class="compact-select">
                 <option value="14">Last 14 days</option>
                 <option value="30">Last 30 days</option>
               </select>
             </div>
-            <p class="home-card-note">A quick read on generosity over the last few weeks.</p>
+            <p class="home-card-note">Keep the trend visible, but quieter than the operating priorities above.</p>
             <div id="chartSkeleton" class="skeleton-chart"></div>
             <div id="donationChart" class="chart-bars hidden"></div>
           </div>
@@ -277,10 +354,11 @@
             <section class="home-table-section">
               <div class="card-head home-card-head">
                 <div>
-                  <p class="home-section-kicker">Recent activity</p>
+                  <p class="home-section-kicker">Finance activity</p>
                   <h2>Recent transactions</h2>
                 </div>
               </div>
+              <p class="home-card-note">Keep the latest giving activity close by without letting it dominate the Home hierarchy.</p>
               <div class="table-wrap">
                 <table>
                   <thead>
@@ -298,10 +376,11 @@
             <section class="home-table-section">
               <div class="card-head home-card-head">
                 <div>
-                  <p class="home-section-kicker">Giving health</p>
+                  <p class="home-section-kicker">Fund mix</p>
                   <h2>Fund totals</h2>
                 </div>
               </div>
+              <p class="home-card-note">Demoted but still available when you need to confirm where giving is landing.</p>
               <div class="table-wrap">
                 <table>
                   <thead>

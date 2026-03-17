@@ -20,6 +20,9 @@
     dashboardTransactions: [],
     homeVisitorFollowupPreview: null,
     homePrayerRequests: null,
+    homeOperationsOverview: null,
+    homeServicesData: null,
+    homeChildrenCheckins: null,
     chartDays: 14,
     financeWeeks: 12,
     txRows: [],
@@ -190,16 +193,28 @@
     statMonthTotal: $("statMonthTotal"),
     statDonors: $("statDonors"),
     statTransactions: $("statTransactions"),
+    homeHeroTitle: $("homeHeroTitle"),
+    homeHeroSummary: $("homeHeroSummary"),
+    homeHeroDateLine: $("homeHeroDateLine"),
+    homeHeroKpiLine: $("homeHeroKpiLine"),
+    homeReadinessTitle: $("homeReadinessTitle"),
+    homeReadinessSummary: $("homeReadinessSummary"),
+    homeReadinessService: $("homeReadinessService"),
+    homeReadinessSchedule: $("homeReadinessSchedule"),
+    homeReadinessStatus: $("homeReadinessStatus"),
+    homeReadinessVolunteer: $("homeReadinessVolunteer"),
+    homeMinistryAttendance: $("homeMinistryAttendance"),
+    homeMinistryChildren: $("homeMinistryChildren"),
+    homeMinistryVisitors: $("homeMinistryVisitors"),
+    homeMinistryFollowupsDue: $("homeMinistryFollowupsDue"),
+    homeFollowupQueue: $("homeFollowupQueue"),
+    homeGivingTopFund: $("homeGivingTopFund"),
+    homeHealthSignals: $("homeHealthSignals"),
     chartRangeSelect: $("chartRangeSelect"),
     chartSkeleton: $("chartSkeleton"),
     donationChart: $("donationChart"),
     dashboardRecentBody: $("dashboardRecentBody"),
     dashboardTotalsBody: $("dashboardTotalsBody"),
-    homeCareFocusTitle: $("homeCareFocusTitle"),
-    homeCareFocusMessage: $("homeCareFocusMessage"),
-    homeCareFocusActionBtn: $("homeCareFocusActionBtn"),
-    homeNeedsAttentionList: $("homeNeedsAttentionList"),
-    homeGrowthSignalsList: $("homeGrowthSignalsList"),
     financeWeeksSelect: $("financeWeeksSelect"),
     refreshFinanceBtn: $("refreshFinanceBtn"),
     financeMeta: $("financeMeta"),
@@ -2040,6 +2055,33 @@
     return data;
   }
 
+  async function loadHomeOperationsOverview() {
+    const data = await safeWorkspaceRequest(() => apiRequest("/api/admin/operations/overview"), {
+      attention: {},
+      snapshot: {},
+      trend: { weeks: [], retention4w: 0 },
+    });
+    state.homeOperationsOverview = data;
+    return data;
+  }
+
+  async function loadHomeServices() {
+    const data = await safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/services" + buildQuery({ limit: 40 })), {
+      services: [],
+    });
+    state.homeServicesData = data;
+    return data;
+  }
+
+  async function loadHomeChildrenCheckins() {
+    const data = await safeWorkspaceRequest(
+      () => apiRequest("/api/admin/church-life/children-check-ins" + buildQuery({ status: "open", limit: 40 })),
+      { checkIns: [], summary: {}, service: null }
+    );
+    state.homeChildrenCheckins = data;
+    return data;
+  }
+
   function calculateDashboardStats() {
     const tx = state.dashboardTransactions.slice();
     const now = new Date();
@@ -2091,17 +2133,61 @@
     el.statTransactions.textContent = String(stats.txCount);
   }
 
-  function buildDashboardHealthSummary(stats = calculateDashboardStats()) {
-    const confirmedRows = state.dashboardTransactions.filter((row) => {
-      const status = parseTransactionStatus(row);
-      return status === "PAID" || status === "CONFIRMED";
-    });
+  function formatHomeLongDate(value) {
+    const date = value instanceof Date ? value : new Date(value || Date.now());
+    if (Number.isNaN(date.getTime())) return formatDateOnly(value);
+    return date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  }
+
+  function homeDisplayName(row, fallback) {
+    const candidate = [
+      row?.fullName,
+      row?.memberName,
+      row?.visitorName,
+      row?.requesterName,
+      row?.name,
+      row?.title,
+      row?.phone,
+      row?.email,
+    ]
+      .map((value) => String(value || "").trim())
+      .find(Boolean);
+    return candidate || fallback || "Person";
+  }
+
+  function homeMetricValue(value, unavailable = false) {
+    if (unavailable || value === null || typeof value === "undefined") return "n/a";
+    return formatCount(value);
+  }
+
+  function pickHomePrimaryService(servicesData = state.homeServicesData) {
+    const services = Array.isArray(servicesData?.services) ? servicesData.services : [];
+    if (!services.length) return null;
+    const todayIso = isoTodayLocal();
+    const openRows = services.filter((row) => row?.checkInOpen);
+    const upcomingRows = services
+      .filter((row) => String(row?.serviceDate || "") >= todayIso)
+      .sort((a, b) => String(a?.serviceDate || "").localeCompare(String(b?.serviceDate || "")));
+    const recentRows = services
+      .filter((row) => String(row?.serviceDate || "") < todayIso)
+      .sort((a, b) => String(b?.serviceDate || "").localeCompare(String(a?.serviceDate || "")));
+    return openRows[0] || upcomingRows[0] || recentRows[0] || services[0] || null;
+  }
+
+  function buildHomeDashboardModel(stats = calculateDashboardStats()) {
+    const overviewData = state.homeOperationsOverview || {};
+    const servicesData = state.homeServicesData || {};
+    const childrenData = state.homeChildrenCheckins || {};
     const visitorPreview = state.homeVisitorFollowupPreview || {};
     const prayerPreview = state.homePrayerRequests || {};
+    const attention = overviewData?.attention || {};
+    const snapshot = overviewData?.snapshot || {};
     const firstTimeVisitorRows = Array.isArray(visitorPreview?.firstTimeVisitors) ? visitorPreview.firstTimeVisitors : [];
     const missedThreeWeeksRows = Array.isArray(visitorPreview?.missedThreeWeeks) ? visitorPreview.missedThreeWeeks : [];
     const atRiskRows = Array.isArray(visitorPreview?.atRiskPredicted) ? visitorPreview.atRiskPredicted : [];
     const prayerRows = Array.isArray(prayerPreview?.prayerRequests) ? prayerPreview.prayerRequests : [];
+    const urgentPrayerRows = prayerRows.filter((row) => String(row?.status || "").trim().toUpperCase() === "NEW");
+    const childrenCheckIns = Array.isArray(childrenData?.checkIns) ? childrenData.checkIns : [];
     const topFund = state.totals
       .map((row) => ({
         name: String(row?.name || row?.code || "General fund").trim(),
@@ -2110,195 +2196,269 @@
       .filter((row) => row.name && Number.isFinite(row.total) && row.total > 0)
       .sort((left, right) => right.total - left.total)[0];
     const absentMemberCareCount = new Set(
-      [...missedThreeWeeksRows, ...atRiskRows].map((row) =>
-        String(row?.memberId || row?.phone || row?.email || row?.fullName || "").trim().toLowerCase()
-      )
-    );
-    const urgentPrayerRows = prayerRows.filter((row) => {
-      const status = String(row?.status || "").trim().toUpperCase();
-      return status === "NEW";
-    });
-    const activePrayerRows = prayerRows.filter((row) => {
-      const status = String(row?.status || "").trim().toUpperCase();
-      return status === "NEW" || status === "ASSIGNED" || status === "IN_PROGRESS";
-    });
+      [...missedThreeWeeksRows, ...atRiskRows]
+        .map((row) => String(row?.memberId || row?.phone || row?.email || row?.fullName || "").trim().toLowerCase())
+        .filter(Boolean)
+    ).size;
+    const firstTimeGuests =
+      !overviewData?.unavailable && attention.firstTimeGuests != null
+        ? Number(attention.firstTimeGuests || 0)
+        : firstTimeVisitorRows.length;
+    const followupsDue =
+      !overviewData?.unavailable && attention.followupsDue != null
+        ? Number(attention.followupsDue || 0)
+        : firstTimeVisitorRows.length + missedThreeWeeksRows.length + atRiskRows.length;
+    const attendanceThisSunday =
+      !overviewData?.unavailable && snapshot.attendanceThisSunday != null ? Number(snapshot.attendanceThisSunday || 0) : null;
+    const servicesToday = !overviewData?.unavailable && snapshot.servicesToday != null ? Number(snapshot.servicesToday || 0) : 0;
+    const primaryService = pickHomePrimaryService(servicesData);
+    const primaryServiceStatus = primaryService ? churchLifeServiceStatus(primaryService) : null;
+    const churchName = String(state.church?.name || state.profile?.churchName || "your church").trim() || "your church";
 
-    const needsAttention = [];
-    if (prayerPreview?.unavailable) {
-      needsAttention.push({
-        label: "Urgent prayer",
-        text: `${prayerPreview?.error || "Prayer requests are unavailable right now."} Open Church Life to review the prayer inbox directly.`,
-        actionTarget: "prayer",
-      });
-    } else if (urgentPrayerRows.length > 0) {
-      needsAttention.push({
-        label: "Urgent prayer",
-        text: `${formatCount(urgentPrayerRows.length)} prayer request${urgentPrayerRows.length === 1 ? " is" : "s are"} waiting for care. Someone may appreciate a response today.`,
-        actionTarget: "prayer",
-      });
-    } else if (activePrayerRows.length > 0) {
-      needsAttention.push({
-        label: "Urgent prayer",
-        text: "Prayer needs are already being cared for.",
-        actionTarget: "prayer",
-      });
-    } else if (!confirmedRows.length) {
-      needsAttention.push({
-        label: "Urgent prayer",
-        text: "No new prayer requests waiting right now.",
-        actionTarget: "prayer",
-      });
-    } else {
-      needsAttention.push({
-        label: "Urgent prayer",
-        text: "No new prayer requests waiting right now.",
-        actionTarget: "prayer",
-      });
-    }
+    const heroHighlights = [];
+    if (servicesToday > 0) heroHighlights.push(`${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} scheduled`);
+    if (firstTimeGuests > 0) heroHighlights.push(`${formatCount(firstTimeGuests)} first-time guest${firstTimeGuests === 1 ? "" : "s"} to welcome`);
+    if (followupsDue > 0) heroHighlights.push(`${formatCount(followupsDue)} follow-up item${followupsDue === 1 ? "" : "s"} due`);
+    heroHighlights.push(`${formatMoney(stats.monthTotal)} received this month`);
 
-    if (visitorPreview?.unavailable) {
-      needsAttention.push({
-        label: "Absent-member care",
-        text: `${visitorPreview?.error || "Absent-member care preview is unavailable right now."} Open Church Life to review care needs directly.`,
-        actionTarget: "absent-member-care",
-      });
-    } else if (absentMemberCareCount.size > 0 && missedThreeWeeksRows.length > 0 && atRiskRows.length > 0) {
-      needsAttention.push({
-        label: "Absent-member care",
-        text: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks. A few members may be drifting away recently.`,
-        actionTarget: "absent-member-care",
-      });
-    } else if (missedThreeWeeksRows.length > 0) {
-      needsAttention.push({
-        label: "Absent-member care",
-        text: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks. A quick check-in may mean a lot.`,
-        actionTarget: "absent-member-care",
-      });
-    } else if (atRiskRows.length > 0) {
-      needsAttention.push({
-        label: "Absent-member care",
-        text: "A few members may be drifting away recently.",
-        actionTarget: "absent-member-care",
-      });
-    } else {
-      needsAttention.push({
-        label: "Absent-member care",
-        text: "No members currently flagged for follow-up care.",
-        actionTarget: "absent-member-care",
-      });
-    }
+    const readinessTitle = primaryService?.serviceName
+      ? primaryService.serviceName
+      : servicesToday > 0
+        ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} scheduled today`
+        : "Church Life readiness";
+    const readinessSummary = servicesData?.unavailable
+      ? servicesData?.error || "Live service detail is unavailable right now."
+      : primaryService
+        ? `${primaryServiceStatus?.label || "Published"} and ready to review from Home.`
+        : servicesToday > 0
+          ? "Services are scheduled today. Open Church Life to confirm rooms, people, and timing."
+          : "No live service summary is loaded on Home right now.";
+    const readinessService = primaryService
+      ? `${primaryService.serviceName || "Service"}${primaryService?.serviceDate ? ` on ${formatDateOnly(primaryService.serviceDate)}` : ""}`
+      : servicesToday > 0
+        ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} are on today's calendar.`
+        : "Open Church Life to confirm today's plan.";
+    const readinessSchedule = primaryService
+      ? [primaryService?.serviceDate ? formatDateOnly(primaryService.serviceDate) : "", primaryService?.location || ""].filter(Boolean).join(" • ") ||
+        "Location and timing are managed in Church Life."
+      : servicesData?.unavailable
+        ? servicesData?.error || "Service schedule is unavailable right now."
+        : "Location and timing are managed in Church Life.";
+    const readinessStatus = primaryService
+      ? `${primaryServiceStatus?.label || "Published"}${childrenCheckIns.length ? ` • ${formatCount(childrenCheckIns.length)} children checked in` : ""}`
+      : childrenData?.service?.serviceName
+        ? `Children check-ins are live for ${childrenData.service.serviceName}.`
+        : servicesToday > 0
+          ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} scheduled.`
+          : "Waiting for a live service snapshot.";
+    const readinessVolunteer = primaryService?.checkInOpen
+      ? "Check-in is open. Confirm volunteers and room teams in Church Life."
+      : primaryService
+        ? "Volunteer coverage is managed in Church Life for this service."
+        : "Volunteer readiness is managed in Church Life.";
 
-    if (visitorPreview?.unavailable) {
-      needsAttention.push({
-        label: "Visitor follow-up",
-        text: `${visitorPreview?.error || "Visitor follow-up preview is unavailable right now."} Open Comms to review visitors directly.`,
-        actionTarget: "visitor-followup",
-      });
-    } else if (firstTimeVisitorRows.length > 0) {
-      needsAttention.push({
-        label: "Visitor follow-up",
-        text: `${formatCount(firstTimeVisitorRows.length)} visitor${firstTimeVisitorRows.length === 1 ? " is" : "s are"} waiting for a follow-up. A short message or call can help them feel welcomed.`,
-        actionTarget: "visitor-followup",
-      });
-    } else {
-      needsAttention.push({
-        label: "Visitor follow-up",
-        text: "No new visitors waiting for follow-up.",
-        actionTarget: "visitor-followup",
-      });
-    }
-
-    const growthSignals = [];
-    if (stats.weekTotal > 0) {
-      growthSignals.push({
-        label: "Giving trend",
-        text: `${formatMoney(stats.weekTotal)} has landed in the last 7 days shown on Home.`,
-      });
-    } else {
-      growthSignals.push({
-        label: "Giving trend",
-        text: "Giving is still quiet in the current Home window, so this is a good time to stay close to people and momentum.",
-      });
-    }
-
-    if (stats.donorCount > 0) {
-      growthSignals.push({
-        label: "Donor activity",
-        text: `${stats.donorCount} donor${stats.donorCount === 1 ? "" : "s"} are active in the current Home window.`,
-      });
-    } else {
-      growthSignals.push({
-        label: "Donor activity",
-        text: "No active donors are visible in the current Home view yet.",
-      });
-    }
-
-    if (topFund) {
-      growthSignals.push({
-        label: "Fund mix",
-        text: `${topFund.name} is currently the strongest fund at ${formatMoney(topFund.total)}.`,
-      });
-    } else {
-      growthSignals.push({
-        label: "Fund mix",
-        text: "Fund totals will appear here once giving starts landing across the funds already configured.",
-      });
-    }
-
-    let careFocus = {
-      title: "Everything looks calm today.",
-      message: "Keep encouraging your people.",
-      actionLabel: "",
-      actionTarget: "",
+    const queueItems = [];
+    const queueKeys = new Set();
+    const addQueueItem = (item) => {
+      const key = String(item?.key || "").trim().toLowerCase();
+      if (key && queueKeys.has(key)) return;
+      if (key) queueKeys.add(key);
+      queueItems.push(item);
     };
 
-    if (urgentPrayerRows.length > 0) {
-      careFocus = {
-        title: `${formatCount(urgentPrayerRows.length)} prayer request(s) are waiting for care.`,
-        message: "Someone may appreciate a response today.",
-        actionLabel: "Open Prayer Inbox",
+    if (prayerPreview?.unavailable) {
+      addQueueItem({
+        key: "prayer-unavailable",
+        label: "Prayer",
+        title: "Prayer inbox unavailable",
+        detail: prayerPreview?.error || "Open Church Life to review the prayer queue directly.",
         actionTarget: "prayer",
-      };
-    } else if (firstTimeVisitorRows.length > 0) {
-      careFocus = {
-        title: `${formatCount(firstTimeVisitorRows.length)} visitor${firstTimeVisitorRows.length === 1 ? " is" : "s are"} waiting for a follow-up.`,
-        message: "A warm message can help them feel welcomed.",
-        actionLabel: "Review Follow-ups",
-        actionTarget: "visitor-followup",
-      };
-    } else if (absentMemberCareCount.size > 0) {
-      careFocus = {
-        title: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks.`,
-        message: "A quick check-in could mean a lot.",
-        actionLabel: "Open Church Life",
-        actionTarget: "absent-member-care",
-      };
+      });
+    } else {
+      urgentPrayerRows.slice(0, 2).forEach((row) =>
+        addQueueItem({
+          key: `prayer-${homeDisplayName(row, row?.id || "request")}`,
+          label: "Prayer",
+          title: homeDisplayName(row, "Prayer request"),
+          detail: "Awaiting a care response today.",
+          actionTarget: "prayer",
+        })
+      );
     }
 
-    return { needsAttention, growthSignals, careFocus };
+    if (visitorPreview?.unavailable) {
+      addQueueItem({
+        key: "visitor-unavailable",
+        label: "Follow-up",
+        title: "Visitor follow-up unavailable",
+        detail: visitorPreview?.error || "Open Comms to review visitor follow-ups directly.",
+        actionTarget: "visitor-followup",
+      });
+    } else {
+      firstTimeVisitorRows.slice(0, 2).forEach((row) =>
+        addQueueItem({
+          key: `visitor-${homeDisplayName(row, row?.visitorId || row?.memberId || "guest")}`,
+          label: "Visitor",
+          title: homeDisplayName(row, "New visitor"),
+          detail: "A warm message or call can help them feel welcomed.",
+          actionTarget: "visitor-followup",
+        })
+      );
+      missedThreeWeeksRows.slice(0, 2).forEach((row) =>
+        addQueueItem({
+          key: `care-${homeDisplayName(row, row?.memberId || "member")}`,
+          label: "Care",
+          title: homeDisplayName(row, "Member care"),
+          detail: "Has not been seen in a few weeks and may appreciate a check-in.",
+          actionTarget: "absent-member-care",
+        })
+      );
+      atRiskRows.slice(0, 1).forEach((row) =>
+        addQueueItem({
+          key: `risk-${homeDisplayName(row, row?.memberId || "member")}`,
+          label: "Risk signal",
+          title: homeDisplayName(row, "At-risk member"),
+          detail: "Recent signals suggest a pastoral touch could help.",
+          actionTarget: "absent-member-care",
+        })
+      );
+    }
+
+    if (!queueItems.length) {
+      addQueueItem({
+        key: "calm-day",
+        label: "Calm day",
+        title: "No one is waiting for a follow-up right now.",
+        detail: "Use Comms or Church Life if you want to review the broader queue anyway.",
+        actionTarget: "",
+      });
+    }
+
+    const givingHealthKey = String(snapshot.givingHealth || "").trim().toLowerCase();
+    const givingSignalScoreMap = {
+      healthy: 86,
+      strong: 82,
+      stable: 72,
+      soft: 54,
+      softening: 48,
+      weak: 40,
+    };
+    const careLoad = urgentPrayerRows.length + followupsDue;
+    const healthSignals = [
+      {
+        label: "Service readiness",
+        status: primaryService?.checkInOpen ? "Live" : primaryService ? "Ready" : servicesToday > 0 ? "Planned" : "Quiet",
+        detail: primaryService
+          ? `${primaryServiceStatus?.label || "Published"}${primaryService?.location ? ` at ${primaryService.location}` : ""}.`
+          : servicesToday > 0
+            ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} on today's calendar.`
+            : "No live service detail is loaded on Home right now.",
+        score: primaryService?.checkInOpen ? 90 : primaryService ? 76 : servicesToday > 0 ? 62 : 44,
+      },
+      {
+        label: "Care coverage",
+        status: careLoad === 0 ? "Clear" : careLoad <= 3 ? "Manageable" : "Needs attention",
+        detail:
+          careLoad === 0
+            ? "No urgent care backlog is visible in Home right now."
+            : `${formatCount(careLoad)} prayer or follow-up item${careLoad === 1 ? "" : "s"} need attention.`,
+        score: careLoad === 0 ? 88 : careLoad <= 3 ? 68 : 42,
+      },
+      {
+        label: "Guest follow-up",
+        status: firstTimeGuests === 0 ? "Clear" : firstTimeGuests <= 3 ? "Active" : "Busy",
+        detail:
+          firstTimeGuests === 0
+            ? "No first-time guests are waiting for follow-up."
+            : `${formatCount(firstTimeGuests)} first-time guest${firstTimeGuests === 1 ? "" : "s"} need a welcome touch.`,
+        score: firstTimeGuests === 0 ? 84 : firstTimeGuests <= 3 ? 66 : 46,
+      },
+      {
+        label: "Giving pace",
+        status: givingHealthKey ? labelizeToken(givingHealthKey, "Stable") : stats.weekTotal > 0 ? "Stable" : "Quiet",
+        detail: topFund
+          ? `${topFund.name} is leading at ${formatMoney(topFund.total)} in the current Home window.`
+          : "Fund momentum will show here once giving starts landing.",
+        score: givingSignalScoreMap[givingHealthKey] || (stats.weekTotal > 0 ? 70 : 50),
+      },
+    ];
+
+    return {
+      churchName,
+      heroSummary: heroHighlights.join(" • "),
+      heroDateLine: `Live on ${formatHomeLongDate(new Date())}`,
+      heroKpiLine: `Today ${formatMoney(stats.todayTotal)} • ${formatCount(stats.donorCount)} active donor${
+        stats.donorCount === 1 ? "" : "s"
+      } • ${formatCount(stats.txCount)} transaction${stats.txCount === 1 ? "" : "s"} in view`,
+      readinessTitle,
+      readinessSummary,
+      readinessService,
+      readinessSchedule,
+      readinessStatus,
+      readinessVolunteer,
+      attendanceThisSunday,
+      childrenOpenCheckins: childrenData?.unavailable ? null : childrenCheckIns.length,
+      firstTimeGuests,
+      followupsDue,
+      queueItems,
+      healthSignals,
+      topFund,
+    };
   }
 
-  function renderDashboardHealthList(container, items) {
-    if (!container) return;
-    container.innerHTML = items
+  function renderHomeHero(model) {
+    if (el.homeHeroTitle) el.homeHeroTitle.textContent = `Today at ${model.churchName}`;
+    if (el.homeHeroSummary) el.homeHeroSummary.textContent = model.heroSummary;
+    if (el.homeHeroDateLine) el.homeHeroDateLine.textContent = model.heroDateLine;
+    if (el.homeHeroKpiLine) el.homeHeroKpiLine.textContent = model.heroKpiLine;
+  }
+
+  function renderHomeReadiness(model) {
+    if (el.homeReadinessTitle) el.homeReadinessTitle.textContent = model.readinessTitle;
+    if (el.homeReadinessSummary) el.homeReadinessSummary.textContent = model.readinessSummary;
+    if (el.homeReadinessService) el.homeReadinessService.textContent = model.readinessService;
+    if (el.homeReadinessSchedule) el.homeReadinessSchedule.textContent = model.readinessSchedule;
+    if (el.homeReadinessStatus) el.homeReadinessStatus.textContent = model.readinessStatus;
+    if (el.homeReadinessVolunteer) el.homeReadinessVolunteer.textContent = model.readinessVolunteer;
+  }
+
+  function renderHomeMinistryOverview(model) {
+    if (el.homeMinistryAttendance) {
+      el.homeMinistryAttendance.textContent = homeMetricValue(model.attendanceThisSunday, state.homeOperationsOverview?.unavailable);
+    }
+    if (el.homeMinistryChildren) {
+      el.homeMinistryChildren.textContent = homeMetricValue(model.childrenOpenCheckins, state.homeChildrenCheckins?.unavailable);
+    }
+    if (el.homeMinistryVisitors) {
+      el.homeMinistryVisitors.textContent = homeMetricValue(model.firstTimeGuests, state.homeVisitorFollowupPreview?.unavailable);
+    }
+    if (el.homeMinistryFollowupsDue) {
+      el.homeMinistryFollowupsDue.textContent = homeMetricValue(model.followupsDue, false);
+    }
+  }
+
+  function renderHomeFollowupQueue(model) {
+    if (!el.homeFollowupQueue) return;
+    el.homeFollowupQueue.innerHTML = model.queueItems
       .map((item) => {
         const actionTarget = String(item?.actionTarget || "").trim();
         const content = `
-          <span class="home-health-item-main">
-            <span class="home-health-item-label">${escapeHtml(item.label || "Signal")}</span>
-            <p>${escapeHtml(item.text || "")}</p>
+          <span class="home-followup-badge">${escapeHtml(item.label || "Signal")}</span>
+          <span class="home-followup-copy">
+            <strong>${escapeHtml(item.title || "Follow-up")}</strong>
+            <p>${escapeHtml(item.detail || "")}</p>
           </span>
         `;
         if (actionTarget) {
           return `
-            <button class="home-health-item home-health-item-link" type="button" data-home-care-action="${escapeHtml(actionTarget)}">
+            <button class="home-followup-item" type="button" data-home-care-action="${escapeHtml(actionTarget)}">
               ${content}
-              <span class="home-health-item-chevron" aria-hidden="true">›</span>
+              <span class="home-followup-chevron" aria-hidden="true">›</span>
             </button>
           `;
         }
         return `
-          <article class="home-health-item">
+          <article class="home-followup-item">
             ${content}
           </article>
         `;
@@ -2306,23 +2466,43 @@
       .join("");
   }
 
-  function renderDashboardCareFocus(summary) {
-    if (!el.homeCareFocusTitle || !el.homeCareFocusMessage || !el.homeCareFocusActionBtn) return;
-    const focus = summary?.careFocus || {};
-    el.homeCareFocusTitle.textContent = focus.title || "Everything looks calm today.";
-    el.homeCareFocusMessage.textContent = focus.message || "Keep encouraging your people.";
-    const hasAction = !!focus.actionLabel && !!focus.actionTarget;
-    el.homeCareFocusActionBtn.classList.toggle("hidden", !hasAction);
-    el.homeCareFocusActionBtn.textContent = focus.actionLabel || "Open Church Life";
-    el.homeCareFocusActionBtn.setAttribute("data-home-care-action", focus.actionTarget || "");
+  function renderHomeGivingSummary(model) {
+    if (!el.homeGivingTopFund) return;
+    if (model.topFund) {
+      el.homeGivingTopFund.textContent = `${model.topFund.name} is the strongest fund at ${formatMoney(model.topFund.total)}.`;
+      return;
+    }
+    el.homeGivingTopFund.textContent = "Top fund momentum will appear here once giving starts landing.";
   }
 
-  function renderDashboardHealthSummary(stats = calculateDashboardStats()) {
-    if (!el.homeNeedsAttentionList || !el.homeGrowthSignalsList) return;
-    const summary = buildDashboardHealthSummary(stats);
-    renderDashboardCareFocus(summary);
-    renderDashboardHealthList(el.homeNeedsAttentionList, summary.needsAttention);
-    renderDashboardHealthList(el.homeGrowthSignalsList, summary.growthSignals);
+  function renderHomeHealthSignals(model) {
+    if (!el.homeHealthSignals) return;
+    el.homeHealthSignals.innerHTML = model.healthSignals
+      .map(
+        (signal) => `
+          <article class="home-signal-item">
+            <div class="home-signal-head">
+              <span class="home-signal-label">${escapeHtml(signal.label || "Signal")}</span>
+              <span class="home-signal-status">${escapeHtml(signal.status || "Stable")}</span>
+            </div>
+            <div class="home-signal-bar" aria-hidden="true">
+              <span style="width:${Math.max(12, Math.min(100, Number(signal.score || 0)))}%"></span>
+            </div>
+            <p>${escapeHtml(signal.detail || "")}</p>
+          </article>
+        `
+      )
+      .join("");
+  }
+
+  function renderHomeDashboard(stats = calculateDashboardStats()) {
+    const model = buildHomeDashboardModel(stats);
+    renderHomeHero(model);
+    renderHomeReadiness(model);
+    renderHomeMinistryOverview(model);
+    renderHomeFollowupQueue(model);
+    renderHomeGivingSummary(model);
+    renderHomeHealthSignals(model);
   }
 
   function renderDashboardRecent() {
@@ -2404,10 +2584,18 @@
     el.chartSkeleton.classList.remove("hidden");
     el.donationChart.classList.add("hidden");
 
-    await Promise.all([loadTotals(), loadDashboardTransactions(), loadHomeVisitorFollowupPreview(), loadHomePrayerRequests()]);
+    await Promise.all([
+      loadTotals(),
+      loadDashboardTransactions(),
+      loadHomeVisitorFollowupPreview(),
+      loadHomePrayerRequests(),
+      loadHomeOperationsOverview(),
+      loadHomeServices(),
+      loadHomeChildrenCheckins(),
+    ]);
     const stats = calculateDashboardStats();
     renderDashboardStats(stats);
-    renderDashboardHealthSummary(stats);
+    renderHomeDashboard(stats);
     renderDashboardRecent();
     renderChart();
   }
