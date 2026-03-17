@@ -1267,11 +1267,13 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-operations.church-life-shell .operations-shell-tabs {
-  gap: 10px;
+  gap: 12px;
   padding-top: 4px;
 }
 
 #panel-operations.church-life-shell .operations-shell-tabs .workspace-tab {
+  min-height: 42px;
+  padding-inline: 16px;
   border-color: #d8e5ed;
   background: rgba(255, 255, 255, 0.78);
   color: #58657d;
@@ -1459,8 +1461,14 @@ html[data-theme="light"] .btn.danger {
   max-width: 760px;
 }
 
+#panel-operations.comms-shell #communicationsGuideCard .filter-grid {
+  gap: 12px;
+}
+
 #panel-operations.comms-shell #communicationsGuideCard .workspace-tab,
 #panel-operations.comms-shell .operations-shell-card .workspace-tab {
+  min-height: 42px;
+  padding-inline: 16px;
   border-color: #d8e5ed;
   background: rgba(255, 255, 255, 0.82);
   color: #58657d;
@@ -1910,8 +1918,8 @@ html[data-theme="light"] .btn.danger {
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  margin: 0;
-  padding: 8px 12px;
+  margin-top: 4px;
+  padding: 10px 14px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.88);
   color: #4f5d75;
@@ -2140,10 +2148,21 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-churches.super-churches-panel .super-churches-detail-card {
+  display: grid;
+  gap: 18px;
   border-color: #e4e8f0;
   border-radius: 24px;
   background: #ffffff;
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+#panel-churches.super-churches-panel .super-churches-action-grid {
+  gap: 14px;
+}
+
+#panel-churches.super-churches-panel .super-churches-action-grid .btn {
+  min-height: 44px;
+  padding-inline: 16px;
 }
 
 #panel-churches.super-churches-panel .super-churches-section-head,
@@ -2161,6 +2180,7 @@ html[data-theme="light"] .btn.danger {
 
 #panel-churches.super-churches-panel .super-churches-detail-meta,
 #panel-churches.super-churches-panel .super-churches-action-meta {
+  margin: 0;
   color: #667085;
 }
 
@@ -2188,7 +2208,7 @@ html[data-theme="light"] .btn.danger {
 
 #panel-churches.super-churches-panel .super-churches-two-col,
 #panel-churches.super-churches-panel .super-churches-subsection {
-  gap: 12px;
+  gap: 16px;
 }
 
 #panel-churches.super-churches-panel .super-churches-subtitle {
@@ -2471,6 +2491,56 @@ html[data-theme="light"] .btn.danger {
 #panel-churches.super-churches-panel .super-churches-table-wrap tbody tr:hover,
 #panel-analytics.super-revenue-panel .super-revenue-table-wrap tbody tr:hover {
   background: #f2fbfc;
+}
+
+#panel-dashboard.home-panel .stat-card,
+#panel-operations.church-life-shell .stat-card,
+#panel-finance.finance-panel .finance-stat-grid .stat-card,
+#panel-dashboard.super-overview-panel .super-overview-stat-grid .stat-card,
+#panel-churches.super-churches-panel .super-churches-stat-grid .stat-card,
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid .stat-card {
+  padding: 18px 16px;
+}
+
+#panel-dashboard.home-panel .stat-card p,
+#panel-operations.church-life-shell .stat-card p,
+#panel-finance.finance-panel .finance-stat-grid .stat-card p,
+#panel-dashboard.super-overview-panel .super-overview-stat-grid .stat-card p,
+#panel-churches.super-churches-panel .super-churches-stat-grid .stat-card p,
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid .stat-card p {
+  color: #66758f;
+}
+
+#panel-dashboard.home-panel .stat-card h3,
+#panel-operations.church-life-shell .stat-card h3,
+#panel-finance.finance-panel .finance-stat-grid .stat-card h3,
+#panel-dashboard.super-overview-panel .super-overview-stat-grid .stat-card h3,
+#panel-churches.super-churches-panel .super-churches-stat-grid .stat-card h3,
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid .stat-card h3 {
+  margin-top: 10px;
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-members.people-panel .people-filter-grid,
+#panel-finance.finance-panel .finance-filter-grid,
+#panel-dashboard.super-overview-panel .super-overview-filter-grid,
+#panel-churches.super-churches-panel .super-churches-filter-grid,
+#panel-analytics.super-revenue-panel .super-revenue-filter-grid {
+  gap: 14px;
+}
+
+#panel-operations.church-life-shell #refreshOperationsBtn,
+#panel-operations.comms-shell #refreshOperationsBtn,
+#panel-members.people-panel #refreshMembersBtn,
+#panel-members.people-panel #applyMemberFiltersBtn,
+#panel-finance.finance-panel #refreshFinanceBtn,
+#panel-dashboard.super-overview-panel #applyDashFiltersBtn,
+#panel-churches.super-churches-panel #openCreateChurchBtn,
+#panel-churches.super-churches-panel #applyChurchFiltersBtn,
+#panel-analytics.super-revenue-panel #refreshAnalyticsBtn {
+  min-height: 44px;
+  padding-inline: 16px;
 }
 
 .filter-actions {
