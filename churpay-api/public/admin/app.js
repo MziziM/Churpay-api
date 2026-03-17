@@ -18,6 +18,8 @@
     funds: [],
     totals: [],
     dashboardTransactions: [],
+    homeVisitorFollowupPreview: null,
+    homePrayerRequests: null,
     chartDays: 14,
     financeWeeks: 12,
     txRows: [],
@@ -193,6 +195,11 @@
     donationChart: $("donationChart"),
     dashboardRecentBody: $("dashboardRecentBody"),
     dashboardTotalsBody: $("dashboardTotalsBody"),
+    homeCareFocusTitle: $("homeCareFocusTitle"),
+    homeCareFocusMessage: $("homeCareFocusMessage"),
+    homeCareFocusActionBtn: $("homeCareFocusActionBtn"),
+    homeNeedsAttentionList: $("homeNeedsAttentionList"),
+    homeGrowthSignalsList: $("homeGrowthSignalsList"),
     financeWeeksSelect: $("financeWeeksSelect"),
     refreshFinanceBtn: $("refreshFinanceBtn"),
     financeMeta: $("financeMeta"),
@@ -1340,6 +1347,26 @@
     window.setTimeout(() => scrollToCommunicationsEntry(entry), 120);
   }
 
+  function openHomeCareFocusAction(actionName) {
+    const action = String(actionName || "").trim().toLowerCase();
+    if (!action) return;
+    if (action === "prayer") {
+      state.operationsView = "prayer";
+      switchTab("operations", true);
+      return;
+    }
+    if (action === "visitor-followup") {
+      state.communicationsEntry = "followups";
+      state.operationsView = "followups";
+      switchTab("communications", true);
+      return;
+    }
+    if (action === "absent-member-care") {
+      state.operationsView = "followups";
+      switchTab("operations", true);
+    }
+  }
+
   function syncChurchLifeViewUi() {
     const currentView = normalizeChurchLifeView(state.operationsView);
     $$("[data-operations-view]").forEach((button) => {
@@ -1990,6 +2017,29 @@
     return data;
   }
 
+  async function loadHomeVisitorFollowupPreview() {
+    const data = await safeWorkspaceRequest(
+      () => apiRequest("/api/admin/church-life/auto-followups/preview" + buildQuery({ sampleLimit: 24 })),
+      {
+        firstTimeVisitors: [],
+        missedThreeWeeks: [],
+        atRiskPredicted: [],
+        meta: {},
+      }
+    );
+    state.homeVisitorFollowupPreview = data;
+    return data;
+  }
+
+  async function loadHomePrayerRequests() {
+    const data = await safeWorkspaceRequest(
+      () => apiRequest("/api/admin/church-life/prayer-requests" + buildQuery({ limit: 40 })),
+      { prayerRequests: [] }
+    );
+    state.homePrayerRequests = data;
+    return data;
+  }
+
   function calculateDashboardStats() {
     const tx = state.dashboardTransactions.slice();
     const now = new Date();
@@ -2033,13 +2083,246 @@
     };
   }
 
-  function renderDashboardStats() {
-    const stats = calculateDashboardStats();
+  function renderDashboardStats(stats = calculateDashboardStats()) {
     el.statTodayTotal.textContent = formatMoney(stats.todayTotal);
     el.statWeekTotal.textContent = formatMoney(stats.weekTotal);
     el.statMonthTotal.textContent = formatMoney(stats.monthTotal);
     el.statDonors.textContent = String(stats.donorCount);
     el.statTransactions.textContent = String(stats.txCount);
+  }
+
+  function buildDashboardHealthSummary(stats = calculateDashboardStats()) {
+    const confirmedRows = state.dashboardTransactions.filter((row) => {
+      const status = parseTransactionStatus(row);
+      return status === "PAID" || status === "CONFIRMED";
+    });
+    const visitorPreview = state.homeVisitorFollowupPreview || {};
+    const prayerPreview = state.homePrayerRequests || {};
+    const firstTimeVisitorRows = Array.isArray(visitorPreview?.firstTimeVisitors) ? visitorPreview.firstTimeVisitors : [];
+    const missedThreeWeeksRows = Array.isArray(visitorPreview?.missedThreeWeeks) ? visitorPreview.missedThreeWeeks : [];
+    const atRiskRows = Array.isArray(visitorPreview?.atRiskPredicted) ? visitorPreview.atRiskPredicted : [];
+    const prayerRows = Array.isArray(prayerPreview?.prayerRequests) ? prayerPreview.prayerRequests : [];
+    const topFund = state.totals
+      .map((row) => ({
+        name: String(row?.name || row?.code || "General fund").trim(),
+        total: Number(row?.total || 0),
+      }))
+      .filter((row) => row.name && Number.isFinite(row.total) && row.total > 0)
+      .sort((left, right) => right.total - left.total)[0];
+    const absentMemberCareCount = new Set(
+      [...missedThreeWeeksRows, ...atRiskRows].map((row) =>
+        String(row?.memberId || row?.phone || row?.email || row?.fullName || "").trim().toLowerCase()
+      )
+    );
+    const urgentPrayerRows = prayerRows.filter((row) => {
+      const status = String(row?.status || "").trim().toUpperCase();
+      return status === "NEW";
+    });
+    const activePrayerRows = prayerRows.filter((row) => {
+      const status = String(row?.status || "").trim().toUpperCase();
+      return status === "NEW" || status === "ASSIGNED" || status === "IN_PROGRESS";
+    });
+
+    const needsAttention = [];
+    if (prayerPreview?.unavailable) {
+      needsAttention.push({
+        label: "Urgent prayer",
+        text: `${prayerPreview?.error || "Prayer requests are unavailable right now."} Open Church Life to review the prayer inbox directly.`,
+        actionTarget: "prayer",
+      });
+    } else if (urgentPrayerRows.length > 0) {
+      needsAttention.push({
+        label: "Urgent prayer",
+        text: `${formatCount(urgentPrayerRows.length)} prayer request${urgentPrayerRows.length === 1 ? " is" : "s are"} waiting for care. Someone may appreciate a response today.`,
+        actionTarget: "prayer",
+      });
+    } else if (activePrayerRows.length > 0) {
+      needsAttention.push({
+        label: "Urgent prayer",
+        text: "Prayer needs are already being cared for.",
+        actionTarget: "prayer",
+      });
+    } else if (!confirmedRows.length) {
+      needsAttention.push({
+        label: "Urgent prayer",
+        text: "No new prayer requests waiting right now.",
+        actionTarget: "prayer",
+      });
+    } else {
+      needsAttention.push({
+        label: "Urgent prayer",
+        text: "No new prayer requests waiting right now.",
+        actionTarget: "prayer",
+      });
+    }
+
+    if (visitorPreview?.unavailable) {
+      needsAttention.push({
+        label: "Absent-member care",
+        text: `${visitorPreview?.error || "Absent-member care preview is unavailable right now."} Open Church Life to review care needs directly.`,
+        actionTarget: "absent-member-care",
+      });
+    } else if (absentMemberCareCount.size > 0 && missedThreeWeeksRows.length > 0 && atRiskRows.length > 0) {
+      needsAttention.push({
+        label: "Absent-member care",
+        text: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks. A few members may be drifting away recently.`,
+        actionTarget: "absent-member-care",
+      });
+    } else if (missedThreeWeeksRows.length > 0) {
+      needsAttention.push({
+        label: "Absent-member care",
+        text: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks. A quick check-in may mean a lot.`,
+        actionTarget: "absent-member-care",
+      });
+    } else if (atRiskRows.length > 0) {
+      needsAttention.push({
+        label: "Absent-member care",
+        text: "A few members may be drifting away recently.",
+        actionTarget: "absent-member-care",
+      });
+    } else {
+      needsAttention.push({
+        label: "Absent-member care",
+        text: "No members currently flagged for follow-up care.",
+        actionTarget: "absent-member-care",
+      });
+    }
+
+    if (visitorPreview?.unavailable) {
+      needsAttention.push({
+        label: "Visitor follow-up",
+        text: `${visitorPreview?.error || "Visitor follow-up preview is unavailable right now."} Open Comms to review visitors directly.`,
+        actionTarget: "visitor-followup",
+      });
+    } else if (firstTimeVisitorRows.length > 0) {
+      needsAttention.push({
+        label: "Visitor follow-up",
+        text: `${formatCount(firstTimeVisitorRows.length)} visitor${firstTimeVisitorRows.length === 1 ? " is" : "s are"} waiting for a follow-up. A short message or call can help them feel welcomed.`,
+        actionTarget: "visitor-followup",
+      });
+    } else {
+      needsAttention.push({
+        label: "Visitor follow-up",
+        text: "No new visitors waiting for follow-up.",
+        actionTarget: "visitor-followup",
+      });
+    }
+
+    const growthSignals = [];
+    if (stats.weekTotal > 0) {
+      growthSignals.push({
+        label: "Giving trend",
+        text: `${formatMoney(stats.weekTotal)} has landed in the last 7 days shown on Home.`,
+      });
+    } else {
+      growthSignals.push({
+        label: "Giving trend",
+        text: "Giving is still quiet in the current Home window, so this is a good time to stay close to people and momentum.",
+      });
+    }
+
+    if (stats.donorCount > 0) {
+      growthSignals.push({
+        label: "Donor activity",
+        text: `${stats.donorCount} donor${stats.donorCount === 1 ? "" : "s"} are active in the current Home window.`,
+      });
+    } else {
+      growthSignals.push({
+        label: "Donor activity",
+        text: "No active donors are visible in the current Home view yet.",
+      });
+    }
+
+    if (topFund) {
+      growthSignals.push({
+        label: "Fund mix",
+        text: `${topFund.name} is currently the strongest fund at ${formatMoney(topFund.total)}.`,
+      });
+    } else {
+      growthSignals.push({
+        label: "Fund mix",
+        text: "Fund totals will appear here once giving starts landing across the funds already configured.",
+      });
+    }
+
+    let careFocus = {
+      title: "Everything looks calm today.",
+      message: "Keep encouraging your people.",
+      actionLabel: "",
+      actionTarget: "",
+    };
+
+    if (urgentPrayerRows.length > 0) {
+      careFocus = {
+        title: `${formatCount(urgentPrayerRows.length)} prayer request(s) are waiting for care.`,
+        message: "Someone may appreciate a response today.",
+        actionLabel: "Open Prayer Inbox",
+        actionTarget: "prayer",
+      };
+    } else if (firstTimeVisitorRows.length > 0) {
+      careFocus = {
+        title: `${formatCount(firstTimeVisitorRows.length)} visitor${firstTimeVisitorRows.length === 1 ? " is" : "s are"} waiting for a follow-up.`,
+        message: "A warm message can help them feel welcomed.",
+        actionLabel: "Review Follow-ups",
+        actionTarget: "visitor-followup",
+      };
+    } else if (absentMemberCareCount.size > 0) {
+      careFocus = {
+        title: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks.`,
+        message: "A quick check-in could mean a lot.",
+        actionLabel: "Open Church Life",
+        actionTarget: "absent-member-care",
+      };
+    }
+
+    return { needsAttention, growthSignals, careFocus };
+  }
+
+  function renderDashboardHealthList(container, items) {
+    if (!container) return;
+    container.innerHTML = items
+      .map((item) => {
+        const actionTarget = String(item?.actionTarget || "").trim();
+        const content = `
+          <span class="home-health-item-main">
+            <span class="home-health-item-label">${escapeHtml(item.label || "Signal")}</span>
+            <p>${escapeHtml(item.text || "")}</p>
+          </span>
+        `;
+        if (actionTarget) {
+          return `
+            <button class="home-health-item home-health-item-link" type="button" data-home-care-action="${escapeHtml(actionTarget)}">
+              ${content}
+              <span class="home-health-item-chevron" aria-hidden="true">›</span>
+            </button>
+          `;
+        }
+        return `
+          <article class="home-health-item">
+            ${content}
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function renderDashboardCareFocus(summary) {
+    if (!el.homeCareFocusTitle || !el.homeCareFocusMessage || !el.homeCareFocusActionBtn) return;
+    const focus = summary?.careFocus || {};
+    el.homeCareFocusTitle.textContent = focus.title || "Everything looks calm today.";
+    el.homeCareFocusMessage.textContent = focus.message || "Keep encouraging your people.";
+    const hasAction = !!focus.actionLabel && !!focus.actionTarget;
+    el.homeCareFocusActionBtn.classList.toggle("hidden", !hasAction);
+    el.homeCareFocusActionBtn.textContent = focus.actionLabel || "Open Church Life";
+    el.homeCareFocusActionBtn.setAttribute("data-home-care-action", focus.actionTarget || "");
+  }
+
+  function renderDashboardHealthSummary(stats = calculateDashboardStats()) {
+    if (!el.homeNeedsAttentionList || !el.homeGrowthSignalsList) return;
+    const summary = buildDashboardHealthSummary(stats);
+    renderDashboardCareFocus(summary);
+    renderDashboardHealthList(el.homeNeedsAttentionList, summary.needsAttention);
+    renderDashboardHealthList(el.homeGrowthSignalsList, summary.growthSignals);
   }
 
   function renderDashboardRecent() {
@@ -2121,8 +2404,10 @@
     el.chartSkeleton.classList.remove("hidden");
     el.donationChart.classList.add("hidden");
 
-    await Promise.all([loadTotals(), loadDashboardTransactions()]);
-    renderDashboardStats();
+    await Promise.all([loadTotals(), loadDashboardTransactions(), loadHomeVisitorFollowupPreview(), loadHomePrayerRequests()]);
+    const stats = calculateDashboardStats();
+    renderDashboardStats(stats);
+    renderDashboardHealthSummary(stats);
     renderDashboardRecent();
     renderChart();
   }
@@ -5260,6 +5545,14 @@
         const entry = String(communicationsTrigger.getAttribute("data-communications-entry") || "").trim();
         if (entry) {
           openCommunicationsEntry(entry);
+          return;
+        }
+      }
+      const homeCareTrigger = origin.closest("[data-home-care-action]");
+      if (homeCareTrigger) {
+        const action = String(homeCareTrigger.getAttribute("data-home-care-action") || "").trim();
+        if (action) {
+          openHomeCareFocusAction(action);
           return;
         }
       }
