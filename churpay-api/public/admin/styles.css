@@ -777,25 +777,58 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel .card {
-  border-color: #e4e8f0;
+  border-color: #e6ebf2;
   border-radius: 20px;
   background: #ffffff;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+  box-shadow:
+    0 14px 32px rgba(15, 23, 42, 0.045),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
   color: #0b1324;
 }
 
 #panel-dashboard.home-panel .home-hero-card {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
   display: grid;
   gap: var(--space-4);
-  padding: var(--space-xl);
-  border-color: rgba(14, 165, 163, 0.16);
+  padding: clamp(30px, 3vw, 42px);
+  border-color: rgba(14, 165, 163, 0.18);
   border-radius: 28px;
   background:
-    radial-gradient(circle at top right, rgba(14, 165, 163, 0.08), transparent 26%),
-    radial-gradient(circle at bottom right, rgba(31, 43, 79, 0.04), transparent 20%),
-    #edf8fa;
+    radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.72), transparent 34%),
+    radial-gradient(circle at 88% 18%, rgba(14, 165, 163, 0.1), transparent 30%),
+    radial-gradient(circle at 78% 82%, rgba(31, 43, 79, 0.05), transparent 24%),
+    linear-gradient(180deg, #eef9fb 0%, #e9f6f8 100%);
+  box-shadow:
+    0 20px 44px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+#panel-dashboard.home-panel .home-hero-card::before,
+#panel-dashboard.home-panel .home-hero-card::after {
+  content: "";
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+#panel-dashboard.home-panel .home-hero-card::before {
+  top: -118px;
+  right: -84px;
+  width: 240px;
+  height: 240px;
+  background: rgba(255, 255, 255, 0.46);
+  filter: blur(8px);
+}
+
+#panel-dashboard.home-panel .home-hero-card::after {
+  left: -36px;
+  bottom: -70px;
+  width: 156px;
+  height: 156px;
+  background: rgba(14, 165, 163, 0.08);
 }
 
 #panel-dashboard.home-panel .home-hero-head {
@@ -807,6 +840,8 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel .home-hero-copy {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: var(--space-2);
   max-width: 640px;
@@ -822,23 +857,25 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 
 #panel-dashboard.home-panel .home-hero-lead {
   margin: 0;
-  color: #667085;
-  font-size: 16px;
-  line-height: 1.55;
+  max-width: 530px;
+  color: #5f6e83;
+  font-size: 15px;
+  line-height: 1.56;
 }
 
 #panel-dashboard.home-panel .home-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
-  padding: 0 14px;
+  min-height: 32px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid #d8e5ed;
   background: rgba(255, 255, 255, 0.78);
   color: #58657d;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 #panel-dashboard.home-panel .home-chip.is-primary {
@@ -846,6 +883,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   border-color: rgba(14, 165, 163, 0.18);
   background: rgba(255, 255, 255, 0.9);
   color: #0ea5a3;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
 }
 
 #panel-dashboard.home-panel .home-shell-grid {
@@ -859,43 +897,79 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 #panel-dashboard.home-panel .home-hero-card {
   min-height: 0;
   align-content: start;
-  gap: 18px;
+  gap: 20px;
 }
 
 #panel-dashboard.home-panel .home-hero-copy {
-  gap: 10px;
-  max-width: 700px;
+  gap: 12px;
+  max-width: 660px;
 }
 
 #panel-dashboard.home-panel .home-hero-summary {
   margin: 0;
-  max-width: 620px;
+  max-width: 590px;
   color: #0b1324;
-  font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+  font-size: clamp(1.45rem, 2.45vw, 1.85rem);
   font-weight: 650;
-  line-height: 1.4;
+  line-height: 1.32;
+  letter-spacing: -0.03em;
 }
 
 #panel-dashboard.home-panel .home-hero-actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
+  padding-top: 2px;
 }
 
 #panel-dashboard.home-panel .home-hero-actions .btn,
 #panel-dashboard.home-panel .home-readiness-card .btn {
-  min-height: 44px;
-  padding-inline: 16px;
+  min-height: 46px;
+  padding-inline: 18px;
+  font-weight: 700;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
 }
 
 #panel-dashboard.home-panel .home-hero-actions .btn.primary {
-  box-shadow: 0 12px 22px rgba(14, 165, 163, 0.16);
+  box-shadow: 0 14px 28px rgba(14, 165, 163, 0.18);
+}
+
+#panel-dashboard.home-panel .home-hero-actions .btn.primary:hover,
+#panel-dashboard.home-panel .home-hero-actions .btn.primary:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 18px 30px rgba(14, 165, 163, 0.22);
+}
+
+#panel-dashboard.home-panel .home-hero-actions .btn.primary:active {
+  transform: translateY(0);
+  box-shadow: 0 10px 18px rgba(14, 165, 163, 0.16);
 }
 
 #panel-dashboard.home-panel .home-hero-actions .btn.ghost {
-  border-color: #d8e5ed;
-  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(191, 208, 221, 0.95);
+  background: rgba(255, 255, 255, 0.88);
   color: #10203a;
+}
+
+#panel-dashboard.home-panel .home-hero-actions .btn.ghost:hover,
+#panel-dashboard.home-panel .home-hero-actions .btn.ghost:focus-visible,
+#panel-dashboard.home-panel .home-readiness-card .btn:hover,
+#panel-dashboard.home-panel .home-readiness-card .btn:focus-visible {
+  transform: translateY(-1px);
+  border-color: rgba(14, 165, 163, 0.18);
+  background: #ffffff;
+}
+
+#panel-dashboard.home-panel .home-hero-actions .btn.ghost:active,
+#panel-dashboard.home-panel .home-readiness-card .btn:active {
+  transform: translateY(0);
 }
 
 #panel-dashboard.home-panel .home-hero-meta,
@@ -934,24 +1008,54 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   padding: var(--space-5);
 }
 
+#panel-dashboard.home-panel .home-ministry-card,
+#panel-dashboard.home-panel .home-followup-card,
+#panel-dashboard.home-panel .home-health-card {
+  border-color: #e8edf3;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  box-shadow:
+    0 10px 24px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
 #panel-dashboard.home-panel .home-readiness-card {
+  position: relative;
+  overflow: hidden;
   align-content: start;
-  border-color: rgba(14, 165, 163, 0.12);
-  background: linear-gradient(180deg, #fcfeff 0%, #f8fbfd 100%);
+  border-color: rgba(14, 165, 163, 0.1);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(14, 165, 163, 0.08), transparent 32%),
+    linear-gradient(180deg, #fcfeff 0%, #f7fbfd 100%);
+  box-shadow:
+    0 14px 30px rgba(15, 23, 42, 0.045),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+#panel-dashboard.home-panel .home-readiness-card::before {
+  content: "";
+  position: absolute;
+  right: -30px;
+  bottom: -36px;
+  width: 132px;
+  height: 132px;
+  border-radius: 999px;
+  background: rgba(14, 165, 163, 0.06);
+  pointer-events: none;
 }
 
 #panel-dashboard.home-panel .home-readiness-list {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
 #panel-dashboard.home-panel .home-readiness-item {
   display: grid;
   gap: 6px;
-  padding: 14px 16px;
-  border: 1px solid #e6ebf2;
+  padding: 15px 16px;
+  border: 1px solid #e8eef4;
   border-radius: 18px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
 }
 
 #panel-dashboard.home-panel .home-readiness-label {
@@ -986,8 +1090,10 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   color: inherit;
   cursor: pointer;
   border-color: #e7edf3;
-  background: #fbfcfe;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+  background: linear-gradient(180deg, #fcfdff 0%, #f9fbfd 100%);
+  box-shadow:
+    0 8px 20px rgba(15, 23, 42, 0.035),
+    inset 0 1px 0 rgba(255, 255, 255, 0.84);
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease,
@@ -996,10 +1102,15 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel .home-action-card:hover {
-  border-color: rgba(14, 165, 163, 0.16);
-  background: #fcfdff;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.05);
-  transform: translateY(-1px);
+  border-color: rgba(14, 165, 163, 0.18);
+  background: linear-gradient(180deg, #fdfefe 0%, #fbfdff 100%);
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.05);
+  transform: translateY(-2px);
+}
+
+#panel-dashboard.home-panel .home-action-card:active {
+  transform: translateY(0);
+  box-shadow: 0 8px 16px rgba(15, 23, 42, 0.035);
 }
 
 #panel-dashboard.home-panel .home-action-card:focus-visible {
@@ -1036,16 +1147,18 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 
 #panel-dashboard.home-panel .home-finance-strip {
   display: grid;
-  gap: 12px;
-  padding: 18px 20px;
+  gap: 14px;
+  padding: 20px 22px;
   border-color: rgba(15, 23, 42, 0.07);
   background: #ffffff !important;
-  box-shadow: none;
+  box-shadow:
+    0 8px 20px rgba(15, 23, 42, 0.028),
+    inset 0 1px 0 rgba(255, 255, 255, 0.86);
 }
 
 #panel-dashboard.home-panel .home-finance-strip .home-card-note {
   margin-top: -4px;
-  color: #8090a5;
+  color: #77879b;
   font-size: 13px;
 }
 
@@ -1061,10 +1174,10 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 
 #panel-dashboard.home-panel .home-finance-strip .stat-card {
   min-height: 0;
-  padding: 13px 14px;
+  padding: 14px 15px;
   border-color: #eef2f6;
-  background: #fdfefe;
-  box-shadow: none;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 #panel-dashboard.home-panel .home-finance-strip .stat-card p {
@@ -1120,7 +1233,8 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   padding: 14px 16px;
   border: 1px solid #e8edf3;
   border-radius: 16px;
-  background: #ffffff;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
 #panel-dashboard.home-panel button.home-followup-item {
@@ -1137,9 +1251,14 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel button.home-followup-item:hover {
-  border-color: rgba(14, 165, 163, 0.14);
-  background: #fbfdfe;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
+  border-color: rgba(14, 165, 163, 0.16);
+  background: #ffffff;
+  box-shadow: 0 12px 22px rgba(15, 23, 42, 0.05);
+}
+
+#panel-dashboard.home-panel button.home-followup-item:active {
+  transform: translateY(0);
+  box-shadow: 0 8px 14px rgba(15, 23, 42, 0.035);
 }
 
 #panel-dashboard.home-panel button.home-followup-item:focus-visible {
@@ -1196,7 +1315,8 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   padding: 15px 16px;
   border: 1px solid #e8edf3;
   border-radius: 18px;
-  background: #fcfdff;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
 #panel-dashboard.home-panel .home-signal-head {
@@ -1273,14 +1393,14 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel .home-card-head {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   align-items: flex-start;
 }
 
 #panel-dashboard.home-panel .home-card-head h2 {
   margin: 0;
-  font-size: 1.7rem;
-  letter-spacing: -0.04em;
+  font-size: 1.62rem;
+  letter-spacing: -0.035em;
   color: #0b1324;
 }
 
@@ -1368,8 +1488,10 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 #panel-dashboard.home-panel .home-chart-card,
 #panel-dashboard.home-panel .home-data-card {
   border-color: #edf1f5;
-  background: #fdfeff;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+  background: linear-gradient(180deg, #fefeff 0%, #fbfdff 100%);
+  box-shadow:
+    0 10px 24px rgba(15, 23, 42, 0.038),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 #panel-dashboard.home-panel .home-chart-card .home-section-kicker,
@@ -1387,6 +1509,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   border-color: #d8e5ed;
   background: rgba(255, 255, 255, 0.78);
   color: #10203a;
+  box-shadow: 0 8px 16px rgba(15, 23, 42, 0.05);
 }
 
 #panel-dashboard.home-panel .home-focus-card {
