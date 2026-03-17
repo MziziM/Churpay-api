@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260317a" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260317b" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -44,7 +44,7 @@
         <div class="super-church-dialog-copy">
           <span id="churchDialogChip" class="super-churches-chip">Create church</span>
           <h3 id="churchDialogTitle">Create church</h3>
-          <p id="churchDialogMeta" class="meta-line">Create the core church record and configure the supported access settings without leaving this workspace.</p>
+          <p id="churchDialogMeta" class="meta-line">Create the church record and configure the supported payout, access, and Growth settings without leaving this workspace.</p>
         </div>
         <div id="churchDialogStatusBadge" class="super-church-dialog-badge hidden">Draft</div>
       </div>
@@ -73,7 +73,16 @@
 
         <section class="super-church-dialog-section">
           <div class="card-head super-churches-section-head">
-            <h2>Admin Portal Access</h2>
+            <h2>Billing / Platform</h2>
+          </div>
+          <p id="churchDialogBankAccountsMeta" class="meta-line">Optional on create. Add payout accounts here if you want Super to complete the church payout profile in one pass.</p>
+          <div id="churchDialogBankAccountsList" class="meta-stack" style="gap:14px;"></div>
+          <button id="churchDialogAddBankAccountBtn" type="button" class="btn ghost full">Add bank account</button>
+        </section>
+
+        <section class="super-church-dialog-section">
+          <div class="card-head super-churches-section-head">
+            <h2>Admin / Access</h2>
           </div>
           <p id="churchDialogAccountantMeta" class="meta-line">Choose the accountant tabs this church should expose. Defaults apply unless you save a custom set.</p>
           <div class="super-church-dialog-access-grid">
@@ -101,6 +110,125 @@
               <input id="churchDialogAccTabMembers" type="checkbox" />
               <span>Members</span>
             </label>
+          </div>
+
+          <div class="super-church-dialog-subhead">
+            <h3>Prayer follow-up policy</h3>
+            <p id="churchDialogPrayerPolicyMeta" class="meta-line">These controls use the existing prayer-policy settings already supported by admin portal settings.</p>
+          </div>
+
+          <div class="super-church-dialog-policy-group">
+            <h3>Blocked from prayer queues</h3>
+            <div class="super-church-dialog-access-grid super-church-dialog-prayer-grid">
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="super" />
+                <span>Super Admin</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="admin" />
+                <span>Church Admin</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="pastor" />
+                <span>Pastor</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="prayer_team_lead" />
+                <span>Prayer Lead</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="volunteer" />
+                <span>Volunteer</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="usher" />
+                <span>Usher</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="teacher" />
+                <span>Teacher</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="finance" />
+                <span>Finance</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="super-church-dialog-policy-group">
+            <h3>Can assign prayer follow-ups</h3>
+            <div class="super-church-dialog-access-grid super-church-dialog-prayer-grid">
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="assignRoles" value="super" />
+                <span>Super Admin</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="assignRoles" value="admin" />
+                <span>Church Admin</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="assignRoles" value="pastor" />
+                <span>Pastor</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="assignRoles" value="prayer_team_lead" />
+                <span>Prayer Lead</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="assignRoles" value="volunteer" />
+                <span>Volunteer</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="assignRoles" value="usher" />
+                <span>Usher</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="assignRoles" value="teacher" />
+                <span>Teacher</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="assignRoles" value="finance" />
+                <span>Finance</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="super-church-dialog-policy-group">
+            <h3>Can read all prayer items</h3>
+            <div class="super-church-dialog-access-grid super-church-dialog-prayer-grid">
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="super" />
+                <span>Super Admin</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="admin" />
+                <span>Church Admin</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="pastor" />
+                <span>Pastor</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="prayer_team_lead" />
+                <span>Prayer Lead</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="volunteer" />
+                <span>Volunteer</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="usher" />
+                <span>Usher</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="teacher" />
+                <span>Teacher</span>
+              </label>
+              <label class="field field-checkbox super-church-dialog-access-item">
+                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="finance" />
+                <span>Finance</span>
+              </label>
+            </div>
           </div>
         </section>
 
@@ -1180,6 +1308,6 @@
     </div>
   </section>
 
-  <script src="/super/app.js?v=20260317a"></script>
+  <script src="/super/app.js?v=20260317b"></script>
 </body>
 </html>

@@ -39,6 +39,12 @@
 
   const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "qr", "members"];
   const ACCOUNTANT_DEFAULT_TABS = ["dashboard", "transactions", "statements"];
+  const PRAYER_POLICY_EDITABLE_ROLES = ["super", "admin", "pastor", "prayer_team_lead", "volunteer", "usher", "teacher", "finance"];
+  const PRAYER_POLICY_DEFAULTS = Object.freeze({
+    blockedRoles: ["finance"],
+    assignRoles: ["super", "admin", "pastor", "prayer_team_lead"],
+    readAllRoles: ["super", "admin", "pastor", "prayer_team_lead"],
+  });
 
   const state = {
     token: "",
@@ -56,6 +62,9 @@
     churchDialogInitialGrowthNote: "",
     churchDialogInitialAccountantTabs: [],
     churchDialogInitialHasCustomAccountantTabs: false,
+    churchDialogInitialPrayerPolicy: {},
+    churchDialogInitialBankAccounts: [],
+    churchDialogBankAccountsDraft: [],
     churches: [],
     churchRows: [],
     memberRows: [],
@@ -301,6 +310,10 @@
     churchDialogAccTabFunds: $("churchDialogAccTabFunds"),
     churchDialogAccTabQr: $("churchDialogAccTabQr"),
     churchDialogAccTabMembers: $("churchDialogAccTabMembers"),
+    churchDialogPrayerPolicyMeta: $("churchDialogPrayerPolicyMeta"),
+    churchDialogBankAccountsMeta: $("churchDialogBankAccountsMeta"),
+    churchDialogBankAccountsList: $("churchDialogBankAccountsList"),
+    churchDialogAddBankAccountBtn: $("churchDialogAddBankAccountBtn"),
     churchDialogGrowthStatus: $("churchDialogGrowthStatus"),
     churchDialogGrowthMeta: $("churchDialogGrowthMeta"),
     churchDialogGrowthNote: $("churchDialogGrowthNote"),
@@ -802,6 +815,7 @@
     const list = Array.isArray(accounts) ? accounts : [];
     const primaryGroup = String(options.primaryGroup || "primaryBankAccount");
     const allowRemove = list.length > 1;
+    const requiredAttr = options.required === false ? "" : "required";
 
     container.innerHTML = list
       .map((acct, idx) => {
@@ -821,15 +835,15 @@
             <div class="form-grid">
               <label class="field">
                 <span>Bank name</span>
-                <input type="text" data-bank-field="bankName" data-bank-index="${idx}" value="${escapeHtml(acct?.bankName || "")}" placeholder="e.g. Capitec" required />
+                <input type="text" data-bank-field="bankName" data-bank-index="${idx}" value="${escapeHtml(acct?.bankName || "")}" placeholder="e.g. Capitec" ${requiredAttr} />
               </label>
               <label class="field">
                 <span>Account name</span>
-                <input type="text" data-bank-field="accountName" data-bank-index="${idx}" value="${escapeHtml(acct?.accountName || "")}" placeholder="Account holder name" required />
+                <input type="text" data-bank-field="accountName" data-bank-index="${idx}" value="${escapeHtml(acct?.accountName || "")}" placeholder="Account holder name" ${requiredAttr} />
               </label>
               <label class="field">
                 <span>Account number</span>
-                <input type="text" inputmode="numeric" data-bank-field="accountNumber" data-bank-index="${idx}" value="${escapeHtml(acct?.accountNumber || "")}" placeholder="Digits only" required />
+                <input type="text" inputmode="numeric" data-bank-field="accountNumber" data-bank-index="${idx}" value="${escapeHtml(acct?.accountNumber || "")}" placeholder="Digits only" ${requiredAttr} />
               </label>
               <label class="field">
                 <span>Branch code (optional)</span>
@@ -968,6 +982,205 @@
     el.churchDialogAccountantMeta.textContent = matchesDefault
       ? "This matches the default accountant tabs. Save only if you want to store an explicit override."
       : `Saving will expose ${chosen.length} accountant tab${chosen.length === 1 ? "" : "s"} for accountant users in this church.`;
+  }
+
+  function normalizePrayerPolicyRole(value) {
+    const key = String(value || "").trim().toLowerCase();
+    if (key === "accountant") return "finance";
+    return key;
+  }
+
+  function normalizePrayerPolicyRoleList(value) {
+    const list = Array.isArray(value) ? value : [];
+    const out = [];
+    const seen = new Set();
+    for (const raw of list) {
+      const role = normalizePrayerPolicyRole(raw);
+      if (!role) continue;
+      if (!PRAYER_POLICY_EDITABLE_ROLES.includes(role)) continue;
+      if (seen.has(role)) continue;
+      seen.add(role);
+      out.push(role);
+    }
+    return out;
+  }
+
+  function normalizePrayerPolicyOverrides(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    const out = {};
+    if (Object.prototype.hasOwnProperty.call(value, "blockedRoles")) {
+      out.blockedRoles = normalizePrayerPolicyRoleList(value.blockedRoles);
+    }
+    if (Object.prototype.hasOwnProperty.call(value, "assignRoles")) {
+      out.assignRoles = normalizePrayerPolicyRoleList(value.assignRoles);
+    }
+    if (Object.prototype.hasOwnProperty.call(value, "readAllRoles")) {
+      out.readAllRoles = normalizePrayerPolicyRoleList(value.readAllRoles);
+    }
+    return out;
+  }
+
+  function resolvePrayerPolicyConfig(value) {
+    const overrides = normalizePrayerPolicyOverrides(value);
+    const blockedRoles = Object.prototype.hasOwnProperty.call(overrides, "blockedRoles")
+      ? overrides.blockedRoles
+      : PRAYER_POLICY_DEFAULTS.blockedRoles;
+    const assignRoles = Object.prototype.hasOwnProperty.call(overrides, "assignRoles")
+      ? overrides.assignRoles
+      : PRAYER_POLICY_DEFAULTS.assignRoles;
+    const readAllRoles = Object.prototype.hasOwnProperty.call(overrides, "readAllRoles")
+      ? overrides.readAllRoles
+      : PRAYER_POLICY_DEFAULTS.readAllRoles;
+    return {
+      blockedRoles,
+      assignRoles,
+      readAllRoles,
+      hasCustom: Object.keys(overrides).length > 0,
+    };
+  }
+
+  function prayerPolicyOverridesEqual(left, right) {
+    const a = normalizePrayerPolicyOverrides(left);
+    const b = normalizePrayerPolicyOverrides(right);
+    return ["blockedRoles", "assignRoles", "readAllRoles"].every((key) => {
+      const hasA = Object.prototype.hasOwnProperty.call(a, key);
+      const hasB = Object.prototype.hasOwnProperty.call(b, key);
+      if (hasA !== hasB) return false;
+      if (!hasA) return true;
+      return areNormalizedListsEqual(a[key], b[key], normalizePrayerPolicyRoleList);
+    });
+  }
+
+  function setChurchDialogPrayerPolicyInUi(value) {
+    const resolved = resolvePrayerPolicyConfig(value);
+    const form = el.churchDialogForm;
+    if (!form) return;
+    const groups = {
+      blockedRoles: new Set(normalizePrayerPolicyRoleList(resolved.blockedRoles)),
+      assignRoles: new Set(normalizePrayerPolicyRoleList(resolved.assignRoles)),
+      readAllRoles: new Set(normalizePrayerPolicyRoleList(resolved.readAllRoles)),
+    };
+    Object.entries(groups).forEach(([group, selected]) => {
+      form.querySelectorAll(`[data-prayer-policy-group="${group}"]`).forEach((node) => {
+        if (!(node instanceof HTMLInputElement)) return;
+        node.checked = selected.has(normalizePrayerPolicyRole(node.value));
+      });
+    });
+  }
+
+  function readChurchDialogPrayerPolicyFromUi() {
+    const form = el.churchDialogForm;
+    if (!form) return resolvePrayerPolicyConfig({});
+    const readGroup = (group) =>
+      normalizePrayerPolicyRoleList(
+        Array.from(form.querySelectorAll(`[data-prayer-policy-group="${group}"]`))
+          .filter((node) => node instanceof HTMLInputElement && node.checked)
+          .map((node) => node.value)
+      );
+    return {
+      blockedRoles: readGroup("blockedRoles"),
+      assignRoles: readGroup("assignRoles"),
+      readAllRoles: readGroup("readAllRoles"),
+    };
+  }
+
+  function buildChurchDialogPrayerPolicyPayload() {
+    const selected = readChurchDialogPrayerPolicyFromUi();
+    const payload = {};
+    if (!areNormalizedListsEqual(selected.blockedRoles, PRAYER_POLICY_DEFAULTS.blockedRoles, normalizePrayerPolicyRoleList)) {
+      payload.blockedRoles = normalizePrayerPolicyRoleList(selected.blockedRoles);
+    }
+    if (!areNormalizedListsEqual(selected.assignRoles, PRAYER_POLICY_DEFAULTS.assignRoles, normalizePrayerPolicyRoleList)) {
+      payload.assignRoles = normalizePrayerPolicyRoleList(selected.assignRoles);
+    }
+    if (!areNormalizedListsEqual(selected.readAllRoles, PRAYER_POLICY_DEFAULTS.readAllRoles, normalizePrayerPolicyRoleList)) {
+      payload.readAllRoles = normalizePrayerPolicyRoleList(selected.readAllRoles);
+    }
+    return payload;
+  }
+
+  function refreshChurchDialogPrayerPolicyMeta() {
+    if (!el.churchDialogPrayerPolicyMeta) return;
+    const payload = buildChurchDialogPrayerPolicyPayload();
+    const resolved = readChurchDialogPrayerPolicyFromUi();
+    const activeGroups = ["blockedRoles", "assignRoles", "readAllRoles"].filter((key) => Array.isArray(resolved[key]) && resolved[key].length);
+    if (!Object.keys(payload).length) {
+      el.churchDialogPrayerPolicyMeta.textContent =
+        "This matches the default prayer follow-up policy. Save only if you want to store an explicit override.";
+      return;
+    }
+    el.churchDialogPrayerPolicyMeta.textContent = `Saving will store a custom prayer policy across ${activeGroups.length} access group${activeGroups.length === 1 ? "" : "s"} for this church.`;
+  }
+
+  function normalizeBankAccountDraftRow(row) {
+    return {
+      bankName: String(row?.bankName || "").trim(),
+      accountName: String(row?.accountName || "").trim(),
+      accountNumber: String(row?.accountNumber || "").trim(),
+      branchCode: String(row?.branchCode || "").trim(),
+      accountType: String(row?.accountType || "").trim(),
+      isPrimary: !!row?.isPrimary,
+    };
+  }
+
+  function bankAccountHasValues(row) {
+    return Boolean(row.bankName || row.accountName || row.accountNumber || row.branchCode || row.accountType);
+  }
+
+  function normalizeBankAccountsForCompare(accounts) {
+    return ensurePrimaryAccount(cloneBankAccounts(accounts).map((row) => normalizeBankAccountDraftRow(row)));
+  }
+
+  function bankAccountsEqual(left, right) {
+    const a = normalizeBankAccountsForCompare(left);
+    const b = normalizeBankAccountsForCompare(right);
+    if (a.length !== b.length) return false;
+    return a.every((row, index) => JSON.stringify(row) === JSON.stringify(b[index]));
+  }
+
+  function renderChurchDialogBankAccounts() {
+    if (!el.churchDialogBankAccountsList) return;
+    const list = Array.isArray(state.churchDialogBankAccountsDraft) ? state.churchDialogBankAccountsDraft : [];
+    if (!list.length) {
+      el.churchDialogBankAccountsList.innerHTML =
+        '<div class="super-church-dialog-empty">No payout account saved yet. Add one if you want Super to complete the church payout profile here.</div>';
+      if (el.churchDialogBankAccountsMeta) {
+        el.churchDialogBankAccountsMeta.textContent =
+          "Optional on create. If you add accounts, bank name, account name, and account number are required.";
+      }
+      return;
+    }
+    renderBankAccountsEditor(el.churchDialogBankAccountsList, list, {
+      primaryGroup: "churchDialogBankPrimary",
+      required: false,
+    });
+    if (el.churchDialogBankAccountsMeta) {
+      el.churchDialogBankAccountsMeta.textContent = `${list.length} payout account${list.length === 1 ? "" : "s"} in this draft. One primary account is required when saving payout settings.`;
+    }
+  }
+
+  function prepareChurchDialogBankAccountsForSave() {
+    const draft = Array.isArray(state.churchDialogBankAccountsDraft) ? state.churchDialogBankAccountsDraft : [];
+    const normalized = draft.map((row) => normalizeBankAccountDraftRow(row));
+    const populated = normalized.filter((row) => bankAccountHasValues(row));
+    if (!populated.length) {
+      if (Array.isArray(state.churchDialogInitialBankAccounts) && state.churchDialogInitialBankAccounts.length) {
+        return { error: "Removing all payout accounts is not supported by the current bank-account flow." };
+      }
+      return { rows: [], changed: false };
+    }
+
+    for (const row of populated) {
+      if (!row.bankName || !row.accountName || !row.accountNumber) {
+        return { error: "Each payout account needs bank name, account name, and account number." };
+      }
+    }
+
+    const rows = ensurePrimaryAccount(populated);
+    return {
+      rows,
+      changed: !bankAccountsEqual(rows, state.churchDialogInitialBankAccounts || []),
+    };
   }
 
   function populateChurchDialogGrowthStatusOptions(currentStatus) {
@@ -2071,18 +2284,20 @@
   async function openChurchDialog(church) {
     const isEdit = Boolean(church?.id);
     let sourceChurch = church || null;
+    let detail = null;
     let growthSubscription = null;
+    let bankAccounts = [];
 
     if (isEdit) {
       const churchId = String(church?.id || "").trim();
       if (state.selectedChurchDetail?.church?.id === churchId) {
-        sourceChurch = state.selectedChurchDetail.church;
-        growthSubscription = state.selectedChurchDetail.churchOperationsSubscription || null;
+        detail = state.selectedChurchDetail;
       } else {
-        const detail = await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`);
-        sourceChurch = detail?.church || church;
-        growthSubscription = detail?.churchOperationsSubscription || null;
+        detail = await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`);
       }
+      sourceChurch = detail?.church || church;
+      growthSubscription = detail?.churchOperationsSubscription || null;
+      bankAccounts = Array.isArray(detail?.bankAccounts) ? detail.bankAccounts : [];
     }
 
     const portalSettings =
@@ -2090,6 +2305,7 @@
         ? sourceChurch.adminPortalSettings
         : {};
     const configuredTabs = normalizeAccountantTabs(portalSettings?.accountantTabs || []);
+    const configuredPrayerPolicy = normalizePrayerPolicyOverrides(portalSettings?.prayerPolicy || {});
     const initialGrowthStatus = normalizeGrowthStatus(
       growthSubscription?.status || sourceChurch?.operationsSubscriptionStatus || ""
     );
@@ -2103,6 +2319,9 @@
     state.churchDialogInitialGrowthNote = initialGrowthNote;
     state.churchDialogInitialAccountantTabs = configuredTabs;
     state.churchDialogInitialHasCustomAccountantTabs = configuredTabs.length > 0;
+    state.churchDialogInitialPrayerPolicy = configuredPrayerPolicy;
+    state.churchDialogInitialBankAccounts = cloneBankAccounts(bankAccounts);
+    state.churchDialogBankAccountsDraft = cloneBankAccounts(bankAccounts);
 
     if (el.churchDialogChip) {
       el.churchDialogChip.textContent = isEdit ? "Edit church" : "Add church";
@@ -2112,8 +2331,8 @@
     }
     if (el.churchDialogMeta) {
       el.churchDialogMeta.textContent = isEdit
-        ? `Update the supported identity and platform settings for ${sourceChurch?.name || "this church"}.`
-        : "Create the church record now and optionally preconfigure accountant access or Growth intervention.";
+        ? `Update the supported church profile, payout, access, and Growth settings for ${sourceChurch?.name || "this church"}.`
+        : "Create the church record now and optionally preconfigure payout accounts, access policy, or Growth intervention.";
     }
     if (el.churchDialogStatusBadge) {
       if (isEdit) {
@@ -2136,6 +2355,9 @@
 
     setChurchDialogAccountantTabsInUi(configuredTabs);
     refreshChurchDialogAccountantMeta();
+    setChurchDialogPrayerPolicyInUi(configuredPrayerPolicy);
+    refreshChurchDialogPrayerPolicyMeta();
+    renderChurchDialogBankAccounts();
 
     populateChurchDialogGrowthStatusOptions(initialGrowthStatus);
     if (el.churchDialogGrowthNote) {
@@ -2148,22 +2370,24 @@
     }
   }
 
-  async function maybeSaveChurchDialogAccountantSettings(churchId) {
+  async function maybeSaveChurchDialogAdminPortalSettings(churchId) {
     const selectedTabs = readChurchDialogAccountantTabsFromUi();
     if (!selectedTabs.length) {
       throw new Error("Select at least one accountant tab.");
     }
+    const prayerPolicy = buildChurchDialogPrayerPolicyPayload();
 
     const matchesDefault = areNormalizedListsEqual(selectedTabs, ACCOUNTANT_DEFAULT_TABS, normalizeAccountantTabs);
     const matchesInitial = state.churchDialogInitialHasCustomAccountantTabs
       ? areNormalizedListsEqual(selectedTabs, state.churchDialogInitialAccountantTabs, normalizeAccountantTabs)
       : matchesDefault;
+    const prayerPolicyMatchesInitial = prayerPolicyOverridesEqual(prayerPolicy, state.churchDialogInitialPrayerPolicy || {});
 
-    if (matchesInitial) return;
+    if (matchesInitial && prayerPolicyMatchesInitial) return;
 
     await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/admin-portal-settings`, {
       method: "PATCH",
-      body: { accountantTabs: selectedTabs },
+      body: { accountantTabs: selectedTabs, prayerPolicy },
     });
   }
 
@@ -2188,10 +2412,20 @@
     });
   }
 
+  async function maybeSaveChurchDialogBankAccounts(churchId, prepared) {
+    const rows = Array.isArray(prepared?.rows) ? prepared.rows : [];
+    if (!rows.length || !prepared?.changed) return;
+    await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/bank-accounts`, {
+      method: "PUT",
+      body: { bankAccounts: rows },
+    });
+  }
+
   async function saveChurchFromDialog() {
     const name = String(el.churchDialogName?.value || "").trim();
     const joinCode = String(el.churchDialogJoinCode?.value || "").trim().toUpperCase();
     const active = !!el.churchDialogActive?.checked;
+    const preparedBankAccounts = prepareChurchDialogBankAccountsForSave();
 
     if (!name) {
       toast("Church name is required", "error");
@@ -2199,6 +2433,10 @@
     }
     if (!readChurchDialogAccountantTabsFromUi().length) {
       toast("Select at least one accountant tab.", "error");
+      return;
+    }
+    if (preparedBankAccounts?.error) {
+      toast(preparedBankAccounts.error, "error");
       return;
     }
 
@@ -2237,8 +2475,9 @@
         state.selectedChurchId = churchId;
       }
 
-      await maybeSaveChurchDialogAccountantSettings(churchId);
+      await maybeSaveChurchDialogAdminPortalSettings(churchId);
       await maybeSaveChurchDialogGrowthSettings(churchId);
+      await maybeSaveChurchDialogBankAccounts(churchId, preparedBankAccounts);
 
       toast(state.churchDialogMode === "edit" ? "Church updated" : "Church created", "success");
       el.churchDialog?.close("ok");
@@ -4357,6 +4596,64 @@
           refreshChurchDialogAccountantMeta();
         });
       });
+
+    el.churchDialogForm
+      ?.querySelectorAll("[data-prayer-policy-group]")
+      .forEach((node) => {
+        if (!(node instanceof HTMLInputElement)) return;
+        node.addEventListener("change", () => {
+          refreshChurchDialogPrayerPolicyMeta();
+        });
+      });
+
+    el.churchDialogAddBankAccountBtn?.addEventListener("click", () => {
+      if (!Array.isArray(state.churchDialogBankAccountsDraft)) state.churchDialogBankAccountsDraft = [];
+      if (state.churchDialogBankAccountsDraft.length >= 5) {
+        toast("Maximum of 5 bank accounts", "error");
+        return;
+      }
+      state.churchDialogBankAccountsDraft.push(blankBankAccount(state.churchDialogBankAccountsDraft.length === 0));
+      state.churchDialogBankAccountsDraft = ensurePrimaryAccount(state.churchDialogBankAccountsDraft);
+      renderChurchDialogBankAccounts();
+    });
+
+    el.churchDialogBankAccountsList?.addEventListener("input", (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      const field = target.getAttribute("data-bank-field");
+      const indexRaw = target.getAttribute("data-bank-index");
+      if (!field || indexRaw == null) return;
+      const idx = Number(indexRaw);
+      if (!Number.isFinite(idx) || idx < 0) return;
+      if (!Array.isArray(state.churchDialogBankAccountsDraft) || !state.churchDialogBankAccountsDraft[idx]) return;
+      const value = String(target.value || "");
+      state.churchDialogBankAccountsDraft[idx] = { ...state.churchDialogBankAccountsDraft[idx], [field]: value };
+    });
+
+    el.churchDialogBankAccountsList?.addEventListener("click", (event) => {
+      const removeBtn = event.target.closest("button[data-bank-action='remove'][data-bank-index]");
+      if (removeBtn) {
+        const idx = Number(removeBtn.getAttribute("data-bank-index"));
+        if (!Number.isFinite(idx) || idx < 0) return;
+        if (!Array.isArray(state.churchDialogBankAccountsDraft)) return;
+        state.churchDialogBankAccountsDraft.splice(idx, 1);
+        state.churchDialogBankAccountsDraft = ensurePrimaryAccount(state.churchDialogBankAccountsDraft);
+        renderChurchDialogBankAccounts();
+        return;
+      }
+
+      const primaryRadio = event.target.closest("input[data-bank-action='primary'][data-bank-index]");
+      if (primaryRadio) {
+        const idx = Number(primaryRadio.getAttribute("data-bank-index"));
+        if (!Number.isFinite(idx) || idx < 0) return;
+        if (!Array.isArray(state.churchDialogBankAccountsDraft)) return;
+        state.churchDialogBankAccountsDraft = state.churchDialogBankAccountsDraft.map((row, rowIdx) => ({
+          ...row,
+          isPrimary: rowIdx === idx,
+        }));
+        renderChurchDialogBankAccounts();
+      }
+    });
 
     el.editChurchBankAccountsBtn?.addEventListener("click", () => {
       openChurchBankDialog();

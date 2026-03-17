@@ -421,6 +421,30 @@ html[data-theme="light"] .super-church-dialog-section {
   letter-spacing: -0.03em;
 }
 
+.super-church-dialog-subhead {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--primary) 10%, var(--border));
+}
+
+.super-church-dialog-subhead h3,
+.super-church-dialog-policy-group h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  letter-spacing: -0.02em;
+}
+
+.super-church-dialog-subhead .meta-line,
+.super-church-dialog-policy-group .meta-line {
+  margin: 0;
+}
+
+.super-church-dialog-policy-group {
+  display: grid;
+  gap: 10px;
+}
+
 .super-church-dialog-section .field > span {
   color: color-mix(in srgb, var(--text-soft) 88%, var(--text));
   font-size: 12px;
@@ -460,6 +484,10 @@ html[data-theme="light"] .super-church-dialog-checkbox {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
+}
+
+.super-church-dialog-prayer-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .super-church-dialog-access-item {
@@ -502,13 +530,30 @@ html[data-theme="light"] .super-church-dialog-access-item {
   cursor: not-allowed;
 }
 
+.super-church-dialog-empty {
+  padding: 18px;
+  border: 1px dashed color-mix(in srgb, var(--primary) 16%, var(--border));
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--panel) 95%, transparent);
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+html[data-theme="light"] .super-church-dialog-empty {
+  border-color: #dbe8ef;
+  background: #f9fbfd;
+  color: #66758f;
+}
+
 @media (max-width: 900px) {
   .super-church-dialog-hero {
     flex-direction: column;
   }
 
   .super-church-dialog-grid,
-  .super-church-dialog-access-grid {
+  .super-church-dialog-access-grid,
+  .super-church-dialog-prayer-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -5,6 +5,7 @@ import { authenticateSuperAdmin, getSuperAdminConfig, requireSuperAdmin, signSup
 import { db } from "./db.js";
 import { ensureUniqueJoinCode } from "./join-code.js";
 import { sendEmail } from "./email-delivery.js";
+import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
 import { createVerificationChallenge } from "./email-verification.js";
 import { connectChurchPaymentProviderCredentials, validatePaymentProviderConnection } from "./payments/provider-admin-service.js";
 import { decryptSecret, encryptSecret, hasSecretEncryptionKey, maskSecret } from "./secrets-crypto.js";
@@ -13,6 +14,8 @@ import {
   superTwoFactorEnabled,
   verifyLoginTwoFactorChallenge,
 } from "./login-two-factor.js";
+import { buildBookDemoCustomerEmail, resolveBookDemoDetails } from "./book-demo-email.js";
+import { churchSubscriptionPlanConfig, loadChurchSubscription } from "./church-subscriptions.js";
 
 const router = express.Router();
 
@@ -23,6 +26,12 @@ const CHURCH_OPERATIONS_MANUAL_STATUS_VALUES = new Set(["PAST_DUE", "CANCELLED"]
 const CHURCH_OPERATIONS_PLAN_DEFAULT = "churpay_growth_monthly_499";
 const CHURCH_OPERATIONS_PRICE_CENTS_DEFAULT = 49900;
 const CHURCH_OPERATIONS_CURRENCY_DEFAULT = "ZAR";
+const PI_NOTE_TYPE_TEXT_SQL =
+  "nullif((regexp_match(coalesce(pi.notes, ''), '\"type\"\\s*:\\s*\"([A-Za-z_]+)\"'))[1], '')";
+const PI_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), ${PI_NOTE_TYPE_TEXT_SQL}, 'DIRECT_APP')`;
+const NON_TICKET_INTENT_SQL = `upper(${PI_SOURCE_TEXT_SQL}) <> 'EVENT_TICKET'`;
+const TX_FUND_CODE_DISPLAY_SQL = `case when upper(${PI_SOURCE_TEXT_SQL}) = 'EVENT_TICKET' then 'tickets' else f.code end`;
+const TX_FUND_NAME_DISPLAY_SQL = `case when upper(${PI_SOURCE_TEXT_SQL}) = 'EVENT_TICKET' then 'Tickets' else f.name end`;
 const allowedOnboardingMimeTypes = new Set([
   "application/pdf",
   "image/jpeg",
@@ -194,6 +203,17 @@ function formatTimestamp(value) {
 
 const JOB_STATUS = new Set(["DRAFT", "PUBLISHED", "CLOSED"]);
 const JOB_EMPLOYMENT_TYPES = new Set(["FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "VOLUNTEER"]);
+const DEMO_BOOKING_STATUS_VALUES = new Set(["BOOKED", "CONFIRMED", "CANCELED"]);
+const GOOGLE_ANALYTICS_SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
+const GOOGLE_ANALYTICS_TOKEN_AUDIENCE = "https://oauth2.googleapis.com/token";
+const GOOGLE_ANALYTICS_DATA_API_BASE = "https://analyticsdata.googleapis.com/v1beta";
+const DEFAULT_ANALYTICS_DAYS = 30;
+
+const gaAccessTokenCache = {
+  accessToken: "",
+  expiresAt: 0,
+  cacheKey: "",
+};
 
 function normalizeJobStatus(value, fallback = "DRAFT") {
   const status = normalize(value).toUpperCase();
@@ -207,11 +227,422 @@ function normalizeEmploymentType(value, fallback = "FULL_TIME") {
   return fallback;
 }
 
+function normalizeDemoBookingStatus(value, fallback = "BOOKED") {
+  const raw = normalize(value).toUpperCase();
+  if (!raw) return fallback;
+  const status = raw === "CANCELLED" ? "CANCELED" : raw;
+  if (DEMO_BOOKING_STATUS_VALUES.has(status)) return status;
+  return fallback;
+}
+
 function parseDateTime(value) {
   const text = normalize(value);
   if (!text) return null;
   const parsed = new Date(text);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function toBase64Url(bufferOrText) {
+  const raw =
+    typeof bufferOrText === "string"
+      ? Buffer.from(bufferOrText, "utf8")
+      : Buffer.isBuffer(bufferOrText)
+      ? bufferOrText
+      : Buffer.from(String(bufferOrText || ""), "utf8");
+  return raw
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
+function normalizeAnalyticsPropertyId(value) {
+  const raw = normalize(value).replace(/^properties\//i, "");
+  return /^\d+$/.test(raw) ? raw : "";
+}
+
+function parseAnalyticsServiceAccountJson(rawValue) {
+  const raw = normalize(rawValue);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (_err) {
+    try {
+      const decoded = Buffer.from(raw, "base64").toString("utf8");
+      return JSON.parse(decoded);
+    } catch (_decodeErr) {
+      return null;
+    }
+  }
+}
+
+function resolveGoogleAnalyticsServiceAccount() {
+  const fromInline = parseAnalyticsServiceAccountJson(process.env.GOOGLE_ANALYTICS_SERVICE_ACCOUNT_JSON);
+  const fromBase64 = fromInline
+    ? null
+    : parseAnalyticsServiceAccountJson(process.env.GOOGLE_ANALYTICS_SERVICE_ACCOUNT_BASE64);
+  const resolved = fromInline || fromBase64 || {};
+
+  const clientEmail = normalizeEmail(
+    resolved.client_email ||
+      process.env.GOOGLE_ANALYTICS_SERVICE_ACCOUNT_EMAIL ||
+      process.env.GA_SERVICE_ACCOUNT_EMAIL
+  );
+
+  let privateKey = normalize(
+    resolved.private_key ||
+      process.env.GOOGLE_ANALYTICS_SERVICE_ACCOUNT_PRIVATE_KEY ||
+      process.env.GA_SERVICE_ACCOUNT_PRIVATE_KEY
+  );
+  if (privateKey.includes("\\n")) privateKey = privateKey.replace(/\\n/g, "\n");
+
+  if (!clientEmail || !privateKey) return null;
+  return { clientEmail, privateKey };
+}
+
+function resolveGoogleAnalyticsConfig() {
+  const propertyId = normalizeAnalyticsPropertyId(
+    process.env.GOOGLE_ANALYTICS_PROPERTY_ID || process.env.GA4_PROPERTY_ID || ""
+  );
+  const measurementId = normalize(
+    process.env.GOOGLE_ANALYTICS_MEASUREMENT_ID ||
+      process.env.GA_MEASUREMENT_ID ||
+      process.env.VITE_GA_MEASUREMENT_ID
+  );
+  const serviceAccount = resolveGoogleAnalyticsServiceAccount();
+
+  return {
+    propertyId,
+    measurementId,
+    serviceAccount,
+    configured: !!(propertyId && serviceAccount?.clientEmail && serviceAccount?.privateKey),
+  };
+}
+
+async function getGoogleAnalyticsAccessToken(config) {
+  const serviceAccount = config?.serviceAccount;
+  const propertyId = normalizeAnalyticsPropertyId(config?.propertyId);
+  if (!serviceAccount?.clientEmail || !serviceAccount?.privateKey || !propertyId) {
+    throw new Error("Google Analytics is not configured for server-side reporting.");
+  }
+
+  const cacheKey = `${propertyId}:${serviceAccount.clientEmail}`;
+  const nowEpoch = Math.floor(Date.now() / 1000);
+  if (
+    gaAccessTokenCache.accessToken &&
+    gaAccessTokenCache.cacheKey === cacheKey &&
+    gaAccessTokenCache.expiresAt - 60 > nowEpoch
+  ) {
+    return gaAccessTokenCache.accessToken;
+  }
+
+  const jwtHeader = toBase64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const jwtPayload = toBase64Url(
+    JSON.stringify({
+      iss: serviceAccount.clientEmail,
+      scope: GOOGLE_ANALYTICS_SCOPE,
+      aud: GOOGLE_ANALYTICS_TOKEN_AUDIENCE,
+      iat: nowEpoch,
+      exp: nowEpoch + 3500,
+    })
+  );
+  const unsignedJwt = `${jwtHeader}.${jwtPayload}`;
+  const signer = crypto.createSign("RSA-SHA256");
+  signer.update(unsignedJwt);
+  signer.end();
+  const signature = signer.sign(serviceAccount.privateKey);
+  const assertion = `${unsignedJwt}.${toBase64Url(signature)}`;
+
+  const tokenResponse = await fetch(GOOGLE_ANALYTICS_TOKEN_AUDIENCE, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }).toString(),
+    signal: AbortSignal.timeout(10000),
+  });
+
+  const tokenJson = await tokenResponse.json().catch(() => ({}));
+  if (!tokenResponse.ok) {
+    const message =
+      normalize(tokenJson?.error_description) ||
+      normalize(tokenJson?.error) ||
+      `Google token request failed (HTTP ${tokenResponse.status})`;
+    throw new Error(message);
+  }
+
+  const accessToken = normalize(tokenJson?.access_token);
+  if (!accessToken) {
+    throw new Error("Google token response did not include an access token.");
+  }
+
+  const expiresIn = Math.max(60, Number(tokenJson?.expires_in || 3600));
+  gaAccessTokenCache.accessToken = accessToken;
+  gaAccessTokenCache.cacheKey = cacheKey;
+  gaAccessTokenCache.expiresAt = nowEpoch + expiresIn;
+  return accessToken;
+}
+
+function parseGoogleAnalyticsMetric(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function normalizeGaDate(value) {
+  const text = normalize(value);
+  if (!/^\d{8}$/.test(text)) return text || "";
+  return `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
+}
+
+async function runGoogleAnalyticsReport({ accessToken, propertyId, requestBody }) {
+  const id = normalizeAnalyticsPropertyId(propertyId);
+  if (!id) throw new Error("Missing Google Analytics property ID.");
+  const response = await fetch(`${GOOGLE_ANALYTICS_DATA_API_BASE}/properties/${id}:runReport`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(requestBody || {}),
+    signal: AbortSignal.timeout(10000),
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message =
+      normalize(payload?.error?.message) || `Google Analytics report failed (HTTP ${response.status})`;
+    throw new Error(message);
+  }
+  return payload || {};
+}
+
+function gaRealtimeUrl(propertyId) {
+  const id = normalizeAnalyticsPropertyId(propertyId);
+  return id ? `https://analytics.google.com/analytics/web/#/p${id}/reports/realtime` : "https://analytics.google.com/";
+}
+
+function gaReportsUrl(propertyId) {
+  const id = normalizeAnalyticsPropertyId(propertyId);
+  return id ? `https://analytics.google.com/analytics/web/#/p${id}/reports` : "https://analytics.google.com/";
+}
+
+async function loadGoogleAnalyticsOverview(days = DEFAULT_ANALYTICS_DAYS) {
+  const safeDays = Math.min(Math.max(Number(days || DEFAULT_ANALYTICS_DAYS), 7), 90);
+  const config = resolveGoogleAnalyticsConfig();
+
+  const base = {
+    configured: !!config.configured,
+    propertyId: config.propertyId || null,
+    measurementId: config.measurementId || null,
+    summary: {
+      sessions: 0,
+      activeUsers: 0,
+      newUsers: 0,
+      pageViews: 0,
+    },
+    trend: [],
+    topPages: [],
+    links: {
+      realtimeUrl: gaRealtimeUrl(config.propertyId),
+      reportsUrl: gaReportsUrl(config.propertyId),
+    },
+    lastRefreshedAt: new Date().toISOString(),
+    error: null,
+  };
+
+  if (!config.configured) {
+    base.error =
+      "Google Analytics Data API is not configured. Set GOOGLE_ANALYTICS_PROPERTY_ID and service-account credentials.";
+    return base;
+  }
+
+  try {
+    const accessToken = await getGoogleAnalyticsAccessToken(config);
+    const dateRange = [{ startDate: `${safeDays - 1}daysAgo`, endDate: "today" }];
+
+    const [trendReport, topPagesReport] = await Promise.all([
+      runGoogleAnalyticsReport({
+        accessToken,
+        propertyId: config.propertyId,
+        requestBody: {
+          dateRanges: dateRange,
+          dimensions: [{ name: "date" }],
+          metrics: [{ name: "sessions" }, { name: "activeUsers" }, { name: "newUsers" }, { name: "screenPageViews" }],
+          orderBys: [{ dimension: { dimensionName: "date" } }],
+          keepEmptyRows: true,
+        },
+      }),
+      runGoogleAnalyticsReport({
+        accessToken,
+        propertyId: config.propertyId,
+        requestBody: {
+          dateRanges: dateRange,
+          dimensions: [{ name: "pagePath" }],
+          metrics: [{ name: "screenPageViews" }, { name: "activeUsers" }, { name: "sessions" }],
+          orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }],
+          limit: 8,
+        },
+      }),
+    ]);
+
+    const trend = Array.isArray(trendReport?.rows)
+      ? trendReport.rows.map((row) => ({
+          date: normalizeGaDate(row?.dimensionValues?.[0]?.value),
+          sessions: parseGoogleAnalyticsMetric(row?.metricValues?.[0]?.value),
+          activeUsers: parseGoogleAnalyticsMetric(row?.metricValues?.[1]?.value),
+          newUsers: parseGoogleAnalyticsMetric(row?.metricValues?.[2]?.value),
+          pageViews: parseGoogleAnalyticsMetric(row?.metricValues?.[3]?.value),
+        }))
+      : [];
+
+    const summary = trend.reduce(
+      (acc, row) => {
+        acc.sessions += row.sessions;
+        acc.activeUsers += row.activeUsers;
+        acc.newUsers += row.newUsers;
+        acc.pageViews += row.pageViews;
+        return acc;
+      },
+      { sessions: 0, activeUsers: 0, newUsers: 0, pageViews: 0 }
+    );
+
+    const topPages = Array.isArray(topPagesReport?.rows)
+      ? topPagesReport.rows.map((row) => ({
+          pagePath: normalize(row?.dimensionValues?.[0]?.value) || "/",
+          pageViews: parseGoogleAnalyticsMetric(row?.metricValues?.[0]?.value),
+          activeUsers: parseGoogleAnalyticsMetric(row?.metricValues?.[1]?.value),
+          sessions: parseGoogleAnalyticsMetric(row?.metricValues?.[2]?.value),
+        }))
+      : [];
+
+    return {
+      ...base,
+      summary,
+      trend,
+      topPages,
+      lastRefreshedAt: new Date().toISOString(),
+      error: null,
+    };
+  } catch (err) {
+    return {
+      ...base,
+      error: normalize(err?.message) || "Unable to load Google Analytics data.",
+      lastRefreshedAt: new Date().toISOString(),
+    };
+  }
+}
+
+async function loadInternalWebsiteAnalytics(days = DEFAULT_ANALYTICS_DAYS) {
+  const safeDays = Math.min(Math.max(Number(days || DEFAULT_ANALYTICS_DAYS), 7), 90);
+  const hasMessages = await hasTable("public_contact_messages").catch(() => false);
+  const hasOnboarding = await hasTable("church_onboarding_requests").catch(() => false);
+  const hasMembers = await hasTable("members").catch(() => false);
+  const hasMemberAccountType = hasMembers ? await hasColumn("members", "account_type").catch(() => false) : false;
+
+  const bookingsCte = hasMessages
+    ? `
+      bookings as (
+        select
+          created_at::date as day,
+          count(*) filter (where source = 'book-demo')::int as demo_bookings,
+          count(*) filter (where source = 'contact')::int as contact_messages
+        from public_contact_messages
+        where created_at >= current_date - ($1::int - 1) * interval '1 day'
+        group by 1
+      )
+    `
+    : `
+      bookings as (
+        select null::date as day, 0::int as demo_bookings, 0::int as contact_messages
+        where false
+      )
+    `;
+
+  const onboardingCte = hasOnboarding
+    ? `
+      trials as (
+        select created_at::date as day, count(*)::int as trial_starts
+        from church_onboarding_requests
+        where created_at >= current_date - ($1::int - 1) * interval '1 day'
+        group by 1
+      )
+    `
+    : `
+      trials as (
+        select null::date as day, 0::int as trial_starts
+        where false
+      )
+    `;
+
+  const membersCte = hasMembers
+    ? `
+      new_members as (
+        select created_at::date as day, count(*)::int as new_members
+        from members
+        where created_at >= current_date - ($1::int - 1) * interval '1 day'
+          and lower(coalesce(role, '')) = 'member'
+          ${hasMemberAccountType ? "and upper(coalesce(account_type, '')) <> 'DEVICE'" : ""}
+        group by 1
+      )
+    `
+    : `
+      new_members as (
+        select null::date as day, 0::int as new_members
+        where false
+      )
+    `;
+
+  const rows = await db.manyOrNone(
+    `
+    with
+      days as (
+        select
+          generate_series(
+            (current_date - ($1::int - 1) * interval '1 day')::date,
+            current_date,
+            interval '1 day'
+          )::date as day
+      ),
+      ${bookingsCte},
+      ${onboardingCte},
+      ${membersCte}
+    select
+      to_char(days.day, 'YYYY-MM-DD') as date,
+      coalesce(bookings.demo_bookings, 0)::int as "demoBookings",
+      coalesce(bookings.contact_messages, 0)::int as "contactMessages",
+      coalesce(trials.trial_starts, 0)::int as "trialStarts",
+      coalesce(new_members.new_members, 0)::int as "newMembers"
+    from days
+    left join bookings on bookings.day = days.day
+    left join trials on trials.day = days.day
+    left join new_members on new_members.day = days.day
+    order by days.day asc
+    `,
+    [safeDays]
+  );
+
+  const totals = rows.reduce(
+    (acc, row) => {
+      acc.demoBookings += Number(row?.demoBookings || 0);
+      acc.contactMessages += Number(row?.contactMessages || 0);
+      acc.trialStarts += Number(row?.trialStarts || 0);
+      acc.newMembers += Number(row?.newMembers || 0);
+      return acc;
+    },
+    {
+      demoBookings: 0,
+      contactMessages: 0,
+      trialStarts: 0,
+      newMembers: 0,
+    }
+  );
+
+  return {
+    days: safeDays,
+    totals,
+    daily: rows,
+  };
 }
 
 function slugifyJobTitle(value) {
@@ -265,41 +696,27 @@ async function sendOnboardingStatusEmailApproved({
 
   const portalUrl = adminPortalUrl();
   const trackUrl = `${normalizeWebBaseUrl()}/onboarding?requestId=${encodeURIComponent(String(requestId || ""))}`;
-  const subject = "Your Churpay church onboarding was approved";
+  const mail = buildBrandedInfoEmail({
+    subject: "Your Churpay church onboarding was approved",
+    recipientName: adminFullName || "there",
+    headline: "Onboarding Approved",
+    intro: `Good news. Your church onboarding for ${churchName || "your church"} was approved.`,
+    statusPill: "APPROVED",
+    details: [
+      joinCode ? ["Join code", joinCode] : null,
+      approvedAt ? ["Approved at", formatTimestamp(approvedAt)] : null,
+      ["Admin portal", portalUrl],
+      ["Track request", trackUrl],
+    ].filter(Boolean),
+    notes: temporaryPassword
+      ? [`Temporary password: ${temporaryPassword}`, "If this is a production account, change it immediately after sign-in."]
+      : ["Use the password you chose during onboarding to sign in."],
+    actionLabel: "Open Admin Portal",
+    actionUrl: portalUrl,
+    webBaseUrl: normalizeWebBaseUrl(),
+  });
 
-  const text = [
-    `Hi ${adminFullName || "there"},`,
-    "",
-    `Good news: your church onboarding for ${churchName || "your church"} was approved.`,
-    joinCode ? `Join code: ${joinCode}` : null,
-    approvedAt ? `Approved at: ${formatTimestamp(approvedAt)}` : null,
-    "",
-    "You can now sign in to the Churpay Admin Portal:",
-    portalUrl,
-    "",
-    temporaryPassword
-      ? `Temporary password: ${temporaryPassword}\n\nIf this is a production account, please change it immediately.`
-      : "Use the password you chose during onboarding to log in.",
-    "",
-    "Track this onboarding request:",
-    trackUrl,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const html = [
-    `<p>Hi ${adminFullName || "there"},</p>`,
-    `<p><strong>Good news:</strong> your church onboarding for <strong>${churchName || "your church"}</strong> was approved.</p>`,
-    joinCode ? `<p><strong>Join code:</strong> ${joinCode}</p>` : "",
-    approvedAt ? `<p><strong>Approved at:</strong> ${formatTimestamp(approvedAt)}</p>` : "",
-    `<p>You can now sign in to the Churpay Admin Portal: <a href="${portalUrl}">${portalUrl}</a></p>`,
-    temporaryPassword
-      ? `<p><strong>Temporary password:</strong> ${temporaryPassword}</p><p>If this is a production account, please change it immediately.</p>`
-      : "<p>Use the password you chose during onboarding to log in.</p>",
-    `<p>Track this onboarding request: <a href="${trackUrl}">${trackUrl}</a></p>`,
-  ].join("");
-
-  const delivery = await sendEmail({ to: email, subject, text, html });
+  const delivery = await sendEmail({ to: email, subject: mail.subject, text: mail.text, html: mail.html });
   return { ok: true, delivery, portalUrl, trackUrl };
 }
 
@@ -316,36 +733,28 @@ async function sendOnboardingStatusEmailRejected({
   if (!email) return { ok: false, skipped: true };
 
   const trackUrl = `${normalizeWebBaseUrl()}/onboarding?requestId=${encodeURIComponent(String(requestId || ""))}`;
-  const subject = "Your Churpay church onboarding was rejected";
+  const mail = buildBrandedInfoEmail({
+    subject: "Your Churpay church onboarding was rejected",
+    recipientName: adminFullName || "there",
+    headline: "Onboarding Needs Attention",
+    intro: `Your church onboarding for ${churchName || "your church"} was rejected.`,
+    statusPill: "ACTION REQUIRED",
+    accent: "#b45309",
+    details: [
+      requestedJoinCode ? ["Requested join code", requestedJoinCode] : null,
+      rejectedAt ? ["Reviewed at", formatTimestamp(rejectedAt)] : null,
+      ["Track request", trackUrl],
+    ].filter(Boolean),
+    notes: [
+      verificationNote || "",
+      "You can submit a new onboarding request after fixing the issue.",
+    ].filter(Boolean),
+    actionLabel: "Track Onboarding",
+    actionUrl: trackUrl,
+    webBaseUrl: normalizeWebBaseUrl(),
+  });
 
-  const text = [
-    `Hi ${adminFullName || "there"},`,
-    "",
-    `Your church onboarding for ${churchName || "your church"} was rejected.`,
-    requestedJoinCode ? `Requested join code: ${requestedJoinCode}` : null,
-    rejectedAt ? `Reviewed at: ${formatTimestamp(rejectedAt)}` : null,
-    "",
-    verificationNote ? `Reason/comment:\n${verificationNote}` : null,
-    "",
-    "You can submit a new onboarding request after fixing the issue.",
-    "",
-    "Track this onboarding request:",
-    trackUrl,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const html = [
-    `<p>Hi ${adminFullName || "there"},</p>`,
-    `<p>Your church onboarding for <strong>${churchName || "your church"}</strong> was rejected.</p>`,
-    requestedJoinCode ? `<p><strong>Requested join code:</strong> ${requestedJoinCode}</p>` : "",
-    rejectedAt ? `<p><strong>Reviewed at:</strong> ${formatTimestamp(rejectedAt)}</p>` : "",
-    verificationNote ? `<p><strong>Reason/comment:</strong></p><pre style="white-space:pre-wrap">${verificationNote}</pre>` : "",
-    "<p>You can submit a new onboarding request after fixing the issue.</p>",
-    `<p>Track this onboarding request: <a href="${trackUrl}">${trackUrl}</a></p>`,
-  ].join("");
-
-  const delivery = await sendEmail({ to: email, subject, text, html });
+  const delivery = await sendEmail({ to: email, subject: mail.subject, text: mail.text, html: mail.html });
   return { ok: true, delivery, trackUrl };
 }
 
@@ -418,6 +827,60 @@ function normalizeChurchOperationsSubscriptionRow(row) {
   };
 }
 
+function mapCanonicalSubscriptionStatusToOperations(status) {
+  const key = normalize(status).toUpperCase();
+  if (key === "ACTIVE") return "ACTIVE";
+  if (key === "TRIALING") return "PENDING";
+  if (key === "PAST_DUE" || key === "GRACE") return "PAST_DUE";
+  if (key === "CANCELED") return "CANCELLED";
+  return "INACTIVE";
+}
+
+function mapCanonicalPlanCodeToOperationsPlan(planCode) {
+  const key = normalize(planCode).toUpperCase();
+  if (key === "GROWTH_ANNUAL") return "churpay_growth_annual_4990";
+  return CHURCH_OPERATIONS_PLAN_DEFAULT;
+}
+
+function mapLegacyPlanToCanonicalCode(plan) {
+  const key = normalize(plan).toLowerCase();
+  if (key.includes("annual")) return "GROWTH_ANNUAL";
+  return "GROWTH_MONTHLY";
+}
+
+function normalizeChurchOperationsSubscriptionFromCanonical(canonical, legacyFallback = null) {
+  if (!canonical || typeof canonical !== "object") {
+    return normalizeChurchOperationsSubscriptionRow(legacyFallback || null);
+  }
+  const planCode = normalize(canonical.planCode).toUpperCase() || "GROWTH_MONTHLY";
+  const planCfg = churchSubscriptionPlanConfig(planCode);
+  return normalizeChurchOperationsSubscriptionRow({
+    status: mapCanonicalSubscriptionStatusToOperations(canonical.status),
+    plan: mapCanonicalPlanCodeToOperationsPlan(planCode),
+    priceCents: Number.isFinite(Number(canonical.priceCents)) ? Number(canonical.priceCents) : planCfg.priceCents,
+    currency: normalize(canonical.currency).toUpperCase() || planCfg.currency,
+    requestedAt: canonical.requestedAt || canonical.createdAt || null,
+    startedAt: canonical.currentPeriodStart || canonical.trialStartsAt || null,
+    currentPeriodEnd: canonical.currentPeriodEnd || canonical.trialEndsAt || null,
+    cancelledAt: canonical.canceledAt || null,
+    note: canonical.note || legacyFallback?.note || null,
+  });
+}
+
+async function resolveSuperChurchOperationsSubscription(churchId, legacyFallback = null) {
+  const id = normalize(churchId);
+  if (!id) return normalizeChurchOperationsSubscriptionRow(legacyFallback || null);
+  try {
+    const canonical = await loadChurchSubscription(id);
+    if (canonical?.id) {
+      return normalizeChurchOperationsSubscriptionFromCanonical(canonical, legacyFallback);
+    }
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+  }
+  return normalizeChurchOperationsSubscriptionRow(legacyFallback || null);
+}
+
 async function safeCount(sql, params = []) {
   try {
     const row = await db.one(sql, params);
@@ -430,6 +893,13 @@ async function safeCount(sql, params = []) {
 
 const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "qr", "members"];
 const ACCOUNTANT_DEFAULT_TABS = ["dashboard", "transactions", "statements"];
+const PRAYER_POLICY_EDITABLE_ROLES = ["super", "admin", "pastor", "prayer_team_lead", "volunteer", "usher", "teacher", "finance"];
+const DEFAULT_PRAYER_STAFF_POLICY = Object.freeze({
+  blockedRoles: ["finance"],
+  assignRoles: ["super", "admin", "pastor", "prayer_team_lead"],
+  readAllRoles: ["super", "admin", "pastor", "prayer_team_lead"],
+});
+const CHURCH_STAFF_ROLES = new Set(["super", "admin", "accountant", "finance", "pastor", "volunteer", "usher", "teacher", "prayer_team_lead"]);
 
 function normalizeAccountantTabs(value) {
   const list = Array.isArray(value) ? value : [];
@@ -444,6 +914,72 @@ function normalizeAccountantTabs(value) {
     out.push(key);
   }
   return out;
+}
+
+function normalizeChurchStaffRole(role) {
+  const raw = normalize(role).toLowerCase();
+  if (raw === "accountant") return "finance";
+  return raw;
+}
+
+function normalizePrayerPolicyRoleList(value) {
+  const list = Array.isArray(value) ? value : [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    const role = normalizeChurchStaffRole(raw);
+    if (!role) continue;
+    if (!CHURCH_STAFF_ROLES.has(role)) continue;
+    if (!PRAYER_POLICY_EDITABLE_ROLES.includes(role)) continue;
+    if (seen.has(role)) continue;
+    seen.add(role);
+    out.push(role);
+  }
+  return out;
+}
+
+function normalizePrayerPolicyOverrides(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out = {};
+  if (Object.prototype.hasOwnProperty.call(value, "blockedRoles")) {
+    out.blockedRoles = normalizePrayerPolicyRoleList(value.blockedRoles);
+  }
+  if (Object.prototype.hasOwnProperty.call(value, "assignRoles")) {
+    out.assignRoles = normalizePrayerPolicyRoleList(value.assignRoles);
+  }
+  if (Object.prototype.hasOwnProperty.call(value, "readAllRoles")) {
+    out.readAllRoles = normalizePrayerPolicyRoleList(value.readAllRoles);
+  }
+  return out;
+}
+
+function resolvePrayerPolicyConfig(settings) {
+  const overrides = normalizePrayerPolicyOverrides(settings?.prayerPolicy || {});
+  const blockedRoles = Object.prototype.hasOwnProperty.call(overrides, "blockedRoles")
+    ? overrides.blockedRoles
+    : DEFAULT_PRAYER_STAFF_POLICY.blockedRoles;
+  const assignRoles = Object.prototype.hasOwnProperty.call(overrides, "assignRoles")
+    ? overrides.assignRoles
+    : DEFAULT_PRAYER_STAFF_POLICY.assignRoles;
+  const readAllRoles = Object.prototype.hasOwnProperty.call(overrides, "readAllRoles")
+    ? overrides.readAllRoles
+    : DEFAULT_PRAYER_STAFF_POLICY.readAllRoles;
+  return {
+    blockedRoles,
+    assignRoles,
+    readAllRoles,
+    hasCustom: Object.keys(overrides).length > 0,
+  };
+}
+
+function serializePrayerPolicyForResponse(settings) {
+  const resolved = resolvePrayerPolicyConfig(settings);
+  return {
+    blockedRoles: resolved.blockedRoles,
+    assignRoles: resolved.assignRoles,
+    readAllRoles: resolved.readAllRoles,
+    hasCustom: resolved.hasCustom,
+  };
 }
 
 function makeTemporaryPassword() {
@@ -566,7 +1102,20 @@ async function createOrPromoteAdminMember(
   };
 }
 
-function buildTransactionFilter({ churchId, fundId, provider, status, search, from, to }) {
+function normalizeTransactionSourceFilter(rawSource) {
+  const key = normalize(rawSource).toUpperCase();
+  if (!key) return [];
+  if (key === "SUBSCRIPTION" || key === "GROWTH_SUBSCRIPTION") return ["CHURPAY_GROWTH_SUBSCRIPTION"];
+  if (key === "TICKETS" || key === "TICKET") return ["EVENT_TICKET"];
+  if (key === "EXTERNAL") return ["EXTERNAL_GIVE"];
+  if (key === "DIRECT") return ["DIRECT_APP"];
+  if (key === "ONLINE") return ["ONLINE"];
+  if (key === "EVENT") return ["EVENT_REGISTRATION"];
+  if (key === "EVENTS") return ["EVENT_REGISTRATION", "EVENT_TICKET"];
+  return [key];
+}
+
+function buildTransactionFilter({ churchId, fundId, provider, status, source, search, from, to }) {
   const where = ["1=1"];
   const params = [];
   let idx = 1;
@@ -596,6 +1145,19 @@ function buildTransactionFilter({ churchId, fundId, provider, status, search, fr
     );
     params.push(normalizedStatus);
     idx++;
+  }
+
+  if (source) {
+    const sourceValues = normalizeTransactionSourceFilter(source);
+    if (sourceValues.length === 1) {
+      where.push(`upper(${PI_SOURCE_TEXT_SQL}) = $${idx}`);
+      params.push(sourceValues[0]);
+      idx++;
+    } else if (sourceValues.length > 1) {
+      where.push(`upper(${PI_SOURCE_TEXT_SQL}) = any($${idx}::text[])`);
+      params.push(sourceValues);
+      idx++;
+    }
   }
 
   if (search) {
@@ -719,6 +1281,24 @@ router.get("/ping", requireSuperAdmin, (req, res) => {
   return res.json({ ok: true, super: req.superAdmin?.email });
 });
 
+router.get("/analytics/overview", requireSuperAdmin, async (req, res) => {
+  try {
+    const days = Math.min(Math.max(Number(req.query.days || DEFAULT_ANALYTICS_DAYS), 7), 90);
+    const [internal, ga4] = await Promise.all([loadInternalWebsiteAnalytics(days), loadGoogleAnalyticsOverview(days)]);
+    return res.json({
+      ok: true,
+      analytics: { internal, ga4 },
+      meta: {
+        generatedAt: new Date().toISOString(),
+        days,
+      },
+    });
+  } catch (err) {
+    console.error("[super/analytics] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, async (req, res) => {
   try {
     const churchId = typeof req.query.churchId === "string" && req.query.churchId.trim() ? req.query.churchId.trim() : null;
@@ -746,10 +1326,14 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, asy
         coalesce(sum(coalesce(t.superadmin_cut_amount,0)), 0)::numeric(12,2) as superadmin_cut_total,
         count(*)::int as total_transactions,
         count(distinct nullif(coalesce(pi.payer_phone, pi.member_phone, pi.payer_name, pi.member_name), ''))::int as total_donors,
-        count(*) filter (where upper(coalesce(pi.status, 'PAID')) = 'FAILED')::int as failed_payments
+        count(*) filter (where upper(coalesce(pi.status, 'PAID')) = 'FAILED')::int as failed_payments,
+        count(*) filter (where upper(${PI_SOURCE_TEXT_SQL}) = 'CHURPAY_GROWTH_SUBSCRIPTION')::int as subscription_transactions,
+        coalesce(sum(case when upper(${PI_SOURCE_TEXT_SQL}) = 'CHURPAY_GROWTH_SUBSCRIPTION' then t.amount else 0 end), 0)::numeric(12,2) as subscription_total,
+        coalesce(sum(case when upper(${PI_SOURCE_TEXT_SQL}) = 'CHURPAY_GROWTH_SUBSCRIPTION' and t.created_at >= now() - interval '30 day' then t.amount else 0 end), 0)::numeric(12,2) as subscription_month_total
       from transactions t
       left join payment_intents pi on pi.id = t.payment_intent_id
       where 1=1 ${churchFilterSql}
+        and ${NON_TICKET_INTENT_SQL}
       `,
       churchFilterParams
     );
@@ -772,6 +1356,72 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, asy
       `,
       churchId ? [churchId] : []
     );
+
+    const subscriptionSummary = {
+      total: 0,
+      active: 0,
+      trialing: 0,
+      pastDue: 0,
+      grace: 0,
+      suspended: 0,
+      canceled: 0,
+      monthlyPlans: 0,
+      annualPlans: 0,
+      projectedMrrCents: 0,
+      projectedArrCents: 0,
+      renewalsNext30Days: 0,
+    };
+
+    try {
+      const subscriptionRows = await db.manyOrNone(
+        `
+        select
+          plan_code as "planCode",
+          status,
+          current_period_end as "currentPeriodEnd"
+        from church_subscriptions
+        ${churchId ? "where church_id = $1" : ""}
+        `,
+        churchId ? [churchId] : []
+      );
+
+      subscriptionSummary.total = subscriptionRows.length;
+      const now = Date.now();
+      const renewCutoff = now + 30 * 24 * 60 * 60 * 1000;
+      const billableStatuses = new Set(["ACTIVE", "TRIALING", "PAST_DUE", "GRACE"]);
+
+      for (const row of subscriptionRows) {
+        const normalizedStatus = normalize(row?.status).toUpperCase();
+        if (normalizedStatus === "ACTIVE") subscriptionSummary.active += 1;
+        else if (normalizedStatus === "TRIALING") subscriptionSummary.trialing += 1;
+        else if (normalizedStatus === "PAST_DUE") subscriptionSummary.pastDue += 1;
+        else if (normalizedStatus === "GRACE") subscriptionSummary.grace += 1;
+        else if (normalizedStatus === "SUSPENDED") subscriptionSummary.suspended += 1;
+        else if (normalizedStatus === "CANCELED") subscriptionSummary.canceled += 1;
+
+        const plan = churchSubscriptionPlanConfig(row?.planCode || "GROWTH_MONTHLY");
+        if (billableStatuses.has(normalizedStatus)) {
+          if (plan.code === "GROWTH_ANNUAL") {
+            subscriptionSummary.annualPlans += 1;
+            subscriptionSummary.projectedMrrCents += Math.round(Number(plan.priceCents || 0) / 12);
+            subscriptionSummary.projectedArrCents += Number(plan.priceCents || 0);
+          } else {
+            subscriptionSummary.monthlyPlans += 1;
+            subscriptionSummary.projectedMrrCents += Number(plan.priceCents || 0);
+            subscriptionSummary.projectedArrCents += Number(plan.priceCents || 0) * 12;
+          }
+        }
+
+        if (normalizedStatus === "ACTIVE" && row?.currentPeriodEnd) {
+          const periodEnd = new Date(row.currentPeriodEnd).getTime();
+          if (Number.isFinite(periodEnd) && periodEnd >= now && periodEnd <= renewCutoff) {
+            subscriptionSummary.renewalsNext30Days += 1;
+          }
+        }
+      }
+    } catch (err) {
+      if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+    }
 
     const whereData = [];
     const whereParams = [];
@@ -810,13 +1460,13 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, asy
         c.id as "churchId",
         c.name as "churchName",
         f.id as "fundId",
-        f.code as "fundCode",
-        f.name as "fundName",
+        ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+        ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
         coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
         coalesce(pi.payer_email, null) as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
-        coalesce(pi.source, 'DIRECT_APP') as "paymentSource",
+        ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
         ob.full_name as "onBehalfOfMemberName",
         ob.phone as "onBehalfOfMemberPhone",
@@ -858,6 +1508,20 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, asy
         todaySuperadminCutTotal: Number(totalRow.today_superadmin_cut_total || 0).toFixed(2),
         weekSuperadminCutTotal: Number(totalRow.week_superadmin_cut_total || 0).toFixed(2),
         monthSuperadminCutTotal: Number(totalRow.month_superadmin_cut_total || 0).toFixed(2),
+        subscriptionTransactions: Number(totalRow.subscription_transactions || 0),
+        subscriptionTotal: Number(totalRow.subscription_total || 0).toFixed(2),
+        subscriptionMonthTotal: Number(totalRow.subscription_month_total || 0).toFixed(2),
+        activeSubscriptions: Number(subscriptionSummary.active || 0),
+        trialingSubscriptions: Number(subscriptionSummary.trialing || 0),
+        pastDueSubscriptions: Number(subscriptionSummary.pastDue || 0),
+        graceSubscriptions: Number(subscriptionSummary.grace || 0),
+        suspendedSubscriptions: Number(subscriptionSummary.suspended || 0),
+        canceledSubscriptions: Number(subscriptionSummary.canceled || 0),
+        monthlySubscriptions: Number(subscriptionSummary.monthlyPlans || 0),
+        annualSubscriptions: Number(subscriptionSummary.annualPlans || 0),
+        projectedMrr: (Number(subscriptionSummary.projectedMrrCents || 0) / 100).toFixed(2),
+        projectedArr: (Number(subscriptionSummary.projectedArrCents || 0) / 100).toFixed(2),
+        renewalsNext30Days: Number(subscriptionSummary.renewalsNext30Days || 0),
       },
       recentTransactions: recent,
       churches,
@@ -874,6 +1538,18 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit || 50), 1), 200);
     const offset = Math.max(Number(req.query.offset || 0), 0);
     const hasActive = await hasColumn("churches", "active");
+    const hasOpsSubStatus = await hasColumn("churches", "operations_subscription_status").catch(() => false);
+    const hasOpsSubPlan = await hasColumn("churches", "operations_subscription_plan").catch(() => false);
+    const hasOpsSubPrice = await hasColumn("churches", "operations_subscription_price_cents").catch(() => false);
+    const hasOpsSubCurrency = await hasColumn("churches", "operations_subscription_currency").catch(() => false);
+    const hasOpsSubRequestedAt = await hasColumn("churches", "operations_subscription_requested_at").catch(() => false);
+    const hasOpsSubStartedAt = await hasColumn("churches", "operations_subscription_started_at").catch(() => false);
+    const hasOpsSubCurrentPeriodEnd = await hasColumn(
+      "churches",
+      "operations_subscription_current_period_end"
+    ).catch(() => false);
+    const hasOpsSubCancelledAt = await hasColumn("churches", "operations_subscription_cancelled_at").catch(() => false);
+    const hasOpsSubNote = await hasColumn("churches", "operations_subscription_note").catch(() => false);
 
     const where = [];
     const params = [];
@@ -897,6 +1573,19 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
         c.name,
         c.join_code as "joinCode",
         ${hasActive ? "coalesce(c.active, true)" : "true"} as active,
+        ${hasOpsSubStatus ? "coalesce(c.operations_subscription_status, 'INACTIVE')" : "'INACTIVE'"} as "operationsSubscriptionStatus",
+        ${hasOpsSubPlan ? "c.operations_subscription_plan" : "null::text"} as "operationsSubscriptionPlan",
+        ${hasOpsSubPrice ? "coalesce(c.operations_subscription_price_cents, 49900)" : "49900"}::int as "operationsSubscriptionPriceCents",
+        ${hasOpsSubCurrency ? "coalesce(c.operations_subscription_currency, 'ZAR')" : "'ZAR'"} as "operationsSubscriptionCurrency",
+        ${hasOpsSubRequestedAt ? "c.operations_subscription_requested_at" : "null::timestamptz"} as "operationsSubscriptionRequestedAt",
+        ${hasOpsSubStartedAt ? "c.operations_subscription_started_at" : "null::timestamptz"} as "operationsSubscriptionStartedAt",
+        ${
+          hasOpsSubCurrentPeriodEnd
+            ? "c.operations_subscription_current_period_end"
+            : "null::timestamptz"
+        } as "operationsSubscriptionCurrentPeriodEnd",
+        ${hasOpsSubCancelledAt ? "c.operations_subscription_cancelled_at" : "null::timestamptz"} as "operationsSubscriptionCancelledAt",
+        ${hasOpsSubNote ? "c.operations_subscription_note" : "null::text"} as "operationsSubscriptionNote",
         c.created_at as "createdAt"
       from churches c
       ${where.length ? `where ${where.join(" and ")}` : ""}
@@ -906,9 +1595,61 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
       [...params, limit, offset]
     );
 
+    let canonicalRows = [];
+    const churchIds = rows.map((row) => normalize(row?.id)).filter(Boolean);
+    if (churchIds.length) {
+      try {
+        canonicalRows = await db.manyOrNone(
+          `
+          select
+            id,
+            church_id as "churchId",
+            plan_code as "planCode",
+            status,
+            trial_starts_at as "trialStartsAt",
+            current_period_start as "currentPeriodStart",
+            current_period_end as "currentPeriodEnd",
+            canceled_at as "canceledAt",
+            created_at as "createdAt",
+            updated_at as "updatedAt"
+          from church_subscriptions
+          where church_id = any($1::uuid[])
+          `,
+          [churchIds]
+        );
+      } catch (err) {
+        if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+      }
+    }
+    const canonicalByChurchId = new Map(
+      canonicalRows.map((row) => [normalize(row?.churchId), row]).filter((entry) => entry[0])
+    );
+    const normalizedRows = rows.map((row) => {
+      const legacySubscription = {
+        status: row?.operationsSubscriptionStatus,
+        plan: row?.operationsSubscriptionPlan,
+        priceCents: row?.operationsSubscriptionPriceCents,
+        currency: row?.operationsSubscriptionCurrency,
+        requestedAt: row?.operationsSubscriptionRequestedAt,
+        startedAt: row?.operationsSubscriptionStartedAt,
+        currentPeriodEnd: row?.operationsSubscriptionCurrentPeriodEnd,
+        cancelledAt: row?.operationsSubscriptionCancelledAt,
+        note: row?.operationsSubscriptionNote,
+      };
+      const canonical = canonicalByChurchId.get(normalize(row?.id));
+      const churchOperationsSubscription = canonical
+        ? normalizeChurchOperationsSubscriptionFromCanonical(canonical, legacySubscription)
+        : normalizeChurchOperationsSubscriptionRow(legacySubscription);
+      return {
+        ...row,
+        churchOperationsSubscription,
+        operationsSubscriptionStatus: churchOperationsSubscription.status,
+      };
+    });
+
     res.json({
-      churches: rows,
-      meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+      churches: normalizedRows,
+      meta: { limit, offset, count: Number(countRow.count || 0), returned: normalizedRows.length },
     });
   } catch (err) {
     console.error("[super/churches] list error", err?.message || err, err?.stack);
@@ -1254,7 +1995,7 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
     );
     if (!church) return res.status(404).json({ error: "Church not found" });
 
-    const churchOperationsSubscription = normalizeChurchOperationsSubscriptionRow({
+    const legacySubscription = {
       status: church.operationsSubscriptionStatus,
       plan: church.operationsSubscriptionPlan,
       priceCents: church.operationsSubscriptionPriceCents,
@@ -1264,7 +2005,8 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
       currentPeriodEnd: church.operationsSubscriptionCurrentPeriodEnd,
       cancelledAt: church.operationsSubscriptionCancelledAt,
       note: church.operationsSubscriptionNote,
-    });
+    };
+    const churchOperationsSubscription = await resolveSuperChurchOperationsSubscription(churchId, legacySubscription);
 
     const funds = await db.manyOrNone(
       `
@@ -1299,13 +2041,13 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else upper(t.provider) end) as status,
         t.created_at as "createdAt",
         f.id as "fundId",
-        f.code as "fundCode",
-        f.name as "fundName",
+        ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+        ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
         coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
         coalesce(pi.payer_email, null) as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
-        coalesce(pi.source, 'DIRECT_APP') as "paymentSource",
+        ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
         ob.full_name as "onBehalfOfMemberName",
         ob.phone as "onBehalfOfMemberPhone",
@@ -1466,25 +2208,52 @@ router.patch("/churches/:churchId/admin-portal-settings", requireSuperAdmin, asy
   try {
     const churchId = normalize(req.params.churchId);
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
-
-    const accountantTabs = normalizeAccountantTabs(req.body?.accountantTabs || []);
-    if (!accountantTabs.length) {
-      return res.status(400).json({ error: "Select at least one accountant tab." });
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+    const hasAccountantTabs = Object.prototype.hasOwnProperty.call(body, "accountantTabs");
+    const hasPrayerPolicy = Object.prototype.hasOwnProperty.call(body, "prayerPolicy");
+    if (!hasAccountantTabs && !hasPrayerPolicy) {
+      return res.status(400).json({ error: "No portal settings changes provided." });
     }
+
+    let existingSettings = {};
+    try {
+      const row = await db.oneOrNone(`select coalesce(admin_portal_settings, '{}'::jsonb) as settings from churches where id = $1`, [churchId]);
+      const settings = row?.settings;
+      existingSettings = settings && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+    } catch (err) {
+      if (err?.code === "42703") {
+        return res.status(503).json({ error: "Portal settings not available yet. Run migrations and retry." });
+      }
+      throw err;
+    }
+
+    const nextSettings = { ...existingSettings };
+
+    if (hasAccountantTabs) {
+      const accountantTabs = normalizeAccountantTabs(body.accountantTabs || []);
+      if (!accountantTabs.length) {
+        return res.status(400).json({ error: "Select at least one accountant tab." });
+      }
+      nextSettings.accountantTabs = accountantTabs;
+    }
+
+    if (hasPrayerPolicy) {
+      const prayerPolicyOverrides = normalizePrayerPolicyOverrides(body.prayerPolicy || {});
+      if (Object.keys(prayerPolicyOverrides).length) nextSettings.prayerPolicy = prayerPolicyOverrides;
+      else delete nextSettings.prayerPolicy;
+    }
+
+    const accountantTabs = normalizeAccountantTabs(nextSettings?.accountantTabs || []);
+    const prayerPolicy = serializePrayerPolicyForResponse(nextSettings);
 
     try {
       await db.none(
         `
         update churches
-        set admin_portal_settings = jsonb_set(
-          coalesce(admin_portal_settings, '{}'::jsonb),
-          '{accountantTabs}',
-          $2::jsonb,
-          true
-        )
+        set admin_portal_settings = $2::jsonb
         where id = $1
         `,
-        [churchId, JSON.stringify(accountantTabs)]
+        [churchId, JSON.stringify(nextSettings)]
       );
     } catch (err) {
       if (err?.code === "42703") {
@@ -1493,7 +2262,7 @@ router.patch("/churches/:churchId/admin-portal-settings", requireSuperAdmin, asy
       throw err;
     }
 
-    return res.json({ ok: true, churchId, settings: { accountantTabs } });
+    return res.json({ ok: true, churchId, settings: { accountantTabs, prayerPolicy } });
   } catch (err) {
     console.error("[super/churches/admin-portal-settings] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
@@ -1530,36 +2299,115 @@ router.patch("/churches/:churchId/operations-subscription", requireSuperAdmin, a
     }
 
     const note = normalize(req.body?.note).slice(0, 500) || null;
-    const row = await db.oneOrNone(
-      `
-      update churches
-      set
-        operations_subscription_status = $2,
-        operations_subscription_cancelled_at = case
-          when $2 = 'CANCELLED' then coalesce(operations_subscription_cancelled_at, now())
-          else null
-        end,
-        operations_subscription_note = case
-          when $3::text is null then operations_subscription_note
-          else $3::text
-        end
-      where id = $1
-      returning
-        coalesce(operations_subscription_status, 'INACTIVE') as status,
-        operations_subscription_plan as plan,
-        coalesce(operations_subscription_price_cents, 49900)::int as "priceCents",
-        coalesce(operations_subscription_currency, 'ZAR') as currency,
-        operations_subscription_requested_at as "requestedAt",
-        operations_subscription_started_at as "startedAt",
-        operations_subscription_current_period_end as "currentPeriodEnd",
-        operations_subscription_cancelled_at as "cancelledAt",
-        operations_subscription_note as note
-      `,
-      [churchId, status, note]
-    );
+    const legacyRow = await db.tx(async (t) => {
+      const row = await t.oneOrNone(
+        `
+        update churches
+        set
+          operations_subscription_status = $2,
+          operations_subscription_cancelled_at = case
+            when $2 = 'CANCELLED' then coalesce(operations_subscription_cancelled_at, now())
+            else null
+          end,
+          operations_subscription_note = case
+            when $3::text is null then operations_subscription_note
+            else $3::text
+          end
+        where id = $1
+        returning
+          coalesce(operations_subscription_status, 'INACTIVE') as status,
+          operations_subscription_plan as plan,
+          coalesce(operations_subscription_price_cents, 49900)::int as "priceCents",
+          coalesce(operations_subscription_currency, 'ZAR') as currency,
+          operations_subscription_requested_at as "requestedAt",
+          operations_subscription_started_at as "startedAt",
+          operations_subscription_current_period_end as "currentPeriodEnd",
+          operations_subscription_cancelled_at as "cancelledAt",
+          operations_subscription_note as note
+        `,
+        [churchId, status, note]
+      );
+      if (!row) return null;
 
-    if (!row) return res.status(404).json({ error: "Church not found" });
-    const subscription = normalizeChurchOperationsSubscriptionRow(row);
+      const canonicalStatus = status === "CANCELLED" ? "CANCELED" : "PAST_DUE";
+      const canonicalPlanCode = mapLegacyPlanToCanonicalCode(row?.plan);
+      const canonicalPlan = churchSubscriptionPlanConfig(canonicalPlanCode);
+      try {
+        const existing = await t.oneOrNone(
+          `
+          select
+            church_id as "churchId",
+            plan_code as "planCode",
+            status,
+            price_cents as "priceCents",
+            currency,
+            trial_starts_at as "trialStartsAt",
+            current_period_start as "currentPeriodStart",
+            current_period_end as "currentPeriodEnd",
+            past_due_at as "pastDueAt",
+            grace_ends_at as "graceEndsAt",
+            suspended_at as "suspendedAt",
+            canceled_at as "canceledAt",
+            note,
+            created_at as "createdAt"
+          from church_subscriptions
+          where church_id = $1
+          limit 1
+          `,
+          [churchId]
+        );
+
+        if (existing) {
+          await t.none(
+            `
+            update church_subscriptions
+            set
+              status = $2,
+              has_access = false,
+              past_due_at = case when $2 = 'PAST_DUE' then coalesce(past_due_at, now()) else null end,
+              grace_ends_at = case when $2 = 'PAST_DUE' then coalesce(grace_ends_at, now() + interval '7 days') else null end,
+              suspended_at = case when $2 = 'CANCELED' then coalesce(suspended_at, now()) else suspended_at end,
+              canceled_at = case when $2 = 'CANCELED' then coalesce(canceled_at, now()) else null end,
+              note = coalesce($3::text, note),
+              updated_at = now(),
+              last_event_at = now()
+            where church_id = $1
+            `,
+            [churchId, canonicalStatus, note]
+          );
+        } else {
+          await t.none(
+            `
+            insert into church_subscriptions (
+              church_id, plan_code, status, has_access,
+              current_period_start, current_period_end,
+              past_due_at, grace_ends_at, suspended_at, canceled_at,
+              provider, created_at, updated_at, last_event_at, note,
+              price_cents, currency
+            )
+            values (
+              $1, $2, $3, false,
+              null, null,
+              case when $3 = 'PAST_DUE' then now() else null end,
+              case when $3 = 'PAST_DUE' then now() + interval '7 days' else null end,
+              case when $3 = 'CANCELED' then now() else null end,
+              case when $3 = 'CANCELED' then now() else null end,
+              'payfast', now(), now(), now(), $4,
+              $5, $6
+            )
+            `,
+            [churchId, canonicalPlanCode, canonicalStatus, note, Number(row?.priceCents || canonicalPlan.priceCents), row?.currency || canonicalPlan.currency]
+          );
+        }
+      } catch (err) {
+        if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+      }
+
+      return row;
+    });
+
+    if (!legacyRow) return res.status(404).json({ error: "Church not found" });
+    const subscription = await resolveSuperChurchOperationsSubscription(churchId, legacyRow);
     return res.json({ ok: true, churchId, subscription });
   } catch (err) {
     if (err?.code === "42703") {
@@ -2722,6 +3570,207 @@ router.delete("/church-onboarding/:requestId", requireSuperAdmin, async (req, re
   }
 });
 
+router.get("/bookings/demo", requireSuperAdmin, async (req, res) => {
+  try {
+    const hasMessagesTable = await hasTable("public_contact_messages");
+    const hasPreferredDate = hasMessagesTable ? await hasColumn("public_contact_messages", "preferred_date") : false;
+    const hasPreferredTime = hasMessagesTable ? await hasColumn("public_contact_messages", "preferred_time") : false;
+    const hasBookingStatus = hasMessagesTable ? await hasColumn("public_contact_messages", "booking_status") : false;
+    if (!hasMessagesTable || !hasPreferredDate || !hasPreferredTime || !hasBookingStatus) {
+      return res.status(503).json({ error: "Demo booking upgrade in progress. Run migrations and retry." });
+    }
+
+    const status = normalizeDemoBookingStatus(req.query.status, "");
+    const search = normalize(req.query.search);
+    const from = normalize(req.query.from);
+    const to = normalize(req.query.to);
+    const limit = Math.min(Math.max(Number(req.query.limit || 50), 1), 200);
+    const offset = Math.max(Number(req.query.offset || 0), 0);
+
+    if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
+      return res.status(400).json({ error: "from must be YYYY-MM-DD" });
+    }
+    if (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+      return res.status(400).json({ error: "to must be YYYY-MM-DD" });
+    }
+
+    const where = ["source = 'book-demo'"];
+    const params = [];
+    let idx = 1;
+
+    if (status) {
+      where.push(`upper(coalesce(booking_status, 'BOOKED')) = $${idx}`);
+      params.push(status);
+      idx += 1;
+    }
+
+    if (search) {
+      where.push(
+        `(coalesce(full_name, '') ilike $${idx} or coalesce(church_name, '') ilike $${idx} or coalesce(email, '') ilike $${idx} or coalesce(phone, '') ilike $${idx} or coalesce(message, '') ilike $${idx})`
+      );
+      params.push(`%${search}%`);
+      idx += 1;
+    }
+
+    if (from) {
+      where.push(`preferred_date >= $${idx}::date`);
+      params.push(from);
+      idx += 1;
+    }
+
+    if (to) {
+      where.push(`preferred_date <= $${idx}::date`);
+      params.push(to);
+      idx += 1;
+    }
+
+    const countRow = await db.one(
+      `
+      select count(*)::int as count
+      from public_contact_messages
+      where ${where.join(" and ")}
+      `,
+      params
+    );
+
+    const rows = await db.manyOrNone(
+      `
+      select
+        id,
+        full_name as "fullName",
+        church_name as "churchName",
+        email,
+        phone,
+        message,
+        to_char(preferred_date, 'YYYY-MM-DD') as "preferredDate",
+        to_char(preferred_time, 'HH24:MI') as "preferredTime",
+        timezone,
+        meeting_type as "meetingType",
+        upper(coalesce(booking_status, 'BOOKED')) as "bookingStatus",
+        created_at as "createdAt"
+      from public_contact_messages
+      where ${where.join(" and ")}
+      order by preferred_date desc nulls last, preferred_time asc nulls last, created_at desc
+      limit $${idx} offset $${idx + 1}
+      `,
+      [...params, limit, offset]
+    );
+
+    return res.json({
+      bookings: rows.map((row) => {
+        const details = resolveBookDemoDetails(row);
+        return {
+          ...row,
+          preferredDate: details.preferredDate || null,
+          preferredTime: details.preferredTime || null,
+          timezone: details.timezone || null,
+          meetingType: details.meetingType || null,
+          bookingStatus: normalizeDemoBookingStatus(row?.bookingStatus, "BOOKED"),
+        };
+      }),
+      meta: {
+        limit,
+        offset,
+        count: Number(countRow?.count || 0),
+        returned: rows.length,
+      },
+    });
+  } catch (err) {
+    console.error("[super/bookings] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/bookings/demo/:bookingId", requireSuperAdmin, async (req, res) => {
+  try {
+    const bookingId = normalize(req.params.bookingId);
+    if (!bookingId) return res.status(400).json({ error: "bookingId is required" });
+    if (!isUuid(bookingId)) return res.status(400).json({ error: "bookingId must be a valid UUID" });
+
+    const hasMessagesTable = await hasTable("public_contact_messages");
+    const hasBookingStatus = hasMessagesTable ? await hasColumn("public_contact_messages", "booking_status") : false;
+    if (!hasMessagesTable || !hasBookingStatus) {
+      return res.status(503).json({ error: "Demo booking upgrade in progress. Run migrations and retry." });
+    }
+
+    const status = normalizeDemoBookingStatus(req.body?.status, "");
+    if (!status) {
+      return res.status(400).json({ error: "status must be one of BOOKED, CONFIRMED, CANCELED" });
+    }
+
+    const row = await db.oneOrNone(
+      `
+      update public_contact_messages
+      set booking_status = $2
+      where id = $1
+        and source = 'book-demo'
+      returning
+        id,
+        full_name as "fullName",
+        church_name as "churchName",
+        email,
+        phone,
+        message,
+        to_char(preferred_date, 'YYYY-MM-DD') as "preferredDate",
+        to_char(preferred_time, 'HH24:MI') as "preferredTime",
+        timezone,
+        meeting_type as "meetingType",
+        upper(coalesce(booking_status, 'BOOKED')) as "bookingStatus",
+        created_at as "createdAt"
+      `,
+      [bookingId, status]
+    );
+
+    if (!row) return res.status(404).json({ error: "Demo booking not found" });
+
+    const details = resolveBookDemoDetails(row);
+    const normalizedStatus = normalizeDemoBookingStatus(row?.bookingStatus, "BOOKED");
+
+    if (["CONFIRMED", "CANCELED"].includes(normalizedStatus)) {
+      const recipient = normalizeEmail(row?.email);
+      if (recipient) {
+        try {
+          const customerEmail = buildBookDemoCustomerEmail({
+            mode: normalizedStatus === "CONFIRMED" ? "confirmed" : "rejected",
+            fullName: row?.fullName,
+            churchName: row?.churchName,
+            preferredDate: details.preferredDate,
+            preferredTime: details.preferredTime,
+            timezone: details.timezone,
+            meetingType: details.meetingType,
+            notes: details.notes,
+            bookingId: row?.id || "",
+            webBaseUrl: normalizeWebBaseUrl(),
+          });
+          await sendEmail({
+            to: recipient,
+            subject: customerEmail.subject,
+            text: customerEmail.text,
+            html: customerEmail.html,
+          });
+        } catch (emailErr) {
+          console.error("[super/bookings] status email failed", emailErr?.message || emailErr, emailErr?.stack);
+        }
+      }
+    }
+
+    return res.json({
+      ok: true,
+      booking: {
+        ...row,
+        preferredDate: details.preferredDate || null,
+        preferredTime: details.preferredTime || null,
+        timezone: details.timezone || null,
+        meetingType: details.meetingType || null,
+        bookingStatus: normalizedStatus,
+      },
+    });
+  } catch (err) {
+    console.error("[super/bookings] patch error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/churches/:churchId/admins/invite", requireSuperAdmin, async (req, res) => {
   try {
     const churchId = normalize(req.params.churchId);
@@ -3212,6 +4261,7 @@ router.get("/transactions", requireSuperAdmin, async (req, res) => {
     const fundId = typeof req.query.fundId === "string" && req.query.fundId.trim() ? req.query.fundId.trim() : null;
     const provider = typeof req.query.provider === "string" && req.query.provider.trim() ? req.query.provider.trim() : null;
     const status = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : null;
+    const source = typeof req.query.source === "string" && req.query.source.trim() ? req.query.source.trim() : null;
     const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
     const from = parseDate(req.query.from, false);
     const to = parseDate(req.query.to, true);
@@ -3223,6 +4273,7 @@ router.get("/transactions", requireSuperAdmin, async (req, res) => {
       fundId,
       provider,
       status,
+      source,
       search,
       from,
       to,
@@ -3247,13 +4298,13 @@ router.get("/transactions", requireSuperAdmin, async (req, res) => {
         c.id as "churchId",
         c.name as "churchName",
         f.id as "fundId",
-        f.code as "fundCode",
-        f.name as "fundName",
+        ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+        ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
         coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
         coalesce(pi.payer_email, null) as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
-        coalesce(pi.source, 'DIRECT_APP') as "paymentSource",
+        ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
         ob.full_name as "onBehalfOfMemberName",
         ob.phone as "onBehalfOfMemberPhone",
@@ -3298,6 +4349,7 @@ router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
     const fundId = typeof req.query.fundId === "string" && req.query.fundId.trim() ? req.query.fundId.trim() : null;
     const provider = typeof req.query.provider === "string" && req.query.provider.trim() ? req.query.provider.trim() : null;
     const status = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : null;
+    const source = typeof req.query.source === "string" && req.query.source.trim() ? req.query.source.trim() : null;
     const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
     const from = parseDate(req.query.from, false);
     const to = parseDate(req.query.to, true);
@@ -3308,6 +4360,7 @@ router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
       fundId,
       provider,
       status,
+      source,
       search,
       from,
       to,
@@ -3330,13 +4383,13 @@ router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
         pi.service_date as "serviceDate",
         t.created_at as "createdAt",
         c.name as "churchName",
-        f.code as "fundCode",
-        f.name as "fundName",
+        ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+        ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
         coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
         coalesce(pi.payer_email, null) as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
-        coalesce(pi.source, 'DIRECT_APP') as "paymentSource",
+        ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
         ob.full_name as "onBehalfOfMemberName",
         ob.phone as "onBehalfOfMemberPhone",
@@ -3373,6 +4426,7 @@ router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
       "memberPhone",
       "memberEmail",
       "payerType",
+      "paymentSource",
     ];
     const lines = [header.join(",")];
     for (const row of rows) {
@@ -3397,6 +4451,7 @@ router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
           csvEscape(row.memberPhone),
           csvEscape(row.memberEmail),
           csvEscape(row.payerType),
+          csvEscape(row.paymentSource),
         ].join(",")
       );
     }
@@ -4054,27 +5109,22 @@ router.post("/members/:memberId/password-reset", requireSuperAdmin, async (req, 
       throw err;
     }
 
-    const subject = "Reset your Churpay password";
-    const text = [
-      `Hi ${member.fullName || "there"},`,
-      "",
-      "A Churpay admin requested a password reset for your account.",
-      "",
-      "Use this code in the app to reset your password:",
-      challenge.code,
-      "",
-      `This code expires at ${challenge.expiresAt.toISOString()}.`,
-    ].join("\n");
+    const mail = buildBrandedCodeEmail({
+      subject: "Reset your Churpay password",
+      recipientName: member.fullName || "there",
+      headline: "Password Reset Requested",
+      intro: "A Churpay admin requested a password reset for your account.",
+      code: challenge.code,
+      expiresAt: challenge.expiresAt.toISOString(),
+      statusPill: "PASSWORD RESET",
+      details: [["Email", email]],
+      notes: ["If this was not expected, contact your church admin immediately."],
+      actionLabel: "Open ChurPay",
+      actionUrl: normalizeWebBaseUrl(),
+      webBaseUrl: normalizeWebBaseUrl(),
+    });
 
-    const html = [
-      `<p>Hi ${member.fullName || "there"},</p>`,
-      "<p>A Churpay admin requested a password reset for your account.</p>",
-      "<p>Use this code in the app to reset your password:</p>",
-      `<p style="font-size:20px;font-weight:700;letter-spacing:2px">${challenge.code}</p>`,
-      `<p>This code expires at ${challenge.expiresAt.toISOString()}.</p>`,
-    ].join("");
-
-    const delivery = await sendEmail({ to: email, subject, text, html });
+    const delivery = await sendEmail({ to: email, subject: mail.subject, text: mail.text, html: mail.html });
 
     return res.json({
       ok: true,
@@ -4089,6 +5139,7 @@ router.post("/members/:memberId/password-reset", requireSuperAdmin, async (req, 
 });
 
 router.get("/settings", requireSuperAdmin, async (_req, res) => {
+  const analyticsConfig = resolveGoogleAnalyticsConfig();
   res.json({
     settings: {
       environment: process.env.NODE_ENV || "development",
@@ -4102,6 +5153,11 @@ router.get("/settings", requireSuperAdmin, async (_req, res) => {
         payfastNotifyUrl: process.env.PAYFAST_NOTIFY_URL || "",
       },
       maintenanceMode: process.env.MAINTENANCE_MODE === "1",
+      analytics: {
+        measurementId: analyticsConfig.measurementId || null,
+        propertyId: analyticsConfig.propertyId || null,
+        configured: !!analyticsConfig.configured,
+      },
     },
   });
 });
