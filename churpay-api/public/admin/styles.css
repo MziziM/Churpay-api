@@ -858,29 +858,21 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 #panel-dashboard.home-panel .home-hero-card {
   min-height: 100%;
   align-content: start;
-  gap: 20px;
+  gap: 18px;
 }
 
 #panel-dashboard.home-panel .home-hero-copy {
-  gap: 12px;
-  max-width: 720px;
-}
-
-#panel-dashboard.home-panel .home-hero-context {
-  margin: 0;
-  color: #5f6e83;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.45;
+  gap: 10px;
+  max-width: 700px;
 }
 
 #panel-dashboard.home-panel .home-hero-summary {
   margin: 0;
-  max-width: 640px;
+  max-width: 620px;
   color: #0b1324;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.5;
+  font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+  font-weight: 650;
+  line-height: 1.4;
 }
 
 #panel-dashboard.home-panel .home-hero-actions {
@@ -1042,16 +1034,17 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel .home-finance-strip {
-  gap: 14px;
-  padding: 20px 22px;
-  border-color: #edf1f5;
-  background: #fbfcfe;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+  gap: 12px;
+  padding: 18px 20px;
+  border-color: #eef2f6;
+  background: #fcfdfe;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.025);
 }
 
 #panel-dashboard.home-panel .home-finance-strip .home-card-note {
   margin-top: -4px;
-  color: #748196;
+  color: #8090a5;
+  font-size: 13px;
 }
 
 #panel-dashboard.home-panel .home-finance-strip .home-giving-grid {
@@ -1059,20 +1052,32 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   gap: 10px;
 }
 
+#panel-dashboard.home-panel .home-finance-strip .home-card-head h2 {
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
 #panel-dashboard.home-panel .home-finance-strip .stat-card {
   min-height: 0;
-  padding: 14px 16px;
-  border-color: #edf1f5;
-  background: #ffffff;
+  padding: 13px 14px;
+  border-color: #eef2f6;
+  background: #fdfefe;
   box-shadow: none;
 }
 
 #panel-dashboard.home-panel .home-finance-strip .stat-card p {
-  color: #718097;
+  color: #7c8ca2;
+  font-size: 12px;
 }
 
 #panel-dashboard.home-panel .home-finance-strip .stat-card h3 {
-  font-size: clamp(1.25rem, 2.4vw, 1.7rem);
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+}
+
+#panel-dashboard.home-panel .home-finance-strip .home-meta-pill {
+  min-height: 30px;
+  background: #ffffff;
+  color: #6d7d93;
 }
 
 #panel-dashboard.home-panel .home-dashboard-grid {
