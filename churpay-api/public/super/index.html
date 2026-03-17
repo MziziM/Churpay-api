@@ -38,23 +38,90 @@
 
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <dialog id="churchDialog" class="confirm-dialog">
-    <form method="dialog" class="confirm-card" id="churchDialogForm">
-      <h3 id="churchDialogTitle">Create church</h3>
-      <div class="form-grid">
-        <label class="field">
-          <span>Church name</span>
-          <input id="churchDialogName" type="text" required />
-        </label>
-        <label class="field">
-          <span>Join code (optional)</span>
-          <input id="churchDialogJoinCode" type="text" placeholder="Auto-generate if blank" />
-        </label>
-        <label class="field field-checkbox">
-          <input id="churchDialogActive" type="checkbox" checked />
-          <span>Active</span>
-        </label>
+  <dialog id="churchDialog" class="confirm-dialog confirm-dialog-wide super-church-dialog">
+    <form method="dialog" class="confirm-card super-church-dialog-card" id="churchDialogForm" style="width:100%;">
+      <div class="super-church-dialog-hero">
+        <div class="super-church-dialog-copy">
+          <span id="churchDialogChip" class="super-churches-chip">Create church</span>
+          <h3 id="churchDialogTitle">Create church</h3>
+          <p id="churchDialogMeta" class="meta-line">Create the core church record and configure the supported access settings without leaving this workspace.</p>
+        </div>
+        <div id="churchDialogStatusBadge" class="super-church-dialog-badge hidden">Draft</div>
       </div>
+
+      <div class="meta-stack super-church-dialog-stack">
+        <section class="super-church-dialog-section">
+          <div class="card-head super-churches-section-head">
+            <h2>Identity</h2>
+          </div>
+          <p class="meta-line">Core church record fields already supported by the live create/update flow.</p>
+          <div class="form-grid super-church-dialog-grid">
+            <label class="field">
+              <span>Church name</span>
+              <input id="churchDialogName" type="text" required />
+            </label>
+            <label class="field">
+              <span>Join code</span>
+              <input id="churchDialogJoinCode" type="text" placeholder="Auto-generate if blank" />
+            </label>
+            <label class="field field-checkbox super-church-dialog-checkbox">
+              <input id="churchDialogActive" type="checkbox" checked />
+              <span>Active</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="super-church-dialog-section">
+          <div class="card-head super-churches-section-head">
+            <h2>Admin Portal Access</h2>
+          </div>
+          <p id="churchDialogAccountantMeta" class="meta-line">Choose the accountant tabs this church should expose. Defaults apply unless you save a custom set.</p>
+          <div class="super-church-dialog-access-grid">
+            <label class="field field-checkbox super-church-dialog-access-item">
+              <input id="churchDialogAccTabDashboard" type="checkbox" />
+              <span>Dashboard</span>
+            </label>
+            <label class="field field-checkbox super-church-dialog-access-item">
+              <input id="churchDialogAccTabTransactions" type="checkbox" />
+              <span>Transactions</span>
+            </label>
+            <label class="field field-checkbox super-church-dialog-access-item">
+              <input id="churchDialogAccTabStatements" type="checkbox" />
+              <span>Statements</span>
+            </label>
+            <label class="field field-checkbox super-church-dialog-access-item">
+              <input id="churchDialogAccTabFunds" type="checkbox" />
+              <span>Funds</span>
+            </label>
+            <label class="field field-checkbox super-church-dialog-access-item">
+              <input id="churchDialogAccTabQr" type="checkbox" />
+              <span>QR</span>
+            </label>
+            <label class="field field-checkbox super-church-dialog-access-item">
+              <input id="churchDialogAccTabMembers" type="checkbox" />
+              <span>Members</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="super-church-dialog-section">
+          <div class="card-head super-churches-section-head">
+            <h2>Growth Intervention</h2>
+          </div>
+          <p id="churchDialogGrowthMeta" class="meta-line">Super can only keep the current Growth state, or manually mark it as past due or cancelled.</p>
+          <div class="form-grid super-church-dialog-grid">
+            <label class="field">
+              <span>Growth status</span>
+              <select id="churchDialogGrowthStatus"></select>
+            </label>
+            <label class="field" style="grid-column: 1 / -1;">
+              <span>Internal note</span>
+              <textarea id="churchDialogGrowthNote" placeholder="Optional context for intervention or support"></textarea>
+            </label>
+          </div>
+        </section>
+      </div>
+
       <menu>
         <button type="submit" value="cancel" class="btn ghost">Cancel</button>
         <button id="churchDialogSaveBtn" type="submit" value="ok" class="btn primary">Save</button>
