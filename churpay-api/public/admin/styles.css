@@ -926,7 +926,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 #panel-dashboard.home-panel .home-readiness-card,
 #panel-dashboard.home-panel .home-ministry-card,
 #panel-dashboard.home-panel .home-followup-card,
-#panel-dashboard.home-panel .home-giving-card,
+#panel-dashboard.home-panel .home-finance-strip,
 #panel-dashboard.home-panel .home-health-card {
   display: grid;
   gap: var(--space-4);
@@ -1034,11 +1034,12 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel .home-finance-strip {
+  display: grid;
   gap: 12px;
   padding: 18px 20px;
   border-color: rgba(15, 23, 42, 0.07);
   background: #ffffff;
-  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03);
+  box-shadow: none;
 }
 
 #panel-dashboard.home-panel .home-finance-strip .home-card-note {
@@ -1370,15 +1371,9 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
 }
 
-#panel-dashboard.home-panel .home-giving-card {
-  border-color: #edf1f5;
-  background: #fcfdfe;
-  box-shadow: 0 7px 18px rgba(15, 23, 42, 0.04);
-}
-
 #panel-dashboard.home-panel .home-chart-card .home-section-kicker,
 #panel-dashboard.home-panel .home-data-card .home-section-kicker,
-#panel-dashboard.home-panel .home-giving-card .home-section-kicker {
+#panel-dashboard.home-panel .home-finance-strip .home-section-kicker {
   color: #5c6c82;
 }
 
@@ -4575,7 +4570,7 @@ html[data-theme="light"] .badge.inactive {
   #panel-dashboard.home-panel .home-readiness-card,
   #panel-dashboard.home-panel .home-ministry-card,
   #panel-dashboard.home-panel .home-followup-card,
-  #panel-dashboard.home-panel .home-giving-card,
+  #panel-dashboard.home-panel .home-finance-strip,
   #panel-dashboard.home-panel .home-health-card {
     padding: var(--space-5);
   }
