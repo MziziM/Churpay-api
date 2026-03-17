@@ -13741,6 +13741,174 @@ async function listChurchChildCheckIns({
   );
 }
 
+async function listAdminChildrenHouseholdReadiness({
+  churchId,
+  limit = 80,
+  includeParentContact = false,
+} = {}) {
+  const safeLimit = parseChurchLifeLimit(limit, 80, 300);
+  const householdRows = await db.manyOrNone(
+    `
+    select
+      c.id,
+      c.church_id as "churchId",
+      c.parent_member_pk as "parentMemberPk",
+      p.member_id as "parentMemberId",
+      p.full_name as "parentMemberName",
+      p.phone as "parentPhone",
+      p.email as "parentEmail",
+      c.child_member_pk as "childMemberPk",
+      cm.member_id as "childMemberId",
+      cm.full_name as "childMemberName",
+      coalesce(nullif(trim(c.child_name), ''), cm.full_name) as "childName",
+      coalesce(c.date_of_birth, cm.date_of_birth) as "dateOfBirth",
+      c.gender,
+      c.relationship,
+      c.school_grade as "schoolGrade",
+      c.notes,
+      c.active,
+      c.created_at as "createdAt",
+      c.updated_at as "updatedAt",
+      latest.id as "lastCheckInId",
+      latest.checked_in_at as "lastSeenAt",
+      latest.created_at as "lastCheckInCreatedAt",
+      latest.checked_out_at as "lastCheckedOutAt",
+      latest.checkin_method as "checkInMethod",
+      latest.checkin_notes as "checkInNotes",
+      s.service_name as "lastServiceName",
+      s.service_date as "lastServiceDate",
+      camp.name as "lastCampusName"
+    from church_household_children c
+    join members p on p.id = c.parent_member_pk and p.church_id = c.church_id
+    left join members cm on cm.id = c.child_member_pk and cm.church_id = c.church_id
+    left join lateral (
+      select
+        cc.id,
+        cc.checked_in_at,
+        cc.created_at,
+        cc.checked_out_at,
+        cc.checkin_method,
+        cc.checkin_notes,
+        cc.service_id,
+        coalesce(cc.campus_id, svc.campus_id) as "campusId"
+      from church_children_checkins cc
+      join church_services svc on svc.id = cc.service_id and svc.church_id = cc.church_id
+      where cc.church_id = c.church_id
+        and cc.household_child_id = c.id
+      order by cc.checked_in_at desc nulls last, cc.created_at desc
+      limit 1
+    ) latest on true
+    left join church_services s on s.id = latest.service_id and s.church_id = c.church_id
+    left join church_campuses camp on camp.id = latest."campusId"
+    where c.church_id = $1
+      and c.active = true
+    order by
+      coalesce(latest.checked_in_at, latest.created_at, c.updated_at, c.created_at) desc nulls last,
+      coalesce(nullif(trim(c.child_name), ''), cm.full_name) asc
+    limit $2
+    `,
+    [churchId, safeLimit]
+  );
+
+  const walkInRows = await db.manyOrNone(
+    `
+    select
+      cc.id,
+      cc.church_id as "churchId",
+      cc.parent_member_pk as "parentMemberPk",
+      cc.parent_member_id as "parentMemberId",
+      cc.parent_name as "parentName",
+      cc.parent_phone as "parentPhone",
+      cc.parent_email as "parentEmail",
+      cc.child_name as "childName",
+      cc.checkin_method as "checkInMethod",
+      cc.checkin_notes as "checkInNotes",
+      cc.checked_in_at as "checkedInAt",
+      cc.created_at as "createdAt",
+      cc.updated_at as "updatedAt",
+      cc.service_id as "serviceId",
+      s.service_name as "serviceName",
+      s.service_date as "serviceDate",
+      s.starts_at as "serviceStartsAt",
+      coalesce(cc.campus_id, s.campus_id) as "campusId",
+      camp.name as "campusName",
+      camp.code as "campusCode"
+    from church_children_checkins cc
+    join church_services s on s.id = cc.service_id and s.church_id = cc.church_id
+    left join church_campuses camp on camp.id = coalesce(cc.campus_id, s.campus_id)
+    where cc.church_id = $1
+      and cc.household_child_id is null
+      and cc.checked_out_at is null
+    order by cc.checked_in_at desc nulls last, cc.created_at desc
+    limit $2
+    `,
+    [churchId, safeLimit]
+  );
+
+  const householdChildren = householdRows.map((row) => ({
+    ...normalizeChurchHouseholdChildRow(row),
+    source: "HOUSEHOLD",
+    selectionKey: null,
+    parentName: row?.parentMemberName || null,
+    parentPhone: includeParentContact ? row?.parentPhone || null : null,
+    parentEmail: includeParentContact ? row?.parentEmail || null : null,
+    lastSeenAt: row?.lastSeenAt || row?.lastCheckInCreatedAt || row?.updatedAt || row?.createdAt || null,
+    lastServiceName: row?.lastServiceName || null,
+    lastServiceDate: formatDateIsoLike(row?.lastServiceDate),
+    lastCampusName: row?.lastCampusName || null,
+    openCheckInId: row?.lastCheckInId && !row?.lastCheckedOutAt ? row.lastCheckInId : null,
+    openCheckIn: Boolean(row?.lastCheckInId && !row?.lastCheckedOutAt),
+    checkInMethod: row?.checkInMethod ? normalizeChurchChildCheckinMethod(row.checkInMethod) : null,
+    checkInNotes: row?.checkInNotes || null,
+  }));
+
+  const walkInChildren = walkInRows.map((row) => ({
+    ...normalizeChurchChildCheckInRow(row, { includeParentContact }),
+    source: "WALK_IN",
+    selectionKey: null,
+    parentMemberName: row?.parentName || null,
+    childMemberName: row?.childName || null,
+    notes: row?.checkInNotes || null,
+    active: true,
+    lastSeenAt: row?.checkedInAt || row?.createdAt || null,
+    lastServiceName: row?.serviceName || null,
+    lastServiceDate: formatDateIsoLike(row?.serviceDate),
+    openCheckInId: row?.id || null,
+    openCheckIn: true,
+  }));
+
+  const children = householdChildren
+    .concat(walkInChildren)
+    .sort((left, right) => {
+      const leftOpen = left?.openCheckIn ? 1 : 0;
+      const rightOpen = right?.openCheckIn ? 1 : 0;
+      if (leftOpen !== rightOpen) return rightOpen - leftOpen;
+      const leftTime = new Date(left?.lastSeenAt || left?.updatedAt || left?.createdAt || 0).getTime();
+      const rightTime = new Date(right?.lastSeenAt || right?.updatedAt || right?.createdAt || 0).getTime();
+      if (leftTime !== rightTime) return rightTime - leftTime;
+      return String(left?.childName || "").localeCompare(String(right?.childName || ""));
+    })
+    .slice(0, safeLimit);
+
+  const sourceBreakdown = children.reduce(
+    (acc, row) => {
+      const key = String(row?.source || "HOUSEHOLD").trim().toUpperCase() === "WALK_IN" ? "walkIn" : "household";
+      acc[key] += 1;
+      return acc;
+    },
+    { household: 0, walkIn: 0 }
+  );
+
+  return {
+    children,
+    meta: {
+      limit: safeLimit,
+      returned: children.length,
+      sourceBreakdown,
+    },
+  };
+}
+
 async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberPk = null } = {}) {
   const safeParentMemberPk =
     parentMemberPk && UUID_REGEX.test(String(parentMemberPk || "").trim()) ? String(parentMemberPk || "").trim() : null;
@@ -14961,30 +15129,53 @@ router.get(
       if (!churchId) return;
 
       const parentRef = String(req.query?.parentRef || req.query?.memberRef || req.query?.memberId || "").trim();
-      if (!parentRef) return res.status(400).json({ error: "parentRef is required." });
-
-      const parent = await findChurchMemberByReference(churchId, parentRef);
-      if (!parent) return res.status(404).json({ error: "Parent member not found in this church." });
-
+      const includeAll = toBoolean(req.query?.includeAll) === true;
       const limit = parseChurchLifeLimit(req.query?.limit, 80, 200);
-      const rows = await listChurchHouseholdChildren({
+
+      if (parentRef) {
+        const parent = await findChurchMemberByReference(churchId, parentRef);
+        if (!parent) return res.status(404).json({ error: "Parent member not found in this church." });
+
+        const rows = await listChurchHouseholdChildren({
+          churchId,
+          parentMemberPk: parent.id,
+          includeInactive: false,
+          limit,
+        });
+
+        return res.json({
+          ok: true,
+          parent: {
+            memberPk: parent.id,
+            memberId: parent.member_id || null,
+            fullName: parent.full_name || null,
+            phone: parent.phone || null,
+            email: parent.email || null,
+          },
+          children: rows.map(normalizeChurchHouseholdChildRow),
+          meta: { limit, returned: rows.length, includeAll: false },
+        });
+      }
+
+      if (!includeAll) return res.status(400).json({ error: "parentRef is required." });
+
+      const access = getChurchLifeAccess(req);
+      const canReadContact =
+        hasChurchLifePermission(access, "children.contact.read") || hasChurchLifePermission(access, "checkins.contact.read");
+      const readiness = await listAdminChildrenHouseholdReadiness({
         churchId,
-        parentMemberPk: parent.id,
-        includeInactive: false,
         limit,
+        includeParentContact: canReadContact,
       });
 
       return res.json({
         ok: true,
-        parent: {
-          memberPk: parent.id,
-          memberId: parent.member_id || null,
-          fullName: parent.full_name || null,
-          phone: parent.phone || null,
-          email: parent.email || null,
+        parent: null,
+        children: readiness.children,
+        meta: {
+          ...readiness.meta,
+          includeAll: true,
         },
-        children: rows.map(normalizeChurchHouseholdChildRow),
-        meta: { limit, returned: rows.length },
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
