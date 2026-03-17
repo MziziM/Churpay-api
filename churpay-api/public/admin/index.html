@@ -880,25 +880,25 @@
                 <h2 id="operationsFollowupsTitle">Follow-ups</h2>
                 <button id="createFollowupBtn" class="btn ghost" type="button">New follow-up</button>
               </div>
-              <p id="operationsFollowupsMeta" class="meta-line">Work the care queue by urgency, assignment, and due date.</p>
+              <p id="operationsFollowupsMeta" class="meta-line">Start with what is urgent, overdue, or already assigned for follow-up today.</p>
             </div>
 
             <div class="card card-grid">
-              <article class="stat-card"><p>Open tasks</p><h3 id="operationsFollowupsOpen">0</h3></article>
-              <article class="stat-card"><p>Urgent tasks</p><h3 id="operationsFollowupsUrgent">0</h3></article>
-              <article class="stat-card"><p>Assigned to me</p><h3 id="operationsFollowupsMine">0</h3></article>
+              <article class="stat-card"><p>Open queue</p><h3 id="operationsFollowupsOpen">0</h3></article>
+              <article class="stat-card"><p>Urgent now</p><h3 id="operationsFollowupsUrgent">0</h3></article>
+              <article class="stat-card"><p>Assigned to you</p><h3 id="operationsFollowupsMine">0</h3></article>
             </div>
 
             <div class="card">
               <div class="table-wrap">
-                <table>
+                <table class="operations-followups-table">
                   <thead>
                     <tr>
-                      <th>Title</th>
-                      <th>Person</th>
-                      <th>Assigned</th>
+                      <th>Follow-up</th>
+                      <th>Care record</th>
+                      <th>Assignment</th>
                       <th>Status</th>
-                      <th>Due</th>
+                      <th>Due & context</th>
                     </tr>
                   </thead>
                   <tbody id="operationsFollowupsBody"></tbody>

@@ -1704,6 +1704,83 @@ html[data-theme="light"] .btn.danger {
   color: #667085;
 }
 
+#operationsViewFollowups .operations-followups-table th,
+#operationsViewFollowups .operations-followups-table td {
+  vertical-align: top;
+}
+
+#operationsViewFollowups .followup-queue-cell {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+#operationsViewFollowups .followup-queue-main {
+  display: grid;
+  gap: 8px;
+}
+
+#operationsViewFollowups .followup-queue-title,
+#operationsViewFollowups .followup-queue-name,
+#operationsViewFollowups .followup-queue-due {
+  color: #0b1324;
+  font-weight: 700;
+}
+
+#operationsViewFollowups .followup-queue-title {
+  line-height: 1.35;
+}
+
+#operationsViewFollowups .followup-queue-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#operationsViewFollowups .followup-queue-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(14, 165, 163, 0.08);
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+#operationsViewFollowups .followup-queue-subline,
+#operationsViewFollowups .followup-queue-note,
+#operationsViewFollowups .followup-queue-context {
+  color: #667085;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#operationsViewFollowups .followup-queue-note,
+#operationsViewFollowups .followup-queue-context {
+  color: #4f5d75;
+}
+
+#operationsViewFollowups .followup-queue-due-overdue {
+  color: #b42318;
+}
+
+#operationsViewFollowups .followup-queue-due-today {
+  color: #9a3412;
+}
+
+#operationsViewFollowups .followup-queue-due-soon {
+  color: #0f766e;
+}
+
+#operationsViewFollowups .followup-queue-due-planned,
+#operationsViewFollowups .followup-queue-due-done {
+  color: #0b1324;
+}
+
 #panel-members.people-panel {
   gap: var(--space-5);
   padding: var(--space-5);

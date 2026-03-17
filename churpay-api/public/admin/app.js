@@ -3611,6 +3611,70 @@
     }
   }
 
+  function formatFollowupTypeLabel(value) {
+    const key = String(value || "").trim().toUpperCase();
+    const labels = {
+      MANUAL: "Manual",
+      FIRST_TIME_VISITOR: "First-time visitor",
+      MISSED_THREE_WEEKS: "Missed 3 weeks",
+      AT_RISK_PREDICTED: "At risk",
+    };
+    if (labels[key]) return labels[key];
+    return key
+      ? key
+          .toLowerCase()
+          .split("_")
+          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+          .join(" ")
+      : "Follow-up";
+  }
+
+  function followupAudienceLabel(row) {
+    return row?.isVisitorProfile ? "Visitor" : "Member";
+  }
+
+  function followupTaskSummary(row) {
+    const total = Number(row?.taskCount || 0);
+    const done = Number(row?.tasksDone || 0);
+    if (!total) return "No tasks added yet.";
+    if (done >= total) return `${formatCount(total)} of ${formatCount(total)} tasks completed.`;
+    return `${formatCount(done)} of ${formatCount(total)} tasks completed.`;
+  }
+
+  function formatFollowupDueState(value, status) {
+    if (isDoneLikeStatus(status)) {
+      return { label: "Completed", tone: "done" };
+    }
+    if (!value) {
+      return { label: "No due date", tone: "planned" };
+    }
+    const due = new Date(value);
+    if (Number.isNaN(due.getTime())) {
+      return { label: "Due date set", tone: "planned" };
+    }
+
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const startInThreeDays = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 4);
+
+    if (due < startToday) return { label: "Overdue", tone: "overdue" };
+    if (due < startTomorrow) return { label: "Due today", tone: "today" };
+    if (due < startInThreeDays) return { label: "Due soon", tone: "soon" };
+    return { label: "Planned ahead", tone: "planned" };
+  }
+
+  function truncateWorkspaceCopy(value, limit = 120) {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    if (text.length <= limit) return text;
+    return `${text.slice(0, Math.max(0, limit - 1)).trimEnd()}...`;
+  }
+
+  function joinWorkspaceBits(values = []) {
+    return values.map((value) => String(value || "").trim()).filter(Boolean).join(" | ");
+  }
+
   function renderOperationsFollowups(followupsData, autoPreviewData) {
     const followups = Array.isArray(followupsData?.followups) ? followupsData.followups : [];
     const openRows = followups.filter((row) => !isDoneLikeStatus(row.status));
@@ -3629,9 +3693,13 @@
     if (el.operationsFollowupsMeta) {
       el.operationsFollowupsMeta.textContent = followupsData?.unavailable
         ? followupsData?.error || "Follow-ups are unavailable right now."
-        : isCommunicationsTab()
-          ? `${formatCount(followups.length)} follow-up item(s) across visitors, new contacts, and care tasks.`
-          : `${formatCount(followups.length)} follow-up item(s) loaded.`;
+        : !followups.length
+          ? isCommunicationsTab()
+            ? "The follow-up queue is clear right now."
+            : "No follow-up tasks are waiting right now."
+          : isCommunicationsTab()
+            ? `${formatCount(openRows.length)} open task(s), ${formatCount(urgentRows.length)} urgent, and ${formatCount(mineRows.length)} assigned to you.`
+            : `${formatCount(openRows.length)} open task(s), ${formatCount(urgentRows.length)} urgent, and ${formatCount(mineRows.length)} assigned to you.`;
     }
 
     if (el.operationsFollowupsBody) {
@@ -3648,15 +3716,67 @@
       } else {
         el.operationsFollowupsBody.innerHTML = followups
           .slice(0, 12)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.title || row.personName || row.visitorName || "Follow-up")}</td>
-              <td>${escapeHtml(row.personName || row.visitorName || row.memberId || "Member")}</td>
-              <td>${escapeHtml(row.assignedMemberName || "Unassigned")}</td>
-              <td><span class="badge ${workspaceBadgeClass(row.status)}">${escapeHtml(String(row.status || "OPEN"))}</span></td>
-              <td>${escapeHtml(formatDate(row.dueAt || row.createdAt))}</td>
-            </tr>
-          `)
+          .map((row) => {
+            const title = row.title || row.personName || row.visitorName || "Follow-up";
+            const personName = row.personName || row.visitorName || row.memberId || "Member";
+            const dueState = formatFollowupDueState(row.dueAt, row.status);
+            const dueDate = row.dueAt ? formatDate(row.dueAt) : formatDate(row.createdAt);
+            const contextLine = joinWorkspaceBits([
+              row.serviceName || "",
+              row.campusName || "",
+              row.serviceDate ? formatDateOnly(row.serviceDate) : "",
+            ]);
+            const notesLine = truncateWorkspaceCopy(row.notes || "");
+            return `
+              <tr>
+                <td>
+                  <div class="followup-queue-cell">
+                    <div class="followup-queue-main">
+                      <strong class="followup-queue-title">${escapeHtml(title)}</strong>
+                      <div class="followup-queue-tags">
+                        <span class="badge ${workspaceBadgeClass(row.priority || "MEDIUM")}">${escapeHtml(String(row.priority || "MEDIUM"))}</span>
+                        <span class="followup-queue-pill">${escapeHtml(formatFollowupTypeLabel(row.followupType))}</span>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="followup-queue-cell">
+                    <strong class="followup-queue-name">${escapeHtml(personName)}</strong>
+                    <div class="followup-queue-subline">${escapeHtml(followupAudienceLabel(row))}</div>
+                    ${
+                      notesLine
+                        ? `<div class="followup-queue-note">${escapeHtml(notesLine)}</div>`
+                        : ""
+                    }
+                  </div>
+                </td>
+                <td>
+                  <div class="followup-queue-cell">
+                    <strong class="followup-queue-name">${escapeHtml(row.assignedMemberName || "Unassigned")}</strong>
+                    <div class="followup-queue-subline">${escapeHtml(followupTaskSummary(row))}</div>
+                  </div>
+                </td>
+                <td>
+                  <div class="followup-queue-cell">
+                    <span class="badge ${workspaceBadgeClass(row.status)}">${escapeHtml(String(row.status || "OPEN"))}</span>
+                    <div class="followup-queue-subline">${escapeHtml(formatFollowupTypeLabel(row.followupType))}</div>
+                  </div>
+                </td>
+                <td>
+                  <div class="followup-queue-cell">
+                    <strong class="followup-queue-due followup-queue-due-${escapeHtml(dueState.tone)}">${escapeHtml(dueState.label)}</strong>
+                    <div class="followup-queue-subline">${escapeHtml(dueDate)}</div>
+                    ${
+                      contextLine
+                        ? `<div class="followup-queue-context">${escapeHtml(contextLine)}</div>`
+                        : ""
+                    }
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
           .join("");
       }
     }
