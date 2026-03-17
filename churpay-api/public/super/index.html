@@ -937,13 +937,19 @@
           </div>
         </section>
 
-        <section id="panel-transactions" class="panel hidden">
-          <div class="card">
-            <div class="card-head">
-              <h2>Transactions</h2>
-              <button id="exportTxBtn" class="btn ghost" type="button">Export CSV</button>
+        <section id="panel-transactions" class="panel hidden super-workspace-panel super-transactions-panel">
+          <div class="card super-workspace-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Revenue Tools</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Transactions</h2>
+                  <p class="meta-line">Review the live ledger, narrow it with filters, and export the same view without crowding the revenue flow.</p>
+                </div>
+                <button id="exportTxBtn" class="btn ghost" type="button">Export CSV</button>
+              </div>
             </div>
-            <div class="filter-grid">
+            <div class="filter-grid super-workspace-filter-grid">
               <label class="field"><span>Church</span><select id="txChurchSelect"><option value="">All churches</option></select></label>
               <label class="field"><span>Fund</span><select id="txFundSelect"><option value="">All funds</option></select></label>
               <label class="field"><span>Provider</span><select id="txProviderSelect"><option value="">All providers</option><option value="payfast">PayFast</option><option value="app">App</option><option value="simulated">Simulated</option><option value="manual">Manual</option></select></label>
@@ -954,8 +960,8 @@
               <label class="field"><span>Limit</span><input id="txLimitInput" type="number" min="1" max="200" value="25" /></label>
               <button id="applyTxFiltersBtn" class="btn primary" type="button">Apply filters</button>
             </div>
-            <div id="txMeta" class="meta-line">Loading...</div>
-            <div class="table-wrap">
+            <div id="txMeta" class="meta-line super-workspace-summary">Loading...</div>
+            <div class="table-wrap super-workspace-table-wrap">
               <table>
                 <thead><tr><th>Reference</th><th>Donation</th><th>Fee</th><th>Total charged</th><th>Super cut</th><th>Church</th><th>Fund</th><th>Member</th><th>Provider</th><th>Status</th><th>Date</th></tr></thead>
                 <tbody id="transactionsBody"></tbody>
@@ -1017,32 +1023,59 @@
           </div>
         </section>
 
-        <section id="panel-settings" class="panel hidden">
-          <div class="card">
-            <div class="card-head"><h2>Platform settings</h2></div>
-            <div class="two-col-grid">
-              <section>
-                <h3>Environment</h3>
-                <p id="settingsEnvironment" class="meta-line">-</p>
-                <h3>Webhook status</h3>
-                <p id="settingsWebhook" class="meta-line">-</p>
+        <section id="panel-settings" class="panel hidden super-workspace-panel super-platform-panel">
+          <div class="card super-workspace-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Platform Control</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Platform settings</h2>
+                  <p class="meta-line">Keep environment, rate-limit, and maintenance visibility in one calmer control surface without changing the operating model.</p>
+                </div>
+              </div>
+            </div>
+            <div class="two-col-grid super-workspace-info-grid">
+              <section class="super-workspace-section super-workspace-info-card">
+                <h3 class="super-workspace-subtitle">Environment</h3>
+                <div class="super-workspace-data-list">
+                  <div class="super-workspace-data-row">
+                    <span class="super-workspace-data-label">Runtime</span>
+                    <p id="settingsEnvironment" class="meta-line super-workspace-data-value">-</p>
+                  </div>
+                  <div class="super-workspace-data-row">
+                    <span class="super-workspace-data-label">Webhook status</span>
+                    <p id="settingsWebhook" class="meta-line super-workspace-data-value">-</p>
+                  </div>
+                </div>
               </section>
-              <section>
-                <h3>Rate limits</h3>
-                <p id="settingsRateLimits" class="meta-line">-</p>
-                <h3>Maintenance mode</h3>
-                <label class="field field-checkbox">
-                  <input id="settingsMaintenance" type="checkbox" disabled />
-                  <span>Maintenance mode (read-only)</span>
-                </label>
+              <section class="super-workspace-section super-workspace-info-card">
+                <h3 class="super-workspace-subtitle">Rate limits</h3>
+                <div class="super-workspace-data-list">
+                  <div class="super-workspace-data-row">
+                    <span class="super-workspace-data-label">Current limits</span>
+                    <p id="settingsRateLimits" class="meta-line super-workspace-data-value">-</p>
+                  </div>
+                  <div class="super-workspace-data-row">
+                    <span class="super-workspace-data-label">Maintenance mode</span>
+                    <label class="field field-checkbox super-workspace-checkbox-row">
+                      <input id="settingsMaintenance" type="checkbox" disabled />
+                      <span>Maintenance mode (read-only)</span>
+                    </label>
+                  </div>
+                </div>
               </section>
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-head"><h2>Legal & content</h2></div>
-            <p id="legalDocsMeta" class="meta-line">Loading legal documents…</p>
-            <div class="table-wrap">
+          <div class="card super-workspace-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Legal & content</h2>
+                <p class="meta-line">Review public legal copy and use row actions to edit the live documents.</p>
+              </div>
+            </div>
+            <p id="legalDocsMeta" class="meta-line super-workspace-summary">Loading legal documents…</p>
+            <div class="table-wrap super-workspace-table-wrap">
               <table>
                 <thead><tr><th>Key</th><th>Title</th><th>Version</th><th>Updated</th><th>Actions</th></tr></thead>
                 <tbody id="legalDocsBody"></tbody>
@@ -1051,10 +1084,19 @@
           </div>
         </section>
 
-        <section id="panel-audit" class="panel hidden">
-          <div class="card">
-            <div class="card-head"><h2>Audit logs</h2></div>
-            <div class="table-wrap">
+        <section id="panel-audit" class="panel hidden super-workspace-panel super-audit-panel">
+          <div class="card super-workspace-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Compliance</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Audit logs</h2>
+                  <p class="meta-line">Keep the latest super-admin activity visible in one quieter compliance surface.</p>
+                </div>
+              </div>
+            </div>
+            <p class="meta-line super-workspace-summary">This table keeps the existing audit trail unchanged and surfaces the latest actor, action, and timestamp records.</p>
+            <div class="table-wrap super-workspace-table-wrap">
               <table>
                 <thead><tr><th>Time</th><th>Actor</th><th>Action</th></tr></thead>
                 <tbody id="auditBody"></tbody>
