@@ -796,10 +796,9 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   border-color: rgba(14, 165, 163, 0.18);
   border-radius: 28px;
   background:
-    radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.72), transparent 34%),
-    radial-gradient(circle at 88% 18%, rgba(14, 165, 163, 0.1), transparent 30%),
-    radial-gradient(circle at 78% 82%, rgba(31, 43, 79, 0.05), transparent 24%),
-    linear-gradient(180deg, #eef9fb 0%, #e9f6f8 100%);
+    radial-gradient(1200px 400px at 80% -20%, rgba(255, 255, 255, 0.25), transparent 60%),
+    radial-gradient(540px 220px at 14% 0%, rgba(255, 255, 255, 0.42), transparent 62%),
+    linear-gradient(135deg, #e6f4f3 0%, #d7ecea 100%);
   box-shadow:
     0 20px 44px rgba(15, 23, 42, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.7);
@@ -828,7 +827,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   bottom: -70px;
   width: 156px;
   height: 156px;
-  background: rgba(14, 165, 163, 0.08);
+  background: rgba(14, 165, 163, 0.05);
 }
 
 #panel-dashboard.home-panel .home-hero-head {
@@ -938,18 +937,18 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel .home-hero-actions .btn.primary {
-  box-shadow: 0 14px 28px rgba(14, 165, 163, 0.18);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
 }
 
 #panel-dashboard.home-panel .home-hero-actions .btn.primary:hover,
 #panel-dashboard.home-panel .home-hero-actions .btn.primary:focus-visible {
   transform: translateY(-1px);
-  box-shadow: 0 18px 30px rgba(14, 165, 163, 0.22);
+  box-shadow: 0 10px 18px rgba(15, 23, 42, 0.12);
 }
 
 #panel-dashboard.home-panel .home-hero-actions .btn.primary:active {
   transform: translateY(0);
-  box-shadow: 0 10px 18px rgba(14, 165, 163, 0.16);
+  box-shadow: 0 5px 10px rgba(15, 23, 42, 0.08);
 }
 
 #panel-dashboard.home-panel .home-hero-actions .btn.ghost {
@@ -1024,8 +1023,8 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   align-content: start;
   border-color: rgba(14, 165, 163, 0.1);
   background:
-    radial-gradient(circle at 100% 0%, rgba(14, 165, 163, 0.08), transparent 32%),
-    linear-gradient(180deg, #fcfeff 0%, #f7fbfd 100%);
+    radial-gradient(800px 300px at 100% 0%, rgba(15, 23, 42, 0.03), transparent 60%),
+    #ffffff;
   box-shadow:
     0 14px 30px rgba(15, 23, 42, 0.045),
     inset 0 1px 0 rgba(255, 255, 255, 0.8);
@@ -1039,7 +1038,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   width: 132px;
   height: 132px;
   border-radius: 999px;
-  background: rgba(14, 165, 163, 0.06);
+  background: rgba(15, 23, 42, 0.025);
   pointer-events: none;
 }
 
@@ -1154,6 +1153,10 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   box-shadow:
     0 8px 20px rgba(15, 23, 42, 0.028),
     inset 0 1px 0 rgba(255, 255, 255, 0.86);
+}
+
+#panel-dashboard.home-panel .home-shell-grid + .home-finance-strip {
+  margin-top: 6px;
 }
 
 #panel-dashboard.home-panel .home-finance-strip .home-card-note {
