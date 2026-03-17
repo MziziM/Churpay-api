@@ -2126,64 +2126,84 @@
     const needsAttention = [];
     if (prayerPreview?.unavailable) {
       needsAttention.push({
-        label: "Urgent prayer",
-        text: `${prayerPreview?.error || "Prayer requests are unavailable right now."} Open Church Life to review the prayer inbox directly.`,
+        label: "Prayer inbox",
+        title: "Open Prayer to review requests",
+        text: prayerPreview?.error || "Prayer requests are unavailable right now.",
+        tone: "attention",
         actionTarget: "prayer",
       });
     } else if (urgentPrayerRows.length > 0) {
       needsAttention.push({
-        label: "Urgent prayer",
-        text: `${formatCount(urgentPrayerRows.length)} prayer request${urgentPrayerRows.length === 1 ? " is" : "s are"} waiting for care. Someone may appreciate a response today.`,
+        label: "Prayer inbox",
+        title: `${formatCount(urgentPrayerRows.length)} request${urgentPrayerRows.length === 1 ? "" : "s"} waiting for care`,
+        text: "Someone may appreciate a response today.",
+        tone: "urgent",
         actionTarget: "prayer",
       });
     } else if (activePrayerRows.length > 0) {
       needsAttention.push({
-        label: "Urgent prayer",
+        label: "Prayer inbox",
+        title: "Prayer needs already being cared for",
         text: "Prayer needs are already being cared for.",
+        tone: "calm",
         actionTarget: "prayer",
       });
     } else if (!confirmedRows.length) {
       needsAttention.push({
-        label: "Urgent prayer",
+        label: "Prayer inbox",
+        title: "No new requests waiting",
         text: "No new prayer requests waiting right now.",
+        tone: "calm",
         actionTarget: "prayer",
       });
     } else {
       needsAttention.push({
-        label: "Urgent prayer",
+        label: "Prayer inbox",
+        title: "No new requests waiting",
         text: "No new prayer requests waiting right now.",
+        tone: "calm",
         actionTarget: "prayer",
       });
     }
 
     if (visitorPreview?.unavailable) {
       needsAttention.push({
-        label: "Absent-member care",
-        text: `${visitorPreview?.error || "Absent-member care preview is unavailable right now."} Open Church Life to review care needs directly.`,
+        label: "Care check-ins",
+        title: "Open Church Life to review care needs",
+        text: visitorPreview?.error || "Absent-member care preview is unavailable right now.",
+        tone: "attention",
         actionTarget: "absent-member-care",
       });
     } else if (absentMemberCareCount.size > 0 && missedThreeWeeksRows.length > 0 && atRiskRows.length > 0) {
       needsAttention.push({
-        label: "Absent-member care",
-        text: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks. A few members may be drifting away recently.`,
+        label: "Care check-ins",
+        title: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " needs" : "s need"} a check-in`,
+        text: "Some members may be drifting away recently.",
+        tone: "attention",
         actionTarget: "absent-member-care",
       });
     } else if (missedThreeWeeksRows.length > 0) {
       needsAttention.push({
-        label: "Absent-member care",
-        text: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks. A quick check-in may mean a lot.`,
+        label: "Care check-ins",
+        title: `${formatCount(absentMemberCareCount.size)} member${absentMemberCareCount.size === 1 ? " hasn't" : "s haven't"} been seen in a few weeks`,
+        text: "A quick check-in may mean a lot.",
+        tone: "attention",
         actionTarget: "absent-member-care",
       });
     } else if (atRiskRows.length > 0) {
       needsAttention.push({
-        label: "Absent-member care",
+        label: "Care check-ins",
+        title: "A few members may need a gentle check-in",
         text: "A few members may be drifting away recently.",
+        tone: "attention",
         actionTarget: "absent-member-care",
       });
     } else {
       needsAttention.push({
-        label: "Absent-member care",
+        label: "Care check-ins",
+        title: "No members flagged for care",
         text: "No members currently flagged for follow-up care.",
+        tone: "calm",
         actionTarget: "absent-member-care",
       });
     }
@@ -2191,19 +2211,25 @@
     if (visitorPreview?.unavailable) {
       needsAttention.push({
         label: "Visitor follow-up",
-        text: `${visitorPreview?.error || "Visitor follow-up preview is unavailable right now."} Open Comms to review visitors directly.`,
+        title: "Open Comms to review visitors",
+        text: visitorPreview?.error || "Visitor follow-up preview is unavailable right now.",
+        tone: "attention",
         actionTarget: "visitor-followup",
       });
     } else if (firstTimeVisitorRows.length > 0) {
       needsAttention.push({
         label: "Visitor follow-up",
-        text: `${formatCount(firstTimeVisitorRows.length)} visitor${firstTimeVisitorRows.length === 1 ? " is" : "s are"} waiting for a follow-up. A short message or call can help them feel welcomed.`,
+        title: `${formatCount(firstTimeVisitorRows.length)} visitor${firstTimeVisitorRows.length === 1 ? "" : "s"} waiting for a follow-up`,
+        text: "A short message or call can help them feel welcomed.",
+        tone: "attention",
         actionTarget: "visitor-followup",
       });
     } else {
       needsAttention.push({
         label: "Visitor follow-up",
+        title: "No new visitors waiting",
         text: "No new visitors waiting for follow-up.",
+        tone: "calm",
         actionTarget: "visitor-followup",
       });
     }
@@ -2212,36 +2238,48 @@
     if (stats.weekTotal > 0) {
       growthSignals.push({
         label: "Giving trend",
-        text: `${formatMoney(stats.weekTotal)} has landed in the last 7 days shown on Home.`,
+        title: `${formatMoney(stats.weekTotal)} received in the current Home window`,
+        text: "Giving is moving in the days already shown on Home.",
+        tone: "calm",
       });
     } else {
       growthSignals.push({
         label: "Giving trend",
-        text: "Giving is still quiet in the current Home window, so this is a good time to stay close to people and momentum.",
+        title: "Giving is quiet right now",
+        text: "This is a calm moment to stay close to people and momentum.",
+        tone: "calm",
       });
     }
 
     if (stats.donorCount > 0) {
       growthSignals.push({
         label: "Donor activity",
-        text: `${stats.donorCount} donor${stats.donorCount === 1 ? "" : "s"} are active in the current Home window.`,
+        title: `${stats.donorCount} donor${stats.donorCount === 1 ? "" : "s"} active in this Home window`,
+        text: "Generosity is still moving through the church today.",
+        tone: "calm",
       });
     } else {
       growthSignals.push({
         label: "Donor activity",
-        text: "No active donors are visible in the current Home view yet.",
+        title: "No active donors visible yet",
+        text: "Donor activity will appear here as giving lands.",
+        tone: "calm",
       });
     }
 
     if (topFund) {
       growthSignals.push({
         label: "Fund mix",
-        text: `${topFund.name} is currently the strongest fund at ${formatMoney(topFund.total)}.`,
+        title: `${topFund.name} is leading at ${formatMoney(topFund.total)}`,
+        text: "The strongest fund is easy to spot from the current totals.",
+        tone: "calm",
       });
     } else {
       growthSignals.push({
         label: "Fund mix",
-        text: "Fund totals will appear here once giving starts landing across the funds already configured.",
+        title: "Fund totals will appear as giving lands",
+        text: "Configured funds will show here once donations start arriving.",
+        tone: "calm",
       });
     }
 
@@ -2250,6 +2288,7 @@
       message: "Keep encouraging your people.",
       actionLabel: "",
       actionTarget: "",
+      tone: "calm",
     };
 
     if (urgentPrayerRows.length > 0) {
@@ -2258,6 +2297,7 @@
         message: "Someone may appreciate a response today.",
         actionLabel: "Open Prayer Inbox",
         actionTarget: "prayer",
+        tone: "urgent",
       };
     } else if (firstTimeVisitorRows.length > 0) {
       careFocus = {
@@ -2265,6 +2305,7 @@
         message: "A warm message can help them feel welcomed.",
         actionLabel: "Review Follow-ups",
         actionTarget: "visitor-followup",
+        tone: "attention",
       };
     } else if (absentMemberCareCount.size > 0) {
       careFocus = {
@@ -2272,10 +2313,24 @@
         message: "A quick check-in could mean a lot.",
         actionLabel: "Open Church Life",
         actionTarget: "absent-member-care",
+        tone: "attention",
       };
     }
 
     return { needsAttention, growthSignals, careFocus };
+  }
+
+  function normalizeHomeSignalTone(value) {
+    const tone = String(value || "").trim().toLowerCase();
+    if (tone === "urgent" || tone === "attention" || tone === "calm") return tone;
+    return "calm";
+  }
+
+  function homeSignalToneLabel(value) {
+    const tone = normalizeHomeSignalTone(value);
+    if (tone === "urgent") return "Urgent";
+    if (tone === "attention") return "Attention";
+    return "Calm";
   }
 
   function renderDashboardHealthList(container, items) {
@@ -2283,22 +2338,35 @@
     container.innerHTML = items
       .map((item) => {
         const actionTarget = String(item?.actionTarget || "").trim();
+        const tone = normalizeHomeSignalTone(item?.tone);
+        const label = String(item?.label || "").trim();
+        const title = String(item?.title || item?.label || "Signal").trim();
+        const detail = String(item?.text || "").trim();
+        const shouldShowLabel = !!label && label !== title;
         const content = `
           <span class="home-health-item-main">
-            <span class="home-health-item-label">${escapeHtml(item.label || "Signal")}</span>
-            <p>${escapeHtml(item.text || "")}</p>
+            <span class="home-health-item-topline">
+              <span class="home-health-item-tone home-health-item-tone-${escapeHtml(tone)}">${escapeHtml(homeSignalToneLabel(tone))}</span>
+              ${
+                shouldShowLabel
+                  ? `<span class="home-health-item-label">${escapeHtml(label)}</span>`
+                  : ""
+              }
+            </span>
+            <strong class="home-health-item-title">${escapeHtml(title)}</strong>
+            ${detail ? `<p>${escapeHtml(detail)}</p>` : ""}
           </span>
         `;
         if (actionTarget) {
           return `
-            <button class="home-health-item home-health-item-link" type="button" data-home-care-action="${escapeHtml(actionTarget)}">
+            <button class="home-health-item home-health-item-link" type="button" data-tone="${escapeHtml(tone)}" data-home-care-action="${escapeHtml(actionTarget)}">
               ${content}
               <span class="home-health-item-chevron" aria-hidden="true">›</span>
             </button>
           `;
         }
         return `
-          <article class="home-health-item">
+          <article class="home-health-item" data-tone="${escapeHtml(tone)}">
             ${content}
           </article>
         `;
@@ -2309,8 +2377,13 @@
   function renderDashboardCareFocus(summary) {
     if (!el.homeCareFocusTitle || !el.homeCareFocusMessage || !el.homeCareFocusActionBtn) return;
     const focus = summary?.careFocus || {};
+    const focusTone = normalizeHomeSignalTone(focus.tone);
+    const focusCard = document.querySelector("#panel-dashboard.home-panel .home-focus-card");
+    const focusChip = document.querySelector("#panel-dashboard.home-panel .home-focus-chip");
     el.homeCareFocusTitle.textContent = focus.title || "Everything looks calm today.";
     el.homeCareFocusMessage.textContent = focus.message || "Keep encouraging your people.";
+    if (focusCard) focusCard.setAttribute("data-tone", focusTone);
+    if (focusChip) focusChip.textContent = `Today's Care Focus • ${homeSignalToneLabel(focusTone)}`;
     const hasAction = !!focus.actionLabel && !!focus.actionTarget;
     el.homeCareFocusActionBtn.classList.toggle("hidden", !hasAction);
     el.homeCareFocusActionBtn.textContent = focus.actionLabel || "Open Church Life";

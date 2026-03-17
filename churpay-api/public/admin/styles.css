@@ -977,6 +977,24 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
     #eef9fb;
 }
 
+#panel-dashboard.home-panel .home-focus-card[data-tone="urgent"] {
+  border-color: rgba(180, 35, 24, 0.16);
+  background:
+    radial-gradient(circle at top right, rgba(249, 115, 22, 0.12), transparent 30%),
+    #fff8f4;
+}
+
+#panel-dashboard.home-panel .home-focus-card[data-tone="attention"] {
+  border-color: rgba(14, 165, 163, 0.16);
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.12), transparent 30%),
+    #f4fbfc;
+}
+
+#panel-dashboard.home-panel .home-focus-card[data-tone="calm"] {
+  border-color: rgba(14, 165, 163, 0.14);
+}
+
 #panel-dashboard.home-panel .home-focus-copy {
   display: grid;
   gap: 12px;
@@ -1001,7 +1019,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 
 #panel-dashboard.home-panel .home-focus-text {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 #panel-dashboard.home-panel .home-focus-text h2 {
@@ -1081,38 +1099,87 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 
 #panel-dashboard.home-panel .home-health-item {
   display: grid;
-  gap: 8px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 15px 16px;
   border: 1px solid #e6ebf2;
   border-radius: 18px;
   background: #fbfcfe;
 }
 
+#panel-dashboard.home-panel .home-health-item[data-tone="urgent"] {
+  border-color: rgba(180, 35, 24, 0.18);
+  background: linear-gradient(135deg, #fff8f5 0%, #fffdfb 100%);
+}
+
+#panel-dashboard.home-panel .home-health-item[data-tone="attention"] {
+  border-color: rgba(14, 165, 163, 0.18);
+  background: linear-gradient(135deg, #f6fcfd 0%, #fbfefe 100%);
+}
+
 #panel-dashboard.home-panel .home-health-item-main {
   display: grid;
+  gap: 6px;
+}
+
+#panel-dashboard.home-panel .home-health-item-topline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
-#panel-dashboard.home-panel .home-health-item-label {
+#panel-dashboard.home-panel .home-health-item-tone {
   display: inline-flex;
   align-items: center;
-  width: fit-content;
-  min-height: 28px;
-  padding: 0 10px;
+  min-height: 24px;
+  padding: 0 9px;
   border-radius: 999px;
-  background: rgba(14, 165, 163, 0.08);
-  color: #0f766e;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
+#panel-dashboard.home-panel .home-health-item-tone-urgent {
+  background: rgba(180, 35, 24, 0.08);
+  color: #b42318;
+}
+
+#panel-dashboard.home-panel .home-health-item-tone-attention {
+  background: rgba(14, 165, 163, 0.1);
+  color: #0f766e;
+}
+
+#panel-dashboard.home-panel .home-health-item-tone-calm {
+  background: rgba(102, 112, 133, 0.12);
+  color: #475467;
+}
+
+#panel-dashboard.home-panel .home-health-item-label {
+  display: inline-flex;
+  align-items: center;
+  color: #667085;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+#panel-dashboard.home-panel .home-health-item-title {
+  color: #0b1324;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
 #panel-dashboard.home-panel .home-health-item p {
   margin: 0;
   color: #40516a;
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.45;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
 }
 
 #panel-dashboard.home-panel .home-health-item-link {
@@ -1120,6 +1187,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   width: 100%;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  gap: 14px;
   text-align: left;
   font: inherit;
   color: inherit;
