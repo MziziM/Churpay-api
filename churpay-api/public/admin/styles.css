@@ -850,25 +850,33 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 
 #panel-dashboard.home-panel .home-shell-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.9fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.58fr) minmax(320px, 0.82fr);
+  gap: 20px;
   align-items: stretch;
 }
 
 #panel-dashboard.home-panel .home-hero-card {
   min-height: 100%;
   align-content: start;
-  gap: 22px;
+  gap: 20px;
 }
 
 #panel-dashboard.home-panel .home-hero-copy {
-  gap: 14px;
+  gap: 12px;
   max-width: 720px;
+}
+
+#panel-dashboard.home-panel .home-hero-context {
+  margin: 0;
+  color: #5f6e83;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 #panel-dashboard.home-panel .home-hero-summary {
   margin: 0;
-  max-width: 720px;
+  max-width: 640px;
   color: #0b1324;
   font-size: 17px;
   font-weight: 600;
@@ -1033,6 +1041,40 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   line-height: 1.5;
 }
 
+#panel-dashboard.home-panel .home-finance-strip {
+  gap: 14px;
+  padding: 20px 22px;
+  border-color: #edf1f5;
+  background: #fbfcfe;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+}
+
+#panel-dashboard.home-panel .home-finance-strip .home-card-note {
+  margin-top: -4px;
+  color: #748196;
+}
+
+#panel-dashboard.home-panel .home-finance-strip .home-giving-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#panel-dashboard.home-panel .home-finance-strip .stat-card {
+  min-height: 0;
+  padding: 14px 16px;
+  border-color: #edf1f5;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+#panel-dashboard.home-panel .home-finance-strip .stat-card p {
+  color: #718097;
+}
+
+#panel-dashboard.home-panel .home-finance-strip .stat-card h3 {
+  font-size: clamp(1.25rem, 2.4vw, 1.7rem);
+}
+
 #panel-dashboard.home-panel .home-dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
@@ -1130,6 +1172,10 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+#panel-dashboard.home-panel .home-health-card {
+  grid-column: 1 / -1;
 }
 
 #panel-dashboard.home-panel .home-health-signal-list {
@@ -4466,6 +4512,10 @@ html[data-theme="light"] .badge.inactive {
   #panel-dashboard.home-panel .home-giving-grid {
     grid-template-columns: 1fr;
   }
+
+  #panel-dashboard.home-panel .home-finance-strip .home-giving-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 900px) {
@@ -4501,6 +4551,10 @@ html[data-theme="light"] .badge.inactive {
   #panel-dashboard.home-panel .home-dashboard-grid,
   #panel-dashboard.home-panel .home-quick-actions-grid {
     grid-template-columns: 1fr;
+  }
+
+  #panel-dashboard.home-panel .home-finance-strip .home-giving-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   #panel-dashboard.home-panel .home-hero-actions .btn,

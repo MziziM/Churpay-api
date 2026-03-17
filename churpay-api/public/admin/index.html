@@ -177,18 +177,18 @@
           <div class="home-shell-grid">
             <div class="card home-hero-card">
               <div class="home-hero-copy">
-                <span class="home-chip is-primary">Admin Home</span>
+                <span class="home-chip is-primary">Today's care focus</span>
                 <h2 id="homeHeroTitle">Today at your church</h2>
+                <p id="homeHeroContext" class="home-hero-context">Loading today's service context...</p>
                 <p id="homeHeroSummary" class="home-hero-summary">Loading your live ministry snapshot...</p>
-                <p class="home-hero-lead">Live readiness, care, and giving in one calmer view.</p>
+                <p class="home-hero-lead">Start with the people who need a response, then step into the wider ministry day.</p>
               </div>
               <div class="home-hero-actions">
-                <button class="btn primary" type="button" data-jump-tab="operations">Open Church Life</button>
-                <button class="btn ghost" type="button" data-jump-tab="communications">Review Follow-ups</button>
+                <button class="btn primary" type="button" data-jump-tab="communications">Review Follow-ups</button>
+                <button class="btn ghost" type="button" data-jump-tab="operations">Open Church Life</button>
               </div>
               <div class="home-hero-meta">
                 <span id="homeHeroDateLine" class="home-meta-pill">Loading today's snapshot...</span>
-                <span id="homeHeroKpiLine" class="home-meta-pill">Giving, guests, and care signals will settle here.</span>
               </div>
             </div>
 
@@ -221,6 +221,41 @@
               <button class="btn ghost" type="button" data-jump-tab="operations">Open Church Life</button>
             </aside>
           </div>
+
+          <section class="card home-giving-card home-finance-strip">
+            <div class="card-head home-card-head">
+              <div>
+                <p class="home-section-kicker">Finance snapshot</p>
+                <h2>Giving at a glance</h2>
+              </div>
+            </div>
+            <p class="home-card-note">A quieter financial read that supports the care and ministry view above.</p>
+            <div class="card-grid home-giving-grid">
+              <article class="stat-card">
+                <p>Today</p>
+                <h3 id="statTodayTotal">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>7-day</p>
+                <h3 id="statWeekTotal">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>This month</p>
+                <h3 id="statMonthTotal">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>Active donors</p>
+                <h3 id="statDonors">0</h3>
+              </article>
+              <article class="stat-card">
+                <p>Transactions</p>
+                <h3 id="statTransactions">0</h3>
+              </article>
+            </div>
+            <div class="home-giving-footer">
+              <span id="homeGivingTopFund" class="home-meta-pill">Top fund momentum will appear here.</span>
+            </div>
+          </section>
 
           <div class="home-quick-actions-grid">
             <button class="card home-action-card" type="button" data-jump-tab="operations">
@@ -288,38 +323,6 @@
               </div>
               <p class="home-card-note">The same Home signals, tightened into a lighter queue.</p>
               <div id="homeFollowupQueue" class="home-followup-list"></div>
-            </section>
-
-            <section class="card home-giving-card">
-              <div class="card-head home-card-head">
-                <div>
-                  <p class="home-section-kicker">Giving summary</p>
-                  <h2>Today and this month</h2>
-                </div>
-              </div>
-              <p class="home-card-note">A compact giving pulse before you open finance tools.</p>
-              <div class="card-grid home-giving-grid">
-                <article class="stat-card">
-                  <p>Today</p>
-                  <h3 id="statTodayTotal">R 0.00</h3>
-                </article>
-                <article class="stat-card">
-                  <p>7-day</p>
-                  <h3 id="statWeekTotal">R 0.00</h3>
-                </article>
-                <article class="stat-card">
-                  <p>This month</p>
-                  <h3 id="statMonthTotal">R 0.00</h3>
-                </article>
-                <article class="stat-card">
-                  <p>Active donors</p>
-                  <h3 id="statDonors">0</h3>
-                </article>
-              </div>
-              <div class="home-giving-footer">
-                <span id="homeGivingTopFund" class="home-meta-pill">Top fund momentum will appear here.</span>
-                <span class="home-meta-pill"><strong id="statTransactions">0</strong>&nbsp;transactions in view</span>
-              </div>
             </section>
 
             <section class="card home-health-card">

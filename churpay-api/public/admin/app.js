@@ -194,9 +194,9 @@
     statDonors: $("statDonors"),
     statTransactions: $("statTransactions"),
     homeHeroTitle: $("homeHeroTitle"),
+    homeHeroContext: $("homeHeroContext"),
     homeHeroSummary: $("homeHeroSummary"),
     homeHeroDateLine: $("homeHeroDateLine"),
-    homeHeroKpiLine: $("homeHeroKpiLine"),
     homeReadinessTitle: $("homeReadinessTitle"),
     homeReadinessSummary: $("homeReadinessSummary"),
     homeReadinessService: $("homeReadinessService"),
@@ -2219,20 +2219,43 @@
     const attendanceThisSunday =
       !overviewData?.unavailable && snapshot.attendanceThisSunday != null ? Number(snapshot.attendanceThisSunday || 0) : null;
     const servicesToday = !overviewData?.unavailable && snapshot.servicesToday != null ? Number(snapshot.servicesToday || 0) : 0;
+    const todayIso = isoTodayLocal();
     const primaryService = pickHomePrimaryService(servicesData);
     const primaryServiceStatus = primaryService ? churchLifeServiceStatus(primaryService) : null;
     const churchName = String(state.church?.name || state.profile?.churchName || "your church").trim() || "your church";
+    const primaryServiceIsCurrent = primaryService?.checkInOpen || String(primaryService?.serviceDate || "") >= todayIso;
 
-    const heroHighlights = [];
-    if (servicesToday > 0) heroHighlights.push(`${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} today`);
-    if (followupsDue > 0) {
-      heroHighlights.push(`${formatCount(followupsDue)} follow-up item${followupsDue === 1 ? "" : "s"} due`);
+    const heroContext = primaryService && primaryServiceIsCurrent
+      ? `${primaryService?.checkInOpen ? "Today's service" : "Next service"}: ${[
+          primaryService.serviceName || "Service",
+          primaryService?.serviceDate ? formatDateOnly(primaryService.serviceDate) : "",
+          primaryService?.location || primaryService?.campusName || "",
+        ]
+          .filter(Boolean)
+          .join(" • ")}`
+      : servicesData?.unavailable
+        ? servicesData?.error || "Service timing is unavailable from Home right now."
+        : servicesToday > 0
+          ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} are scheduled in Church Life today.`
+          : "No service timing is loaded on Home right now.";
+    let heroSummary = "No urgent care items are visible on Home right now.";
+    if (prayerPreview?.unavailable || visitorPreview?.unavailable) {
+      heroSummary = "Care signals are partially unavailable. Open Comms or Church Life for the full queue.";
+    } else if (urgentPrayerRows.length > 0 && followupsDue > 0) {
+      heroSummary = `${formatCount(urgentPrayerRows.length)} prayer request${
+        urgentPrayerRows.length === 1 ? "" : "s"
+      } and ${formatCount(followupsDue)} follow-up item${followupsDue === 1 ? "" : "s"} are waiting for a response.`;
+    } else if (urgentPrayerRows.length > 0) {
+      heroSummary = `${formatCount(urgentPrayerRows.length)} prayer request${
+        urgentPrayerRows.length === 1 ? "" : "s"
+      } need${urgentPrayerRows.length === 1 ? "s" : ""} a response today.`;
+    } else if (followupsDue > 0) {
+      heroSummary = `${formatCount(followupsDue)} follow-up item${followupsDue === 1 ? "" : "s"} are waiting for attention.`;
     } else if (firstTimeGuests > 0) {
-      heroHighlights.push(`${formatCount(firstTimeGuests)} first-time guest${firstTimeGuests === 1 ? "" : "s"} to welcome`);
-    } else {
-      heroHighlights.push("No urgent follow-ups in view");
+      heroSummary = `${formatCount(firstTimeGuests)} first-time guest${firstTimeGuests === 1 ? "" : "s"} should receive a welcome touch.`;
+    } else if (absentMemberCareCount > 0) {
+      heroSummary = `${formatCount(absentMemberCareCount)} member${absentMemberCareCount === 1 ? "" : "s"} may appreciate a check-in.`;
     }
-    heroHighlights.push(`${formatMoney(stats.monthTotal)} this month`);
 
     const readinessTitle = primaryService?.serviceName
       ? primaryService.serviceName
@@ -2391,11 +2414,9 @@
 
     return {
       churchName,
-      heroSummary: heroHighlights.join(" • "),
+      heroContext,
+      heroSummary,
       heroDateLine: `Live on ${formatHomeLongDate(new Date())}`,
-      heroKpiLine: `Today ${formatMoney(stats.todayTotal)} • ${formatCount(stats.donorCount)} donor${
-        stats.donorCount === 1 ? "" : "s"
-      } • ${formatCount(stats.txCount)} transaction${stats.txCount === 1 ? "" : "s"}`,
       readinessTitle,
       readinessSummary,
       readinessService,
@@ -2414,9 +2435,9 @@
 
   function renderHomeHero(model) {
     if (el.homeHeroTitle) el.homeHeroTitle.textContent = `Today at ${model.churchName}`;
+    if (el.homeHeroContext) el.homeHeroContext.textContent = model.heroContext;
     if (el.homeHeroSummary) el.homeHeroSummary.textContent = model.heroSummary;
     if (el.homeHeroDateLine) el.homeHeroDateLine.textContent = model.heroDateLine;
-    if (el.homeHeroKpiLine) el.homeHeroKpiLine.textContent = model.heroKpiLine;
   }
 
   function renderHomeReadiness(model) {
