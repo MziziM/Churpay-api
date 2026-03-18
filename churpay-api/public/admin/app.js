@@ -62,6 +62,7 @@
     operationsChildrenRows: [],
     operationsChildrenCheckInRows: [],
     operationsChildrenService: null,
+    operationsDesk: createInitialOperationsDeskState(),
   };
 
   const TAB_PATHS = {
@@ -127,6 +128,11 @@
     children: "operationsViewChildren",
     schedules: "operationsViewSchedules",
   };
+  const CHECKIN_DESK_MODES = ["door", "registration", "event", "kids"];
+  const CHECKIN_DOOR_MODES = ["member", "visitor"];
+  const CHECKIN_KIDS_ACTIONS = ["checkin", "pickup"];
+  const CHECKIN_DESK_LIVE_LIMIT = 10;
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
   const ADMIN_PORTAL_TABS = Object.keys(TAB_TITLE);
   const DEFAULT_ACCOUNTANT_TABS = ["dashboard", "transactions", "statements"];
@@ -300,6 +306,64 @@
     operationsServicesMeta: $("operationsServicesMeta"),
     createServiceBtn: $("createServiceBtn"),
     registerDoorPersonBtn: $("registerDoorPersonBtn"),
+    operationsCheckinDeskCard: $("operationsCheckinDeskCard"),
+    operationsDeskMeta: $("operationsDeskMeta"),
+    operationsDeskResetBtn: $("operationsDeskResetBtn"),
+    operationsDeskServiceSelect: $("operationsDeskServiceSelect"),
+    operationsDeskLiveRefreshBtn: $("operationsDeskLiveRefreshBtn"),
+    operationsDeskDoorPanel: $("operationsDeskDoorPanel"),
+    operationsDeskDoorMemberForm: $("operationsDeskDoorMemberForm"),
+    operationsDeskDoorVisitorForm: $("operationsDeskDoorVisitorForm"),
+    operationsDeskMemberRefInput: $("operationsDeskMemberRefInput"),
+    operationsDeskDoorMemberNotesInput: $("operationsDeskDoorMemberNotesInput"),
+    operationsDeskVisitorNameInput: $("operationsDeskVisitorNameInput"),
+    operationsDeskVisitorPhoneInput: $("operationsDeskVisitorPhoneInput"),
+    operationsDeskVisitorEmailInput: $("operationsDeskVisitorEmailInput"),
+    operationsDeskVisitorDateOfBirthInput: $("operationsDeskVisitorDateOfBirthInput"),
+    operationsDeskVisitorAddressInput: $("operationsDeskVisitorAddressInput"),
+    operationsDeskVisitorCameWithInput: $("operationsDeskVisitorCameWithInput"),
+    operationsDeskVisitorHeardAboutInput: $("operationsDeskVisitorHeardAboutInput"),
+    operationsDeskVisitorNotesInput: $("operationsDeskVisitorNotesInput"),
+    operationsDeskRegistrationPanel: $("operationsDeskRegistrationPanel"),
+    operationsDeskRegistrationForm: $("operationsDeskRegistrationForm"),
+    operationsDeskRegisterFullNameInput: $("operationsDeskRegisterFullNameInput"),
+    operationsDeskRegisterPhoneInput: $("operationsDeskRegisterPhoneInput"),
+    operationsDeskRegisterEmailInput: $("operationsDeskRegisterEmailInput"),
+    operationsDeskRegisterDateOfBirthInput: $("operationsDeskRegisterDateOfBirthInput"),
+    operationsDeskRegisterAddressLine1Input: $("operationsDeskRegisterAddressLine1Input"),
+    operationsDeskRegisterSuburbInput: $("operationsDeskRegisterSuburbInput"),
+    operationsDeskRegisterCityInput: $("operationsDeskRegisterCityInput"),
+    operationsDeskRegisterProvinceInput: $("operationsDeskRegisterProvinceInput"),
+    operationsDeskRegisterPostalCodeInput: $("operationsDeskRegisterPostalCodeInput"),
+    operationsDeskRegisterCountryInput: $("operationsDeskRegisterCountryInput"),
+    operationsDeskEventPanel: $("operationsDeskEventPanel"),
+    operationsDeskEventForm: $("operationsDeskEventForm"),
+    operationsDeskEventSelect: $("operationsDeskEventSelect"),
+    operationsDeskEventRefreshBtn: $("operationsDeskEventRefreshBtn"),
+    operationsDeskEventTicketTokenInput: $("operationsDeskEventTicketTokenInput"),
+    operationsDeskEventRegistrationIdInput: $("operationsDeskEventRegistrationIdInput"),
+    operationsDeskEventRegistrationKindSelect: $("operationsDeskEventRegistrationKindSelect"),
+    operationsDeskKidsPanel: $("operationsDeskKidsPanel"),
+    operationsDeskKidsCheckinForm: $("operationsDeskKidsCheckinForm"),
+    operationsDeskKidsPickupForm: $("operationsDeskKidsPickupForm"),
+    operationsDeskKidsSourceSelect: $("operationsDeskKidsSourceSelect"),
+    operationsDeskKidsParentRefInput: $("operationsDeskKidsParentRefInput"),
+    operationsDeskKidsLookupBtn: $("operationsDeskKidsLookupBtn"),
+    operationsDeskKidsRosterMeta: $("operationsDeskKidsRosterMeta"),
+    operationsDeskKidsChildSelect: $("operationsDeskKidsChildSelect"),
+    operationsDeskKidsCheckInMethodSelect: $("operationsDeskKidsCheckInMethodSelect"),
+    operationsDeskKidsChildNameInput: $("operationsDeskKidsChildNameInput"),
+    operationsDeskKidsParentNameInput: $("operationsDeskKidsParentNameInput"),
+    operationsDeskKidsParentPhoneInput: $("operationsDeskKidsParentPhoneInput"),
+    operationsDeskKidsParentEmailInput: $("operationsDeskKidsParentEmailInput"),
+    operationsDeskKidsCheckInNotesInput: $("operationsDeskKidsCheckInNotesInput"),
+    operationsDeskKidsPickupSelect: $("operationsDeskKidsPickupSelect"),
+    operationsDeskKidsCheckoutMethodSelect: $("operationsDeskKidsCheckoutMethodSelect"),
+    operationsDeskKidsCheckoutNotesInput: $("operationsDeskKidsCheckoutNotesInput"),
+    operationsDeskResult: $("operationsDeskResult"),
+    operationsDeskLiveMeta: $("operationsDeskLiveMeta"),
+    operationsDeskLiveSummary: $("operationsDeskLiveSummary"),
+    operationsDeskLiveBody: $("operationsDeskLiveBody"),
     operationsFollowupsMeta: $("operationsFollowupsMeta"),
     createFollowupBtn: $("createFollowupBtn"),
     runAutoFollowupsBtn: $("runAutoFollowupsBtn"),
@@ -1222,6 +1286,50 @@
         </td>
       </tr>
     `;
+  }
+
+  function createInitialOperationsDeskState() {
+    return {
+      mode: "door",
+      doorMode: "member",
+      kidsAction: "checkin",
+      serviceId: "",
+      eventId: "",
+      result: null,
+      liveData: { service: null, rows: [], summary: {}, unavailable: false, error: "" },
+      liveLoading: false,
+      eventRows: [],
+      eventsUnavailable: false,
+      eventsError: "",
+      eventsLoading: false,
+      kidsRosterRows: [],
+      kidsRosterUnavailable: false,
+      kidsRosterError: "",
+      kidsRosterLoading: false,
+      kidsRosterSource: "HOUSEHOLD",
+      kidsRosterParentRef: "",
+      kidsSelectedChildKey: "",
+      kidsCheckIns: [],
+      kidsCheckInsUnavailable: false,
+      kidsCheckInsError: "",
+      kidsCheckInsLoading: false,
+      kidsSelectedCheckInId: "",
+    };
+  }
+
+  function normalizeCheckInDeskMode(mode) {
+    const key = String(mode || "door").trim().toLowerCase();
+    return CHECKIN_DESK_MODES.includes(key) ? key : "door";
+  }
+
+  function normalizeCheckInDoorMode(mode) {
+    const key = String(mode || "member").trim().toLowerCase();
+    return CHECKIN_DOOR_MODES.includes(key) ? key : "member";
+  }
+
+  function normalizeCheckInKidsAction(actionName) {
+    const key = String(actionName || "checkin").trim().toLowerCase();
+    return CHECKIN_KIDS_ACTIONS.includes(key) ? key : "checkin";
   }
 
   function normalizeChurchLifeView(viewName) {
@@ -3774,6 +3882,20 @@
       el.operationsServicesMeta.textContent = parts.join(" ");
     }
 
+    if (!state.operationsDesk.serviceId && orderedRows.length) {
+      state.operationsDesk.serviceId = String(orderedRows[0]?.id || "").trim();
+    }
+    renderOperationsDeskUi();
+    if (state.currentTab === "operations" && state.operationsView === "services") {
+      void loadOperationsDeskLiveData(state.operationsDesk.serviceId || orderedRows[0]?.id || "");
+      if (normalizeCheckInDeskMode(state.operationsDesk.mode) === "event" && !state.operationsDesk.eventsLoading) {
+        void loadOperationsDeskEvents();
+      }
+      if (normalizeCheckInDeskMode(state.operationsDesk.mode) === "kids" && !state.operationsDesk.kidsCheckInsLoading) {
+        void loadOperationsDeskKidsCheckIns(state.operationsDesk.serviceId || orderedRows[0]?.id || "");
+      }
+    }
+
     if (el.operationsServicesBody) {
       if (!orderedRows.length) {
         renderEmpty(
@@ -4592,6 +4714,1027 @@
           .join("");
       }
     }
+
+    if (String(state.operationsDesk?.serviceId || "") === String(checkinsData?.service?.id || "")) {
+      state.operationsDesk.kidsCheckIns = checkIns;
+      state.operationsDesk.kidsCheckInsUnavailable = !!checkinsData?.unavailable;
+      state.operationsDesk.kidsCheckInsError = String(checkinsData?.error || "").trim();
+      renderOperationsDeskKidsPickupOptions();
+    }
+  }
+
+  function currentOperationsDeskServiceRow() {
+    return findOperationsServiceRow(state.operationsDesk?.serviceId) || null;
+  }
+
+  function currentOperationsDeskEventRow() {
+    return (
+      (Array.isArray(state.operationsDesk?.eventRows) ? state.operationsDesk.eventRows : []).find(
+        (row) => String(row?.id || "") === String(state.operationsDesk?.eventId || "").trim()
+      ) || null
+    );
+  }
+
+  function currentOperationsDeskChildRow() {
+    const selectedKey = String(state.operationsDesk?.kidsSelectedChildKey || "").trim();
+    if (!selectedKey) return null;
+    return (
+      (Array.isArray(state.operationsDesk?.kidsRosterRows) ? state.operationsDesk.kidsRosterRows : []).find(
+        (row) => String(row?.selectionKey || row?.id || "").trim() === selectedKey
+      ) || null
+    );
+  }
+
+  function currentOperationsDeskChildCheckInRow() {
+    const selectedId = String(state.operationsDesk?.kidsSelectedCheckInId || "").trim();
+    if (!selectedId) return null;
+    return (
+      (Array.isArray(state.operationsDesk?.kidsCheckIns) ? state.operationsDesk.kidsCheckIns : []).find(
+        (row) => String(row?.id || "").trim() === selectedId
+      ) || null
+    );
+  }
+
+  function operationsDeskServiceLabel(service) {
+    if (!service) return "No service selected";
+    const parts = [String(service?.serviceName || "Service").trim() || "Service"];
+    const dateLabel = formatDateOnly(service?.serviceDate);
+    if (dateLabel && dateLabel !== "-") parts.push(dateLabel);
+    const campus = String(service?.campusName || "").trim();
+    if (campus) parts.push(campus);
+    return parts.join(" | ");
+  }
+
+  function operationsDeskEventLabel(eventRow) {
+    if (!eventRow) return "Select an event";
+    const parts = [String(eventRow?.title || "Event").trim() || "Event"];
+    const startsAt = formatDate(eventRow?.startsAt);
+    if (startsAt && startsAt !== "-") parts.push(startsAt);
+    const venue = String(eventRow?.venue || "").trim();
+    if (venue) parts.push(venue);
+    return parts.join(" | ");
+  }
+
+  function operationsDeskChildLabel(row) {
+    if (!row) return "Select a child";
+    const childName = String(row?.childName || row?.childMemberName || "Child").trim() || "Child";
+    const parentName = String(row?.parentMemberName || row?.parentName || "").trim();
+    const source = labelizeToken(row?.source || "", "");
+    const parts = [childName];
+    if (parentName) parts.push(parentName);
+    if (source) parts.push(source);
+    return parts.join(" | ");
+  }
+
+  function operationsDeskChildCheckInLabel(row) {
+    if (!row) return "Select an open check-in";
+    const childName = String(row?.childName || row?.childMemberName || "Child").trim() || "Child";
+    const parentName = String(row?.parentName || row?.parentMemberName || "").trim();
+    const checkedIn = formatDate(row?.checkedInAt || row?.createdAt);
+    const parts = [childName];
+    if (parentName) parts.push(parentName);
+    if (checkedIn && checkedIn !== "-") parts.push(checkedIn);
+    return parts.join(" | ");
+  }
+
+  function renderOperationsDeskModeButtons() {
+    $$("[data-checkin-desk-mode]").forEach((button) => {
+      const mode = normalizeCheckInDeskMode(button.getAttribute("data-checkin-desk-mode"));
+      const active = mode === normalizeCheckInDeskMode(state.operationsDesk?.mode);
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    $$("[data-checkin-door-mode]").forEach((button) => {
+      const mode = normalizeCheckInDoorMode(button.getAttribute("data-checkin-door-mode"));
+      const active = mode === normalizeCheckInDoorMode(state.operationsDesk?.doorMode);
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    $$("[data-checkin-kids-action]").forEach((button) => {
+      const actionName = normalizeCheckInKidsAction(button.getAttribute("data-checkin-kids-action"));
+      const active = actionName === normalizeCheckInKidsAction(state.operationsDesk?.kidsAction);
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function renderOperationsDeskServiceSelect() {
+    if (!el.operationsDeskServiceSelect) return;
+    const rows = (Array.isArray(state.operationsServiceRows) ? state.operationsServiceRows : []).filter(
+      (row) => !isConnectGroupServiceRow(row)
+    );
+
+    if (!rows.length) {
+      el.operationsDeskServiceSelect.innerHTML = `<option value="">No services available</option>`;
+      el.operationsDeskServiceSelect.disabled = true;
+      state.operationsDesk.serviceId = "";
+      return;
+    }
+
+    let selectedId = String(state.operationsDesk?.serviceId || "").trim();
+    if (!rows.some((row) => String(row?.id || "") === selectedId)) {
+      selectedId = String(rows[0]?.id || "").trim();
+      state.operationsDesk.serviceId = selectedId;
+    }
+
+    el.operationsDeskServiceSelect.disabled = false;
+    el.operationsDeskServiceSelect.innerHTML = rows
+      .map((row) => {
+        const label = operationsDeskServiceLabel(row);
+        return `<option value="${escapeHtml(row?.id || "")}">${escapeHtml(label)}</option>`;
+      })
+      .join("");
+    el.operationsDeskServiceSelect.value = selectedId;
+  }
+
+  function renderOperationsDeskEventSelect() {
+    if (!el.operationsDeskEventSelect) return;
+    if (state.operationsDesk.eventsLoading) {
+      el.operationsDeskEventSelect.innerHTML = `<option value="">Loading events...</option>`;
+      el.operationsDeskEventSelect.disabled = true;
+      return;
+    }
+
+    const rows = Array.isArray(state.operationsDesk?.eventRows) ? state.operationsDesk.eventRows : [];
+    if (!rows.length) {
+      const label = state.operationsDesk.eventsUnavailable
+        ? state.operationsDesk.eventsError || "Events unavailable"
+        : "No published events found";
+      el.operationsDeskEventSelect.innerHTML = `<option value="">${escapeHtml(label)}</option>`;
+      el.operationsDeskEventSelect.disabled = true;
+      state.operationsDesk.eventId = "";
+      return;
+    }
+
+    let selectedId = String(state.operationsDesk?.eventId || "").trim();
+    if (!rows.some((row) => String(row?.id || "") === selectedId)) {
+      selectedId = String(rows[0]?.id || "").trim();
+      state.operationsDesk.eventId = selectedId;
+    }
+
+    el.operationsDeskEventSelect.disabled = false;
+    el.operationsDeskEventSelect.innerHTML = rows
+      .map((row) => `<option value="${escapeHtml(row?.id || "")}">${escapeHtml(operationsDeskEventLabel(row))}</option>`)
+      .join("");
+    el.operationsDeskEventSelect.value = selectedId;
+  }
+
+  function renderOperationsDeskKidsRoster() {
+    if (!el.operationsDeskKidsChildSelect) return;
+    if (el.operationsDeskKidsSourceSelect) {
+      el.operationsDeskKidsSourceSelect.value = String(state.operationsDesk?.kidsRosterSource || "HOUSEHOLD");
+    }
+    if (el.operationsDeskKidsParentRefInput) {
+      el.operationsDeskKidsParentRefInput.value = String(state.operationsDesk?.kidsRosterParentRef || "");
+    }
+
+    if (state.operationsDesk.kidsRosterLoading) {
+      if (el.operationsDeskKidsRosterMeta) el.operationsDeskKidsRosterMeta.textContent = "Loading children roster...";
+      el.operationsDeskKidsChildSelect.innerHTML = `<option value="">Loading children...</option>`;
+      el.operationsDeskKidsChildSelect.disabled = true;
+      return;
+    }
+
+    const rows = Array.isArray(state.operationsDesk?.kidsRosterRows) ? state.operationsDesk.kidsRosterRows : [];
+    if (el.operationsDeskKidsRosterMeta) {
+      if (state.operationsDesk.kidsRosterUnavailable) {
+        el.operationsDeskKidsRosterMeta.textContent = state.operationsDesk.kidsRosterError || "Children roster is unavailable right now.";
+      } else {
+        el.operationsDeskKidsRosterMeta.textContent = rows.length
+          ? `${formatCount(rows.length)} child profile(s) ready for the kids desk.`
+          : "Load a household roster or leave the saved child blank to capture a walk-in child.";
+      }
+    }
+
+    if (!rows.length) {
+      el.operationsDeskKidsChildSelect.innerHTML = `<option value="">No saved child selected</option>`;
+      el.operationsDeskKidsChildSelect.disabled = false;
+      state.operationsDesk.kidsSelectedChildKey = "";
+      return;
+    }
+
+    let selectedKey = String(state.operationsDesk?.kidsSelectedChildKey || "").trim();
+    if (!rows.some((row) => String(row?.selectionKey || row?.id || "").trim() === selectedKey)) {
+      selectedKey = "";
+      state.operationsDesk.kidsSelectedChildKey = "";
+    }
+
+    el.operationsDeskKidsChildSelect.disabled = false;
+    el.operationsDeskKidsChildSelect.innerHTML =
+      `<option value="">Use walk-in fields instead</option>` +
+      rows
+        .map((row) => {
+          const rowKey = String(row?.selectionKey || row?.id || "").trim();
+          return `<option value="${escapeHtml(rowKey)}">${escapeHtml(operationsDeskChildLabel(row))}</option>`;
+        })
+        .join("");
+    el.operationsDeskKidsChildSelect.value = selectedKey;
+  }
+
+  function renderOperationsDeskKidsPickupOptions() {
+    if (!el.operationsDeskKidsPickupSelect) return;
+    if (state.operationsDesk.kidsCheckInsLoading) {
+      el.operationsDeskKidsPickupSelect.innerHTML = `<option value="">Loading open check-ins...</option>`;
+      el.operationsDeskKidsPickupSelect.disabled = true;
+      return;
+    }
+
+    const rows = Array.isArray(state.operationsDesk?.kidsCheckIns) ? state.operationsDesk.kidsCheckIns : [];
+    if (!rows.length) {
+      const label = state.operationsDesk.kidsCheckInsUnavailable
+        ? state.operationsDesk.kidsCheckInsError || "Children check-ins unavailable"
+        : "No open child check-ins for this service";
+      el.operationsDeskKidsPickupSelect.innerHTML = `<option value="">${escapeHtml(label)}</option>`;
+      el.operationsDeskKidsPickupSelect.disabled = true;
+      state.operationsDesk.kidsSelectedCheckInId = "";
+      return;
+    }
+
+    let selectedId = String(state.operationsDesk?.kidsSelectedCheckInId || "").trim();
+    if (!rows.some((row) => String(row?.id || "").trim() === selectedId)) {
+      selectedId = String(rows[0]?.id || "").trim();
+      state.operationsDesk.kidsSelectedCheckInId = selectedId;
+    }
+
+    el.operationsDeskKidsPickupSelect.disabled = false;
+    el.operationsDeskKidsPickupSelect.innerHTML = rows
+      .map((row) => `<option value="${escapeHtml(row?.id || "")}">${escapeHtml(operationsDeskChildCheckInLabel(row))}</option>`)
+      .join("");
+    el.operationsDeskKidsPickupSelect.value = selectedId;
+  }
+
+  function renderOperationsDeskResult() {
+    if (!el.operationsDeskResult) return;
+    const result = state.operationsDesk?.result || null;
+    if (!result) {
+      el.operationsDeskResult.className = "empty-state";
+      el.operationsDeskResult.textContent = "Choose a desk flow or use a row action below to prefill the next step.";
+      return;
+    }
+
+    const tone = String(result?.tone || "info").trim().toLowerCase();
+    const title = String(result?.title || "Desk update").trim() || "Desk update";
+    const message = String(result?.message || "").trim();
+    const context = String(result?.context || "").trim();
+    const pills = Array.isArray(result?.pills) ? result.pills.filter(Boolean) : [];
+
+    el.operationsDeskResult.className = `operations-desk-result operations-desk-result-${escapeHtml(tone)}`;
+    el.operationsDeskResult.innerHTML = `
+      <div class="operations-desk-result-kicker">${escapeHtml(labelizeToken(tone, "Info"))}</div>
+      <h4>${escapeHtml(title)}</h4>
+      ${message ? `<p>${escapeHtml(message)}</p>` : ""}
+      ${context ? `<p class="meta-line">${escapeHtml(context)}</p>` : ""}
+      ${
+        pills.length
+          ? `<div class="operations-desk-result-pills">${pills
+              .map((pill) => `<span class="badge ${escapeHtml(String(pill.tone || "info"))}">${escapeHtml(String(pill.label || ""))}</span>`)
+              .join("")}</div>`
+          : ""
+      }
+    `;
+  }
+
+  function renderOperationsDeskLiveAttendance() {
+    if (!el.operationsDeskLiveBody || !el.operationsDeskLiveSummary || !el.operationsDeskLiveMeta) return;
+    if (state.operationsDesk.liveLoading) {
+      el.operationsDeskLiveMeta.textContent = "Loading live attendance...";
+      el.operationsDeskLiveSummary.innerHTML = "";
+      renderSkeletonRows(el.operationsDeskLiveBody, 3, 4);
+      return;
+    }
+
+    const data = state.operationsDesk.liveData || {};
+    const service = data?.service || currentOperationsDeskServiceRow() || null;
+    const rows = Array.isArray(data?.rows) ? data.rows : [];
+    const summary = data?.summary || {};
+
+    if (data?.unavailable) {
+      el.operationsDeskLiveMeta.textContent = data?.error || "Live attendance is unavailable right now.";
+      el.operationsDeskLiveSummary.innerHTML = "";
+      renderEmpty(el.operationsDeskLiveBody, 3, data?.error || "Live attendance is unavailable.");
+      return;
+    }
+
+    if (!service?.id) {
+      el.operationsDeskLiveMeta.textContent = "Select a service to load live attendance context.";
+      el.operationsDeskLiveSummary.innerHTML = "";
+      renderEmpty(el.operationsDeskLiveBody, 3, "No service selected yet.");
+      return;
+    }
+
+    el.operationsDeskLiveMeta.textContent = `${operationsDeskServiceLabel(service)}.`;
+    el.operationsDeskLiveSummary.innerHTML = `
+      <article class="stat-card"><p>Total</p><h3>${escapeHtml(formatCount(summary?.total || 0))}</h3></article>
+      <article class="stat-card"><p>Children</p><h3>${escapeHtml(formatCount(summary?.childrenCheckIns || 0))}</h3></article>
+      <article class="stat-card"><p>Usher desk</p><h3>${escapeHtml(formatCount(summary?.usherCount || 0))}</h3></article>
+      <article class="stat-card"><p>Last update</p><h3>${escapeHtml(summary?.lastCheckInAt ? formatDate(summary.lastCheckInAt) : "-")}</h3></article>
+    `;
+
+    if (!rows.length) {
+      renderEmpty(el.operationsDeskLiveBody, 3, "No live check-ins for this service yet.");
+      return;
+    }
+
+    el.operationsDeskLiveBody.innerHTML = rows
+      .slice(0, CHECKIN_DESK_LIVE_LIMIT)
+      .map(
+        (row) => `
+          <tr>
+            <td>${escapeHtml(row?.memberName || row?.memberId || "Member")}</td>
+            <td>${escapeHtml(labelizeToken(row?.method || "USHER"))}</td>
+            <td>${escapeHtml(formatDate(row?.checkedInAt || row?.createdAt))}</td>
+          </tr>
+        `
+      )
+      .join("");
+  }
+
+  function renderOperationsDeskUi() {
+    renderOperationsDeskModeButtons();
+    renderOperationsDeskServiceSelect();
+    renderOperationsDeskEventSelect();
+    renderOperationsDeskKidsRoster();
+    renderOperationsDeskKidsPickupOptions();
+    renderOperationsDeskResult();
+    renderOperationsDeskLiveAttendance();
+
+    const mode = normalizeCheckInDeskMode(state.operationsDesk?.mode);
+    if (el.operationsDeskDoorPanel) el.operationsDeskDoorPanel.classList.toggle("hidden", mode !== "door");
+    if (el.operationsDeskRegistrationPanel) el.operationsDeskRegistrationPanel.classList.toggle("hidden", mode !== "registration");
+    if (el.operationsDeskEventPanel) el.operationsDeskEventPanel.classList.toggle("hidden", mode !== "event");
+    if (el.operationsDeskKidsPanel) el.operationsDeskKidsPanel.classList.toggle("hidden", mode !== "kids");
+
+    const doorMode = normalizeCheckInDoorMode(state.operationsDesk?.doorMode);
+    if (el.operationsDeskDoorMemberForm) el.operationsDeskDoorMemberForm.classList.toggle("hidden", mode !== "door" || doorMode !== "member");
+    if (el.operationsDeskDoorVisitorForm) el.operationsDeskDoorVisitorForm.classList.toggle("hidden", mode !== "door" || doorMode !== "visitor");
+
+    const kidsAction = normalizeCheckInKidsAction(state.operationsDesk?.kidsAction);
+    if (el.operationsDeskKidsCheckinForm) el.operationsDeskKidsCheckinForm.classList.toggle("hidden", mode !== "kids" || kidsAction !== "checkin");
+    if (el.operationsDeskKidsPickupForm) el.operationsDeskKidsPickupForm.classList.toggle("hidden", mode !== "kids" || kidsAction !== "pickup");
+
+    if (el.operationsDeskMeta) {
+      const copy = {
+        door: "Use the selected service to check members in or capture a first-time visitor with the native Church Life payload.",
+        registration:
+          "Register a member profile with the same fields the native admin desk already saves before they check into a service.",
+        event:
+          "Use the native event desk contract: select a published event, then check in by ticket token or registration id.",
+        kids:
+          "Load a household roster, handle a walk-in child, or complete pickup from the same kids desk flow.",
+      };
+      el.operationsDeskMeta.textContent = copy[mode] || copy.door;
+    }
+  }
+
+  function resetOperationsDeskForms() {
+    if (el.operationsDeskDoorMemberForm) el.operationsDeskDoorMemberForm.reset();
+    if (el.operationsDeskDoorVisitorForm) el.operationsDeskDoorVisitorForm.reset();
+    if (el.operationsDeskRegistrationForm) el.operationsDeskRegistrationForm.reset();
+    if (el.operationsDeskEventForm) el.operationsDeskEventForm.reset();
+    if (el.operationsDeskKidsCheckinForm) el.operationsDeskKidsCheckinForm.reset();
+    if (el.operationsDeskKidsPickupForm) el.operationsDeskKidsPickupForm.reset();
+  }
+
+  function clearOperationsDeskResult() {
+    state.operationsDesk.result = null;
+    renderOperationsDeskResult();
+  }
+
+  function setOperationsDeskResult(result) {
+    state.operationsDesk.result = result || null;
+    renderOperationsDeskResult();
+  }
+
+  function resetOperationsDeskState() {
+    const next = createInitialOperationsDeskState();
+    next.serviceId = String(state.operationsDesk?.serviceId || "").trim();
+    next.liveData = state.operationsDesk?.liveData || next.liveData;
+    next.eventRows = Array.isArray(state.operationsDesk?.eventRows) ? state.operationsDesk.eventRows : [];
+    next.eventsUnavailable = !!state.operationsDesk?.eventsUnavailable;
+    next.eventsError = String(state.operationsDesk?.eventsError || "").trim();
+    next.kidsCheckIns = Array.isArray(state.operationsDesk?.kidsCheckIns) ? state.operationsDesk.kidsCheckIns : [];
+    next.kidsCheckInsUnavailable = !!state.operationsDesk?.kidsCheckInsUnavailable;
+    next.kidsCheckInsError = String(state.operationsDesk?.kidsCheckInsError || "").trim();
+    state.operationsDesk = next;
+    resetOperationsDeskForms();
+    renderOperationsDeskUi();
+  }
+
+  async function ensureOperationsDeskServiceSelection(preferredServiceId = "") {
+    const preferredId = String(preferredServiceId || state.operationsDesk?.serviceId || "").trim();
+    let service = preferredId ? findOperationsServiceRow(preferredId) : null;
+    if (!service) {
+      service = await pickOperationalService(preferredId);
+    }
+    state.operationsDesk.serviceId = String(service?.id || "").trim();
+    renderOperationsDeskServiceSelect();
+    return service || null;
+  }
+
+  async function loadOperationsDeskLiveData(preferredServiceId = "") {
+    const service = await ensureOperationsDeskServiceSelection(preferredServiceId);
+    if (!service?.id) {
+      state.operationsDesk.liveLoading = false;
+      state.operationsDesk.liveData = {
+        service: null,
+        rows: [],
+        summary: {},
+        unavailable: false,
+        error: "",
+      };
+      renderOperationsDeskLiveAttendance();
+      return;
+    }
+
+    state.operationsDesk.liveLoading = true;
+    renderOperationsDeskLiveAttendance();
+    const data = await safeWorkspaceRequest(
+      () =>
+        apiRequest(
+          "/api/admin/church-life/check-ins/live" +
+            buildQuery({ serviceId: service.id, limit: CHECKIN_DESK_LIVE_LIMIT })
+        ),
+      {
+        service,
+        rows: [],
+        summary: {},
+      }
+    );
+    state.operationsDesk.liveLoading = false;
+    state.operationsDesk.liveData = Object.assign({}, data || {}, {
+      service: data?.service || service,
+      rows: Array.isArray(data?.rows) ? data.rows : [],
+      summary: data?.summary || {},
+    });
+    renderOperationsDeskLiveAttendance();
+  }
+
+  async function loadOperationsDeskEvents() {
+    state.operationsDesk.eventsLoading = true;
+    renderOperationsDeskEventSelect();
+    const data = await safeWorkspaceRequest(
+      () =>
+        apiRequest(
+          "/api/admin/church-life/events" +
+            buildQuery({ status: "PUBLISHED", timeScope: "UPCOMING", limit: 40 })
+        ),
+      {
+        events: [],
+      }
+    );
+    state.operationsDesk.eventsLoading = false;
+    state.operationsDesk.eventsUnavailable = !!data?.unavailable;
+    state.operationsDesk.eventsError = String(data?.error || "").trim();
+    state.operationsDesk.eventRows = Array.isArray(data?.events) ? data.events : [];
+    renderOperationsDeskEventSelect();
+  }
+
+  async function loadOperationsDeskKidsRoster({ parentRef, includeAll, source, selectedChildKey = "" } = {}) {
+    const resolvedSource = String(source || state.operationsDesk?.kidsRosterSource || "HOUSEHOLD").trim().toUpperCase();
+    const resolvedParentRef =
+      typeof parentRef === "string" ? String(parentRef || "").trim() : String(state.operationsDesk?.kidsRosterParentRef || "").trim();
+    const shouldIncludeAll =
+      typeof includeAll === "boolean" ? includeAll : resolvedSource === "WALK_IN" || !resolvedParentRef || resolvedSource === "ALL";
+    state.operationsDesk.kidsRosterSource = resolvedSource;
+    state.operationsDesk.kidsRosterParentRef = resolvedParentRef;
+    state.operationsDesk.kidsRosterLoading = true;
+    renderOperationsDeskKidsRoster();
+
+    const query = buildQuery({
+      parentRef: resolvedSource === "WALK_IN" ? "" : resolvedParentRef,
+      includeAll: shouldIncludeAll ? 1 : "",
+      limit: 40,
+      source: resolvedSource,
+    });
+    const primaryPath = "/api/admin/church-life/children-household" + query;
+    const legacyPath = "/api/admin/church-life/household/children" + query;
+    const data = await safeWorkspaceRequest(
+      () =>
+        apiRequest(primaryPath).catch((err) => {
+          const statusCode = Number(err?.status || 0);
+          if (statusCode === 404 || statusCode === 405) {
+            return apiRequest(legacyPath);
+          }
+          throw err;
+        }),
+      {
+        parent: null,
+        children: [],
+        meta: { sourceBreakdown: {} },
+      }
+    );
+    state.operationsDesk.kidsRosterLoading = false;
+    state.operationsDesk.kidsRosterUnavailable = !!data?.unavailable;
+    state.operationsDesk.kidsRosterError = String(data?.error || "").trim();
+    state.operationsDesk.kidsRosterRows = Array.isArray(data?.children) ? data.children : [];
+    state.operationsDesk.kidsSelectedChildKey = String(selectedChildKey || state.operationsDesk.kidsSelectedChildKey || "").trim();
+    renderOperationsDeskKidsRoster();
+  }
+
+  async function loadOperationsDeskKidsCheckIns(preferredServiceId = "") {
+    const service = await ensureOperationsDeskServiceSelection(preferredServiceId);
+    if (!service?.id) {
+      state.operationsDesk.kidsCheckInsLoading = false;
+      state.operationsDesk.kidsCheckInsUnavailable = false;
+      state.operationsDesk.kidsCheckInsError = "";
+      state.operationsDesk.kidsCheckIns = [];
+      renderOperationsDeskKidsPickupOptions();
+      return;
+    }
+
+    state.operationsDesk.kidsCheckInsLoading = true;
+    renderOperationsDeskKidsPickupOptions();
+    const data = await safeWorkspaceRequest(
+      () =>
+        apiRequest(
+          "/api/admin/church-life/children-check-ins" +
+            buildQuery({ serviceId: service.id, status: "open", limit: 40 })
+        ),
+      {
+        checkIns: [],
+        summary: {},
+        service,
+      }
+    );
+    state.operationsDesk.kidsCheckInsLoading = false;
+    state.operationsDesk.kidsCheckInsUnavailable = !!data?.unavailable;
+    state.operationsDesk.kidsCheckInsError = String(data?.error || "").trim();
+    state.operationsDesk.kidsCheckIns = Array.isArray(data?.checkIns) ? data.checkIns : [];
+    renderOperationsDeskKidsPickupOptions();
+  }
+
+  function fillOperationsDeskDoorFields({ memberRef = "", notes = "", visitor = null } = {}) {
+    if (el.operationsDeskMemberRefInput) el.operationsDeskMemberRefInput.value = String(memberRef || "").trim();
+    if (el.operationsDeskDoorMemberNotesInput) el.operationsDeskDoorMemberNotesInput.value = String(notes || "").trim();
+    if (visitor) {
+      if (el.operationsDeskVisitorNameInput) el.operationsDeskVisitorNameInput.value = String(visitor.visitorName || "").trim();
+      if (el.operationsDeskVisitorPhoneInput) el.operationsDeskVisitorPhoneInput.value = String(visitor.visitorPhone || "").trim();
+      if (el.operationsDeskVisitorEmailInput) el.operationsDeskVisitorEmailInput.value = String(visitor.visitorEmail || "").trim();
+      if (el.operationsDeskVisitorDateOfBirthInput) el.operationsDeskVisitorDateOfBirthInput.value = toDateInputValue(visitor.visitorDateOfBirth);
+      if (el.operationsDeskVisitorAddressInput) el.operationsDeskVisitorAddressInput.value = String(visitor.visitorAddress || "").trim();
+      if (el.operationsDeskVisitorCameWithInput) el.operationsDeskVisitorCameWithInput.value = String(visitor.visitorCameWith || "").trim();
+      if (el.operationsDeskVisitorHeardAboutInput) {
+        el.operationsDeskVisitorHeardAboutInput.value = String(visitor.visitorHeardAbout || "").trim();
+      }
+      if (el.operationsDeskVisitorNotesInput) el.operationsDeskVisitorNotesInput.value = String(visitor.notes || "").trim();
+    }
+  }
+
+  function fillOperationsDeskRegistrationFields(member = {}) {
+    if (el.operationsDeskRegisterFullNameInput) el.operationsDeskRegisterFullNameInput.value = String(member.fullName || "").trim();
+    if (el.operationsDeskRegisterPhoneInput) el.operationsDeskRegisterPhoneInput.value = String(member.phone || "").trim();
+    if (el.operationsDeskRegisterEmailInput) el.operationsDeskRegisterEmailInput.value = String(member.email || "").trim();
+    if (el.operationsDeskRegisterDateOfBirthInput) el.operationsDeskRegisterDateOfBirthInput.value = toDateInputValue(member.dateOfBirth);
+    if (el.operationsDeskRegisterAddressLine1Input) {
+      el.operationsDeskRegisterAddressLine1Input.value = String(member.addressLine1 || "").trim();
+    }
+    if (el.operationsDeskRegisterSuburbInput) el.operationsDeskRegisterSuburbInput.value = String(member.suburb || "").trim();
+    if (el.operationsDeskRegisterCityInput) el.operationsDeskRegisterCityInput.value = String(member.city || "").trim();
+    if (el.operationsDeskRegisterProvinceInput) el.operationsDeskRegisterProvinceInput.value = String(member.province || "").trim();
+    if (el.operationsDeskRegisterPostalCodeInput) {
+      el.operationsDeskRegisterPostalCodeInput.value = String(member.postalCode || "").trim();
+    }
+    if (el.operationsDeskRegisterCountryInput) el.operationsDeskRegisterCountryInput.value = String(member.country || "").trim();
+  }
+
+  function fillOperationsDeskKidsWalkInFields(row = {}) {
+    if (el.operationsDeskKidsChildNameInput) {
+      el.operationsDeskKidsChildNameInput.value = String(row?.childName || row?.childMemberName || "").trim();
+    }
+    if (el.operationsDeskKidsParentNameInput) {
+      el.operationsDeskKidsParentNameInput.value = String(row?.parentMemberName || row?.parentName || "").trim();
+    }
+    if (el.operationsDeskKidsParentPhoneInput) el.operationsDeskKidsParentPhoneInput.value = String(row?.parentPhone || "").trim();
+    if (el.operationsDeskKidsParentEmailInput) el.operationsDeskKidsParentEmailInput.value = String(row?.parentEmail || "").trim();
+  }
+
+  function focusOperationsDesk(modeName = state.operationsDesk?.mode) {
+    window.setTimeout(() => {
+      if (el.operationsCheckinDeskCard) {
+        el.operationsCheckinDeskCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      const mode = normalizeCheckInDeskMode(modeName);
+      if (mode === "registration" && el.operationsDeskRegisterFullNameInput) {
+        el.operationsDeskRegisterFullNameInput.focus();
+        return;
+      }
+      if (mode === "event" && el.operationsDeskEventSelect) {
+        el.operationsDeskEventSelect.focus();
+        return;
+      }
+      if (mode === "kids") {
+        const kidsAction = normalizeCheckInKidsAction(state.operationsDesk?.kidsAction);
+        if (kidsAction === "pickup" && el.operationsDeskKidsPickupSelect) {
+          el.operationsDeskKidsPickupSelect.focus();
+          return;
+        }
+        if (el.operationsDeskKidsChildSelect) {
+          el.operationsDeskKidsChildSelect.focus();
+          return;
+        }
+      }
+      if (normalizeCheckInDoorMode(state.operationsDesk?.doorMode) === "visitor" && el.operationsDeskVisitorNameInput) {
+        el.operationsDeskVisitorNameInput.focus();
+        return;
+      }
+      if (el.operationsDeskMemberRefInput) {
+        el.operationsDeskMemberRefInput.focus();
+      }
+    }, 120);
+  }
+
+  async function openOperationsCheckInDesk(options = {}) {
+    const mode = normalizeCheckInDeskMode(options.mode || state.operationsDesk?.mode);
+    const doorMode = normalizeCheckInDoorMode(options.doorMode || state.operationsDesk?.doorMode);
+    const kidsAction = normalizeCheckInKidsAction(options.kidsAction || state.operationsDesk?.kidsAction);
+
+    if (state.currentTab !== "operations") {
+      switchTab("operations", true);
+    }
+    if (state.operationsView !== "services") {
+      setOperationsView("services");
+    }
+
+    resetOperationsDeskForms();
+    if (options.preserveResult !== true) {
+      clearOperationsDeskResult();
+    }
+    state.operationsDesk.mode = mode;
+    state.operationsDesk.doorMode = doorMode;
+    state.operationsDesk.kidsAction = kidsAction;
+    renderOperationsDeskUi();
+
+    const service = await ensureOperationsDeskServiceSelection(options.serviceId);
+    if (mode === "door") {
+      fillOperationsDeskDoorFields({
+        memberRef: options.memberRef,
+        notes: options.notes,
+        visitor: options.visitor || null,
+      });
+    } else if (mode === "registration") {
+      fillOperationsDeskRegistrationFields(options.member || {});
+    } else if (mode === "event") {
+      if (el.operationsDeskEventTicketTokenInput && Object.prototype.hasOwnProperty.call(options, "ticketToken")) {
+        el.operationsDeskEventTicketTokenInput.value = String(options.ticketToken || "").trim();
+      }
+      if (el.operationsDeskEventRegistrationIdInput && Object.prototype.hasOwnProperty.call(options, "registrationId")) {
+        el.operationsDeskEventRegistrationIdInput.value = String(options.registrationId || "").trim();
+      }
+      if (el.operationsDeskEventRegistrationKindSelect && Object.prototype.hasOwnProperty.call(options, "registrationKind")) {
+        el.operationsDeskEventRegistrationKindSelect.value = String(options.registrationKind || "").trim().toUpperCase();
+      }
+      if (options.eventId) state.operationsDesk.eventId = String(options.eventId || "").trim();
+      await loadOperationsDeskEvents();
+    } else if (mode === "kids") {
+      if (options.source) state.operationsDesk.kidsRosterSource = String(options.source || "").trim().toUpperCase();
+      if (Object.prototype.hasOwnProperty.call(options, "parentRef")) {
+        state.operationsDesk.kidsRosterParentRef = String(options.parentRef || "").trim();
+      }
+      if (options.childRow) {
+        const childRow = options.childRow;
+        const rowKey = String(childRow?.selectionKey || childRow?.id || "").trim();
+        const sourceName = String(childRow?.source || "").trim().toUpperCase() || "HOUSEHOLD";
+        state.operationsDesk.kidsRosterSource = sourceName;
+        state.operationsDesk.kidsSelectedChildKey = rowKey;
+        state.operationsDesk.kidsRosterParentRef = String(childRow?.parentMemberId || childRow?.parentPhone || childRow?.parentEmail || "").trim();
+        await loadOperationsDeskKidsRoster({
+          parentRef: state.operationsDesk.kidsRosterParentRef,
+          includeAll: sourceName === "WALK_IN" || !state.operationsDesk.kidsRosterParentRef,
+          source: sourceName === "WALK_IN" ? "WALK_IN" : state.operationsDesk.kidsRosterSource,
+          selectedChildKey: rowKey,
+        });
+        if (sourceName === "WALK_IN") {
+          fillOperationsDeskKidsWalkInFields(childRow);
+        }
+      } else {
+        await loadOperationsDeskKidsRoster({
+          parentRef: state.operationsDesk.kidsRosterParentRef,
+          source: state.operationsDesk.kidsRosterSource,
+        });
+      }
+      await loadOperationsDeskKidsCheckIns(service?.id);
+      if (options.checkInId) {
+        state.operationsDesk.kidsSelectedCheckInId = String(options.checkInId || "").trim();
+        renderOperationsDeskKidsPickupOptions();
+      }
+    }
+
+    await loadOperationsDeskLiveData(service?.id);
+    renderOperationsDeskUi();
+    focusOperationsDesk(mode);
+  }
+
+  async function submitOperationsDeskDoorMember(event) {
+    event.preventDefault();
+    const memberRef = String(el.operationsDeskMemberRefInput?.value || "").trim();
+    const notes = String(el.operationsDeskDoorMemberNotesInput?.value || "").trim();
+    const service = await ensureOperationsDeskServiceSelection();
+    if (!service?.id) {
+      toast("Add and publish a service first.", "error");
+      return;
+    }
+    if (!memberRef) {
+      toast("Phone, email, or member ID is required.", "error");
+      return;
+    }
+
+    const submitter = event.submitter || null;
+    setBusy(submitter, true, "Checking in...", "Check in member");
+    try {
+      const body = {
+        serviceId: service.id,
+        memberRef,
+      };
+      if (notes) body.notes = notes;
+      const data = await apiRequest("/api/admin/church-life/check-ins/usher", { method: "POST", body });
+      state.operationsDesk.doorMode = "member";
+      setOperationsDeskResult({
+        tone: data?.idempotent ? "info" : "success",
+        title: data?.idempotent ? "Member already checked in" : "Member checked in",
+        message: `${String(data?.checkIn?.memberName || memberRef).trim() || "Member"} is ready for ${service.serviceName || "this service"}.`,
+        context: operationsDeskServiceLabel(service),
+        pills: data?.idempotent ? [{ tone: "info", label: "Idempotent" }] : [],
+      });
+      state.operationsServiceRows = [];
+      await loadOperationsWorkspace({ view: "services" });
+    } finally {
+      setBusy(submitter, false, "Checking in...", "Check in member");
+    }
+  }
+
+  async function submitOperationsDeskDoorVisitor(event) {
+    event.preventDefault();
+    const service = await ensureOperationsDeskServiceSelection();
+    if (!service?.id) {
+      toast("Add and publish a service first.", "error");
+      return;
+    }
+
+    const visitorName = String(el.operationsDeskVisitorNameInput?.value || "").trim();
+    if (!visitorName) {
+      toast("Visitor name is required.", "error");
+      return;
+    }
+
+    const submitter = event.submitter || null;
+    setBusy(submitter, true, "Checking in...", "Check in visitor");
+    try {
+      const body = {
+        serviceId: service.id,
+        checkInSubject: "VISITOR",
+        visitorName,
+      };
+      const visitorPhone = String(el.operationsDeskVisitorPhoneInput?.value || "").trim();
+      const visitorEmail = String(el.operationsDeskVisitorEmailInput?.value || "").trim();
+      const visitorDateOfBirth = String(el.operationsDeskVisitorDateOfBirthInput?.value || "").trim();
+      const visitorAddress = String(el.operationsDeskVisitorAddressInput?.value || "").trim();
+      const visitorCameWith = String(el.operationsDeskVisitorCameWithInput?.value || "").trim();
+      const visitorHeardAbout = String(el.operationsDeskVisitorHeardAboutInput?.value || "").trim();
+      const notes = String(el.operationsDeskVisitorNotesInput?.value || "").trim();
+      if (visitorPhone) body.visitorPhone = visitorPhone;
+      if (visitorEmail) body.visitorEmail = visitorEmail;
+      if (visitorDateOfBirth) body.visitorDateOfBirth = visitorDateOfBirth;
+      if (visitorAddress) body.visitorAddress = visitorAddress;
+      if (visitorCameWith) body.visitorCameWith = visitorCameWith;
+      if (visitorHeardAbout) body.visitorHeardAbout = visitorHeardAbout;
+      if (notes) body.notes = notes;
+
+      const data = await apiRequest("/api/admin/church-life/check-ins/usher", { method: "POST", body });
+      const visitorLabel = String(data?.visitor?.name || visitorName).trim() || "Visitor";
+      const pills = [];
+      if (data?.idempotent) pills.push({ tone: "info", label: "Idempotent" });
+      if (data?.matchedMember?.name) pills.push({ tone: "active", label: "Matched existing member" });
+      setOperationsDeskResult({
+        tone: data?.idempotent ? "info" : "success",
+        title: data?.idempotent ? "Visitor already checked in" : "Visitor checked in",
+        message: `${visitorLabel} is now in the Church Life arrival flow.`,
+        context: operationsDeskServiceLabel(service),
+        pills,
+      });
+      state.operationsServiceRows = [];
+      await loadOperationsWorkspace({ view: "services" });
+    } finally {
+      setBusy(submitter, false, "Checking in...", "Check in visitor");
+    }
+  }
+
+  async function submitOperationsDeskRegistration(event) {
+    event.preventDefault();
+    const fullName = String(el.operationsDeskRegisterFullNameInput?.value || "").trim();
+    const phone = String(el.operationsDeskRegisterPhoneInput?.value || "").trim();
+    const email = String(el.operationsDeskRegisterEmailInput?.value || "").trim();
+    const dateOfBirth = String(el.operationsDeskRegisterDateOfBirthInput?.value || "").trim();
+    if (!fullName) {
+      toast("Full name is required.", "error");
+      return;
+    }
+    if (!phone && !email) {
+      toast("Phone or email is required.", "error");
+      return;
+    }
+    if (!dateOfBirth) {
+      toast("Date of birth is required.", "error");
+      return;
+    }
+
+    const submitter = event.submitter || null;
+    setBusy(submitter, true, "Registering...", "Register person");
+    try {
+      const body = {
+        fullName,
+        dateOfBirth,
+      };
+      if (phone) body.phone = phone;
+      if (email) body.email = email;
+      const addressLine1 = String(el.operationsDeskRegisterAddressLine1Input?.value || "").trim();
+      const suburb = String(el.operationsDeskRegisterSuburbInput?.value || "").trim();
+      const city = String(el.operationsDeskRegisterCityInput?.value || "").trim();
+      const province = String(el.operationsDeskRegisterProvinceInput?.value || "").trim();
+      const postalCode = String(el.operationsDeskRegisterPostalCodeInput?.value || "").trim();
+      const country = String(el.operationsDeskRegisterCountryInput?.value || "").trim();
+      if (addressLine1) body.addressLine1 = addressLine1;
+      if (suburb) body.suburb = suburb;
+      if (city) body.city = city;
+      if (province) body.province = province;
+      if (postalCode) body.postalCode = postalCode;
+      if (country) body.country = country;
+
+      const data = await apiRequest("/api/admin/church-life/check-ins/register-member", { method: "POST", body });
+      const member = data?.member || {};
+      const memberRef = String(member?.phone || phone || member?.email || email || member?.memberId || "").trim();
+      fillOperationsDeskDoorFields({ memberRef });
+      setOperationsDeskResult({
+        tone: "success",
+        title: data?.existing ? "Member profile refreshed" : "Member registered",
+        message: `${String(member?.fullName || fullName).trim() || "Member"} is ready for Church Life and app activation.`,
+        context: memberRef ? "Door desk was prefilled with this member reference for the selected service." : "",
+        pills: data?.existing ? [{ tone: "active", label: "Existing member" }] : [{ tone: "success", label: "New member" }],
+      });
+    } finally {
+      setBusy(submitter, false, "Registering...", "Register person");
+    }
+  }
+
+  async function submitOperationsDeskEvent(event) {
+    event.preventDefault();
+    const eventId = String(el.operationsDeskEventSelect?.value || state.operationsDesk?.eventId || "").trim();
+    const ticketToken = String(el.operationsDeskEventTicketTokenInput?.value || "").trim();
+    const registrationId = String(el.operationsDeskEventRegistrationIdInput?.value || "").trim();
+    const registrationKind = String(el.operationsDeskEventRegistrationKindSelect?.value || "").trim().toUpperCase();
+    if (!eventId) {
+      toast("Select a published event first.", "error");
+      return;
+    }
+    if (!ticketToken && !registrationId) {
+      toast("Paste a ticket token or enter a registration ID.", "error");
+      return;
+    }
+
+    const submitter = event.submitter || null;
+    setBusy(submitter, true, "Checking in...", "Check in ticket");
+    try {
+      const body = {};
+      if (ticketToken) body.ticketToken = ticketToken;
+      if (registrationId) body.registrationId = registrationId;
+      if (registrationKind) body.registrationKind = registrationKind;
+      const data = await apiRequest(`/api/admin/church-life/events/${encodeURIComponent(eventId)}/check-in`, {
+        method: "POST",
+        body,
+      });
+      state.operationsDesk.eventId = String(data?.event?.id || eventId).trim();
+      if (el.operationsDeskEventTicketTokenInput) el.operationsDeskEventTicketTokenInput.value = "";
+      if (el.operationsDeskEventRegistrationIdInput) el.operationsDeskEventRegistrationIdInput.value = "";
+      setOperationsDeskResult({
+        tone: data?.idempotent ? "info" : "success",
+        title: data?.idempotent ? "Ticket already checked in" : "Ticket checked in",
+        message: `${String(data?.ticket?.holderName || data?.registration?.memberName || data?.registration?.fullName || "Attendee").trim() || "Attendee"} is confirmed for ${String(data?.event?.title || "this event").trim() || "this event"}.`,
+        context: operationsDeskEventLabel(data?.event),
+        pills: [{ tone: "active", label: labelizeToken(data?.registrationKind || "MEMBER") }],
+      });
+      await loadOperationsDeskEvents();
+    } finally {
+      setBusy(submitter, false, "Checking in...", "Check in ticket");
+    }
+  }
+
+  function operationsDeskHouseholdChildCandidates(row) {
+    const candidates = [
+      String(row?.id || "").trim(),
+      String(row?.selectionKey || "").trim(),
+      ...(Array.isArray(row?.householdChildIds) ? row.householdChildIds.map((id) => String(id || "").trim()) : []),
+    ].filter((id, index, list) => UUID_REGEX.test(id) && list.indexOf(id) === index);
+    return candidates;
+  }
+
+  async function submitOperationsDeskKidsCheckIn(event) {
+    event.preventDefault();
+    const service = await ensureOperationsDeskServiceSelection();
+    if (!service?.id) {
+      toast("Add and publish a service first.", "error");
+      return;
+    }
+
+    const selectedKey = String(el.operationsDeskKidsChildSelect?.value || "").trim();
+    state.operationsDesk.kidsSelectedChildKey = selectedKey;
+    const selectedChild = currentOperationsDeskChildRow();
+    const source = String(selectedChild?.source || "").trim().toUpperCase();
+    const householdChildCandidates = source === "HOUSEHOLD" ? operationsDeskHouseholdChildCandidates(selectedChild) : [];
+    const householdChildId = householdChildCandidates[0] || "";
+    const childName =
+      String(el.operationsDeskKidsChildNameInput?.value || "").trim() ||
+      (!householdChildId ? String(selectedChild?.childName || selectedChild?.childMemberName || "").trim() : "");
+    const parentName =
+      String(el.operationsDeskKidsParentNameInput?.value || "").trim() ||
+      (!householdChildId ? String(selectedChild?.parentMemberName || selectedChild?.parentName || "").trim() : "");
+    const parentPhone =
+      String(el.operationsDeskKidsParentPhoneInput?.value || "").trim() ||
+      (!householdChildId ? String(selectedChild?.parentPhone || "").trim() : "");
+    const parentEmail =
+      String(el.operationsDeskKidsParentEmailInput?.value || "").trim() ||
+      (!householdChildId ? String(selectedChild?.parentEmail || "").trim() : "");
+    const checkInMethod = String(el.operationsDeskKidsCheckInMethodSelect?.value || "TEACHER").trim().toUpperCase();
+    const checkInNotes = String(el.operationsDeskKidsCheckInNotesInput?.value || "").trim();
+
+    if (!householdChildId && !childName) {
+      toast("Select a saved child or enter a walk-in child name.", "error");
+      return;
+    }
+
+    const submitter = event.submitter || null;
+    setBusy(submitter, true, "Checking in...", "Check in child");
+    try {
+      const body = {
+        serviceId: service.id,
+        checkInMethod,
+      };
+      if (householdChildId) body.householdChildId = householdChildId;
+      if (householdChildCandidates.length) body.householdChildIds = householdChildCandidates;
+      if (!householdChildId && childName) body.childName = childName;
+      if (!householdChildId && parentName) body.parentName = parentName;
+      if (!householdChildId && parentPhone) body.parentPhone = parentPhone;
+      if (!householdChildId && parentEmail) body.parentEmail = parentEmail;
+      if (checkInNotes) body.checkInNotes = checkInNotes;
+
+      const data = await apiRequest("/api/admin/church-life/children-check-ins", { method: "POST", body });
+      setOperationsDeskResult({
+        tone: "success",
+        title: "Child checked in",
+        message: `${String(data?.checkIn?.childName || childName || "Child").trim() || "Child"} is now checked in for ${service.serviceName || "this service"}.`,
+        context: operationsDeskServiceLabel(service),
+        pills: [{ tone: "active", label: labelizeToken(data?.checkIn?.checkInMethod || checkInMethod) }],
+      });
+      if (!householdChildId) {
+        fillOperationsDeskKidsWalkInFields({});
+      }
+      if (el.operationsDeskKidsCheckInNotesInput) el.operationsDeskKidsCheckInNotesInput.value = "";
+      state.operationsServiceRows = [];
+      await loadOperationsWorkspace({ view: "services" });
+      await loadOperationsDeskKidsCheckIns(service.id);
+      await loadOperationsDeskKidsRoster({
+        parentRef: state.operationsDesk.kidsRosterParentRef,
+        source: state.operationsDesk.kidsRosterSource,
+        selectedChildKey: householdChildId ? selectedKey : "",
+      });
+    } finally {
+      setBusy(submitter, false, "Checking in...", "Check in child");
+    }
+  }
+
+  async function submitOperationsDeskKidsPickup(event) {
+    event.preventDefault();
+    const service = await ensureOperationsDeskServiceSelection();
+    const checkInId = String(el.operationsDeskKidsPickupSelect?.value || state.operationsDesk?.kidsSelectedCheckInId || "").trim();
+    const checkoutMethod = String(el.operationsDeskKidsCheckoutMethodSelect?.value || "PARENT").trim().toUpperCase();
+    const checkoutNotes = String(el.operationsDeskKidsCheckoutNotesInput?.value || "").trim();
+    if (!checkInId) {
+      toast("Select an open child check-in first.", "error");
+      return;
+    }
+
+    const selectedCheckIn = currentOperationsDeskChildCheckInRow() || findOperationsChildrenCheckInRow(checkInId);
+    const submitter = event.submitter || null;
+    setBusy(submitter, true, "Recording...", "Record pickup");
+    try {
+      const body = { checkoutMethod };
+      if (checkoutNotes) body.checkoutNotes = checkoutNotes;
+      const data = await apiRequest(
+        `/api/admin/church-life/children-check-ins/${encodeURIComponent(checkInId)}/pickup`,
+        { method: "POST", body }
+      );
+      setOperationsDeskResult({
+        tone: "success",
+        title: "Child pickup recorded",
+        message: `${String(data?.checkIn?.childName || selectedCheckIn?.childName || "Child").trim() || "Child"} has been checked out.`,
+        context: service?.id ? operationsDeskServiceLabel(service) : "",
+        pills: [{ tone: "active", label: labelizeToken(data?.checkIn?.checkoutMethod || checkoutMethod) }],
+      });
+      if (el.operationsDeskKidsCheckoutNotesInput) el.operationsDeskKidsCheckoutNotesInput.value = "";
+      state.operationsServiceRows = [];
+      await loadOperationsWorkspace({ view: "services" });
+      await loadOperationsDeskKidsCheckIns(service?.id);
+    } finally {
+      setBusy(submitter, false, "Recording...", "Record pickup");
+    }
   }
 
   async function loadOperationsWorkspace({ view = state.operationsView } = {}) {
@@ -5007,6 +6150,11 @@
   function findOperationsChildRow(rowKey) {
     const targetKey = String(rowKey || "").trim();
     return state.operationsChildrenRows.find((row) => operationsChildRowKey(row) === targetKey) || null;
+  }
+
+  function findOperationsChildrenCheckInRow(checkInId) {
+    const targetId = String(checkInId || "").trim();
+    return state.operationsChildrenCheckInRows.find((row) => String(row?.id || "").trim() === targetId) || null;
   }
 
   async function ensureOperationsServiceRows() {
@@ -6121,9 +7269,175 @@
       });
     }
 
+    if (el.operationsCheckinDeskCard) {
+      el.operationsCheckinDeskCard.addEventListener("click", (event) => {
+        const origin = event.target;
+        if (!(origin instanceof Element)) return;
+        const modeButton = origin.closest("button[data-checkin-desk-mode]");
+        if (modeButton) {
+          const mode = normalizeCheckInDeskMode(modeButton.getAttribute("data-checkin-desk-mode"));
+          state.operationsDesk.mode = mode;
+          renderOperationsDeskUi();
+          if (mode === "event") {
+            void loadOperationsDeskEvents().catch((err) => toast(err?.message || "Could not load events.", "error"));
+          }
+          if (mode === "kids") {
+            void loadOperationsDeskKidsCheckIns(state.operationsDesk.serviceId).catch((err) =>
+              toast(err?.message || "Could not load children check-ins.", "error")
+            );
+          }
+          focusOperationsDesk(mode);
+          return;
+        }
+
+        const doorModeButton = origin.closest("button[data-checkin-door-mode]");
+        if (doorModeButton) {
+          state.operationsDesk.doorMode = normalizeCheckInDoorMode(doorModeButton.getAttribute("data-checkin-door-mode"));
+          renderOperationsDeskUi();
+          focusOperationsDesk("door");
+          return;
+        }
+
+        const kidsActionButton = origin.closest("button[data-checkin-kids-action]");
+        if (kidsActionButton) {
+          state.operationsDesk.kidsAction = normalizeCheckInKidsAction(kidsActionButton.getAttribute("data-checkin-kids-action"));
+          renderOperationsDeskUi();
+          if (state.operationsDesk.kidsAction === "pickup") {
+            void loadOperationsDeskKidsCheckIns(state.operationsDesk.serviceId).catch((err) =>
+              toast(err?.message || "Could not load children check-ins.", "error")
+            );
+          }
+          focusOperationsDesk("kids");
+          return;
+        }
+      });
+    }
+
+    if (el.operationsDeskResetBtn) {
+      el.operationsDeskResetBtn.addEventListener("click", () => {
+        resetOperationsDeskState();
+      });
+    }
+
+    if (el.operationsDeskServiceSelect) {
+      el.operationsDeskServiceSelect.addEventListener("change", () => {
+        state.operationsDesk.serviceId = String(el.operationsDeskServiceSelect.value || "").trim();
+        void loadOperationsDeskLiveData(state.operationsDesk.serviceId).catch((err) =>
+          toast(err?.message || "Could not load live attendance.", "error")
+        );
+        if (normalizeCheckInDeskMode(state.operationsDesk.mode) === "kids") {
+          void loadOperationsDeskKidsCheckIns(state.operationsDesk.serviceId).catch((err) =>
+            toast(err?.message || "Could not load children check-ins.", "error")
+          );
+        }
+      });
+    }
+
+    if (el.operationsDeskLiveRefreshBtn) {
+      el.operationsDeskLiveRefreshBtn.addEventListener("click", () => {
+        void loadOperationsDeskLiveData(state.operationsDesk.serviceId).catch((err) =>
+          toast(err?.message || "Could not load live attendance.", "error")
+        );
+      });
+    }
+
+    if (el.operationsDeskEventRefreshBtn) {
+      el.operationsDeskEventRefreshBtn.addEventListener("click", () => {
+        void loadOperationsDeskEvents().catch((err) => toast(err?.message || "Could not load events.", "error"));
+      });
+    }
+
+    if (el.operationsDeskEventSelect) {
+      el.operationsDeskEventSelect.addEventListener("change", () => {
+        state.operationsDesk.eventId = String(el.operationsDeskEventSelect.value || "").trim();
+      });
+    }
+
+    if (el.operationsDeskKidsSourceSelect) {
+      el.operationsDeskKidsSourceSelect.addEventListener("change", () => {
+        state.operationsDesk.kidsRosterSource = String(el.operationsDeskKidsSourceSelect.value || "HOUSEHOLD").trim().toUpperCase();
+        if (state.operationsDesk.kidsRosterSource === "WALK_IN") {
+          state.operationsDesk.kidsRosterParentRef = "";
+        }
+        void loadOperationsDeskKidsRoster({
+          parentRef: state.operationsDesk.kidsRosterParentRef,
+          source: state.operationsDesk.kidsRosterSource,
+        }).catch((err) => toast(err?.message || "Could not load children roster.", "error"));
+      });
+    }
+
+    if (el.operationsDeskKidsLookupBtn) {
+      el.operationsDeskKidsLookupBtn.addEventListener("click", () => {
+        state.operationsDesk.kidsRosterParentRef = String(el.operationsDeskKidsParentRefInput?.value || "").trim();
+        void loadOperationsDeskKidsRoster({
+          parentRef: state.operationsDesk.kidsRosterParentRef,
+          source: state.operationsDesk.kidsRosterSource,
+        }).catch((err) => toast(err?.message || "Could not load children roster.", "error"));
+      });
+    }
+
+    if (el.operationsDeskKidsChildSelect) {
+      el.operationsDeskKidsChildSelect.addEventListener("change", () => {
+        state.operationsDesk.kidsSelectedChildKey = String(el.operationsDeskKidsChildSelect.value || "").trim();
+        const selectedChild = currentOperationsDeskChildRow();
+        if (selectedChild && String(selectedChild?.source || "").trim().toUpperCase() === "WALK_IN") {
+          fillOperationsDeskKidsWalkInFields(selectedChild);
+        } else if (selectedChild) {
+          if (el.operationsDeskKidsChildNameInput) el.operationsDeskKidsChildNameInput.value = "";
+          if (el.operationsDeskKidsParentNameInput) el.operationsDeskKidsParentNameInput.value = "";
+          if (el.operationsDeskKidsParentPhoneInput) el.operationsDeskKidsParentPhoneInput.value = "";
+          if (el.operationsDeskKidsParentEmailInput) el.operationsDeskKidsParentEmailInput.value = "";
+        }
+      });
+    }
+
+    if (el.operationsDeskKidsPickupSelect) {
+      el.operationsDeskKidsPickupSelect.addEventListener("change", () => {
+        state.operationsDesk.kidsSelectedCheckInId = String(el.operationsDeskKidsPickupSelect.value || "").trim();
+      });
+    }
+
+    if (el.operationsDeskDoorMemberForm) {
+      el.operationsDeskDoorMemberForm.addEventListener("submit", (event) => {
+        submitOperationsDeskDoorMember(event).catch((err) => toast(err?.message || "Could not check in member.", "error"));
+      });
+    }
+
+    if (el.operationsDeskDoorVisitorForm) {
+      el.operationsDeskDoorVisitorForm.addEventListener("submit", (event) => {
+        submitOperationsDeskDoorVisitor(event).catch((err) => toast(err?.message || "Could not check in visitor.", "error"));
+      });
+    }
+
+    if (el.operationsDeskRegistrationForm) {
+      el.operationsDeskRegistrationForm.addEventListener("submit", (event) => {
+        submitOperationsDeskRegistration(event).catch((err) => toast(err?.message || "Could not register person.", "error"));
+      });
+    }
+
+    if (el.operationsDeskEventForm) {
+      el.operationsDeskEventForm.addEventListener("submit", (event) => {
+        submitOperationsDeskEvent(event).catch((err) => toast(err?.message || "Could not check in ticket.", "error"));
+      });
+    }
+
+    if (el.operationsDeskKidsCheckinForm) {
+      el.operationsDeskKidsCheckinForm.addEventListener("submit", (event) => {
+        submitOperationsDeskKidsCheckIn(event).catch((err) => toast(err?.message || "Could not check in child.", "error"));
+      });
+    }
+
+    if (el.operationsDeskKidsPickupForm) {
+      el.operationsDeskKidsPickupForm.addEventListener("submit", (event) => {
+        submitOperationsDeskKidsPickup(event).catch((err) => toast(err?.message || "Could not record pickup.", "error"));
+      });
+    }
+
     if (el.registerDoorPersonBtn) {
       el.registerDoorPersonBtn.addEventListener("click", () => {
-        registerDoorPersonFromPrompt().catch((err) => toast(err?.message || "Could not register person.", "error"));
+        void openOperationsCheckInDesk({ mode: "registration" }).catch((err) =>
+          toast(err?.message || "Could not open registration desk.", "error")
+        );
       });
     }
 
@@ -6135,7 +7449,12 @@
 
     if (el.walkInChildCheckinBtn) {
       el.walkInChildCheckinBtn.addEventListener("click", () => {
-        walkInChildCheckinFromPrompt().catch((err) => toast(err?.message || "Could not check in child.", "error"));
+        void openOperationsCheckInDesk({
+          mode: "kids",
+          kidsAction: "checkin",
+          serviceId: state.operationsChildrenService?.id || state.operationsDesk.serviceId || "",
+          source: "WALK_IN",
+        }).catch((err) => toast(err?.message || "Could not open kids desk.", "error"));
       });
     }
 
@@ -6169,11 +7488,15 @@
         const action = actionEl.getAttribute("data-service-action");
         if (!serviceId || !action) return;
         if (action === "member") {
-          void checkInMemberToServiceFromPrompt(serviceId).catch((err) => toast(err?.message || "Could not check in member.", "error"));
+          void openOperationsCheckInDesk({ mode: "door", doorMode: "member", serviceId }).catch((err) =>
+            toast(err?.message || "Could not open door desk.", "error")
+          );
           return;
         }
         if (action === "visitor") {
-          void checkInVisitorToServiceFromPrompt(serviceId).catch((err) => toast(err?.message || "Could not check in visitor.", "error"));
+          void openOperationsCheckInDesk({ mode: "door", doorMode: "visitor", serviceId }).catch((err) =>
+            toast(err?.message || "Could not open visitor desk.", "error")
+          );
           return;
         }
         if (action === "edit") {
@@ -6196,7 +7519,13 @@
         const action = actionEl.getAttribute("data-child-profile-action");
         if (!rowKey || !action) return;
         if (action === "checkin") {
-          void checkInChildFromRow(rowKey).catch((err) => toast(err?.message || "Could not check in child.", "error"));
+          const row = findOperationsChildRow(rowKey);
+          void openOperationsCheckInDesk({
+            mode: "kids",
+            kidsAction: "checkin",
+            serviceId: state.operationsChildrenService?.id || state.operationsDesk.serviceId || "",
+            childRow: row,
+          }).catch((err) => toast(err?.message || "Could not open kids desk.", "error"));
           return;
         }
         if (action === "edit") {
@@ -6214,7 +7543,13 @@
         const checkInId = actionEl.getAttribute("data-id");
         const action = actionEl.getAttribute("data-child-checkin-action");
         if (!checkInId || action !== "pickup") return;
-        void pickupChildrenCheckIn(checkInId).catch((err) => toast(err?.message || "Could not record pickup.", "error"));
+        const checkInRow = findOperationsChildrenCheckInRow(checkInId);
+        void openOperationsCheckInDesk({
+          mode: "kids",
+          kidsAction: "pickup",
+          serviceId: checkInRow?.serviceId || state.operationsChildrenService?.id || state.operationsDesk.serviceId || "",
+          checkInId,
+        }).catch((err) => toast(err?.message || "Could not open kids pickup desk.", "error"));
       });
     }
 

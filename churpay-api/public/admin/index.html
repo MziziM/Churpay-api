@@ -931,6 +931,316 @@
               <p id="operationsServicesMeta" class="meta-line">Keep upcoming and recently closed services visible without opening a second portal.</p>
             </div>
 
+            <div id="operationsCheckinDeskCard" class="card operations-desk-card">
+              <div class="card-head">
+                <div>
+                  <h2>Check-in Desk</h2>
+                  <p id="operationsDeskMeta" class="meta-line">Run door, registration, event, and kids desk flows from one shared Church Life surface.</p>
+                </div>
+                <div class="filter-actions">
+                  <button id="operationsDeskResetBtn" class="btn ghost" type="button">Clear desk</button>
+                </div>
+              </div>
+
+              <div class="operations-desk-toolbar">
+                <label class="field">
+                  <span>Service</span>
+                  <select id="operationsDeskServiceSelect"></select>
+                </label>
+                <button id="operationsDeskLiveRefreshBtn" class="btn ghost" type="button">Refresh live attendance</button>
+              </div>
+
+              <div class="workspace-tab-strip operations-desk-mode-strip" role="tablist" aria-label="Check-in desk modes">
+                <button class="btn ghost workspace-tab is-active" type="button" data-checkin-desk-mode="door">Door desk</button>
+                <button class="btn ghost workspace-tab" type="button" data-checkin-desk-mode="registration">Registration</button>
+                <button class="btn ghost workspace-tab" type="button" data-checkin-desk-mode="event">Event desk</button>
+                <button class="btn ghost workspace-tab" type="button" data-checkin-desk-mode="kids">Kids desk</button>
+              </div>
+
+              <div class="operations-desk-layout">
+                <div class="operations-desk-main">
+                  <section id="operationsDeskDoorPanel" class="operations-desk-panel">
+                    <div class="workspace-tab-strip operations-desk-submode-strip" role="tablist" aria-label="Door desk modes">
+                      <button class="btn ghost workspace-tab is-active" type="button" data-checkin-door-mode="member">Member</button>
+                      <button class="btn ghost workspace-tab" type="button" data-checkin-door-mode="visitor">Visitor</button>
+                    </div>
+
+                    <form id="operationsDeskDoorMemberForm" class="form-grid operations-desk-form">
+                      <div id="operationsDeskDoorMemberPanel" class="operations-desk-subpanel">
+                        <div class="filter-grid">
+                          <label class="field">
+                            <span>Phone, email, or member ID</span>
+                            <input id="operationsDeskMemberRefInput" type="text" placeholder="0710000000" />
+                          </label>
+                          <label class="field">
+                            <span>Notes</span>
+                            <input id="operationsDeskDoorMemberNotesInput" type="text" placeholder="Optional usher note" />
+                          </label>
+                        </div>
+                        <div class="operations-desk-actions">
+                          <button id="operationsDeskDoorMemberSubmitBtn" class="btn primary" type="submit">Check in member</button>
+                        </div>
+                      </div>
+                    </form>
+
+                    <form id="operationsDeskDoorVisitorForm" class="form-grid operations-desk-form hidden">
+                      <div id="operationsDeskDoorVisitorPanel" class="operations-desk-subpanel">
+                        <div class="filter-grid">
+                          <label class="field">
+                            <span>Visitor name</span>
+                            <input id="operationsDeskVisitorNameInput" type="text" placeholder="Guest name" />
+                          </label>
+                          <label class="field">
+                            <span>Phone</span>
+                            <input id="operationsDeskVisitorPhoneInput" type="text" placeholder="0710000000" />
+                          </label>
+                          <label class="field">
+                            <span>Email</span>
+                            <input id="operationsDeskVisitorEmailInput" type="email" placeholder="guest@example.com" />
+                          </label>
+                          <label class="field">
+                            <span>Date of birth</span>
+                            <input id="operationsDeskVisitorDateOfBirthInput" type="date" />
+                          </label>
+                          <label class="field">
+                            <span>Home address</span>
+                            <input id="operationsDeskVisitorAddressInput" type="text" placeholder="Optional" />
+                          </label>
+                          <label class="field">
+                            <span>Came with</span>
+                            <input id="operationsDeskVisitorCameWithInput" type="text" placeholder="Optional" />
+                          </label>
+                          <label class="field">
+                            <span>Heard about</span>
+                            <input id="operationsDeskVisitorHeardAboutInput" type="text" placeholder="Optional" />
+                          </label>
+                          <label class="field">
+                            <span>Notes</span>
+                            <input id="operationsDeskVisitorNotesInput" type="text" placeholder="Optional usher note" />
+                          </label>
+                        </div>
+                        <div class="operations-desk-actions">
+                          <button id="operationsDeskDoorVisitorSubmitBtn" class="btn primary" type="submit">Check in visitor</button>
+                        </div>
+                      </div>
+                    </form>
+                  </section>
+
+                  <section id="operationsDeskRegistrationPanel" class="operations-desk-panel hidden">
+                    <form id="operationsDeskRegistrationForm" class="form-grid operations-desk-form">
+                      <div class="filter-grid">
+                        <label class="field">
+                          <span>Full name</span>
+                          <input id="operationsDeskRegisterFullNameInput" type="text" placeholder="Member full name" />
+                        </label>
+                        <label class="field">
+                          <span>Phone</span>
+                          <input id="operationsDeskRegisterPhoneInput" type="text" placeholder="0710000000" />
+                        </label>
+                        <label class="field">
+                          <span>Email</span>
+                          <input id="operationsDeskRegisterEmailInput" type="email" placeholder="member@example.com" />
+                        </label>
+                        <label class="field">
+                          <span>Date of birth</span>
+                          <input id="operationsDeskRegisterDateOfBirthInput" type="date" />
+                        </label>
+                        <label class="field">
+                          <span>Address line 1</span>
+                          <input id="operationsDeskRegisterAddressLine1Input" type="text" placeholder="Optional" />
+                        </label>
+                        <label class="field">
+                          <span>Suburb</span>
+                          <input id="operationsDeskRegisterSuburbInput" type="text" placeholder="Optional" />
+                        </label>
+                        <label class="field">
+                          <span>City</span>
+                          <input id="operationsDeskRegisterCityInput" type="text" placeholder="Optional" />
+                        </label>
+                        <label class="field">
+                          <span>Province</span>
+                          <input id="operationsDeskRegisterProvinceInput" type="text" placeholder="Optional" />
+                        </label>
+                        <label class="field">
+                          <span>Postal code</span>
+                          <input id="operationsDeskRegisterPostalCodeInput" type="text" placeholder="Optional" />
+                        </label>
+                        <label class="field">
+                          <span>Country</span>
+                          <input id="operationsDeskRegisterCountryInput" type="text" placeholder="Optional" />
+                        </label>
+                      </div>
+                      <div class="operations-desk-actions">
+                        <button id="operationsDeskRegistrationSubmitBtn" class="btn primary" type="submit">Register person</button>
+                      </div>
+                    </form>
+                  </section>
+
+                  <section id="operationsDeskEventPanel" class="operations-desk-panel hidden">
+                    <form id="operationsDeskEventForm" class="form-grid operations-desk-form">
+                      <div class="operations-desk-toolbar">
+                        <label class="field">
+                          <span>Published event</span>
+                          <select id="operationsDeskEventSelect"></select>
+                        </label>
+                        <button id="operationsDeskEventRefreshBtn" class="btn ghost" type="button">Refresh events</button>
+                      </div>
+                      <div class="filter-grid">
+                        <label class="field">
+                          <span>Ticket token or QR value</span>
+                          <input id="operationsDeskEventTicketTokenInput" type="text" placeholder="Paste ticket token or link" />
+                        </label>
+                        <label class="field">
+                          <span>Registration ID</span>
+                          <input id="operationsDeskEventRegistrationIdInput" type="text" placeholder="Optional" />
+                        </label>
+                        <label class="field">
+                          <span>Registration kind</span>
+                          <select id="operationsDeskEventRegistrationKindSelect">
+                            <option value="">Auto-detect</option>
+                            <option value="MEMBER">Member</option>
+                            <option value="EXTERNAL">External</option>
+                          </select>
+                        </label>
+                      </div>
+                      <div class="operations-desk-actions">
+                        <button id="operationsDeskEventSubmitBtn" class="btn primary" type="submit">Check in ticket</button>
+                      </div>
+                    </form>
+                  </section>
+
+                  <section id="operationsDeskKidsPanel" class="operations-desk-panel hidden">
+                    <div class="workspace-tab-strip operations-desk-submode-strip" role="tablist" aria-label="Kids desk actions">
+                      <button class="btn ghost workspace-tab is-active" type="button" data-checkin-kids-action="checkin">Check in</button>
+                      <button class="btn ghost workspace-tab" type="button" data-checkin-kids-action="pickup">Pickup</button>
+                    </div>
+
+                    <form id="operationsDeskKidsCheckinForm" class="form-grid operations-desk-form">
+                      <div id="operationsDeskKidsCheckinPanel" class="operations-desk-subpanel">
+                        <div class="operations-desk-toolbar">
+                          <label class="field">
+                            <span>Roster source</span>
+                            <select id="operationsDeskKidsSourceSelect">
+                              <option value="HOUSEHOLD">Household</option>
+                              <option value="ALL">All profiles</option>
+                              <option value="WALK_IN">Walk-ins</option>
+                            </select>
+                          </label>
+                          <label class="field">
+                            <span>Parent reference</span>
+                            <input id="operationsDeskKidsParentRefInput" type="text" placeholder="Phone, email, or member ID" />
+                          </label>
+                          <button id="operationsDeskKidsLookupBtn" class="btn ghost" type="button">Load roster</button>
+                        </div>
+                        <p id="operationsDeskKidsRosterMeta" class="meta-line">Load a household roster or fall back to a walk-in child entry.</p>
+                        <div class="filter-grid">
+                          <label class="field">
+                            <span>Saved child profile</span>
+                            <select id="operationsDeskKidsChildSelect"></select>
+                          </label>
+                          <label class="field">
+                            <span>Check-in method</span>
+                            <select id="operationsDeskKidsCheckInMethodSelect">
+                              <option value="TEACHER">Teacher</option>
+                              <option value="USHER">Usher</option>
+                              <option value="KIOSK">Kiosk</option>
+                              <option value="MANUAL">Manual</option>
+                              <option value="QR">QR</option>
+                            </select>
+                          </label>
+                          <label class="field">
+                            <span>Child name</span>
+                            <input id="operationsDeskKidsChildNameInput" type="text" placeholder="Leave blank when using a saved child" />
+                          </label>
+                          <label class="field">
+                            <span>Parent name</span>
+                            <input id="operationsDeskKidsParentNameInput" type="text" placeholder="Optional" />
+                          </label>
+                          <label class="field">
+                            <span>Parent phone</span>
+                            <input id="operationsDeskKidsParentPhoneInput" type="text" placeholder="Optional" />
+                          </label>
+                          <label class="field">
+                            <span>Parent email</span>
+                            <input id="operationsDeskKidsParentEmailInput" type="email" placeholder="Optional" />
+                          </label>
+                          <label class="field">
+                            <span>Check-in notes</span>
+                            <input id="operationsDeskKidsCheckInNotesInput" type="text" placeholder="Optional" />
+                          </label>
+                        </div>
+                        <div class="operations-desk-actions">
+                          <button id="operationsDeskKidsCheckinSubmitBtn" class="btn primary" type="submit">Check in child</button>
+                        </div>
+                      </div>
+                    </form>
+
+                    <form id="operationsDeskKidsPickupForm" class="form-grid operations-desk-form hidden">
+                      <div id="operationsDeskKidsPickupPanel" class="operations-desk-subpanel">
+                        <div class="filter-grid">
+                          <label class="field">
+                            <span>Open child check-in</span>
+                            <select id="operationsDeskKidsPickupSelect"></select>
+                          </label>
+                          <label class="field">
+                            <span>Checkout method</span>
+                            <select id="operationsDeskKidsCheckoutMethodSelect">
+                              <option value="PARENT">Parent</option>
+                              <option value="TEACHER">Teacher</option>
+                              <option value="USHER">Usher</option>
+                              <option value="KIOSK">Kiosk</option>
+                              <option value="MANUAL">Manual</option>
+                            </select>
+                          </label>
+                          <label class="field">
+                            <span>Checkout notes</span>
+                            <input id="operationsDeskKidsCheckoutNotesInput" type="text" placeholder="Optional" />
+                          </label>
+                        </div>
+                        <div class="operations-desk-actions">
+                          <button id="operationsDeskKidsPickupSubmitBtn" class="btn primary" type="submit">Record pickup</button>
+                        </div>
+                      </div>
+                    </form>
+                  </section>
+                </div>
+
+                <aside class="operations-desk-side">
+                  <section class="operations-desk-context">
+                    <div class="card-head operations-desk-context-head">
+                      <div>
+                        <h3>Desk result</h3>
+                        <p class="meta-line">Latest outcome from the shared desk.</p>
+                      </div>
+                    </div>
+                    <div id="operationsDeskResult" class="empty-state">Choose a desk flow or use a row action below to prefill the next step.</div>
+                  </section>
+
+                  <section class="operations-desk-context">
+                    <div class="card-head operations-desk-context-head">
+                      <div>
+                        <h3>Live attendance</h3>
+                        <p id="operationsDeskLiveMeta" class="meta-line">Select a service to load live attendance context.</p>
+                      </div>
+                    </div>
+                    <div id="operationsDeskLiveSummary" class="card-grid operations-desk-summary-grid"></div>
+                    <div class="table-wrap operations-desk-live-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Person</th>
+                            <th>Method</th>
+                            <th>Checked in</th>
+                          </tr>
+                        </thead>
+                        <tbody id="operationsDeskLiveBody"></tbody>
+                      </table>
+                    </div>
+                  </section>
+                </aside>
+              </div>
+            </div>
+
             <div class="card">
               <div class="table-wrap">
                 <table>
