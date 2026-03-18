@@ -86,29 +86,67 @@
     </form>
   </dialog>
 
-  <dialog id="churchDialog" class="confirm-dialog">
-    <form method="dialog" class="confirm-card dialog-form" id="churchDialogForm">
-      <div class="dialog-head">
-        <h3 id="churchDialogTitle">Create church</h3>
-        <p class="meta-line">Keep church identity and activation state together in one lightweight admin form.</p>
-      </div>
-      <div class="dialog-body">
-        <div class="form-grid">
-          <label class="field">
-            <span>Church name</span>
-            <input id="churchDialogName" type="text" required />
-          </label>
-          <label class="field">
-            <span>Join code (optional)</span>
-            <input id="churchDialogJoinCode" type="text" placeholder="Auto-generate if blank" />
-          </label>
-          <label class="field field-checkbox">
-            <input id="churchDialogActive" type="checkbox" checked />
-            <span>Active</span>
-          </label>
+  <dialog id="churchDialog" class="confirm-dialog confirm-dialog-wide super-form-dialog">
+    <form method="dialog" class="confirm-card dialog-form super-form-card church-form-card" id="churchDialogForm" style="width:100%;">
+      <div class="dialog-head super-form-head">
+        <div class="super-form-head-copy">
+          <p class="form-kicker">Church profile</p>
+          <h3 id="churchDialogTitle">Create church</h3>
+          <p id="churchDialogMeta" class="meta-line">Set up the church identity here, then continue into bank accounts and access from the workspace detail panel.</p>
         </div>
       </div>
-      <menu class="dialog-foot">
+      <div class="dialog-body super-form-body">
+        <aside class="super-form-aside">
+          <div class="super-form-aside-copy">
+            <p class="form-kicker">Why this form</p>
+            <h4>Use a full surface for church setup</h4>
+            <p>Church records are operational profiles, so this form gives identity and activation state enough room to be reviewed calmly before saving.</p>
+          </div>
+          <ul class="super-form-aside-list">
+            <li>Name and join code stay together as the core identity pair.</li>
+            <li>Activation remains visible without being cramped into the same small dialog rhythm as confirm flows.</li>
+            <li>Advanced profile tools like bank accounts and accountant access remain in the main church workspace after save.</li>
+          </ul>
+        </aside>
+        <div class="super-form-main">
+          <section class="super-form-section">
+            <div class="super-form-section-head">
+              <div>
+                <p class="form-kicker">Identity</p>
+                <h4>Church details</h4>
+              </div>
+              <p class="meta-line">Keep the public-facing church name and internal join code aligned.</p>
+            </div>
+            <div class="form-grid super-form-grid">
+              <label class="field">
+                <span>Church name</span>
+                <input id="churchDialogName" type="text" required />
+              </label>
+              <label class="field">
+                <span>Join code</span>
+                <input id="churchDialogJoinCode" type="text" placeholder="Auto-generate if blank" />
+              </label>
+            </div>
+          </section>
+          <section class="super-form-section">
+            <div class="super-form-section-head">
+              <div>
+                <p class="form-kicker">Platform state</p>
+                <h4>Activation</h4>
+              </div>
+              <p class="meta-line">Use this state to control whether the church is live in the portfolio.</p>
+            </div>
+            <div class="super-form-toggle-card">
+              <label class="field field-checkbox super-form-toggle">
+                <input id="churchDialogActive" type="checkbox" checked />
+                <span>Active</span>
+              </label>
+              <p class="meta-line">Disabled churches remain visible in Super but should not be treated as active operating churches.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+      <menu class="dialog-foot super-form-foot">
         <button type="submit" value="cancel" class="btn ghost">Cancel</button>
         <button id="churchDialogSaveBtn" type="submit" value="ok" class="btn primary">Save</button>
       </menu>

@@ -10,47 +10,36 @@
   const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";
 
   const TAB_PATHS = {
-    dashboard: "/super/overview",
-    analytics: "/super/revenue",
+    dashboard: "/super/dashboard",
     churches: "/super/churches",
     onboarding: "/super/onboarding",
-    bookings: "/super/growth-ops",
     jobs: "/super/jobs",
     transactions: "/super/transactions",
     funds: "/super/funds",
     members: "/super/members",
-    settings: "/super/platform-control",
+    settings: "/super/settings",
     audit: "/super/audit-logs",
   };
 
   const TAB_TITLES = {
-    dashboard: "Overview",
-    analytics: "Revenue",
+    dashboard: "Dashboard",
     churches: "Churches",
     onboarding: "Onboarding",
-    bookings: "Growth Ops",
     jobs: "Jobs",
     transactions: "Transactions",
     funds: "Funds",
     members: "Members",
-    settings: "Platform",
+    settings: "Settings",
     audit: "Audit Logs",
   };
 
   const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "qr", "members"];
   const ACCOUNTANT_DEFAULT_TABS = ["dashboard", "transactions", "statements"];
-  const PRAYER_POLICY_EDITABLE_ROLES = ["super", "admin", "pastor", "prayer_team_lead", "volunteer", "usher", "teacher", "finance"];
-  const PRAYER_POLICY_DEFAULTS = Object.freeze({
-    blockedRoles: ["finance"],
-    assignRoles: ["super", "admin", "pastor", "prayer_team_lead"],
-    readAllRoles: ["super", "admin", "pastor", "prayer_team_lead"],
-  });
 
   const state = {
     token: "",
     profile: null,
     currentTab: "dashboard",
-    analyticsDays: 30,
     selectedChurchId: "",
     selectedChurchDetail: null,
     churchBankDialogChurchId: "",
@@ -58,13 +47,6 @@
     churchBankAccountsDraft: [],
     churchDialogMode: "create",
     churchDialogId: "",
-    churchDialogInitialGrowthStatus: "",
-    churchDialogInitialGrowthNote: "",
-    churchDialogInitialAccountantTabs: [],
-    churchDialogInitialHasCustomAccountantTabs: false,
-    churchDialogInitialPrayerPolicy: {},
-    churchDialogInitialBankAccounts: [],
-    churchDialogBankAccountsDraft: [],
     churches: [],
     churchRows: [],
     memberRows: [],
@@ -74,7 +56,6 @@
     onboardingRows: [],
     selectedOnboardingDetail: null,
     onboardingEditDraft: null,
-    bookingRows: [],
     jobsRows: [],
     selectedOnboardingId: "",
     selectedJobId: "",
@@ -84,10 +65,8 @@
     legalDocEditingKey: "",
     loaded: {
       dashboard: false,
-      analytics: false,
       churches: false,
       onboarding: false,
-      bookings: false,
       jobs: false,
       transactions: false,
       funds: false,
@@ -107,12 +86,6 @@
       offset: 0,
     },
     onboardingFilters: {
-      status: "",
-      search: "",
-      limit: 50,
-      offset: 0,
-    },
-    bookingFilters: {
       status: "",
       search: "",
       limit: 50,
@@ -161,10 +134,6 @@
     refreshBtn: $("refreshBtn"),
     logoutBtn: $("logoutBtn"),
     statusInline: $("statusInline"),
-    workspaceDock: $("workspaceDock"),
-    workspaceDockLabel: $("workspaceDockLabel"),
-    workspaceDockTitle: $("workspaceDockTitle"),
-    workspaceDockActions: $("workspaceDockActions"),
     themeToggleBtn: $("themeToggleBtn"),
 
     sidebar: $("sidebar"),
@@ -179,35 +148,14 @@
     statWeekTotal: $("statWeekTotal"),
     statMonthTotal: $("statMonthTotal"),
     statTotalProcessed: $("statTotalProcessed"),
+    statTotalPayfastFees: $("statTotalPayfastFees"),
+    statTotalFeesCollected: $("statTotalFeesCollected"),
+    statTotalSuperadminCut: $("statTotalSuperadminCut"),
     statNetPlatformRevenue: $("statNetPlatformRevenue"),
     statChurches: $("statChurches"),
     statFunds: $("statFunds"),
     statFailed: $("statFailed"),
-    statTotalFeesCollected: $("statTotalFeesCollected"),
-    statTotalPayfastFees: $("statTotalPayfastFees"),
-    statTotalSuperadminCut: $("statTotalSuperadminCut"),
-    statMonthFeeTotal: $("statMonthFeeTotal"),
-    statSubscriptionMonthTotal: $("statSubscriptionMonthTotal"),
-    statActiveSubscriptions: $("statActiveSubscriptions"),
-    statTrialingSubscriptions: $("statTrialingSubscriptions"),
-    statPastDueSubscriptions: $("statPastDueSubscriptions"),
-    statProjectedMrr: $("statProjectedMrr"),
-    statProjectedArr: $("statProjectedArr"),
-    statRenewalsNext30Days: $("statRenewalsNext30Days"),
     dashboardRecentBody: $("dashboardRecentBody"),
-    analyticsDaysSelect: $("analyticsDaysSelect"),
-    refreshAnalyticsBtn: $("refreshAnalyticsBtn"),
-    analyticsMeta: $("analyticsMeta"),
-    analyticsSessionsTotal: $("analyticsSessionsTotal"),
-    analyticsPageViewsTotal: $("analyticsPageViewsTotal"),
-    analyticsBookingsTotal: $("analyticsBookingsTotal"),
-    analyticsContactMessagesTotal: $("analyticsContactMessagesTotal"),
-    analyticsTrialsTotal: $("analyticsTrialsTotal"),
-    analyticsNewMembersTotal: $("analyticsNewMembersTotal"),
-    analyticsTrafficChart: $("analyticsTrafficChart"),
-    analyticsPipelineChart: $("analyticsPipelineChart"),
-    analyticsTopPagesBody: $("analyticsTopPagesBody"),
-    analyticsGrowthBody: $("analyticsGrowthBody"),
 
     openCreateChurchBtn: $("openCreateChurchBtn"),
     churchSearchInput: $("churchSearchInput"),
@@ -215,16 +163,6 @@
     applyChurchFiltersBtn: $("applyChurchFiltersBtn"),
     churchesBody: $("churchesBody"),
     churchDetailsMeta: $("churchDetailsMeta"),
-    churchDetailGrowthStatus: $("churchDetailGrowthStatus"),
-    churchDetailProcessedTotal: $("churchDetailProcessedTotal"),
-    churchDetailRecentTxCount: $("churchDetailRecentTxCount"),
-    churchDetailStaffCount: $("churchDetailStaffCount"),
-    churchDetailFundsCount: $("churchDetailFundsCount"),
-    churchDetailLastActivity: $("churchDetailLastActivity"),
-    inviteChurchAdminBtn: $("inviteChurchAdminBtn"),
-    markChurchGrowthPastDueBtn: $("markChurchGrowthPastDueBtn"),
-    cancelChurchGrowthBtn: $("cancelChurchGrowthBtn"),
-    churchGrowthActionMeta: $("churchGrowthActionMeta"),
     churchDetailFundsBody: $("churchDetailFundsBody"),
     churchDetailAdminsBody: $("churchDetailAdminsBody"),
     churchDetailTransactionsBody: $("churchDetailTransactionsBody"),
@@ -260,23 +198,6 @@
     onboardingDeleteBtn: $("onboardingDeleteBtn"),
     onboardingActionMeta: $("onboardingActionMeta"),
     onboardingReviewNoteInput: $("onboardingReviewNoteInput"),
-    bookingsStatusSelect: $("bookingsStatusSelect"),
-    bookingsSearchInput: $("bookingsSearchInput"),
-    bookingsLimitInput: $("bookingsLimitInput"),
-    applyBookingsFiltersBtn: $("applyBookingsFiltersBtn"),
-    refreshBookingsBtn: $("refreshBookingsBtn"),
-    bookingsMeta: $("bookingsMeta"),
-    crmLeadsTotal: $("crmLeadsTotal"),
-    crmBookedTotal: $("crmBookedTotal"),
-    crmPendingOnboardingTotal: $("crmPendingOnboardingTotal"),
-    crmGrowthActiveTotal: $("crmGrowthActiveTotal"),
-    crmAtRiskTotal: $("crmAtRiskTotal"),
-    crmPipelineRowsTotal: $("crmPipelineRowsTotal"),
-    crmPipelineMeta: $("crmPipelineMeta"),
-    crmPipelineBody: $("crmPipelineBody"),
-    crmTrendMeta: $("crmTrendMeta"),
-    crmTrendChart: $("crmTrendChart"),
-    bookingsBody: $("bookingsBody"),
     documentPreviewDialog: $("documentPreviewDialog"),
     documentPreviewTitle: $("documentPreviewTitle"),
     documentPreviewMeta: $("documentPreviewMeta"),
@@ -314,27 +235,11 @@
 
     churchDialog: $("churchDialog"),
     churchDialogForm: $("churchDialogForm"),
-    churchDialogChip: $("churchDialogChip"),
     churchDialogTitle: $("churchDialogTitle"),
     churchDialogMeta: $("churchDialogMeta"),
-    churchDialogStatusBadge: $("churchDialogStatusBadge"),
     churchDialogName: $("churchDialogName"),
     churchDialogJoinCode: $("churchDialogJoinCode"),
     churchDialogActive: $("churchDialogActive"),
-    churchDialogAccountantMeta: $("churchDialogAccountantMeta"),
-    churchDialogAccTabDashboard: $("churchDialogAccTabDashboard"),
-    churchDialogAccTabTransactions: $("churchDialogAccTabTransactions"),
-    churchDialogAccTabStatements: $("churchDialogAccTabStatements"),
-    churchDialogAccTabFunds: $("churchDialogAccTabFunds"),
-    churchDialogAccTabQr: $("churchDialogAccTabQr"),
-    churchDialogAccTabMembers: $("churchDialogAccTabMembers"),
-    churchDialogPrayerPolicyMeta: $("churchDialogPrayerPolicyMeta"),
-    churchDialogBankAccountsMeta: $("churchDialogBankAccountsMeta"),
-    churchDialogBankAccountsList: $("churchDialogBankAccountsList"),
-    churchDialogAddBankAccountBtn: $("churchDialogAddBankAccountBtn"),
-    churchDialogGrowthStatus: $("churchDialogGrowthStatus"),
-    churchDialogGrowthMeta: $("churchDialogGrowthMeta"),
-    churchDialogGrowthNote: $("churchDialogGrowthNote"),
     churchDialogSaveBtn: $("churchDialogSaveBtn"),
 
     churchBankDialog: $("churchBankDialog"),
@@ -490,272 +395,11 @@
     return `R ${n.toFixed(2)}`;
   }
 
-  function formatCount(value) {
-    const n = Number(value || 0);
-    if (!Number.isFinite(n)) return "0";
-    return new Intl.NumberFormat("en-ZA").format(Math.round(n));
-  }
-
   function formatDate(value) {
     if (!value) return "-";
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return String(value);
     return d.toLocaleString();
-  }
-
-  function formatDateOnly(value) {
-    if (!value) return "-";
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return String(value);
-    return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-  }
-
-  function formatShortDateLabel(value) {
-    if (!value) return "";
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return String(value).slice(5);
-    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  }
-
-  function normalizeGrowthStatus(value) {
-    const key = String(value || "").trim().toUpperCase();
-    if (!key) return "INACTIVE";
-    if (key === "CANCELED") return "CANCELLED";
-    return key;
-  }
-
-  function growthStatusBadgeClass(value) {
-    const key = normalizeGrowthStatus(value);
-    if (key === "ACTIVE") return "active";
-    if (["PENDING", "TRIALING", "GRACE"].includes(key)) return "pending";
-    if (["PAST_DUE", "CANCELLED"].includes(key)) return "failed";
-    return "inactive";
-  }
-
-  function formatContactSummary(name, email, phone) {
-    const bits = [];
-    const fullName = String(name || "").trim();
-    const safeEmail = String(email || "").trim();
-    const safePhone = String(phone || "").trim();
-    if (fullName) bits.push(fullName);
-    if (safeEmail) bits.push(safeEmail);
-    if (safePhone && safePhone !== safeEmail) bits.push(safePhone);
-    return bits.join(" | ") || "-";
-  }
-
-  function pickLatestTimestamp(values) {
-    const timestamps = (Array.isArray(values) ? values : [])
-      .map((value) => {
-        const parsed = new Date(value || "").getTime();
-        return Number.isFinite(parsed) ? parsed : 0;
-      })
-      .filter((value) => value > 0);
-    if (!timestamps.length) return "";
-    return new Date(Math.max(...timestamps)).toISOString();
-  }
-
-  function renderInsightChart(container, config = {}) {
-    if (!container) return;
-    const labels = Array.isArray(config.labels) ? config.labels : [];
-    const series = (Array.isArray(config.series) ? config.series : [])
-      .map((row) => ({
-        label: String(row?.label || "").trim() || "Series",
-        color: String(row?.color || "var(--primary)"),
-        values: Array.isArray(row?.values) ? row.values.map((value) => Number(value || 0)) : [],
-      }))
-      .filter((row) => row.values.length);
-    const pointCount = Math.max(labels.length, ...series.map((row) => row.values.length), 0);
-
-    if (!pointCount || !series.length) {
-      container.innerHTML = `<div class="insight-empty">${escapeHtml(config.emptyMessage || "No chart data available.")}</div>`;
-      return;
-    }
-
-    const normalizedSeries = series.map((row) => ({
-      ...row,
-      values: Array.from({ length: pointCount }, (_unused, index) => Number(row.values[index] || 0)),
-    }));
-    const maxValue = Math.max(1, ...normalizedSeries.flatMap((row) => row.values));
-    const width = 720;
-    const height = 220;
-    const padding = { top: 12, right: 14, bottom: 30, left: 36 };
-    const innerWidth = width - padding.left - padding.right;
-    const innerHeight = height - padding.top - padding.bottom;
-    const xFor = (index) =>
-      pointCount === 1 ? padding.left + innerWidth / 2 : padding.left + (innerWidth * index) / (pointCount - 1);
-    const yFor = (value) => padding.top + innerHeight - (Number(value || 0) / maxValue) * innerHeight;
-
-    const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-      const value = Math.round(maxValue * ratio);
-      const y = yFor(value);
-      return `
-        <line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" stroke="rgba(148, 163, 184, 0.16)" stroke-width="1" />
-        <text x="${padding.left - 8}" y="${y + 4}" font-size="11" fill="rgba(148, 163, 184, 0.88)" text-anchor="end">${escapeHtml(formatCount(value))}</text>
-      `;
-    });
-
-    const labelIndexes = Array.from(
-      new Set(
-        [0, Math.floor((pointCount - 1) / 3), Math.floor(((pointCount - 1) * 2) / 3), pointCount - 1].filter(
-          (value) => value >= 0 && value < pointCount
-        )
-      )
-    );
-
-    const xLabels = labelIndexes
-      .map((index) => {
-        const label = labels[index] || "";
-        return `
-          <text x="${xFor(index)}" y="${height - 8}" font-size="11" fill="rgba(148, 163, 184, 0.88)" text-anchor="middle">
-            ${escapeHtml(formatShortDateLabel(label))}
-          </text>
-        `;
-      })
-      .join("");
-
-    const lineSeries = normalizedSeries
-      .map((row) => {
-        const points = row.values.map((value, index) => `${xFor(index)},${yFor(value)}`).join(" ");
-        const lastIndex = row.values.length - 1;
-        return `
-          <polyline fill="none" stroke="${escapeHtml(row.color)}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${points}" />
-          <circle cx="${xFor(lastIndex)}" cy="${yFor(row.values[lastIndex])}" r="4" fill="${escapeHtml(row.color)}" />
-        `;
-      })
-      .join("");
-
-    const legend = normalizedSeries
-      .map((row) => {
-        const lastValue = row.values[row.values.length - 1] || 0;
-        return `
-          <span class="insight-legend-item">
-            <span class="insight-swatch" style="background:${escapeHtml(row.color)};"></span>
-            <span>${escapeHtml(row.label)}: ${escapeHtml(formatCount(lastValue))}</span>
-          </span>
-        `;
-      })
-      .join("");
-
-    const summary = Array.isArray(config.summaryBadges)
-      ? config.summaryBadges
-          .filter((row) => row && row.label)
-          .map(
-            (row) =>
-              `<span class="badge ${escapeHtml(row.kind || "pending")}">${escapeHtml(row.label)}: ${escapeHtml(
-                row.value || "-"
-              )}</span>`
-          )
-          .join("")
-      : "";
-
-    container.innerHTML = `
-      <svg class="insight-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
-        ${yTicks.join("")}
-        <line x1="${padding.left}" y1="${height - padding.bottom}" x2="${width - padding.right}" y2="${height - padding.bottom}" stroke="rgba(148, 163, 184, 0.2)" stroke-width="1" />
-        ${lineSeries}
-        ${xLabels}
-      </svg>
-      <div class="insight-legend">${legend}</div>
-      ${summary ? `<div class="insight-summary">${summary}</div>` : ""}
-    `;
-  }
-
-  function deriveCrmPipelineRows({ bookings = [], onboarding = [], churches = [] } = {}) {
-    const rowsByKey = new Map();
-    const priorityByStage = {
-      "AT RISK": 6,
-      "GROWTH ACTIVE": 5,
-      ACTIVATION: 4,
-      ONBOARDING: 3,
-      "DEMO CONFIRMED": 2,
-      "DEMO BOOKED": 1,
-      LEAD: 0,
-    };
-
-    function rowKey({ churchId, joinCode, churchName }) {
-      if (churchId) return `church:${churchId}`;
-      const safeJoinCode = String(joinCode || "").trim().toUpperCase();
-      if (safeJoinCode) return `join:${safeJoinCode}`;
-      return `name:${String(churchName || "").trim().toLowerCase()}`;
-    }
-
-    function upsert(nextRow) {
-      const key = rowKey(nextRow);
-      const existing = rowsByKey.get(key);
-      if (!existing || Number(nextRow.priority || 0) >= Number(existing.priority || 0)) {
-        rowsByKey.set(key, nextRow);
-      }
-    }
-
-    churches.forEach((church) => {
-      const growthStatus = normalizeGrowthStatus(church?.churchOperationsSubscription?.status || church?.operationsSubscriptionStatus);
-      const atRisk = ["PAST_DUE", "CANCELLED"].includes(growthStatus);
-      upsert({
-        churchId: church?.id || "",
-        churchName: church?.name || "Church",
-        joinCode: church?.joinCode || "",
-        stage: atRisk ? "AT RISK" : growthStatus === "ACTIVE" ? "GROWTH ACTIVE" : "ACTIVATION",
-        growthStatus,
-        contact: "-",
-        source: "Church",
-        nextStep: atRisk ? "Review payment and subscription status" : growthStatus === "ACTIVE" ? "Support retention and growth" : "Finish growth activation",
-        updatedAt:
-          church?.churchOperationsSubscription?.currentPeriodEnd ||
-          church?.churchOperationsSubscription?.startedAt ||
-          church?.createdAt ||
-          "",
-        priority: atRisk ? priorityByStage["AT RISK"] : growthStatus === "ACTIVE" ? priorityByStage["GROWTH ACTIVE"] : priorityByStage.ACTIVATION,
-      });
-    });
-
-    onboarding.forEach((request) => {
-      const status = String(request?.verificationStatus || "").trim().toLowerCase();
-      upsert({
-        churchId: request?.approvedChurchId || "",
-        churchName: request?.churchName || "Church",
-        joinCode: request?.requestedJoinCode || "",
-        stage: status === "approved" ? "ACTIVATION" : "ONBOARDING",
-        growthStatus: status === "approved" ? "PENDING" : "INACTIVE",
-        contact: formatContactSummary(request?.adminFullName, request?.adminEmail, request?.adminPhone),
-        source: "Onboarding",
-        nextStep:
-          status === "approved"
-            ? "Activate growth and confirm admin setup"
-            : status === "rejected"
-            ? "Fix documents and resubmit"
-            : "Review documents and approve",
-        updatedAt: request?.verifiedAt || request?.updatedAt || request?.createdAt || "",
-        priority: status === "approved" ? priorityByStage.ACTIVATION : priorityByStage.ONBOARDING,
-      });
-    });
-
-    bookings.forEach((booking) => {
-      const status = String(booking?.bookingStatus || "BOOKED").trim().toUpperCase();
-      upsert({
-        churchId: "",
-        churchName: booking?.churchName || "Prospect",
-        joinCode: "",
-        stage: status === "CONFIRMED" ? "DEMO CONFIRMED" : status === "BOOKED" ? "DEMO BOOKED" : "LEAD",
-        growthStatus: "INACTIVE",
-        contact: formatContactSummary(booking?.fullName, booking?.email, booking?.phone),
-        source: "Demo booking",
-        nextStep:
-          status === "CONFIRMED"
-            ? "Move into onboarding"
-            : status === "BOOKED"
-            ? "Confirm the demo slot"
-            : "Re-engage this lead",
-        updatedAt: booking?.createdAt || "",
-        priority: status === "CONFIRMED" ? priorityByStage["DEMO CONFIRMED"] : status === "BOOKED" ? priorityByStage["DEMO BOOKED"] : priorityByStage.LEAD,
-      });
-    });
-
-    return Array.from(rowsByKey.values()).sort((left, right) => {
-      const leftTime = new Date(left?.updatedAt || 0).getTime();
-      const rightTime = new Date(right?.updatedAt || 0).getTime();
-      if ((right.priority || 0) !== (left.priority || 0)) return (right.priority || 0) - (left.priority || 0);
-      return rightTime - leftTime;
-    });
   }
 
   function formatDateOfBirth(value) {
@@ -833,7 +477,6 @@
     const list = Array.isArray(accounts) ? accounts : [];
     const primaryGroup = String(options.primaryGroup || "primaryBankAccount");
     const allowRemove = list.length > 1;
-    const requiredAttr = options.required === false ? "" : "required";
 
     container.innerHTML = list
       .map((acct, idx) => {
@@ -853,15 +496,15 @@
             <div class="form-grid">
               <label class="field">
                 <span>Bank name</span>
-                <input type="text" data-bank-field="bankName" data-bank-index="${idx}" value="${escapeHtml(acct?.bankName || "")}" placeholder="e.g. Capitec" ${requiredAttr} />
+                <input type="text" data-bank-field="bankName" data-bank-index="${idx}" value="${escapeHtml(acct?.bankName || "")}" placeholder="e.g. Capitec" required />
               </label>
               <label class="field">
                 <span>Account name</span>
-                <input type="text" data-bank-field="accountName" data-bank-index="${idx}" value="${escapeHtml(acct?.accountName || "")}" placeholder="Account holder name" ${requiredAttr} />
+                <input type="text" data-bank-field="accountName" data-bank-index="${idx}" value="${escapeHtml(acct?.accountName || "")}" placeholder="Account holder name" required />
               </label>
               <label class="field">
                 <span>Account number</span>
-                <input type="text" inputmode="numeric" data-bank-field="accountNumber" data-bank-index="${idx}" value="${escapeHtml(acct?.accountNumber || "")}" placeholder="Digits only" ${requiredAttr} />
+                <input type="text" inputmode="numeric" data-bank-field="accountNumber" data-bank-index="${idx}" value="${escapeHtml(acct?.accountNumber || "")}" placeholder="Digits only" required />
               </label>
               <label class="field">
                 <span>Branch code (optional)</span>
@@ -956,298 +599,6 @@
     if (el.churchAccTabQr?.checked) chosen.push("qr");
     if (el.churchAccTabMembers?.checked) chosen.push("members");
     return normalizeAccountantTabs(chosen);
-  }
-
-  function areNormalizedListsEqual(left, right, normalizer = (value) => value) {
-    const a = normalizer(left);
-    const b = normalizer(right);
-    if (a.length !== b.length) return false;
-    return a.every((value, index) => value === b[index]);
-  }
-
-  function setChurchDialogAccountantTabsInUi(value) {
-    const normalized = normalizeAccountantTabs(value);
-    const effective = normalized.length ? normalized : ACCOUNTANT_DEFAULT_TABS.slice();
-    const enabled = new Set(effective);
-
-    if (el.churchDialogAccTabDashboard) el.churchDialogAccTabDashboard.checked = enabled.has("dashboard");
-    if (el.churchDialogAccTabTransactions) el.churchDialogAccTabTransactions.checked = enabled.has("transactions");
-    if (el.churchDialogAccTabStatements) el.churchDialogAccTabStatements.checked = enabled.has("statements");
-    if (el.churchDialogAccTabFunds) el.churchDialogAccTabFunds.checked = enabled.has("funds");
-    if (el.churchDialogAccTabQr) el.churchDialogAccTabQr.checked = enabled.has("qr");
-    if (el.churchDialogAccTabMembers) el.churchDialogAccTabMembers.checked = enabled.has("members");
-  }
-
-  function readChurchDialogAccountantTabsFromUi() {
-    const chosen = [];
-    if (el.churchDialogAccTabDashboard?.checked) chosen.push("dashboard");
-    if (el.churchDialogAccTabTransactions?.checked) chosen.push("transactions");
-    if (el.churchDialogAccTabStatements?.checked) chosen.push("statements");
-    if (el.churchDialogAccTabFunds?.checked) chosen.push("funds");
-    if (el.churchDialogAccTabQr?.checked) chosen.push("qr");
-    if (el.churchDialogAccTabMembers?.checked) chosen.push("members");
-    return normalizeAccountantTabs(chosen);
-  }
-
-  function refreshChurchDialogAccountantMeta() {
-    if (!el.churchDialogAccountantMeta) return;
-    const chosen = readChurchDialogAccountantTabsFromUi();
-    if (!chosen.length) {
-      el.churchDialogAccountantMeta.textContent = "Select at least one accountant tab to save a custom access set.";
-      return;
-    }
-    const matchesDefault = areNormalizedListsEqual(chosen, ACCOUNTANT_DEFAULT_TABS, normalizeAccountantTabs);
-    el.churchDialogAccountantMeta.textContent = matchesDefault
-      ? "This matches the default accountant tabs. Save only if you want to store an explicit override."
-      : `Saving will expose ${chosen.length} accountant tab${chosen.length === 1 ? "" : "s"} for accountant users in this church.`;
-  }
-
-  function normalizePrayerPolicyRole(value) {
-    const key = String(value || "").trim().toLowerCase();
-    if (key === "accountant") return "finance";
-    return key;
-  }
-
-  function normalizePrayerPolicyRoleList(value) {
-    const list = Array.isArray(value) ? value : [];
-    const out = [];
-    const seen = new Set();
-    for (const raw of list) {
-      const role = normalizePrayerPolicyRole(raw);
-      if (!role) continue;
-      if (!PRAYER_POLICY_EDITABLE_ROLES.includes(role)) continue;
-      if (seen.has(role)) continue;
-      seen.add(role);
-      out.push(role);
-    }
-    return out;
-  }
-
-  function normalizePrayerPolicyOverrides(value) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-    const out = {};
-    if (Object.prototype.hasOwnProperty.call(value, "blockedRoles")) {
-      out.blockedRoles = normalizePrayerPolicyRoleList(value.blockedRoles);
-    }
-    if (Object.prototype.hasOwnProperty.call(value, "assignRoles")) {
-      out.assignRoles = normalizePrayerPolicyRoleList(value.assignRoles);
-    }
-    if (Object.prototype.hasOwnProperty.call(value, "readAllRoles")) {
-      out.readAllRoles = normalizePrayerPolicyRoleList(value.readAllRoles);
-    }
-    return out;
-  }
-
-  function resolvePrayerPolicyConfig(value) {
-    const overrides = normalizePrayerPolicyOverrides(value);
-    const blockedRoles = Object.prototype.hasOwnProperty.call(overrides, "blockedRoles")
-      ? overrides.blockedRoles
-      : PRAYER_POLICY_DEFAULTS.blockedRoles;
-    const assignRoles = Object.prototype.hasOwnProperty.call(overrides, "assignRoles")
-      ? overrides.assignRoles
-      : PRAYER_POLICY_DEFAULTS.assignRoles;
-    const readAllRoles = Object.prototype.hasOwnProperty.call(overrides, "readAllRoles")
-      ? overrides.readAllRoles
-      : PRAYER_POLICY_DEFAULTS.readAllRoles;
-    return {
-      blockedRoles,
-      assignRoles,
-      readAllRoles,
-      hasCustom: Object.keys(overrides).length > 0,
-    };
-  }
-
-  function prayerPolicyOverridesEqual(left, right) {
-    const a = normalizePrayerPolicyOverrides(left);
-    const b = normalizePrayerPolicyOverrides(right);
-    return ["blockedRoles", "assignRoles", "readAllRoles"].every((key) => {
-      const hasA = Object.prototype.hasOwnProperty.call(a, key);
-      const hasB = Object.prototype.hasOwnProperty.call(b, key);
-      if (hasA !== hasB) return false;
-      if (!hasA) return true;
-      return areNormalizedListsEqual(a[key], b[key], normalizePrayerPolicyRoleList);
-    });
-  }
-
-  function setChurchDialogPrayerPolicyInUi(value) {
-    const resolved = resolvePrayerPolicyConfig(value);
-    const form = el.churchDialogForm;
-    if (!form) return;
-    const groups = {
-      blockedRoles: new Set(normalizePrayerPolicyRoleList(resolved.blockedRoles)),
-      assignRoles: new Set(normalizePrayerPolicyRoleList(resolved.assignRoles)),
-      readAllRoles: new Set(normalizePrayerPolicyRoleList(resolved.readAllRoles)),
-    };
-    Object.entries(groups).forEach(([group, selected]) => {
-      form.querySelectorAll(`[data-prayer-policy-group="${group}"]`).forEach((node) => {
-        if (!(node instanceof HTMLInputElement)) return;
-        node.checked = selected.has(normalizePrayerPolicyRole(node.value));
-      });
-    });
-  }
-
-  function readChurchDialogPrayerPolicyFromUi() {
-    const form = el.churchDialogForm;
-    if (!form) return resolvePrayerPolicyConfig({});
-    const readGroup = (group) =>
-      normalizePrayerPolicyRoleList(
-        Array.from(form.querySelectorAll(`[data-prayer-policy-group="${group}"]`))
-          .filter((node) => node instanceof HTMLInputElement && node.checked)
-          .map((node) => node.value)
-      );
-    return {
-      blockedRoles: readGroup("blockedRoles"),
-      assignRoles: readGroup("assignRoles"),
-      readAllRoles: readGroup("readAllRoles"),
-    };
-  }
-
-  function buildChurchDialogPrayerPolicyPayload() {
-    const selected = readChurchDialogPrayerPolicyFromUi();
-    const payload = {};
-    if (!areNormalizedListsEqual(selected.blockedRoles, PRAYER_POLICY_DEFAULTS.blockedRoles, normalizePrayerPolicyRoleList)) {
-      payload.blockedRoles = normalizePrayerPolicyRoleList(selected.blockedRoles);
-    }
-    if (!areNormalizedListsEqual(selected.assignRoles, PRAYER_POLICY_DEFAULTS.assignRoles, normalizePrayerPolicyRoleList)) {
-      payload.assignRoles = normalizePrayerPolicyRoleList(selected.assignRoles);
-    }
-    if (!areNormalizedListsEqual(selected.readAllRoles, PRAYER_POLICY_DEFAULTS.readAllRoles, normalizePrayerPolicyRoleList)) {
-      payload.readAllRoles = normalizePrayerPolicyRoleList(selected.readAllRoles);
-    }
-    return payload;
-  }
-
-  function refreshChurchDialogPrayerPolicyMeta() {
-    if (!el.churchDialogPrayerPolicyMeta) return;
-    const payload = buildChurchDialogPrayerPolicyPayload();
-    const resolved = readChurchDialogPrayerPolicyFromUi();
-    const activeGroups = ["blockedRoles", "assignRoles", "readAllRoles"].filter((key) => Array.isArray(resolved[key]) && resolved[key].length);
-    if (!Object.keys(payload).length) {
-      el.churchDialogPrayerPolicyMeta.textContent =
-        "This matches the default prayer follow-up policy. Save only if you want to store an explicit override.";
-      return;
-    }
-    el.churchDialogPrayerPolicyMeta.textContent = `Saving will store a custom prayer policy across ${activeGroups.length} access group${activeGroups.length === 1 ? "" : "s"} for this church.`;
-  }
-
-  function normalizeBankAccountDraftRow(row) {
-    return {
-      bankName: String(row?.bankName || "").trim(),
-      accountName: String(row?.accountName || "").trim(),
-      accountNumber: String(row?.accountNumber || "").trim(),
-      branchCode: String(row?.branchCode || "").trim(),
-      accountType: String(row?.accountType || "").trim(),
-      isPrimary: !!row?.isPrimary,
-    };
-  }
-
-  function bankAccountHasValues(row) {
-    return Boolean(row.bankName || row.accountName || row.accountNumber || row.branchCode || row.accountType);
-  }
-
-  function normalizeBankAccountsForCompare(accounts) {
-    return ensurePrimaryAccount(cloneBankAccounts(accounts).map((row) => normalizeBankAccountDraftRow(row)));
-  }
-
-  function bankAccountsEqual(left, right) {
-    const a = normalizeBankAccountsForCompare(left);
-    const b = normalizeBankAccountsForCompare(right);
-    if (a.length !== b.length) return false;
-    return a.every((row, index) => JSON.stringify(row) === JSON.stringify(b[index]));
-  }
-
-  function renderChurchDialogBankAccounts() {
-    if (!el.churchDialogBankAccountsList) return;
-    const list = Array.isArray(state.churchDialogBankAccountsDraft) ? state.churchDialogBankAccountsDraft : [];
-    if (!list.length) {
-      el.churchDialogBankAccountsList.innerHTML =
-        '<div class="super-church-dialog-empty">No payout account saved yet. Add one if you want Super to complete the church payout profile here.</div>';
-      if (el.churchDialogBankAccountsMeta) {
-        el.churchDialogBankAccountsMeta.textContent =
-          "Optional on create. If you add accounts, bank name, account name, and account number are required.";
-      }
-      return;
-    }
-    renderBankAccountsEditor(el.churchDialogBankAccountsList, list, {
-      primaryGroup: "churchDialogBankPrimary",
-      required: false,
-    });
-    if (el.churchDialogBankAccountsMeta) {
-      el.churchDialogBankAccountsMeta.textContent = `${list.length} payout account${list.length === 1 ? "" : "s"} in this draft. One primary account is required when saving payout settings.`;
-    }
-  }
-
-  function prepareChurchDialogBankAccountsForSave() {
-    const draft = Array.isArray(state.churchDialogBankAccountsDraft) ? state.churchDialogBankAccountsDraft : [];
-    const normalized = draft.map((row) => normalizeBankAccountDraftRow(row));
-    const populated = normalized.filter((row) => bankAccountHasValues(row));
-    if (!populated.length) {
-      if (Array.isArray(state.churchDialogInitialBankAccounts) && state.churchDialogInitialBankAccounts.length) {
-        return { error: "Removing all payout accounts is not supported by the current bank-account flow." };
-      }
-      return { rows: [], changed: false };
-    }
-
-    for (const row of populated) {
-      if (!row.bankName || !row.accountName || !row.accountNumber) {
-        return { error: "Each payout account needs bank name, account name, and account number." };
-      }
-    }
-
-    const rows = ensurePrimaryAccount(populated);
-    return {
-      rows,
-      changed: !bankAccountsEqual(rows, state.churchDialogInitialBankAccounts || []),
-    };
-  }
-
-  function populateChurchDialogGrowthStatusOptions(currentStatus) {
-    if (!el.churchDialogGrowthStatus) return;
-
-    const normalizedCurrent = normalizeGrowthStatus(currentStatus);
-    const options = [];
-
-    if (state.churchDialogMode === "create") {
-      options.push({ value: "", label: "No manual override" });
-    } else {
-      options.push({
-        value: normalizedCurrent || "",
-        label: normalizedCurrent ? `Current: ${normalizedCurrent}` : "Current: INACTIVE",
-      });
-    }
-
-    if (!options.some((option) => option.value === "PAST_DUE")) {
-      options.push({ value: "PAST_DUE", label: "Set to PAST_DUE" });
-    }
-    if (!options.some((option) => option.value === "CANCELLED")) {
-      options.push({ value: "CANCELLED", label: "Set to CANCELLED" });
-    }
-
-    el.churchDialogGrowthStatus.innerHTML = options
-      .map((option) => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`)
-      .join("");
-
-    if (state.churchDialogMode === "edit") {
-      el.churchDialogGrowthStatus.value = normalizedCurrent || "";
-    } else {
-      el.churchDialogGrowthStatus.value = "";
-    }
-  }
-
-  function refreshChurchDialogGrowthUi() {
-    const selectedStatus = normalizeGrowthStatus(el.churchDialogGrowthStatus?.value);
-    const editable = selectedStatus === "PAST_DUE" || selectedStatus === "CANCELLED";
-
-    if (el.churchDialogGrowthNote) {
-      el.churchDialogGrowthNote.disabled = !editable;
-    }
-
-    if (el.churchDialogGrowthMeta) {
-      const current = state.churchDialogInitialGrowthStatus || "INACTIVE";
-      el.churchDialogGrowthMeta.textContent = editable
-        ? `Manual override will save ${selectedStatus}. Current stored status is ${current}.`
-        : `Current stored Growth status: ${current}. Super can manually set PAST_DUE or CANCELLED only.`;
-    }
   }
 
   function buildQuery(params) {
@@ -1571,28 +922,18 @@
   function pathToTab(pathname) {
     const path = pathname || "/super/";
     const clean = path.replace(/\/+$/, "") || "/super";
-    if (clean === "/super" || clean === "/super/dashboard" || clean === "/super/overview") {
-      return { tab: "dashboard", churchId: "" };
-    }
-    if (clean === "/super/analytics" || clean === "/super/revenue" || clean === "/super/revenue/analytics") {
-      return { tab: "analytics", churchId: "" };
-    }
-    if (clean === "/super/churches" || clean === "/super/church-portfolio" || clean === "/super/organizations") {
-      return { tab: "churches", churchId: "" };
-    }
+    if (clean === "/super" || clean === "/super/dashboard") return { tab: "dashboard", churchId: "" };
+    if (clean === "/super/churches") return { tab: "churches", churchId: "" };
     if (clean.startsWith("/super/churches/")) {
       const churchId = decodeURIComponent(clean.split("/super/churches/")[1] || "").trim();
       return { tab: "churches", churchId };
     }
-    if (clean === "/super/onboarding" || clean === "/super/activation") return { tab: "onboarding", churchId: "" };
-    if (clean === "/super/bookings" || clean === "/super/growth-ops") return { tab: "bookings", churchId: "" };
-    if (clean === "/super/growth-ops/jobs") return { tab: "jobs", churchId: "" };
+    if (clean === "/super/onboarding") return { tab: "onboarding", churchId: "" };
     if (clean === "/super/jobs") return { tab: "jobs", churchId: "" };
     if (clean === "/super/transactions") return { tab: "transactions", churchId: "" };
-    if (clean === "/super/funds" || clean === "/super/revenue/funds") return { tab: "funds", churchId: "" };
-    if (clean === "/super/members" || clean === "/super/platform-control/members") return { tab: "members", churchId: "" };
-    if (clean === "/super/settings" || clean === "/super/platform-control") return { tab: "settings", churchId: "" };
-    if (clean === "/super/compliance") return { tab: "audit", churchId: "" };
+    if (clean === "/super/funds") return { tab: "funds", churchId: "" };
+    if (clean === "/super/members") return { tab: "members", churchId: "" };
+    if (clean === "/super/settings") return { tab: "settings", churchId: "" };
     if (clean === "/super/audit-logs") return { tab: "audit", churchId: "" };
     return { tab: "dashboard", churchId: "" };
   }
@@ -1802,122 +1143,20 @@
     return "failed";
   }
 
-  function navTabFor(tab) {
-    if (["analytics", "transactions", "funds"].includes(tab)) return "analytics";
-    if (["bookings", "jobs"].includes(tab)) return "bookings";
-    if (["settings", "members", "audit"].includes(tab)) return "settings";
-    return tab;
-  }
-
-  function workspaceDockConfigForTab(tab) {
-    const navTab = navTabFor(tab);
-    if (tab === "dashboard") {
-      return {
-        label: "Core workspaces",
-        title: "Move through the live super tools without repeating shortcuts inside every panel.",
-        tabs: ["analytics", "churches", "onboarding", "bookings", "settings"],
-      };
-    }
-
-    if (navTab === "analytics") {
-      return {
-        label: "Revenue flow",
-        title: "Revenue graphs, transactions, and funds stay in one clean rail.",
-        tabs: ["analytics", "transactions", "funds"],
-      };
-    }
-
-    if (["churches", "onboarding", "bookings"].includes(navTab) || tab === "jobs") {
-      return {
-        label: "Growth flow",
-        title: "Church rollout, CRM, onboarding, and jobs stay connected.",
-        tabs: ["churches", "onboarding", "bookings", "jobs"],
-      };
-    }
-
-    if (navTab === "settings") {
-      return {
-        label: "Platform control",
-        title: "Governance, members, and audit stay grouped without extra tile walls.",
-        tabs: ["settings", "members", "audit"],
-      };
-    }
-
-    return null;
-  }
-
-  function renderWorkspaceDock(tab) {
-    if (!el.workspaceDock || !el.workspaceDockActions || !el.workspaceDockLabel || !el.workspaceDockTitle) return;
-
-    const config = workspaceDockConfigForTab(tab);
-    if (!config || !Array.isArray(config.tabs) || !config.tabs.length) {
-      el.workspaceDock.classList.add("hidden");
-      el.workspaceDockActions.innerHTML = "";
-      return;
-    }
-
-    el.workspaceDock.classList.remove("hidden");
-    el.workspaceDockLabel.textContent = config.label || "Workspace flow";
-    el.workspaceDockTitle.textContent = config.title || "";
-    el.workspaceDockActions.innerHTML = config.tabs
-      .map((name) => {
-        const isActive = name === tab;
-        return `
-          <button
-            class="btn ghost workspace-tab${isActive ? " is-active" : ""}"
-            type="button"
-            data-jump-tab="${escapeHtml(name)}"
-            aria-pressed="${isActive ? "true" : "false"}"
-          >
-            ${escapeHtml(TAB_TITLES[name] || name)}
-          </button>
-        `;
-      })
-      .join("");
-  }
-
-  function syncWorkspaceShortcuts(tab) {
-    $$("[data-jump-tab]").forEach((btn) => {
-      const targetTab = String(btn.getAttribute("data-jump-tab") || "").trim();
-      const isActive = !!targetTab && targetTab === tab;
-      btn.classList.toggle("is-active", isActive);
-      if (isActive) btn.setAttribute("aria-pressed", "true");
-      else btn.setAttribute("aria-pressed", "false");
-    });
-  }
-
   function setPageMeta(tab) {
-    if (el.pageTitle) el.pageTitle.textContent = TAB_TITLES[tab] || "Overview";
-    const navTab = navTabFor(tab);
-    if (el.pageKicker) {
-      const kickerMap = {
-        dashboard: "Super Admin Portal",
-        analytics: "Revenue & Payouts",
-        churches: "Church Portfolio",
-        onboarding: "Church Activation",
-        bookings: "Growth Ops",
-        settings: "Governance & Platform",
-      };
-      el.pageKicker.textContent = kickerMap[navTab] || "Platform Control";
-    }
+    if (el.pageTitle) el.pageTitle.textContent = TAB_TITLES[tab] || "Dashboard";
+    if (el.pageKicker) el.pageKicker.textContent = tab === "dashboard" ? "Super Admin Portal" : "Platform Control";
   }
 
   function activateTab(tab, pushHistory = true) {
     state.currentTab = tab;
-    const activeNavTab = navTabFor(tab);
     $$(".nav-link[data-tab]").forEach((btn) => {
-      const buttonTab = String(btn.getAttribute("data-tab") || "").trim();
-      const isActive = buttonTab === activeNavTab || buttonTab === tab;
-      btn.classList.toggle("active", isActive);
-      if (isActive) btn.setAttribute("aria-current", "page");
-      else btn.removeAttribute("aria-current");
+      btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
     });
     $$(".panel[id^='panel-']").forEach((panel) => {
       panel.classList.toggle("hidden", panel.id !== `panel-${tab}`);
     });
 
-    renderWorkspaceDock(tab);
-    syncWorkspaceShortcuts(tab);
     setPageMeta(tab);
     setSidebarOpen(false);
 
@@ -1995,21 +1234,13 @@
     el.statWeekTotal.textContent = formatMoney(summary.weekTotal);
     el.statMonthTotal.textContent = formatMoney(summary.monthTotal);
     if (el.statTotalProcessed) el.statTotalProcessed.textContent = formatMoney(summary.totalProcessed);
+    if (el.statTotalPayfastFees) el.statTotalPayfastFees.textContent = formatMoney(summary.totalPayfastFees);
+    if (el.statTotalFeesCollected) el.statTotalFeesCollected.textContent = formatMoney(summary.totalFeesCollected);
+    if (el.statTotalSuperadminCut) el.statTotalSuperadminCut.textContent = formatMoney(summary.totalSuperadminCut);
     if (el.statNetPlatformRevenue) el.statNetPlatformRevenue.textContent = formatMoney(summary.netPlatformRevenue);
     el.statChurches.textContent = String(summary.totalChurches || 0);
     el.statFunds.textContent = String(summary.activeFunds || 0);
     el.statFailed.textContent = String(summary.failedPayments || 0);
-    if (el.statTotalFeesCollected) el.statTotalFeesCollected.textContent = formatMoney(summary.totalFeesCollected || 0);
-    if (el.statTotalPayfastFees) el.statTotalPayfastFees.textContent = formatMoney(summary.totalPayfastFees || 0);
-    if (el.statTotalSuperadminCut) el.statTotalSuperadminCut.textContent = formatMoney(summary.totalSuperadminCut || 0);
-    if (el.statMonthFeeTotal) el.statMonthFeeTotal.textContent = formatMoney(summary.monthFeeTotal || 0);
-    if (el.statSubscriptionMonthTotal) el.statSubscriptionMonthTotal.textContent = formatMoney(summary.subscriptionMonthTotal || 0);
-    if (el.statActiveSubscriptions) el.statActiveSubscriptions.textContent = formatCount(summary.activeSubscriptions || 0);
-    if (el.statTrialingSubscriptions) el.statTrialingSubscriptions.textContent = formatCount(summary.trialingSubscriptions || 0);
-    if (el.statPastDueSubscriptions) el.statPastDueSubscriptions.textContent = formatCount(summary.pastDueSubscriptions || 0);
-    if (el.statProjectedMrr) el.statProjectedMrr.textContent = formatMoney(summary.projectedMrr || 0);
-    if (el.statProjectedArr) el.statProjectedArr.textContent = formatMoney(summary.projectedArr || 0);
-    if (el.statRenewalsNext30Days) el.statRenewalsNext30Days.textContent = formatCount(summary.renewalsNext30Days || 0);
 
     if (Array.isArray(data.churches) && data.churches.length) {
       state.churches = data.churches;
@@ -2039,332 +1270,7 @@
           </tr>
         `;
       })
-        .join("");
-  }
-
-  function renderAnalyticsOverview(data) {
-    const analytics = data?.analytics || {};
-    const internal = analytics.internal || {};
-    const ga4 = analytics.ga4 || {};
-    const gaSummary = ga4.summary || {};
-    const totals = internal.totals || {};
-    const gaTrend = Array.isArray(ga4.trend) ? ga4.trend : [];
-    const topPages = Array.isArray(ga4.topPages) ? ga4.topPages : [];
-    const daily = Array.isArray(internal.daily) ? internal.daily : [];
-    const dailyTable = daily.slice(-10).reverse();
-
-    if (el.analyticsDaysSelect) el.analyticsDaysSelect.value = String(state.analyticsDays || 30);
-    if (el.analyticsSessionsTotal) el.analyticsSessionsTotal.textContent = formatCount(gaSummary.sessions || 0);
-    if (el.analyticsPageViewsTotal) el.analyticsPageViewsTotal.textContent = formatCount(gaSummary.pageViews || 0);
-    if (el.analyticsBookingsTotal) el.analyticsBookingsTotal.textContent = formatCount(totals.demoBookings || 0);
-    if (el.analyticsContactMessagesTotal) el.analyticsContactMessagesTotal.textContent = formatCount(totals.contactMessages || 0);
-    if (el.analyticsTrialsTotal) el.analyticsTrialsTotal.textContent = formatCount(totals.trialStarts || 0);
-    if (el.analyticsNewMembersTotal) el.analyticsNewMembersTotal.textContent = formatCount(totals.newMembers || 0);
-
-    if (el.analyticsMeta) {
-      const parts = [`${formatCount(data?.meta?.days || state.analyticsDays || 30)} day view.`];
-      if (ga4?.error) parts.push(ga4.error);
-      else parts.push(`Google Analytics returned ${formatCount(gaSummary.pageViews || 0)} page views.`);
-      parts.push(`${formatCount(totals.contactMessages || 0)} contact message(s) captured internally.`);
-      el.analyticsMeta.textContent = parts.join(" ");
-    }
-
-    renderInsightChart(el.analyticsTrafficChart, {
-      labels: gaTrend.map((row) => row?.date || ""),
-      series: [
-        { label: "Sessions", color: "#0ea5b7", values: gaTrend.map((row) => row?.sessions || 0) },
-        { label: "Page views", color: "#f59e0b", values: gaTrend.map((row) => row?.pageViews || 0) },
-      ],
-      summaryBadges: [
-        { kind: "active", label: "Sessions", value: formatCount(gaSummary.sessions || 0) },
-        { kind: "pending", label: "Page views", value: formatCount(gaSummary.pageViews || 0) },
-      ],
-      emptyMessage: ga4?.error || "No Google Analytics trend data available.",
-    });
-
-    renderInsightChart(el.analyticsPipelineChart, {
-      labels: daily.map((row) => row?.date || ""),
-      series: [
-        { label: "Bookings", color: "#0ea5b7", values: daily.map((row) => row?.demoBookings || 0) },
-        { label: "Contacts", color: "#f59e0b", values: daily.map((row) => row?.contactMessages || 0) },
-        { label: "Trials", color: "#22c55e", values: daily.map((row) => row?.trialStarts || 0) },
-        { label: "Members", color: "#ef4444", values: daily.map((row) => row?.newMembers || 0) },
-      ],
-      summaryBadges: [
-        { kind: "pending", label: "Bookings", value: formatCount(totals.demoBookings || 0) },
-        { kind: "pending", label: "Contacts", value: formatCount(totals.contactMessages || 0) },
-        { kind: "active", label: "Trials", value: formatCount(totals.trialStarts || 0) },
-        { kind: "active", label: "Members", value: formatCount(totals.newMembers || 0) },
-      ],
-      emptyMessage: "No internal growth data available for this period.",
-    });
-
-    if (el.analyticsTopPagesBody) {
-      if (!topPages.length) {
-        renderEmpty(
-          el.analyticsTopPagesBody,
-          4,
-          ga4?.error || "No page analytics available for this period."
-        );
-      } else {
-        el.analyticsTopPagesBody.innerHTML = topPages
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.pagePath || "/")}</td>
-              <td>${escapeHtml(formatCount(row.pageViews || 0))}</td>
-              <td>${escapeHtml(formatCount(row.sessions || 0))}</td>
-              <td>${escapeHtml(formatCount(row.activeUsers || 0))}</td>
-            </tr>
-          `)
-          .join("");
-      }
-    }
-
-    if (el.analyticsGrowthBody) {
-      if (!dailyTable.length) {
-        renderEmpty(el.analyticsGrowthBody, 5, "No growth funnel activity for this period.");
-      } else {
-        el.analyticsGrowthBody.innerHTML = dailyTable
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(formatDateOnly(row.date))}</td>
-              <td>${escapeHtml(formatCount(row.demoBookings || 0))}</td>
-              <td>${escapeHtml(formatCount(row.contactMessages || 0))}</td>
-              <td>${escapeHtml(formatCount(row.trialStarts || 0))}</td>
-              <td>${escapeHtml(formatCount(row.newMembers || 0))}</td>
-            </tr>
-          `)
-          .join("");
-      }
-    }
-  }
-
-  async function loadAnalyticsOverview() {
-    state.analyticsDays = Math.min(Math.max(Number(el.analyticsDaysSelect?.value || state.analyticsDays || 30), 7), 90);
-    if (el.analyticsMeta) el.analyticsMeta.textContent = "Loading revenue and growth analytics...";
-    if (el.analyticsTrafficChart) el.analyticsTrafficChart.innerHTML = '<div class="skeleton-chart"></div>';
-    if (el.analyticsPipelineChart) el.analyticsPipelineChart.innerHTML = '<div class="skeleton-chart"></div>';
-    renderSkeletonRows(el.analyticsTopPagesBody, 4, 6);
-    renderSkeletonRows(el.analyticsGrowthBody, 5, 6);
-    const data = await apiRequest("/api/super/analytics/overview" + buildQuery({ days: state.analyticsDays }));
-    renderAnalyticsOverview(data);
-  }
-
-  function bookingStatusBadgeClass(status) {
-    const key = String(status || "").trim().toUpperCase();
-    if (key === "CONFIRMED") return "paid";
-    if (key === "BOOKED") return "pending";
-    return "failed";
-  }
-
-  function currentBookingFilters() {
-    return {
-      status: el.bookingsStatusSelect?.value || "",
-      search: el.bookingsSearchInput?.value || "",
-      limit: Math.max(1, Math.min(200, Number(el.bookingsLimitInput?.value || 50))),
-      offset: 0,
-    };
-  }
-
-  function renderBookingActions(row) {
-    const bookingId = String(row?.id || "").trim();
-    const status = String(row?.bookingStatus || "BOOKED").trim().toUpperCase();
-    if (!bookingId) return '<span class="meta-line">-</span>';
-
-    if (status === "BOOKED") {
-      return `
-        <div class="actions-cell">
-          <button class="btn primary" type="button" data-booking-action="status" data-id="${escapeHtml(bookingId)}" data-next-status="CONFIRMED">Confirm</button>
-          <button class="btn ghost" type="button" data-booking-action="status" data-id="${escapeHtml(bookingId)}" data-next-status="CANCELED">Cancel</button>
-        </div>
-      `;
-    }
-
-    if (status === "CONFIRMED") {
-      return `
-        <div class="actions-cell">
-          <button class="btn ghost" type="button" data-booking-action="status" data-id="${escapeHtml(bookingId)}" data-next-status="BOOKED">Mark booked</button>
-          <button class="btn ghost" type="button" data-booking-action="status" data-id="${escapeHtml(bookingId)}" data-next-status="CANCELED">Cancel</button>
-        </div>
-      `;
-    }
-
-    return `
-      <div class="actions-cell">
-        <button class="btn ghost" type="button" data-booking-action="status" data-id="${escapeHtml(bookingId)}" data-next-status="BOOKED">Reopen</button>
-      </div>
-    `;
-  }
-
-  function renderDemoBookingsTable(rows) {
-    if (!Array.isArray(rows) || !rows.length) {
-      renderEmpty(el.bookingsBody, 7, "No demo bookings found.");
-      return;
-    }
-
-    el.bookingsBody.innerHTML = rows
-      .map((row) => {
-        const status = String(row.bookingStatus || "BOOKED").toUpperCase();
-        const slot = [row.preferredDate || "-", row.preferredTime || ""].filter(Boolean).join(" ");
-        return `
-          <tr>
-            <td>${escapeHtml(row.churchName || "-")}</td>
-            <td>
-              <div class="meta-stack" style="gap:2px;">
-                <strong>${escapeHtml(row.fullName || "-")}</strong>
-                <span class="meta-line">${escapeHtml(row.email || row.phone || "-")}</span>
-              </div>
-            </td>
-            <td>${escapeHtml(slot || "-")}</td>
-            <td>${escapeHtml(row.meetingType || "Demo")}</td>
-            <td><span class="badge ${bookingStatusBadgeClass(status)}">${escapeHtml(status)}</span></td>
-            <td>${escapeHtml(formatDate(row.createdAt))}</td>
-            <td>${renderBookingActions(row)}</td>
-          </tr>
-        `;
-      })
       .join("");
-  }
-
-  function renderGrowthOpsCrm({ bookings = [], onboarding = [], churches = [], analyticsData = null } = {}) {
-    const pipelineRows = deriveCrmPipelineRows({ bookings, onboarding, churches });
-    const growthActiveCount = churches.filter(
-      (church) => normalizeGrowthStatus(church?.churchOperationsSubscription?.status || church?.operationsSubscriptionStatus) === "ACTIVE"
-    ).length;
-    const atRiskCount = churches.filter((church) =>
-      ["PAST_DUE", "CANCELLED"].includes(
-        normalizeGrowthStatus(church?.churchOperationsSubscription?.status || church?.operationsSubscriptionStatus)
-      )
-    ).length;
-    const pendingOnboardingCount = onboarding.filter(
-      (request) => String(request?.verificationStatus || "").trim().toLowerCase() === "pending"
-    ).length;
-    const bookedCount = bookings.filter((booking) =>
-      ["BOOKED", "CONFIRMED"].includes(String(booking?.bookingStatus || "").trim().toUpperCase())
-    ).length;
-    const leadsCount = pipelineRows.filter((row) => ["LEAD", "DEMO BOOKED", "DEMO CONFIRMED"].includes(row.stage)).length;
-
-    if (el.crmLeadsTotal) el.crmLeadsTotal.textContent = formatCount(leadsCount);
-    if (el.crmBookedTotal) el.crmBookedTotal.textContent = formatCount(bookedCount);
-    if (el.crmPendingOnboardingTotal) el.crmPendingOnboardingTotal.textContent = formatCount(pendingOnboardingCount);
-    if (el.crmGrowthActiveTotal) el.crmGrowthActiveTotal.textContent = formatCount(growthActiveCount);
-    if (el.crmAtRiskTotal) el.crmAtRiskTotal.textContent = formatCount(atRiskCount);
-    if (el.crmPipelineRowsTotal) el.crmPipelineRowsTotal.textContent = formatCount(pipelineRows.length);
-
-    if (el.crmPipelineMeta) {
-      el.crmPipelineMeta.textContent = pipelineRows.length
-        ? `${formatCount(pipelineRows.length)} pipeline row(s) across demo interest, onboarding, and church growth states.`
-        : "No CRM pipeline rows are available yet.";
-    }
-
-    if (el.crmPipelineBody) {
-      if (!pipelineRows.length) {
-        renderEmpty(el.crmPipelineBody, 7, "No CRM pipeline rows found.");
-      } else {
-        el.crmPipelineBody.innerHTML = pipelineRows
-          .map((row) => {
-            const stageClass =
-              row.stage === "AT RISK" ? "failed" : row.stage === "GROWTH ACTIVE" ? "active" : "pending";
-            return `
-              <tr>
-                <td>${escapeHtml(row.churchName || "-")}</td>
-                <td><span class="badge ${stageClass}">${escapeHtml(row.stage || "-")}</span></td>
-                <td><span class="badge ${growthStatusBadgeClass(row.growthStatus)}">${escapeHtml(
-                  normalizeGrowthStatus(row.growthStatus)
-                )}</span></td>
-                <td>${escapeHtml(row.contact || "-")}</td>
-                <td>${escapeHtml(row.source || "-")}</td>
-                <td>${escapeHtml(row.nextStep || "-")}</td>
-                <td>${escapeHtml(row.updatedAt ? formatDate(row.updatedAt) : "-")}</td>
-              </tr>
-            `;
-          })
-          .join("");
-      }
-    }
-
-    const internal = analyticsData?.analytics?.internal || {};
-    const totals = internal.totals || {};
-    const daily = Array.isArray(internal.daily) ? internal.daily : [];
-    if (el.crmTrendMeta) {
-      el.crmTrendMeta.textContent = daily.length
-        ? `Bookings ${formatCount(totals.demoBookings || 0)} | Trials ${formatCount(totals.trialStarts || 0)} | Contacts ${formatCount(
-            totals.contactMessages || 0
-          )}`
-        : "Bookings and trials trend for the current lookback window.";
-    }
-    renderInsightChart(el.crmTrendChart, {
-      labels: daily.map((row) => row?.date || ""),
-      series: [
-        { label: "Bookings", color: "#0ea5b7", values: daily.map((row) => row?.demoBookings || 0) },
-        { label: "Trials", color: "#22c55e", values: daily.map((row) => row?.trialStarts || 0) },
-        { label: "Contacts", color: "#f59e0b", values: daily.map((row) => row?.contactMessages || 0) },
-      ],
-      summaryBadges: [
-        { kind: "pending", label: "Bookings", value: formatCount(totals.demoBookings || 0) },
-        { kind: "active", label: "Trials", value: formatCount(totals.trialStarts || 0) },
-        { kind: "pending", label: "Contacts", value: formatCount(totals.contactMessages || 0) },
-      ],
-      emptyMessage: "No growth demand trend is available for this period.",
-    });
-  }
-
-  async function loadDemoBookings() {
-    const query = currentBookingFilters();
-    state.bookingFilters = query;
-
-    if (el.bookingsMeta) el.bookingsMeta.textContent = "Loading demo bookings...";
-    if (el.crmTrendChart) el.crmTrendChart.innerHTML = '<div class="skeleton-chart"></div>';
-    renderSkeletonRows(el.bookingsBody, 7, 6);
-    renderSkeletonRows(el.crmPipelineBody, 7, 6);
-
-    const [data, onboardingData, churchesData, analyticsData] = await Promise.all([
-      apiRequest("/api/super/bookings/demo" + buildQuery(query)),
-      apiRequest("/api/super/church-onboarding" + buildQuery({ status: "", search: "", limit: 200, offset: 0 })),
-      apiRequest("/api/super/churches" + buildQuery({ limit: 200, offset: 0 })),
-      apiRequest("/api/super/analytics/overview" + buildQuery({ days: state.analyticsDays || 30 })),
-    ]);
-    const rows = Array.isArray(data.bookings) ? data.bookings : [];
-    const meta = data.meta || { count: rows.length, returned: rows.length, limit: query.limit, offset: 0 };
-    const onboardingRows = Array.isArray(onboardingData?.requests) ? onboardingData.requests : [];
-    const churchRows = Array.isArray(churchesData?.churches) ? churchesData.churches : [];
-    state.bookingRows = rows;
-
-    if (el.bookingsMeta) {
-      const base = rows.length
-        ? `Showing ${formatCount(meta.returned || rows.length)} of ${formatCount(meta.count || rows.length)} demo booking(s).`
-        : "No demo bookings match this filter.";
-      el.bookingsMeta.textContent = `${base} CRM is pulling onboarding and church growth data into the same queue.`;
-    }
-
-    renderDemoBookingsTable(rows);
-    renderGrowthOpsCrm({
-      bookings: rows,
-      onboarding: onboardingRows,
-      churches: churchRows,
-      analyticsData,
-    });
-  }
-
-  async function updateDemoBookingStatus(bookingId, nextStatus) {
-    const id = String(bookingId || "").trim();
-    const status = String(nextStatus || "").trim().toUpperCase();
-    if (!id || !status) return;
-
-    const confirmed = await confirmAction({
-      title: "Update booking status",
-      body: `Update this booking to ${status}?`,
-      okLabel: "Update booking",
-      okVariant: "primary",
-    });
-    if (!confirmed) return;
-
-    await apiRequest(`/api/super/bookings/demo/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      body: { status },
-    });
-    toast(`Booking updated to ${status}.`, "success");
-    await loadDemoBookings();
   }
 
   async function populateChurchSelectsFromState() {
@@ -2408,7 +1314,7 @@
   }
 
   async function loadChurches() {
-    renderSkeletonRows(el.churchesBody, 6, 6);
+    renderSkeletonRows(el.churchesBody, 5, 6);
     const data = await apiRequest(
       "/api/super/churches" +
         buildQuery({
@@ -2422,21 +1328,19 @@
     state.churchRows = rows;
 
     if (!rows.length) {
-      renderEmpty(el.churchesBody, 6, "No churches found.");
+      renderEmpty(el.churchesBody, 5, "No churches found.");
       return;
     }
 
     el.churchesBody.innerHTML = rows
       .map((church) => {
         const active = !!church.active;
-        const growthStatus = normalizeGrowthStatus(church?.churchOperationsSubscription?.status || church?.operationsSubscriptionStatus);
         const deleteDisabled = active ? 'disabled title="Disable this church before deleting"' : "";
         return `
           <tr>
             <td>${escapeHtml(church.name || "-")}</td>
             <td>${escapeHtml(church.joinCode || "-")}</td>
             <td><span class="badge ${active ? "active" : "inactive"}">${active ? "Active" : "Disabled"}</span></td>
-            <td><span class="badge ${growthStatusBadgeClass(growthStatus)}">${escapeHtml(growthStatus)}</span></td>
             <td>${escapeHtml(formatDate(church.createdAt))}</td>
             <td class="actions-cell">
               <button class="btn ghost" type="button" data-action="view" data-id="${escapeHtml(church.id)}">View</button>
@@ -2450,242 +1354,58 @@
       .join("");
   }
 
-  async function openChurchDialog(church) {
-    const isEdit = Boolean(church?.id);
-    let sourceChurch = church || null;
-    let detail = null;
-    let growthSubscription = null;
-    let bankAccounts = [];
+  function openChurchDialog(church) {
+    state.churchDialogMode = church ? "edit" : "create";
+    state.churchDialogId = church ? church.id : "";
 
-    if (isEdit) {
-      const churchId = String(church?.id || "").trim();
-      if (state.selectedChurchDetail?.church?.id === churchId) {
-        detail = state.selectedChurchDetail;
-      } else {
-        detail = await safeSuperOptionalRead(
-          () => apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`),
-          createChurchDetailFallback(church)
-        );
-      }
-      sourceChurch = detail?.church || church;
-      growthSubscription = detail?.churchOperationsSubscription || null;
-      bankAccounts = Array.isArray(detail?.bankAccounts) ? detail.bankAccounts : [];
-    }
-
-    const portalSettings =
-      sourceChurch?.adminPortalSettings && typeof sourceChurch.adminPortalSettings === "object"
-        ? sourceChurch.adminPortalSettings
-        : {};
-    const configuredTabs = normalizeAccountantTabs(portalSettings?.accountantTabs || []);
-    const configuredPrayerPolicy = normalizePrayerPolicyOverrides(portalSettings?.prayerPolicy || {});
-    const initialGrowthStatus = normalizeGrowthStatus(
-      growthSubscription?.status || sourceChurch?.operationsSubscriptionStatus || ""
-    );
-    const initialGrowthNote = String(
-      growthSubscription?.note || sourceChurch?.operationsSubscriptionNote || ""
-    ).trim();
-
-    state.churchDialogMode = isEdit ? "edit" : "create";
-    state.churchDialogId = isEdit ? String(sourceChurch?.id || "") : "";
-    state.churchDialogInitialGrowthStatus = initialGrowthStatus;
-    state.churchDialogInitialGrowthNote = initialGrowthNote;
-    state.churchDialogInitialAccountantTabs = configuredTabs;
-    state.churchDialogInitialHasCustomAccountantTabs = configuredTabs.length > 0;
-    state.churchDialogInitialPrayerPolicy = configuredPrayerPolicy;
-    state.churchDialogInitialBankAccounts = cloneBankAccounts(bankAccounts);
-    state.churchDialogBankAccountsDraft = cloneBankAccounts(bankAccounts);
-
-    if (el.churchDialogChip) {
-      el.churchDialogChip.textContent = isEdit ? "Edit church" : "Add church";
-    }
-    if (el.churchDialogTitle) {
-      el.churchDialogTitle.textContent = isEdit ? "Edit church" : "Create church";
-    }
+    el.churchDialogTitle.textContent = church ? "Edit church" : "Create church";
     if (el.churchDialogMeta) {
-      const baseMeta = isEdit
-        ? `Update the supported church profile, payout, access, and Growth settings for ${sourceChurch?.name || "this church"}.`
-        : "Create the church record now and optionally preconfigure payout accounts, access policy, or Growth intervention.";
-      el.churchDialogMeta.textContent = detail?.unavailable
-        ? `${baseMeta} Some advanced detail is unavailable on this deploy, so only the supported core fields were prefilled.`
-        : baseMeta;
+      el.churchDialogMeta.textContent = church
+        ? "Review the church identity and activation state here, then continue into bank accounts and access from the detail workspace."
+        : "Create the church record first, then continue into bank accounts and accountant access from the detail workspace.";
     }
-    if (el.churchDialogStatusBadge) {
-      if (isEdit) {
-        const badgeText = `${sourceChurch?.active ? "Active" : "Disabled"}${initialGrowthStatus ? ` | ${initialGrowthStatus}` : ""}`;
-        el.churchDialogStatusBadge.textContent = badgeText;
-        el.churchDialogStatusBadge.classList.remove("hidden");
-      } else {
-        el.churchDialogStatusBadge.textContent = "New church";
-        el.churchDialogStatusBadge.classList.remove("hidden");
-      }
-    }
-    if (el.churchDialogSaveBtn) {
-      el.churchDialogSaveBtn.textContent = isEdit ? "Update church" : "Create church";
-      el.churchDialogSaveBtn.disabled = false;
-    }
-
-    if (el.churchDialogName) el.churchDialogName.value = sourceChurch?.name || "";
-    if (el.churchDialogJoinCode) el.churchDialogJoinCode.value = sourceChurch?.joinCode || "";
-    if (el.churchDialogActive) el.churchDialogActive.checked = isEdit ? !!sourceChurch?.active : true;
-
-    setChurchDialogAccountantTabsInUi(configuredTabs);
-    refreshChurchDialogAccountantMeta();
-    setChurchDialogPrayerPolicyInUi(configuredPrayerPolicy);
-    refreshChurchDialogPrayerPolicyMeta();
-    renderChurchDialogBankAccounts();
-
-    populateChurchDialogGrowthStatusOptions(initialGrowthStatus);
-    if (el.churchDialogGrowthNote) {
-      el.churchDialogGrowthNote.value = initialGrowthNote;
-    }
-    refreshChurchDialogGrowthUi();
+    el.churchDialogSaveBtn.textContent = church ? "Update church" : "Create church";
+    el.churchDialogName.value = church?.name || "";
+    el.churchDialogJoinCode.value = church?.joinCode || "";
+    el.churchDialogActive.checked = church ? !!church.active : true;
 
     if (el.churchDialog && typeof el.churchDialog.showModal === "function") {
       el.churchDialog.showModal();
+      window.setTimeout(() => el.churchDialogName?.focus(), 20);
     }
-  }
-
-  async function maybeSaveChurchDialogAdminPortalSettings(churchId) {
-    const selectedTabs = readChurchDialogAccountantTabsFromUi();
-    if (!selectedTabs.length) {
-      throw new Error("Select at least one accountant tab.");
-    }
-    const prayerPolicy = buildChurchDialogPrayerPolicyPayload();
-
-    const matchesDefault = areNormalizedListsEqual(selectedTabs, ACCOUNTANT_DEFAULT_TABS, normalizeAccountantTabs);
-    const matchesInitial = state.churchDialogInitialHasCustomAccountantTabs
-      ? areNormalizedListsEqual(selectedTabs, state.churchDialogInitialAccountantTabs, normalizeAccountantTabs)
-      : matchesDefault;
-    const prayerPolicyMatchesInitial = prayerPolicyOverridesEqual(prayerPolicy, state.churchDialogInitialPrayerPolicy || {});
-
-    if (matchesInitial && prayerPolicyMatchesInitial) return;
-
-    await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/admin-portal-settings`, {
-      method: "PATCH",
-      body: { accountantTabs: selectedTabs, prayerPolicy },
-    });
-  }
-
-  async function maybeSaveChurchDialogGrowthSettings(churchId) {
-    const selectedStatus = normalizeGrowthStatus(el.churchDialogGrowthStatus?.value || "");
-    const requestedNote = String(el.churchDialogGrowthNote?.value || "").trim();
-    const isManualStatus = selectedStatus === "PAST_DUE" || selectedStatus === "CANCELLED";
-    if (!isManualStatus) return;
-
-    const initialStatus = normalizeGrowthStatus(state.churchDialogInitialGrowthStatus);
-    const initialNote = String(state.churchDialogInitialGrowthNote || "").trim();
-    const statusChanged = selectedStatus !== initialStatus;
-    const noteChanged = Boolean(requestedNote) && requestedNote !== initialNote;
-    if (!statusChanged && !noteChanged) return;
-
-    const body = { status: selectedStatus };
-    if (requestedNote) body.note = requestedNote;
-
-    await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/operations-subscription`, {
-      method: "PATCH",
-      body,
-    });
-  }
-
-  async function maybeSaveChurchDialogBankAccounts(churchId, prepared) {
-    const rows = Array.isArray(prepared?.rows) ? prepared.rows : [];
-    if (!rows.length || !prepared?.changed) return;
-    await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/bank-accounts`, {
-      method: "PUT",
-      body: { bankAccounts: rows },
-    });
   }
 
   async function saveChurchFromDialog() {
-    const name = String(el.churchDialogName?.value || "").trim();
-    const joinCode = String(el.churchDialogJoinCode?.value || "").trim().toUpperCase();
-    const active = !!el.churchDialogActive?.checked;
-    const preparedBankAccounts = prepareChurchDialogBankAccountsForSave();
+    const name = String(el.churchDialogName.value || "").trim();
+    const joinCode = String(el.churchDialogJoinCode.value || "").trim();
+    const active = !!el.churchDialogActive.checked;
 
     if (!name) {
       toast("Church name is required", "error");
       return;
     }
-    if (!readChurchDialogAccountantTabsFromUi().length) {
-      toast("Select at least one accountant tab.", "error");
-      return;
+
+    const body = { name };
+    if (joinCode) body.joinCode = joinCode;
+    if (state.churchDialogMode === "edit") body.active = active;
+
+    if (state.churchDialogMode === "create") {
+      const created = await apiRequest("/api/super/churches", { method: "POST", body });
+      const createdChurch = created?.church;
+      if (createdChurch?.id) state.selectedChurchId = createdChurch.id;
+      toast("Church created", "success");
+    } else {
+      await apiRequest(`/api/super/churches/${encodeURIComponent(state.churchDialogId)}`, {
+        method: "PATCH",
+        body,
+      });
+      state.selectedChurchId = state.churchDialogId;
+      toast("Church updated", "success");
     }
-    if (preparedBankAccounts?.error) {
-      toast(preparedBankAccounts.error, "error");
-      return;
-    }
 
-    const originalSubmitLabel = el.churchDialogSaveBtn?.textContent || "Save";
-    if (el.churchDialogSaveBtn) {
-      el.churchDialogSaveBtn.disabled = true;
-      el.churchDialogSaveBtn.textContent = state.churchDialogMode === "edit" ? "Updating..." : "Creating...";
-    }
-
-    let churchId = String(state.churchDialogId || "").trim();
-    let createdChurchId = "";
-
-    try {
-      const body = { name };
-      if (joinCode) body.joinCode = joinCode;
-      if (state.churchDialogMode === "edit") body.active = active;
-
-      if (state.churchDialogMode === "create") {
-        const created = await apiRequest("/api/super/churches", { method: "POST", body });
-        createdChurchId = String(created?.church?.id || "").trim();
-        churchId = createdChurchId;
-        if (!churchId) throw new Error("Church created without an id.");
-        state.selectedChurchId = churchId;
-
-        if (!active) {
-          await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`, {
-            method: "PATCH",
-            body: { active: false },
-          });
-        }
-      } else {
-        await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`, {
-          method: "PATCH",
-          body,
-        });
-        state.selectedChurchId = churchId;
-      }
-
-      await maybeSaveChurchDialogAdminPortalSettings(churchId);
-      await maybeSaveChurchDialogGrowthSettings(churchId);
-      await maybeSaveChurchDialogBankAccounts(churchId, preparedBankAccounts);
-
-      toast(state.churchDialogMode === "edit" ? "Church updated" : "Church created", "success");
-      el.churchDialog?.close("ok");
-      await loadChurches();
-      await loadChurchDetail(churchId);
-    } catch (err) {
-      if (createdChurchId) {
-        state.churchDialogMode = "edit";
-        state.churchDialogId = createdChurchId;
-        if (el.churchDialogTitle) el.churchDialogTitle.textContent = "Edit church";
-        if (el.churchDialogChip) el.churchDialogChip.textContent = "Edit church";
-        if (el.churchDialogMeta) {
-          el.churchDialogMeta.textContent =
-            "The church record was created. Review the remaining supported settings and save again if needed.";
-        }
-        toast(
-          `Church created, but some follow-up settings still need attention: ${err?.message || "Unknown error"}`,
-          "error",
-          5000
-        );
-        await loadChurches();
-        await loadChurchDetail(createdChurchId);
-      } else {
-        toast(err?.message || "Failed to save church", "error");
-      }
-    } finally {
-      if (el.churchDialogSaveBtn) {
-        el.churchDialogSaveBtn.disabled = false;
-        el.churchDialogSaveBtn.textContent = state.churchDialogMode === "edit" ? "Update church" : originalSubmitLabel;
-      }
-      refreshChurchDialogGrowthUi();
-      refreshChurchDialogAccountantMeta();
-    }
+    el.churchDialog.close("ok");
+    await loadChurches();
+    await loadChurchDetail(state.selectedChurchId);
   }
 
   async function loadChurchDetail(churchId) {
@@ -2697,16 +1417,6 @@
       renderEmpty(el.churchBankAccountsBody, 6, "No church selected.");
       if (el.churchBankAccountsMeta) el.churchBankAccountsMeta.textContent = "Select a church to view bank accounts.";
       if (el.editChurchBankAccountsBtn) el.editChurchBankAccountsBtn.disabled = true;
-      if (el.churchDetailGrowthStatus) el.churchDetailGrowthStatus.textContent = "-";
-      if (el.churchDetailProcessedTotal) el.churchDetailProcessedTotal.textContent = formatMoney(0);
-      if (el.churchDetailRecentTxCount) el.churchDetailRecentTxCount.textContent = "0";
-      if (el.churchDetailStaffCount) el.churchDetailStaffCount.textContent = "0";
-      if (el.churchDetailFundsCount) el.churchDetailFundsCount.textContent = "0";
-      if (el.churchDetailLastActivity) el.churchDetailLastActivity.textContent = "-";
-      if (el.inviteChurchAdminBtn) el.inviteChurchAdminBtn.disabled = true;
-      if (el.markChurchGrowthPastDueBtn) el.markChurchGrowthPastDueBtn.disabled = true;
-      if (el.cancelChurchGrowthBtn) el.cancelChurchGrowthBtn.disabled = true;
-      if (el.churchGrowthActionMeta) el.churchGrowthActionMeta.textContent = "Select a church to manage Growth access and admin setup.";
       el.churchAccountantAccessSection?.classList.add("hidden");
       if (el.churchAccountantAccessMeta) el.churchAccountantAccessMeta.textContent = "Select a church to configure access.";
       return;
@@ -2748,7 +1458,6 @@
     if (el.editChurchBankAccountsBtn) el.editChurchBankAccountsBtn.disabled = !church || detailUnavailable;
 
     const funds = Array.isArray(data.funds) ? data.funds : [];
-    if (el.churchDetailFundsCount) el.churchDetailFundsCount.textContent = formatCount(funds.length);
     if (!funds.length) {
       renderEmpty(el.churchDetailFundsBody, 4, detailUnavailable ? unavailableMessage : "No funds found for this church.");
     } else {
@@ -2794,7 +1503,6 @@
     }
 
     const admins = Array.isArray(data.admins) ? data.admins : [];
-    if (el.churchDetailStaffCount) el.churchDetailStaffCount.textContent = formatCount(admins.length);
     if (!admins.length) {
       renderEmpty(el.churchDetailAdminsBody, 4, detailUnavailable ? unavailableMessage : "No church admins found.");
     } else {
@@ -2906,110 +1614,6 @@
     if (state.selectedChurchId === churchId) {
       await loadChurchDetail(churchId);
     }
-  }
-
-  async function inviteAdminToSelectedChurch() {
-    const churchId = String(state.selectedChurchId || "").trim();
-    if (!churchId) {
-      toast("Select a church first", "error");
-      return;
-    }
-
-    const churchName = state.selectedChurchDetail?.church?.name || selectedChurchById(churchId)?.name || "church";
-    const fullName = String(
-      (await promptAction({
-        title: `Invite admin to ${churchName}`,
-        body: "Enter the full name for the church admin you want to invite.",
-        label: "Full name",
-        placeholder: "Full name",
-        okLabel: "Next",
-        okVariant: "primary",
-      })) || ""
-    ).trim();
-    if (!fullName) return;
-    const emailTyped = await promptAction({
-      title: "Admin email",
-      body: "Optional if phone is provided.",
-      label: "Email",
-      placeholder: "admin@church.org",
-      okLabel: "Next",
-      okVariant: "primary",
-      inputType: "email",
-    });
-    if (emailTyped === null) return;
-    const email = String(emailTyped || "").trim();
-    const phoneTyped = await promptAction({
-      title: "Admin phone",
-      body: "Optional if email is provided.",
-      label: "Phone",
-      placeholder: "0710000000",
-      okLabel: "Send invite",
-      okVariant: "primary",
-    });
-    if (phoneTyped === null) return;
-    const phone = String(phoneTyped || "").trim();
-    if (!email && !phone) {
-      toast("Email or phone is required to invite an admin.", "error");
-      return;
-    }
-
-    const result = await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/admins/invite`, {
-      method: "POST",
-      body: { fullName, email, phone },
-    });
-    const tempPassword = result?.invite?.temporaryPassword || "";
-    if (tempPassword) {
-      await showMessageAction({
-        title: "Admin invited",
-        body: "Share this temporary password securely and rotate it after first sign-in.",
-        detail: tempPassword,
-        copyValue: tempPassword,
-        okLabel: "Done",
-      });
-    } else {
-      toast("Admin invited", "success");
-    }
-    await loadChurchDetail(churchId);
-  }
-
-  async function updateSelectedChurchGrowthStatus(nextStatus) {
-    const churchId = String(state.selectedChurchId || "").trim();
-    const normalizedStatus = normalizeGrowthStatus(nextStatus);
-    if (!churchId) {
-      toast("Select a church first", "error");
-      return;
-    }
-    if (!["PAST_DUE", "CANCELLED"].includes(normalizedStatus)) {
-      toast("Unsupported Growth status update.", "error");
-      return;
-    }
-
-    const churchName = state.selectedChurchDetail?.church?.name || selectedChurchById(churchId)?.name || "church";
-    const confirmed = await confirmAction({
-      title: "Update Growth status",
-      body: `Set ${churchName} Growth status to ${normalizedStatus}?`,
-      okLabel: "Update status",
-      okVariant: "primary",
-    });
-    if (!confirmed) return;
-    const note = String(
-      (await promptAction({
-        title: "Internal note",
-        body: "Optional context for intervention or support.",
-        label: "Note",
-        placeholder: "Optional internal note",
-        okLabel: "Save",
-        okVariant: "primary",
-      })) || ""
-    ).trim();
-
-    await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/operations-subscription`, {
-      method: "PATCH",
-      body: { status: normalizedStatus, note },
-    });
-    toast(`Growth status updated to ${normalizedStatus}.`, "success");
-    await loadChurches();
-    await loadChurchDetail(churchId);
   }
 
   async function deleteOnboardingRequest(requestId) {
@@ -3267,9 +1871,6 @@
         ${bankAccountsHtml}
         <p class="meta-line"><strong>CIPC document:</strong> ${escapeHtml(cipcName)}${escapeHtml(cipcBytes)}</p>
         <p class="meta-line"><strong>Bank letter:</strong> ${escapeHtml(bankName)}${escapeHtml(bankBytes)}</p>
-        <p class="meta-line"><strong>PayFast requested:</strong> ${escapeHtml(request.payfastConnectRequested ? "Yes" : "No")}</p>
-        <p class="meta-line"><strong>PayFast status:</strong> ${escapeHtml(request.payfastConnectStatus || "-")}</p>
-        <p class="meta-line"><strong>PayFast connected:</strong> ${escapeHtml(formatDate(request.payfastConnectedAt))}</p>
       `;
     }
 
@@ -3281,7 +1882,6 @@
         <p class="meta-line"><strong>Email verified:</strong> ${escapeHtml(verifiedEmail)}</p>
         <p class="meta-line"><strong>Verified by:</strong> ${escapeHtml(request.verifiedBy || "-")}</p>
         <p class="meta-line"><strong>Verified at:</strong> ${escapeHtml(formatDate(request.verifiedAt))}</p>
-        <p class="meta-line"><strong>Merchant ID:</strong> ${escapeHtml(request.payfastMerchantIdMasked || "-")}</p>
         <p class="meta-line"><strong>Current review note:</strong> ${escapeHtml(currentNote || "-")}</p>
       `;
     }
@@ -4651,12 +3251,6 @@
         return;
       }
 
-      if (tab === "analytics") {
-        await loadAnalyticsOverview();
-        state.loaded.analytics = true;
-        return;
-      }
-
       if (tab === "churches") {
         await loadChurches();
         if (state.selectedChurchId) {
@@ -4671,12 +3265,6 @@
       if (tab === "onboarding") {
         await loadOnboardingRequests();
         state.loaded.onboarding = true;
-        return;
-      }
-
-      if (tab === "bookings") {
-        await loadDemoBookings();
-        state.loaded.bookings = true;
         return;
       }
 
@@ -4749,21 +3337,9 @@
     el.sidebarOverlay?.addEventListener("click", () => setSidebarOpen(false));
 
     el.navTabs?.addEventListener("click", (event) => {
-      const origin = event.target;
-      if (!(origin instanceof Element)) return;
-      const target = origin.closest(".nav-link[data-tab]");
+      const target = event.target.closest(".nav-link[data-tab]");
       if (!target) return;
       const tab = target.getAttribute("data-tab");
-      if (!tab) return;
-      activateTab(tab, true);
-    });
-
-    document.addEventListener("click", (event) => {
-      const origin = event.target;
-      if (!(origin instanceof Element)) return;
-      const target = origin.closest("[data-jump-tab]");
-      if (!target) return;
-      const tab = String(target.getAttribute("data-jump-tab") || "").trim();
       if (!tab) return;
       activateTab(tab, true);
     });
@@ -4781,32 +3357,9 @@
       void loadDashboard();
     });
 
-    el.analyticsDaysSelect?.addEventListener("change", () => {
-      void loadAnalyticsOverview();
-    });
-
-    el.refreshAnalyticsBtn?.addEventListener("click", () => {
-      void loadAnalyticsOverview();
-    });
-
-    el.openCreateChurchBtn?.addEventListener("click", () => {
-      void openChurchDialog(null).catch((err) => toast(err?.message || "Failed to open church form.", "error"));
-    });
+    el.openCreateChurchBtn?.addEventListener("click", () => openChurchDialog(null));
     el.applyChurchFiltersBtn?.addEventListener("click", () => {
       void loadChurches();
-    });
-    el.inviteChurchAdminBtn?.addEventListener("click", () => {
-      void inviteAdminToSelectedChurch().catch((err) => toast(err?.message || "Failed to invite admin.", "error"));
-    });
-    el.markChurchGrowthPastDueBtn?.addEventListener("click", () => {
-      void updateSelectedChurchGrowthStatus("PAST_DUE").catch((err) =>
-        toast(err?.message || "Failed to update Growth status.", "error")
-      );
-    });
-    el.cancelChurchGrowthBtn?.addEventListener("click", () => {
-      void updateSelectedChurchGrowthStatus("CANCELLED").catch((err) =>
-        toast(err?.message || "Failed to update Growth status.", "error")
-      );
     });
 
     el.churchesBody?.addEventListener("click", (event) => {
@@ -4824,11 +3377,7 @@
 
       if (action === "edit") {
         const church = selectedChurchById(id);
-        if (!church) {
-          toast("Church not found in current list.", "error");
-          return;
-        }
-        void openChurchDialog(church).catch((err) => toast(err?.message || "Failed to load church details.", "error"));
+        openChurchDialog(church);
         return;
       }
 
@@ -4878,83 +3427,6 @@
         return;
       }
       void saveChurchFromDialog();
-    });
-
-    el.churchDialogGrowthStatus?.addEventListener("change", () => {
-      refreshChurchDialogGrowthUi();
-    });
-
-    [
-      el.churchDialogAccTabDashboard,
-      el.churchDialogAccTabTransactions,
-      el.churchDialogAccTabStatements,
-      el.churchDialogAccTabFunds,
-      el.churchDialogAccTabQr,
-      el.churchDialogAccTabMembers,
-    ]
-      .filter(Boolean)
-      .forEach((input) => {
-        input.addEventListener("change", () => {
-          refreshChurchDialogAccountantMeta();
-        });
-      });
-
-    el.churchDialogForm
-      ?.querySelectorAll("[data-prayer-policy-group]")
-      .forEach((node) => {
-        if (!(node instanceof HTMLInputElement)) return;
-        node.addEventListener("change", () => {
-          refreshChurchDialogPrayerPolicyMeta();
-        });
-      });
-
-    el.churchDialogAddBankAccountBtn?.addEventListener("click", () => {
-      if (!Array.isArray(state.churchDialogBankAccountsDraft)) state.churchDialogBankAccountsDraft = [];
-      if (state.churchDialogBankAccountsDraft.length >= 5) {
-        toast("Maximum of 5 bank accounts", "error");
-        return;
-      }
-      state.churchDialogBankAccountsDraft.push(blankBankAccount(state.churchDialogBankAccountsDraft.length === 0));
-      state.churchDialogBankAccountsDraft = ensurePrimaryAccount(state.churchDialogBankAccountsDraft);
-      renderChurchDialogBankAccounts();
-    });
-
-    el.churchDialogBankAccountsList?.addEventListener("input", (event) => {
-      const target = event.target;
-      if (!(target instanceof HTMLElement)) return;
-      const field = target.getAttribute("data-bank-field");
-      const indexRaw = target.getAttribute("data-bank-index");
-      if (!field || indexRaw == null) return;
-      const idx = Number(indexRaw);
-      if (!Number.isFinite(idx) || idx < 0) return;
-      if (!Array.isArray(state.churchDialogBankAccountsDraft) || !state.churchDialogBankAccountsDraft[idx]) return;
-      const value = String(target.value || "");
-      state.churchDialogBankAccountsDraft[idx] = { ...state.churchDialogBankAccountsDraft[idx], [field]: value };
-    });
-
-    el.churchDialogBankAccountsList?.addEventListener("click", (event) => {
-      const removeBtn = event.target.closest("button[data-bank-action='remove'][data-bank-index]");
-      if (removeBtn) {
-        const idx = Number(removeBtn.getAttribute("data-bank-index"));
-        if (!Number.isFinite(idx) || idx < 0) return;
-        if (!Array.isArray(state.churchDialogBankAccountsDraft)) return;
-        state.churchDialogBankAccountsDraft.splice(idx, 1);
-        state.churchDialogBankAccountsDraft = ensurePrimaryAccount(state.churchDialogBankAccountsDraft);
-        renderChurchDialogBankAccounts();
-        return;
-      }
-
-      const primaryRadio = event.target.closest("input[data-bank-action='primary'][data-bank-index]");
-      if (primaryRadio) {
-        const idx = Number(primaryRadio.getAttribute("data-bank-index"));
-        if (!Number.isFinite(idx) || idx < 0) return;
-        if (!Array.isArray(state.churchDialogBankAccountsDraft)) return;
-        state.churchDialogBankAccountsDraft = state.churchDialogBankAccountsDraft.map((row, rowIdx) => ({
-          ...row,
-          isPrimary: rowIdx === idx,
-        }));
-        renderChurchDialogBankAccounts();
-      }
     });
 
     el.editChurchBankAccountsBtn?.addEventListener("click", () => {
@@ -5036,25 +3508,6 @@
 
     el.applyOnboardingFiltersBtn?.addEventListener("click", () => {
       void loadOnboardingRequests();
-    });
-
-    el.applyBookingsFiltersBtn?.addEventListener("click", () => {
-      void loadDemoBookings();
-    });
-
-    el.refreshBookingsBtn?.addEventListener("click", () => {
-      void loadDemoBookings();
-    });
-
-    el.bookingsBody?.addEventListener("click", (event) => {
-      const origin = event.target;
-      if (!(origin instanceof Element)) return;
-      const actionEl = origin.closest("button[data-booking-action][data-id]");
-      if (!actionEl) return;
-      const bookingId = actionEl.getAttribute("data-id");
-      const nextStatus = actionEl.getAttribute("data-next-status");
-      if (!bookingId || !nextStatus) return;
-      void updateDemoBookingStatus(bookingId, nextStatus);
     });
 
     el.onboardingBody?.addEventListener("click", (event) => {

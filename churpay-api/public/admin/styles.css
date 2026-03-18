@@ -439,6 +439,162 @@ html[data-theme="light"] .member-edit-role-chip[data-role="accountant"] {
   gap: var(--space-2);
 }
 
+.super-form-dialog {
+  width: min(1120px, calc(100vw - 24px));
+}
+
+.super-form-dialog::backdrop {
+  background: radial-gradient(120% 120% at 50% 0%, rgba(14, 165, 183, 0.22), rgba(6, 10, 18, 0.74));
+  backdrop-filter: blur(6px);
+}
+
+.super-form-card {
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  padding: clamp(20px, 3vw, 32px);
+  border-color: color-mix(in srgb, var(--primary) 28%, var(--border));
+  background:
+    radial-gradient(130% 120% at 0% 0%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 56%),
+    linear-gradient(180deg, color-mix(in srgb, var(--panel) 96%, var(--bg-soft) 4%), var(--panel));
+  box-shadow: 0 28px 64px rgba(6, 14, 24, 0.28);
+}
+
+.super-form-head {
+  padding-bottom: 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border));
+}
+
+.super-form-head-copy,
+.super-form-aside-copy,
+.super-form-main,
+.super-form-section,
+.super-form-section-head,
+.super-form-section-head > div {
+  display: grid;
+}
+
+.super-form-head-copy {
+  gap: 8px;
+}
+
+.super-form-head-copy h3 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.3vw, 2rem);
+  letter-spacing: -0.04em;
+}
+
+.super-form-head-copy .meta-line,
+.super-form-aside-copy p,
+.super-form-section-head .meta-line {
+  margin: 0;
+}
+
+.super-form-head .form-kicker,
+.super-form-aside-copy .form-kicker,
+.super-form-section-head .form-kicker {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--primary) 72%, var(--text-faint));
+}
+
+.super-form-body {
+  grid-template-columns: minmax(240px, 0.72fr) minmax(0, 1.28fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.super-form-aside,
+.super-form-main {
+  min-width: 0;
+}
+
+.super-form-aside {
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--primary) 12%, var(--border));
+  border-radius: calc(var(--radius-md) + 2px);
+  background: color-mix(in srgb, var(--panel) 88%, var(--bg-soft) 12%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.super-form-aside-copy {
+  gap: 8px;
+}
+
+.super-form-aside-copy h4,
+.super-form-section-head h4 {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.super-form-aside-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 10px;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.super-form-main {
+  gap: 16px;
+}
+
+.super-form-section {
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--primary) 12%, var(--border));
+  border-radius: calc(var(--radius-md) + 2px);
+  background: color-mix(in srgb, var(--panel) 96%, white 4%);
+}
+
+.super-form-section-head {
+  gap: 8px;
+}
+
+.super-form-section-head > div {
+  gap: 4px;
+}
+
+.super-form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 16px;
+}
+
+.super-form-toggle-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--primary) 10%, var(--border));
+  border-radius: calc(var(--radius-md) - 2px);
+  background: color-mix(in srgb, var(--panel) 90%, var(--bg-soft) 10%);
+}
+
+.church-form-card .super-form-toggle {
+  padding-top: 0;
+  align-items: center;
+}
+
+.church-form-card .super-form-toggle-card .meta-line {
+  margin: 0;
+}
+
+.super-form-foot {
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--primary) 14%, var(--border));
+}
+
+.super-form-foot .btn.primary {
+  min-width: 160px;
+}
+
 .member-actions-dialog {
   width: min(560px, calc(100vw - 24px));
 }
@@ -5540,6 +5696,24 @@ html[data-theme="light"] .badge.inactive {
   }
 
   #panel-operations.church-life-shell .operations-desk-actions .btn {
+    width: 100%;
+  }
+
+  .super-form-card {
+    padding: var(--space-5);
+  }
+
+  .super-form-body,
+  .super-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .super-form-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .super-form-foot .btn {
     width: 100%;
   }
 
