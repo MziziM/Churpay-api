@@ -84,6 +84,7 @@
     operationsChildrenCheckInRows: [],
     operationsChildrenService: null,
     operationsDesk: createInitialOperationsDeskState(),
+    operationsChildrenEditor: createInitialOperationsChildrenEditorState(),
   };
 
   const TAB_PATHS = {
@@ -458,6 +459,27 @@
     operationsChildrenOpenCheckins: $("operationsChildrenOpenCheckins"),
     operationsChildrenBody: $("operationsChildrenBody"),
     operationsChildrenCheckinsBody: $("operationsChildrenCheckinsBody"),
+    operationsChildrenEditorCard: $("operationsChildrenEditorCard"),
+    operationsChildrenEditorLabel: $("operationsChildrenEditorLabel"),
+    operationsChildrenEditorTitle: $("operationsChildrenEditorTitle"),
+    operationsChildrenEditorCancelBtn: $("operationsChildrenEditorCancelBtn"),
+    operationsChildrenEditorMeta: $("operationsChildrenEditorMeta"),
+    operationsChildrenEditorContext: $("operationsChildrenEditorContext"),
+    operationsChildrenEditorForm: $("operationsChildrenEditorForm"),
+    operationsChildrenParentLookupSection: $("operationsChildrenParentLookupSection"),
+    operationsChildrenParentRefInput: $("operationsChildrenParentRefInput"),
+    operationsChildrenParentLookupBtn: $("operationsChildrenParentLookupBtn"),
+    operationsChildrenParentSummary: $("operationsChildrenParentSummary"),
+    operationsChildrenChildNameInput: $("operationsChildrenChildNameInput"),
+    operationsChildrenDateOfBirthInput: $("operationsChildrenDateOfBirthInput"),
+    operationsChildrenRelationshipInput: $("operationsChildrenRelationshipInput"),
+    operationsChildrenSchoolGradeInput: $("operationsChildrenSchoolGradeInput"),
+    operationsChildrenWalkInFields: $("operationsChildrenWalkInFields"),
+    operationsChildrenParentNameInput: $("operationsChildrenParentNameInput"),
+    operationsChildrenParentPhoneInput: $("operationsChildrenParentPhoneInput"),
+    operationsChildrenParentEmailInput: $("operationsChildrenParentEmailInput"),
+    operationsChildrenEditorResetBtn: $("operationsChildrenEditorResetBtn"),
+    operationsChildrenEditorSaveBtn: $("operationsChildrenEditorSaveBtn"),
     operationsAttendance: $("operationsAttendance"),
     operationsAttendanceDelta: $("operationsAttendanceDelta"),
     operationsChildren: $("operationsChildren"),
@@ -1510,6 +1532,37 @@
       kidsCheckInsError: "",
       kidsCheckInsLoading: false,
       kidsSelectedCheckInId: "",
+    };
+  }
+
+  function createOperationsChildrenEditorDefaults(overrides = {}) {
+    return Object.assign(
+      {
+        childName: "",
+        dateOfBirth: "",
+        relationship: "CHILD",
+        schoolGrade: "",
+        parentName: "",
+        parentPhone: "",
+        parentEmail: "",
+      },
+      overrides || {}
+    );
+  }
+
+  function createInitialOperationsChildrenEditorState() {
+    return {
+      mode: "idle",
+      rowKey: "",
+      childId: "",
+      parentMemberPk: "",
+      selectionKey: "",
+      parent: null,
+      initialParent: null,
+      parentRef: "",
+      initialParentRef: "",
+      defaults: createOperationsChildrenEditorDefaults(),
+      contextRow: null,
     };
   }
 
@@ -5828,6 +5881,7 @@
     state.operationsChildrenRows = children;
     state.operationsChildrenCheckInRows = checkIns;
     state.operationsChildrenService = checkinsData?.service || null;
+    renderOperationsChildrenEditor();
 
     if (el.operationsChildrenProfiles) el.operationsChildrenProfiles.textContent = formatCount(children.length);
     if (el.operationsChildrenHousehold) el.operationsChildrenHousehold.textContent = formatCount(householdCount);
@@ -7111,7 +7165,7 @@
 
     if (currentView === "children") {
       if (el.operationsChildrenMeta) el.operationsChildrenMeta.textContent = "Loading children workspace...";
-      renderSkeletonRows(el.operationsChildrenBody, 4, 5);
+      renderSkeletonRows(el.operationsChildrenBody, 5, 5);
       renderSkeletonRows(el.operationsChildrenCheckinsBody, 5, 6);
 
       const [childrenData, checkinsData] = await Promise.all([
@@ -7348,6 +7402,407 @@
   function findOperationsChildrenCheckInRow(checkInId) {
     const targetId = String(checkInId || "").trim();
     return state.operationsChildrenCheckInRows.find((row) => String(row?.id || "").trim() === targetId) || null;
+  }
+
+  function normalizeOperationsChildrenEditorMode(mode) {
+    const key = String(mode || "idle").trim().toLowerCase();
+    if (key === "create-household" || key === "edit-household" || key === "edit-walkin") return key;
+    return "idle";
+  }
+
+  function currentOperationsChildrenEditorRow() {
+    const editorState = state.operationsChildrenEditor || createInitialOperationsChildrenEditorState();
+    return findOperationsChildRow(editorState.rowKey) || editorState.contextRow || null;
+  }
+
+  function setOperationsChildrenEditorValues(values = {}) {
+    const payload = createOperationsChildrenEditorDefaults(values);
+    if (el.operationsChildrenParentRefInput) el.operationsChildrenParentRefInput.value = String(values?.parentRef || "");
+    if (el.operationsChildrenChildNameInput) el.operationsChildrenChildNameInput.value = String(payload.childName || "");
+    if (el.operationsChildrenDateOfBirthInput) el.operationsChildrenDateOfBirthInput.value = toDateInputValue(payload.dateOfBirth);
+    if (el.operationsChildrenRelationshipInput) el.operationsChildrenRelationshipInput.value = String(payload.relationship || "CHILD");
+    if (el.operationsChildrenSchoolGradeInput) el.operationsChildrenSchoolGradeInput.value = String(payload.schoolGrade || "");
+    if (el.operationsChildrenParentNameInput) el.operationsChildrenParentNameInput.value = String(payload.parentName || "");
+    if (el.operationsChildrenParentPhoneInput) el.operationsChildrenParentPhoneInput.value = String(payload.parentPhone || "");
+    if (el.operationsChildrenParentEmailInput) el.operationsChildrenParentEmailInput.value = String(payload.parentEmail || "");
+  }
+
+  function readOperationsChildrenEditorValues() {
+    return {
+      parentRef: String(el.operationsChildrenParentRefInput?.value || "").trim(),
+      childName: String(el.operationsChildrenChildNameInput?.value || "").trim(),
+      dateOfBirth: String(el.operationsChildrenDateOfBirthInput?.value || "").trim(),
+      relationship: String(el.operationsChildrenRelationshipInput?.value || "").trim(),
+      schoolGrade: String(el.operationsChildrenSchoolGradeInput?.value || "").trim(),
+      parentName: String(el.operationsChildrenParentNameInput?.value || "").trim(),
+      parentPhone: String(el.operationsChildrenParentPhoneInput?.value || "").trim(),
+      parentEmail: String(el.operationsChildrenParentEmailInput?.value || "").trim(),
+    };
+  }
+
+  function renderOperationsChildrenParentSummary() {
+    if (!el.operationsChildrenParentSummary) return;
+    const editorState = state.operationsChildrenEditor || createInitialOperationsChildrenEditorState();
+    const parent = editorState.parent || null;
+    if (!parent?.memberPk) {
+      el.operationsChildrenParentSummary.className = "operations-children-parent-summary empty-state";
+      el.operationsChildrenParentSummary.textContent = "Look up a parent to attach this child profile to the correct household.";
+      return;
+    }
+
+    const summaryParts = [
+      formatContactLine(parent?.phone, parent?.email),
+      parent?.memberId ? `Member ID: ${parent.memberId}` : "",
+    ].filter(Boolean);
+
+    el.operationsChildrenParentSummary.className = "operations-children-parent-summary";
+    el.operationsChildrenParentSummary.innerHTML = `
+      <strong>${escapeHtml(parent.fullName || "Parent found")}</strong>
+      <span>${escapeHtml(summaryParts.join(" | ") || "Saved member profile found in this church.")}</span>
+    `;
+  }
+
+  function renderOperationsChildrenEditorContext() {
+    if (!el.operationsChildrenEditorContext) return;
+    const mode = normalizeOperationsChildrenEditorMode(state.operationsChildrenEditor?.mode);
+    const row = currentOperationsChildrenEditorRow();
+    if (mode === "idle") {
+      el.operationsChildrenEditorContext.innerHTML = `<div class="empty-state">Choose Add child profile or Edit to open a full-form surface.</div>`;
+      return;
+    }
+
+    if (mode === "create-household") {
+      const parent = state.operationsChildrenEditor?.parent || null;
+      el.operationsChildrenEditorContext.innerHTML = `
+        <div class="operations-children-context-card">
+          <p class="meta-line">Household profile</p>
+          <h3>Create a saved child profile</h3>
+          <p>${escapeHtml(
+            parent?.memberPk
+              ? `This child will be saved under ${parent.fullName || "the selected parent"} and available in future children desk flows.`
+              : "Start by finding the parent already saved in ChurPay, then complete the child profile details below."
+          )}</p>
+        </div>
+      `;
+      return;
+    }
+
+    if (mode === "edit-walkin") {
+      const contactLine = formatContactLine(row?.parentPhone, row?.parentEmail);
+      el.operationsChildrenEditorContext.innerHTML = `
+        <div class="operations-children-context-card">
+          <p class="meta-line">Walk-in cleanup</p>
+          <h3>${escapeHtml(row?.childName || row?.childMemberName || "Walk-in child")}</h3>
+          <p>${escapeHtml(
+            contactLine
+              ? `Update the walk-in record for ${row?.parentName || row?.parentMemberName || "this family"} so later check-ins stay clean.`
+              : "Tidy the returning walk-in record so future children check-ins use clearer family context."
+          )}</p>
+          <div class="operations-children-context-meta">
+            <span>${escapeHtml(labelizeToken(row?.source, "Walk in"))}</span>
+            <span>${escapeHtml(row?.lastSeenAt ? `Last seen ${formatDate(row.lastSeenAt)}` : "Editable walk-in record")}</span>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    el.operationsChildrenEditorContext.innerHTML = `
+      <div class="operations-children-context-card">
+        <p class="meta-line">Saved household profile</p>
+        <h3>${escapeHtml(row?.childName || row?.childMemberName || "Child profile")}</h3>
+        <p>${escapeHtml(
+          row?.parentMemberName || row?.parentName
+            ? `Update the saved child profile linked to ${row.parentMemberName || row.parentName}.`
+            : "Update the saved household child profile details below."
+        )}</p>
+        <div class="operations-children-context-meta">
+          <span>${escapeHtml(labelizeToken(row?.source, "Household"))}</span>
+          <span>${escapeHtml(row?.lastSeenAt ? `Last seen ${formatDate(row.lastSeenAt)}` : "Saved child profile")}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderOperationsChildrenEditorVisibility(mode) {
+    const walkInMode = mode === "edit-walkin";
+    if (el.operationsChildrenParentLookupSection) {
+      el.operationsChildrenParentLookupSection.classList.toggle("hidden", mode !== "create-household");
+    }
+    if (el.operationsChildrenWalkInFields) {
+      el.operationsChildrenWalkInFields.classList.toggle("hidden", !walkInMode);
+    }
+    [el.operationsChildrenDateOfBirthInput, el.operationsChildrenRelationshipInput, el.operationsChildrenSchoolGradeInput].forEach(
+      (input) => {
+        const field = input?.closest("label.field");
+        if (field) field.classList.toggle("hidden", walkInMode);
+      }
+    );
+  }
+
+  function renderOperationsChildrenEditor() {
+    const editorState = state.operationsChildrenEditor || createInitialOperationsChildrenEditorState();
+    const mode = normalizeOperationsChildrenEditorMode(editorState.mode);
+    const active = mode !== "idle";
+
+    if (el.operationsChildrenEditorCard) {
+      el.operationsChildrenEditorCard.classList.toggle("is-active", active);
+    }
+    if (el.operationsChildrenEditorForm) {
+      el.operationsChildrenEditorForm.classList.toggle("hidden", !active);
+    }
+    if (el.operationsChildrenEditorCancelBtn) {
+      el.operationsChildrenEditorCancelBtn.classList.toggle("hidden", !active);
+    }
+
+    renderOperationsChildrenEditorVisibility(mode);
+    renderOperationsChildrenParentSummary();
+    renderOperationsChildrenEditorContext();
+
+    if (el.operationsChildrenEditorLabel) {
+      el.operationsChildrenEditorLabel.textContent =
+        mode === "create-household"
+          ? "Create child profile"
+          : mode === "edit-walkin"
+            ? "Edit walk-in child"
+            : mode === "edit-household"
+              ? "Edit child profile"
+              : "Child profile editor";
+    }
+    if (el.operationsChildrenEditorTitle) {
+      const row = currentOperationsChildrenEditorRow();
+      el.operationsChildrenEditorTitle.textContent =
+        mode === "create-household"
+          ? "New household child"
+          : row?.childName || row?.childMemberName || (mode === "edit-walkin" ? "Edit walk-in child" : "Edit child profile");
+    }
+    if (el.operationsChildrenEditorMeta) {
+      const copy = {
+        idle: "Use one full-form surface for household child profiles and walk-in record cleanup.",
+        "create-household":
+          "Create a saved household child profile using the same backend-supported fields already used in the app.",
+        "edit-household": "Update the saved child profile without leaving the Children workspace.",
+        "edit-walkin": "Clean up the supported walk-in child and parent contact fields from one calm editor.",
+      };
+      el.operationsChildrenEditorMeta.textContent = copy[mode] || copy.idle;
+    }
+    if (el.operationsChildrenEditorSaveBtn) {
+      el.operationsChildrenEditorSaveBtn.textContent =
+        mode === "create-household" ? "Save child profile" : "Save changes";
+    }
+  }
+
+  function closeOperationsChildrenEditor() {
+    state.operationsChildrenEditor = createInitialOperationsChildrenEditorState();
+    setOperationsChildrenEditorValues(createOperationsChildrenEditorDefaults());
+    renderOperationsChildrenEditor();
+  }
+
+  function resetOperationsChildrenEditorToDefaults() {
+    const editorState = state.operationsChildrenEditor || createInitialOperationsChildrenEditorState();
+    state.operationsChildrenEditor = Object.assign({}, editorState, {
+      parent: editorState.initialParent || null,
+      parentRef: editorState.initialParentRef || "",
+    });
+    setOperationsChildrenEditorValues(
+      Object.assign({}, editorState.defaults || createOperationsChildrenEditorDefaults(), {
+        parentRef: editorState.initialParentRef || "",
+      })
+    );
+    renderOperationsChildrenEditor();
+  }
+
+  function focusOperationsChildrenEditor() {
+    const mode = normalizeOperationsChildrenEditorMode(state.operationsChildrenEditor?.mode);
+    const focusTarget =
+      mode === "create-household" ? el.operationsChildrenParentRefInput : el.operationsChildrenChildNameInput;
+    if (!focusTarget) return;
+    window.setTimeout(() => focusTarget.focus(), 20);
+  }
+
+  function openOperationsChildrenCreateEditor() {
+    state.operationsChildrenEditor = {
+      mode: "create-household",
+      rowKey: "",
+      childId: "",
+      parentMemberPk: "",
+      selectionKey: "",
+      parent: null,
+      initialParent: null,
+      parentRef: "",
+      initialParentRef: "",
+      defaults: createOperationsChildrenEditorDefaults(),
+      contextRow: null,
+    };
+    setOperationsChildrenEditorValues(Object.assign({}, state.operationsChildrenEditor.defaults, { parentRef: "" }));
+    renderOperationsChildrenEditor();
+    focusOperationsChildrenEditor();
+  }
+
+  function openOperationsChildrenEditEditor(rowKey) {
+    const row = findOperationsChildRow(rowKey);
+    if (!row) throw new Error("Child profile not found.");
+
+    if (String(row?.source || "").toUpperCase() === "WALK_IN") {
+      if (!isEditableWalkInChildRow(row)) {
+        throw new Error("This returning child needs a saved household profile. Use Add child profile first.");
+      }
+      state.operationsChildrenEditor = {
+        mode: "edit-walkin",
+        rowKey: operationsChildRowKey(row),
+        childId: "",
+        parentMemberPk: "",
+        selectionKey: String(row?.selectionKey || "").trim(),
+        parent: null,
+        initialParent: null,
+        parentRef: "",
+        initialParentRef: "",
+        defaults: createOperationsChildrenEditorDefaults({
+          childName: row?.childName || row?.childMemberName || "",
+          parentName: row?.parentMemberName || row?.parentName || "",
+          parentPhone: row?.parentPhone || "",
+          parentEmail: row?.parentEmail || "",
+        }),
+        contextRow: row,
+      };
+    } else {
+      const parentMemberPk = String(row?.parentMemberPk || row?.parentMemberPks?.[0] || "").trim();
+      const childId = String(row?.id || "").trim();
+      if (!parentMemberPk || !childId) {
+        throw new Error("This child profile cannot be edited from the current record.");
+      }
+      state.operationsChildrenEditor = {
+        mode: "edit-household",
+        rowKey: operationsChildRowKey(row),
+        childId,
+        parentMemberPk,
+        selectionKey: "",
+        parent: null,
+        initialParent: null,
+        parentRef: "",
+        initialParentRef: "",
+        defaults: createOperationsChildrenEditorDefaults({
+          childName: row?.childName || row?.childMemberName || "",
+          dateOfBirth: toDateInputValue(row?.dateOfBirth),
+          relationship: String(row?.relationship || row?.relationshipType || "CHILD").trim() || "CHILD",
+          schoolGrade: row?.schoolGrade || "",
+        }),
+        contextRow: row,
+      };
+    }
+
+    setOperationsChildrenEditorValues(
+      Object.assign({}, state.operationsChildrenEditor.defaults, { parentRef: state.operationsChildrenEditor.parentRef || "" })
+    );
+    renderOperationsChildrenEditor();
+    focusOperationsChildrenEditor();
+  }
+
+  async function lookupOperationsChildrenEditorParent() {
+    const parentRef = String(el.operationsChildrenParentRefInput?.value || "").trim();
+    if (!parentRef) {
+      toast("Parent phone, email, or member ID is required.", "error");
+      return;
+    }
+
+    setBusy(el.operationsChildrenParentLookupBtn, true, "Finding...", "Find parent");
+    try {
+      const parent = await resolveOperationsParentMember(parentRef);
+      state.operationsChildrenEditor = Object.assign({}, state.operationsChildrenEditor, {
+        parent,
+        parentRef,
+      });
+      renderOperationsChildrenEditor();
+      toast("Parent household found.", "success");
+      window.setTimeout(() => el.operationsChildrenChildNameInput?.focus(), 20);
+    } finally {
+      setBusy(el.operationsChildrenParentLookupBtn, false, "Finding...", "Find parent");
+    }
+  }
+
+  async function submitOperationsChildrenEditor(event) {
+    event?.preventDefault?.();
+
+    const mode = normalizeOperationsChildrenEditorMode(state.operationsChildrenEditor?.mode);
+    if (mode === "idle") return;
+
+    const submitter = event?.submitter || el.operationsChildrenEditorSaveBtn;
+    setBusy(submitter, true, "Saving...", mode === "create-household" ? "Save child profile" : "Save changes");
+
+    try {
+      const values = readOperationsChildrenEditorValues();
+      if (!values.childName) {
+        throw new Error("Child name is required.");
+      }
+
+      if (mode === "create-household") {
+        let parent = state.operationsChildrenEditor?.parent || null;
+        if (!parent?.memberPk) {
+          if (!values.parentRef) {
+            throw new Error("Find the parent household before saving the child profile.");
+          }
+          parent = await resolveOperationsParentMember(values.parentRef);
+          state.operationsChildrenEditor = Object.assign({}, state.operationsChildrenEditor, {
+            parent,
+            parentRef: values.parentRef,
+          });
+          renderOperationsChildrenEditor();
+        }
+
+        await apiRequest(`/api/admin/church-life/member-profiles/${encodeURIComponent(parent.memberPk)}/children`, {
+          method: "POST",
+          body: {
+            childName: values.childName,
+            dateOfBirth: values.dateOfBirth || null,
+            relationship: values.relationship || "CHILD",
+            schoolGrade: values.schoolGrade || null,
+            shareAddress: true,
+          },
+        });
+        toast("Child profile added.", "success");
+      } else if (mode === "edit-walkin") {
+        const selectionKey = String(state.operationsChildrenEditor?.selectionKey || "").trim();
+        if (!selectionKey) {
+          throw new Error("This walk-in child record cannot be edited right now.");
+        }
+
+        await apiRequest(`/api/admin/church-life/children-household/walk-ins/${encodeURIComponent(selectionKey)}`, {
+          method: "PATCH",
+          body: {
+            childName: values.childName,
+            parentName: values.parentName || null,
+            parentPhone: values.parentPhone || null,
+            parentEmail: values.parentEmail || null,
+          },
+        });
+        toast("Child profile updated.", "success");
+      } else {
+        const parentMemberPk = String(state.operationsChildrenEditor?.parentMemberPk || "").trim();
+        const childId = String(state.operationsChildrenEditor?.childId || "").trim();
+        if (!parentMemberPk || !childId) {
+          throw new Error("This child profile cannot be edited from the current record.");
+        }
+
+        await apiRequest(
+          `/api/admin/church-life/member-profiles/${encodeURIComponent(parentMemberPk)}/children/${encodeURIComponent(childId)}`,
+          {
+            method: "PATCH",
+            body: {
+              childName: values.childName,
+              dateOfBirth: values.dateOfBirth || null,
+              relationship: values.relationship || "CHILD",
+              schoolGrade: values.schoolGrade || null,
+            },
+          }
+        );
+        toast("Child profile updated.", "success");
+      }
+
+      closeOperationsChildrenEditor();
+      await loadOperationsWorkspace({ view: "children" });
+    } finally {
+      setBusy(submitter, false, "Saving...", mode === "create-household" ? "Save child profile" : "Save changes");
+    }
   }
 
   async function ensureOperationsServiceRows() {
@@ -8715,7 +9170,47 @@
 
     if (el.addChildProfileBtn) {
       el.addChildProfileBtn.addEventListener("click", () => {
-        addChildProfileFromPrompt().catch((err) => toast(err?.message || "Could not add child profile.", "error"));
+        try {
+          openOperationsChildrenCreateEditor();
+        } catch (err) {
+          toast(err?.message || "Could not open child profile form.", "error");
+        }
+      });
+    }
+
+    if (el.operationsChildrenEditorCancelBtn) {
+      el.operationsChildrenEditorCancelBtn.addEventListener("click", () => {
+        closeOperationsChildrenEditor();
+      });
+    }
+
+    if (el.operationsChildrenEditorResetBtn) {
+      el.operationsChildrenEditorResetBtn.addEventListener("click", () => {
+        resetOperationsChildrenEditorToDefaults();
+      });
+    }
+
+    if (el.operationsChildrenParentLookupBtn) {
+      el.operationsChildrenParentLookupBtn.addEventListener("click", () => {
+        lookupOperationsChildrenEditorParent().catch((err) =>
+          toast(err?.message || "Could not find the parent household.", "error")
+        );
+      });
+    }
+
+    if (el.operationsChildrenParentRefInput) {
+      el.operationsChildrenParentRefInput.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        lookupOperationsChildrenEditorParent().catch((err) =>
+          toast(err?.message || "Could not find the parent household.", "error")
+        );
+      });
+    }
+
+    if (el.operationsChildrenEditorForm) {
+      el.operationsChildrenEditorForm.addEventListener("submit", (event) => {
+        submitOperationsChildrenEditor(event).catch((err) => toast(err?.message || "Could not save child profile.", "error"));
       });
     }
 
@@ -8801,7 +9296,11 @@
           return;
         }
         if (action === "edit") {
-          void editChildProfileFromPrompt(rowKey).catch((err) => toast(err?.message || "Could not update child.", "error"));
+          try {
+            openOperationsChildrenEditEditor(rowKey);
+          } catch (err) {
+            toast(err?.message || "Could not open child profile form.", "error");
+          }
         }
       });
     }

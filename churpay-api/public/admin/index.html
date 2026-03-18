@@ -1855,52 +1855,152 @@
               <p id="operationsChildrenMeta" class="meta-line">Keep household profiles and live children&apos;s check-ins moving from the same workspace.</p>
             </div>
 
-            <div class="card card-grid">
-              <article class="stat-card"><p>Profiles loaded</p><h3 id="operationsChildrenProfiles">0</h3></article>
-              <article class="stat-card"><p>Household profiles</p><h3 id="operationsChildrenHousehold">0</h3></article>
-              <article class="stat-card"><p>Walk-ins</p><h3 id="operationsChildrenWalkIns">0</h3></article>
-              <article class="stat-card"><p>Open check-ins</p><h3 id="operationsChildrenOpenCheckins">0</h3></article>
-            </div>
+            <div class="operations-children-layout">
+              <div class="operations-children-main">
+                <div class="card card-grid">
+                  <article class="stat-card"><p>Profiles loaded</p><h3 id="operationsChildrenProfiles">0</h3></article>
+                  <article class="stat-card"><p>Household profiles</p><h3 id="operationsChildrenHousehold">0</h3></article>
+                  <article class="stat-card"><p>Walk-ins</p><h3 id="operationsChildrenWalkIns">0</h3></article>
+                  <article class="stat-card"><p>Open check-ins</p><h3 id="operationsChildrenOpenCheckins">0</h3></article>
+                </div>
 
-            <div class="card two-col-grid">
-              <section>
-                <div class="card-head">
-                  <h2>Children profiles</h2>
+                <div class="card two-col-grid">
+                  <section>
+                    <div class="card-head">
+                      <h2>Children profiles</h2>
+                    </div>
+                    <div class="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Child</th>
+                            <th>Parent</th>
+                            <th>Source</th>
+                            <th>Last seen</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody id="operationsChildrenBody"></tbody>
+                      </table>
+                    </div>
+                  </section>
+                  <section>
+                    <div class="card-head">
+                      <h2>Open check-ins</h2>
+                    </div>
+                    <div class="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Child</th>
+                            <th>Parent</th>
+                            <th>Service</th>
+                            <th>Checked in</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody id="operationsChildrenCheckinsBody"></tbody>
+                      </table>
+                    </div>
+                  </section>
                 </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Child</th>
-                        <th>Parent</th>
-                        <th>Source</th>
-                        <th>Last seen</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsChildrenBody"></tbody>
-                  </table>
+              </div>
+
+              <aside id="operationsChildrenEditorCard" class="card operations-children-editor-card">
+                <div class="card-head operations-children-editor-head">
+                  <div>
+                    <p id="operationsChildrenEditorLabel" class="meta-line">Child profile editor</p>
+                    <h2 id="operationsChildrenEditorTitle">Open a child form</h2>
+                  </div>
+                  <button id="operationsChildrenEditorCancelBtn" class="btn ghost hidden" type="button">Close</button>
                 </div>
-              </section>
-              <section>
-                <div class="card-head">
-                  <h2>Open check-ins</h2>
+                <p id="operationsChildrenEditorMeta" class="meta-line">Use one full-form surface for household child profiles and walk-in record cleanup.</p>
+                <div id="operationsChildrenEditorContext" class="operations-children-editor-context">
+                  <div class="empty-state">Choose Add child profile or Edit to open a full-form surface.</div>
                 </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Child</th>
-                        <th>Parent</th>
-                        <th>Service</th>
-                        <th>Checked in</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsChildrenCheckinsBody"></tbody>
-                  </table>
-                </div>
-              </section>
+                <form id="operationsChildrenEditorForm" class="form-grid operations-children-editor-form hidden">
+                  <section id="operationsChildrenParentLookupSection" class="operations-children-editor-section">
+                    <div class="operations-children-editor-section-head">
+                      <div>
+                        <p class="meta-line">Parent context</p>
+                        <h3>Find the household</h3>
+                      </div>
+                      <p class="meta-line">Use the parent phone, email, or member ID already stored in ChurPay.</p>
+                    </div>
+                    <div class="operations-children-lookup-row">
+                      <label class="field">
+                        <span>Parent reference</span>
+                        <input id="operationsChildrenParentRefInput" type="text" placeholder="0710000000" />
+                      </label>
+                      <button id="operationsChildrenParentLookupBtn" class="btn ghost" type="button">Find parent</button>
+                    </div>
+                    <div id="operationsChildrenParentSummary" class="operations-children-parent-summary empty-state">Look up a parent to attach this child profile to the correct household.</div>
+                  </section>
+
+                  <section class="operations-children-editor-section">
+                    <div class="operations-children-editor-section-head">
+                      <div>
+                        <p class="meta-line">Child profile</p>
+                        <h3>Profile details</h3>
+                      </div>
+                      <p class="meta-line">These fields follow the current child profile contract already supported in the backend and app flows.</p>
+                    </div>
+                    <div class="filter-grid operations-children-editor-grid">
+                      <label class="field">
+                        <span>Child name</span>
+                        <input id="operationsChildrenChildNameInput" type="text" placeholder="Child full name" />
+                      </label>
+                      <label class="field">
+                        <span>Date of birth</span>
+                        <input id="operationsChildrenDateOfBirthInput" type="date" />
+                      </label>
+                      <label class="field">
+                        <span>Relationship</span>
+                        <input id="operationsChildrenRelationshipInput" type="text" list="operationsChildrenRelationshipOptions" placeholder="CHILD" />
+                      </label>
+                      <label class="field">
+                        <span>School grade</span>
+                        <input id="operationsChildrenSchoolGradeInput" type="text" placeholder="Grade 4" />
+                      </label>
+                    </div>
+                    <datalist id="operationsChildrenRelationshipOptions">
+                      <option value="CHILD"></option>
+                      <option value="STEP_CHILD"></option>
+                      <option value="GRANDCHILD"></option>
+                      <option value="OTHER"></option>
+                    </datalist>
+                  </section>
+
+                  <section id="operationsChildrenWalkInFields" class="operations-children-editor-section hidden">
+                    <div class="operations-children-editor-section-head">
+                      <div>
+                        <p class="meta-line">Walk-in contact</p>
+                        <h3>Parent details</h3>
+                      </div>
+                      <p class="meta-line">Walk-in rows support the current returning-child contact cleanup fields only.</p>
+                    </div>
+                    <div class="filter-grid operations-children-editor-grid">
+                      <label class="field">
+                        <span>Parent name</span>
+                        <input id="operationsChildrenParentNameInput" type="text" placeholder="Parent name" />
+                      </label>
+                      <label class="field">
+                        <span>Parent phone</span>
+                        <input id="operationsChildrenParentPhoneInput" type="text" placeholder="0710000000" />
+                      </label>
+                      <label class="field">
+                        <span>Parent email</span>
+                        <input id="operationsChildrenParentEmailInput" type="email" placeholder="parent@example.com" />
+                      </label>
+                    </div>
+                  </section>
+
+                  <div class="operations-children-editor-actions">
+                    <button id="operationsChildrenEditorResetBtn" class="btn ghost" type="button">Reset</button>
+                    <button id="operationsChildrenEditorSaveBtn" class="btn primary" type="submit">Save child</button>
+                  </div>
+                </form>
+              </aside>
             </div>
           </section>
 
