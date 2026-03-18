@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260317b" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260314f" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -39,10 +39,12 @@
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <dialog id="confirmDialog" class="confirm-dialog">
-    <form method="dialog" class="confirm-card">
-      <h3 id="confirmTitle">Confirm action</h3>
-      <p id="confirmBody" class="confirm-copy">Are you sure?</p>
-      <menu>
+    <form method="dialog" class="confirm-card dialog-form">
+      <div class="dialog-head">
+        <h3 id="confirmTitle">Confirm action</h3>
+        <p id="confirmBody" class="confirm-copy">Are you sure?</p>
+      </div>
+      <menu class="dialog-foot">
         <button id="confirmCancelBtn" value="cancel" type="submit" class="btn ghost">Cancel</button>
         <button id="confirmOkBtn" value="ok" type="submit" class="btn danger">Confirm</button>
       </menu>
@@ -50,14 +52,18 @@
   </dialog>
 
   <dialog id="promptDialog" class="confirm-dialog">
-    <form method="dialog" class="confirm-card">
-      <h3 id="promptTitle">Enter details</h3>
-      <p id="promptBody" class="confirm-copy">Please enter a value.</p>
-      <label class="field">
-        <span id="promptLabel">Value</span>
-        <input id="promptInput" type="text" placeholder="Type here..." />
-      </label>
-      <menu>
+    <form method="dialog" class="confirm-card dialog-form">
+      <div class="dialog-head">
+        <h3 id="promptTitle">Enter details</h3>
+        <p id="promptBody" class="confirm-copy">Please enter a value.</p>
+      </div>
+      <div class="dialog-body">
+        <label class="field">
+          <span id="promptLabel">Value</span>
+          <input id="promptInput" type="text" placeholder="Type here..." />
+        </label>
+      </div>
+      <menu class="dialog-foot">
         <button id="promptCancelBtn" value="cancel" type="submit" class="btn ghost">Cancel</button>
         <button id="promptOkBtn" value="ok" type="submit" class="btn primary">Submit</button>
       </menu>
@@ -65,230 +71,44 @@
   </dialog>
 
   <dialog id="messageDialog" class="confirm-dialog">
-    <form method="dialog" class="confirm-card">
-      <h3 id="messageTitle">Message</h3>
-      <p id="messageBody" class="confirm-copy">Done.</p>
-      <div id="messageDetail" class="confirm-detail hidden"></div>
-      <menu>
+    <form method="dialog" class="confirm-card dialog-form">
+      <div class="dialog-head">
+        <h3 id="messageTitle">Message</h3>
+        <p id="messageBody" class="confirm-copy">Done.</p>
+      </div>
+      <div class="dialog-body">
+        <div id="messageDetail" class="confirm-detail hidden"></div>
+      </div>
+      <menu class="dialog-foot">
         <button id="messageCopyBtn" type="button" class="btn ghost hidden">Copy</button>
         <button id="messageOkBtn" value="ok" type="submit" class="btn primary">Done</button>
       </menu>
     </form>
   </dialog>
 
-  <dialog id="churchDialog" class="confirm-dialog confirm-dialog-wide super-church-dialog">
-    <form method="dialog" class="confirm-card super-church-dialog-card" id="churchDialogForm" style="width:100%;">
-      <div class="super-church-dialog-hero">
-        <div class="super-church-dialog-copy">
-          <span id="churchDialogChip" class="super-churches-chip">Create church</span>
-          <h3 id="churchDialogTitle">Create church</h3>
-          <p id="churchDialogMeta" class="meta-line">Create the church record and configure the supported payout, access, and Growth settings without leaving this workspace.</p>
+  <dialog id="churchDialog" class="confirm-dialog">
+    <form method="dialog" class="confirm-card dialog-form" id="churchDialogForm">
+      <div class="dialog-head">
+        <h3 id="churchDialogTitle">Create church</h3>
+        <p class="meta-line">Keep church identity and activation state together in one lightweight admin form.</p>
+      </div>
+      <div class="dialog-body">
+        <div class="form-grid">
+          <label class="field">
+            <span>Church name</span>
+            <input id="churchDialogName" type="text" required />
+          </label>
+          <label class="field">
+            <span>Join code (optional)</span>
+            <input id="churchDialogJoinCode" type="text" placeholder="Auto-generate if blank" />
+          </label>
+          <label class="field field-checkbox">
+            <input id="churchDialogActive" type="checkbox" checked />
+            <span>Active</span>
+          </label>
         </div>
-        <div id="churchDialogStatusBadge" class="super-church-dialog-badge hidden">Draft</div>
       </div>
-
-      <div class="meta-stack super-church-dialog-stack">
-        <section class="super-church-dialog-section">
-          <div class="card-head super-churches-section-head">
-            <h2>Identity</h2>
-          </div>
-          <p class="meta-line">Core church record fields already supported by the live create/update flow.</p>
-          <div class="form-grid super-church-dialog-grid">
-            <label class="field">
-              <span>Church name</span>
-              <input id="churchDialogName" type="text" required />
-            </label>
-            <label class="field">
-              <span>Join code</span>
-              <input id="churchDialogJoinCode" type="text" placeholder="Auto-generate if blank" />
-            </label>
-            <label class="field field-checkbox super-church-dialog-checkbox">
-              <input id="churchDialogActive" type="checkbox" checked />
-              <span>Active</span>
-            </label>
-          </div>
-        </section>
-
-        <section class="super-church-dialog-section">
-          <div class="card-head super-churches-section-head">
-            <h2>Billing / Platform</h2>
-          </div>
-          <p id="churchDialogBankAccountsMeta" class="meta-line">Optional on create. Add payout accounts here if you want Super to complete the church payout profile in one pass.</p>
-          <div id="churchDialogBankAccountsList" class="meta-stack" style="gap:14px;"></div>
-          <button id="churchDialogAddBankAccountBtn" type="button" class="btn ghost full">Add bank account</button>
-        </section>
-
-        <section class="super-church-dialog-section">
-          <div class="card-head super-churches-section-head">
-            <h2>Admin / Access</h2>
-          </div>
-          <p id="churchDialogAccountantMeta" class="meta-line">Choose the accountant tabs this church should expose. Defaults apply unless you save a custom set.</p>
-          <div class="super-church-dialog-access-grid">
-            <label class="field field-checkbox super-church-dialog-access-item">
-              <input id="churchDialogAccTabDashboard" type="checkbox" />
-              <span>Dashboard</span>
-            </label>
-            <label class="field field-checkbox super-church-dialog-access-item">
-              <input id="churchDialogAccTabTransactions" type="checkbox" />
-              <span>Transactions</span>
-            </label>
-            <label class="field field-checkbox super-church-dialog-access-item">
-              <input id="churchDialogAccTabStatements" type="checkbox" />
-              <span>Statements</span>
-            </label>
-            <label class="field field-checkbox super-church-dialog-access-item">
-              <input id="churchDialogAccTabFunds" type="checkbox" />
-              <span>Funds</span>
-            </label>
-            <label class="field field-checkbox super-church-dialog-access-item">
-              <input id="churchDialogAccTabQr" type="checkbox" />
-              <span>QR</span>
-            </label>
-            <label class="field field-checkbox super-church-dialog-access-item">
-              <input id="churchDialogAccTabMembers" type="checkbox" />
-              <span>Members</span>
-            </label>
-          </div>
-
-          <div class="super-church-dialog-subhead">
-            <h3>Prayer follow-up policy</h3>
-            <p id="churchDialogPrayerPolicyMeta" class="meta-line">These controls use the existing prayer-policy settings already supported by admin portal settings.</p>
-          </div>
-
-          <div class="super-church-dialog-policy-group">
-            <h3>Blocked from prayer queues</h3>
-            <div class="super-church-dialog-access-grid super-church-dialog-prayer-grid">
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="super" />
-                <span>Super Admin</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="admin" />
-                <span>Church Admin</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="pastor" />
-                <span>Pastor</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="prayer_team_lead" />
-                <span>Prayer Lead</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="volunteer" />
-                <span>Volunteer</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="usher" />
-                <span>Usher</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="teacher" />
-                <span>Teacher</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="blockedRoles" value="finance" />
-                <span>Finance</span>
-              </label>
-            </div>
-          </div>
-
-          <div class="super-church-dialog-policy-group">
-            <h3>Can assign prayer follow-ups</h3>
-            <div class="super-church-dialog-access-grid super-church-dialog-prayer-grid">
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="assignRoles" value="super" />
-                <span>Super Admin</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="assignRoles" value="admin" />
-                <span>Church Admin</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="assignRoles" value="pastor" />
-                <span>Pastor</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="assignRoles" value="prayer_team_lead" />
-                <span>Prayer Lead</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="assignRoles" value="volunteer" />
-                <span>Volunteer</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="assignRoles" value="usher" />
-                <span>Usher</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="assignRoles" value="teacher" />
-                <span>Teacher</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="assignRoles" value="finance" />
-                <span>Finance</span>
-              </label>
-            </div>
-          </div>
-
-          <div class="super-church-dialog-policy-group">
-            <h3>Can read all prayer items</h3>
-            <div class="super-church-dialog-access-grid super-church-dialog-prayer-grid">
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="super" />
-                <span>Super Admin</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="admin" />
-                <span>Church Admin</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="pastor" />
-                <span>Pastor</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="prayer_team_lead" />
-                <span>Prayer Lead</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="volunteer" />
-                <span>Volunteer</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="usher" />
-                <span>Usher</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="teacher" />
-                <span>Teacher</span>
-              </label>
-              <label class="field field-checkbox super-church-dialog-access-item">
-                <input type="checkbox" data-prayer-policy-group="readAllRoles" value="finance" />
-                <span>Finance</span>
-              </label>
-            </div>
-          </div>
-        </section>
-
-        <section class="super-church-dialog-section">
-          <div class="card-head super-churches-section-head">
-            <h2>Growth Intervention</h2>
-          </div>
-          <p id="churchDialogGrowthMeta" class="meta-line">Super can only keep the current Growth state, or manually mark it as past due or cancelled.</p>
-          <div class="form-grid super-church-dialog-grid">
-            <label class="field">
-              <span>Growth status</span>
-              <select id="churchDialogGrowthStatus"></select>
-            </label>
-            <label class="field" style="grid-column: 1 / -1;">
-              <span>Internal note</span>
-              <textarea id="churchDialogGrowthNote" placeholder="Optional context for intervention or support"></textarea>
-            </label>
-          </div>
-        </section>
-      </div>
-
-      <menu>
+      <menu class="dialog-foot">
         <button type="submit" value="cancel" class="btn ghost">Cancel</button>
         <button id="churchDialogSaveBtn" type="submit" value="ok" class="btn primary">Save</button>
       </menu>
@@ -296,12 +116,16 @@
   </dialog>
 
   <dialog id="churchBankDialog" class="confirm-dialog confirm-dialog-wide">
-    <form method="dialog" class="confirm-card" id="churchBankDialogForm" style="width:100%;">
-      <h3 id="churchBankDialogTitle">Edit church bank accounts</h3>
-      <p id="churchBankDialogMeta" class="meta-line">Update bank account details for payouts.</p>
-      <div id="churchBankAccountsList" class="meta-stack" style="gap:14px;"></div>
-      <button id="churchBankAddAccountBtn" type="button" class="btn ghost full">Add bank account</button>
-      <menu>
+    <form method="dialog" class="confirm-card dialog-form" id="churchBankDialogForm" style="width:100%;">
+      <div class="dialog-head">
+        <h3 id="churchBankDialogTitle">Edit church bank accounts</h3>
+        <p id="churchBankDialogMeta" class="meta-line">Update bank account details for payouts.</p>
+      </div>
+      <div class="dialog-body">
+        <div id="churchBankAccountsList" class="meta-stack" style="gap:14px;"></div>
+        <button id="churchBankAddAccountBtn" type="button" class="btn ghost full">Add bank account</button>
+      </div>
+      <menu class="dialog-foot">
         <button type="submit" value="cancel" class="btn ghost">Cancel</button>
         <button id="churchBankSaveBtn" type="submit" value="ok" class="btn primary">Save</button>
       </menu>
@@ -309,38 +133,42 @@
   </dialog>
 
   <dialog id="onboardingEditDialog" class="confirm-dialog confirm-dialog-wide">
-    <form method="dialog" class="confirm-card" id="onboardingEditDialogForm" style="width:100%;">
-      <h3 id="onboardingEditDialogTitle">Edit onboarding request</h3>
-      <p id="onboardingEditDialogMeta" class="meta-line">Fix church/admin details before approving.</p>
-      <div class="form-grid">
-        <label class="field">
-          <span>Church name</span>
-          <input id="onboardingEditChurchName" type="text" required />
-        </label>
-        <label class="field">
-          <span>Requested join code</span>
-          <input id="onboardingEditJoinCode" type="text" required />
-        </label>
-        <label class="field">
-          <span>Admin full name</span>
-          <input id="onboardingEditAdminName" type="text" required />
-        </label>
-        <label class="field">
-          <span>Admin phone</span>
-          <input id="onboardingEditAdminPhone" type="text" required />
-        </label>
-        <label class="field" style="grid-column: 1 / -1;">
-          <span>Admin email</span>
-          <input id="onboardingEditAdminEmail" type="email" required />
-        </label>
+    <form method="dialog" class="confirm-card dialog-form" id="onboardingEditDialogForm" style="width:100%;">
+      <div class="dialog-head">
+        <h3 id="onboardingEditDialogTitle">Edit onboarding request</h3>
+        <p id="onboardingEditDialogMeta" class="meta-line">Fix church/admin details before approving.</p>
       </div>
-      <div class="meta-stack" style="margin-top:12px;gap:10px;">
-        <h4 style="margin:0;">Bank accounts</h4>
-        <p class="meta-line" style="margin:0;">Add up to 5 accounts. Choose one primary account.</p>
-        <div id="onboardingBankAccountsList" class="meta-stack" style="gap:14px;"></div>
-        <button id="onboardingAddBankAccountBtn" type="button" class="btn ghost full">Add bank account</button>
+      <div class="dialog-body">
+        <div class="form-grid">
+          <label class="field">
+            <span>Church name</span>
+            <input id="onboardingEditChurchName" type="text" required />
+          </label>
+          <label class="field">
+            <span>Requested join code</span>
+            <input id="onboardingEditJoinCode" type="text" required />
+          </label>
+          <label class="field">
+            <span>Admin full name</span>
+            <input id="onboardingEditAdminName" type="text" required />
+          </label>
+          <label class="field">
+            <span>Admin phone</span>
+            <input id="onboardingEditAdminPhone" type="text" required />
+          </label>
+          <label class="field" style="grid-column: 1 / -1;">
+            <span>Admin email</span>
+            <input id="onboardingEditAdminEmail" type="email" required />
+          </label>
+        </div>
+        <div class="meta-stack" style="gap:10px;">
+          <h4 style="margin:0;">Bank accounts</h4>
+          <p class="meta-line" style="margin:0;">Add up to 5 accounts. Choose one primary account.</p>
+          <div id="onboardingBankAccountsList" class="meta-stack" style="gap:14px;"></div>
+          <button id="onboardingAddBankAccountBtn" type="button" class="btn ghost full">Add bank account</button>
+        </div>
       </div>
-      <menu>
+      <menu class="dialog-foot">
         <button type="submit" value="cancel" class="btn ghost">Cancel</button>
         <button id="onboardingEditSaveBtn" type="submit" value="ok" class="btn primary">Save changes</button>
       </menu>
@@ -463,18 +291,22 @@
   </dialog>
 
   <dialog id="memberRoleDialog" class="confirm-dialog member-input-dialog">
-    <form method="dialog" class="confirm-card member-input-card" id="memberRoleDialogForm">
-      <h3 id="memberRoleDialogTitle">Change role</h3>
-      <p id="memberRoleDialogMeta" class="meta-line">Select a new role.</p>
-      <label class="field">
-        <span>Role</span>
-        <select id="memberRoleDialogSelect" required>
-          <option value="member">Member</option>
-          <option value="accountant">Accountant</option>
-          <option value="admin">Admin</option>
-        </select>
-      </label>
-      <menu>
+    <form method="dialog" class="confirm-card member-input-card dialog-form" id="memberRoleDialogForm">
+      <div class="dialog-head">
+        <h3 id="memberRoleDialogTitle">Change role</h3>
+        <p id="memberRoleDialogMeta" class="meta-line">Select a new role.</p>
+      </div>
+      <div class="dialog-body">
+        <label class="field">
+          <span>Role</span>
+          <select id="memberRoleDialogSelect" required>
+            <option value="member">Member</option>
+            <option value="accountant">Accountant</option>
+            <option value="admin">Admin</option>
+          </select>
+        </label>
+      </div>
+      <menu class="dialog-foot">
         <button type="submit" value="cancel" class="btn ghost">Cancel</button>
         <button id="memberRoleDialogSaveBtn" type="submit" value="ok" class="btn primary">Save role</button>
       </menu>
@@ -482,14 +314,18 @@
   </dialog>
 
   <dialog id="memberDobDialog" class="confirm-dialog member-input-dialog">
-    <form method="dialog" class="confirm-card member-input-card" id="memberDobDialogForm">
-      <h3 id="memberDobDialogTitle">Edit DOB</h3>
-      <p id="memberDobDialogMeta" class="meta-line">Set date of birth in YYYY-MM-DD format.</p>
-      <label class="field">
-        <span>Date of birth</span>
-        <input id="memberDobDialogInput" type="date" />
-      </label>
-      <menu>
+    <form method="dialog" class="confirm-card member-input-card dialog-form" id="memberDobDialogForm">
+      <div class="dialog-head">
+        <h3 id="memberDobDialogTitle">Edit DOB</h3>
+        <p id="memberDobDialogMeta" class="meta-line">Set date of birth in YYYY-MM-DD format.</p>
+      </div>
+      <div class="dialog-body">
+        <label class="field">
+          <span>Date of birth</span>
+          <input id="memberDobDialogInput" type="date" />
+        </label>
+      </div>
+      <menu class="dialog-foot">
         <button type="submit" value="cancel" class="btn ghost">Cancel</button>
         <button id="memberDobDialogClearBtn" type="button" class="btn ghost">Clear</button>
         <button id="memberDobDialogSaveBtn" type="submit" value="ok" class="btn primary">Save DOB</button>
@@ -498,24 +334,28 @@
   </dialog>
 
   <dialog id="legalDocDialog" class="confirm-dialog confirm-dialog-wide">
-    <form method="dialog" class="confirm-card" id="legalDocDialogForm" style="width:100%;">
-      <h3 id="legalDocDialogTitle">Edit legal document</h3>
-      <p id="legalDocDialogMeta" class="meta-line">Update website terms and fee disclosures without code changes.</p>
-      <div class="form-grid">
-        <label class="field">
-          <span>Key</span>
-          <input id="legalDocKeyInput" type="text" readonly />
-        </label>
-        <label class="field">
-          <span>Title</span>
-          <input id="legalDocTitleInput" type="text" required />
-        </label>
-        <label class="field">
-          <span>Body</span>
-          <textarea id="legalDocBodyInput" rows="12" required></textarea>
-        </label>
+    <form method="dialog" class="confirm-card dialog-form" id="legalDocDialogForm" style="width:100%;">
+      <div class="dialog-head">
+        <h3 id="legalDocDialogTitle">Edit legal document</h3>
+        <p id="legalDocDialogMeta" class="meta-line">Update website terms and fee disclosures without code changes.</p>
       </div>
-      <menu>
+      <div class="dialog-body">
+        <div class="form-grid">
+          <label class="field">
+            <span>Key</span>
+            <input id="legalDocKeyInput" type="text" readonly />
+          </label>
+          <label class="field">
+            <span>Title</span>
+            <input id="legalDocTitleInput" type="text" required />
+          </label>
+          <label class="field">
+            <span>Body</span>
+            <textarea id="legalDocBodyInput" rows="12" required></textarea>
+          </label>
+        </div>
+      </div>
+      <menu class="dialog-foot">
         <button type="submit" value="cancel" class="btn ghost">Cancel</button>
         <button id="legalDocDialogSaveBtn" type="submit" value="ok" class="btn primary">Save</button>
       </menu>
@@ -1346,6 +1186,6 @@
     </div>
   </section>
 
-  <script src="/super/app.js?v=20260317b"></script>
+  <script src="/super/app.js?v=20260314j"></script>
 </body>
 </html>

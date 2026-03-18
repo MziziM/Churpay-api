@@ -272,10 +272,6 @@ img {
   backdrop-filter: blur(3px);
 }
 
-.super-church-dialog {
-  width: min(980px, calc(100vw - 24px));
-}
-
 .confirm-card {
   border: 1px solid var(--border);
   background: var(--panel);
@@ -283,6 +279,26 @@ img {
   border-radius: var(--radius-md);
   padding: var(--space-5);
   box-shadow: var(--shadow-1);
+}
+
+.confirm-card.dialog-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.confirm-card.dialog-form .dialog-head,
+.confirm-card.dialog-form .dialog-body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.confirm-card.dialog-form .dialog-head > * {
+  margin: 0;
+}
+
+.confirm-card.dialog-form .dialog-body > * {
+  margin: 0;
 }
 
 .confirm-card h3 {
@@ -320,260 +336,8 @@ img {
   gap: var(--space-2);
 }
 
-.super-church-dialog-card {
-  border-color: color-mix(in srgb, var(--primary) 18%, var(--border));
-  background:
-    radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 56%),
-    linear-gradient(180deg, color-mix(in srgb, var(--panel) 98%, var(--bg-soft) 2%), var(--panel));
-}
-
-html[data-theme="light"] .super-church-dialog-card {
-  border-color: rgba(14, 165, 163, 0.16);
-  background:
-    radial-gradient(120% 120% at 100% 0%, rgba(14, 165, 163, 0.08), transparent 56%),
-    linear-gradient(180deg, #fcfffe 0%, #f7fbfb 100%);
-  color: #0b1324;
-}
-
-.super-church-dialog-hero {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border));
-}
-
-.super-church-dialog-copy {
-  display: grid;
-  gap: 10px;
-  max-width: 720px;
-}
-
-.super-church-dialog .super-churches-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  width: fit-content;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
-  color: color-mix(in srgb, var(--primary) 78%, var(--text));
-  font-size: 13px;
-  font-weight: 700;
-}
-
-html[data-theme="light"] .super-church-dialog .super-churches-chip {
-  border-color: rgba(14, 165, 163, 0.18);
-  background: rgba(255, 255, 255, 0.9);
-  color: #0ea5a3;
-}
-
-.super-church-dialog-copy h3 {
+.confirm-card.dialog-form .dialog-foot {
   margin: 0;
-  font-size: clamp(1.9rem, 3vw, 2.5rem);
-  line-height: 0.98;
-  letter-spacing: -0.05em;
-}
-
-.super-church-dialog-copy .meta-line {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.super-church-dialog-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
-  background: color-mix(in srgb, var(--primary) 8%, var(--panel));
-  color: color-mix(in srgb, var(--primary) 78%, var(--text));
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-html[data-theme="light"] .super-church-dialog-badge {
-  border-color: rgba(14, 165, 163, 0.16);
-  background: rgba(14, 165, 163, 0.08);
-  color: #0f766e;
-}
-
-.super-church-dialog-stack {
-  margin-top: var(--space-4);
-  gap: var(--space-4);
-}
-
-.super-church-dialog-section {
-  display: grid;
-  gap: 14px;
-  padding: 18px;
-  border: 1px solid color-mix(in srgb, var(--primary) 12%, var(--border));
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--panel) 96%, var(--panel-2) 4%);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
-}
-
-html[data-theme="light"] .super-church-dialog-section {
-  border-color: #e4e8f0;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
-  box-shadow:
-    0 10px 24px rgba(15, 23, 42, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.82);
-}
-
-.super-church-dialog-section .card-head {
-  margin-bottom: 0;
-}
-
-.super-church-dialog-section .super-churches-section-head h2 {
-  margin: 0;
-  font-size: 1.28rem;
-  letter-spacing: -0.03em;
-}
-
-.super-church-dialog-subhead {
-  display: grid;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--primary) 10%, var(--border));
-}
-
-.super-church-dialog-subhead h3,
-.super-church-dialog-policy-group h3 {
-  margin: 0;
-  font-size: 0.98rem;
-  letter-spacing: -0.02em;
-}
-
-.super-church-dialog-subhead .meta-line,
-.super-church-dialog-policy-group .meta-line {
-  margin: 0;
-}
-
-.super-church-dialog-policy-group {
-  display: grid;
-  gap: 10px;
-}
-
-.super-church-dialog-section .field > span {
-  color: color-mix(in srgb, var(--text-soft) 88%, var(--text));
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-html[data-theme="light"] .super-church-dialog-section .field > span {
-  color: #66758f;
-}
-
-.super-church-dialog-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
-}
-
-.super-church-dialog-checkbox {
-  align-self: end;
-  min-height: 46px;
-  padding: 0 14px;
-  border: 1px solid color-mix(in srgb, var(--primary) 12%, var(--border));
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
-}
-
-html[data-theme="light"] .super-church-dialog-checkbox {
-  border-color: #d8e5ed;
-  background: rgba(255, 255, 255, 0.9);
-}
-
-.super-church-dialog-checkbox.field-checkbox {
-  padding-top: 0;
-}
-
-.super-church-dialog-access-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.super-church-dialog-prayer-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.super-church-dialog-access-item {
-  min-height: 48px;
-  padding: 0 14px;
-  border: 1px solid color-mix(in srgb, var(--primary) 10%, var(--border));
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--panel) 95%, transparent);
-}
-
-html[data-theme="light"] .super-church-dialog-access-item {
-  border-color: #dbe5ec;
-  background: #ffffff;
-}
-
-.super-church-dialog-access-item.field-checkbox {
-  padding-top: 0;
-}
-
-.super-church-dialog-access-item span {
-  color: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.super-church-dialog-access-item input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-}
-
-.super-church-dialog #churchDialogGrowthNote {
-  min-height: 110px;
-}
-
-.super-church-dialog #churchDialogGrowthNote:disabled {
-  opacity: 0.66;
-  cursor: not-allowed;
-}
-
-.super-church-dialog-empty {
-  padding: 18px;
-  border: 1px dashed color-mix(in srgb, var(--primary) 16%, var(--border));
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--panel) 95%, transparent);
-  color: var(--text-soft);
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-html[data-theme="light"] .super-church-dialog-empty {
-  border-color: #dbe8ef;
-  background: #f9fbfd;
-  color: #66758f;
-}
-
-@media (max-width: 900px) {
-  .super-church-dialog-hero {
-    flex-direction: column;
-  }
-
-  .super-church-dialog-grid,
-  .super-church-dialog-access-grid,
-  .super-church-dialog-prayer-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .member-edit-dialog {
@@ -2571,6 +2335,40 @@ html[data-theme="light"] .btn.danger {
 #panel-operations.church-life-shell .operations-desk-subpanel {
   display: grid;
   gap: 16px;
+}
+
+#panel-operations.church-life-shell .operations-desk-registration-form {
+  gap: 14px;
+}
+
+#panel-operations.church-life-shell .operations-desk-form-copy,
+#panel-operations.church-life-shell .operations-desk-form-section {
+  display: grid;
+  gap: 10px;
+}
+
+#panel-operations.church-life-shell .operations-desk-form-section {
+  padding: 16px 18px;
+  border: 1px solid rgba(216, 229, 237, 0.92);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
+}
+
+#panel-operations.church-life-shell .operations-desk-form-section-head {
+  display: grid;
+  gap: 6px;
+}
+
+#panel-operations.church-life-shell .operations-desk-form-section-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -0.03em;
+  color: #0b1324;
+}
+
+#panel-operations.church-life-shell .operations-desk-registration-form .filter-grid {
+  gap: 12px;
 }
 
 #panel-operations.church-life-shell .operations-desk-actions {

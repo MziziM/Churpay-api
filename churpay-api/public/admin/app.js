@@ -459,9 +459,14 @@
     operationsChildrenBody: $("operationsChildrenBody"),
     operationsChildrenCheckinsBody: $("operationsChildrenCheckinsBody"),
     operationsAttendance: $("operationsAttendance"),
-    operationsServicesToday: $("operationsServicesToday"),
-    operationsFollowupsDue: $("operationsFollowupsDue"),
-    operationsUrgentPrayer: $("operationsUrgentPrayer"),
+    operationsAttendanceDelta: $("operationsAttendanceDelta"),
+    operationsChildren: $("operationsChildren"),
+    operationsChildrenDelta: $("operationsChildrenDelta"),
+    operationsVisitors: $("operationsVisitors"),
+    operationsVisitorsDelta: $("operationsVisitorsDelta"),
+    operationsVisitorFollowups: $("operationsVisitorFollowups"),
+    operationsVisitorFollowupsMeta: $("operationsVisitorFollowupsMeta"),
+    operationsTrendChart: $("operationsTrendChart"),
     operationsTrendBody: $("operationsTrendBody"),
     operationsQueueBody: $("operationsQueueBody"),
     operationsInsightsAttendees: $("operationsInsightsAttendees"),
@@ -793,6 +798,32 @@
         }),
       fallback
     );
+  }
+
+  function createAdminChildrenHouseholdFallback(overrides = {}) {
+    const base = overrides && typeof overrides === "object" ? overrides : {};
+    const meta = base.meta && typeof base.meta === "object" ? base.meta : {};
+    return Object.assign(
+      {
+        parent: null,
+        children: [],
+        meta: { sourceBreakdown: {} },
+      },
+      base,
+      {
+        meta: Object.assign({ sourceBreakdown: {} }, meta),
+      }
+    );
+  }
+
+  async function loadAdminChildrenHouseholdData(params = {}, fallbackOverrides = {}) {
+    const fallback = createAdminChildrenHouseholdFallback(fallbackOverrides);
+    const data = await requestAdminChildrenHousehold(params, fallback);
+    return Object.assign({}, fallback, data || {}, {
+      parent: data?.parent || null,
+      children: Array.isArray(data?.children) ? data.children : [],
+      meta: Object.assign({ sourceBreakdown: {} }, data?.meta || {}),
+    });
   }
 
   function selectOperationsGroup(groupId, { refresh = false } = {}) {
@@ -4693,16 +4724,179 @@
     return ["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"].includes(key);
   }
 
-  function renderOperationsOverview(overviewData, followupsData) {
+  function operationsMetricDisplay(value) {
+    const numericValue = Number(value);
+    if (!Number.isFinite(numericValue)) return "No data yet";
+    return formatCount(numericValue);
+  }
+
+  function operationsDeltaLabel(currentValue, previousValue) {
+    const current = Number(currentValue);
+    if (!Number.isFinite(current)) return "No data yet";
+    const previous = Number(previousValue);
+    if (!Number.isFinite(previous)) return "No previous data";
+    const delta = current - previous;
+    if (delta === 0) return "No change vs last service";
+    return `${delta > 0 ? "+" : "-"}${formatCount(Math.abs(delta))} vs last service`;
+  }
+
+  function operationsVisitorFollowupRows(followups = []) {
+    return followups.filter((row) => {
+      if (isDoneLikeStatus(row?.status)) return false;
+      if (String(row?.followupType || "").trim().toUpperCase() === "VISITOR_CALL") return true;
+      if (row?.isVisitorProfile) return true;
+      return !!String(row?.visitorName || "").trim();
+    });
+  }
+
+  function operationsAttendanceHistoryRows(attendanceData, overviewData) {
+    const rawRows = Array.isArray(attendanceData?.rows) ? attendanceData.rows : [];
+    const normalizedRows = rawRows
+      .map((row) => {
+        const attendance = Number(row?.totalAttendance);
+        const children = Number(row?.childrenCount);
+        const visitors = Number(row?.firstTimeGuests);
+        return {
+          key: String(row?.id || `${row?.serviceDate || ""}-${row?.serviceName || ""}`).trim(),
+          serviceName: String(row?.serviceName || "Service").trim() || "Service",
+          serviceDate: row?.serviceDate || null,
+          totalAttendance: Number.isFinite(attendance) ? attendance : null,
+          childrenCount: Number.isFinite(children) ? children : null,
+          firstTimeGuests: Number.isFinite(visitors) ? visitors : null,
+        };
+      })
+      .filter((row) => row.serviceDate || row.totalAttendance !== null);
+    if (normalizedRows.length) return normalizedRows;
+
+    const trendWeeks = Array.isArray(overviewData?.trend?.weeks) ? overviewData.trend.weeks : [];
+    return trendWeeks
+      .map((row) => {
+        const attendance = Number(row?.attendance);
+        return {
+          key: String(row?.weekStart || "").trim(),
+          serviceName: "Recorded service",
+          serviceDate: row?.weekStart || null,
+          totalAttendance: Number.isFinite(attendance) ? attendance : null,
+          childrenCount: null,
+          firstTimeGuests: null,
+        };
+      })
+      .filter((row) => row.serviceDate || row.totalAttendance !== null)
+      .reverse();
+  }
+
+  function operationsGrowthDirectionText(currentRow, previousRow, historyRows = []) {
+    const current = Number(currentRow?.totalAttendance);
+    const previous = Number(previousRow?.totalAttendance);
+    if (Number.isFinite(current) && Number.isFinite(previous)) {
+      const delta = current - previous;
+      if (delta > 0) return `Attendance is up ${formatCount(delta)} vs the last service.`;
+      if (delta < 0) return `Attendance is down ${formatCount(Math.abs(delta))} vs the last service.`;
+      return "Attendance is holding steady vs the last service.";
+    }
+    if (Number.isFinite(current)) {
+      return `Latest recorded attendance is ${formatCount(current)}.`;
+    }
+    return historyRows.length ? "Attendance history is still settling." : "No attendance history yet.";
+  }
+
+  function renderOperationsTrendChart(historyRows = []) {
+    if (!el.operationsTrendChart) return;
+    const chartRows = historyRows
+      .filter((row) => Number.isFinite(Number(row?.totalAttendance)))
+      .slice(0, 6)
+      .reverse();
+
+    if (!chartRows.length) {
+      el.operationsTrendChart.className = "empty-state";
+      el.operationsTrendChart.textContent = "No attendance history yet";
+      return;
+    }
+
+    const width = 520;
+    const height = 160;
+    const padX = 18;
+    const padTop = 18;
+    const padBottom = 34;
+    const values = chartRows.map((row) => Number(row?.totalAttendance || 0));
+    const maxValue = Math.max(...values, 1);
+    const xStep = chartRows.length === 1 ? 0 : (width - padX * 2) / (chartRows.length - 1);
+    const plotHeight = height - padTop - padBottom;
+    const points = chartRows.map((row, index) => {
+      const value = Number(row?.totalAttendance || 0);
+      const x = chartRows.length === 1 ? width / 2 : padX + index * xStep;
+      const y = padTop + plotHeight - (value / maxValue) * plotHeight;
+      return { row, value, x, y };
+    });
+    const pointList = points.map((point) => `${point.x},${point.y}`).join(" ");
+
+    el.operationsTrendChart.className = "";
+    el.operationsTrendChart.innerHTML = `
+      <svg viewBox="0 0 ${width} ${height}" width="100%" height="160" role="img" aria-label="Attendance trend for the last ${chartRows.length} services">
+        <line x1="${padX}" y1="${height - padBottom}" x2="${width - padX}" y2="${height - padBottom}" stroke="#d7e2eb" stroke-width="1" />
+        <polyline fill="none" stroke="#0ea5a3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${pointList}" />
+        ${points
+          .map(
+            (point) => `
+              <circle cx="${point.x}" cy="${point.y}" r="4" fill="#ffffff" stroke="#0ea5a3" stroke-width="2"></circle>
+              <text x="${point.x}" y="${height - 12}" text-anchor="middle" font-size="10" fill="#667085">${escapeHtml(
+                formatDateShort(point.row?.serviceDate)
+              )}</text>
+            `
+          )
+          .join("")}
+      </svg>
+      <p class="meta-line">Last ${formatCount(chartRows.length)} recorded service${chartRows.length === 1 ? "" : "s"}.</p>
+    `;
+  }
+
+  function renderOperationsOverview(overviewData, followupsData, attendanceData) {
     const attention = overviewData?.attention || {};
     const snapshot = overviewData?.snapshot || {};
-    const trendWeeks = Array.isArray(overviewData?.trend?.weeks) ? overviewData.trend.weeks : [];
     const followups = Array.isArray(followupsData?.followups) ? followupsData.followups : [];
+    const historyRows = operationsAttendanceHistoryRows(attendanceData, overviewData);
+    const currentRow = historyRows[0] || null;
+    const previousRow = historyRows[1] || null;
+    const visitorFollowups = operationsVisitorFollowupRows(followups);
+    const attendanceValue =
+      currentRow?.totalAttendance != null
+        ? currentRow.totalAttendance
+        : !overviewData?.unavailable && Number(snapshot?.attendanceThisSunday || 0) > 0
+          ? Number(snapshot.attendanceThisSunday || 0)
+          : null;
+    const childrenValue = currentRow?.childrenCount != null ? currentRow.childrenCount : null;
+    const firstTimeVisitorsValue =
+      currentRow?.firstTimeGuests != null
+        ? currentRow.firstTimeGuests
+        : !overviewData?.unavailable && attention.firstTimeGuests != null
+          ? Number(attention.firstTimeGuests || 0)
+          : null;
+    const visitorFollowupsValue = followupsData?.unavailable ? null : visitorFollowups.length;
 
-    if (el.operationsAttendance) el.operationsAttendance.textContent = formatCount(snapshot.attendanceThisSunday || 0);
-    if (el.operationsServicesToday) el.operationsServicesToday.textContent = formatCount(snapshot.servicesToday || 0);
-    if (el.operationsFollowupsDue) el.operationsFollowupsDue.textContent = formatCount(attention.followupsDue || 0);
-    if (el.operationsUrgentPrayer) el.operationsUrgentPrayer.textContent = formatCount(attention.urgentPrayer || 0);
+    if (el.operationsAttendance) el.operationsAttendance.textContent = operationsMetricDisplay(attendanceValue);
+    if (el.operationsAttendanceDelta) {
+      el.operationsAttendanceDelta.textContent = operationsDeltaLabel(attendanceValue, previousRow?.totalAttendance);
+    }
+    if (el.operationsChildren) el.operationsChildren.textContent = operationsMetricDisplay(childrenValue);
+    if (el.operationsChildrenDelta) {
+      el.operationsChildrenDelta.textContent = operationsDeltaLabel(childrenValue, previousRow?.childrenCount);
+    }
+    if (el.operationsVisitors) el.operationsVisitors.textContent = operationsMetricDisplay(firstTimeVisitorsValue);
+    if (el.operationsVisitorsDelta) {
+      el.operationsVisitorsDelta.textContent = operationsDeltaLabel(firstTimeVisitorsValue, previousRow?.firstTimeGuests);
+    }
+    if (el.operationsVisitorFollowups) {
+      el.operationsVisitorFollowups.textContent = operationsMetricDisplay(visitorFollowupsValue);
+    }
+    if (el.operationsVisitorFollowupsMeta) {
+      el.operationsVisitorFollowupsMeta.textContent = followupsData?.unavailable
+        ? followupsData?.error || "Visitor follow-up state is unavailable right now."
+        : visitorFollowupsValue == null
+          ? "Open visitor calls will show here"
+          : visitorFollowupsValue === 0
+            ? "No open visitor follow-ups right now"
+            : "Visitor calls still waiting for a response";
+    }
 
     if (el.operationsMeta) {
       if (isCommunicationsTab()) {
@@ -4716,32 +4910,42 @@
       if (overviewData?.unavailable) {
         parts.push(overviewData?.error || "Church Life overview is unavailable right now.");
       } else {
+        parts.push(operationsGrowthDirectionText(currentRow, previousRow, historyRows));
+        if (firstTimeVisitorsValue == null) {
+          parts.push("Visitor activity will appear here once attendance is recorded.");
+        } else if (visitorFollowupsValue == null) {
+          parts.push(`${formatCount(firstTimeVisitorsValue)} first-time visitor(s) were recorded, but follow-up state is unavailable right now.`);
+        } else {
+          parts.push(
+            `${formatCount(firstTimeVisitorsValue)} first-time visitor(s) recorded, ${formatCount(
+              visitorFollowupsValue
+            )} still need follow-up.`
+          );
+        }
         parts.push(
           `Giving health: ${String(snapshot.givingHealth || "stable").toLowerCase()}. 4-week retention: ${Math.round(
             Number(overviewData?.trend?.retention4w || 0) * 100
           )}%.`
-        );
-        parts.push(
-          `${formatCount(attention.firstTimeGuests || 0)} first-time guest(s) and ${formatCount(attention.missedThreeWeeks || 0)} people at risk.`
         );
       }
       if (followupsData?.unavailable) parts.push("Care queue is limited on this deploy.");
       el.operationsMeta.textContent = parts.join(" ");
     }
 
+    renderOperationsTrendChart(historyRows);
+
     if (el.operationsTrendBody) {
-      if (!trendWeeks.length) {
-        renderEmpty(
-          el.operationsTrendBody,
-          2,
-          overviewData?.unavailable ? overviewData?.error || "Church Life trend is unavailable." : "No attendance trend yet."
-        );
+      if (!historyRows.length) {
+        renderEmpty(el.operationsTrendBody, 2, "No attendance history yet.");
       } else {
-        el.operationsTrendBody.innerHTML = trendWeeks
+        el.operationsTrendBody.innerHTML = historyRows
+          .slice(0, 6)
           .map((row) => `
             <tr>
-              <td>${escapeHtml(formatDateOnly(row.weekStart))}</td>
-              <td>${escapeHtml(formatCount(row.attendance || 0))}</td>
+              <td>${escapeHtml(row.serviceName || "Recorded service")}<div class="table-note">${escapeHtml(
+                formatDateOnly(row.serviceDate)
+              )}</div></td>
+              <td>${escapeHtml(operationsMetricDisplay(row.totalAttendance))}</td>
             </tr>
           `)
           .join("");
@@ -6198,17 +6402,12 @@
     state.operationsDesk.kidsRosterLoading = true;
     renderOperationsDeskKidsRoster();
 
-    const data = await requestAdminChildrenHousehold(
+    const data = await loadAdminChildrenHouseholdData(
       {
         parentRef: resolvedSource === "WALK_IN" ? "" : resolvedParentRef,
         includeAll: shouldIncludeAll ? 1 : "",
         limit: 40,
         source: resolvedSource,
-      },
-      {
-        parent: null,
-        children: [],
-        meta: { sourceBreakdown: {} },
       }
     );
     state.operationsDesk.kidsRosterLoading = false;
@@ -6736,10 +6935,14 @@
       if (el.operationsMeta) {
         el.operationsMeta.textContent = isCommunicationsTab() ? "Loading Comms workspace..." : "Loading Church Life overview...";
       }
+      if (el.operationsTrendChart) {
+        el.operationsTrendChart.className = "empty-state";
+        el.operationsTrendChart.textContent = "Loading attendance history...";
+      }
       renderSkeletonRows(el.operationsTrendBody, 2, 6);
       renderSkeletonRows(el.operationsQueueBody, 3, 6);
 
-      const [overviewData, followupsData] = await Promise.all([
+      const [overviewData, followupsData, attendanceData] = await Promise.all([
         safeWorkspaceRequest(() => apiRequest("/api/admin/operations/overview"), {
           attention: {},
           snapshot: {},
@@ -6748,9 +6951,14 @@
         safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 8 })), {
           followups: [],
         }),
+        safeWorkspaceRequest(() => apiRequest("/api/admin/operations/attendance" + buildQuery({ limit: 6 })), {
+          rows: [],
+          summary: {},
+          meta: {},
+        }),
       ]);
 
-      renderOperationsOverview(overviewData, followupsData);
+      renderOperationsOverview(overviewData, followupsData, attendanceData);
       return;
     }
 
@@ -6907,10 +7115,7 @@
       renderSkeletonRows(el.operationsChildrenCheckinsBody, 5, 6);
 
       const [childrenData, checkinsData] = await Promise.all([
-        requestAdminChildrenHousehold({ includeAll: true, limit: 40 }, {
-          children: [],
-          meta: { sourceBreakdown: {} },
-        }),
+        loadAdminChildrenHouseholdData({ includeAll: true, limit: 40 }),
         safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/children-check-ins" + buildQuery({ status: "open", limit: 40 })), {
           checkIns: [],
           summary: {},
@@ -7181,10 +7386,7 @@
     const lookup = String(parentRef || "").trim();
     if (!lookup) throw new Error("Parent phone, email, or member ID is required.");
 
-    const data = await requestAdminChildrenHousehold(
-      { parentRef: lookup, limit: 1 },
-      { parent: null, children: [], meta: { sourceBreakdown: {} } }
-    );
+    const data = await loadAdminChildrenHouseholdData({ parentRef: lookup, limit: 1 });
     if (data?.unavailable) {
       throw new Error(data?.error || "Children household lookup is unavailable right now.");
     }

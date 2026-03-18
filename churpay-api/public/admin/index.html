@@ -19,10 +19,12 @@
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <dialog id="confirmDialog" class="confirm-dialog">
-    <form method="dialog" class="confirm-card">
-      <h3 id="confirmTitle">Confirm action</h3>
-      <p id="confirmBody">Are you sure?</p>
-      <menu>
+    <form method="dialog" class="confirm-card dialog-form">
+      <div class="dialog-head">
+        <h3 id="confirmTitle">Confirm action</h3>
+        <p id="confirmBody" class="confirm-copy">Are you sure?</p>
+      </div>
+      <menu class="dialog-foot">
         <button id="confirmCancelBtn" value="cancel" type="submit" class="btn ghost">Cancel</button>
         <button id="confirmOkBtn" value="ok" type="submit" class="btn danger">Confirm</button>
       </menu>
@@ -30,14 +32,18 @@
   </dialog>
 
   <dialog id="promptDialog" class="confirm-dialog">
-    <form method="dialog" class="confirm-card">
-      <h3 id="promptTitle">Enter details</h3>
-      <p id="promptBody">Please enter a value.</p>
-      <label class="field">
-        <span id="promptLabel">Value</span>
-        <input id="promptInput" type="text" placeholder="Type here..." />
-      </label>
-      <menu>
+    <form method="dialog" class="confirm-card dialog-form">
+      <div class="dialog-head">
+        <h3 id="promptTitle">Enter details</h3>
+        <p id="promptBody" class="confirm-copy">Please enter a value.</p>
+      </div>
+      <div class="dialog-body">
+        <label class="field">
+          <span id="promptLabel">Value</span>
+          <input id="promptInput" type="text" placeholder="Type here..." />
+        </label>
+      </div>
+      <menu class="dialog-foot">
         <button id="promptCancelBtn" value="cancel" type="submit" class="btn ghost">Cancel</button>
         <button id="promptOkBtn" value="ok" type="submit" class="btn primary">Submit</button>
       </menu>
@@ -45,40 +51,44 @@
   </dialog>
 
   <dialog id="payfastConnectDialog" class="confirm-dialog">
-    <form method="dialog" class="confirm-card payfast-connect-card">
-      <h3>Activate Payments (Powered by PayFast)</h3>
-      <p class="meta-line">Connect your church PayFast merchant credentials. Churpay does not hold donor funds.</p>
-
-      <ol class="payfast-step-list">
-        <li>Create a PayFast merchant account if you do not have one.</li>
-        <li>Copy your Merchant ID and Merchant Key from PayFast settings.</li>
-        <li>Paste credentials below and run a connection test.</li>
-      </ol>
-
-      <p class="meta-line">
-        Need a PayFast account?
-        <a href="https://www.payfast.co.za/" target="_blank" rel="noopener noreferrer">Open PayFast</a>
-      </p>
-
-      <div id="payfastConnectError" class="inline-error hidden"></div>
-      <p id="payfastMaskText" class="meta-line hidden"></p>
-
-      <div class="form-grid">
-        <label class="field">
-          <span>Merchant ID</span>
-          <input id="payfastMerchantIdInput" type="text" placeholder="e.g. 10000100" autocomplete="off" />
-        </label>
-        <label class="field">
-          <span>Merchant Key</span>
-          <input id="payfastMerchantKeyInput" type="text" placeholder="Paste merchant key" autocomplete="off" />
-        </label>
-        <label class="field">
-          <span>Passphrase (optional)</span>
-          <input id="payfastPassphraseInput" type="password" placeholder="Optional PayFast passphrase" autocomplete="off" />
-        </label>
+    <form method="dialog" class="confirm-card payfast-connect-card dialog-form">
+      <div class="dialog-head">
+        <h3>Activate Payments (Powered by PayFast)</h3>
+        <p class="meta-line">Connect your church PayFast merchant credentials. Churpay does not hold donor funds.</p>
       </div>
 
-      <menu class="payfast-connect-actions">
+      <div class="dialog-body">
+        <ol class="payfast-step-list">
+          <li>Create a PayFast merchant account if you do not have one.</li>
+          <li>Copy your Merchant ID and Merchant Key from PayFast settings.</li>
+          <li>Paste credentials below and run a connection test.</li>
+        </ol>
+
+        <p class="meta-line">
+          Need a PayFast account?
+          <a href="https://www.payfast.co.za/" target="_blank" rel="noopener noreferrer">Open PayFast</a>
+        </p>
+
+        <div id="payfastConnectError" class="inline-error hidden"></div>
+        <p id="payfastMaskText" class="meta-line hidden"></p>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Merchant ID</span>
+            <input id="payfastMerchantIdInput" type="text" placeholder="e.g. 10000100" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Merchant Key</span>
+            <input id="payfastMerchantKeyInput" type="text" placeholder="Paste merchant key" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Passphrase (optional)</span>
+            <input id="payfastPassphraseInput" type="password" placeholder="Optional PayFast passphrase" autocomplete="off" />
+          </label>
+        </div>
+      </div>
+
+      <menu class="payfast-connect-actions dialog-foot">
         <button id="payfastModalCloseBtn" type="button" class="btn ghost">Close</button>
         <button id="payfastDisconnectBtn" type="button" class="btn danger">Disconnect</button>
         <button id="payfastConnectSubmitBtn" type="button" class="btn primary">Test &amp; Connect</button>
@@ -988,10 +998,26 @@
 
           <section id="operationsViewOverview" class="operations-view">
             <div class="card card-grid">
-              <article class="stat-card"><p>Attendance</p><h3 id="operationsAttendance">0</h3></article>
-              <article class="stat-card"><p>Services</p><h3 id="operationsServicesToday">0</h3></article>
-              <article class="stat-card"><p>Follow-ups</p><h3 id="operationsFollowupsDue">0</h3></article>
-              <article class="stat-card"><p>Prayer</p><h3 id="operationsUrgentPrayer">0</h3></article>
+              <article class="stat-card">
+                <p>Attendance</p>
+                <h3 id="operationsAttendance">No data yet</h3>
+                <p id="operationsAttendanceDelta" class="meta-line">No previous data</p>
+              </article>
+              <article class="stat-card">
+                <p>Children</p>
+                <h3 id="operationsChildren">No data yet</h3>
+                <p id="operationsChildrenDelta" class="meta-line">No previous data</p>
+              </article>
+              <article class="stat-card">
+                <p>First-time visitors</p>
+                <h3 id="operationsVisitors">No data yet</h3>
+                <p id="operationsVisitorsDelta" class="meta-line">No previous data</p>
+              </article>
+              <article class="stat-card">
+                <p>Still need follow-up</p>
+                <h3 id="operationsVisitorFollowups">No data yet</h3>
+                <p id="operationsVisitorFollowupsMeta" class="meta-line">Open visitor calls will show here</p>
+              </article>
             </div>
 
             <div class="card two-col-grid">
@@ -999,11 +1025,12 @@
                 <div class="card-head">
                   <h2>Attendance trend</h2>
                 </div>
+                <div id="operationsTrendChart" class="empty-state">No attendance history yet</div>
                 <div class="table-wrap">
                   <table>
                     <thead>
                       <tr>
-                        <th>Week</th>
+                        <th>Service</th>
                         <th>Attendance</th>
                       </tr>
                     </thead>
@@ -1197,49 +1224,66 @@
                   </section>
 
                   <section id="operationsDeskRegistrationPanel" class="operations-desk-panel hidden">
-                    <form id="operationsDeskRegistrationForm" class="form-grid operations-desk-form">
-                      <div class="filter-grid">
-                        <label class="field">
-                          <span>Full name</span>
-                          <input id="operationsDeskRegisterFullNameInput" type="text" placeholder="Member full name" />
-                        </label>
-                        <label class="field">
-                          <span>Phone</span>
-                          <input id="operationsDeskRegisterPhoneInput" type="text" placeholder="0710000000" />
-                        </label>
-                        <label class="field">
-                          <span>Email</span>
-                          <input id="operationsDeskRegisterEmailInput" type="email" placeholder="member@example.com" />
-                        </label>
-                        <label class="field">
-                          <span>Date of birth</span>
-                          <input id="operationsDeskRegisterDateOfBirthInput" type="date" />
-                        </label>
-                        <label class="field">
-                          <span>Address line 1</span>
-                          <input id="operationsDeskRegisterAddressLine1Input" type="text" placeholder="Optional" />
-                        </label>
-                        <label class="field">
-                          <span>Suburb</span>
-                          <input id="operationsDeskRegisterSuburbInput" type="text" placeholder="Optional" />
-                        </label>
-                        <label class="field">
-                          <span>City</span>
-                          <input id="operationsDeskRegisterCityInput" type="text" placeholder="Optional" />
-                        </label>
-                        <label class="field">
-                          <span>Province</span>
-                          <input id="operationsDeskRegisterProvinceInput" type="text" placeholder="Optional" />
-                        </label>
-                        <label class="field">
-                          <span>Postal code</span>
-                          <input id="operationsDeskRegisterPostalCodeInput" type="text" placeholder="Optional" />
-                        </label>
-                        <label class="field">
-                          <span>Country</span>
-                          <input id="operationsDeskRegisterCountryInput" type="text" placeholder="Optional" />
-                        </label>
+                    <form id="operationsDeskRegistrationForm" class="form-grid operations-desk-form operations-desk-registration-form">
+                      <div class="operations-desk-form-copy">
+                        <p class="meta-line">Create or refresh a member profile using the same core field set already supported in the native desk flow.</p>
                       </div>
+                      <section class="operations-desk-form-section">
+                        <div class="operations-desk-form-section-head">
+                          <h3>Member details</h3>
+                          <p class="meta-line">Full name, phone or email, and date of birth are required to complete the profile.</p>
+                        </div>
+                        <div class="filter-grid">
+                          <label class="field">
+                            <span>Full name</span>
+                            <input id="operationsDeskRegisterFullNameInput" type="text" placeholder="Member full name" autocomplete="name" />
+                          </label>
+                          <label class="field">
+                            <span>Phone</span>
+                            <input id="operationsDeskRegisterPhoneInput" type="text" placeholder="0710000000" autocomplete="tel" inputmode="tel" />
+                          </label>
+                          <label class="field">
+                            <span>Email</span>
+                            <input id="operationsDeskRegisterEmailInput" type="email" placeholder="member@example.com" autocomplete="email" />
+                          </label>
+                          <label class="field">
+                            <span>Date of birth</span>
+                            <input id="operationsDeskRegisterDateOfBirthInput" type="date" autocomplete="bday" />
+                          </label>
+                        </div>
+                      </section>
+                      <section class="operations-desk-form-section">
+                        <div class="operations-desk-form-section-head">
+                          <h3>Address</h3>
+                          <p class="meta-line">Optional, but useful for family linking and follow-up context.</p>
+                        </div>
+                        <div class="filter-grid">
+                          <label class="field">
+                            <span>Address line 1</span>
+                            <input id="operationsDeskRegisterAddressLine1Input" type="text" placeholder="Optional" autocomplete="address-line1" />
+                          </label>
+                          <label class="field">
+                            <span>Suburb</span>
+                            <input id="operationsDeskRegisterSuburbInput" type="text" placeholder="Optional" autocomplete="address-level2" />
+                          </label>
+                          <label class="field">
+                            <span>City</span>
+                            <input id="operationsDeskRegisterCityInput" type="text" placeholder="Optional" autocomplete="address-level1" />
+                          </label>
+                          <label class="field">
+                            <span>Province</span>
+                            <input id="operationsDeskRegisterProvinceInput" type="text" placeholder="Optional" autocomplete="address-level1" />
+                          </label>
+                          <label class="field">
+                            <span>Postal code</span>
+                            <input id="operationsDeskRegisterPostalCodeInput" type="text" placeholder="Optional" autocomplete="postal-code" />
+                          </label>
+                          <label class="field">
+                            <span>Country</span>
+                            <input id="operationsDeskRegisterCountryInput" type="text" placeholder="Optional" autocomplete="country-name" />
+                          </label>
+                        </div>
+                      </section>
                       <div class="operations-desk-actions">
                         <button id="operationsDeskRegistrationSubmitBtn" class="btn primary" type="submit">Register person</button>
                       </div>
