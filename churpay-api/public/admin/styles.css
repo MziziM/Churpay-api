@@ -4990,6 +4990,99 @@ html[data-theme="light"] .badge.inactive {
   font-size: 14px;
 }
 
+#panel-settings .settings-alerts-grid {
+  align-items: start;
+}
+
+#panel-settings .settings-alerts-head {
+  align-items: flex-start;
+}
+
+#panel-settings .settings-alerts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+#panel-settings .settings-alert-list,
+#panel-settings .settings-device-list {
+  display: grid;
+  gap: 12px;
+}
+
+#panel-settings .settings-alert-item,
+#panel-settings .settings-device-item {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--admin-color-border-soft, var(--border));
+  border-radius: var(--admin-radius-card, var(--radius-md));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(245, 249, 250, 0.96) 100%);
+  box-shadow: var(--admin-shadow-card-soft, var(--shadow-1));
+}
+
+#panel-settings .settings-alert-item.is-unread {
+  border-color: rgba(14, 165, 163, 0.22);
+  background: linear-gradient(180deg, rgba(240, 251, 252, 0.98) 0%, rgba(255, 255, 255, 0.96) 100%);
+}
+
+#panel-settings .settings-alert-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+#panel-settings .settings-alert-item-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--admin-color-text-strong, var(--text));
+}
+
+#panel-settings .settings-alert-item p {
+  margin: 0;
+  color: var(--admin-color-text-muted, var(--text-soft));
+  line-height: 1.6;
+}
+
+#panel-settings .settings-alert-item-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+#panel-settings .settings-consent-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+#panel-settings .settings-consent-summary-item {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--admin-color-border-soft, var(--border));
+  border-radius: var(--admin-radius-card, var(--radius-md));
+  background: rgba(255, 255, 255, 0.88);
+}
+
+#panel-settings .settings-consent-summary-item span {
+  color: var(--admin-color-text-label, var(--text-faint));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+#panel-settings .settings-consent-summary-item strong,
+#panel-settings .settings-device-item strong {
+  color: var(--admin-color-text-strong, var(--text));
+}
+
 .qr-actions {
   margin-top: var(--space-3);
   display: flex;

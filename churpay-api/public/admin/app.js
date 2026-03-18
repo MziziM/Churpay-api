@@ -14,6 +14,14 @@
     profile: null,
     allowedTabs: [],
     portalSettings: { accountantTabs: [] },
+    adminUnreadNotificationCount: 0,
+    adminNotifications: [],
+    adminNotificationsMeta: { count: 0, returned: 0, limit: 20, offset: 0 },
+    adminNotificationsUnavailable: false,
+    adminWhatsAppConsent: createInitialAdminWhatsAppConsentState(),
+    adminWhatsAppConsentUnavailable: false,
+    adminPushTokens: [],
+    adminPushTokenMeta: { activeTokenCount: 0 },
     church: null,
     funds: [],
     totals: [],
@@ -502,6 +510,23 @@
     adminEmailInput: $("adminEmailInput"),
     adminPasswordInput: $("adminPasswordInput"),
     saveAdminProfileBtn: $("saveAdminProfileBtn"),
+    adminAlertsMeta: $("adminAlertsMeta"),
+    adminUnreadAlertsBadge: $("adminUnreadAlertsBadge"),
+    refreshAdminAlertsBtn: $("refreshAdminAlertsBtn"),
+    markAllAdminAlertsReadBtn: $("markAllAdminAlertsReadBtn"),
+    adminAlertsList: $("adminAlertsList"),
+    adminWhatsAppConsentMeta: $("adminWhatsAppConsentMeta"),
+    refreshAdminWhatsAppConsentBtn: $("refreshAdminWhatsAppConsentBtn"),
+    adminConsentPhoneValue: $("adminConsentPhoneValue"),
+    adminConsentWhatsAppNumberValue: $("adminConsentWhatsAppNumberValue"),
+    adminConsentUpdatedAtValue: $("adminConsentUpdatedAtValue"),
+    adminPushTokensMeta: $("adminPushTokensMeta"),
+    adminPushTokensList: $("adminPushTokensList"),
+    adminWhatsAppConsentForm: $("adminWhatsAppConsentForm"),
+    adminWhatsAppOptInInput: $("adminWhatsAppOptInInput"),
+    adminConsentContactInput: $("adminConsentContactInput"),
+    adminConsentDataInput: $("adminConsentDataInput"),
+    saveAdminWhatsAppConsentBtn: $("saveAdminWhatsAppConsentBtn"),
 
     accountantAccessCard: $("accountantAccessCard"),
     accountantAccessMeta: $("accountantAccessMeta"),
@@ -673,12 +698,43 @@
       .join(" | ");
   }
 
+  function createInitialAdminWhatsAppConsentState() {
+    return {
+      memberId: "",
+      churchId: "",
+      phone: "",
+      whatsappNumber: "",
+      whatsappOptIn: false,
+      consentAt: null,
+      consentSource: null,
+      consentUpdatedAt: null,
+      consentContact: false,
+      consentData: false,
+      profileConsentUpdatedAt: null,
+    };
+  }
+
   async function safeWorkspaceRequest(read, fallback) {
     try {
       return await read();
     } catch (err) {
       const statusCode = Number(err?.status || 0);
       if (statusCode === 403 || statusCode === 404 || statusCode === 429 || statusCode === 503) {
+        return Object.assign({}, fallback || {}, {
+          unavailable: true,
+          error: err?.message || "Unavailable right now.",
+        });
+      }
+      throw err;
+    }
+  }
+
+  async function safeAdminNotificationsRequest(read, fallback) {
+    try {
+      return await read();
+    } catch (err) {
+      const statusCode = Number(err?.status || 0);
+      if (statusCode === 404 || statusCode === 503) {
         return Object.assign({}, fallback || {}, {
           unavailable: true,
           error: err?.message || "Unavailable right now.",
@@ -1656,8 +1712,298 @@
     toast(message, "error");
   }
 
+  function renderAdminAlerts() {
+    const unreadCount = Math.max(0, Number(state.adminUnreadNotificationCount || 0));
+    const items = Array.isArray(state.adminNotifications) ? state.adminNotifications : [];
+
+    if (el.adminUnreadAlertsBadge) {
+      el.adminUnreadAlertsBadge.className = `badge ${unreadCount ? "pending" : "inactive"}`;
+      el.adminUnreadAlertsBadge.textContent = unreadCount ? `${formatCount(unreadCount)} unread` : "All read";
+    }
+
+    if (el.markAllAdminAlertsReadBtn) {
+      el.markAllAdminAlertsReadBtn.disabled = state.adminNotificationsUnavailable || unreadCount <= 0;
+    }
+
+    if (el.adminAlertsMeta) {
+      if (state.adminNotificationsUnavailable) {
+        el.adminAlertsMeta.textContent = "Alerts are unavailable on this deploy right now.";
+      } else if (items.length) {
+        el.adminAlertsMeta.textContent = `Showing ${formatCount(items.length)} alert(s). ${unreadCount ? `${formatCount(unreadCount)} still unread.` : "Everything is caught up."}`;
+      } else {
+        el.adminAlertsMeta.textContent = "No alerts yet for this admin account.";
+      }
+    }
+
+    if (!el.adminAlertsList) return;
+    if (state.adminNotificationsUnavailable) {
+      el.adminAlertsList.innerHTML = `<div class="empty-state">Alerts are unavailable on this deploy right now.</div>`;
+      return;
+    }
+    if (!items.length) {
+      el.adminAlertsList.innerHTML = `<div class="empty-state">When something happens, your account alerts will appear here.</div>`;
+      return;
+    }
+
+    el.adminAlertsList.innerHTML = items
+      .map((row) => {
+        const id = String(row?.id || "").trim();
+        const title = String(row?.title || "Alert").trim() || "Alert";
+        const body = String(row?.body || "").trim();
+        const type = labelizeToken(row?.type || "ALERT");
+        const isUnread = !row?.readAt;
+        return `
+          <article class="settings-alert-item${isUnread ? " is-unread" : ""}">
+            <div class="settings-alert-item-head">
+              <div>
+                <h3>${escapeHtml(title)}</h3>
+                <div class="table-note">${escapeHtml(type)}${row?.createdAt ? ` | ${escapeHtml(formatDate(row.createdAt))}` : ""}</div>
+              </div>
+              <span class="badge ${isUnread ? "pending" : "inactive"}">${isUnread ? "Unread" : "Read"}</span>
+            </div>
+            <p>${escapeHtml(body || "No additional message for this alert.")}</p>
+            <div class="settings-alert-item-actions">
+              ${
+                isUnread
+                  ? `<button class="btn ghost" type="button" data-admin-alert-action="read" data-id="${escapeHtml(id)}">Mark read</button>`
+                  : `<span class="table-note">Read ${escapeHtml(formatDate(row?.readAt || row?.createdAt || ""))}</span>`
+              }
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function renderAdminPushTokens() {
+    const tokens = Array.isArray(state.adminPushTokens) ? state.adminPushTokens : [];
+    const activeCount = Math.max(0, Number(state.adminPushTokenMeta?.activeTokenCount || tokens.length || 0));
+
+    if (el.adminPushTokensMeta) {
+      if (state.adminPushTokenMeta?.unavailable) {
+        el.adminPushTokensMeta.textContent = state.adminPushTokenMeta?.error || "Linked mobile device status is unavailable on this deploy.";
+      } else if (activeCount) {
+        el.adminPushTokensMeta.textContent = `${formatCount(activeCount)} linked mobile push device(s) were found for this admin account.`;
+      } else {
+        el.adminPushTokensMeta.textContent = "No linked mobile push devices were found for this admin account.";
+      }
+    }
+
+    if (!el.adminPushTokensList) return;
+    if (state.adminPushTokenMeta?.unavailable) {
+      el.adminPushTokensList.innerHTML = `<div class="empty-state">Push device status is unavailable on this deploy.</div>`;
+      return;
+    }
+    if (!tokens.length) {
+      el.adminPushTokensList.innerHTML = `<div class="empty-state">No linked mobile devices found.</div>`;
+      return;
+    }
+
+    el.adminPushTokensList.innerHTML = tokens
+      .map(
+        (row) => `
+          <div class="settings-device-item">
+            <strong>${escapeHtml(labelizeToken(row?.platform || "device"))}</strong>
+            <span>${escapeHtml(String(row?.tokenMasked || row?.deviceId || "Linked device").trim() || "Linked device")}</span>
+            <span class="table-note">${escapeHtml(formatDate(row?.lastSeenAt || row?.createdAt || ""))}</span>
+          </div>
+        `
+      )
+      .join("");
+  }
+
+  function renderAdminWhatsAppConsent() {
+    const consent = state.adminWhatsAppConsent || createInitialAdminWhatsAppConsentState();
+    const unavailable = state.adminWhatsAppConsentUnavailable === true;
+    const lastUpdated = consent.profileConsentUpdatedAt || consent.consentUpdatedAt || consent.consentAt || null;
+
+    if (el.adminWhatsAppOptInInput) {
+      el.adminWhatsAppOptInInput.checked = consent.whatsappOptIn === true;
+      el.adminWhatsAppOptInInput.disabled = unavailable;
+    }
+    if (el.adminConsentContactInput) {
+      el.adminConsentContactInput.checked = consent.consentContact === true;
+      el.adminConsentContactInput.disabled = unavailable;
+    }
+    if (el.adminConsentDataInput) {
+      el.adminConsentDataInput.checked = consent.consentData === true;
+      el.adminConsentDataInput.disabled = unavailable;
+    }
+    if (el.saveAdminWhatsAppConsentBtn) {
+      el.saveAdminWhatsAppConsentBtn.disabled = unavailable;
+    }
+
+    if (el.adminConsentPhoneValue) {
+      el.adminConsentPhoneValue.textContent = String(consent.phone || "").trim() || "-";
+    }
+    if (el.adminConsentWhatsAppNumberValue) {
+      el.adminConsentWhatsAppNumberValue.textContent = String(consent.whatsappNumber || "").trim() || "-";
+    }
+    if (el.adminConsentUpdatedAtValue) {
+      el.adminConsentUpdatedAtValue.textContent = lastUpdated ? formatDate(lastUpdated) : "-";
+    }
+
+    if (el.adminWhatsAppConsentMeta) {
+      if (unavailable) {
+        el.adminWhatsAppConsentMeta.textContent = "WhatsApp consent settings are unavailable on this deploy right now.";
+      } else if (consent.whatsappOptIn && consent.consentContact && consent.consentData) {
+        el.adminWhatsAppConsentMeta.textContent = "WhatsApp messaging is fully enabled for this admin account.";
+      } else if (!consent.whatsappOptIn) {
+        el.adminWhatsAppConsentMeta.textContent = "Enable WhatsApp updates to allow church messaging for this admin account.";
+      } else {
+        el.adminWhatsAppConsentMeta.textContent = "Enable both consent toggles to fully sync messaging consent with the church CRM profile.";
+      }
+    }
+  }
+
+  async function loadAdminAlerts() {
+    if (el.adminAlertsMeta) el.adminAlertsMeta.textContent = "Loading alerts...";
+    if (el.adminAlertsList) {
+      el.adminAlertsList.innerHTML = `<div class="empty-state">Loading alerts...</div>`;
+    }
+
+    const [countData, notificationsData] = await Promise.all([
+      safeAdminNotificationsRequest(() => apiRequest("/api/notifications/unread-count"), { count: 0 }),
+      safeAdminNotificationsRequest(
+        () => apiRequest("/api/notifications" + buildQuery({ limit: 20, offset: 0 })),
+        { notifications: [], meta: { count: 0, returned: 0, limit: 20, offset: 0 } }
+      ),
+    ]);
+
+    state.adminUnreadNotificationCount = Number(countData?.count || 0);
+    state.adminNotifications = Array.isArray(notificationsData?.notifications) ? notificationsData.notifications : [];
+    state.adminNotificationsMeta = notificationsData?.meta || { count: state.adminNotifications.length, returned: state.adminNotifications.length, limit: 20, offset: 0 };
+    state.adminNotificationsUnavailable = countData?.unavailable === true || notificationsData?.unavailable === true;
+    renderAdminAlerts();
+  }
+
+  async function loadAdminPushTokens() {
+    const data = await safeAdminNotificationsRequest(() => apiRequest("/api/push-tokens/me"), {
+      ok: false,
+      tokens: [],
+      meta: { activeTokenCount: 0 },
+    });
+    state.adminPushTokens = Array.isArray(data?.tokens) ? data.tokens : [];
+    state.adminPushTokenMeta = Object.assign({ activeTokenCount: state.adminPushTokens.length }, data?.meta || {}, {
+      unavailable: data?.unavailable === true,
+      error: data?.error || "",
+    });
+    renderAdminPushTokens();
+  }
+
+  async function loadAdminWhatsAppConsent() {
+    if (el.adminWhatsAppConsentMeta) el.adminWhatsAppConsentMeta.textContent = "Loading WhatsApp consent...";
+    const data = await safeAdminNotificationsRequest(
+      () => apiRequest("/api/notifications/whatsapp-consent"),
+      { ok: false, consent: createInitialAdminWhatsAppConsentState() }
+    );
+
+    if (data?.ok && data?.consent) {
+      state.adminWhatsAppConsent = Object.assign(createInitialAdminWhatsAppConsentState(), data.consent || {});
+      state.adminWhatsAppConsentUnavailable = false;
+    } else {
+      state.adminWhatsAppConsent = createInitialAdminWhatsAppConsentState();
+      state.adminWhatsAppConsentUnavailable = data?.unavailable === true;
+    }
+    renderAdminWhatsAppConsent();
+  }
+
+  async function loadSettingsAlertsConsentWorkspace() {
+    await Promise.all([loadAdminAlerts(), loadAdminWhatsAppConsent(), loadAdminPushTokens()]);
+  }
+
+  async function markAdminNotificationRead(notificationId, button = null) {
+    const id = String(notificationId || "").trim();
+    if (!id) return;
+    setBusy(button, true, "Saving...", "Mark read");
+    try {
+      const data = await safeAdminNotificationsRequest(
+        () => apiRequest(`/api/notifications/${encodeURIComponent(id)}/read`, { method: "POST", body: {} }),
+        { ok: true }
+      );
+      if (data?.unavailable) {
+        toast(data?.error || "Alerts are unavailable right now.", "info");
+        await loadAdminAlerts();
+        return;
+      }
+      const nextReadAt = data?.notification?.readAt || new Date().toISOString();
+      state.adminNotifications = state.adminNotifications.map((row) =>
+        String(row?.id || "") === id ? Object.assign({}, row, { readAt: nextReadAt }) : row
+      );
+      state.adminUnreadNotificationCount = Math.max(
+        0,
+        state.adminNotifications.filter((row) => !row?.readAt).length
+      );
+      renderAdminAlerts();
+      toast("Alert marked read.", "success");
+    } finally {
+      setBusy(button, false, "Saving...", "Mark read");
+    }
+  }
+
+  async function markAllAdminNotificationsRead() {
+    if (!el.markAllAdminAlertsReadBtn) return;
+    setBusy(el.markAllAdminAlertsReadBtn, true, "Saving...", "Mark all read");
+    try {
+      const data = await safeAdminNotificationsRequest(
+        () => apiRequest("/api/notifications/read-all", { method: "POST", body: {} }),
+        { ok: true }
+      );
+      if (data?.unavailable) {
+        toast(data?.error || "Alerts are unavailable right now.", "info");
+        await loadAdminAlerts();
+        return;
+      }
+      const readAt = new Date().toISOString();
+      state.adminNotifications = state.adminNotifications.map((row) => Object.assign({}, row, { readAt }));
+      state.adminUnreadNotificationCount = 0;
+      renderAdminAlerts();
+      toast("All alerts marked read.", "success");
+    } finally {
+      setBusy(el.markAllAdminAlertsReadBtn, false, "Saving...", "Mark all read");
+    }
+  }
+
+  async function onSaveAdminWhatsAppConsent(event) {
+    event.preventDefault();
+    if (!el.saveAdminWhatsAppConsentBtn) return;
+    setBusy(el.saveAdminWhatsAppConsentBtn, true, "Saving...", "Save WhatsApp consent");
+    try {
+      const data = await safeAdminNotificationsRequest(
+        () =>
+          apiRequest("/api/notifications/whatsapp-consent", {
+            method: "PUT",
+            body: {
+              whatsappOptIn: el.adminWhatsAppOptInInput?.checked === true,
+              consentContact: el.adminConsentContactInput?.checked === true,
+              consentData: el.adminConsentDataInput?.checked === true,
+              consentSource: "member_app",
+            },
+          }),
+        { ok: false, consent: createInitialAdminWhatsAppConsentState() }
+      );
+      if (!data?.ok || data?.unavailable) {
+        state.adminWhatsAppConsentUnavailable = data?.unavailable === true;
+        renderAdminWhatsAppConsent();
+        throw new Error(data?.error || "WhatsApp consent is unavailable right now.");
+      }
+
+      state.adminWhatsAppConsent = Object.assign(createInitialAdminWhatsAppConsentState(), data.consent || {});
+      state.adminWhatsAppConsentUnavailable = false;
+      if (state.profile) {
+        state.profile.consentContact = data.consent?.consentContact === true;
+        state.profile.consentData = data.consent?.consentData === true;
+        state.profile.consentUpdatedAt = data.consent?.profileConsentUpdatedAt || data.consent?.consentUpdatedAt || null;
+      }
+      renderAdminWhatsAppConsent();
+      toast("WhatsApp consent updated.", "success");
+    } finally {
+      setBusy(el.saveAdminWhatsAppConsentBtn, false, "Saving...", "Save WhatsApp consent");
+    }
+  }
+
   async function loadSettingsWorkspace() {
-    const tasks = [loadGrowthSubscription()];
+    const tasks = [loadGrowthSubscription(), loadSettingsAlertsConsentWorkspace()];
     if (isChurchAdminRole(state.profile?.role)) {
       tasks.push(loadPayfastStatus());
     } else {
@@ -8095,6 +8441,64 @@
 
     el.churchForm.addEventListener("submit", onSaveChurch);
     el.adminProfileForm.addEventListener("submit", onSaveAdminProfile);
+
+    if (el.refreshAdminAlertsBtn) {
+      el.refreshAdminAlertsBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.refreshAdminAlertsBtn, true, "Refreshing...", "Refresh alerts");
+          await loadAdminAlerts();
+        } catch (err) {
+          toast(err.message || "Could not refresh alerts.", "error");
+        } finally {
+          setBusy(el.refreshAdminAlertsBtn, false, "Refreshing...", "Refresh alerts");
+        }
+      });
+    }
+
+    if (el.markAllAdminAlertsReadBtn) {
+      el.markAllAdminAlertsReadBtn.addEventListener("click", async () => {
+        try {
+          await markAllAdminNotificationsRead();
+        } catch (err) {
+          toast(err.message || "Could not mark all alerts read.", "error");
+        }
+      });
+    }
+
+    if (el.adminAlertsList) {
+      el.adminAlertsList.addEventListener("click", (event) => {
+        const origin = event.target;
+        if (!(origin instanceof Element)) return;
+        const button = origin.closest("[data-admin-alert-action='read']");
+        if (!(button instanceof HTMLButtonElement)) return;
+        const id = String(button.getAttribute("data-id") || "").trim();
+        if (!id) return;
+        markAdminNotificationRead(id, button).catch((err) => toast(err.message || "Could not mark alert read.", "error"));
+      });
+    }
+
+    if (el.refreshAdminWhatsAppConsentBtn) {
+      el.refreshAdminWhatsAppConsentBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.refreshAdminWhatsAppConsentBtn, true, "Refreshing...", "Refresh");
+          await Promise.all([loadAdminWhatsAppConsent(), loadAdminPushTokens()]);
+        } catch (err) {
+          toast(err.message || "Could not refresh WhatsApp consent.", "error");
+        } finally {
+          setBusy(el.refreshAdminWhatsAppConsentBtn, false, "Refreshing...", "Refresh");
+        }
+      });
+    }
+
+    if (el.adminWhatsAppConsentForm) {
+      el.adminWhatsAppConsentForm.addEventListener("submit", async (event) => {
+        try {
+          await onSaveAdminWhatsAppConsent(event);
+        } catch (err) {
+          toast(err.message || "Could not save WhatsApp consent.", "error");
+        }
+      });
+    }
 
     if (el.saveAccountantAccessBtn) {
       el.saveAccountantAccessBtn.addEventListener("click", async () => {

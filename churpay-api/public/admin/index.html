@@ -1939,6 +1939,70 @@
             </section>
           </div>
 
+          <div class="card two-col-grid settings-alerts-grid">
+            <section>
+              <div class="card-head settings-alerts-head">
+                <div>
+                  <h2>Alerts</h2>
+                  <p id="adminAlertsMeta" class="meta-line">In-app alerts for this admin account will appear here.</p>
+                </div>
+                <div class="settings-alerts-actions">
+                  <span id="adminUnreadAlertsBadge" class="badge inactive">0 unread</span>
+                  <button id="refreshAdminAlertsBtn" class="btn ghost" type="button">Refresh alerts</button>
+                  <button id="markAllAdminAlertsReadBtn" class="btn ghost" type="button">Mark all read</button>
+                </div>
+              </div>
+              <div id="adminAlertsList" class="settings-alert-list">
+                <div class="empty-state">Alerts will appear here once loaded.</div>
+              </div>
+            </section>
+
+            <section>
+              <div class="card-head settings-alerts-head">
+                <div>
+                  <h2>WhatsApp consent</h2>
+                  <p id="adminWhatsAppConsentMeta" class="meta-line">Manage the messaging consent state already supported for this admin account.</p>
+                </div>
+                <button id="refreshAdminWhatsAppConsentBtn" class="btn ghost" type="button">Refresh</button>
+              </div>
+              <div class="settings-consent-summary">
+                <div class="settings-consent-summary-item">
+                  <span>Phone</span>
+                  <strong id="adminConsentPhoneValue">-</strong>
+                </div>
+                <div class="settings-consent-summary-item">
+                  <span>WhatsApp number</span>
+                  <strong id="adminConsentWhatsAppNumberValue">-</strong>
+                </div>
+                <div class="settings-consent-summary-item">
+                  <span>Last updated</span>
+                  <strong id="adminConsentUpdatedAtValue">-</strong>
+                </div>
+              </div>
+              <div id="adminPushTokensMeta" class="meta-line">Linked mobile device status will appear here when available.</div>
+              <div id="adminPushTokensList" class="settings-device-list">
+                <div class="empty-state">No linked mobile devices found.</div>
+              </div>
+              <form id="adminWhatsAppConsentForm" class="form-grid">
+                <label class="field field-checkbox">
+                  <input id="adminWhatsAppOptInInput" type="checkbox" />
+                  <span>Enable WhatsApp church updates</span>
+                </label>
+                <label class="field field-checkbox">
+                  <input id="adminConsentContactInput" type="checkbox" />
+                  <span>Contact consent</span>
+                </label>
+                <label class="field field-checkbox">
+                  <input id="adminConsentDataInput" type="checkbox" />
+                  <span>Data consent</span>
+                </label>
+                <div class="filter-actions">
+                  <button id="saveAdminWhatsAppConsentBtn" class="btn primary" type="submit">Save WhatsApp consent</button>
+                </div>
+              </form>
+            </section>
+          </div>
+
           <div id="growthSubscriptionCard" class="card">
             <div class="card-head">
               <h2>ChurPay Growth</h2>
