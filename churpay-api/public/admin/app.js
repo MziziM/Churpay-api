@@ -744,6 +744,21 @@
     }
   }
 
+  async function safeOptionalCapabilityAction(read, fallbackMessage) {
+    try {
+      return await read();
+    } catch (err) {
+      const statusCode = Number(err?.status || 0);
+      if (statusCode === 404 || statusCode === 503) {
+        return {
+          unavailable: true,
+          error: err?.message || fallbackMessage || "Unavailable right now.",
+        };
+      }
+      throw err;
+    }
+  }
+
   async function safeFinanceParityRequest(read, fallback) {
     try {
       return await read();
@@ -757,6 +772,23 @@
       }
       throw err;
     }
+  }
+
+  async function requestAdminChildrenHousehold(params = {}, fallback = {}) {
+    const query = buildQuery(params || {});
+    const primaryPath = "/api/admin/church-life/children-household" + query;
+    const legacyPath = "/api/admin/church-life/household/children" + query;
+    return safeWorkspaceRequest(
+      () =>
+        apiRequest(primaryPath).catch((err) => {
+          const statusCode = Number(err?.status || 0);
+          if (statusCode === 404 || statusCode === 405 || statusCode === 503) {
+            return apiRequest(legacyPath);
+          }
+          throw err;
+        }),
+      fallback
+    );
   }
 
   function selectOperationsGroup(groupId, { refresh = false } = {}) {
@@ -3424,17 +3456,26 @@
     const submitter = event.submitter || el.financeRecurringSubmitBtn || null;
     setBusy(submitter, true, "Setting up...", "Set up recurring");
     try {
-      const data = await apiRequest("/api/recurring-givings", {
-        method: "POST",
-        body: {
-          fundId,
-          amount,
-          frequency,
-          billingDate,
-          cycles,
-          ...(notes ? { notes } : {}),
-        },
-      });
+      const data = await safeOptionalCapabilityAction(
+        () =>
+          apiRequest("/api/recurring-givings", {
+            method: "POST",
+            body: {
+              fundId,
+              amount,
+              frequency,
+              billingDate,
+              cycles,
+              ...(notes ? { notes } : {}),
+            },
+          }),
+        "Recurring giving is unavailable on this deploy right now."
+      );
+      if (data?.unavailable) {
+        toast(data?.error || "Recurring giving is unavailable on this deploy right now.", "info", 4200);
+        await loadFinanceRecurring();
+        return;
+      }
       const payload = data?.data || data || {};
       const fund = state.funds.find((row) => String(row?.id || "") === fundId) || null;
       state.financeRecurringResult = {
@@ -3475,9 +3516,18 @@
 
     setBusy(button, true, "Cancelling...", "Cancel");
     try {
-      const data = await apiRequest(`/api/recurring-givings/${encodeURIComponent(recurringId)}/cancel`, {
-        method: "POST",
-      });
+      const data = await safeOptionalCapabilityAction(
+        () =>
+          apiRequest(`/api/recurring-givings/${encodeURIComponent(recurringId)}/cancel`, {
+            method: "POST",
+          }),
+        "Recurring plan actions are unavailable on this deploy right now."
+      );
+      if (data?.unavailable) {
+        toast(data?.error || "Recurring plan actions are unavailable on this deploy right now.", "info", 4200);
+        await loadFinanceRecurring();
+        return;
+      }
       toast(data?.alreadyCancelled ? "Recurring plan was already cancelled." : "Recurring plan cancelled.", data?.alreadyCancelled ? "info" : "success");
       await loadFinanceRecurring();
     } finally {
@@ -3516,17 +3566,25 @@
     const submitter = event.submitter || el.financeGivingLinkSubmitBtn || null;
     setBusy(submitter, true, "Creating...", "Create giving link");
     try {
-      const data = await apiRequest("/api/giving-links", {
-        method: "POST",
-        body: {
-          fundId,
-          amountType,
-          ...(amountType === "OPEN" ? {} : { amountFixed }),
-          ...(message ? { message } : {}),
-          expiresInHours,
-          maxUses,
-        },
-      });
+      const data = await safeOptionalCapabilityAction(
+        () =>
+          apiRequest("/api/giving-links", {
+            method: "POST",
+            body: {
+              fundId,
+              amountType,
+              ...(amountType === "OPEN" ? {} : { amountFixed }),
+              ...(message ? { message } : {}),
+              expiresInHours,
+              maxUses,
+            },
+          }),
+        "Giving links are unavailable on this deploy right now."
+      );
+      if (data?.unavailable) {
+        toast(data?.error || "Giving links are unavailable on this deploy right now.", "info", 4200);
+        return;
+      }
       const payload = data?.data || data || {};
       const fund = payload?.fund || state.funds.find((row) => String(row?.id || "") === fundId) || null;
       state.financeGivingLinkResult = {
@@ -6010,23 +6068,13 @@
     state.operationsDesk.kidsRosterLoading = true;
     renderOperationsDeskKidsRoster();
 
-    const query = buildQuery({
-      parentRef: resolvedSource === "WALK_IN" ? "" : resolvedParentRef,
-      includeAll: shouldIncludeAll ? 1 : "",
-      limit: 40,
-      source: resolvedSource,
-    });
-    const primaryPath = "/api/admin/church-life/children-household" + query;
-    const legacyPath = "/api/admin/church-life/household/children" + query;
-    const data = await safeWorkspaceRequest(
-      () =>
-        apiRequest(primaryPath).catch((err) => {
-          const statusCode = Number(err?.status || 0);
-          if (statusCode === 404 || statusCode === 405) {
-            return apiRequest(legacyPath);
-          }
-          throw err;
-        }),
+    const data = await requestAdminChildrenHousehold(
+      {
+        parentRef: resolvedSource === "WALK_IN" ? "" : resolvedParentRef,
+        includeAll: shouldIncludeAll ? 1 : "",
+        limit: 40,
+        source: resolvedSource,
+      },
       {
         parent: null,
         children: [],
@@ -6729,7 +6777,7 @@
       renderSkeletonRows(el.operationsChildrenCheckinsBody, 5, 6);
 
       const [childrenData, checkinsData] = await Promise.all([
-        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/children-household" + buildQuery({ includeAll: true, limit: 40 })), {
+        requestAdminChildrenHousehold({ includeAll: true, limit: 40 }, {
           children: [],
           meta: { sourceBreakdown: {} },
         }),
@@ -7003,7 +7051,13 @@
     const lookup = String(parentRef || "").trim();
     if (!lookup) throw new Error("Parent phone, email, or member ID is required.");
 
-    const data = await apiRequest("/api/admin/church-life/children-household" + buildQuery({ parentRef: lookup, limit: 1 }));
+    const data = await requestAdminChildrenHousehold(
+      { parentRef: lookup, limit: 1 },
+      { parent: null, children: [], meta: { sourceBreakdown: {} } }
+    );
+    if (data?.unavailable) {
+      throw new Error(data?.error || "Children household lookup is unavailable right now.");
+    }
     const parent = data?.parent || null;
     if (!parent?.memberPk) {
       throw new Error("Parent was not found in this church. Use phone, email, or member ID.");

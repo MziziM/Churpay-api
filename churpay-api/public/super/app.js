@@ -1620,6 +1620,21 @@
     return json;
   }
 
+  async function safeSuperOptionalRead(read, fallback) {
+    try {
+      return await read();
+    } catch (err) {
+      const statusCode = Number(err?.status || 0);
+      if (statusCode === 503) {
+        return Object.assign({}, fallback || {}, {
+          unavailable: true,
+          error: err?.message || "Unavailable right now.",
+        });
+      }
+      throw err;
+    }
+  }
+
   function renderSkeletonRows(tbody, cols, rows = 4) {
     if (!tbody) return;
     const colCount = Math.max(1, Number(cols || 1));
@@ -2238,6 +2253,17 @@
     return state.churchRows.find((church) => church.id === id) || state.churches.find((church) => church.id === id) || null;
   }
 
+  function createChurchDetailFallback(church) {
+    return {
+      church: church || null,
+      churchOperationsSubscription: null,
+      funds: [],
+      transactions: [],
+      admins: [],
+      bankAccounts: [],
+    };
+  }
+
   async function loadChurches() {
     renderSkeletonRows(el.churchesBody, 6, 6);
     const data = await apiRequest(
@@ -2293,7 +2319,10 @@
       if (state.selectedChurchDetail?.church?.id === churchId) {
         detail = state.selectedChurchDetail;
       } else {
-        detail = await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`);
+        detail = await safeSuperOptionalRead(
+          () => apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`),
+          createChurchDetailFallback(church)
+        );
       }
       sourceChurch = detail?.church || church;
       growthSubscription = detail?.churchOperationsSubscription || null;
@@ -2330,9 +2359,12 @@
       el.churchDialogTitle.textContent = isEdit ? "Edit church" : "Create church";
     }
     if (el.churchDialogMeta) {
-      el.churchDialogMeta.textContent = isEdit
+      const baseMeta = isEdit
         ? `Update the supported church profile, payout, access, and Growth settings for ${sourceChurch?.name || "this church"}.`
         : "Create the church record now and optionally preconfigure payout accounts, access policy, or Growth intervention.";
+      el.churchDialogMeta.textContent = detail?.unavailable
+        ? `${baseMeta} Some advanced detail is unavailable on this deploy, so only the supported core fields were prefilled.`
+        : baseMeta;
     }
     if (el.churchDialogStatusBadge) {
       if (isEdit) {
@@ -2542,11 +2574,17 @@
     renderSkeletonRows(el.churchDetailTransactionsBody, 5, 4);
     renderSkeletonRows(el.churchBankAccountsBody, 6, 2);
 
-    const data = await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`);
+    const fallbackChurch = selectedChurchById(churchId) || state.selectedChurchDetail?.church || null;
+    const data = await safeSuperOptionalRead(
+      () => apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`),
+      createChurchDetailFallback(fallbackChurch)
+    );
     state.selectedChurchDetail = data || null;
-    const church = data.church || selectedChurchById(churchId);
+    const church = data.church || fallbackChurch;
     const growthSubscription = data.churchOperationsSubscription || null;
     const growthStatus = normalizeGrowthStatus(growthSubscription?.status || church?.operationsSubscriptionStatus);
+    const detailUnavailable = data?.unavailable === true;
+    const unavailableMessage = String(data?.error || "Advanced church detail is unavailable right now.").trim();
 
     if (church) {
       const metaParts = [
@@ -2557,16 +2595,19 @@
       if (growthStatus) {
         metaParts.push(`Growth: ${growthStatus}`);
       }
+      if (detailUnavailable) {
+        metaParts.push("Advanced detail unavailable");
+      }
       el.churchDetailsMeta.textContent = metaParts.join(" | ");
     } else {
-      el.churchDetailsMeta.textContent = "Church details loaded.";
+      el.churchDetailsMeta.textContent = detailUnavailable ? unavailableMessage : "Church details loaded.";
     }
-    if (el.editChurchBankAccountsBtn) el.editChurchBankAccountsBtn.disabled = false;
+    if (el.editChurchBankAccountsBtn) el.editChurchBankAccountsBtn.disabled = !church || detailUnavailable;
 
     const funds = Array.isArray(data.funds) ? data.funds : [];
     if (el.churchDetailFundsCount) el.churchDetailFundsCount.textContent = formatCount(funds.length);
     if (!funds.length) {
-      renderEmpty(el.churchDetailFundsBody, 4, "No funds found for this church.");
+      renderEmpty(el.churchDetailFundsBody, 4, detailUnavailable ? unavailableMessage : "No funds found for this church.");
     } else {
       el.churchDetailFundsBody.innerHTML = funds
         .map((fund) => {
@@ -2584,12 +2625,14 @@
 
     const bankAccounts = Array.isArray(data.bankAccounts) ? data.bankAccounts : [];
     if (el.churchBankAccountsMeta) {
-      el.churchBankAccountsMeta.textContent = bankAccounts.length
-        ? `${bankAccounts.length} bank account${bankAccounts.length === 1 ? "" : "s"} on file`
-        : "No bank accounts saved yet.";
+      if (bankAccounts.length) {
+        el.churchBankAccountsMeta.textContent = `${bankAccounts.length} bank account${bankAccounts.length === 1 ? "" : "s"} on file`;
+      } else {
+        el.churchBankAccountsMeta.textContent = detailUnavailable ? unavailableMessage : "No bank accounts saved yet.";
+      }
     }
     if (!bankAccounts.length) {
-      renderEmpty(el.churchBankAccountsBody, 6, "No bank accounts found for this church.");
+      renderEmpty(el.churchBankAccountsBody, 6, detailUnavailable ? unavailableMessage : "No bank accounts found for this church.");
     } else {
       el.churchBankAccountsBody.innerHTML = bankAccounts
         .map((acct) => {
@@ -2610,7 +2653,7 @@
     const admins = Array.isArray(data.admins) ? data.admins : [];
     if (el.churchDetailStaffCount) el.churchDetailStaffCount.textContent = formatCount(admins.length);
     if (!admins.length) {
-      renderEmpty(el.churchDetailAdminsBody, 4, "No church admins found.");
+      renderEmpty(el.churchDetailAdminsBody, 4, detailUnavailable ? unavailableMessage : "No church admins found.");
     } else {
       el.churchDetailAdminsBody.innerHTML = admins
         .map((member) => {
@@ -2626,15 +2669,22 @@
         .join("");
     }
 
-    el.churchAccountantAccessSection?.classList.remove("hidden");
     const portalSettings = church?.adminPortalSettings && typeof church.adminPortalSettings === "object" ? church.adminPortalSettings : {};
     const configuredTabs = portalSettings?.accountantTabs || [];
-    setChurchAccountantTabsInUi(configuredTabs);
-    if (el.churchAccountantAccessMeta) {
-      const normalized = normalizeAccountantTabs(configuredTabs);
-      el.churchAccountantAccessMeta.textContent = normalized.length
-        ? "Accountant access is customized for this church."
-        : "Using default accountant tabs (dashboard, transactions, statements). Save to override.";
+    if (Object.keys(portalSettings).length || !detailUnavailable) {
+      el.churchAccountantAccessSection?.classList.remove("hidden");
+      setChurchAccountantTabsInUi(configuredTabs);
+      if (el.churchAccountantAccessMeta) {
+        const normalized = normalizeAccountantTabs(configuredTabs);
+        el.churchAccountantAccessMeta.textContent = normalized.length
+          ? "Accountant access is customized for this church."
+          : "Using default accountant tabs (dashboard, transactions, statements). Save to override.";
+      }
+    } else {
+      el.churchAccountantAccessSection?.classList.add("hidden");
+      if (el.churchAccountantAccessMeta) {
+        el.churchAccountantAccessMeta.textContent = unavailableMessage;
+      }
     }
 
     const txs = Array.isArray(data.transactions) ? data.transactions : [];
@@ -2647,24 +2697,25 @@
       growthSubscription?.startedAt,
       church?.createdAt,
     ]);
-    if (el.churchDetailGrowthStatus) el.churchDetailGrowthStatus.textContent = growthStatus;
+    if (el.churchDetailGrowthStatus) el.churchDetailGrowthStatus.textContent = growthStatus || "-";
     if (el.churchDetailProcessedTotal) el.churchDetailProcessedTotal.textContent = formatMoney(totalProcessed);
     if (el.churchDetailRecentTxCount) el.churchDetailRecentTxCount.textContent = formatCount(txs.length);
     if (el.churchDetailLastActivity) el.churchDetailLastActivity.textContent = lastActivityAt ? formatDate(lastActivityAt) : "-";
-    if (el.inviteChurchAdminBtn) el.inviteChurchAdminBtn.disabled = false;
-    if (el.markChurchGrowthPastDueBtn) el.markChurchGrowthPastDueBtn.disabled = false;
-    if (el.cancelChurchGrowthBtn) el.cancelChurchGrowthBtn.disabled = false;
+    if (el.inviteChurchAdminBtn) el.inviteChurchAdminBtn.disabled = !church;
+    if (el.markChurchGrowthPastDueBtn) el.markChurchGrowthPastDueBtn.disabled = !church;
+    if (el.cancelChurchGrowthBtn) el.cancelChurchGrowthBtn.disabled = !church;
     if (el.churchGrowthActionMeta) {
-      const actionHint =
-        growthStatus === "ACTIVE"
-          ? "Growth is active. Use manual actions only for intervention or support."
-          : ["PAST_DUE", "CANCELLED"].includes(growthStatus)
-          ? "This church needs subscription intervention before Growth can continue."
-          : "Invite admins, confirm setup, and move this church into active Growth.";
+      const actionHint = detailUnavailable
+        ? `${unavailableMessage} Core Growth actions are still available.`
+        : growthStatus === "ACTIVE"
+        ? "Growth is active. Use manual actions only for intervention or support."
+        : ["PAST_DUE", "CANCELLED"].includes(growthStatus)
+        ? "This church needs subscription intervention before Growth can continue."
+        : "Invite admins, confirm setup, and move this church into active Growth.";
       el.churchGrowthActionMeta.textContent = actionHint;
     }
     if (!txs.length) {
-      renderEmpty(el.churchDetailTransactionsBody, 5, "No transactions for this church yet.");
+      renderEmpty(el.churchDetailTransactionsBody, 5, detailUnavailable ? unavailableMessage : "No transactions for this church yet.");
     } else {
       el.churchDetailTransactionsBody.innerHTML = txs
         .slice(0, 50)
