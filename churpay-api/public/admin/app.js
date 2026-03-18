@@ -25,6 +25,18 @@
     homeChildrenCheckins: null,
     chartDays: 14,
     financeWeeks: 12,
+    financeDonorFilters: {
+      search: "",
+      source: "",
+      limit: 12,
+      offset: 0,
+    },
+    financeDonorRows: [],
+    financeDonorMeta: { count: 0, returned: 0, limit: 12, offset: 0 },
+    financeRecurringRows: [],
+    financeRecurringMeta: { count: 0, returned: 0, limit: 12, offset: 0 },
+    financeRecurringResult: null,
+    financeGivingLinkResult: null,
     txRows: [],
     txMeta: { limit: 25, offset: 0, count: 0, returned: 0 },
     txFilters: {
@@ -234,6 +246,39 @@
     financeRecurringGross: $("financeRecurringGross"),
     financeWeeklyTrendBody: $("financeWeeklyTrendBody"),
     financeRecentBody: $("financeRecentBody"),
+    financeDonorSearchInput: $("financeDonorSearchInput"),
+    financeDonorSourceSelect: $("financeDonorSourceSelect"),
+    applyFinanceDonorFiltersBtn: $("applyFinanceDonorFiltersBtn"),
+    financeDonorsMeta: $("financeDonorsMeta"),
+    financeDonorsBody: $("financeDonorsBody"),
+    financeRecurringMeta: $("financeRecurringMeta"),
+    financeRecurringBody: $("financeRecurringBody"),
+    financeRecurringForm: $("financeRecurringForm"),
+    financeRecurringFundSelect: $("financeRecurringFundSelect"),
+    financeRecurringAmountInput: $("financeRecurringAmountInput"),
+    financeRecurringFrequencySelect: $("financeRecurringFrequencySelect"),
+    financeRecurringBillingDateInput: $("financeRecurringBillingDateInput"),
+    financeRecurringCyclesInput: $("financeRecurringCyclesInput"),
+    financeRecurringNotesInput: $("financeRecurringNotesInput"),
+    financeRecurringSubmitBtn: $("financeRecurringSubmitBtn"),
+    financeRecurringResult: $("financeRecurringResult"),
+    financeRecurringResultActions: $("financeRecurringResultActions"),
+    openFinanceRecurringCheckoutBtn: $("openFinanceRecurringCheckoutBtn"),
+    copyFinanceRecurringCheckoutBtn: $("copyFinanceRecurringCheckoutBtn"),
+    financeGivingLinksMeta: $("financeGivingLinksMeta"),
+    financeGivingLinkForm: $("financeGivingLinkForm"),
+    financeGivingLinkFundSelect: $("financeGivingLinkFundSelect"),
+    financeGivingLinkAmountTypeSelect: $("financeGivingLinkAmountTypeSelect"),
+    financeGivingLinkAmountFixedField: $("financeGivingLinkAmountFixedField"),
+    financeGivingLinkAmountFixedInput: $("financeGivingLinkAmountFixedInput"),
+    financeGivingLinkExpiresInput: $("financeGivingLinkExpiresInput"),
+    financeGivingLinkMaxUsesInput: $("financeGivingLinkMaxUsesInput"),
+    financeGivingLinkMessageInput: $("financeGivingLinkMessageInput"),
+    financeGivingLinkSubmitBtn: $("financeGivingLinkSubmitBtn"),
+    financeGivingLinkResult: $("financeGivingLinkResult"),
+    financeGivingLinkActions: $("financeGivingLinkActions"),
+    openFinanceGivingLinkBtn: $("openFinanceGivingLinkBtn"),
+    copyFinanceGivingLinkBtn: $("copyFinanceGivingLinkBtn"),
 
     txSearchInput: $("txSearchInput"),
     txFundSelect: $("txFundSelect"),
@@ -634,6 +679,21 @@
     } catch (err) {
       const statusCode = Number(err?.status || 0);
       if (statusCode === 403 || statusCode === 404 || statusCode === 429 || statusCode === 503) {
+        return Object.assign({}, fallback || {}, {
+          unavailable: true,
+          error: err?.message || "Unavailable right now.",
+        });
+      }
+      throw err;
+    }
+  }
+
+  async function safeFinanceParityRequest(read, fallback) {
+    try {
+      return await read();
+    } catch (err) {
+      const statusCode = Number(err?.status || 0);
+      if ([400, 403, 404, 429, 503].includes(statusCode)) {
         return Object.assign({}, fallback || {}, {
           unavailable: true,
           error: err?.message || "Unavailable right now.",
@@ -2018,12 +2078,16 @@
   }
 
   function updateFundSelects() {
-    const targets = [el.txFundSelect, el.qrFundSelect];
-    targets.forEach((select) => {
+    const targets = [
+      { select: el.txFundSelect, placeholder: "All funds" },
+      { select: el.qrFundSelect, placeholder: "Select a fund" },
+      { select: el.financeRecurringFundSelect, placeholder: "Select a fund" },
+      { select: el.financeGivingLinkFundSelect, placeholder: "Select a fund" },
+    ];
+    targets.forEach(({ select, placeholder }) => {
       if (!select) return;
       const current = select.value;
-      const isQr = select === el.qrFundSelect;
-      select.innerHTML = isQr ? '<option value="">Select a fund</option>' : '<option value="">All funds</option>';
+      select.innerHTML = `<option value="">${escapeHtml(placeholder)}</option>`;
       state.funds.forEach((fund) => {
         const option = document.createElement("option");
         option.value = fund.id;
@@ -2032,6 +2096,20 @@
       });
       if (current) select.value = current;
     });
+  }
+
+  async function loadFinanceFundOptions({ force = false } = {}) {
+    if (!force && Array.isArray(state.funds) && state.funds.length) {
+      updateFundSelects();
+      return state.funds;
+    }
+    const data = await safeFinanceParityRequest(
+      () => apiRequest("/api/funds" + buildQuery({ includeInactive: 1, churchId: "me" })),
+      { funds: [] }
+    );
+    state.funds = Array.isArray(data?.funds) ? data.funds : [];
+    updateFundSelects();
+    return state.funds;
   }
 
   async function loadFunds() {
@@ -2744,6 +2822,379 @@
     return `${formatPercentChange(pct)} vs ${previousLabel || "last month"}`;
   }
 
+  function financeRecurringFrequencyLabel(value) {
+    const key = String(value || "").trim().toLowerCase();
+    if (key === "1" || key === "weekly") return "Weekly";
+    if (key === "2" || key === "biweekly") return "Every 2 weeks";
+    if (key === "3" || key === "monthly") return "Monthly";
+    if (key === "4" || key === "quarterly") return "Quarterly";
+    if (key === "5" || key === "biannually" || key === "semiannually") return "Every 6 months";
+    if (key === "6" || key === "annually" || key === "yearly") return "Yearly";
+    return "Recurring";
+  }
+
+  function financeRecurringIsCancelable(status) {
+    const normalized = String(status || "").trim().toUpperCase();
+    return normalized === "ACTIVE" || normalized === "PENDING_SETUP";
+  }
+
+  function readFinanceDonorFilters() {
+    state.financeDonorFilters.search = String(el.financeDonorSearchInput?.value || "").trim();
+    state.financeDonorFilters.source = String(el.financeDonorSourceSelect?.value || "").trim().toUpperCase();
+    state.financeDonorFilters.offset = 0;
+  }
+
+  function syncFinanceGivingLinkAmountUi() {
+    const amountType = String(el.financeGivingLinkAmountTypeSelect?.value || "FIXED").trim().toUpperCase();
+    const fixedMode = amountType !== "OPEN";
+    if (el.financeGivingLinkAmountFixedField) {
+      el.financeGivingLinkAmountFixedField.classList.toggle("hidden", !fixedMode);
+    }
+    if (el.financeGivingLinkAmountFixedInput) {
+      el.financeGivingLinkAmountFixedInput.disabled = !fixedMode;
+      if (fixedMode) {
+        el.financeGivingLinkAmountFixedInput.setAttribute("required", "required");
+      } else {
+        el.financeGivingLinkAmountFixedInput.removeAttribute("required");
+      }
+    }
+  }
+
+  function renderFinanceRecurringResult() {
+    if (!el.financeRecurringResult || !el.financeRecurringResultActions) return;
+    const result = state.financeRecurringResult || null;
+    if (!result?.checkoutUrl) {
+      el.financeRecurringResult.className = "empty-state";
+      el.financeRecurringResult.textContent = "Recurring setup details will appear here after you start a plan.";
+      el.financeRecurringResultActions.classList.add("hidden");
+      return;
+    }
+
+    const recurringGiving = result?.recurringGiving || {};
+    const pricing = result?.pricing || {};
+    el.financeRecurringResult.className = "finance-result-card";
+    el.financeRecurringResult.innerHTML = `
+      <div class="finance-result-kicker">Recurring setup ready</div>
+      <h3>${escapeHtml(String(recurringGiving?.fundName || result?.fund?.name || "Recurring plan").trim() || "Recurring plan")}</h3>
+      <p>${escapeHtml(financeRecurringFrequencyLabel(recurringGiving?.frequency))} starting ${escapeHtml(formatDateOnly(recurringGiving?.billingDate || isoTodayLocal()))}</p>
+      <p class="meta-line">Donation: ${escapeHtml(formatMoney(recurringGiving?.donationAmount || pricing?.donationAmount || 0))} | Total charged: ${escapeHtml(
+        formatMoney(pricing?.totalCharged || recurringGiving?.grossAmount || 0)
+      )}</p>
+    `;
+    el.financeRecurringResultActions.classList.remove("hidden");
+  }
+
+  function renderFinanceGivingLinkResult() {
+    if (!el.financeGivingLinkResult || !el.financeGivingLinkActions) return;
+    const result = state.financeGivingLinkResult || null;
+    if (!result?.shareUrl) {
+      el.financeGivingLinkResult.className = "empty-state";
+      el.financeGivingLinkResult.textContent = "The latest shareable link will appear here after you create one.";
+      el.financeGivingLinkActions.classList.add("hidden");
+      return;
+    }
+
+    const givingLink = result?.givingLink || {};
+    const amountType = String(givingLink?.amountType || "FIXED").trim().toUpperCase();
+    const amountLabel = amountType === "OPEN" ? "Open amount" : formatMoney(givingLink?.amountFixed || 0);
+    el.financeGivingLinkResult.className = "finance-result-card";
+    el.financeGivingLinkResult.innerHTML = `
+      <div class="finance-result-kicker">Giving link created</div>
+      <h3>${escapeHtml(String(result?.fund?.name || "Giving link").trim() || "Giving link")}</h3>
+      <p>${escapeHtml(amountLabel)} | Expires ${escapeHtml(formatDate(result?.givingLink?.expiresAt))}</p>
+      <p class="meta-line">${escapeHtml(String(result?.shareUrl || "").trim())}</p>
+    `;
+    el.financeGivingLinkActions.classList.remove("hidden");
+  }
+
+  function renderFinanceDonors(donorsData) {
+    const donors = Array.isArray(donorsData?.donors) ? donorsData.donors : [];
+    state.financeDonorRows = donors;
+    state.financeDonorMeta = donorsData?.meta || { count: donors.length, returned: donors.length, limit: 12, offset: 0 };
+
+    if (el.financeDonorsMeta) {
+      if (donorsData?.unavailable) {
+        el.financeDonorsMeta.textContent = donorsData?.error || "Donor records are unavailable right now.";
+      } else {
+        el.financeDonorsMeta.textContent = donors.length
+          ? `Showing ${formatCount(donors.length)} donor record(s) from ${formatCount(state.financeDonorMeta.count || donors.length)} total.`
+          : "No donor records match the current filter.";
+      }
+    }
+
+    if (el.financeDonorsBody) {
+      if (!donors.length) {
+        renderEmpty(
+          el.financeDonorsBody,
+          4,
+          donorsData?.unavailable ? donorsData?.error || "Donor records are unavailable." : "No donor records found."
+        );
+      } else {
+        el.financeDonorsBody.innerHTML = donors
+          .map(
+            (row) => `
+              <tr>
+                <td>
+                  <strong>${escapeHtml(row?.fullName || "Donor")}</strong>
+                  <div class="table-note">${escapeHtml(formatContactLine(row?.email, row?.phone) || "No contact details")}</div>
+                </td>
+                <td>${escapeHtml(formatMoney(row?.totalGivenAmount || 0))}<div class="table-note">${escapeHtml(formatCount(row?.givingCount || 0))} gift(s)</div></td>
+                <td>${escapeHtml(labelizeToken(row?.lastSource || "Unknown"))}</td>
+                <td>${escapeHtml(formatDate(row?.lastGivenAt || row?.updatedAt))}</td>
+              </tr>
+            `
+          )
+          .join("");
+      }
+    }
+  }
+
+  function renderFinanceRecurring(recurringData) {
+    const rows = Array.isArray(recurringData?.recurringGivings) ? recurringData.recurringGivings : [];
+    state.financeRecurringRows = rows;
+    state.financeRecurringMeta = recurringData?.meta || { count: rows.length, returned: rows.length, limit: 12, offset: 0 };
+
+    if (el.financeRecurringMeta) {
+      if (recurringData?.unavailable) {
+        el.financeRecurringMeta.textContent = recurringData?.error || "Recurring plans are unavailable right now.";
+      } else {
+        const scope = "These plans belong to your current admin account.";
+        el.financeRecurringMeta.textContent = rows.length
+          ? `${formatCount(rows.length)} recurring plan(s) loaded. ${scope}`
+          : `No recurring plans yet. ${scope}`;
+      }
+    }
+
+    if (el.financeRecurringBody) {
+      if (!rows.length) {
+        renderEmpty(
+          el.financeRecurringBody,
+          6,
+          recurringData?.unavailable ? recurringData?.error || "Recurring plans are unavailable." : "No recurring plans yet."
+        );
+      } else {
+        el.financeRecurringBody.innerHTML = rows
+          .map((row) => {
+            const status = String(row?.status || "").trim().toUpperCase() || "PENDING_SETUP";
+            const canCancel = financeRecurringIsCancelable(status);
+            return `
+              <tr>
+                <td>${escapeHtml(row?.fundName || "Fund")}<div class="table-note">${escapeHtml(row?.fundCode || "-")}</div></td>
+                <td>${escapeHtml(financeRecurringFrequencyLabel(row?.frequency))}</td>
+                <td><span class="badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span></td>
+                <td>${escapeHtml(formatDateOnly(row?.nextBillingDate || row?.billingDate))}</td>
+                <td>${escapeHtml(formatMoney(row?.donationAmount || 0))}</td>
+                <td class="member-actions-cell">
+                  ${
+                    canCancel
+                      ? `<div class="actions-cell"><button class="btn ghost" type="button" data-finance-recurring-action="cancel" data-id="${escapeHtml(
+                          row?.id || ""
+                        )}">Cancel</button></div>`
+                      : `<span class="table-note">No action</span>`
+                  }
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+    }
+  }
+
+  async function loadFinanceDonors() {
+    renderSkeletonRows(el.financeDonorsBody, 4, 4);
+    const data = await safeFinanceParityRequest(
+      () =>
+        apiRequest(
+          "/api/admin/donors" +
+            buildQuery({
+              limit: state.financeDonorFilters.limit || 12,
+              offset: state.financeDonorFilters.offset || 0,
+              search: state.financeDonorFilters.search,
+              source: state.financeDonorFilters.source,
+            })
+        ),
+      { donors: [], meta: { count: 0, returned: 0, limit: 12, offset: 0 } }
+    );
+    renderFinanceDonors(data);
+    return data;
+  }
+
+  async function loadFinanceRecurring() {
+    renderSkeletonRows(el.financeRecurringBody, 6, 6);
+    const data = await safeFinanceParityRequest(
+      () => apiRequest("/api/recurring-givings" + buildQuery({ limit: 12, offset: 0 })),
+      { recurringGivings: [], meta: { count: 0, returned: 0, limit: 12, offset: 0 } }
+    );
+    renderFinanceRecurring(data);
+    return data;
+  }
+
+  async function openFinanceExternalUrl(url, emptyMessage, copiedMessage) {
+    const value = String(url || "").trim();
+    if (!value) {
+      toast(emptyMessage || "Link is not available yet.", "error");
+      return;
+    }
+    const popup = window.open(value, "_blank", "noopener,noreferrer");
+    if (!popup) {
+      await copyToClipboard(value, copiedMessage || "Link copied.");
+    }
+  }
+
+  async function submitFinanceRecurring(event) {
+    event.preventDefault();
+    await loadFinanceFundOptions();
+
+    const fundId = String(el.financeRecurringFundSelect?.value || "").trim();
+    const amount = Number(el.financeRecurringAmountInput?.value || 0);
+    const frequency = String(el.financeRecurringFrequencySelect?.value || "").trim().toLowerCase();
+    const billingDate = String(el.financeRecurringBillingDateInput?.value || isoTodayLocal()).trim();
+    const cyclesRaw = String(el.financeRecurringCyclesInput?.value || "0").trim();
+    const cycles = cyclesRaw === "" ? 0 : Number(cyclesRaw);
+    const notes = String(el.financeRecurringNotesInput?.value || "").trim();
+
+    if (!fundId) {
+      toast("Select a fund first.", "error");
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast("Enter an amount greater than zero.", "error");
+      return;
+    }
+    if (!frequency) {
+      toast("Select a recurring frequency.", "error");
+      return;
+    }
+    if (!billingDate) {
+      toast("Billing date is required.", "error");
+      return;
+    }
+    if (!Number.isInteger(cycles) || cycles < 0) {
+      toast("Cycles must be a whole number zero or greater.", "error");
+      return;
+    }
+
+    const submitter = event.submitter || el.financeRecurringSubmitBtn || null;
+    setBusy(submitter, true, "Setting up...", "Set up recurring");
+    try {
+      const data = await apiRequest("/api/recurring-givings", {
+        method: "POST",
+        body: {
+          fundId,
+          amount,
+          frequency,
+          billingDate,
+          cycles,
+          ...(notes ? { notes } : {}),
+        },
+      });
+      const payload = data?.data || data || {};
+      const fund = state.funds.find((row) => String(row?.id || "") === fundId) || null;
+      state.financeRecurringResult = {
+        recurringGiving: payload?.recurringGiving || null,
+        setupPaymentIntentId: payload?.setupPaymentIntentId || null,
+        mPaymentId: payload?.mPaymentId || null,
+        checkoutUrl: String(payload?.checkoutUrl || "").trim(),
+        pricing: payload?.pricing || null,
+        fund,
+      };
+      renderFinanceRecurringResult();
+      await loadFinanceRecurring();
+      toast("Recurring setup created. Finish the checkout to activate it.", "success", 4200);
+      if (payload?.checkoutUrl) {
+        await openFinanceExternalUrl(payload.checkoutUrl, "Checkout link is not available yet.", "Checkout link copied.");
+      }
+    } finally {
+      setBusy(submitter, false, "Setting up...", "Set up recurring");
+    }
+  }
+
+  async function handleFinanceRecurringAction(event) {
+    const origin = event.target;
+    if (!(origin instanceof Element)) return;
+    const button = origin.closest("[data-finance-recurring-action]");
+    if (!(button instanceof HTMLButtonElement)) return;
+    const action = String(button.getAttribute("data-finance-recurring-action") || "").trim();
+    const recurringId = String(button.getAttribute("data-id") || "").trim();
+    if (action !== "cancel" || !recurringId) return;
+
+    const current = state.financeRecurringRows.find((row) => String(row?.id || "") === recurringId) || null;
+    const confirmed = await confirmAction({
+      title: "Cancel recurring plan",
+      body: `Cancel ${current?.fundName || "this recurring plan"} for your current admin account?`,
+      okLabel: "Cancel plan",
+    });
+    if (!confirmed) return;
+
+    setBusy(button, true, "Cancelling...", "Cancel");
+    try {
+      const data = await apiRequest(`/api/recurring-givings/${encodeURIComponent(recurringId)}/cancel`, {
+        method: "POST",
+      });
+      toast(data?.alreadyCancelled ? "Recurring plan was already cancelled." : "Recurring plan cancelled.", data?.alreadyCancelled ? "info" : "success");
+      await loadFinanceRecurring();
+    } finally {
+      setBusy(button, false, "Cancelling...", "Cancel");
+    }
+  }
+
+  async function submitFinanceGivingLink(event) {
+    event.preventDefault();
+    await loadFinanceFundOptions();
+
+    const fundId = String(el.financeGivingLinkFundSelect?.value || "").trim();
+    const amountType = String(el.financeGivingLinkAmountTypeSelect?.value || "FIXED").trim().toUpperCase();
+    const amountFixed = Number(el.financeGivingLinkAmountFixedInput?.value || 0);
+    const expiresInHours = Number(el.financeGivingLinkExpiresInput?.value || 48);
+    const maxUses = Number(el.financeGivingLinkMaxUsesInput?.value || 1);
+    const message = String(el.financeGivingLinkMessageInput?.value || "").trim();
+
+    if (!fundId) {
+      toast("Select a fund first.", "error");
+      return;
+    }
+    if (amountType !== "OPEN" && (!Number.isFinite(amountFixed) || amountFixed <= 0)) {
+      toast("Fixed links need an amount greater than zero.", "error");
+      return;
+    }
+    if (!Number.isFinite(expiresInHours) || expiresInHours <= 0) {
+      toast("Expires in hours must be greater than zero.", "error");
+      return;
+    }
+    if (!Number.isFinite(maxUses) || maxUses <= 0) {
+      toast("Max uses must be greater than zero.", "error");
+      return;
+    }
+
+    const submitter = event.submitter || el.financeGivingLinkSubmitBtn || null;
+    setBusy(submitter, true, "Creating...", "Create giving link");
+    try {
+      const data = await apiRequest("/api/giving-links", {
+        method: "POST",
+        body: {
+          fundId,
+          amountType,
+          ...(amountType === "OPEN" ? {} : { amountFixed }),
+          ...(message ? { message } : {}),
+          expiresInHours,
+          maxUses,
+        },
+      });
+      const payload = data?.data || data || {};
+      const fund = payload?.fund || state.funds.find((row) => String(row?.id || "") === fundId) || null;
+      state.financeGivingLinkResult = {
+        givingLink: payload?.givingLink || null,
+        shareUrl: String(payload?.shareUrl || "").trim(),
+        fund,
+      };
+      renderFinanceGivingLinkResult();
+      toast("Giving link created.", "success");
+    } finally {
+      setBusy(submitter, false, "Creating...", "Create giving link");
+    }
+  }
+
   function renderFinanceWorkspace(growthData, recentData) {
     const overview = growthData?.overview || {};
     const labels = growthData?.labels || {};
@@ -2871,8 +3322,10 @@
     if (el.financeMeta) el.financeMeta.textContent = "Loading finance workspace...";
     renderSkeletonRows(el.financeWeeklyTrendBody, 3, 6);
     renderSkeletonRows(el.financeRecentBody, 4, 6);
+    renderSkeletonRows(el.financeDonorsBody, 4, 4);
+    renderSkeletonRows(el.financeRecurringBody, 6, 6);
 
-    const [growthData, recentData] = await Promise.all([
+    const [growthData, recentData, donorsData, recurringData] = await Promise.all([
       safeWorkspaceRequest(
         () => apiRequest("/api/admin/reports/digital-growth" + buildQuery({ weeks: state.financeWeeks || 12 })),
         { overview: {}, labels: {}, weeklyTrend: [] }
@@ -2881,9 +3334,20 @@
         () => apiRequest("/api/admin/dashboard/transactions/recent" + buildQuery({ limit: 8, offset: 0 })),
         { transactions: [], meta: { count: 0, returned: 0, limit: 8, offset: 0 } }
       ),
+      loadFinanceDonors(),
+      loadFinanceRecurring(),
     ]);
 
+    await loadFinanceFundOptions();
     renderFinanceWorkspace(growthData, recentData);
+    renderFinanceDonors(donorsData);
+    renderFinanceRecurring(recurringData);
+    renderFinanceRecurringResult();
+    renderFinanceGivingLinkResult();
+    syncFinanceGivingLinkAmountUi();
+    if (el.financeRecurringBillingDateInput && !String(el.financeRecurringBillingDateInput.value || "").trim()) {
+      el.financeRecurringBillingDateInput.value = isoTodayLocal();
+    }
   }
 
   async function loadTransactions() {
@@ -7084,6 +7548,82 @@
         } finally {
           setBusy(el.refreshFinanceBtn, false, "Refreshing...", "Refresh finance");
         }
+      });
+    }
+
+    if (el.applyFinanceDonorFiltersBtn) {
+      el.applyFinanceDonorFiltersBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.applyFinanceDonorFiltersBtn, true, "Loading...", "Load donors");
+          readFinanceDonorFilters();
+          await loadFinanceDonors();
+        } catch (err) {
+          toast(err.message || "Could not load donors", "error");
+        } finally {
+          setBusy(el.applyFinanceDonorFiltersBtn, false, "Loading...", "Load donors");
+        }
+      });
+    }
+
+    if (el.financeRecurringForm) {
+      el.financeRecurringForm.addEventListener("submit", async (event) => {
+        try {
+          await submitFinanceRecurring(event);
+        } catch (err) {
+          toast(err.message || "Could not start recurring giving", "error");
+        }
+      });
+    }
+
+    if (el.financeRecurringBody) {
+      el.financeRecurringBody.addEventListener("click", (event) => {
+        handleFinanceRecurringAction(event).catch((err) => toast(err.message || "Could not update recurring giving", "error"));
+      });
+    }
+
+    if (el.openFinanceRecurringCheckoutBtn) {
+      el.openFinanceRecurringCheckoutBtn.addEventListener("click", () => {
+        openFinanceExternalUrl(
+          state.financeRecurringResult?.checkoutUrl,
+          "Checkout link is not available yet.",
+          "Checkout link copied."
+        ).catch((err) => toast(err.message || "Could not open checkout link", "error"));
+      });
+    }
+
+    if (el.copyFinanceRecurringCheckoutBtn) {
+      el.copyFinanceRecurringCheckoutBtn.addEventListener("click", () => {
+        copyToClipboard(String(state.financeRecurringResult?.checkoutUrl || "").trim(), "Checkout link copied.");
+      });
+    }
+
+    if (el.financeGivingLinkAmountTypeSelect) {
+      el.financeGivingLinkAmountTypeSelect.addEventListener("change", syncFinanceGivingLinkAmountUi);
+    }
+
+    if (el.financeGivingLinkForm) {
+      el.financeGivingLinkForm.addEventListener("submit", async (event) => {
+        try {
+          await submitFinanceGivingLink(event);
+        } catch (err) {
+          toast(err.message || "Could not create giving link", "error");
+        }
+      });
+    }
+
+    if (el.openFinanceGivingLinkBtn) {
+      el.openFinanceGivingLinkBtn.addEventListener("click", () => {
+        openFinanceExternalUrl(
+          state.financeGivingLinkResult?.shareUrl,
+          "Giving link is not available yet.",
+          "Giving link copied."
+        ).catch((err) => toast(err.message || "Could not open giving link", "error"));
+      });
+    }
+
+    if (el.copyFinanceGivingLinkBtn) {
+      el.copyFinanceGivingLinkBtn.addEventListener("click", () => {
+        copyToClipboard(String(state.financeGivingLinkResult?.shareUrl || "").trim(), "Giving link copied.");
       });
     }
 

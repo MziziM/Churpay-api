@@ -5169,6 +5169,15 @@ html[data-theme="light"] .badge.inactive {
   margin-bottom: 12px;
 }
 
+#panel-finance.finance-panel .finance-ops-grid {
+  align-items: start;
+  gap: 22px;
+}
+
+#panel-finance.finance-panel .finance-ops-grid .finance-section {
+  gap: 16px;
+}
+
 #panel-finance.finance-panel .finance-section-head h2,
 :is(#panel-transactions, #panel-statements, #panel-funds, #panel-qr) .card-head h2 {
   margin: 0;
@@ -5178,6 +5187,7 @@ html[data-theme="light"] .badge.inactive {
 }
 
 #panel-finance.finance-panel .finance-filter-grid,
+#panel-finance.finance-panel .finance-ops-filter-grid,
 #panel-transactions .filter-grid,
 #panel-statements .filter-grid,
 #panel-funds .inline-form,
@@ -5198,6 +5208,7 @@ html[data-theme="light"] .badge.inactive {
 }
 
 #panel-finance.finance-panel .finance-filter-grid .field:not(.field-checkbox) > span,
+#panel-finance.finance-panel .finance-ops-filter-grid .field:not(.field-checkbox) > span,
 :is(#panel-transactions, #panel-statements, #panel-funds, #panel-qr) .field:not(.field-checkbox) > span {
   color: var(--admin-color-text-label);
   font-size: 12px;
@@ -5337,6 +5348,42 @@ html[data-theme="light"] .badge.inactive {
 #panel-statements tbody tr:hover,
 #panel-funds tbody tr:hover {
   background: var(--admin-table-row-hover);
+}
+
+#panel-finance.finance-panel .finance-result-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--admin-color-border-soft);
+  border-radius: var(--admin-radius-card);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(245, 249, 250, 0.96) 100%);
+  box-shadow:
+    var(--admin-shadow-card-soft),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+#panel-finance.finance-panel .finance-result-kicker {
+  color: var(--admin-color-text-label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#panel-finance.finance-panel .finance-result-card h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.03em;
+  color: var(--admin-color-text-strong);
+}
+
+#panel-finance.finance-panel .finance-result-card p {
+  margin: 0;
+  color: var(--admin-color-text-muted);
+}
+
+#panel-finance.finance-panel :is(#financeRecurringResultActions, #financeGivingLinkActions) {
+  margin-top: 14px;
 }
 
 #panel-transactions #txMeta,

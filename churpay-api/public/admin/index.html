@@ -481,6 +481,175 @@
               </div>
             </section>
           </div>
+
+          <div class="card two-col-grid finance-ops-grid">
+            <section class="finance-section">
+              <div class="card-head finance-section-head">
+                <div>
+                  <h2>Donors</h2>
+                  <p id="financeDonorsMeta" class="meta-line">Load church donor records already tracked by ChurPay.</p>
+                </div>
+                <button id="applyFinanceDonorFiltersBtn" class="btn ghost" type="button">Load donors</button>
+              </div>
+              <div class="filter-grid finance-ops-filter-grid">
+                <label class="field">
+                  <span>Search</span>
+                  <input id="financeDonorSearchInput" type="text" placeholder="Name, email, or phone" />
+                </label>
+                <label class="field">
+                  <span>Source</span>
+                  <select id="financeDonorSourceSelect">
+                    <option value="">All sources</option>
+                    <option value="PUBLIC_GIVE">Public give</option>
+                    <option value="SHARE_LINK">Share link</option>
+                    <option value="EXTERNAL_GIVE">External give</option>
+                  </select>
+                </label>
+              </div>
+              <div class="table-wrap finance-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Donor</th>
+                      <th>Total given</th>
+                      <th>Last source</th>
+                      <th>Last given</th>
+                    </tr>
+                  </thead>
+                  <tbody id="financeDonorsBody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="finance-section">
+              <div class="card-head finance-section-head">
+                <div>
+                  <h2>Recurring giving</h2>
+                  <p id="financeRecurringMeta" class="meta-line">Recurring plans are shown for the current admin account using the native recurring contract.</p>
+                </div>
+              </div>
+              <div class="table-wrap finance-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fund</th>
+                      <th>Frequency</th>
+                      <th>Status</th>
+                      <th>Next billing</th>
+                      <th>Amount</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="financeRecurringBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <div class="card two-col-grid finance-ops-grid">
+            <section class="finance-section">
+              <div class="card-head finance-section-head">
+                <div>
+                  <h2>Set up recurring</h2>
+                  <p class="meta-line">Open the same PayFast recurring setup flow already used in the native app.</p>
+                </div>
+              </div>
+              <form id="financeRecurringForm" class="form-grid">
+                <div class="filter-grid finance-ops-filter-grid">
+                  <label class="field">
+                    <span>Fund</span>
+                    <select id="financeRecurringFundSelect">
+                      <option value="">Select a fund</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Amount</span>
+                    <input id="financeRecurringAmountInput" type="number" min="1" step="0.01" placeholder="250.00" />
+                  </label>
+                  <label class="field">
+                    <span>Frequency</span>
+                    <select id="financeRecurringFrequencySelect">
+                      <option value="weekly">Weekly</option>
+                      <option value="biweekly">Every 2 weeks</option>
+                      <option value="monthly" selected>Monthly</option>
+                      <option value="quarterly">Quarterly</option>
+                      <option value="annually">Yearly</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Billing date</span>
+                    <input id="financeRecurringBillingDateInput" type="date" />
+                  </label>
+                  <label class="field">
+                    <span>Cycles</span>
+                    <input id="financeRecurringCyclesInput" type="number" min="0" step="1" value="0" />
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Notes</span>
+                  <textarea id="financeRecurringNotesInput" placeholder="Optional recurring note"></textarea>
+                </label>
+                <div class="filter-actions">
+                  <button id="financeRecurringSubmitBtn" class="btn primary" type="submit">Set up recurring</button>
+                </div>
+              </form>
+              <div id="financeRecurringResult" class="empty-state">Recurring setup details will appear here after you start a plan.</div>
+              <div id="financeRecurringResultActions" class="filter-actions hidden">
+                <button id="openFinanceRecurringCheckoutBtn" class="btn ghost" type="button">Open checkout</button>
+                <button id="copyFinanceRecurringCheckoutBtn" class="btn ghost" type="button">Copy checkout link</button>
+              </div>
+            </section>
+
+            <section class="finance-section">
+              <div class="card-head finance-section-head">
+                <div>
+                  <h2>Giving links</h2>
+                  <p id="financeGivingLinksMeta" class="meta-line">Create shareable giving links with the native member-scoped contract already used in the app. The latest link appears below.</p>
+                </div>
+              </div>
+              <form id="financeGivingLinkForm" class="form-grid">
+                <div class="filter-grid finance-ops-filter-grid">
+                  <label class="field">
+                    <span>Fund</span>
+                    <select id="financeGivingLinkFundSelect">
+                      <option value="">Select a fund</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Amount type</span>
+                    <select id="financeGivingLinkAmountTypeSelect">
+                      <option value="FIXED" selected>Fixed</option>
+                      <option value="OPEN">Open amount</option>
+                    </select>
+                  </label>
+                  <label id="financeGivingLinkAmountFixedField" class="field">
+                    <span>Fixed amount</span>
+                    <input id="financeGivingLinkAmountFixedInput" type="number" min="1" step="0.01" placeholder="250.00" />
+                  </label>
+                  <label class="field">
+                    <span>Expires in hours</span>
+                    <input id="financeGivingLinkExpiresInput" type="number" min="1" step="1" value="48" />
+                  </label>
+                  <label class="field">
+                    <span>Max uses</span>
+                    <input id="financeGivingLinkMaxUsesInput" type="number" min="1" max="5" step="1" value="1" />
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Message</span>
+                  <textarea id="financeGivingLinkMessageInput" placeholder="Optional message for the payer"></textarea>
+                </label>
+                <div class="filter-actions">
+                  <button id="financeGivingLinkSubmitBtn" class="btn primary" type="submit">Create giving link</button>
+                </div>
+              </form>
+              <div id="financeGivingLinkResult" class="empty-state">The latest shareable link will appear here after you create one.</div>
+              <div id="financeGivingLinkActions" class="filter-actions hidden">
+                <button id="openFinanceGivingLinkBtn" class="btn ghost" type="button">Open link</button>
+                <button id="copyFinanceGivingLinkBtn" class="btn ghost" type="button">Copy link</button>
+              </div>
+            </section>
+          </div>
         </section>
 
         <section id="panel-transactions" class="panel hidden">
