@@ -38,6 +38,44 @@
 
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
+  <dialog id="confirmDialog" class="confirm-dialog">
+    <form method="dialog" class="confirm-card">
+      <h3 id="confirmTitle">Confirm action</h3>
+      <p id="confirmBody" class="confirm-copy">Are you sure?</p>
+      <menu>
+        <button id="confirmCancelBtn" value="cancel" type="submit" class="btn ghost">Cancel</button>
+        <button id="confirmOkBtn" value="ok" type="submit" class="btn danger">Confirm</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="promptDialog" class="confirm-dialog">
+    <form method="dialog" class="confirm-card">
+      <h3 id="promptTitle">Enter details</h3>
+      <p id="promptBody" class="confirm-copy">Please enter a value.</p>
+      <label class="field">
+        <span id="promptLabel">Value</span>
+        <input id="promptInput" type="text" placeholder="Type here..." />
+      </label>
+      <menu>
+        <button id="promptCancelBtn" value="cancel" type="submit" class="btn ghost">Cancel</button>
+        <button id="promptOkBtn" value="ok" type="submit" class="btn primary">Submit</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="messageDialog" class="confirm-dialog">
+    <form method="dialog" class="confirm-card">
+      <h3 id="messageTitle">Message</h3>
+      <p id="messageBody" class="confirm-copy">Done.</p>
+      <div id="messageDetail" class="confirm-detail hidden"></div>
+      <menu>
+        <button id="messageCopyBtn" type="button" class="btn ghost hidden">Copy</button>
+        <button id="messageOkBtn" value="ok" type="submit" class="btn primary">Done</button>
+      </menu>
+    </form>
+  </dialog>
+
   <dialog id="churchDialog" class="confirm-dialog confirm-dialog-wide super-church-dialog">
     <form method="dialog" class="confirm-card super-church-dialog-card" id="churchDialogForm" style="width:100%;">
       <div class="super-church-dialog-hero">

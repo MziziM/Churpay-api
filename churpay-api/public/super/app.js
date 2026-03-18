@@ -133,6 +133,24 @@
   const el = {
     loadingScreen: $("loadingScreen"),
     toastContainer: $("toastContainer"),
+    confirmDialog: $("confirmDialog"),
+    confirmTitle: $("confirmTitle"),
+    confirmBody: $("confirmBody"),
+    confirmCancelBtn: $("confirmCancelBtn"),
+    confirmOkBtn: $("confirmOkBtn"),
+    promptDialog: $("promptDialog"),
+    promptTitle: $("promptTitle"),
+    promptBody: $("promptBody"),
+    promptLabel: $("promptLabel"),
+    promptInput: $("promptInput"),
+    promptCancelBtn: $("promptCancelBtn"),
+    promptOkBtn: $("promptOkBtn"),
+    messageDialog: $("messageDialog"),
+    messageTitle: $("messageTitle"),
+    messageBody: $("messageBody"),
+    messageDetail: $("messageDetail"),
+    messageCopyBtn: $("messageCopyBtn"),
+    messageOkBtn: $("messageOkBtn"),
     appView: $("appView"),
     navTabs: $("navTabs"),
     onboardingPendingBadge: $("onboardingPendingBadge"),
@@ -1322,12 +1340,18 @@
           !!document.querySelector("dialog[open]");
         if (!midForm) return;
 
-        const keep = window.confirm("You’ve been inactive. Stay signed in?");
-        if (keep) {
-          onUserActivity();
-          return;
-        }
-        performLogout("You were logged out after 15 minutes of inactivity.");
+        void confirmAction({
+          title: "Stay signed in?",
+          body: "You’ve been inactive. Stay signed in?",
+          okLabel: "Stay signed in",
+          okVariant: "primary",
+        }).then((keep) => {
+          if (keep) {
+            onUserActivity();
+            return;
+          }
+          performLogout("You were logged out after 15 minutes of inactivity.");
+        });
       }, warningDelay);
     }
 
@@ -1618,6 +1642,120 @@
     }
 
     return json;
+  }
+
+  function hasBlockingDialogOpen(dialogEl) {
+    return Array.from(document.querySelectorAll("dialog[open]")).some((node) => node !== dialogEl);
+  }
+
+  async function confirmAction({ title, body, okLabel = "Confirm", okVariant = "danger" }) {
+    if (!el.confirmDialog || typeof el.confirmDialog.showModal !== "function" || hasBlockingDialogOpen(el.confirmDialog)) {
+      return window.confirm(body || title || "Are you sure?");
+    }
+
+    return new Promise((resolve) => {
+      el.confirmTitle.textContent = title || "Confirm action";
+      el.confirmBody.textContent = body || "Are you sure?";
+      el.confirmOkBtn.textContent = okLabel || "Confirm";
+      el.confirmOkBtn.className = `btn ${okVariant === "primary" ? "primary" : "danger"}`;
+
+      const onClose = () => {
+        const accepted = el.confirmDialog.returnValue === "ok";
+        el.confirmDialog.removeEventListener("close", onClose);
+        resolve(accepted);
+      };
+
+      el.confirmDialog.addEventListener("close", onClose);
+      el.confirmDialog.showModal();
+    });
+  }
+
+  async function promptAction({
+    title,
+    body,
+    label = "Value",
+    placeholder = "",
+    value = "",
+    okLabel = "Submit",
+    cancelLabel = "Cancel",
+    okVariant = "primary",
+    inputType = "text",
+  }) {
+    if (!el.promptDialog || typeof el.promptDialog.showModal !== "function" || hasBlockingDialogOpen(el.promptDialog)) {
+      const typed = window.prompt(body || title || "Enter value", value == null ? "" : String(value));
+      return typed === null ? null : String(typed);
+    }
+
+    return new Promise((resolve) => {
+      el.promptTitle.textContent = title || "Enter details";
+      el.promptBody.textContent = body || "Please enter a value.";
+      el.promptLabel.textContent = label || "Value";
+      el.promptInput.type = inputType || "text";
+      el.promptInput.placeholder = placeholder || "";
+      el.promptInput.value = value == null ? "" : String(value);
+      el.promptCancelBtn.textContent = cancelLabel || "Cancel";
+      el.promptOkBtn.textContent = okLabel || "Submit";
+      el.promptOkBtn.className = `btn ${okVariant === "danger" ? "danger" : "primary"}`;
+
+      const onEnter = (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        el.promptOkBtn.click();
+      };
+
+      const onClose = () => {
+        const accepted = el.promptDialog.returnValue === "ok";
+        const typed = accepted ? String(el.promptInput.value || "") : null;
+        el.promptInput.removeEventListener("keydown", onEnter);
+        el.promptDialog.removeEventListener("close", onClose);
+        resolve(typed);
+      };
+
+      el.promptInput.addEventListener("keydown", onEnter);
+      el.promptDialog.addEventListener("close", onClose);
+      el.promptDialog.showModal();
+      window.setTimeout(() => el.promptInput.focus(), 20);
+    });
+  }
+
+  async function showMessageAction({ title, body, detail = "", okLabel = "Done", copyValue = "" }) {
+    const summary = String(body || "").trim();
+    const extra = String(detail || "").trim();
+    const copyText = String(copyValue || extra || "").trim();
+
+    if (!el.messageDialog || typeof el.messageDialog.showModal !== "function" || hasBlockingDialogOpen(el.messageDialog)) {
+      window.alert([summary || title || "Done.", extra].filter(Boolean).join("\n\n"));
+      return;
+    }
+
+    return new Promise((resolve) => {
+      el.messageTitle.textContent = title || "Message";
+      el.messageBody.textContent = summary || "Done.";
+      el.messageDetail.textContent = extra;
+      el.messageDetail.classList.toggle("hidden", !extra);
+      el.messageOkBtn.textContent = okLabel || "Done";
+      el.messageCopyBtn.classList.toggle("hidden", !copyText);
+
+      const onCopy = async () => {
+        if (!copyText) return;
+        try {
+          await navigator.clipboard.writeText(copyText);
+          toast("Copied to clipboard.", "success");
+        } catch (_err) {
+          toast("Could not copy right now.", "error");
+        }
+      };
+
+      const onClose = () => {
+        el.messageCopyBtn.removeEventListener("click", onCopy);
+        el.messageDialog.removeEventListener("close", onClose);
+        resolve();
+      };
+
+      el.messageCopyBtn.addEventListener("click", onCopy);
+      el.messageDialog.addEventListener("close", onClose);
+      el.messageDialog.showModal();
+    });
   }
 
   async function safeSuperOptionalRead(read, fallback) {
@@ -2213,7 +2351,12 @@
     const status = String(nextStatus || "").trim().toUpperCase();
     if (!id || !status) return;
 
-    const confirmed = window.confirm(`Update this booking to ${status}?`);
+    const confirmed = await confirmAction({
+      title: "Update booking status",
+      body: `Update this booking to ${status}?`,
+      okLabel: "Update booking",
+      okVariant: "primary",
+    });
     if (!confirmed) return;
 
     await apiRequest(`/api/super/bookings/demo/${encodeURIComponent(id)}`, {
@@ -2746,9 +2889,12 @@
   async function toggleChurchStatus(churchId, currentlyActive) {
     const row = selectedChurchById(churchId);
     const willActivate = !currentlyActive;
-    const confirmed = window.confirm(
-      `${willActivate ? "Enable" : "Disable"} church${row?.name ? ` \"${row.name}\"` : ""}?`
-    );
+    const confirmed = await confirmAction({
+      title: willActivate ? "Enable church" : "Disable church",
+      body: `${willActivate ? "Enable" : "Disable"} church${row?.name ? ` "${row.name}"` : ""}?`,
+      okLabel: willActivate ? "Enable church" : "Disable church",
+      okVariant: "primary",
+    });
     if (!confirmed) return;
 
     await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`, {
@@ -2770,10 +2916,38 @@
     }
 
     const churchName = state.selectedChurchDetail?.church?.name || selectedChurchById(churchId)?.name || "church";
-    const fullName = String(window.prompt(`Invite admin to ${churchName}\n\nFull name`, "") || "").trim();
+    const fullName = String(
+      (await promptAction({
+        title: `Invite admin to ${churchName}`,
+        body: "Enter the full name for the church admin you want to invite.",
+        label: "Full name",
+        placeholder: "Full name",
+        okLabel: "Next",
+        okVariant: "primary",
+      })) || ""
+    ).trim();
     if (!fullName) return;
-    const email = String(window.prompt("Admin email (optional if phone provided)", "") || "").trim();
-    const phone = String(window.prompt("Admin phone (optional if email provided)", "") || "").trim();
+    const emailTyped = await promptAction({
+      title: "Admin email",
+      body: "Optional if phone is provided.",
+      label: "Email",
+      placeholder: "admin@church.org",
+      okLabel: "Next",
+      okVariant: "primary",
+      inputType: "email",
+    });
+    if (emailTyped === null) return;
+    const email = String(emailTyped || "").trim();
+    const phoneTyped = await promptAction({
+      title: "Admin phone",
+      body: "Optional if email is provided.",
+      label: "Phone",
+      placeholder: "0710000000",
+      okLabel: "Send invite",
+      okVariant: "primary",
+    });
+    if (phoneTyped === null) return;
+    const phone = String(phoneTyped || "").trim();
     if (!email && !phone) {
       toast("Email or phone is required to invite an admin.", "error");
       return;
@@ -2785,7 +2959,13 @@
     });
     const tempPassword = result?.invite?.temporaryPassword || "";
     if (tempPassword) {
-      window.alert(`Admin invited.\nTemporary password:\n${tempPassword}\n\nShare it securely and rotate it after first sign-in.`);
+      await showMessageAction({
+        title: "Admin invited",
+        body: "Share this temporary password securely and rotate it after first sign-in.",
+        detail: tempPassword,
+        copyValue: tempPassword,
+        okLabel: "Done",
+      });
     } else {
       toast("Admin invited", "success");
     }
@@ -2805,9 +2985,23 @@
     }
 
     const churchName = state.selectedChurchDetail?.church?.name || selectedChurchById(churchId)?.name || "church";
-    const confirmed = window.confirm(`Set ${churchName} Growth status to ${normalizedStatus}?`);
+    const confirmed = await confirmAction({
+      title: "Update Growth status",
+      body: `Set ${churchName} Growth status to ${normalizedStatus}?`,
+      okLabel: "Update status",
+      okVariant: "primary",
+    });
     if (!confirmed) return;
-    const note = String(window.prompt("Optional internal note", "") || "").trim();
+    const note = String(
+      (await promptAction({
+        title: "Internal note",
+        body: "Optional context for intervention or support.",
+        label: "Note",
+        placeholder: "Optional internal note",
+        okLabel: "Save",
+        okVariant: "primary",
+      })) || ""
+    ).trim();
 
     await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/operations-subscription`, {
       method: "PATCH",
@@ -2832,7 +3026,12 @@
     }
 
     const label = row?.churchName ? `"${row.churchName}"` : requestId;
-    const confirmed = window.confirm(`Delete rejected onboarding request ${label}?\n\nThis cannot be undone.`);
+    const confirmed = await confirmAction({
+      title: "Delete onboarding request",
+      body: `Delete rejected onboarding request ${label}?\n\nThis cannot be undone.`,
+      okLabel: "Delete request",
+      okVariant: "danger",
+    });
     if (!confirmed) return;
 
     await apiRequest(`/api/super/church-onboarding/${encodeURIComponent(requestId)}?confirm=${encodeURIComponent(requestId)}`, {
@@ -2864,9 +3063,14 @@
       return;
     }
 
-    const confirmed = window.confirm(
-      `Permanently delete church \"${row.name || row.joinCode || churchId}\"?\n\nThis can only succeed if the church has no transaction/payment history.\nIf it has history, please keep it disabled instead.`
-    );
+    const confirmed = await confirmAction({
+      title: "Delete church",
+      body:
+        `Permanently delete church "${row.name || row.joinCode || churchId}"?\n\n` +
+        `This can only succeed if the church has no transaction/payment history.\nIf it has history, please keep it disabled instead.`,
+      okLabel: "Delete church",
+      okVariant: "danger",
+    });
     if (!confirmed) return;
 
     try {
@@ -2884,11 +3088,17 @@
       await loadChurches();
     } catch (err) {
       if (err?.status === 409) {
-        const typed = window.prompt(
-          `Delete failed: ${err?.message || "This church has history."}\n\n` +
-            `If this church is TEST DATA and you want to permanently purge ALL its data (members, funds, payments, transactions), type PURGE and press OK.\n\n` +
-            `This requires DATA_PURGE_ENABLED=true on the server.`
-        );
+        const typed = await promptAction({
+          title: "Purge church data",
+          body:
+            `Delete failed: ${err?.message || "This church has history."}\n\n` +
+            `If this church is TEST DATA and you want to permanently purge ALL its data (members, funds, payments, transactions), type PURGE below.\n\n` +
+            `This requires DATA_PURGE_ENABLED=true on the server.`,
+          label: "Type PURGE to continue",
+          placeholder: "PURGE",
+          okLabel: "Purge church",
+          okVariant: "danger",
+        });
         if (String(typed || "").trim().toUpperCase() === "PURGE") {
           try {
             await apiRequest(
@@ -3397,7 +3607,13 @@
 
     const tempPassword = data?.admin?.temporaryPassword || "";
     if (tempPassword) {
-      window.alert(`Onboarding approved.\nTemporary admin password:\n${tempPassword}\n\nSave it securely now.`);
+      await showMessageAction({
+        title: "Onboarding approved",
+        body: "Save this temporary admin password securely now.",
+        detail: tempPassword,
+        copyValue: tempPassword,
+        okLabel: "Done",
+      });
     } else {
       toast("Onboarding approved", "success");
     }
@@ -3645,7 +3861,12 @@
     if (!jobId) return;
     const job = selectedJobById(jobId);
     const label = job?.title || jobId;
-    const confirmed = window.confirm(`Delete job advert "${label}"? This cannot be undone.`);
+    const confirmed = await confirmAction({
+      title: "Delete job advert",
+      body: `Delete job advert "${label}"? This cannot be undone.`,
+      okLabel: "Delete advert",
+      okVariant: "danger",
+    });
     if (!confirmed) return;
 
     await apiRequest(`/api/super/jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" });
@@ -3797,7 +4018,15 @@
       return;
     }
 
-    const name = window.prompt("Fund name", fund.name || "");
+    const name = await promptAction({
+      title: "Edit fund",
+      body: "Update the fund name.",
+      label: "Fund name",
+      placeholder: "Fund name",
+      value: fund.name || "",
+      okLabel: "Next",
+      okVariant: "primary",
+    });
     if (name === null) return;
     const trimmedName = String(name).trim();
     if (!trimmedName) {
@@ -3805,7 +4034,15 @@
       return;
     }
 
-    const code = window.prompt("Fund code", fund.code || "");
+    const code = await promptAction({
+      title: "Fund code",
+      body: "Update the fund code used across giving flows.",
+      label: "Fund code",
+      placeholder: "fund-code",
+      value: fund.code || "",
+      okLabel: "Save fund",
+      okVariant: "primary",
+    });
     if (code === null) return;
     const trimmedCode = String(code).trim().toLowerCase();
     if (!trimmedCode) {
@@ -3829,9 +4066,12 @@
     }
 
     const willActivate = !currentlyActive;
-    const confirmed = window.confirm(
-      `${willActivate ? "Enable" : "Disable"} fund \"${fund.name || fund.code || fund.id}\"?`
-    );
+    const confirmed = await confirmAction({
+      title: willActivate ? "Enable fund" : "Disable fund",
+      body: `${willActivate ? "Enable" : "Disable"} fund "${fund.name || fund.code || fund.id}"?`,
+      okLabel: willActivate ? "Enable fund" : "Disable fund",
+      okVariant: "primary",
+    });
     if (!confirmed) return;
 
     await apiRequest(`/api/super/funds/${encodeURIComponent(fundId)}`, {
@@ -3846,7 +4086,12 @@
     const id = String(memberId || "").trim();
     if (!id) return;
 
-    const confirmed = window.confirm("Send a password reset code to this member by email?");
+    const confirmed = await confirmAction({
+      title: "Send password reset",
+      body: "Send a password reset code to this member by email?",
+      okLabel: "Send reset",
+      okVariant: "primary",
+    });
     if (!confirmed) return;
 
     try {
@@ -4181,9 +4426,15 @@
       return;
     }
 
-    const confirmed = window.confirm(
-      `Delete ${fullName}?\n\nThis action is only allowed for inactive members with no payment history.\nInactive for: ${inactiveLabel}`
-    );
+    const confirmed = await confirmAction({
+      title: "Delete inactive member",
+      body:
+        `Delete ${fullName}?\n\n` +
+        `This action is only allowed for inactive members with no payment history.\n` +
+        `Inactive for: ${inactiveLabel}`,
+      okLabel: "Delete member",
+      okVariant: "danger",
+    });
     if (!confirmed) return;
 
     try {

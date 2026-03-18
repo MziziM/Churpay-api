@@ -985,12 +985,17 @@
           !!document.querySelector("dialog[open]");
         if (!midForm) return;
 
-        const keep = window.confirm("You’ve been inactive. Stay signed in?");
-        if (keep) {
-          onUserActivity();
-          return;
-        }
-        void onLogout({ silent: true, reason: "You were logged out after 15 minutes of inactivity." });
+        void confirmAction({
+          title: "Stay signed in?",
+          body: "You’ve been inactive. Stay signed in?",
+          okLabel: "Stay signed in",
+        }).then((keep) => {
+          if (keep) {
+            onUserActivity();
+            return;
+          }
+          void onLogout({ silent: true, reason: "You were logged out after 15 minutes of inactivity." });
+        });
       }, warningDelay);
     }
 
@@ -1345,7 +1350,11 @@
   }
 
   async function confirmAction({ title, body, okLabel = "Confirm" }) {
-    if (!el.confirmDialog || typeof el.confirmDialog.showModal !== "function") {
+    const blockingDialogOpen =
+      !!el.confirmDialog &&
+      !el.confirmDialog.open &&
+      !!Array.from(document.querySelectorAll("dialog[open]")).find((node) => node !== el.confirmDialog);
+    if (!el.confirmDialog || typeof el.confirmDialog.showModal !== "function" || blockingDialogOpen) {
       return window.confirm(body || title || "Are you sure?");
     }
 
@@ -1376,7 +1385,11 @@
     okVariant = "primary", // "primary" | "danger"
     inputType = "text",
   }) {
-    if (!el.promptDialog || typeof el.promptDialog.showModal !== "function") {
+    const blockingDialogOpen =
+      !!el.promptDialog &&
+      !el.promptDialog.open &&
+      !!Array.from(document.querySelectorAll("dialog[open]")).find((node) => node !== el.promptDialog);
+    if (!el.promptDialog || typeof el.promptDialog.showModal !== "function" || blockingDialogOpen) {
       const typed = window.prompt(body || title || "Enter value", value);
       return typed === null ? null : String(typed);
     }

@@ -294,6 +294,24 @@ img {
   color: var(--text-soft);
 }
 
+.confirm-copy {
+  white-space: pre-wrap;
+}
+
+.confirm-detail {
+  margin-top: var(--space-3);
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border));
+  border-radius: calc(var(--radius-md) - 4px);
+  background: color-mix(in srgb, var(--panel) 95%, var(--bg-soft) 5%);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .confirm-card menu {
   margin: var(--space-4) 0 0;
   padding: 0;
