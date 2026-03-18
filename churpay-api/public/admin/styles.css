@@ -117,6 +117,29 @@
   --admin-table-cell-border: var(--border);
   --admin-table-row-alt: color-mix(in srgb, var(--panel-2) 84%, transparent);
   --admin-table-row-hover: rgba(14, 165, 183, 0.1);
+  --admin-dark-page-bg: #08111e;
+  --admin-dark-surface: #101a2b;
+  --admin-dark-surface-elevated: #142033;
+  --admin-dark-surface-soft: #0d1626;
+  --admin-dark-surface-tint: #11232d;
+  --admin-dark-text: #eef4fb;
+  --admin-dark-text-muted: #a6b5c8;
+  --admin-dark-text-soft: #8695aa;
+  --admin-dark-border: rgba(148, 163, 184, 0.18);
+  --admin-dark-border-strong: rgba(148, 163, 184, 0.28);
+  --admin-dark-input-bg: #0c1524;
+  --admin-dark-table-head: #0c1523;
+  --admin-dark-dialog-bg:
+    radial-gradient(130% 120% at 0% 0%, rgba(14, 165, 163, 0.12), transparent 56%),
+    linear-gradient(180deg, #152133 0%, #0f1828 100%);
+  --admin-dark-hero-bg:
+    radial-gradient(1200px 420px at 82% -18%, rgba(148, 232, 227, 0.12), transparent 62%),
+    radial-gradient(520px 220px at 14% 0%, rgba(255, 255, 255, 0.08), transparent 64%),
+    linear-gradient(135deg, #173542 0%, #102631 100%);
+  --admin-dark-readiness-bg:
+    radial-gradient(820px 320px at 100% 0%, rgba(148, 163, 184, 0.08), transparent 62%),
+    linear-gradient(180deg, #142133 0%, #10192a 100%);
+  --admin-dark-finance-bg: linear-gradient(180deg, #111c2d 0%, #0d1625 100%);
 }
 
 html[data-theme="light"] {
@@ -6032,4 +6055,693 @@ html[data-theme="light"] .badge.inactive {
   .member-actions-grid {
     grid-template-columns: 1fr;
   }
+}
+
+html[data-theme="dark"] body {
+  background: var(--admin-dark-page-bg);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] .confirm-card,
+html[data-theme="dark"] .super-form-card {
+  border-color: var(--admin-dark-border-strong);
+  background: var(--admin-dark-dialog-bg);
+  color: var(--admin-dark-text);
+  box-shadow: 0 28px 64px rgba(2, 6, 23, 0.46);
+}
+
+html[data-theme="dark"] .confirm-card p,
+html[data-theme="dark"] .confirm-card .meta-line,
+html[data-theme="dark"] .confirm-detail,
+html[data-theme="dark"] .super-form-head-copy .meta-line,
+html[data-theme="dark"] .super-form-aside-copy p,
+html[data-theme="dark"] .super-form-section-head .meta-line {
+  color: var(--admin-dark-text-muted);
+}
+
+html[data-theme="dark"] .confirm-detail,
+html[data-theme="dark"] .super-form-aside,
+html[data-theme="dark"] .super-form-section,
+html[data-theme="dark"] .super-form-toggle-card {
+  border-color: var(--admin-dark-border);
+  background: var(--admin-dark-surface-elevated);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+html[data-theme="dark"] .super-form-head {
+  border-bottom-color: var(--admin-dark-border);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) {
+  background: var(--admin-dark-surface-soft);
+  border-color: var(--admin-dark-border-strong);
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.38);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) .card {
+  background: var(--admin-dark-surface);
+  border-color: var(--admin-dark-border);
+  color: var(--admin-dark-text);
+  box-shadow: 0 14px 30px rgba(2, 6, 23, 0.28);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(h2, h3, h4, strong, th, td) {
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.meta-line, p) {
+  color: var(--admin-dark-text-muted);
+}
+
+html[data-theme="dark"] :is(
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(input:not([type="checkbox"]), select, textarea, .compact-select) {
+  background: var(--admin-dark-input-bg);
+  border-color: var(--admin-dark-border);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] :is(
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(input:not([type="checkbox"]), select, textarea, .compact-select)::placeholder {
+  color: var(--admin-dark-text-soft);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.table-wrap, .finance-table-wrap, .super-churches-table-wrap, .super-overview-table-wrap, .super-revenue-table-wrap, .super-workspace-table-wrap) {
+  background: var(--admin-dark-surface);
+  border-color: var(--admin-dark-border);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.table-wrap, .finance-table-wrap, .super-churches-table-wrap, .super-overview-table-wrap, .super-revenue-table-wrap, .super-workspace-table-wrap) thead th {
+  background: var(--admin-dark-table-head);
+  color: var(--admin-dark-text-soft);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.table-wrap, .finance-table-wrap, .super-churches-table-wrap, .super-overview-table-wrap, .super-revenue-table-wrap, .super-workspace-table-wrap) :is(th, td) {
+  border-bottom-color: var(--admin-dark-border);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.table-wrap, .finance-table-wrap, .super-churches-table-wrap, .super-overview-table-wrap, .super-revenue-table-wrap, .super-workspace-table-wrap) tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.table-wrap, .finance-table-wrap, .super-churches-table-wrap, .super-overview-table-wrap, .super-revenue-table-wrap, .super-workspace-table-wrap) tbody tr:hover {
+  background: rgba(14, 165, 163, 0.08);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) .stat-card {
+  background: var(--admin-dark-surface-elevated);
+  border-color: var(--admin-dark-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) .stat-card p {
+  color: var(--admin-dark-text-soft);
+}
+
+html[data-theme="dark"] :is(
+  #panel-dashboard.home-panel,
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) .stat-card h3 {
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] :is(
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.workspace-tab, .operations-shell-chip, .finance-shell-chip, .super-churches-chip, .super-revenue-chip, .super-workspace-chip) {
+  background: rgba(9, 17, 30, 0.88);
+  border-color: var(--admin-dark-border);
+  color: #7de1d6;
+}
+
+html[data-theme="dark"] :is(
+  #panel-operations.church-life-shell,
+  #panel-finance.finance-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) .workspace-tab.is-active {
+  background: rgba(14, 165, 163, 0.16);
+  border-color: rgba(14, 165, 163, 0.3);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel .home-hero-card {
+  background: var(--admin-dark-hero-bg);
+  border-color: rgba(14, 165, 163, 0.28);
+  box-shadow: 0 24px 44px rgba(2, 6, 23, 0.34);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel .home-readiness-card {
+  background: var(--admin-dark-readiness-bg);
+  border-color: var(--admin-dark-border-strong);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel :is(.home-finance-strip, .home-ministry-card, .home-followup-card, .home-health-card) {
+  background: var(--admin-dark-finance-bg);
+  border-color: var(--admin-dark-border);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel :is(.home-chip, .home-health-chip, .home-meta-pill) {
+  background: rgba(9, 17, 30, 0.84);
+  border-color: var(--admin-dark-border);
+  color: #7de1d6;
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel .home-meta-pill strong {
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel :is(.home-action-card, .home-followup-item, .home-signal-item, .home-health-item-link) {
+  background: rgba(10, 18, 30, 0.76);
+  border-color: var(--admin-dark-border);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel :is(.home-hero-summary, .home-hero-lead, .home-card-note, .home-readiness-label, .home-signal-label, .home-health-item p, .home-followup-copy p, .home-action-card p) {
+  color: var(--admin-dark-text-muted);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel .home-readiness-item strong,
+html[data-theme="dark"] #panel-dashboard.home-panel .home-followup-copy strong,
+html[data-theme="dark"] #panel-dashboard.home-panel .home-action-card strong,
+html[data-theme="dark"] #panel-dashboard.home-panel .home-health-item-label {
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel :is(.home-hero-actions .btn.ghost, .home-readiness-card .btn) {
+  background: rgba(9, 17, 30, 0.84);
+  border-color: var(--admin-dark-border);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel .home-hero-actions .btn.primary {
+  box-shadow: 0 10px 22px rgba(14, 165, 163, 0.18);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel .chart-bar {
+  background: linear-gradient(90deg, rgba(17, 31, 49, 0.96) 0%, rgba(20, 34, 52, 0.92) 100%);
+}
+
+html[data-theme="dark"] #panel-operations.church-life-shell :is(.operations-shell-card, .operations-desk-card, .operations-children-editor-card) {
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.12), transparent 30%),
+    linear-gradient(180deg, #132334 0%, #101a2b 100%);
+  border-color: rgba(14, 165, 163, 0.22);
+}
+
+html[data-theme="dark"] #panel-operations.church-life-shell :is(
+  .operations-desk-form-section,
+  .operations-desk-context,
+  .operations-desk-result,
+  .operations-children-editor-section,
+  .operations-children-editor-context,
+  .operations-children-parent-summary
+) {
+  background: var(--admin-dark-surface-elevated);
+  border-color: var(--admin-dark-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+html[data-theme="dark"] #panel-operations.church-life-shell .operations-children-context-meta span,
+html[data-theme="dark"] #panel-operations.church-life-shell .operations-desk-result-pills span {
+  background: rgba(14, 165, 163, 0.12);
+  color: #8ee5dc;
+}
+
+html[data-theme="dark"] #panel-finance.finance-panel .finance-shell-card {
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.14), transparent 30%),
+    linear-gradient(180deg, #132334 0%, #101b2c 100%);
+  border-color: rgba(14, 165, 163, 0.2);
+}
+
+html[data-theme="dark"] #panel-finance.finance-panel :is(.finance-filter-grid, .finance-ops-filter-grid, .finance-stat-grid, .finance-table-wrap, .finance-result-card) {
+  background: var(--admin-dark-surface);
+  border-color: var(--admin-dark-border);
+}
+
+html[data-theme="dark"] #panel-finance.finance-panel .finance-result-card {
+  box-shadow: 0 14px 28px rgba(2, 6, 23, 0.28);
+}
+
+html[data-theme="dark"] #panel-churches.super-churches-panel .super-churches-shell-card,
+html[data-theme="dark"] #panel-dashboard.super-overview-panel .super-overview-shell-card,
+html[data-theme="dark"] #panel-analytics.super-revenue-panel .super-revenue-shell-card,
+html[data-theme="dark"] :is(
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) .super-workspace-shell-card {
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.12), transparent 30%),
+    radial-gradient(circle at bottom right, rgba(148, 163, 184, 0.08), transparent 24%),
+    linear-gradient(180deg, #132334 0%, #101b2c 100%);
+  border-color: rgba(14, 165, 163, 0.22);
+}
+
+html[data-theme="dark"] #panel-churches.super-churches-panel :is(.super-churches-filter-grid, .super-churches-action-grid, .super-churches-access-grid, .super-churches-detail-card, .super-churches-table-wrap),
+html[data-theme="dark"] #panel-dashboard.super-overview-panel :is(.super-overview-table-wrap, .inline-metric-list),
+html[data-theme="dark"] #panel-analytics.super-revenue-panel :is(.super-revenue-filter-grid, .super-revenue-stat-grid, .super-revenue-chart-grid, .super-revenue-table-grid, .super-revenue-table-wrap),
+html[data-theme="dark"] :is(
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-workspace-filter-grid, .super-workspace-action-grid, .super-workspace-surface-card, .super-workspace-table-wrap, .super-workspace-stat-grid) {
+  background: var(--admin-dark-surface);
+  border-color: var(--admin-dark-border);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] :is(
+  #panel-churches.super-churches-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-churches-chip, .super-revenue-chip, .super-workspace-chip) {
+  background: rgba(9, 17, 30, 0.88);
+  border-color: var(--admin-dark-border);
+  color: #8ee5dc;
+}
+
+html[data-theme="dark"] :is(
+  #panel-churches.super-churches-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-churches-header .meta-line, .super-revenue-header .meta-line, .super-workspace-header .meta-line, .super-churches-detail-meta, .super-churches-action-meta) {
+  color: var(--admin-dark-text-muted);
+}
+
+html[data-theme="dark"] :is(
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-churches-filter-grid, .super-churches-access-grid, .super-workspace-filter-grid) .field span {
+  color: var(--admin-dark-text-soft);
+}
+
+html[data-theme="dark"] :is(
+  #panel-churches.super-churches-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-churches-filter-grid, .super-churches-access-grid, .super-revenue-filter-grid, .super-workspace-filter-grid) :is(input, select, textarea) {
+  background: var(--admin-dark-input-bg);
+  border-color: var(--admin-dark-border);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] :is(
+  #panel-churches.super-churches-panel,
+  #panel-dashboard.super-overview-panel,
+  #panel-analytics.super-revenue-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-churches-table-wrap, .super-overview-table-wrap, .super-revenue-table-wrap, .super-workspace-table-wrap) thead th {
+  background: var(--admin-dark-table-head);
+  color: var(--admin-dark-text-soft);
+}
+
+html[data-theme="dark"] :is(#panel-operations.comms-shell, #panel-members.people-panel) {
+  background: var(--admin-dark-surface-soft);
+  border-color: var(--admin-dark-border-strong);
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.38);
+}
+
+html[data-theme="dark"] :is(#panel-operations.comms-shell, #panel-members.people-panel) .card {
+  background: var(--admin-dark-surface);
+  border-color: var(--admin-dark-border);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] :is(#panel-operations.comms-shell .operations-shell-card, #panel-members.people-panel .people-shell-card) {
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.12), transparent 30%),
+    linear-gradient(180deg, #132334 0%, #101b2c 100%);
+  border-color: rgba(14, 165, 163, 0.22);
+}
+
+html[data-theme="dark"] :is(#panel-operations.comms-shell, #panel-members.people-panel) :is(.operations-shell-chip, .people-shell-chip, .workspace-tab) {
+  background: rgba(9, 17, 30, 0.88);
+  border-color: var(--admin-dark-border);
+  color: #8ee5dc;
+}
+
+html[data-theme="dark"] :is(#panel-operations.comms-shell, #panel-members.people-panel) .workspace-tab.is-active {
+  background: rgba(14, 165, 163, 0.16);
+  border-color: rgba(14, 165, 163, 0.3);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] #panel-members.people-panel :is(.people-filter-grid, .people-table-wrap) {
+  background: var(--admin-dark-surface);
+  border-color: var(--admin-dark-border);
+}
+
+html[data-theme="dark"] #panel-members.people-panel :is(input, select) {
+  background: var(--admin-dark-input-bg);
+  border-color: var(--admin-dark-border);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] :is(#panel-transactions, #panel-statements, #panel-funds, #panel-qr) {
+  --admin-card-border: var(--admin-dark-border);
+  --admin-card-bg: var(--admin-dark-finance-bg);
+  --admin-card-shadow: 0 14px 30px rgba(2, 6, 23, 0.28);
+  --admin-btn-ghost-border: var(--admin-dark-border);
+  --admin-btn-ghost-bg: rgba(9, 17, 30, 0.84);
+  --admin-btn-ghost-color: var(--admin-dark-text);
+  --admin-input-border: var(--admin-dark-border);
+  --admin-input-bg: var(--admin-dark-input-bg);
+  --admin-input-color: var(--admin-dark-text);
+  --admin-input-shadow: none;
+  --admin-table-border: var(--admin-dark-border);
+  --admin-table-bg: var(--admin-dark-surface);
+  --admin-table-shadow: 0 14px 30px rgba(2, 6, 23, 0.28);
+  --admin-table-head-bg: var(--admin-dark-table-head);
+  --admin-table-head-color: var(--admin-dark-text-soft);
+  --admin-table-cell-border: var(--admin-dark-border);
+  --admin-table-cell-color: var(--admin-dark-text);
+  --admin-table-row-alt: rgba(255, 255, 255, 0.02);
+  --admin-table-row-hover: rgba(14, 165, 163, 0.08);
+  background: var(--admin-dark-surface-soft);
+  border-color: var(--admin-dark-border-strong);
+}
+
+html[data-theme="dark"] :is(#panel-transactions, #panel-statements, #panel-funds, #panel-qr) > .card,
+html[data-theme="dark"] #panel-statements .card.card-grid {
+  border-color: var(--admin-dark-border);
+  background: var(--admin-dark-finance-bg);
+  color: var(--admin-dark-text);
+  box-shadow: 0 14px 30px rgba(2, 6, 23, 0.28);
+}
+
+html[data-theme="dark"] :is(#panel-transactions, #panel-statements, #panel-funds, #panel-qr) :is(input:not([type="checkbox"]), select, textarea, .compact-select) {
+  background: var(--admin-dark-input-bg);
+  border-color: var(--admin-dark-border);
+  color: var(--admin-dark-text);
+}
+
+html[data-theme="dark"] :is(#panel-transactions, #panel-statements, #panel-funds, #panel-qr) :is(input:not([type="checkbox"]), select, textarea, .compact-select):focus {
+  border-color: rgba(14, 165, 163, 0.34);
+  background: #0f1929;
+}
+
+html[data-theme="dark"] #panel-qr .qr-card {
+  border-color: var(--admin-dark-border);
+  background: var(--admin-dark-surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+html[data-theme="dark"] #panel-qr .qr-card img {
+  border-color: var(--admin-dark-border);
+  box-shadow: 0 10px 22px rgba(2, 6, 23, 0.28);
+}
+
+html[data-theme="dark"] #panel-transactions #txPageLabel,
+html[data-theme="dark"] :is(#panel-transactions #txMeta, #panel-statements #statementMeta, #panel-qr .empty-state) {
+  color: var(--admin-dark-text-muted);
+}
+
+html[data-theme="dark"] #panel-settings :is(.settings-alert-item, .settings-device-item, .settings-consent-summary-item) {
+  background: var(--admin-dark-surface-elevated);
+  border-color: var(--admin-dark-border);
+  box-shadow: 0 12px 24px rgba(2, 6, 23, 0.24);
+}
+
+html[data-theme="dark"] #panel-settings .settings-alert-item.is-unread {
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 163, 0.1), transparent 32%),
+    linear-gradient(180deg, #152334 0%, #111b2c 100%);
+  border-color: rgba(14, 165, 163, 0.26);
+}
+
+html[data-theme="dark"] #panel-settings .settings-alert-item p,
+html[data-theme="dark"] #panel-settings .settings-consent-summary-item span,
+html[data-theme="dark"] #panel-settings :is(#adminAlertsMeta, #adminPushTokensMeta, #adminWhatsAppConsentMeta) {
+  color: var(--admin-dark-text-muted);
 }

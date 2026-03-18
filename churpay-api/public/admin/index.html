@@ -4,6 +4,26 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Churpay Admin Portal</title>
+  <script>
+    (function () {
+      const THEME_KEY = "churpay.admin.theme";
+      const systemThemeQuery = "(prefers-color-scheme: dark)";
+      const media = window.matchMedia ? window.matchMedia(systemThemeQuery) : null;
+      try {
+        const rawPreference = String(window.localStorage.getItem(THEME_KEY) || "system").toLowerCase();
+        const preference = rawPreference === "light" || rawPreference === "dark" || rawPreference === "system"
+          ? rawPreference
+          : "system";
+        const resolvedTheme = preference === "system"
+          ? (media && media.matches ? "dark" : "light")
+          : preference;
+        document.documentElement.setAttribute("data-theme", resolvedTheme);
+      } catch (_err) {
+        const fallbackTheme = media && media.matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", fallbackTheme);
+      }
+    })();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
