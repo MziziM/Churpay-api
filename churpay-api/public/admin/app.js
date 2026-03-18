@@ -4875,6 +4875,10 @@
     const maxValue = Math.max(...values, 1);
     const xStep = chartRows.length === 1 ? 0 : (width - padX * 2) / (chartRows.length - 1);
     const plotHeight = height - padTop - padBottom;
+    const darkTheme = currentTheme() === "dark";
+    const axisColor = darkTheme ? "#314256" : "#d7e2eb";
+    const pointFill = darkTheme ? "#132334" : "#ffffff";
+    const labelColor = darkTheme ? "#9fb0c4" : "#667085";
     const points = chartRows.map((row, index) => {
       const value = Number(row?.totalAttendance || 0);
       const x = chartRows.length === 1 ? width / 2 : padX + index * xStep;
@@ -4886,13 +4890,13 @@
     el.operationsTrendChart.className = "";
     el.operationsTrendChart.innerHTML = `
       <svg viewBox="0 0 ${width} ${height}" width="100%" height="160" role="img" aria-label="Attendance trend for the last ${chartRows.length} services">
-        <line x1="${padX}" y1="${height - padBottom}" x2="${width - padX}" y2="${height - padBottom}" stroke="#d7e2eb" stroke-width="1" />
+        <line x1="${padX}" y1="${height - padBottom}" x2="${width - padX}" y2="${height - padBottom}" stroke="${axisColor}" stroke-width="1" />
         <polyline fill="none" stroke="#0ea5a3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${pointList}" />
         ${points
           .map(
             (point) => `
-              <circle cx="${point.x}" cy="${point.y}" r="4" fill="#ffffff" stroke="#0ea5a3" stroke-width="2"></circle>
-              <text x="${point.x}" y="${height - 12}" text-anchor="middle" font-size="10" fill="#667085">${escapeHtml(
+              <circle cx="${point.x}" cy="${point.y}" r="4" fill="${pointFill}" stroke="#0ea5a3" stroke-width="2"></circle>
+              <text x="${point.x}" y="${height - 12}" text-anchor="middle" font-size="10" fill="${labelColor}">${escapeHtml(
                 formatDateShort(point.row?.serviceDate)
               )}</text>
             `
