@@ -327,7 +327,7 @@
                   <h2>Signal summary</h2>
                 </div>
               </div>
-              <p class="home-card-note">Simple bars to read readiness, care load, guest follow-up, and giving pace without turning Home into a report wall.</p>
+              <p id="homeHealthNote" class="home-card-note">Simple bars to read readiness, care load, guest follow-up, and giving pace without turning Home into a report wall.</p>
               <div id="homeHealthSignals" class="home-health-signal-list"></div>
             </section>
           </div>
@@ -343,8 +343,9 @@
                 <option value="30">Last 30 days</option>
               </select>
             </div>
-            <p class="home-card-note">A quieter trend view supporting the live dashboard above.</p>
+            <p id="homeChartNote" class="home-card-note">A quieter trend view supporting the live dashboard above.</p>
             <div id="chartSkeleton" class="skeleton-chart"></div>
+            <div id="homeChartState" class="hidden"></div>
             <div id="donationChart" class="chart-bars hidden"></div>
           </div>
 

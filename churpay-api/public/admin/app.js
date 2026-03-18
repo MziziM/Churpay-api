@@ -14,6 +14,7 @@
     profile: null,
     allowedTabs: [],
     portalSettings: { accountantTabs: [] },
+    portalSettingsLoaded: false,
     adminUnreadNotificationCount: 0,
     adminNotifications: [],
     adminNotificationsMeta: { count: 0, returned: 0, limit: 20, offset: 0 },
@@ -235,9 +236,12 @@
     homeMinistryFollowupsDue: $("homeMinistryFollowupsDue"),
     homeFollowupQueue: $("homeFollowupQueue"),
     homeGivingTopFund: $("homeGivingTopFund"),
+    homeHealthNote: $("homeHealthNote"),
     homeHealthSignals: $("homeHealthSignals"),
+    homeChartNote: $("homeChartNote"),
     chartRangeSelect: $("chartRangeSelect"),
     chartSkeleton: $("chartSkeleton"),
+    homeChartState: $("homeChartState"),
     donationChart: $("donationChart"),
     dashboardRecentBody: $("dashboardRecentBody"),
     dashboardTotalsBody: $("dashboardTotalsBody"),
@@ -2409,6 +2413,7 @@
   async function loadPortalSettings() {
     try {
       const data = await apiRequest("/api/admin/portal-settings");
+      state.portalSettingsLoaded = true;
       setAllowedTabs(data?.allowedTabs || []);
       state.portalSettings = Object.assign({ accountantTabs: [], churchOperations: null }, data?.settings || {}, {
         churchOperations: data?.churchOperations || null,
@@ -2428,6 +2433,7 @@
       }
     } catch (err) {
       // Fallback for early bootstrap or older deploys.
+      state.portalSettingsLoaded = false;
       setAllowedTabs(ADMIN_PORTAL_TABS);
       state.portalSettings = { accountantTabs: [], churchOperations: null };
       applyTabVisibility();
@@ -2703,6 +2709,14 @@
   }
 
   function renderDashboardStats(stats = calculateDashboardStats()) {
+    if (!homeHasGivingData(stats)) {
+      el.statTodayTotal.textContent = "No data yet";
+      el.statWeekTotal.textContent = "No data yet";
+      el.statMonthTotal.textContent = "No data yet";
+      el.statDonors.textContent = "No data yet";
+      el.statTransactions.textContent = "No data yet";
+      return;
+    }
     el.statTodayTotal.textContent = formatMoney(stats.todayTotal);
     el.statWeekTotal.textContent = formatMoney(stats.weekTotal);
     el.statMonthTotal.textContent = formatMoney(stats.monthTotal);
@@ -2735,6 +2749,46 @@
   function homeMetricValue(value, unavailable = false) {
     if (unavailable || value === null || typeof value === "undefined") return "n/a";
     return formatCount(value);
+  }
+
+  function homeMetricDisplay(value, options = {}) {
+    const emptyLabel = String(options?.emptyLabel || "No data yet");
+    if (options?.unavailable) return emptyLabel;
+    if (value === null || typeof value === "undefined") return emptyLabel;
+    const numericValue = Number(value);
+    if (options?.treatZeroAsEmpty && Number.isFinite(numericValue) && numericValue <= 0) return emptyLabel;
+    return formatCount(value);
+  }
+
+  function homeHasGivingData(stats = calculateDashboardStats()) {
+    const totalsHaveData = state.totals.some((row) => Number(row?.total || 0) > 0);
+    const transactionsHaveData = Number(stats?.txCount || 0) > 0;
+    return totalsHaveData || transactionsHaveData;
+  }
+
+  function homeGrowthInsightsLocked() {
+    if (state.growthSubscription && !state.growthSubscription.unavailable) {
+      return state.growthSubscription.hasAccess !== true;
+    }
+    if (!state.portalSettingsLoaded) return false;
+    const churchOperations = state.portalSettings?.churchOperations;
+    if (!churchOperations) return true;
+    return normalizeGrowthSubscription({ subscription: churchOperations, hasAccess: churchOperations?.hasAccess }).hasAccess !== true;
+  }
+
+  function homeGrowthUpgradeMarkup(detail) {
+    return `
+      <div class="home-focus-card">
+        <div class="home-focus-copy">
+          <span class="home-focus-chip">Growth insights</span>
+          <div class="home-focus-text">
+            <h2>Unlock ChurPay Growth insights</h2>
+            <p>${escapeHtml(detail || "Activate Growth to bring church health and trend insights into Home.")}</p>
+          </div>
+        </div>
+        <button class="btn primary" type="button" data-jump-tab="settings">Open Growth setup</button>
+      </div>
+    `;
   }
 
   function homeQueueActionLabel(actionTarget) {
@@ -3028,10 +3082,16 @@
 
   function renderHomeMinistryOverview(model) {
     if (el.homeMinistryAttendance) {
-      el.homeMinistryAttendance.textContent = homeMetricValue(model.attendanceThisSunday, state.homeOperationsOverview?.unavailable);
+      el.homeMinistryAttendance.textContent = homeMetricDisplay(model.attendanceThisSunday, {
+        unavailable: state.homeOperationsOverview?.unavailable,
+        treatZeroAsEmpty: true,
+      });
     }
     if (el.homeMinistryChildren) {
-      el.homeMinistryChildren.textContent = homeMetricValue(model.childrenOpenCheckins, state.homeChildrenCheckins?.unavailable);
+      el.homeMinistryChildren.textContent = homeMetricDisplay(model.childrenOpenCheckins, {
+        unavailable: state.homeChildrenCheckins?.unavailable,
+        treatZeroAsEmpty: true,
+      });
     }
     if (el.homeMinistryVisitors) {
       el.homeMinistryVisitors.textContent = homeMetricValue(model.firstTimeGuests, state.homeVisitorFollowupPreview?.unavailable);
@@ -3070,8 +3130,12 @@
       .join("");
   }
 
-  function renderHomeGivingSummary(model) {
+  function renderHomeGivingSummary(model, stats = calculateDashboardStats()) {
     if (!el.homeGivingTopFund) return;
+    if (!homeHasGivingData(stats)) {
+      el.homeGivingTopFund.textContent = "No data yet. Completed giving will start filling this strip after the first gift lands.";
+      return;
+    }
     if (model.topFund) {
       el.homeGivingTopFund.textContent = `${model.topFund.name} is the strongest fund at ${formatMoney(model.topFund.total)}.`;
       return;
@@ -3081,6 +3145,19 @@
 
   function renderHomeHealthSignals(model) {
     if (!el.homeHealthSignals) return;
+    if (homeGrowthInsightsLocked()) {
+      if (el.homeHealthNote) {
+        el.homeHealthNote.textContent = "Church health and trend insights unlock once ChurPay Growth is active.";
+      }
+      el.homeHealthSignals.innerHTML = homeGrowthUpgradeMarkup(
+        "Activate Growth to unlock church health signals and trend insights on Home."
+      );
+      return;
+    }
+    if (el.homeHealthNote) {
+      el.homeHealthNote.textContent =
+        "Simple bars to read readiness, care load, guest follow-up, and giving pace without turning Home into a report wall.";
+    }
     el.homeHealthSignals.innerHTML = model.healthSignals
       .map(
         (signal) => `
@@ -3105,7 +3182,7 @@
     renderHomeReadiness(model);
     renderHomeMinistryOverview(model);
     renderHomeFollowupQueue(model);
-    renderHomeGivingSummary(model);
+    renderHomeGivingSummary(model, stats);
     renderHomeHealthSignals(model);
   }
 
@@ -3135,7 +3212,43 @@
       .join("");
   }
 
-  function renderChart() {
+  function renderChart(stats = calculateDashboardStats()) {
+    if (homeGrowthInsightsLocked()) {
+      if (el.homeChartNote) {
+        el.homeChartNote.textContent = "Trend insights unlock once ChurPay Growth is active.";
+      }
+      if (el.chartSkeleton) el.chartSkeleton.classList.add("hidden");
+      if (el.donationChart) el.donationChart.classList.add("hidden");
+      if (el.homeChartState) {
+        el.homeChartState.classList.remove("hidden");
+        el.homeChartState.innerHTML = homeGrowthUpgradeMarkup(
+          "Activate Growth to unlock trend insights and a calmer giving read on Home."
+        );
+      }
+      return;
+    }
+
+    if (!homeHasGivingData(stats)) {
+      if (el.homeChartNote) {
+        el.homeChartNote.textContent = "Recent generosity will appear here after the first completed gift.";
+      }
+      if (el.chartSkeleton) el.chartSkeleton.classList.add("hidden");
+      if (el.donationChart) el.donationChart.classList.add("hidden");
+      if (el.homeChartState) {
+        el.homeChartState.classList.remove("hidden");
+        el.homeChartState.innerHTML =
+          '<div class="empty-state">No data yet. Recent generosity will appear here after the first completed gift.</div>';
+      }
+      return;
+    }
+
+    if (el.homeChartNote) {
+      el.homeChartNote.textContent = "A quieter trend view supporting the live dashboard above.";
+    }
+    if (el.homeChartState) {
+      el.homeChartState.classList.add("hidden");
+      el.homeChartState.innerHTML = "";
+    }
     const days = Number(state.chartDays || 14);
     const range = dashboardDateRange(days);
 
@@ -3187,6 +3300,10 @@
     renderSkeletonRows(el.dashboardTotalsBody, 3, 4);
     el.chartSkeleton.classList.remove("hidden");
     el.donationChart.classList.add("hidden");
+    if (el.homeChartState) {
+      el.homeChartState.classList.add("hidden");
+      el.homeChartState.innerHTML = "";
+    }
 
     await Promise.all([
       loadTotals(),
@@ -3201,7 +3318,7 @@
     renderDashboardStats(stats);
     renderHomeDashboard(stats);
     renderDashboardRecent();
-    renderChart();
+    renderChart(stats);
   }
 
   function financeSummaryText(currentValue, previousValue, pct, previousLabel) {
