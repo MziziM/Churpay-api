@@ -3069,6 +3069,15 @@ html[data-theme="light"] .btn.danger {
   vertical-align: top;
 }
 
+#operationsViewFollowups .operations-followups-table tbody tr[data-followup-id] {
+  cursor: pointer;
+}
+
+#operationsViewFollowups .operations-followups-table tbody tr[data-followup-id].is-selected {
+  background: var(--admin-table-row-hover);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
 #operationsViewFollowups .followup-queue-cell {
   display: grid;
   gap: 6px;
@@ -3119,6 +3128,12 @@ html[data-theme="light"] .btn.danger {
   line-height: 1.5;
 }
 
+#operationsViewFollowups .followup-queue-contact {
+  color: var(--admin-color-text-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 #operationsViewFollowups .followup-queue-note,
 #operationsViewFollowups .followup-queue-context {
   color: #4f5d75;
@@ -3139,6 +3154,86 @@ html[data-theme="light"] .btn.danger {
 #operationsViewFollowups .followup-queue-due-planned,
 #operationsViewFollowups .followup-queue-due-done {
   color: #0b1324;
+}
+
+#operationsViewFollowups .operations-followup-detail-card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+#operationsViewFollowups .operations-followup-detail-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+#operationsViewFollowups .operations-followup-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+#operationsViewFollowups .operations-followup-detail-section {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--admin-surface-card-border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel-2) 84%, transparent);
+}
+
+#operationsViewFollowups .operations-followup-detail-section h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--admin-color-text-strong);
+}
+
+#operationsViewFollowups .operations-followup-detail-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+#operationsViewFollowups .operations-followup-detail-fact {
+  display: grid;
+  gap: 4px;
+}
+
+#operationsViewFollowups .operations-followup-detail-fact dt {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+#operationsViewFollowups .operations-followup-detail-fact dd {
+  margin: 0;
+  color: var(--admin-color-text-strong);
+  line-height: 1.55;
+}
+
+#operationsViewFollowups .operations-followup-detail-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#operationsViewFollowups .operations-followup-detail-list li {
+  display: grid;
+  gap: 2px;
+}
+
+#operationsViewFollowups .operations-followup-detail-list strong {
+  color: var(--admin-color-text-strong);
+}
+
+#operationsViewFollowups .operations-followup-detail-list span {
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 #panel-members.people-panel {

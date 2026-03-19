@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260319g" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260319i" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -1615,6 +1615,19 @@
               </div>
             </div>
 
+            <div class="card operations-followup-detail-card">
+              <div class="card-head">
+                <div>
+                  <h2 id="operationsFollowupDetailTitle">Selected care record</h2>
+                  <p id="operationsFollowupDetailMeta" class="meta-line">Select a follow-up row to see the member or visitor context needed for action.</p>
+                </div>
+                <button id="operationsFollowupOpenPeopleBtn" class="btn ghost hidden" type="button">Open People</button>
+              </div>
+              <div id="operationsFollowupDetailBody" class="operations-followup-detail-body empty-state">
+                Select a follow-up row to load member contact, family, and care context here.
+              </div>
+            </div>
+
             <div id="communicationsVisitorsCard" class="card">
               <div class="card-head">
                 <div>
@@ -2432,6 +2445,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260319h"></script>
+  <script src="/admin/app.js?v=20260319i"></script>
 </body>
 </html>

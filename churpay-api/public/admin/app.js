@@ -79,6 +79,9 @@
     communicationsEntry: "followups",
     operationsGroupId: "",
     operationsGroupRows: [],
+    operationsFollowupRows: [],
+    operationsFollowupSelectedId: "",
+    operationsFollowupRecordCache: {},
     operationsAttendanceRows: [],
     operationsAttendanceSummary: null,
     operationsServiceRows: [],
@@ -378,6 +381,10 @@
     operationsShellChip: $("operationsShellChip"),
     communicationsGuideCard: $("communicationsGuideCard"),
     operationsFollowupsTitle: $("operationsFollowupsTitle"),
+    operationsFollowupDetailTitle: $("operationsFollowupDetailTitle"),
+    operationsFollowupDetailMeta: $("operationsFollowupDetailMeta"),
+    operationsFollowupDetailBody: $("operationsFollowupDetailBody"),
+    operationsFollowupOpenPeopleBtn: $("operationsFollowupOpenPeopleBtn"),
     operationsAttendanceMeta: $("operationsAttendanceMeta"),
     refreshOperationsAttendanceBtn: $("refreshOperationsAttendanceBtn"),
     operationsAttendanceTracked: $("operationsAttendanceTracked"),
@@ -5735,6 +5742,349 @@
     return values.map((value) => String(value || "").trim()).filter(Boolean).join(" | ");
   }
 
+  function formatOperationsFollowupAddress(profile) {
+    if (!profile) return "";
+    return joinWorkspaceBits([
+      profile.addressLine1 || "",
+      profile.addressLine2 || "",
+      profile.suburb || "",
+      profile.city || "",
+      profile.province || "",
+      profile.postalCode || "",
+      profile.country || "",
+    ]);
+  }
+
+  function formatOperationsFollowupSummaryList(items = []) {
+    const rows = items
+      .filter((item) => String(item?.value || "").trim())
+      .map(
+        (item) => `
+          <div class="operations-followup-detail-fact">
+            <dt>${escapeHtml(item.label || "")}</dt>
+            <dd>${escapeHtml(item.value || "")}</dd>
+          </div>
+        `
+      )
+      .join("");
+    if (!rows) {
+      return `<p class="meta-line">No additional details on this record yet.</p>`;
+    }
+    return `<dl class="operations-followup-detail-facts">${rows}</dl>`;
+  }
+
+  function formatOperationsFollowupChildren(children = []) {
+    const activeChildren = children.filter((row) => row?.active !== false);
+    if (!activeChildren.length) return `<p class="meta-line">No children linked on this record.</p>`;
+    return `
+      <ul class="operations-followup-detail-list">
+        ${activeChildren
+          .slice(0, 5)
+          .map((row) => {
+            const meta = joinWorkspaceBits([
+              row.relationship ? labelizeToken(row.relationship, "") : "",
+              row.schoolGrade || "",
+              row.dateOfBirth ? formatDateOnly(row.dateOfBirth) : "",
+            ]);
+            return `
+              <li>
+                <strong>${escapeHtml(row.childName || row.childMemberName || "Child")}</strong>
+                ${meta ? `<span>${escapeHtml(meta)}</span>` : ""}
+              </li>
+            `;
+          })
+          .join("")}
+      </ul>
+    `;
+  }
+
+  function formatOperationsFollowupRelationships(relationships = []) {
+    const activeRelationships = relationships.filter((row) => row?.active !== false);
+    if (!activeRelationships.length) return `<p class="meta-line">No extra family relationships on record.</p>`;
+    return `
+      <ul class="operations-followup-detail-list">
+        ${activeRelationships
+          .slice(0, 5)
+          .map((row) => {
+            const related = row?.relatedMember || {};
+            const meta = joinWorkspaceBits([
+              row.relationshipType ? labelizeToken(row.relationshipType, "") : "",
+              related.phone || "",
+              related.email || "",
+            ]);
+            return `
+              <li>
+                <strong>${escapeHtml(related.fullName || related.memberId || "Family member")}</strong>
+                ${meta ? `<span>${escapeHtml(meta)}</span>` : ""}
+              </li>
+            `;
+          })
+          .join("")}
+      </ul>
+    `;
+  }
+
+  function formatOperationsFollowupActivity(record) {
+    const attendanceRows = Array.isArray(record?.attendance) ? record.attendance : [];
+    const latestAttendance = attendanceRows[0] || null;
+    const latestAttendanceLabel = latestAttendance
+      ? joinWorkspaceBits([
+          latestAttendance.serviceName || "",
+          latestAttendance.serviceDate ? formatDateOnly(latestAttendance.serviceDate) : "",
+          latestAttendance.checkedInAt ? "Checked in" : latestAttendance.apologyStatus ? labelizeToken(latestAttendance.apologyStatus, "") : "",
+        ])
+      : "";
+    const openFollowups = Array.isArray(record?.followups)
+      ? record.followups.filter((row) => !isDoneLikeStatus(row?.status)).length
+      : null;
+    const givingSummary = record?.giving?.summary || {};
+    return formatOperationsFollowupSummaryList([
+      { label: "Latest attendance", value: latestAttendanceLabel || "No attendance context yet" },
+      { label: "Open follow-ups", value: openFollowups != null ? formatCount(openFollowups) : "" },
+      { label: "Giving total", value: Number.isFinite(Number(givingSummary?.totalAmount)) ? formatMoney(givingSummary.totalAmount) : "" },
+      { label: "Last gift", value: givingSummary?.lastGiftAt ? formatDate(givingSummary.lastGiftAt) : "" },
+    ]);
+  }
+
+  function currentOperationsFollowupRow() {
+    return state.operationsFollowupRows.find((row) => String(row?.id || "") === String(state.operationsFollowupSelectedId || "")) || null;
+  }
+
+  function updateOperationsFollowupRowSelection() {
+    if (!el.operationsFollowupsBody) return;
+    Array.from(el.operationsFollowupsBody.querySelectorAll("tr[data-followup-id]")).forEach((rowEl) => {
+      const active = String(rowEl.getAttribute("data-followup-id") || "") === String(state.operationsFollowupSelectedId || "");
+      rowEl.classList.toggle("is-selected", active);
+      rowEl.setAttribute("aria-selected", active ? "true" : "false");
+    });
+  }
+
+  function renderOperationsFollowupDetail(row, detailState = {}) {
+    if (!el.operationsFollowupDetailBody) return;
+    const canOpenPeople = !!row?.memberPk && isTabAllowed("members");
+    if (el.operationsFollowupOpenPeopleBtn) {
+      el.operationsFollowupOpenPeopleBtn.classList.toggle("hidden", !canOpenPeople);
+      el.operationsFollowupOpenPeopleBtn.disabled = !canOpenPeople;
+    }
+
+    if (!row) {
+      if (el.operationsFollowupDetailTitle) el.operationsFollowupDetailTitle.textContent = "Selected care record";
+      if (el.operationsFollowupDetailMeta) {
+        el.operationsFollowupDetailMeta.textContent =
+          "Select a follow-up row to see the member or visitor context needed for action.";
+      }
+      el.operationsFollowupDetailBody.classList.add("empty-state");
+      el.operationsFollowupDetailBody.innerHTML =
+        "Select a follow-up row to load member contact, family, and care context here.";
+      return;
+    }
+
+    const isVisitor = row?.isVisitorProfile || !row?.memberPk;
+    const detailTitle = row?.personName || row?.visitorName || row?.memberId || row?.title || "Care record";
+    const metaLine = joinWorkspaceBits([
+      formatFollowupTypeLabel(row?.followupType),
+      labelizeToken(row?.status, "Open"),
+      row?.dueAt ? `Due ${formatDate(row.dueAt)}` : "",
+      row?.serviceName || "",
+      row?.serviceDate ? formatDateOnly(row.serviceDate) : "",
+    ]);
+    if (el.operationsFollowupDetailTitle) {
+      el.operationsFollowupDetailTitle.textContent = isVisitor ? `${detailTitle} visitor context` : `${detailTitle} member context`;
+    }
+    if (el.operationsFollowupDetailMeta) {
+      el.operationsFollowupDetailMeta.textContent =
+        metaLine || "Use this context to call, message, or prepare the next follow-up step.";
+    }
+
+    if (detailState?.loading) {
+      el.operationsFollowupDetailBody.classList.remove("empty-state");
+      el.operationsFollowupDetailBody.innerHTML = `<p class="meta-line">Loading member detail...</p>`;
+      return;
+    }
+
+    const baseContact = isVisitor
+      ? formatContactLine(row?.visitorContact)
+      : formatContactLine(row?.memberPhone, row?.memberEmail);
+    const contextLine = joinWorkspaceBits([
+      row?.serviceName || "",
+      row?.campusName || "",
+      row?.serviceDate ? formatDateOnly(row.serviceDate) : "",
+    ]);
+    const notesLine = truncateWorkspaceCopy(row?.notes || row?.details || "", 220);
+
+    if (isVisitor) {
+      el.operationsFollowupDetailBody.classList.remove("empty-state");
+      el.operationsFollowupDetailBody.innerHTML = `
+        <div class="operations-followup-detail-grid">
+          <section class="operations-followup-detail-section">
+            <h3>Visitor</h3>
+            ${formatOperationsFollowupSummaryList([
+              { label: "Name", value: row?.visitorName || row?.personName || "Visitor" },
+              { label: "Contact", value: baseContact || "No contact details on this record" },
+              { label: "Date of birth", value: row?.visitorDateOfBirth ? formatDateOnly(row.visitorDateOfBirth) : "" },
+            ])}
+          </section>
+          <section class="operations-followup-detail-section">
+            <h3>Visit context</h3>
+            ${formatOperationsFollowupSummaryList([
+              { label: "Address", value: row?.visitorAddress || "" },
+              { label: "Came with", value: row?.visitorCameWith || "" },
+              { label: "Heard about us via", value: row?.visitorHeardAbout || "" },
+              { label: "Service", value: contextLine || "" },
+            ])}
+          </section>
+          <section class="operations-followup-detail-section operations-followup-detail-section-wide">
+            <h3>Care context</h3>
+            ${formatOperationsFollowupSummaryList([
+              { label: "Title", value: row?.title || formatFollowupTypeLabel(row?.followupType) },
+              { label: "Assigned to", value: row?.assignedMemberName || "Unassigned" },
+              { label: "Notes", value: notesLine || "No notes on this follow-up yet." },
+            ])}
+          </section>
+        </div>
+      `;
+      return;
+    }
+
+    if (detailState?.unavailable || !detailState?.record) {
+      el.operationsFollowupDetailBody.classList.remove("empty-state");
+      el.operationsFollowupDetailBody.innerHTML = `
+        <div class="operations-followup-detail-grid">
+          <section class="operations-followup-detail-section">
+            <h3>Member</h3>
+            ${formatOperationsFollowupSummaryList([
+              { label: "Member ID", value: row?.memberId || "" },
+              { label: "Contact", value: baseContact || "No contact details available in this role" },
+              { label: "Service", value: contextLine || "" },
+            ])}
+          </section>
+          <section class="operations-followup-detail-section operations-followup-detail-section-wide">
+            <h3>Care context</h3>
+            ${formatOperationsFollowupSummaryList([
+              { label: "Title", value: row?.title || formatFollowupTypeLabel(row?.followupType) },
+              { label: "Assigned to", value: row?.assignedMemberName || "Unassigned" },
+              { label: "Notes", value: notesLine || "No notes on this follow-up yet." },
+              { label: "Profile access", value: detailState?.error || "Full member profile is unavailable in this role or deploy." },
+            ])}
+          </section>
+        </div>
+      `;
+      return;
+    }
+
+    const record = detailState.record || {};
+    const member = record.member || {};
+    const profile = record.profile || {};
+    const family = record.family || {};
+    const children = Array.isArray(family.children) ? family.children : [];
+    const relationships = Array.isArray(family.relationships) ? family.relationships : [];
+    const contactLine = formatContactLine(member.phone, member.email);
+    const extendedContactLine = formatContactLine(profile.whatsappNumber, profile.alternatePhone);
+    const householdLine = joinWorkspaceBits([
+      profile.householdName || "",
+      profile.householdRole ? labelizeToken(profile.householdRole, "") : "",
+    ]);
+    const addressLine = formatOperationsFollowupAddress(profile);
+
+    el.operationsFollowupDetailBody.classList.remove("empty-state");
+    el.operationsFollowupDetailBody.innerHTML = `
+      <div class="operations-followup-detail-grid">
+        <section class="operations-followup-detail-section">
+          <h3>Member</h3>
+          ${formatOperationsFollowupSummaryList([
+            { label: "Member ID", value: member.memberId || row?.memberId || "" },
+            { label: "Role", value: member.role ? labelizeToken(member.role, "") : "" },
+            { label: "Date of birth", value: member.dateOfBirth ? formatDateOnly(member.dateOfBirth) : "" },
+            { label: "Household", value: householdLine || "" },
+          ])}
+        </section>
+        <section class="operations-followup-detail-section">
+          <h3>Contact</h3>
+          ${formatOperationsFollowupSummaryList([
+            { label: "Primary contact", value: contactLine || baseContact || "No contact details on record" },
+            { label: "WhatsApp / alternate", value: extendedContactLine || "" },
+            { label: "Emergency contact", value: formatContactLine(profile.emergencyContactName, profile.emergencyContactPhone) || "" },
+          ])}
+        </section>
+        <section class="operations-followup-detail-section">
+          <h3>Location</h3>
+          ${formatOperationsFollowupSummaryList([
+            { label: "Address", value: addressLine || "No address on record" },
+            { label: "Area", value: joinWorkspaceBits([profile.suburb || "", profile.city || "", profile.province || ""]) || "" },
+          ])}
+        </section>
+        <section class="operations-followup-detail-section">
+          <h3>Family</h3>
+          ${formatOperationsFollowupChildren(children)}
+          ${formatOperationsFollowupRelationships(relationships)}
+        </section>
+        <section class="operations-followup-detail-section">
+          <h3>Care context</h3>
+          ${formatOperationsFollowupSummaryList([
+            { label: "Title", value: row?.title || formatFollowupTypeLabel(row?.followupType) },
+            { label: "Assigned to", value: row?.assignedMemberName || "Unassigned" },
+            { label: "Service", value: contextLine || "" },
+            { label: "Notes", value: notesLine || "No notes on this follow-up yet." },
+          ])}
+        </section>
+        <section class="operations-followup-detail-section">
+          <h3>Recent activity</h3>
+          ${formatOperationsFollowupActivity(record)}
+        </section>
+      </div>
+    `;
+  }
+
+  async function syncOperationsFollowupDetail() {
+    const row = currentOperationsFollowupRow();
+    if (!row) {
+      renderOperationsFollowupDetail(null);
+      return;
+    }
+    if (!row?.memberPk || row?.isVisitorProfile) {
+      renderOperationsFollowupDetail(row);
+      return;
+    }
+
+    const cacheKey = String(row.memberPk || "").trim();
+    const cached = state.operationsFollowupRecordCache[cacheKey];
+    if (cached && !cached.loading) {
+      renderOperationsFollowupDetail(row, cached);
+      return;
+    }
+
+    renderOperationsFollowupDetail(row, { loading: true });
+    if (cached?.loading) return;
+    state.operationsFollowupRecordCache[cacheKey] = { loading: true };
+
+    const detailState = await safeWorkspaceRequest(
+      () => apiRequest(`/api/admin/people/${encodeURIComponent(cacheKey)}/record`),
+      { record: null }
+    );
+    state.operationsFollowupRecordCache[cacheKey] = detailState;
+
+    const currentRow = currentOperationsFollowupRow();
+    if (currentRow && String(currentRow.memberPk || "") === cacheKey) {
+      renderOperationsFollowupDetail(currentRow, detailState);
+    }
+  }
+
+  async function openSelectedFollowupInPeople() {
+    const row = currentOperationsFollowupRow();
+    if (!row) {
+      toast("Select a member follow-up first.", "info");
+      return;
+    }
+    if (!row?.memberPk && !row?.memberId && !row?.personName) {
+      toast("This care record is not linked to a member profile.", "info");
+      return;
+    }
+    const searchValue = String(row?.memberId || row?.personName || row?.memberPhone || row?.memberEmail || "").trim();
+    state.memberFilters.search = searchValue;
+    if (el.memberSearchInput) el.memberSearchInput.value = searchValue;
+    switchTab("members", true);
+  }
+
   function renderOperationsFollowups(followupsData, autoPreviewData) {
     const followups = Array.isArray(followupsData?.followups) ? followupsData.followups : [];
     const openRows = followups.filter((row) => !isDoneLikeStatus(row.status));
@@ -5764,6 +6114,8 @@
 
     if (el.operationsFollowupsBody) {
       if (!followups.length) {
+        state.operationsFollowupRows = [];
+        state.operationsFollowupSelectedId = "";
         renderEmpty(
           el.operationsFollowupsBody,
           5,
@@ -5771,9 +6123,15 @@
             ? followupsData?.error || "Follow-ups are unavailable."
             : isCommunicationsTab()
               ? "No follow-up tasks waiting right now."
-              : "No care follow-ups waiting right now."
+            : "No care follow-ups waiting right now."
         );
+        renderOperationsFollowupDetail(null);
       } else {
+        state.operationsFollowupRows = followups.slice();
+        const selectionStillValid = followups.some((row) => String(row?.id || "") === String(state.operationsFollowupSelectedId || ""));
+        if (!selectionStillValid) {
+          state.operationsFollowupSelectedId = String(followups[0]?.id || "");
+        }
         el.operationsFollowupsBody.innerHTML = followups
           .slice(0, 12)
           .map((row) => {
@@ -5781,14 +6139,18 @@
             const personName = row.personName || row.visitorName || row.memberId || "Member";
             const dueState = formatFollowupDueState(row.dueAt, row.status);
             const dueDate = row.dueAt ? formatDate(row.dueAt) : formatDate(row.createdAt);
+            const contactLine = row?.isVisitorProfile
+              ? formatContactLine(row?.visitorContact)
+              : formatContactLine(row?.memberPhone, row?.memberEmail);
             const contextLine = joinWorkspaceBits([
+              row.memberId ? `Member ID ${row.memberId}` : "",
               row.serviceName || "",
               row.campusName || "",
               row.serviceDate ? formatDateOnly(row.serviceDate) : "",
             ]);
             const notesLine = truncateWorkspaceCopy(row.notes || "");
             return `
-              <tr>
+              <tr data-followup-id="${escapeHtml(String(row?.id || ""))}" tabindex="0" aria-selected="${String(row?.id || "") === String(state.operationsFollowupSelectedId || "") ? "true" : "false"}">
                 <td>
                   <div class="followup-queue-cell">
                     <div class="followup-queue-main">
@@ -5804,6 +6166,11 @@
                   <div class="followup-queue-cell">
                     <strong class="followup-queue-name">${escapeHtml(personName)}</strong>
                     <div class="followup-queue-subline">${escapeHtml(followupAudienceLabel(row))}</div>
+                    ${
+                      contactLine
+                        ? `<div class="followup-queue-contact">${escapeHtml(contactLine)}</div>`
+                        : ""
+                    }
                     ${
                       notesLine
                         ? `<div class="followup-queue-note">${escapeHtml(notesLine)}</div>`
@@ -5838,6 +6205,8 @@
             `;
           })
           .join("");
+        updateOperationsFollowupRowSelection();
+        void syncOperationsFollowupDetail();
       }
     }
 
@@ -9797,6 +10166,35 @@
         } finally {
           setBusy(el.runAutoFollowupsBtn, false, "Running...", "Run auto follow-ups");
         }
+      });
+    }
+
+    if (el.operationsFollowupsBody) {
+      el.operationsFollowupsBody.addEventListener("click", (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const row = target.closest("tr[data-followup-id]");
+        if (!row) return;
+        state.operationsFollowupSelectedId = String(row.getAttribute("data-followup-id") || "").trim();
+        updateOperationsFollowupRowSelection();
+        void syncOperationsFollowupDetail();
+      });
+      el.operationsFollowupsBody.addEventListener("keydown", (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const row = target.closest("tr[data-followup-id]");
+        if (!row) return;
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        state.operationsFollowupSelectedId = String(row.getAttribute("data-followup-id") || "").trim();
+        updateOperationsFollowupRowSelection();
+        void syncOperationsFollowupDetail();
+      });
+    }
+
+    if (el.operationsFollowupOpenPeopleBtn) {
+      el.operationsFollowupOpenPeopleBtn.addEventListener("click", () => {
+        openSelectedFollowupInPeople().catch((err) => toast(err?.message || "Could not open People.", "error"));
       });
     }
 
