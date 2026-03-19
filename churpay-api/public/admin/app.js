@@ -4221,9 +4221,8 @@
     renderSkeletonRows(el.financeWeeklyTrendBody, 3, 6);
     renderSkeletonRows(el.financeRecentBody, 4, 6);
     renderSkeletonRows(el.financeDonorsBody, 4, 4);
-    renderSkeletonRows(el.financeRecurringBody, 6, 6);
 
-    const [growthData, recentData, donorsData, recurringData] = await Promise.all([
+    const [growthData, recentData, donorsData] = await Promise.all([
       safeWorkspaceRequest(
         () => apiRequest("/api/admin/reports/digital-growth" + buildQuery({ weeks: state.financeWeeks || 12 })),
         { overview: {}, labels: {}, weeklyTrend: [] }
@@ -4233,19 +4232,10 @@
         { transactions: [], meta: { count: 0, returned: 0, limit: 8, offset: 0 } }
       ),
       loadFinanceDonors(),
-      loadFinanceRecurring(),
     ]);
 
-    await loadFinanceFundOptions();
     renderFinanceWorkspace(growthData, recentData);
     renderFinanceDonors(donorsData);
-    renderFinanceRecurring(recurringData);
-    renderFinanceRecurringResult();
-    renderFinanceGivingLinkResult();
-    syncFinanceGivingLinkAmountUi();
-    if (el.financeRecurringBillingDateInput && !String(el.financeRecurringBillingDateInput.value || "").trim()) {
-      el.financeRecurringBillingDateInput.value = isoTodayLocal();
-    }
   }
 
   async function loadTransactions() {
