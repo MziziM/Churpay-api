@@ -1197,12 +1197,11 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   --home-support-accent: var(--cp-primary, var(--primary));
   --home-support-accent-deep: var(--cp-primary-dark, var(--primary-2));
   --home-support-border: color-mix(in srgb, var(--home-support-accent) 18%, transparent);
+  --home-soft-surface: color-mix(in srgb, var(--home-accent) 3%, white);
+  --home-soft-surface-support: color-mix(in srgb, var(--home-support-accent) 9%, white);
   --home-inline-bg: color-mix(in srgb, var(--home-accent) 4%, white);
   --home-inline-bg-strong: color-mix(in srgb, var(--home-accent) 8%, white);
-  --home-hero-bg:
-    radial-gradient(1160px 420px at 82% -18%, color-mix(in srgb, var(--home-support-accent) 12%, white), transparent 62%),
-    radial-gradient(520px 220px at 12% 0%, color-mix(in srgb, var(--home-accent) 10%, white), transparent 64%),
-    linear-gradient(135deg, #f5f9fd 0%, color-mix(in srgb, var(--home-accent) 8%, white) 100%);
+  --home-hero-bg: color-mix(in srgb, var(--home-support-accent) 10%, white);
   gap: var(--space-5);
   padding: 0;
   border: 0;
@@ -1477,7 +1476,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 #panel-dashboard.home-panel .home-followup-card,
 #panel-dashboard.home-panel .home-health-card {
   border-color: var(--admin-color-border-muted);
-  background: linear-gradient(180deg, var(--admin-color-surface) 0%, var(--admin-color-surface-muted) 100%);
+  background: var(--admin-color-surface);
   box-shadow:
     var(--admin-shadow-card-soft),
     var(--admin-shadow-inset-soft);
@@ -1488,9 +1487,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   overflow: hidden;
   align-content: start;
   border-color: var(--home-accent-border);
-  background:
-    radial-gradient(800px 300px at 100% 0%, color-mix(in srgb, var(--home-accent) 6%, white), transparent 60%),
-    #ffffff;
+  background: #ffffff;
   box-shadow:
     0 14px 30px rgba(15, 23, 42, 0.045),
     inset 0 1px 0 rgba(255, 255, 255, 0.8);
@@ -1714,7 +1711,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   padding: 14px 16px;
   border: 1px solid var(--admin-color-border-muted);
   border-radius: 16px;
-  background: linear-gradient(180deg, var(--home-inline-bg) 0%, var(--admin-color-surface-muted) 100%);
+  background: var(--admin-color-surface);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
@@ -1839,7 +1836,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--home-accent) 0%, var(--home-support-accent) 100%);
+  background: var(--home-support-accent);
 }
 
 #panel-dashboard.home-panel .home-signal-item p {
@@ -1941,13 +1938,12 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel .skeleton-chart {
-  background: linear-gradient(90deg, #f1f5f9 0%, #e6f7fa 42%, #f1f5f9 84%);
-  background-size: 200% 100%;
+  background: var(--home-soft-surface-support);
 }
 
 #panel-dashboard.home-panel .chart-bar {
   border-radius: 10px 10px 6px 6px;
-  background: linear-gradient(180deg, var(--home-support-accent), var(--home-accent));
+  background: var(--home-support-accent);
 }
 
 #panel-dashboard.home-panel .chart-bar span {
@@ -1980,7 +1976,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 }
 
 #panel-dashboard.home-panel .home-chart-card .chart-bar {
-  background: linear-gradient(180deg, var(--home-support-accent), var(--home-accent));
+  background: var(--home-support-accent);
 }
 
 #panel-dashboard.home-panel .home-readiness-card .btn {
@@ -1999,10 +1995,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   padding: 22px 24px;
   border-color: var(--home-accent-border);
   border-radius: 24px;
-  background:
-    radial-gradient(circle at top right, color-mix(in srgb, var(--home-support-accent) 12%, transparent), transparent 28%),
-    radial-gradient(circle at bottom right, color-mix(in srgb, var(--home-accent) 10%, transparent), transparent 24%),
-    linear-gradient(180deg, color-mix(in srgb, var(--home-accent) 5%, white) 0%, #ffffff 100%);
+  background: var(--home-soft-surface-support);
 }
 
 #panel-dashboard.home-panel .home-focus-copy {
@@ -6514,12 +6507,11 @@ html[data-theme="dark"] #panel-dashboard.home-panel {
   --home-accent-border-strong: color-mix(in srgb, var(--home-support-accent) 34%, transparent);
   --home-support-accent: color-mix(in srgb, var(--cp-primary, var(--primary)) 90%, #9edfec 10%);
   --home-support-accent-deep: #a5ebf4;
+  --home-soft-surface: color-mix(in srgb, var(--home-accent) 12%, #0f1a2a);
+  --home-soft-surface-support: color-mix(in srgb, var(--home-support-accent) 12%, #0f1a2a);
   --home-inline-bg: rgba(10, 18, 30, 0.84);
   --home-inline-bg-strong: rgba(12, 22, 36, 0.92);
-  --home-hero-bg:
-    radial-gradient(1200px 420px at 82% -18%, color-mix(in srgb, var(--home-support-accent) 16%, transparent), transparent 62%),
-    radial-gradient(520px 220px at 12% 0%, color-mix(in srgb, var(--home-accent) 24%, transparent), transparent 64%),
-    linear-gradient(135deg, #15233a 0%, #0f1a2a 100%);
+  --home-hero-bg: color-mix(in srgb, var(--home-support-accent) 12%, #0f1a2a);
 }
 
 html[data-theme="dark"] #panel-dashboard.home-panel .home-hero-card {
@@ -6538,12 +6530,12 @@ html[data-theme="dark"] #panel-dashboard.home-panel .home-hero-card::after {
 }
 
 html[data-theme="dark"] #panel-dashboard.home-panel .home-readiness-card {
-  background: var(--admin-dark-readiness-bg);
+  background: var(--admin-dark-surface);
   border-color: var(--admin-dark-border-strong);
 }
 
 html[data-theme="dark"] #panel-dashboard.home-panel :is(.home-finance-strip, .home-ministry-card, .home-followup-card, .home-health-card) {
-  background: var(--admin-dark-finance-bg);
+  background: var(--admin-dark-surface);
   border-color: var(--admin-dark-border);
 }
 
@@ -6602,7 +6594,12 @@ html[data-theme="dark"] #panel-dashboard.home-panel .home-hero-actions .btn.prim
 }
 
 html[data-theme="dark"] #panel-dashboard.home-panel .chart-bar {
-  background: linear-gradient(90deg, var(--home-accent) 0%, var(--home-support-accent) 100%);
+  background: var(--home-support-accent);
+}
+
+html[data-theme="dark"] #panel-dashboard.home-panel .home-focus-card {
+  background: var(--home-soft-surface-support);
+  border-color: var(--home-accent-border);
 }
 
 html[data-theme="dark"] .skeleton-chart,
