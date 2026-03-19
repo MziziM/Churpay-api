@@ -1963,7 +1963,7 @@
 
   function workspaceDockConfigForTab(tabName) {
     const navTab = navTabFor(tabName);
-    if (navTab === "operations" || navTab === "communications") return null;
+    if (navTab === "dashboard" || navTab === "operations" || navTab === "communications") return null;
 
     if (navTab === "finance") {
       return {
