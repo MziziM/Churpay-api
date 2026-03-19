@@ -232,16 +232,20 @@
     statMonthTotal: $("statMonthTotal"),
     statDonors: $("statDonors"),
     statTransactions: $("statTransactions"),
+    homeGrowthStatusBadge: $("homeGrowthStatusBadge"),
     homeHeroTitle: $("homeHeroTitle"),
     homeHeroContext: $("homeHeroContext"),
+    homeHeroState: $("homeHeroState"),
     homeHeroSummary: $("homeHeroSummary"),
     homeHeroDateLine: $("homeHeroDateLine"),
+    homeHeroLead: $("homeHeroLead"),
     homeReadinessTitle: $("homeReadinessTitle"),
     homeReadinessSummary: $("homeReadinessSummary"),
     homeReadinessService: $("homeReadinessService"),
     homeReadinessSchedule: $("homeReadinessSchedule"),
     homeReadinessStatus: $("homeReadinessStatus"),
     homeReadinessVolunteer: $("homeReadinessVolunteer"),
+    homeReadinessBtn: $("homeReadinessBtn"),
     homeMinistryAttendance: $("homeMinistryAttendance"),
     homeMinistryChildren: $("homeMinistryChildren"),
     homeMinistryVisitors: $("homeMinistryVisitors"),
@@ -1879,13 +1883,35 @@
     if (action === "visitor-followup") {
       state.communicationsEntry = "followups";
       state.operationsView = "followups";
-      switchTab("communications", true);
+      switchTab("operations", true);
       return;
     }
     if (action === "absent-member-care") {
       state.operationsView = "followups";
       switchTab("operations", true);
     }
+  }
+
+  function openHomeLaunch(targetName) {
+    const target = String(targetName || "").trim().toLowerCase();
+    if (!target) return;
+    if (target === "communications" || target === "communications:followups") {
+      state.communicationsEntry = "followups";
+      state.operationsView = "followups";
+      switchTab("operations", true);
+      return;
+    }
+    if (target.startsWith("operations:")) {
+      const viewName = target.split(":")[1] || "overview";
+      state.operationsView = normalizeChurchLifeView(viewName);
+      switchTab("operations", true);
+      return;
+    }
+    if (target === "operations") {
+      switchTab("operations", true, { resetOperationsView: true });
+      return;
+    }
+    switchTab(target, true, { resetOperationsView: target === "operations" });
   }
 
   function syncChurchLifeViewUi() {
@@ -2985,7 +3011,7 @@
   }
 
   function homeMetricValue(value, unavailable = false) {
-    if (unavailable || value === null || typeof value === "undefined") return "n/a";
+    if (unavailable || value === null || typeof value === "undefined") return "No data yet";
     return formatCount(value);
   }
 
@@ -3002,6 +3028,13 @@
     const totalsHaveData = state.totals.some((row) => Number(row?.total || 0) > 0);
     const transactionsHaveData = Number(stats?.txCount || 0) > 0;
     return totalsHaveData || transactionsHaveData;
+  }
+
+  function resolveHomeGrowthSubscription() {
+    if (state.growthSubscription) return state.growthSubscription;
+    const churchOperations = state.portalSettings?.churchOperations;
+    if (!churchOperations) return null;
+    return normalizeGrowthSubscription({ subscription: churchOperations, hasAccess: churchOperations?.hasAccess });
   }
 
   function homeGrowthInsightsLocked() {
@@ -3027,6 +3060,30 @@
         <button class="btn primary" type="button" data-jump-tab="settings">Open Growth setup</button>
       </div>
     `;
+  }
+
+  function homeGrowthStateText(subscription) {
+    if (!subscription) return "Growth status is loading.";
+    if (subscription.unavailable) return subscription.error || "Growth status is unavailable right now.";
+    const status = String(subscription.status || "SUSPENDED").trim().toUpperCase();
+    if (status === "ACTIVE") {
+      return subscription.currentPeriodEnd
+        ? `Growth active through ${formatDateOnly(subscription.currentPeriodEnd)}.`
+        : "Growth is active for this church.";
+    }
+    if (status === "TRIALING") {
+      return subscription.trialDaysRemaining != null
+        ? `Trialing with ${formatCount(subscription.trialDaysRemaining)} day${
+            Number(subscription.trialDaysRemaining) === 1 ? "" : "s"
+          } left.`
+        : "Growth trial is active.";
+    }
+    if ((status === "PAST_DUE" || status === "GRACE") && subscription.graceDaysRemaining != null) {
+      return `Billing needs attention with ${formatCount(subscription.graceDaysRemaining)} day${
+        Number(subscription.graceDaysRemaining) === 1 ? "" : "s"
+      } left before lock.`;
+    }
+    return "Growth is not active for this church yet.";
   }
 
   function homeQueueActionLabel(actionTarget) {
@@ -3057,6 +3114,7 @@
     const childrenData = state.homeChildrenCheckins || {};
     const visitorPreview = state.homeVisitorFollowupPreview || {};
     const prayerPreview = state.homePrayerRequests || {};
+    const growthSubscription = resolveHomeGrowthSubscription();
     const attention = overviewData?.attention || {};
     const snapshot = overviewData?.snapshot || {};
     const firstTimeVisitorRows = Array.isArray(visitorPreview?.firstTimeVisitors) ? visitorPreview.firstTimeVisitors : [];
@@ -3093,6 +3151,9 @@
     const primaryServiceStatus = primaryService ? churchLifeServiceStatus(primaryService) : null;
     const churchName = String(state.church?.name || state.profile?.churchName || "your church").trim() || "your church";
     const primaryServiceIsCurrent = primaryService?.checkInOpen || String(primaryService?.serviceDate || "") >= todayIso;
+    const growthStatus = String(growthSubscription?.status || "SUSPENDED").trim().toUpperCase();
+    const growthBadgeLabel = growthSubscription ? `Growth ${growthStatusLabel(growthSubscription)}` : "Growth";
+    const growthBadgeClass = growthSubscription ? growthStatusBadgeClass(growthSubscription) : "inactive";
 
     const heroContext = primaryService && primaryServiceIsCurrent
       ? `${primaryService?.checkInOpen ? "Today's service" : "Next service"}: ${[
@@ -3107,60 +3168,36 @@
         : servicesToday > 0
           ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} are scheduled in Church Life today.`
           : "No service timing is loaded on Home right now.";
-    let heroSummary = "No urgent care items are visible on Home right now.";
+    let heroSummary = "Nothing urgent is blocking ministry right now. Use Home to choose the next real workspace with confidence.";
     if (prayerPreview?.unavailable || visitorPreview?.unavailable) {
       heroSummary = "Care signals are partially unavailable. Open Comms or Church Life for the full queue.";
     } else if (urgentPrayerRows.length > 0 && followupsDue > 0) {
-      heroSummary = `${formatCount(urgentPrayerRows.length)} prayer request${
+      heroSummary = `Start with ${formatCount(urgentPrayerRows.length)} prayer request${
         urgentPrayerRows.length === 1 ? "" : "s"
-      } and ${formatCount(followupsDue)} follow-up item${followupsDue === 1 ? "" : "s"} are waiting for a response.`;
+      } and ${formatCount(followupsDue)} follow-up item${followupsDue === 1 ? "" : "s"} waiting for a response.`;
     } else if (urgentPrayerRows.length > 0) {
-      heroSummary = `${formatCount(urgentPrayerRows.length)} prayer request${
+      heroSummary = `Start in prayer. ${formatCount(urgentPrayerRows.length)} request${
         urgentPrayerRows.length === 1 ? "" : "s"
       } need${urgentPrayerRows.length === 1 ? "s" : ""} a response today.`;
     } else if (followupsDue > 0) {
-      heroSummary = `${formatCount(followupsDue)} follow-up item${followupsDue === 1 ? "" : "s"} are waiting for attention.`;
+      heroSummary = `Start in follow-ups. ${formatCount(followupsDue)} item${followupsDue === 1 ? "" : "s"} are waiting for attention.`;
     } else if (firstTimeGuests > 0) {
-      heroSummary = `${formatCount(firstTimeGuests)} first-time guest${firstTimeGuests === 1 ? "" : "s"} should receive a welcome touch.`;
+      heroSummary = `${formatCount(firstTimeGuests)} first-time guest${firstTimeGuests === 1 ? "" : "s"} should receive a welcome touch next.`;
     } else if (absentMemberCareCount > 0) {
-      heroSummary = `${formatCount(absentMemberCareCount)} member${absentMemberCareCount === 1 ? "" : "s"} may appreciate a check-in.`;
+      heroSummary = `${formatCount(absentMemberCareCount)} member${absentMemberCareCount === 1 ? "" : "s"} may appreciate a check-in this week.`;
+    } else if (primaryService?.checkInOpen) {
+      heroSummary = `Church Life is already live for ${primaryService.serviceName || "today's service"}.`;
     }
-
-    const readinessTitle = primaryService?.serviceName
-      ? primaryService.serviceName
-      : servicesToday > 0
-        ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} scheduled today`
-        : "Church Life readiness";
-    const readinessSummary = servicesData?.unavailable
-      ? servicesData?.error || "Live service detail is unavailable right now."
-      : primaryService
-        ? `${primaryServiceStatus?.label || "Published"} and ready from Home.`
-        : servicesToday > 0
-          ? "Services are scheduled today."
-          : "No live service summary on Home right now.";
-    const readinessService = primaryService
-      ? `${primaryService.serviceName || "Service"}${primaryService?.serviceDate ? ` on ${formatDateOnly(primaryService.serviceDate)}` : ""}`
-      : servicesToday > 0
-        ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} are on today's calendar.`
-        : "Open Church Life to confirm today's plan.";
-    const readinessSchedule = primaryService
-      ? [primaryService?.serviceDate ? formatDateOnly(primaryService.serviceDate) : "", primaryService?.location || ""].filter(Boolean).join(" • ") ||
-        "Location and timing are managed in Church Life."
-      : servicesData?.unavailable
-        ? servicesData?.error || "Service schedule is unavailable right now."
-        : "Location and timing are managed in Church Life.";
-    const readinessStatus = primaryService
-      ? `${primaryServiceStatus?.label || "Published"}${childrenCheckIns.length ? ` • ${formatCount(childrenCheckIns.length)} children checked in` : ""}`
-      : childrenData?.service?.serviceName
-        ? `Children check-ins are live for ${childrenData.service.serviceName}.`
-        : servicesToday > 0
-          ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} scheduled.`
-          : "Waiting for a live service snapshot.";
-    const readinessVolunteer = primaryService?.checkInOpen
-      ? "Check-in is open. Confirm team coverage in Church Life."
-      : primaryService
-        ? "Volunteer coverage lives in Church Life for this service."
-        : "Volunteer readiness lives in Church Life.";
+    let heroLead = "Start with the people signals, then move into the real ministry workspace for the rest of the day.";
+    if (followupsDue > 0 || firstTimeGuests > 0) {
+      heroLead = "People work comes first today. Once the queue is calmer, move back into service planning and execution.";
+    } else if (primaryService?.checkInOpen) {
+      heroLead = "Check-in is already live. Keep Church Life and Children's Church close at hand for the rest of the service window.";
+    } else if (growthStatus === "TRIALING") {
+      heroLead = "Growth is in trial. Use Home to spot what matters this week, then prove the rhythm in Church Life and Finance.";
+    } else if (growthSubscription && growthSubscription.hasAccess !== true) {
+      heroLead = "This church can still operate from Home, but Growth will unlock deeper direction once activation is complete.";
+    }
 
     const queueItems = [];
     const queueKeys = new Set();
@@ -3232,6 +3269,82 @@
       });
     }
 
+    const topQueueItem = queueItems[0] || null;
+    let nextActionTarget = "operations";
+    let nextActionLabel = "Open Church Life";
+    let nextActionSummary = "Services, prayer, events, volunteers, and care all live there.";
+    if (followupsDue > 0 || firstTimeGuests > 0) {
+      nextActionTarget = "operations:followups";
+      nextActionLabel = "Review follow-ups";
+      nextActionSummary = "Visitors, care tasks, and next steps are the clearest live signal right now.";
+    } else if (urgentPrayerRows.length > 0) {
+      nextActionTarget = "operations:prayer";
+      nextActionLabel = "Open prayer";
+      nextActionSummary = "Prayer requests are the next best operational move right now.";
+    } else if (childrenCheckIns.length > 0) {
+      nextActionTarget = "operations:children";
+      nextActionLabel = "Open Children's Church";
+      nextActionSummary = "Children's movement is live. Keep check-ins and pickups close at hand.";
+    } else if (primaryService?.checkInOpen) {
+      nextActionTarget = "operations:services";
+      nextActionLabel = "Open service plan";
+      nextActionSummary = "Church Life is already live for the current service window.";
+    } else if (growthSubscription && growthSubscription.hasAccess !== true) {
+      nextActionTarget = "settings";
+      nextActionLabel = "Open Growth setup";
+      nextActionSummary = "Growth is not active yet. Setup is the next step when you are ready for deeper direction.";
+    }
+
+    const readinessTitle = "What needs attention?";
+    const readinessSummary =
+      followupsDue > 0 || urgentPrayerRows.length > 0 || childrenCheckIns.length > 0 || primaryService
+        ? "Start with the clearest live signal, then move into the wider week."
+        : "No urgent blockers are visible right now. Use the next workspace card below to keep momentum moving.";
+    const readinessService = topQueueItem
+      ? `${topQueueItem.title}${topQueueItem.detail ? ` • ${topQueueItem.detail}` : ""}`
+      : "Everything looks stable right now. No urgent blockers are visible on Home.";
+    const readinessSchedule = (() => {
+      if (primaryService) {
+        const detailBits = [
+          primaryService?.serviceDate ? formatDateOnly(primaryService.serviceDate) : "",
+          primaryService?.location || primaryService?.campusName || "",
+          primaryServiceStatus?.label || "",
+        ].filter(Boolean);
+        return [primaryService.serviceName || "Service", detailBits.join(" • ")].filter(Boolean).join(" • ");
+      }
+      if (servicesData?.unavailable) return servicesData?.error || "Service readiness is unavailable right now.";
+      if (servicesToday > 0) {
+        return `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} are currently scheduled in Church Life.`;
+      }
+      return "No current service plan is loaded on Home right now.";
+    })();
+    const readinessStatus = (() => {
+      if (childrenData?.unavailable && prayerPreview?.unavailable) {
+        return "Children and prayer signals are unavailable right now.";
+      }
+      if (childrenData?.unavailable) {
+        return prayerPreview?.unavailable
+          ? "Children and prayer signals are unavailable right now."
+          : urgentPrayerRows.length
+            ? `${formatCount(urgentPrayerRows.length)} prayer request${urgentPrayerRows.length === 1 ? "" : "s"} waiting.`
+            : "Prayer is calm. Children's data is unavailable right now.";
+      }
+      if (prayerPreview?.unavailable) {
+        return childrenCheckIns.length
+          ? `${formatCount(childrenCheckIns.length)} children currently checked in.`
+          : "Children are calm. Prayer data is unavailable right now.";
+      }
+      const parts = [];
+      if (childrenCheckIns.length) {
+        parts.push(`${formatCount(childrenCheckIns.length)} child${childrenCheckIns.length === 1 ? "" : "ren"} currently checked in`);
+      }
+      if (urgentPrayerRows.length) {
+        parts.push(`${formatCount(urgentPrayerRows.length)} prayer request${urgentPrayerRows.length === 1 ? "" : "s"} waiting`);
+      }
+      return parts.length ? `${parts.join(" • ")}.` : "No live children or prayer pressure is visible right now.";
+    })();
+    const readinessVolunteer = nextActionSummary;
+
     const givingHealthKey = String(snapshot.givingHealth || "").trim().toLowerCase();
     const givingSignalScoreMap = {
       healthy: 86,
@@ -3244,7 +3357,7 @@
     const careLoad = urgentPrayerRows.length + followupsDue;
     const healthSignals = [
       {
-        label: "Service readiness",
+        label: "Attendance direction",
         status: primaryService?.checkInOpen ? "Live" : primaryService ? "Ready" : servicesToday > 0 ? "Planned" : "Quiet",
         detail: primaryService
           ? `${primaryServiceStatus?.label || "Published"}${primaryService?.location ? ` at ${primaryService.location}` : ""}.`
@@ -3254,7 +3367,7 @@
         score: primaryService?.checkInOpen ? 90 : primaryService ? 76 : servicesToday > 0 ? 62 : 44,
       },
       {
-        label: "Care coverage",
+        label: "Care load",
         status: careLoad === 0 ? "Clear" : careLoad <= 3 ? "Manageable" : "Needs attention",
         detail:
           careLoad === 0
@@ -3272,7 +3385,7 @@
         score: firstTimeGuests === 0 ? 84 : firstTimeGuests <= 3 ? 66 : 46,
       },
       {
-        label: "Giving pace",
+        label: "Giving direction",
         status: givingHealthKey ? labelizeToken(givingHealthKey, "Stable") : stats.weekTotal > 0 ? "Stable" : "Quiet",
         detail: topFund
           ? `${topFund.name} is leading at ${formatMoney(topFund.total)} in the current Home window.`
@@ -3281,10 +3394,25 @@
       },
     ];
 
+    let growthSnapshotNote = "Simple signals for growth-aware churches: use them for direction, then execute from Church Life and Finance.";
+    if (growthSubscription?.status === "TRIALING") {
+      growthSnapshotNote = growthSubscription.trialDaysRemaining != null
+        ? `Growth trial is active with ${formatCount(growthSubscription.trialDaysRemaining)} day${
+            Number(growthSubscription.trialDaysRemaining) === 1 ? "" : "s"
+          } left. Use this window to learn the rhythm of attendance, guests, care, and giving.`
+        : "Growth trial is active. Use these signals for direction, then act in Church Life and Finance.";
+    } else if (growthSubscription?.status === "ACTIVE") {
+      growthSnapshotNote = "Growth is active. Use these signals for direction, then move into the real workflow tabs to act.";
+    }
+
     return {
       churchName,
+      growthBadgeLabel,
+      growthBadgeClass,
+      heroState: homeGrowthStateText(growthSubscription),
       heroContext,
       heroSummary,
+      heroLead,
       heroDateLine: `Live on ${formatHomeLongDate(new Date())}`,
       readinessTitle,
       readinessSummary,
@@ -3292,21 +3420,30 @@
       readinessSchedule,
       readinessStatus,
       readinessVolunteer,
+      nextActionLabel,
+      nextActionTarget,
       attendanceThisSunday,
       childrenOpenCheckins: childrenData?.unavailable ? null : childrenCheckIns.length,
       firstTimeGuests,
       followupsDue,
       queueItems,
       healthSignals,
+      growthSnapshotNote,
       topFund,
     };
   }
 
   function renderHomeHero(model) {
+    if (el.homeGrowthStatusBadge) {
+      el.homeGrowthStatusBadge.className = `home-chip home-growth-badge ${model.growthBadgeClass || "inactive"}`;
+      el.homeGrowthStatusBadge.textContent = model.growthBadgeLabel || "Growth";
+    }
     if (el.homeHeroTitle) el.homeHeroTitle.textContent = `Today at ${model.churchName}`;
     if (el.homeHeroContext) el.homeHeroContext.textContent = model.heroContext;
+    if (el.homeHeroState) el.homeHeroState.textContent = model.heroState;
     if (el.homeHeroSummary) el.homeHeroSummary.textContent = model.heroSummary;
     if (el.homeHeroDateLine) el.homeHeroDateLine.textContent = model.heroDateLine;
+    if (el.homeHeroLead) el.homeHeroLead.textContent = model.heroLead;
   }
 
   function renderHomeReadiness(model) {
@@ -3316,6 +3453,16 @@
     if (el.homeReadinessSchedule) el.homeReadinessSchedule.textContent = model.readinessSchedule;
     if (el.homeReadinessStatus) el.homeReadinessStatus.textContent = model.readinessStatus;
     if (el.homeReadinessVolunteer) el.homeReadinessVolunteer.textContent = model.readinessVolunteer;
+    if (el.homeReadinessBtn) {
+      el.homeReadinessBtn.textContent = model.nextActionLabel || "Open Church Life";
+      if (model.nextActionTarget) {
+        el.homeReadinessBtn.setAttribute("data-home-launch", model.nextActionTarget);
+        el.homeReadinessBtn.removeAttribute("data-jump-tab");
+      } else {
+        el.homeReadinessBtn.removeAttribute("data-home-launch");
+        el.homeReadinessBtn.setAttribute("data-jump-tab", "operations");
+      }
+    }
   }
 
   function renderHomeMinistryOverview(model) {
@@ -3393,8 +3540,7 @@
       return;
     }
     if (el.homeHealthNote) {
-      el.homeHealthNote.textContent =
-        "Simple bars to read readiness, care load, guest follow-up, and giving pace without turning Home into a report wall.";
+      el.homeHealthNote.textContent = model.growthSnapshotNote;
     }
     el.homeHealthSignals.innerHTML = model.healthSignals
       .map(
@@ -3481,7 +3627,7 @@
     }
 
     if (el.homeChartNote) {
-      el.homeChartNote.textContent = "A quieter trend view supporting the live dashboard above.";
+      el.homeChartNote.textContent = "A restrained giving-direction view for Home. Use Finance when you need the full financial picture.";
     }
     if (el.homeChartState) {
       el.homeChartState.classList.add("hidden");
@@ -9352,8 +9498,16 @@
       const homeCareTrigger = origin.closest("[data-home-care-action]");
       if (homeCareTrigger) {
         const action = String(homeCareTrigger.getAttribute("data-home-care-action") || "").trim();
-        if (action) {
+      if (action) {
           openHomeCareFocusAction(action);
+          return;
+        }
+      }
+      const homeLaunchTrigger = origin.closest("[data-home-launch]");
+      if (homeLaunchTrigger) {
+        const target = String(homeLaunchTrigger.getAttribute("data-home-launch") || "").trim();
+        if (target) {
+          openHomeLaunch(target);
           return;
         }
       }
