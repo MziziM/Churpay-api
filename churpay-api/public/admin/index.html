@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260319o" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260319p" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -445,7 +445,7 @@
               <div class="card-head finance-shell-header">
                 <div>
                   <h2>Finance</h2>
-                  <p id="financeMeta" class="meta-line">See what is moving in giving, then open the finance tool you need.</p>
+                  <p id="financeMeta" class="meta-line">Review giving, then open the finance tool you need.</p>
                 </div>
                 <button id="refreshFinanceBtn" class="btn ghost" type="button">Refresh finance</button>
               </div>
@@ -460,7 +460,34 @@
                   </select>
                 </label>
               </div>
-              <p class="meta-line finance-shell-note">Use the workspace rail above to move between giving analytics, transactions, statements, funds, and QR tools.</p>
+              <p class="meta-line finance-shell-note">Donors, recurring plans, recurring setup, and giving links stay in this overview. Use the finance rail above for transactions, statements, funds, and QR.</p>
+            </div>
+          </div>
+
+          <div class="card finance-tools-card">
+            <div class="card-head finance-section-head">
+              <div>
+                <h2>Finance tools</h2>
+                <p class="meta-line">These follow the same tool-first finance flow already proven in the native app.</p>
+              </div>
+            </div>
+            <div class="finance-tool-grid">
+              <button class="finance-tool-button" type="button" data-jump-tab="transactions">
+                <h3>Your giving history</h3>
+                <p>Open PayFast and Cash records, filter transactions, and handle pending cash actions.</p>
+              </button>
+              <button class="finance-tool-button" type="button" data-jump-tab="statements">
+                <h3>Statements</h3>
+                <p>Generate reconciliation summaries, printable views, and exports for the selected period.</p>
+              </button>
+              <button class="finance-tool-button" type="button" data-jump-tab="funds">
+                <h3>Funds</h3>
+                <p>Create, edit, enable, and organize the giving funds your church uses.</p>
+              </button>
+              <button class="finance-tool-button" type="button" data-jump-tab="qr">
+                <h3>QR Codes</h3>
+                <p>Generate donation QR links for active funds and share them with your church quickly.</p>
+              </button>
             </div>
           </div>
 
@@ -490,7 +517,7 @@
           <div class="card two-col-grid finance-detail-grid">
             <section class="finance-section">
               <div class="card-head finance-section-head">
-                <h2>Weekly giving trend</h2>
+                <h2>Giving trend</h2>
               </div>
               <div class="table-wrap finance-table-wrap">
                 <table>
@@ -507,7 +534,11 @@
             </section>
             <section class="finance-section">
               <div class="card-head finance-section-head">
-                <h2>Recent finance activity</h2>
+                <div>
+                  <h2>Recent giving records</h2>
+                  <p class="meta-line">Use Transactions for the full record list and cash confirmation actions.</p>
+                </div>
+                <button class="btn ghost" type="button" data-jump-tab="transactions">Open Transactions</button>
               </div>
               <div class="table-wrap finance-table-wrap">
                 <table>
@@ -529,10 +560,10 @@
             <section class="finance-section">
               <div class="card-head finance-section-head">
                 <div>
-                  <h2>Donors</h2>
-                  <p id="financeDonorsMeta" class="meta-line">Load church donor records already tracked by ChurPay.</p>
+                  <h2>Church donors</h2>
+                  <p id="financeDonorsMeta" class="meta-line">Review donor records already tracked for this church.</p>
                 </div>
-                <button id="applyFinanceDonorFiltersBtn" class="btn ghost" type="button">Load donors</button>
+                <button id="applyFinanceDonorFiltersBtn" class="btn ghost" type="button">Refresh donors</button>
               </div>
               <div class="filter-grid finance-ops-filter-grid">
                 <label class="field">
@@ -568,7 +599,7 @@
               <div class="card-head finance-section-head">
                 <div>
                   <h2>Recurring giving</h2>
-                  <p id="financeRecurringMeta" class="meta-line">Recurring plans are shown for the current admin account using the native recurring contract.</p>
+                  <p id="financeRecurringMeta" class="meta-line">Recurring plans for the current admin account, matching the native recurring plans flow.</p>
                 </div>
               </div>
               <div class="table-wrap finance-table-wrap">
@@ -593,8 +624,8 @@
             <section class="finance-section">
               <div class="card-head finance-section-head">
                 <div>
-                  <h2>Set up recurring</h2>
-                  <p class="meta-line">Open the same PayFast recurring setup flow already used in the native app.</p>
+                  <h2>Start recurring setup</h2>
+                  <p class="meta-line">Start the same PayFast recurring setup flow already used in the native app.</p>
                 </div>
               </div>
               <form id="financeRecurringForm" class="form-grid">
@@ -633,7 +664,7 @@
                   <textarea id="financeRecurringNotesInput" placeholder="Optional recurring note"></textarea>
                 </label>
                 <div class="filter-actions">
-                  <button id="financeRecurringSubmitBtn" class="btn primary" type="submit">Set up recurring</button>
+                  <button id="financeRecurringSubmitBtn" class="btn primary" type="submit">Start recurring setup</button>
                 </div>
               </form>
               <div id="financeRecurringResult" class="empty-state">Recurring setup details will appear here after you start a plan.</div>
@@ -646,8 +677,8 @@
             <section class="finance-section">
               <div class="card-head finance-section-head">
                 <div>
-                  <h2>Giving links</h2>
-                  <p id="financeGivingLinksMeta" class="meta-line">Create shareable giving links with the native member-scoped contract already used in the app. The latest link appears below.</p>
+                  <h2>Create giving link</h2>
+                  <p id="financeGivingLinksMeta" class="meta-line">Create the same shareable giving-link flow already used in the app. The latest link appears below.</p>
                 </div>
               </div>
               <form id="financeGivingLinkForm" class="form-grid">
@@ -2489,6 +2520,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260319o"></script>
+  <script src="/admin/app.js?v=20260319p"></script>
 </body>
 </html>

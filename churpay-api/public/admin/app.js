@@ -2011,8 +2011,8 @@
 
     if (navTab === "finance") {
       return {
-        label: "Finance flow",
-        title: "One path for analytics, transactions, statements, funds, and QR tools.",
+        label: "Finance tools",
+        title: "Move between the finance overview, transactions, statements, funds, and QR without leaving the same workspace.",
         tabs: ["finance", "transactions", "statements", "funds", "qr"],
       };
     }
@@ -3949,7 +3949,7 @@
     }
 
     const submitter = event.submitter || el.financeRecurringSubmitBtn || null;
-    setBusy(submitter, true, "Setting up...", "Set up recurring");
+    setBusy(submitter, true, "Starting...", "Start recurring setup");
     try {
       const data = await safeOptionalCapabilityAction(
         () =>
@@ -3990,7 +3990,7 @@
         await openFinanceExternalUrl(payload.checkoutUrl, "Checkout link is not available yet.", "Checkout link copied.");
       }
     } finally {
-      setBusy(submitter, false, "Setting up...", "Set up recurring");
+      setBusy(submitter, false, "Starting...", "Start recurring setup");
     }
   }
 
@@ -4183,8 +4183,8 @@
           el.financeRecentBody,
           4,
           recentData?.unavailable
-            ? recentData?.error || "Recent finance activity is unavailable right now."
-            : "No recent finance activity yet."
+            ? recentData?.error || "Recent giving records are unavailable right now."
+            : "No recent giving records yet."
         );
       } else {
         el.financeRecentBody.innerHTML = recentVisible
@@ -4217,14 +4217,15 @@
       if (recentData?.unavailable) {
         parts.push("Recent transaction activity is limited on this deploy.");
       } else {
-        parts.push(`${formatCount(recentRows.length)} recent finance records loaded.`);
+        parts.push(`${formatCount(recentRows.length)} recent giving record(s) loaded.`);
       }
+      parts.push("Use the Finance tools cards for transactions, statements, funds, and QR.");
       el.financeMeta.textContent = parts.join(" ");
     }
   }
 
   async function loadFinanceWorkspace() {
-    if (el.financeMeta) el.financeMeta.textContent = "Loading finance workspace...";
+    if (el.financeMeta) el.financeMeta.textContent = "Loading finance overview...";
     renderSkeletonRows(el.financeWeeklyTrendBody, 3, 6);
     renderSkeletonRows(el.financeRecentBody, 4, 6);
     renderSkeletonRows(el.financeDonorsBody, 4, 4);
@@ -10488,7 +10489,7 @@
         try {
           await loadFinanceWorkspace();
         } catch (err) {
-          toast(err.message || "Could not refresh finance workspace", "error");
+          toast(err.message || "Could not refresh finance overview", "error");
         }
       });
     }
@@ -10499,7 +10500,7 @@
           setBusy(el.refreshFinanceBtn, true, "Refreshing...", "Refresh finance");
           await loadFinanceWorkspace();
         } catch (err) {
-          toast(err.message || "Could not refresh finance workspace", "error");
+          toast(err.message || "Could not refresh finance overview", "error");
         } finally {
           setBusy(el.refreshFinanceBtn, false, "Refreshing...", "Refresh finance");
         }
@@ -10509,13 +10510,13 @@
     if (el.applyFinanceDonorFiltersBtn) {
       el.applyFinanceDonorFiltersBtn.addEventListener("click", async () => {
         try {
-          setBusy(el.applyFinanceDonorFiltersBtn, true, "Loading...", "Load donors");
+          setBusy(el.applyFinanceDonorFiltersBtn, true, "Refreshing...", "Refresh donors");
           readFinanceDonorFilters();
           await loadFinanceDonors();
         } catch (err) {
           toast(err.message || "Could not load donors", "error");
         } finally {
-          setBusy(el.applyFinanceDonorFiltersBtn, false, "Loading...", "Load donors");
+          setBusy(el.applyFinanceDonorFiltersBtn, false, "Refreshing...", "Refresh donors");
         }
       });
     }

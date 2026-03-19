@@ -3765,6 +3765,62 @@ html[data-theme="light"] .btn.danger {
   color: var(--admin-color-text-strong);
 }
 
+#panel-finance.finance-panel .finance-tools-card {
+  display: grid;
+  gap: 18px;
+  border-color: var(--admin-surface-card-border);
+  border-radius: 24px;
+  background: var(--admin-surface-card-bg);
+  box-shadow: var(--admin-surface-card-shadow);
+}
+
+#panel-finance.finance-panel .finance-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#panel-finance.finance-panel .finance-tool-button {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 18px;
+  text-align: left;
+  border: 1px solid var(--admin-surface-frame-border);
+  border-radius: 20px;
+  background: var(--admin-surface-frame-bg);
+  box-shadow: var(--admin-surface-frame-shadow);
+  color: var(--admin-color-text-strong);
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+#panel-finance.finance-panel .finance-tool-button:hover,
+#panel-finance.finance-panel .finance-tool-button:focus-visible {
+  transform: translateY(-1px);
+  border-color: var(--admin-color-border-accent);
+  box-shadow: var(--admin-surface-card-shadow);
+  outline: none;
+}
+
+#panel-finance.finance-panel .finance-tool-button h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  color: var(--admin-color-text-strong);
+}
+
+#panel-finance.finance-panel .finance-tool-button p {
+  margin: 0;
+  color: var(--admin-color-text-muted);
+  font-size: 0.96rem;
+  line-height: 1.5;
+}
+
 #panel-finance.finance-panel .finance-stat-grid {
   border-color: var(--admin-surface-card-border);
   border-radius: 24px;
@@ -6009,6 +6065,12 @@ html[data-theme="light"] .badge.inactive {
   font-size: clamp(1.55rem, 2vw, 1.95rem);
   letter-spacing: -0.04em;
   color: var(--admin-color-text-strong);
+}
+
+@media (max-width: 900px) {
+  #panel-finance.finance-panel .finance-tool-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 #panel-finance.finance-panel .finance-table-wrap,
