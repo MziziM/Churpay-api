@@ -86,6 +86,7 @@
     operationsChildrenRows: [],
     operationsChildrenCheckInRows: [],
     operationsChildrenService: null,
+    operationsChildrenHouseholdRouteMode: "unknown",
     operationsDesk: createInitialOperationsDeskState(),
     operationsChildrenEditor: createInitialOperationsChildrenEditorState(),
   };
@@ -870,21 +871,57 @@
     }
   }
 
+  function operationsChildrenUnavailableMessage() {
+    return "Children's Church household profiles are unavailable on this deploy right now. Check-ins still work.";
+  }
+
   async function requestAdminChildrenHousehold(params = {}, fallback = {}) {
+    if (state.operationsChildrenHouseholdRouteMode === "unavailable") {
+      return Object.assign({}, fallback || {}, {
+        unavailable: true,
+        error: operationsChildrenUnavailableMessage(),
+      });
+    }
+
     const query = buildQuery(params || {});
     const primaryPath = "/api/admin/church-life/children-household" + query;
     const legacyPath = "/api/admin/church-life/household/children" + query;
-    return safeWorkspaceRequest(
-      () =>
-        apiRequest(primaryPath).catch((err) => {
-          const statusCode = Number(err?.status || 0);
-          if (statusCode === 404 || statusCode === 405 || statusCode === 503) {
-            return apiRequest(legacyPath);
+    const preferredMode = state.operationsChildrenHouseholdRouteMode;
+
+    return safeWorkspaceRequest(async () => {
+      const tryLegacy = async (sourceError) => {
+        try {
+          const data = await apiRequest(legacyPath);
+          state.operationsChildrenHouseholdRouteMode = "legacy";
+          return data;
+        } catch (legacyErr) {
+          const legacyStatus = Number(legacyErr?.status || 0);
+          if (legacyStatus === 404 || legacyStatus === 405 || legacyStatus === 503) {
+            state.operationsChildrenHouseholdRouteMode = "unavailable";
+            const unavailableErr = new Error(operationsChildrenUnavailableMessage());
+            unavailableErr.status = legacyStatus || Number(sourceError?.status || 0) || 503;
+            throw unavailableErr;
           }
-          throw err;
-        }),
-      fallback
-    );
+          throw legacyErr;
+        }
+      };
+
+      if (preferredMode === "legacy") {
+        return tryLegacy();
+      }
+
+      try {
+        const data = await apiRequest(primaryPath);
+        state.operationsChildrenHouseholdRouteMode = "primary";
+        return data;
+      } catch (err) {
+        const statusCode = Number(err?.status || 0);
+        if (statusCode === 404 || statusCode === 405 || statusCode === 503) {
+          return tryLegacy(err);
+        }
+        throw err;
+      }
+    }, fallback);
   }
 
   function createAdminChildrenHouseholdFallback(overrides = {}) {
@@ -2306,14 +2343,18 @@
     }
   }
 
-  function switchTab(tabName, pushHistory = true) {
+  function switchTab(tabName, pushHistory = true, options = {}) {
     const requested = String(tabName || "").trim().toLowerCase();
     const resolved = isTabAllowed(requested) ? requested : firstAllowedTab();
     const activePanelTab = resolved === "communications" ? "operations" : resolved;
+    const resetOperationsView = !!options?.resetOperationsView;
 
     if (resolved === "communications") {
       state.communicationsEntry = "followups";
       state.operationsView = "followups";
+    }
+    if (resolved === "operations" && resetOperationsView) {
+      state.operationsView = "overview";
     }
 
     state.currentTab = resolved;
@@ -9133,6 +9174,7 @@
   async function refreshAll() {
     showInlineStatus("Refreshing portal data...", "info");
     state.currentTab = pathToTab(window.location.pathname);
+    state.operationsChildrenHouseholdRouteMode = "unknown";
     await Promise.all([loadProfile(), loadChurch(), loadFunds()]);
     await loadPortalSettings();
     showInlineStatus("Portal refreshed.", "info");
@@ -9155,6 +9197,7 @@
     state.operationsView = "overview";
     state.operationsGroupId = "";
     state.operationsGroupRows = [];
+    state.operationsChildrenHouseholdRouteMode = "unknown";
     state.statementFilters = { from: "", to: "", allStatuses: false };
     renderQrCard(null);
     syncChurchLifeViewUi();
@@ -9236,7 +9279,7 @@
     $$(".nav-link[data-tab]").forEach((node) => {
       node.addEventListener("click", () => {
         const tab = node.getAttribute("data-tab") || "dashboard";
-        switchTab(tab, true);
+        switchTab(tab, true, { resetOperationsView: tab === "operations" });
       });
     });
   }
@@ -9326,7 +9369,7 @@
       if (!trigger) return;
       const tab = String(trigger.getAttribute("data-jump-tab") || "").trim();
       if (!tab) return;
-      switchTab(tab, true);
+      switchTab(tab, true, { resetOperationsView: tab === "operations" });
     });
 
     el.chartRangeSelect.addEventListener("change", async () => {
@@ -10188,7 +10231,7 @@
 
     window.addEventListener("popstate", () => {
       const parsed = pathToTab(window.location.pathname);
-      switchTab(parsed, false);
+      switchTab(parsed, false, { resetOperationsView: parsed === "operations" });
     });
   }
 
