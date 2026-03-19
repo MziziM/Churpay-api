@@ -1754,7 +1754,7 @@
     if (el.operationsFollowupsTitle) {
       el.operationsFollowupsTitle.textContent = commsActive ? "Follow-ups" : "CRM & Follow-up";
     }
-    if (el.createFollowupBtn) el.createFollowupBtn.textContent = commsActive ? "Create follow-up" : "New follow-up";
+    if (el.createFollowupBtn) el.createFollowupBtn.textContent = commsActive ? "Create follow-up" : "Create care follow-up";
     if (el.operationsVisitorsContext) {
       el.operationsVisitorsContext.classList.toggle("hidden", !visitorsActive);
     }
@@ -1762,14 +1762,14 @@
       el.operationsVisitorsIntro.classList.toggle("hidden", !visitorsActive);
     }
     if (el.operationsVisitorsTitle) {
-      el.operationsVisitorsTitle.textContent = visitorsActive ? "Visitors & next steps" : commsActive ? "Visitors" : "Auto follow-ups";
+      el.operationsVisitorsTitle.textContent = visitorsActive ? "Visitors & next steps" : commsActive ? "Visitors" : "Visitor signals";
     }
     if (el.runAutoFollowupsBtn) {
       el.runAutoFollowupsBtn.textContent = visitorsActive
         ? "Review visitor follow-ups"
         : commsActive
           ? "Run visitor follow-ups"
-          : "Run auto follow-ups";
+          : "Open Comms";
     }
     if (el.operationsBroadcastsTitle) el.operationsBroadcastsTitle.textContent = "Broadcasts";
     if (el.sendBroadcastBtn) el.sendBroadcastBtn.textContent = commsActive ? "Send broadcast message" : "Send broadcast";
@@ -1835,7 +1835,7 @@
     }
 
     if (view === "followups") {
-      el.operationsMeta.textContent = "CRM, visitor follow-up, and group rhythms stay together without splitting care from context.";
+      el.operationsMeta.textContent = "Review care context and groups here. Use Comms for visitor follow-up execution, broadcasts, and messaging.";
       return;
     }
 
@@ -5756,10 +5756,10 @@
         : !followups.length
           ? isCommunicationsTab()
             ? "The follow-up queue is clear right now."
-            : "No follow-up tasks are waiting right now."
+            : "No care follow-up tasks are waiting right now."
           : isCommunicationsTab()
             ? `${formatCount(openRows.length)} open task(s), ${formatCount(urgentRows.length)} urgent, and ${formatCount(mineRows.length)} assigned to you.`
-            : `${formatCount(openRows.length)} open task(s), ${formatCount(urgentRows.length)} urgent, and ${formatCount(mineRows.length)} assigned to you.`;
+            : `${formatCount(openRows.length)} open care task(s), ${formatCount(urgentRows.length)} urgent, and ${formatCount(mineRows.length)} assigned to you. Open Comms for visitor follow-up execution.`;
     }
 
     if (el.operationsFollowupsBody) {
@@ -5771,7 +5771,7 @@
             ? followupsData?.error || "Follow-ups are unavailable."
             : isCommunicationsTab()
               ? "No follow-up tasks waiting right now."
-              : "No follow-ups waiting right now."
+              : "No care follow-ups waiting right now."
         );
       } else {
         el.operationsFollowupsBody.innerHTML = followups
@@ -5852,7 +5852,7 @@
           ? `${formatCount(previewRows.length)} visitor and care candidate(s) ready for review. Start here for first-time guests and people who need a next step.`
           : isCommunicationsTab()
             ? `${formatCount(previewRows.length)} visitor and care candidate(s) ready for review.`
-            : `${formatCount(previewRows.length)} candidate(s) across a ${formatCount(meta.sampleLimit || previewRows.length)}-person sample.`;
+            : `${formatCount(previewRows.length)} visitor and care candidate(s) previewed here. Open Comms to work the visitor queue.`;
       }
     }
 
@@ -9783,6 +9783,12 @@
 
     if (el.runAutoFollowupsBtn) {
       el.runAutoFollowupsBtn.addEventListener("click", async () => {
+        if (!isCommunicationsTab()) {
+          state.communicationsEntry = "visitors";
+          state.operationsView = communicationsEntryView("visitors");
+          switchTab("communications", true);
+          return;
+        }
         try {
           setBusy(el.runAutoFollowupsBtn, true, "Running...", "Run auto follow-ups");
           await runAutoFollowups();
