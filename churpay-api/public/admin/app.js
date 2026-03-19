@@ -7583,6 +7583,12 @@
   function renderOperationsChildren(childrenData, checkinsData) {
     const children = Array.isArray(childrenData?.children) ? childrenData.children : [];
     const checkIns = Array.isArray(checkinsData?.checkIns) ? checkinsData.checkIns : [];
+    const checkedOutCount =
+      Number.isFinite(Number(checkinsData?.summary?.checkedOutCount)) ? Number(checkinsData.summary.checkedOutCount) : 0;
+    const checkedInCount =
+      Number.isFinite(Number(checkinsData?.summary?.checkedInCount))
+        ? Number(checkinsData.summary.checkedInCount)
+        : checkIns.filter((row) => String(row?.status || "").trim().toUpperCase() !== "CHECKED_OUT").length;
     const householdCount = children.filter((row) => String(row?.source || "").toUpperCase() === "HOUSEHOLD").length;
     const walkInCount = children.filter((row) => String(row?.source || "").toUpperCase() === "WALK_IN").length;
     state.operationsChildrenRows = children;
@@ -7597,10 +7603,20 @@
 
     if (el.operationsChildrenMeta) {
       const parts = [];
-      if (childrenData?.unavailable) parts.push(childrenData?.error || "Children profiles are unavailable right now.");
-      else parts.push(`${formatCount(children.length)} child profile(s) loaded.`);
+      if (childrenData?.unavailable) {
+        if (checkIns.length) {
+          parts.push("Household child profiles are unavailable right now.");
+          parts.push(`Showing ${formatCount(checkIns.length)} child(ren) from the current service roster instead.`);
+        } else {
+          parts.push(childrenData?.error || "Children profiles are unavailable right now.");
+        }
+      } else {
+        parts.push(`${formatCount(children.length)} child profile(s) loaded.`);
+      }
       if (!checkinsData?.unavailable && checkinsData?.service?.serviceName) {
-        parts.push(`Live service: ${checkinsData.service.serviceName}.`);
+        parts.push(
+          `${checkinsData.service.serviceName}: ${formatCount(checkedInCount)} checked in, ${formatCount(checkedOutCount)} checked out.`
+        );
       }
       el.operationsChildrenMeta.textContent = parts.join(" ");
     }
@@ -7610,7 +7626,11 @@
         renderEmpty(
           el.operationsChildrenBody,
           5,
-          childrenData?.unavailable ? childrenData?.error || "Children profiles are unavailable." : "No children profiles yet."
+          childrenData?.unavailable && checkIns.length
+            ? "Household child profiles are unavailable on this deploy. Use the current service roster on the right."
+            : childrenData?.unavailable
+              ? childrenData?.error || "Children profiles are unavailable."
+              : "No children profiles yet."
         );
       } else {
         el.operationsChildrenBody.innerHTML = children
@@ -7657,23 +7677,31 @@
         renderEmpty(
           el.operationsChildrenCheckinsBody,
           5,
-          checkinsData?.unavailable ? checkinsData?.error || "Children check-ins are unavailable." : "No open children check-ins right now."
+          checkinsData?.unavailable ? checkinsData?.error || "Children check-ins are unavailable." : "No children in the current service roster yet."
         );
       } else {
         el.operationsChildrenCheckinsBody.innerHTML = checkIns
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.childName || row.childMemberName || "Child")}</td>
-              <td>${escapeHtml(row.parentName || row.parentMemberName || "-")}</td>
-              <td>${escapeHtml(row.serviceName || checkinsData?.service?.serviceName || "-")}</td>
-              <td>${escapeHtml(formatDate(row.checkedInAt || row.createdAt))}</td>
-              <td class="member-actions-cell">
-                <div class="actions-cell">
-                  <button class="btn ghost" type="button" data-child-checkin-action="pickup" data-id="${escapeHtml(row.id)}">Pickup</button>
-                </div>
-              </td>
-            </tr>
-          `)
+          .map((row) => {
+            const status = String(row?.status || "").trim().toUpperCase() || "CHECKED_IN";
+            const lastMovement = row?.checkedOutAt || row?.checkedInAt || row?.createdAt || null;
+            return `
+              <tr>
+                <td>${escapeHtml(row.childName || row.childMemberName || "Child")}</td>
+                <td>${escapeHtml(row.parentName || row.parentMemberName || "-")}</td>
+                <td><span class="badge ${workspaceBadgeClass(status)}">${escapeHtml(labelizeToken(status, "Checked in"))}</span></td>
+                <td>${escapeHtml(formatDate(lastMovement))}</td>
+                <td class="member-actions-cell">
+                  <div class="actions-cell">
+                    ${
+                      status === "CHECKED_OUT"
+                        ? `<span class="table-note">Checked out</span>`
+                        : `<button class="btn ghost" type="button" data-child-checkin-action="pickup" data-id="${escapeHtml(row.id)}">Pickup</button>`
+                    }
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
           .join("");
       }
     }
@@ -8908,7 +8936,7 @@
 
       const [childrenData, checkinsData] = await Promise.all([
         loadAdminChildrenHouseholdData({ includeAll: true, limit: 40 }),
-        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/children-check-ins" + buildQuery({ status: "open", limit: 40 })), {
+        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/children-check-ins" + buildQuery({ status: "all", limit: 80 })), {
           checkIns: [],
           summary: {},
           service: null,
