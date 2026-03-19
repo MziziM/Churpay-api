@@ -425,6 +425,36 @@ img {
   margin: 0;
 }
 
+.people-record-dialog .people-record-card {
+  width: min(1180px, calc(100vw - 28px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: clamp(20px, 3vw, 30px);
+  border-color: var(--admin-surface-panel-border);
+  border-radius: 28px;
+  background: var(--admin-surface-panel-bg);
+  box-shadow: var(--admin-shadow-panel);
+}
+
+.people-record-dialog .people-record-head {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--admin-color-border-soft);
+}
+
+.people-record-dialog .people-record-head h3,
+.people-record-dialog .people-record-head .meta-line {
+  margin: 0;
+}
+
+.people-record-dialog .people-record-foot {
+  padding-top: 16px;
+  border-top: 1px solid var(--admin-color-border-soft);
+}
+
+.people-record-dialog .people-member-detail-body {
+  padding-right: 4px;
+}
+
 .member-edit-dialog {
   width: min(760px, calc(100vw - 24px));
 }
@@ -3420,6 +3450,26 @@ html[data-theme="light"] .btn.danger {
   border-radius: 22px;
   background: var(--admin-surface-frame-bg);
   box-shadow: var(--admin-surface-frame-shadow);
+}
+
+#panel-members.people-panel .people-member-launch-card {
+  display: grid;
+  gap: 8px;
+  padding: 18px 22px;
+  border: 1px dashed var(--admin-color-border-soft);
+  border-radius: 20px;
+  background: var(--admin-surface-inline-bg);
+}
+
+#panel-members.people-panel .people-member-launch-card h3,
+#panel-members.people-panel .people-member-launch-card .meta-line {
+  margin: 0;
+}
+
+#panel-members.people-panel .people-member-launch-card h3 {
+  color: var(--admin-color-text-strong);
+  font-size: 1rem;
+  font-weight: 800;
 }
 
 #panel-members.people-panel .people-member-detail-head {

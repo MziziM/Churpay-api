@@ -376,6 +376,8 @@
     refreshMembersBtn: $("refreshMembersBtn"),
     memberMeta: $("memberMeta"),
     membersBody: $("membersBody"),
+    memberRecordDialog: $("memberRecordDialog"),
+    memberRecordCloseBtn: $("memberRecordCloseBtn"),
     memberDetailTitle: $("memberDetailTitle"),
     memberDetailMeta: $("memberDetailMeta"),
     memberDetailBody: $("memberDetailBody"),
@@ -1604,6 +1606,33 @@
       el.promptDialog.showModal();
       window.setTimeout(() => el.promptInput.focus(), 20);
     });
+  }
+
+  function openMemberRecordDialog() {
+    const blockingDialogOpen =
+      !!el.memberRecordDialog &&
+      !el.memberRecordDialog.open &&
+      !!Array.from(document.querySelectorAll("dialog[open]")).find((node) => node !== el.memberRecordDialog);
+    if (!el.memberRecordDialog || blockingDialogOpen) {
+      return false;
+    }
+    if (typeof el.memberRecordDialog.showModal !== "function") {
+      el.memberRecordDialog.setAttribute("open", "open");
+      return true;
+    }
+    if (!el.memberRecordDialog.open) {
+      el.memberRecordDialog.showModal();
+    }
+    return true;
+  }
+
+  function closeMemberRecordDialog() {
+    if (!el.memberRecordDialog || !el.memberRecordDialog.open) return;
+    if (typeof el.memberRecordDialog.close === "function") {
+      el.memberRecordDialog.close();
+      return;
+    }
+    el.memberRecordDialog.removeAttribute("open");
   }
 
   function renderSkeletonRows(tbody, cols, rows = 4) {
@@ -4725,6 +4754,7 @@
       if (!rows.length) {
         state.selectedMemberId = "";
         renderEmpty(el.membersBody, 6, "No members found for current filters.");
+        closeMemberRecordDialog();
         renderSelectedMemberDetail(null);
       } else {
         const canEditRoles = isChurchAdminRole(state.profile?.role);
@@ -4809,6 +4839,7 @@
 
         const selectedRow = rows.find((member) => memberRowKey(member) === String(state.selectedMemberId || ""));
         if (!selectedRow) {
+          closeMemberRecordDialog();
           state.selectedMemberId = memberRowKey(rows[0]);
         }
         updateMemberRowSelection();
@@ -4817,12 +4848,13 @@
 
       el.memberMeta.textContent = !rows.length
         ? "No members match the current filters."
-        : `Showing ${rows.length} of ${Number(meta.count || rows.length)} members. Select a row to view the full registered record.`;
+        : `Showing ${rows.length} of ${Number(meta.count || rows.length)} members. Click a row to open the full registered record.`;
     } catch (err) {
       if (err.status === 404) {
         state.selectedMemberId = "";
         renderEmpty(el.membersBody, 6, "Members endpoint is not enabled yet on this deploy.");
         el.memberMeta.textContent = "Members endpoint unavailable.";
+        closeMemberRecordDialog();
         renderSelectedMemberDetail(null);
         return;
       }
@@ -10619,6 +10651,7 @@
         if (!memberId) return;
         state.selectedMemberId = memberId;
         updateMemberRowSelection();
+        openMemberRecordDialog();
         void syncSelectedMemberDetail();
       };
 
@@ -10640,6 +10673,12 @@
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
         selectMemberFromRow(row);
+      });
+    }
+
+    if (el.memberRecordCloseBtn) {
+      el.memberRecordCloseBtn.addEventListener("click", () => {
+        closeMemberRecordDialog();
       });
     }
 

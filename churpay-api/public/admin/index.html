@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260319l" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260319m" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -114,6 +114,23 @@
         <button id="payfastConnectSubmitBtn" type="button" class="btn primary">Test &amp; Connect</button>
       </menu>
     </form>
+  </dialog>
+
+  <dialog id="memberRecordDialog" class="confirm-dialog confirm-dialog-wide people-record-dialog">
+    <div class="confirm-card dialog-form people-record-card">
+      <div class="dialog-head people-record-head">
+        <div>
+          <h3 id="memberDetailTitle">Member record</h3>
+          <p id="memberDetailMeta" class="meta-line">Select a member row to open the full registered record in an editable format.</p>
+        </div>
+      </div>
+      <div id="memberDetailBody" class="dialog-body people-member-detail-body empty-state">
+        Select a member row to open contact details, address, household, children, and church activity in a full member record form.
+      </div>
+      <menu class="dialog-foot people-record-foot">
+        <button id="memberRecordCloseBtn" type="button" class="btn ghost">Close</button>
+      </menu>
+    </div>
   </dialog>
 
   <section id="authView" class="auth-view">
@@ -968,16 +985,9 @@
               </table>
             </div>
 
-            <div class="card people-member-detail-card">
-              <div class="card-head people-member-detail-head">
-                <div>
-                  <h3 id="memberDetailTitle">Member record</h3>
-                  <p id="memberDetailMeta" class="meta-line">Select a member row to open the full registered record in an editable format.</p>
-                </div>
-              </div>
-              <div id="memberDetailBody" class="people-member-detail-body empty-state">
-                Select a member row to open contact details, address, household, children, and church activity in a full member record form.
-              </div>
+            <div class="card people-member-launch-card">
+              <h3>Open member record</h3>
+              <p class="meta-line">Click any member row to open the full registered record in an editable modal.</p>
             </div>
           </div>
         </section>
@@ -2479,6 +2489,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260319l"></script>
+  <script src="/admin/app.js?v=20260319m"></script>
 </body>
 </html>
