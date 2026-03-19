@@ -3073,7 +3073,16 @@ html[data-theme="light"] .btn.danger {
   cursor: pointer;
 }
 
+#operationsViewFollowups .operations-followup-members-table tbody tr[data-followup-member-key] {
+  cursor: pointer;
+}
+
 #operationsViewFollowups .operations-followups-table tbody tr[data-followup-id].is-selected {
+  background: var(--admin-table-row-hover);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+#operationsViewFollowups .operations-followup-members-table tbody tr[data-followup-member-key].is-selected {
   background: var(--admin-table-row-hover);
   box-shadow: inset 3px 0 0 var(--primary);
 }
@@ -3157,6 +3166,11 @@ html[data-theme="light"] .btn.danger {
 }
 
 #operationsViewFollowups .operations-followup-detail-card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+#operationsViewFollowups .operations-followup-members-card {
   display: grid;
   gap: var(--space-3);
 }

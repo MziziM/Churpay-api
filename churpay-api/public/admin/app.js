@@ -385,6 +385,8 @@
     operationsFollowupDetailMeta: $("operationsFollowupDetailMeta"),
     operationsFollowupDetailBody: $("operationsFollowupDetailBody"),
     operationsFollowupOpenPeopleBtn: $("operationsFollowupOpenPeopleBtn"),
+    operationsFollowupMembersMeta: $("operationsFollowupMembersMeta"),
+    operationsFollowupMembersBody: $("operationsFollowupMembersBody"),
     operationsAttendanceMeta: $("operationsAttendanceMeta"),
     refreshOperationsAttendanceBtn: $("refreshOperationsAttendanceBtn"),
     operationsAttendanceTracked: $("operationsAttendanceTracked"),
@@ -5850,10 +5852,72 @@
     return state.operationsFollowupRows.find((row) => String(row?.id || "") === String(state.operationsFollowupSelectedId || "")) || null;
   }
 
+  function followupMemberKey(row) {
+    return String(row?.memberPk || row?.memberId || row?.personName || "").trim();
+  }
+
+  function selectedFollowupMemberKey() {
+    return followupMemberKey(currentOperationsFollowupRow());
+  }
+
+  function buildOperationsFollowupMemberRows(followups = []) {
+    const memberMap = new Map();
+    followups.forEach((row) => {
+      if (row?.isVisitorProfile) return;
+      const key = followupMemberKey(row);
+      if (!key) return;
+      const existing = memberMap.get(key) || {
+        key,
+        memberPk: row?.memberPk || null,
+        memberId: row?.memberId || null,
+        personName: row?.personName || row?.memberId || "Member",
+        contactLine: formatContactLine(row?.memberPhone, row?.memberEmail),
+        openCount: 0,
+        urgentCount: 0,
+        nextDueAt: null,
+        rows: [],
+      };
+      existing.rows.push(row);
+      if (!isDoneLikeStatus(row?.status)) {
+        existing.openCount += 1;
+        if (["URGENT", "HIGH"].includes(String(row?.priority || "").toUpperCase())) {
+          existing.urgentCount += 1;
+        }
+        const dueAt = row?.dueAt || row?.createdAt || null;
+        if (dueAt && (!existing.nextDueAt || new Date(dueAt).getTime() < new Date(existing.nextDueAt).getTime())) {
+          existing.nextDueAt = dueAt;
+        }
+      }
+      if (!existing.contactLine) {
+        existing.contactLine = formatContactLine(row?.memberPhone, row?.memberEmail);
+      }
+      memberMap.set(key, existing);
+    });
+    return Array.from(memberMap.values()).sort((a, b) => {
+      const aUrgent = Number(a.urgentCount || 0);
+      const bUrgent = Number(b.urgentCount || 0);
+      if (bUrgent !== aUrgent) return bUrgent - aUrgent;
+      const aOpen = Number(a.openCount || 0);
+      const bOpen = Number(b.openCount || 0);
+      if (bOpen !== aOpen) return bOpen - aOpen;
+      return String(a.personName || "").localeCompare(String(b.personName || ""));
+    });
+  }
+
   function updateOperationsFollowupRowSelection() {
     if (!el.operationsFollowupsBody) return;
     Array.from(el.operationsFollowupsBody.querySelectorAll("tr[data-followup-id]")).forEach((rowEl) => {
       const active = String(rowEl.getAttribute("data-followup-id") || "") === String(state.operationsFollowupSelectedId || "");
+      rowEl.classList.toggle("is-selected", active);
+      rowEl.setAttribute("aria-selected", active ? "true" : "false");
+    });
+  }
+
+  function updateOperationsFollowupMemberSelection() {
+    if (!el.operationsFollowupMembersBody) return;
+    const currentKey = selectedFollowupMemberKey();
+    Array.from(el.operationsFollowupMembersBody.querySelectorAll("tr[data-followup-member-key]")).forEach((rowEl) => {
+      const active = String(rowEl.getAttribute("data-followup-member-key") || "") === currentKey;
       rowEl.classList.toggle("is-selected", active);
       rowEl.setAttribute("aria-selected", active ? "true" : "false");
     });
@@ -6085,6 +6149,53 @@
     switchTab("members", true);
   }
 
+  function renderOperationsFollowupMemberList(followupsData, followups) {
+    if (el.operationsFollowupMembersMeta) {
+      const memberRows = buildOperationsFollowupMemberRows(followups);
+      el.operationsFollowupMembersMeta.textContent = followupsData?.unavailable
+        ? followupsData?.error || "Member follow-up list is unavailable right now."
+        : !memberRows.length
+          ? "No member-linked follow-ups are active right now."
+          : `${formatCount(memberRows.length)} church member(s) currently have follow-up context loaded here.`;
+    }
+    if (!el.operationsFollowupMembersBody) return;
+    const memberRows = buildOperationsFollowupMemberRows(followups);
+    if (!memberRows.length) {
+      renderEmpty(
+        el.operationsFollowupMembersBody,
+        4,
+        followupsData?.unavailable
+          ? followupsData?.error || "Member follow-up list is unavailable."
+          : "No church members are currently in the follow-up queue."
+      );
+      return;
+    }
+    el.operationsFollowupMembersBody.innerHTML = memberRows
+      .slice(0, 18)
+      .map((row) => {
+        const nextDue = row.nextDueAt ? formatDate(row.nextDueAt) : "No due date";
+        const metaLine = joinWorkspaceBits([
+          row.memberId ? `Member ID ${row.memberId}` : "",
+          row.urgentCount > 0 ? `${formatCount(row.urgentCount)} urgent` : "",
+        ]);
+        return `
+          <tr data-followup-member-key="${escapeHtml(row.key)}" tabindex="0" aria-selected="false">
+            <td>
+              <div class="followup-queue-cell">
+                <strong class="followup-queue-name">${escapeHtml(row.personName || "Member")}</strong>
+                ${metaLine ? `<div class="followup-queue-subline">${escapeHtml(metaLine)}</div>` : ""}
+              </div>
+            </td>
+            <td>${escapeHtml(row.contactLine || "No contact details")}</td>
+            <td>${escapeHtml(formatCount(row.openCount || 0))}</td>
+            <td>${escapeHtml(nextDue)}</td>
+          </tr>
+        `;
+      })
+      .join("");
+    updateOperationsFollowupMemberSelection();
+  }
+
   function renderOperationsFollowups(followupsData, autoPreviewData) {
     const followups = Array.isArray(followupsData?.followups) ? followupsData.followups : [];
     const openRows = followups.filter((row) => !isDoneLikeStatus(row.status));
@@ -6209,6 +6320,8 @@
         void syncOperationsFollowupDetail();
       }
     }
+
+    renderOperationsFollowupMemberList(followupsData, followups);
 
     if (el.operationsAutoFollowupsMeta) {
       if (autoPreviewData?.unavailable) {
@@ -10188,6 +10301,37 @@
         event.preventDefault();
         state.operationsFollowupSelectedId = String(row.getAttribute("data-followup-id") || "").trim();
         updateOperationsFollowupRowSelection();
+        void syncOperationsFollowupDetail();
+      });
+    }
+
+    if (el.operationsFollowupMembersBody) {
+      el.operationsFollowupMembersBody.addEventListener("click", (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const row = target.closest("tr[data-followup-member-key]");
+        if (!row) return;
+        const memberKey = String(row.getAttribute("data-followup-member-key") || "").trim();
+        const nextRow = state.operationsFollowupRows.find((item) => followupMemberKey(item) === memberKey);
+        if (!nextRow) return;
+        state.operationsFollowupSelectedId = String(nextRow.id || "").trim();
+        updateOperationsFollowupRowSelection();
+        updateOperationsFollowupMemberSelection();
+        void syncOperationsFollowupDetail();
+      });
+      el.operationsFollowupMembersBody.addEventListener("keydown", (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const row = target.closest("tr[data-followup-member-key]");
+        if (!row) return;
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        const memberKey = String(row.getAttribute("data-followup-member-key") || "").trim();
+        const nextRow = state.operationsFollowupRows.find((item) => followupMemberKey(item) === memberKey);
+        if (!nextRow) return;
+        state.operationsFollowupSelectedId = String(nextRow.id || "").trim();
+        updateOperationsFollowupRowSelection();
+        updateOperationsFollowupMemberSelection();
         void syncOperationsFollowupDetail();
       });
     }
