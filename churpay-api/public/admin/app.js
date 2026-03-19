@@ -47,7 +47,7 @@
     financeRecurringResult: null,
     financeGivingLinkResult: null,
     txRows: [],
-    txMeta: { limit: 25, offset: 0, count: 0, returned: 0 },
+    txMeta: { limit: 50, offset: 0, count: 0, returned: 0 },
     txFilters: {
       search: "",
       fundId: "",
@@ -55,7 +55,7 @@
       status: "",
       from: "",
       to: "",
-      limit: 25,
+      limit: 50,
     },
     members: [],
     memberRecordCache: {},
@@ -708,6 +708,33 @@
     const n = Number(value || 0);
     if (!Number.isFinite(n)) return "R 0.00";
     return `R ${n.toFixed(2)}`;
+  }
+
+  function renderTransactionChargeSummary(tx) {
+    const amount = formatMoney(tx?.amount);
+    const churPayFee = formatMoney(tx?.platformFeeAmount);
+    const payfastFee = formatMoney(tx?.payfastFeeAmount);
+    const netReceived = formatMoney(tx?.churchNetAmount);
+    return `
+      <div class="transaction-charge-cell">
+        <div class="transaction-charge-main">${escapeHtml(amount)}</div>
+        <div class="transaction-charge-meta">ChurPay ${escapeHtml(churPayFee)} | PayFast ${escapeHtml(payfastFee)}</div>
+        <div class="transaction-charge-meta">Net ${escapeHtml(netReceived)}</div>
+      </div>
+    `;
+  }
+
+  function renderTransactionFundDisplay(tx) {
+    const fundName = tx?.fundName || tx?.fundCode || "-";
+    const source = String(tx?.paymentSource || "").toUpperCase();
+    const note = source === "EVENT_TICKET" ? "Event ticket" : (tx?.fundCode && tx?.fundCode !== fundName ? String(tx.fundCode) : "");
+    if (!note) return escapeHtml(fundName);
+    return `
+      <div class="transaction-fund-cell">
+        <div class="transaction-fund-main">${escapeHtml(fundName)}</div>
+        <div class="transaction-fund-meta">${escapeHtml(note)}</div>
+      </div>
+    `;
   }
 
   function formatMoneyFromCents(value) {
@@ -4239,7 +4266,7 @@
   }
 
   async function loadTransactions() {
-    renderSkeletonRows(el.transactionsBody, 12, 7);
+    renderSkeletonRows(el.transactionsBody, 9, 7);
 
     const query = txQueryFromFilters(state.txFilters);
     const data = await apiRequest("/api/admin/dashboard/transactions/recent" + buildQuery(query));
@@ -4255,7 +4282,7 @@
     };
 
     if (!rows.length) {
-      renderEmpty(el.transactionsBody, 12, "No transactions match your filters.", "Clear filters", "clearTxFiltersBtn");
+      renderEmpty(el.transactionsBody, 9, "No transactions match your filters.", "Clear filters", "clearTxFiltersBtn");
       window.setTimeout(() => {
         const node = $("clearTxFiltersBtn");
         if (node) node.addEventListener("click", resetTransactionFilters, { once: true });
@@ -4270,11 +4297,8 @@
           return `
             <tr>
               <td>${escapeHtml(tx.reference || "-")}</td>
-              <td>${escapeHtml(formatMoney(tx.amount))}</td>
-              <td>${escapeHtml(formatMoney(tx.platformFeeAmount))}</td>
-              <td>${escapeHtml(formatMoney(tx.payfastFeeAmount))}</td>
-              <td>${escapeHtml(formatMoney(tx.churchNetAmount))}</td>
-              <td>${escapeHtml(tx.fundName || tx.fundCode || "-")}</td>
+              <td>${renderTransactionChargeSummary(tx)}</td>
+              <td>${renderTransactionFundDisplay(tx)}</td>
               <td>${escapeHtml(formatPayerDisplay(tx))}</td>
               <td>${escapeHtml(method)}</td>
               <td>${escapeHtml(channel)}</td>
@@ -10215,7 +10239,7 @@
     state.txFilters.status = el.txStatusSelect.value || "";
     state.txFilters.from = el.txFromInput.value || "";
     state.txFilters.to = el.txToInput.value || "";
-    state.txFilters.limit = Math.max(1, Math.min(200, Number(el.txLimitInput.value || 25)));
+    state.txFilters.limit = Math.max(1, Math.min(200, Number(el.txLimitInput.value || 50)));
   }
 
   function writeTxFiltersToInputs() {
@@ -10225,7 +10249,7 @@
     el.txStatusSelect.value = state.txFilters.status;
     el.txFromInput.value = state.txFilters.from;
     el.txToInput.value = state.txFilters.to;
-    el.txLimitInput.value = String(state.txFilters.limit || 25);
+    el.txLimitInput.value = String(state.txFilters.limit || 50);
   }
 
   function resetTransactionFilters() {
@@ -10236,7 +10260,7 @@
       status: "",
       from: "",
       to: "",
-      limit: 25,
+      limit: 50,
     };
     state.txMeta.offset = 0;
     writeTxFiltersToInputs();

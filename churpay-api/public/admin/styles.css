@@ -3897,6 +3897,26 @@ html[data-theme="light"] .btn.danger {
   background: var(--admin-surface-table-row-hover);
 }
 
+#panel-transactions .transaction-charge-cell,
+#panel-transactions .transaction-fund-cell {
+  display: grid;
+  gap: 4px;
+  min-width: 170px;
+}
+
+#panel-transactions .transaction-charge-main,
+#panel-transactions .transaction-fund-main {
+  font-weight: 700;
+  color: var(--admin-color-text-strong);
+}
+
+#panel-transactions .transaction-charge-meta,
+#panel-transactions .transaction-fund-meta {
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: var(--admin-color-text-muted);
+}
+
 #panel-dashboard.super-overview-panel {
   gap: var(--space-5);
   padding: var(--space-5);
