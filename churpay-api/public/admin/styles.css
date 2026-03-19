@@ -3534,6 +3534,11 @@ html[data-theme="light"] .btn.danger {
   max-width: 520px;
 }
 
+#panel-members.people-panel .people-member-section-action {
+  align-self: start;
+  min-width: 220px;
+}
+
 #panel-members.people-panel .people-member-readonly-strip {
   display: grid;
   gap: 12px;

@@ -5136,11 +5136,17 @@
           </section>
 
           <section class="people-member-detail-section people-member-detail-section-wide">
-            <h3>Family</h3>
+            <div class="people-member-form-section-head">
+              <div>
+                <p class="meta-line">Household and family</p>
+                <h3>Household children</h3>
+              </div>
+              <button type="button" class="btn ghost people-member-section-action" data-member-children-action="open">Open Children&apos;s Church</button>
+            </div>
+            <p class="meta-line">These are household child profiles linked to this member as parent or guardian.</p>
             <div class="people-member-detail-stack">
               <div>
-                <p class="meta-line">Children</p>
-                ${formatOperationsFollowupChildren(children)}
+                ${formatPeopleMemberChildren(children)}
               </div>
               <div>
                 <p class="meta-line">Relationships</p>
@@ -5227,6 +5233,16 @@
     } finally {
       setBusy(saveBtn, false, "Saving...", "Save member record");
     }
+  }
+
+  function openSelectedMemberChildrenWorkspace() {
+    if (!isTabAllowed("operations")) {
+      toast("Church Life is not available in this role.", "info");
+      return;
+    }
+    closeMemberRecordDialog();
+    switchTab("operations", true);
+    setOperationsView("children");
   }
 
   async function syncSelectedMemberDetail() {
@@ -6237,6 +6253,31 @@
       <ul class="operations-followup-detail-list">
         ${activeChildren
           .slice(0, 5)
+          .map((row) => {
+            const meta = joinWorkspaceBits([
+              row.relationship ? labelizeToken(row.relationship, "") : "",
+              row.schoolGrade || "",
+              row.dateOfBirth ? formatDateOnly(row.dateOfBirth) : "",
+            ]);
+            return `
+              <li>
+                <strong>${escapeHtml(row.childName || row.childMemberName || "Child")}</strong>
+                ${meta ? `<span>${escapeHtml(meta)}</span>` : ""}
+              </li>
+            `;
+          })
+          .join("")}
+      </ul>
+    `;
+  }
+
+  function formatPeopleMemberChildren(children = []) {
+    const activeChildren = children.filter((row) => row?.active !== false);
+    if (!activeChildren.length) return `<p class="meta-line">No household children linked to this member record yet.</p>`;
+    return `
+      <ul class="operations-followup-detail-list">
+        ${activeChildren
+          .slice(0, 8)
           .map((row) => {
             const meta = joinWorkspaceBits([
               row.relationship ? labelizeToken(row.relationship, "") : "",
@@ -10683,6 +10724,16 @@
     }
 
     if (el.memberDetailBody) {
+      el.memberDetailBody.addEventListener("click", (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const trigger = target.closest("[data-member-children-action]");
+        if (!trigger) return;
+        const action = String(trigger.getAttribute("data-member-children-action") || "").trim();
+        if (action === "open") {
+          openSelectedMemberChildrenWorkspace();
+        }
+      });
       el.memberDetailBody.addEventListener("submit", (event) => {
         const target = event.target;
         if (!(target instanceof HTMLFormElement)) return;
