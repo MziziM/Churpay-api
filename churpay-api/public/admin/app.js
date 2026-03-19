@@ -710,20 +710,6 @@
     return `R ${n.toFixed(2)}`;
   }
 
-  function renderTransactionChargeSummary(tx) {
-    const amount = formatMoney(tx?.amount);
-    const churPayFee = formatMoney(tx?.platformFeeAmount);
-    const payfastFee = formatMoney(tx?.payfastFeeAmount);
-    const netReceived = formatMoney(tx?.churchNetAmount);
-    return `
-      <div class="transaction-charge-cell">
-        <div class="transaction-charge-main">${escapeHtml(amount)}</div>
-        <div class="transaction-charge-meta">ChurPay ${escapeHtml(churPayFee)} | PayFast ${escapeHtml(payfastFee)}</div>
-        <div class="transaction-charge-meta">Net ${escapeHtml(netReceived)}</div>
-      </div>
-    `;
-  }
-
   function renderTransactionFundDisplay(tx) {
     const fundName = tx?.fundName || tx?.fundCode || "-";
     const source = String(tx?.paymentSource || "").toUpperCase();
@@ -4297,7 +4283,7 @@
           return `
             <tr>
               <td>${escapeHtml(tx.reference || "-")}</td>
-              <td>${renderTransactionChargeSummary(tx)}</td>
+              <td>${escapeHtml(formatMoney(tx.amount))}</td>
               <td>${renderTransactionFundDisplay(tx)}</td>
               <td>${escapeHtml(formatPayerDisplay(tx))}</td>
               <td>${escapeHtml(method)}</td>
