@@ -2007,15 +2007,7 @@
 
   function workspaceDockConfigForTab(tabName) {
     const navTab = navTabFor(tabName);
-    if (navTab === "dashboard" || navTab === "operations" || navTab === "communications") return null;
-
-    if (navTab === "finance") {
-      return {
-        label: "Finance tools",
-        title: "Move between the finance overview, transactions, statements, funds, and QR without leaving the same workspace.",
-        tabs: ["finance", "transactions", "statements", "funds", "qr"],
-      };
-    }
+    if (navTab === "dashboard" || navTab === "finance" || navTab === "operations" || navTab === "communications") return null;
 
     return {
       label: "Church workspaces",
