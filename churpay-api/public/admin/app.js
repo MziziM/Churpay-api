@@ -79,7 +79,10 @@
     communicationsEntry: "followups",
     operationsGroupId: "",
     operationsGroupRows: [],
+    operationsAttendanceRows: [],
+    operationsAttendanceSummary: null,
     operationsServiceRows: [],
+    operationsEventRows: [],
     operationsChildrenRows: [],
     operationsChildrenCheckInRows: [],
     operationsChildrenService: null,
@@ -116,39 +119,46 @@
 
   const CHURCH_LIFE_VIEWS = [
     "overview",
+    "attendance",
     "insights",
     "services",
     "followups",
     "prayer",
+    "events",
     "broadcasts",
     "volunteers",
-    "groups",
     "children",
-    "schedules",
   ];
+  const CHURCH_LIFE_VIEW_ALIASES = {
+    groups: "followups",
+    schedules: "volunteers",
+    crm: "followups",
+    events: "events",
+    attendance: "attendance",
+  };
   const CHURCH_LIFE_VIEW_TITLE = {
     overview: "Overview",
+    attendance: "Attendance",
     insights: "Insights",
-    services: "Services",
-    followups: "Follow-ups",
+    services: "Services & Check-ins",
+    followups: "CRM & Follow-up",
     prayer: "Prayer",
+    events: "Events",
     broadcasts: "Broadcasts",
-    volunteers: "Volunteers",
-    groups: "Groups",
-    children: "Children",
-    schedules: "Schedules",
+    volunteers: "Volunteers & Rotas",
+    children: "Children's Church",
   };
-  const CHURCH_LIFE_VIEW_PANEL = {
-    overview: "operationsViewOverview",
-    insights: "operationsViewInsights",
-    services: "operationsViewServices",
-    followups: "operationsViewFollowups",
-    prayer: "operationsViewPrayer",
-    broadcasts: "operationsViewBroadcasts",
-    volunteers: "operationsViewVolunteers",
-    groups: "operationsViewGroups",
-    children: "operationsViewChildren",
-    schedules: "operationsViewSchedules",
+  const CHURCH_LIFE_VIEW_PANELS = {
+    overview: ["operationsViewOverview"],
+    attendance: ["operationsViewAttendance"],
+    insights: ["operationsViewInsights"],
+    services: ["operationsViewServices"],
+    followups: ["operationsViewFollowups", "operationsViewGroups"],
+    prayer: ["operationsViewPrayer"],
+    events: ["operationsViewEvents"],
+    broadcasts: ["operationsViewBroadcasts"],
+    volunteers: ["operationsViewVolunteers", "operationsViewSchedules"],
+    children: ["operationsViewChildren"],
   };
   const CHECKIN_DESK_MODES = ["door", "registration", "event", "kids"];
   const CHECKIN_DOOR_MODES = ["member", "visitor"];
@@ -360,6 +370,23 @@
     operationsShellChip: $("operationsShellChip"),
     communicationsGuideCard: $("communicationsGuideCard"),
     operationsFollowupsTitle: $("operationsFollowupsTitle"),
+    operationsAttendanceMeta: $("operationsAttendanceMeta"),
+    refreshOperationsAttendanceBtn: $("refreshOperationsAttendanceBtn"),
+    operationsAttendanceTracked: $("operationsAttendanceTracked"),
+    operationsAttendanceAverage: $("operationsAttendanceAverage"),
+    operationsAttendancePeak: $("operationsAttendancePeak"),
+    operationsAttendanceLatest: $("operationsAttendanceLatest"),
+    operationsAttendanceForm: $("operationsAttendanceForm"),
+    operationsAttendanceServiceSelect: $("operationsAttendanceServiceSelect"),
+    operationsAttendanceDateInput: $("operationsAttendanceDateInput"),
+    operationsAttendanceTotalInput: $("operationsAttendanceTotalInput"),
+    operationsAttendanceAdultsInput: $("operationsAttendanceAdultsInput"),
+    operationsAttendanceYouthInput: $("operationsAttendanceYouthInput"),
+    operationsAttendanceChildrenInput: $("operationsAttendanceChildrenInput"),
+    operationsAttendanceGuestsInput: $("operationsAttendanceGuestsInput"),
+    operationsAttendanceNotesInput: $("operationsAttendanceNotesInput"),
+    operationsAttendanceSubmitBtn: $("operationsAttendanceSubmitBtn"),
+    operationsAttendanceHistoryBody: $("operationsAttendanceHistoryBody"),
     operationsInsightsMeta: $("operationsInsightsMeta"),
     operationsServicesMeta: $("operationsServicesMeta"),
     createServiceBtn: $("createServiceBtn"),
@@ -431,6 +458,25 @@
     operationsAutoFollowupsMeta: $("operationsAutoFollowupsMeta"),
     operationsAutoFollowupsBody: $("operationsAutoFollowupsBody"),
     operationsPrayerMeta: $("operationsPrayerMeta"),
+    operationsEventsMeta: $("operationsEventsMeta"),
+    refreshOperationsEventsBtn: $("refreshOperationsEventsBtn"),
+    operationsEventResetBtn: $("operationsEventResetBtn"),
+    operationsEventForm: $("operationsEventForm"),
+    operationsEventIdInput: $("operationsEventIdInput"),
+    operationsEventTitleInput: $("operationsEventTitleInput"),
+    operationsEventDateInput: $("operationsEventDateInput"),
+    operationsEventStartsAtInput: $("operationsEventStartsAtInput"),
+    operationsEventEndsAtInput: $("operationsEventEndsAtInput"),
+    operationsEventVenueInput: $("operationsEventVenueInput"),
+    operationsEventPosterUrlInput: $("operationsEventPosterUrlInput"),
+    operationsEventStatusSelect: $("operationsEventStatusSelect"),
+    operationsEventCapacityInput: $("operationsEventCapacityInput"),
+    operationsEventPriceInput: $("operationsEventPriceInput"),
+    operationsEventIsTicketedInput: $("operationsEventIsTicketedInput"),
+    operationsEventNotifyOnPublishInput: $("operationsEventNotifyOnPublishInput"),
+    operationsEventDescriptionInput: $("operationsEventDescriptionInput"),
+    operationsEventSubmitBtn: $("operationsEventSubmitBtn"),
+    operationsEventsBody: $("operationsEventsBody"),
     operationsBroadcastsMeta: $("operationsBroadcastsMeta"),
     sendBroadcastBtn: $("sendBroadcastBtn"),
     operationsBroadcastsTitle: $("operationsBroadcastsTitle"),
@@ -690,6 +736,25 @@
     return new Date(parsed.getTime() - tzOffsetMs).toISOString().slice(0, 16);
   }
 
+  function toTimeInputValue(value) {
+    if (!value) return "";
+    const direct = String(value).trim();
+    if (/^\d{2}:\d{2}$/.test(direct)) return direct;
+    if (/^\d{2}:\d{2}:\d{2}$/.test(direct)) return direct.slice(0, 5);
+    const match = direct.match(/[T\s](\d{2}:\d{2})(?::\d{2})?/);
+    if (match?.[1]) return match[1];
+    const parsed = new Date(direct);
+    if (Number.isNaN(parsed.getTime())) return "";
+    return `${String(parsed.getHours()).padStart(2, "0")}:${String(parsed.getMinutes()).padStart(2, "0")}`;
+  }
+
+  function buildIsoDateTime(dateValue, timeValue, fallbackTime = "09:00") {
+    const dateText = toDateInputValue(dateValue);
+    if (!dateText) return "";
+    const timeText = toTimeInputValue(timeValue) || fallbackTime;
+    return `${dateText}T${timeText}:00`;
+  }
+
   function daysRemaining(value) {
     if (!value) return null;
     const d = new Date(value);
@@ -850,8 +915,8 @@
 
   function selectOperationsGroup(groupId, { refresh = false } = {}) {
     state.operationsGroupId = String(groupId || "").trim();
-    if (state.currentTab !== "operations" || state.operationsView !== "groups" || !state.token) return;
-    loadOperationsWorkspace({ view: "groups", force: refresh }).catch((err) => {
+    if (state.currentTab !== "operations" || normalizeChurchLifeView(state.operationsView) !== "followups" || !state.token) return;
+    loadOperationsWorkspace({ view: "followups", force: refresh }).catch((err) => {
       handlePortalLoadError(err, "Could not load groups.");
     });
   }
@@ -1583,7 +1648,17 @@
 
   function normalizeChurchLifeView(viewName) {
     const key = String(viewName || "overview").trim().toLowerCase();
-    return CHURCH_LIFE_VIEWS.includes(key) ? key : "overview";
+    const canonical = CHURCH_LIFE_VIEW_ALIASES[key] || key;
+    return CHURCH_LIFE_VIEWS.includes(canonical) ? canonical : "overview";
+  }
+
+  function churchLifeVisiblePanels(viewName = state.operationsView) {
+    const view = normalizeChurchLifeView(viewName);
+    if (isCommunicationsTab()) {
+      if (view === "followups") return ["operationsViewFollowups"];
+      if (view === "broadcasts") return ["operationsViewBroadcasts"];
+    }
+    return CHURCH_LIFE_VIEW_PANELS[view] || CHURCH_LIFE_VIEW_PANELS.overview;
   }
 
   function isCommunicationsTab() {
@@ -1632,7 +1707,9 @@
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
 
-    if (el.operationsFollowupsTitle) el.operationsFollowupsTitle.textContent = "Follow-ups";
+    if (el.operationsFollowupsTitle) {
+      el.operationsFollowupsTitle.textContent = commsActive ? "Follow-ups" : "CRM & Follow-up";
+    }
     if (el.createFollowupBtn) el.createFollowupBtn.textContent = commsActive ? "Create follow-up" : "New follow-up";
     if (el.operationsVisitorsContext) {
       el.operationsVisitorsContext.classList.toggle("hidden", !visitorsActive);
@@ -1680,6 +1757,41 @@
 
     if (view === "overview") {
       el.operationsMeta.textContent = "Keep live ministry work visible without turning this into a wall of broken widgets.";
+      return;
+    }
+
+    if (view === "attendance") {
+      el.operationsMeta.textContent = "Track real attendance history against services without leaving Church Life.";
+      return;
+    }
+
+    if (view === "services") {
+      el.operationsMeta.textContent = "Services, arrivals, registration, events desk, and children desk stay together in one operational workspace.";
+      return;
+    }
+
+    if (view === "children") {
+      el.operationsMeta.textContent = "Children's Church keeps roster, check-in, pickup, and child profiles in one calm workspace.";
+      return;
+    }
+
+    if (view === "prayer") {
+      el.operationsMeta.textContent = "Prayer inbox keeps care needs visible, assignable, and easy to reopen when context changes.";
+      return;
+    }
+
+    if (view === "events") {
+      el.operationsMeta.textContent = "Manage church events and keep event desk check-in close to the rest of Church Life.";
+      return;
+    }
+
+    if (view === "volunteers") {
+      el.operationsMeta.textContent = "Volunteer governance, rota schedules, ministries, and reviews stay together here.";
+      return;
+    }
+
+    if (view === "followups") {
+      el.operationsMeta.textContent = "CRM, visitor follow-up, and group rhythms stay together without splitting care from context.";
       return;
     }
 
@@ -1747,8 +1859,9 @@
       button.setAttribute("aria-selected", isActive ? "true" : "false");
     });
 
+    const visiblePanels = new Set(churchLifeVisiblePanels(currentView));
     $$(".operations-view").forEach((panel) => {
-      panel.classList.toggle("hidden", panel.id !== CHURCH_LIFE_VIEW_PANEL[currentView]);
+      panel.classList.toggle("hidden", !visiblePanels.has(panel.id));
     });
   }
 
@@ -3686,6 +3799,8 @@
         "Recurring giving is unavailable on this deploy right now."
       );
       if (data?.unavailable) {
+        state.financeRecurringResult = null;
+        renderFinanceRecurringResult();
         toast(data?.error || "Recurring giving is unavailable on this deploy right now.", "info", 4200);
         await loadFinanceRecurring();
         return;
@@ -3738,6 +3853,8 @@
         "Recurring plan actions are unavailable on this deploy right now."
       );
       if (data?.unavailable) {
+        state.financeRecurringResult = null;
+        renderFinanceRecurringResult();
         toast(data?.error || "Recurring plan actions are unavailable on this deploy right now.", "info", 4200);
         await loadFinanceRecurring();
         return;
@@ -3796,6 +3913,8 @@
         "Giving links are unavailable on this deploy right now."
       );
       if (data?.unavailable) {
+        state.financeGivingLinkResult = null;
+        renderFinanceGivingLinkResult();
         toast(data?.error || "Giving links are unavailable on this deploy right now.", "info", 4200);
         return;
       }
@@ -5031,6 +5150,226 @@
     }
   }
 
+  function operationsAttendanceStatDisplay(value, { hasData = true, decimals = 0 } = {}) {
+    if (!hasData) return "No data yet";
+    const numericValue = Number(value);
+    if (!Number.isFinite(numericValue)) return "No data yet";
+    if (decimals > 0) return numericValue.toFixed(decimals);
+    return formatCount(numericValue);
+  }
+
+  function operationsAttendanceLatestLabel(summary, hasData) {
+    if (!hasData) return "No data yet";
+    const latestDate = summary?.latestServiceDate || null;
+    const latestAttendance = Number(summary?.latestAttendance);
+    if (!latestDate) return "No data yet";
+    if (!Number.isFinite(latestAttendance)) return formatDateOnly(latestDate);
+    return `${formatDateOnly(latestDate)} (${formatCount(latestAttendance)})`;
+  }
+
+  function renderOperationsAttendanceServiceOptions(services = []) {
+    if (!el.operationsAttendanceServiceSelect) return;
+    const currentValue = String(el.operationsAttendanceServiceSelect.value || "").trim();
+    const rows = Array.isArray(services) ? services.filter((row) => !isConnectGroupServiceRow(row)) : [];
+    const options = [
+      `<option value="">No linked service</option>`,
+      ...rows.map((row) => {
+        const id = String(row?.id || "").trim();
+        const labelBits = [String(row?.serviceName || "Service").trim() || "Service"];
+        if (row?.serviceDate) labelBits.push(formatDateOnly(row.serviceDate));
+        if (row?.campusName) labelBits.push(row.campusName);
+        return `<option value="${escapeHtml(id)}">${escapeHtml(labelBits.join(" | "))}</option>`;
+      }),
+    ];
+    el.operationsAttendanceServiceSelect.innerHTML = options.join("");
+    const todayIso = isoTodayLocal();
+    const preferredRow =
+      rows.find((row) => String(row?.id || "").trim() === currentValue) ||
+      rows
+        .filter((row) => row?.published !== false)
+        .sort((left, right) => {
+          const dateCompare = String(left?.serviceDate || "").localeCompare(String(right?.serviceDate || ""));
+          if (dateCompare !== 0) return dateCompare;
+          return String(left?.startsAt || "").localeCompare(String(right?.startsAt || ""));
+        })
+        .find((row) => String(row?.serviceDate || "") >= todayIso) ||
+      rows.find((row) => row?.published !== false) ||
+      rows[0] ||
+      null;
+    const nextValue = preferredRow ? String(preferredRow?.id || "").trim() : "";
+    el.operationsAttendanceServiceSelect.value = nextValue;
+  }
+
+  function syncOperationsAttendanceFromService({ forceDate = false } = {}) {
+    const serviceId = String(el.operationsAttendanceServiceSelect?.value || "").trim();
+    const service = findOperationsServiceRow(serviceId);
+    if (!service) {
+      if (forceDate && el.operationsAttendanceDateInput && !el.operationsAttendanceDateInput.value) {
+        el.operationsAttendanceDateInput.value = isoTodayLocal();
+      }
+      return;
+    }
+    if (el.operationsAttendanceDateInput && (forceDate || !String(el.operationsAttendanceDateInput.value || "").trim())) {
+      el.operationsAttendanceDateInput.value = toDateInputValue(service.serviceDate) || isoTodayLocal();
+    }
+  }
+
+  function syncOperationsAttendanceTotalFromBreakdown() {
+    if (!el.operationsAttendanceTotalInput) return;
+    const adults = Number(el.operationsAttendanceAdultsInput?.value || 0);
+    const youth = Number(el.operationsAttendanceYouthInput?.value || 0);
+    const children = Number(el.operationsAttendanceChildrenInput?.value || 0);
+    const values = [adults, youth, children].filter((value) => Number.isFinite(value) && value >= 0);
+    if (!values.length) {
+      el.operationsAttendanceTotalInput.value = "";
+      return;
+    }
+    el.operationsAttendanceTotalInput.value = String(values.reduce((sum, value) => sum + value, 0));
+  }
+
+  function resetOperationsAttendanceForm({ preserveService = true } = {}) {
+    const preservedServiceId = preserveService ? String(el.operationsAttendanceServiceSelect?.value || "").trim() : "";
+    if (el.operationsAttendanceForm) el.operationsAttendanceForm.reset();
+    if (el.operationsAttendanceServiceSelect) {
+      el.operationsAttendanceServiceSelect.value = preservedServiceId;
+    }
+    syncOperationsAttendanceFromService({ forceDate: true });
+    syncOperationsAttendanceTotalFromBreakdown();
+  }
+
+  function renderOperationsAttendance(attendanceData, servicesData) {
+    const services = Array.isArray(servicesData?.services) ? servicesData.services : [];
+    const rows = Array.isArray(attendanceData?.rows)
+      ? [...attendanceData.rows].sort((left, right) => {
+          const dateCompare = String(right?.serviceDate || "").localeCompare(String(left?.serviceDate || ""));
+          if (dateCompare !== 0) return dateCompare;
+          return String(right?.updatedAt || right?.createdAt || "").localeCompare(
+            String(left?.updatedAt || left?.createdAt || "")
+          );
+        })
+      : [];
+    const summary = attendanceData?.summary || {};
+    const hasData = rows.length > 0 || Number(summary?.servicesTracked || 0) > 0;
+
+    state.operationsAttendanceRows = rows;
+    state.operationsAttendanceSummary = summary;
+    if (services.length) {
+      state.operationsServiceRows = [...services];
+    }
+
+    renderOperationsAttendanceServiceOptions(services);
+    syncOperationsAttendanceFromService({ forceDate: !String(el.operationsAttendanceDateInput?.value || "").trim() });
+
+    if (el.operationsAttendanceTracked) {
+      el.operationsAttendanceTracked.textContent = operationsAttendanceStatDisplay(
+        summary?.servicesTracked ?? rows.length,
+        { hasData }
+      );
+    }
+    if (el.operationsAttendanceAverage) {
+      el.operationsAttendanceAverage.textContent = operationsAttendanceStatDisplay(summary?.avgLast8Services, {
+        hasData,
+        decimals: 1,
+      });
+    }
+    if (el.operationsAttendancePeak) {
+      el.operationsAttendancePeak.textContent = operationsAttendanceStatDisplay(summary?.peakAttendance, { hasData });
+    }
+    if (el.operationsAttendanceLatest) {
+      el.operationsAttendanceLatest.textContent = operationsAttendanceLatestLabel(summary, hasData);
+    }
+
+    if (el.operationsAttendanceMeta) {
+      if (attendanceData?.unavailable) {
+        el.operationsAttendanceMeta.textContent = attendanceData?.error || "Attendance tracking is unavailable right now.";
+      } else if (!hasData) {
+        el.operationsAttendanceMeta.textContent = "No attendance history yet. Record the latest service totals here to build trend context.";
+      } else {
+        el.operationsAttendanceMeta.textContent = `${formatCount(
+          Number(summary?.servicesTracked || rows.length || 0)
+        )} service record(s) tracked. Latest service: ${operationsAttendanceLatestLabel(summary, true)}.`;
+      }
+    }
+
+    if (el.operationsAttendanceHistoryBody) {
+      if (!rows.length) {
+        renderEmpty(
+          el.operationsAttendanceHistoryBody,
+          9,
+          attendanceData?.unavailable ? attendanceData?.error || "Attendance history is unavailable." : "No attendance history yet."
+        );
+      } else {
+        el.operationsAttendanceHistoryBody.innerHTML = rows
+          .slice(0, 16)
+          .map((row) => `
+            <tr>
+              <td>${escapeHtml(formatDateOnly(row?.serviceDate))}</td>
+              <td>${escapeHtml(row?.serviceName || "No linked service")}</td>
+              <td>${escapeHtml(formatCount(row?.totalAttendance || 0))}</td>
+              <td>${escapeHtml(formatCount(row?.adultsCount || 0))}</td>
+              <td>${escapeHtml(formatCount(row?.youthCount || 0))}</td>
+              <td>${escapeHtml(formatCount(row?.childrenCount || 0))}</td>
+              <td>${escapeHtml(formatCount(row?.firstTimeGuests || 0))}</td>
+              <td>${escapeHtml(row?.notes || "-")}</td>
+              <td>${escapeHtml(formatDate(row?.updatedAt || row?.createdAt))}</td>
+            </tr>
+          `)
+          .join("");
+      }
+    }
+
+    if (!String(el.operationsAttendanceDateInput?.value || "").trim()) {
+      syncOperationsAttendanceFromService({ forceDate: true });
+    }
+    syncOperationsAttendanceTotalFromBreakdown();
+  }
+
+  async function submitOperationsAttendance(event) {
+    event.preventDefault();
+    const serviceId = String(el.operationsAttendanceServiceSelect?.value || "").trim();
+    const serviceDate = String(el.operationsAttendanceDateInput?.value || "").trim();
+    const totalAttendance = Number(el.operationsAttendanceTotalInput?.value || 0);
+    const adultsCount = Number(el.operationsAttendanceAdultsInput?.value || 0);
+    const youthCount = Number(el.operationsAttendanceYouthInput?.value || 0);
+    const childrenCount = Number(el.operationsAttendanceChildrenInput?.value || 0);
+    const firstTimeGuests = Number(el.operationsAttendanceGuestsInput?.value || 0);
+    const notes = String(el.operationsAttendanceNotesInput?.value || "").trim();
+
+    if (!serviceDate) {
+      toast("Service date is required.", "error");
+      return;
+    }
+    if (![totalAttendance, adultsCount, youthCount, childrenCount, firstTimeGuests].every((value) => Number.isFinite(value) && value >= 0)) {
+      toast("Attendance values must be zero or greater.", "error");
+      return;
+    }
+
+    const body = {
+      serviceDate,
+      totalAttendance,
+      adultsCount,
+      youthCount,
+      childrenCount,
+      firstTimeGuests,
+    };
+    if (serviceId) body.serviceId = serviceId;
+    if (notes) body.notes = notes;
+
+    const submitter = event.submitter || el.operationsAttendanceSubmitBtn || null;
+    setBusy(submitter, true, "Saving...", "Save attendance");
+    try {
+      await apiRequest("/api/admin/operations/attendance", {
+        method: "POST",
+        body,
+      });
+      toast("Attendance saved.", "success");
+      resetOperationsAttendanceForm();
+      await loadOperationsWorkspace({ view: "attendance" });
+    } finally {
+      setBusy(submitter, false, "Saving...", "Save attendance");
+    }
+  }
+
   function renderOperationsInsights(insightsData) {
     const overview = insightsData?.overview || {};
     const weeklyTrend = Array.isArray(insightsData?.weeklyTrend) ? insightsData.weeklyTrend : [];
@@ -5457,6 +5796,266 @@
           `)
           .join("");
       }
+    }
+  }
+
+  function normalizeOperationsEventStatus(value) {
+    const key = String(value || "DRAFT").trim().toUpperCase();
+    if (key === "PUBLISHED") return "PUBLISHED";
+    if (key === "CANCELLED" || key === "CANCELED") return "CANCELLED";
+    return "DRAFT";
+  }
+
+  function mergeOperationsEventRows(listSets = []) {
+    const merged = new Map();
+    listSets.forEach((set) => {
+      const rows = Array.isArray(set?.events) ? set.events : [];
+      rows.forEach((row) => {
+        const id = String(row?.id || "").trim();
+        if (!id) return;
+        merged.set(id, row);
+      });
+    });
+    return Array.from(merged.values()).sort((left, right) => {
+      const leftEnds = String(left?.endsAt || left?.startsAt || "");
+      const rightEnds = String(right?.endsAt || right?.startsAt || "");
+      const leftUpcoming = leftEnds >= isoTodayLocal();
+      const rightUpcoming = rightEnds >= isoTodayLocal();
+      if (leftUpcoming !== rightUpcoming) return leftUpcoming ? -1 : 1;
+      if (leftUpcoming) {
+        return String(left?.startsAt || "").localeCompare(String(right?.startsAt || ""));
+      }
+      return String(right?.startsAt || "").localeCompare(String(left?.startsAt || ""));
+    });
+  }
+
+  function formatOperationsEventTarget(value) {
+    const numericValue = Number(value);
+    if (!Number.isFinite(numericValue) || numericValue <= 0) return "No limit";
+    return formatCount(numericValue);
+  }
+
+  function syncOperationsEventSubmitUi() {
+    const editing = !!String(el.operationsEventIdInput?.value || "").trim();
+    if (el.operationsEventSubmitBtn) {
+      el.operationsEventSubmitBtn.textContent = editing ? "Update event" : "Create event";
+    }
+  }
+
+  function resetOperationsEventForm() {
+    if (el.operationsEventForm) el.operationsEventForm.reset();
+    if (el.operationsEventIdInput) el.operationsEventIdInput.value = "";
+    if (el.operationsEventStatusSelect) el.operationsEventStatusSelect.value = "DRAFT";
+    if (el.operationsEventNotifyOnPublishInput) el.operationsEventNotifyOnPublishInput.checked = true;
+    syncOperationsEventSubmitUi();
+  }
+
+  function fillOperationsEventForm(row = {}) {
+    if (el.operationsEventIdInput) el.operationsEventIdInput.value = String(row?.id || "").trim();
+    if (el.operationsEventTitleInput) el.operationsEventTitleInput.value = String(row?.title || "").trim();
+    if (el.operationsEventDateInput) el.operationsEventDateInput.value = toDateInputValue(row?.startsAt);
+    if (el.operationsEventStartsAtInput) el.operationsEventStartsAtInput.value = toTimeInputValue(row?.startsAt);
+    if (el.operationsEventEndsAtInput) el.operationsEventEndsAtInput.value = toTimeInputValue(row?.endsAt);
+    if (el.operationsEventVenueInput) el.operationsEventVenueInput.value = String(row?.venue || "").trim();
+    if (el.operationsEventPosterUrlInput) el.operationsEventPosterUrlInput.value = String(row?.posterUrl || "").trim();
+    if (el.operationsEventStatusSelect) el.operationsEventStatusSelect.value = normalizeOperationsEventStatus(row?.status);
+    if (el.operationsEventCapacityInput) el.operationsEventCapacityInput.value = row?.capacity == null ? "" : String(row.capacity);
+    if (el.operationsEventPriceInput) el.operationsEventPriceInput.value = row?.price == null ? "" : String(row.price);
+    if (el.operationsEventIsTicketedInput) el.operationsEventIsTicketedInput.checked = row?.isTicketed === true;
+    if (el.operationsEventNotifyOnPublishInput) el.operationsEventNotifyOnPublishInput.checked = row?.notifyOnPublish !== false;
+    if (el.operationsEventDescriptionInput) el.operationsEventDescriptionInput.value = String(row?.description || "").trim();
+    syncOperationsEventSubmitUi();
+  }
+
+  function readOperationsEventFormValues() {
+    const id = String(el.operationsEventIdInput?.value || "").trim();
+    const title = String(el.operationsEventTitleInput?.value || "").trim();
+    const dateValue = String(el.operationsEventDateInput?.value || "").trim();
+    const startsAtValue = String(el.operationsEventStartsAtInput?.value || "").trim();
+    const endsAtValue = String(el.operationsEventEndsAtInput?.value || "").trim();
+    const venue = String(el.operationsEventVenueInput?.value || "").trim();
+    const posterUrl = String(el.operationsEventPosterUrlInput?.value || "").trim();
+    const status = normalizeOperationsEventStatus(el.operationsEventStatusSelect?.value || "DRAFT");
+    const isTicketed = el.operationsEventIsTicketedInput?.checked === true;
+    const notifyOnPublish = el.operationsEventNotifyOnPublishInput?.checked !== false;
+    const description = String(el.operationsEventDescriptionInput?.value || "").trim();
+    const capacityValue = String(el.operationsEventCapacityInput?.value || "").trim();
+    const priceValue = String(el.operationsEventPriceInput?.value || "").trim();
+
+    if (!title) throw new Error("Title is required.");
+    if (!dateValue) throw new Error("Event date is required.");
+    if (!startsAtValue) throw new Error("Start time is required.");
+
+    const startsAt = buildIsoDateTime(dateValue, startsAtValue);
+    const endsAt = endsAtValue ? buildIsoDateTime(dateValue, endsAtValue) : null;
+    if (!startsAt) throw new Error("Start time is required.");
+    if (endsAt && new Date(endsAt).getTime() < new Date(startsAt).getTime()) {
+      throw new Error("End time must be after the start time.");
+    }
+
+    const capacity =
+      capacityValue === ""
+        ? null
+        : Number.isInteger(Number(capacityValue)) && Number(capacityValue) > 0
+          ? Number(capacityValue)
+          : NaN;
+    if (Number.isNaN(capacity)) {
+      throw new Error("Ticket target must be a whole number greater than zero.");
+    }
+
+    const price =
+      priceValue === ""
+        ? null
+        : Number.isFinite(Number(priceValue)) && Number(priceValue) >= 0
+          ? Number(priceValue)
+          : NaN;
+    if (Number.isNaN(price)) {
+      throw new Error("Ticket price must be zero or greater.");
+    }
+    if (isTicketed && !(Number.isFinite(price) && Number(price) > 0)) {
+      throw new Error("Ticketed events need a price greater than zero.");
+    }
+
+    return {
+      id,
+      payload: {
+        title,
+        description: description || null,
+        startsAt,
+        endsAt: endsAt || null,
+        venue: venue || null,
+        posterUrl: posterUrl || null,
+        capacity,
+        isTicketed,
+        price: isTicketed ? price : null,
+        status,
+        notifyOnPublish,
+      },
+    };
+  }
+
+  function renderOperationsEvents(eventsData) {
+    const rows = Array.isArray(eventsData?.events) ? eventsData.events : [];
+    state.operationsEventRows = rows;
+    const publishedRows = rows.filter((row) => normalizeOperationsEventStatus(row?.status) === "PUBLISHED");
+    const draftRows = rows.filter((row) => normalizeOperationsEventStatus(row?.status) === "DRAFT");
+    const todayIso = isoTodayLocal();
+    const liveDeskRows = rows.filter((row) => {
+      if (normalizeOperationsEventStatus(row?.status) !== "PUBLISHED") return false;
+      return String(row?.endsAt || row?.startsAt || "") >= todayIso;
+    });
+
+    if (el.operationsEventsMeta) {
+      if (eventsData?.unavailable) {
+        el.operationsEventsMeta.textContent = eventsData?.error || "Church events are unavailable right now.";
+      } else if (!rows.length) {
+        el.operationsEventsMeta.textContent =
+          "Create, update, and review the same church events already supported by the native and backend event contracts.";
+      } else {
+        el.operationsEventsMeta.textContent = `${formatCount(rows.length)} event(s) loaded. ${formatCount(
+          publishedRows.length
+        )} published, ${formatCount(draftRows.length)} draft, ${formatCount(
+          liveDeskRows.length
+        )} ready for the event desk.`;
+      }
+    }
+
+    if (el.operationsEventsBody) {
+      if (!rows.length) {
+        renderEmpty(
+          el.operationsEventsBody,
+          6,
+          eventsData?.unavailable ? eventsData?.error || "Church events are unavailable." : "No events created yet."
+        );
+      } else {
+        el.operationsEventsBody.innerHTML = rows
+          .slice(0, 20)
+          .map((row) => {
+            const rowStatus = normalizeOperationsEventStatus(row?.status);
+            const deskEligible = rowStatus === "PUBLISHED" && String(row?.endsAt || row?.startsAt || "") >= todayIso;
+            return `
+              <tr>
+                <td>${escapeHtml(row?.title || "Event")}<div class="table-note">${escapeHtml(
+                  row?.campusName || row?.campusCode || "Main / Unassigned"
+                )}</div></td>
+                <td>${escapeHtml(formatDate(row?.startsAt || row?.createdAt))}</td>
+                <td><span class="badge ${workspaceBadgeClass(rowStatus)}">${escapeHtml(rowStatus)}</span></td>
+                <td>${escapeHtml(formatCount(row?.ticketsSoldCount || 0))} sold<div class="table-note">${escapeHtml(
+                  `${formatCount(row?.totalRegistrationCount || 0)} registrations | target ${formatOperationsEventTarget(row?.capacity)}`
+                )}</div></td>
+                <td>${escapeHtml(row?.venue || "-")}</td>
+                <td class="member-actions-cell">
+                  <div class="actions-cell">
+                    <button class="btn ghost" type="button" data-event-action="edit" data-id="${escapeHtml(String(row?.id || ""))}">Edit</button>
+                    ${
+                      deskEligible
+                        ? `<button class="btn ghost" type="button" data-event-action="desk" data-id="${escapeHtml(String(row?.id || ""))}">Open event desk</button>`
+                        : ""
+                    }
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+    }
+
+    const editingId = String(el.operationsEventIdInput?.value || "").trim();
+    if (editingId) {
+      const editingRow = rows.find((row) => String(row?.id || "").trim() === editingId) || null;
+      if (editingRow) {
+        fillOperationsEventForm(editingRow);
+      } else {
+        resetOperationsEventForm();
+      }
+      return;
+    }
+    syncOperationsEventSubmitUi();
+  }
+
+  async function loadOperationsEvents() {
+    const statuses = ["PUBLISHED", "DRAFT", "CANCELLED"];
+    const responses = await Promise.all(
+      statuses.map((status) =>
+        safeWorkspaceRequest(
+          () =>
+            apiRequest(
+              "/api/admin/church-life/events" +
+                buildQuery({ status, timeScope: "ALL", limit: 40 })
+            ),
+          { events: [], meta: { status, timeScope: "ALL", limit: 40 } }
+        )
+      )
+    );
+    const unavailable = responses.every((response) => response?.unavailable);
+    const error = unavailable ? String(responses.find((response) => response?.error)?.error || "").trim() : "";
+    const events = mergeOperationsEventRows(responses);
+    const data = { unavailable, error, events };
+    renderOperationsEvents(data);
+    return data;
+  }
+
+  async function submitOperationsEvent(event) {
+    event.preventDefault();
+    const { id, payload } = readOperationsEventFormValues();
+    const submitter = event.submitter || el.operationsEventSubmitBtn || null;
+    setBusy(submitter, true, id ? "Saving..." : "Creating...", id ? "Update event" : "Create event");
+    try {
+      const data = await apiRequest(
+        id ? `/api/admin/church-life/events/${encodeURIComponent(id)}` : "/api/admin/church-life/events",
+        {
+          method: id ? "PATCH" : "POST",
+          body: payload,
+        }
+      );
+      const savedEvent = data?.event || null;
+      if (savedEvent) fillOperationsEventForm(savedEvent);
+      else syncOperationsEventSubmitUi();
+      toast(id ? "Event updated." : "Event created.", "success");
+      await loadOperationsEvents();
+    } finally {
+      setBusy(submitter, false, id ? "Saving..." : "Creating...", id ? "Update event" : "Create event");
     }
   }
 
@@ -7020,6 +7619,24 @@
       return;
     }
 
+    if (currentView === "attendance") {
+      if (el.operationsAttendanceMeta) el.operationsAttendanceMeta.textContent = "Loading attendance tracker...";
+      renderSkeletonRows(el.operationsAttendanceHistoryBody, 9, 6);
+
+      const [attendanceData, servicesData] = await Promise.all([
+        safeWorkspaceRequest(() => apiRequest("/api/admin/operations/attendance" + buildQuery({ limit: 24 })), {
+          rows: [],
+          summary: {},
+          meta: {},
+        }),
+        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/services" + buildQuery({ limit: 40 })), {
+          services: [],
+        }),
+      ]);
+      renderOperationsAttendance(attendanceData, servicesData);
+      return;
+    }
+
     if (currentView === "insights") {
       if (el.operationsInsightsMeta) el.operationsInsightsMeta.textContent = "Loading growth insights...";
       renderSkeletonRows(el.operationsInsightsTrendBody, 5, 6);
@@ -7050,8 +7667,13 @@
       }
       renderSkeletonRows(el.operationsFollowupsBody, 5, 6);
       renderSkeletonRows(el.operationsAutoFollowupsBody, 4, 6);
+      if (!isCommunicationsTab()) {
+        renderSkeletonRows(el.operationsGroupsBody, 5, 6);
+        renderSkeletonRows(el.operationsGroupMembersBody, 4, 6);
+        renderSkeletonRows(el.operationsGroupMeetingsBody, 4, 6);
+      }
 
-      const [followupsData, autoPreviewData] = await Promise.all([
+      const baseRequests = [
         safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 40 })), {
           followups: [],
         }),
@@ -7061,8 +7683,37 @@
           atRiskPredicted: [],
           meta: {},
         }),
-      ]);
+      ];
+      const extraRequests = isCommunicationsTab()
+        ? []
+        : [
+            safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/groups" + buildQuery({ limit: 40 })), {
+              groups: [],
+            }),
+          ];
+      const [followupsData, autoPreviewData, groupsData = { groups: [] }] = await Promise.all(baseRequests.concat(extraRequests));
       renderOperationsFollowups(followupsData, autoPreviewData);
+      if (!isCommunicationsTab()) {
+        const groups = Array.isArray(groupsData?.groups) ? groupsData.groups : [];
+        if (!state.operationsGroupId || !groups.some((row) => String(row?.id || "") === String(state.operationsGroupId || ""))) {
+          state.operationsGroupId = String(groups[0]?.id || "").trim();
+        }
+        let membersData = { members: [] };
+        let meetingsData = { meetings: [] };
+        if (state.operationsGroupId) {
+          [membersData, meetingsData] = await Promise.all([
+            safeWorkspaceRequest(
+              () => apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(state.operationsGroupId)}/members`),
+              { members: [] }
+            ),
+            safeWorkspaceRequest(
+              () => apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(state.operationsGroupId)}/meetings` + buildQuery({ limit: 12 })),
+              { meetings: [] }
+            ),
+          ]);
+        }
+        renderOperationsGroups(groupsData, membersData, meetingsData);
+      }
       return;
     }
 
@@ -7075,6 +7726,13 @@
         { prayerRequests: [] }
       );
       renderOperationsPrayer(prayerData);
+      return;
+    }
+
+    if (currentView === "events") {
+      if (el.operationsEventsMeta) el.operationsEventsMeta.textContent = "Loading church events...";
+      renderSkeletonRows(el.operationsEventsBody, 6, 6);
+      await loadOperationsEvents();
       return;
     }
 
@@ -7135,35 +7793,7 @@
       ]);
 
       renderOperationsVolunteers(volunteerData, schedulesData, ministriesData, rolesData, reviewsData, auditData);
-      return;
-    }
-
-    if (currentView === "groups") {
-      if (el.operationsGroupsMeta) el.operationsGroupsMeta.textContent = "Loading groups...";
-      renderSkeletonRows(el.operationsGroupsBody, 5, 6);
-      renderSkeletonRows(el.operationsGroupMembersBody, 4, 6);
-      renderSkeletonRows(el.operationsGroupMeetingsBody, 4, 6);
-
-      const groupsData = await safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/groups" + buildQuery({ limit: 40 })), {
-        groups: [],
-      });
-      const groups = Array.isArray(groupsData?.groups) ? groupsData.groups : [];
-      if (!state.operationsGroupId || !groups.some((row) => String(row?.id || "") === String(state.operationsGroupId || ""))) {
-        state.operationsGroupId = String(groups[0]?.id || "").trim();
-      }
-      let membersData = { members: [] };
-      let meetingsData = { meetings: [] };
-      if (state.operationsGroupId) {
-        [membersData, meetingsData] = await Promise.all([
-          safeWorkspaceRequest(() => apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(state.operationsGroupId)}/members`), {
-            members: [],
-          }),
-          safeWorkspaceRequest(() => apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(state.operationsGroupId)}/meetings` + buildQuery({ limit: 12 })), {
-            meetings: [],
-          }),
-        ]);
-      }
-      renderOperationsGroups(groupsData, membersData, meetingsData);
+      renderOperationsSchedules(schedulesData);
       return;
     }
 
@@ -7182,16 +7812,6 @@
       ]);
       renderOperationsChildren(childrenData, checkinsData);
       return;
-    }
-
-    if (currentView === "schedules") {
-      if (el.operationsSchedulesMeta) el.operationsSchedulesMeta.textContent = "Loading schedules...";
-      renderSkeletonRows(el.operationsSchedulesBody, 5, 6);
-
-      const schedulesData = await safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/schedules" + buildQuery({ limit: 40 })), {
-        schedules: [],
-      });
-      renderOperationsSchedules(schedulesData);
     }
   }
 
@@ -8963,6 +9583,63 @@
       });
     }
 
+    if (el.refreshOperationsAttendanceBtn) {
+      el.refreshOperationsAttendanceBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.refreshOperationsAttendanceBtn, true, "Refreshing...", "Reload attendance");
+          await loadOperationsWorkspace({ view: "attendance" });
+        } catch (err) {
+          toast(err?.message || "Could not reload attendance.", "error");
+        } finally {
+          setBusy(el.refreshOperationsAttendanceBtn, false, "Refreshing...", "Reload attendance");
+        }
+      });
+    }
+
+    if (el.operationsAttendanceForm) {
+      el.operationsAttendanceForm.addEventListener("submit", (event) => {
+        submitOperationsAttendance(event).catch((err) => toast(err?.message || "Could not save attendance.", "error"));
+      });
+    }
+
+    if (el.operationsAttendanceServiceSelect) {
+      el.operationsAttendanceServiceSelect.addEventListener("change", () => {
+        syncOperationsAttendanceFromService({ forceDate: true });
+      });
+    }
+
+    [el.operationsAttendanceAdultsInput, el.operationsAttendanceYouthInput, el.operationsAttendanceChildrenInput].forEach((input) => {
+      if (!input) return;
+      input.addEventListener("input", () => {
+        syncOperationsAttendanceTotalFromBreakdown();
+      });
+    });
+
+    if (el.refreshOperationsEventsBtn) {
+      el.refreshOperationsEventsBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.refreshOperationsEventsBtn, true, "Refreshing...", "Reload events");
+          await loadOperationsWorkspace({ view: "events" });
+        } catch (err) {
+          toast(err?.message || "Could not reload events.", "error");
+        } finally {
+          setBusy(el.refreshOperationsEventsBtn, false, "Refreshing...", "Reload events");
+        }
+      });
+    }
+
+    if (el.operationsEventResetBtn) {
+      el.operationsEventResetBtn.addEventListener("click", () => {
+        resetOperationsEventForm();
+      });
+    }
+
+    if (el.operationsEventForm) {
+      el.operationsEventForm.addEventListener("submit", (event) => {
+        submitOperationsEvent(event).catch((err) => toast(err?.message || "Could not save event.", "error"));
+      });
+    }
+
     if (el.createFollowupBtn) {
       el.createFollowupBtn.addEventListener("click", () => {
         createFollowupFromPrompt().catch((err) => toast(err?.message || "Could not create follow-up.", "error"));
@@ -9276,6 +9953,30 @@
         }
         if (action === "stream") {
           void openServiceStreamLink(serviceId).catch((err) => toast(err?.message || "Could not open stream link.", "error"));
+        }
+      });
+    }
+
+    if (el.operationsEventsBody) {
+      el.operationsEventsBody.addEventListener("click", (event) => {
+        const origin = event.target;
+        if (!(origin instanceof Element)) return;
+        const actionEl = origin.closest("button[data-event-action][data-id]");
+        if (!actionEl) return;
+        const eventId = String(actionEl.getAttribute("data-id") || "").trim();
+        const action = String(actionEl.getAttribute("data-event-action") || "").trim();
+        if (!eventId || !action) return;
+        const row = state.operationsEventRows.find((item) => String(item?.id || "").trim() === eventId) || null;
+        if (action === "edit" && row) {
+          fillOperationsEventForm(row);
+          el.operationsEventForm?.scrollIntoView({ behavior: "smooth", block: "start" });
+          window.setTimeout(() => el.operationsEventTitleInput?.focus(), 120);
+          return;
+        }
+        if (action === "desk") {
+          void openOperationsCheckInDesk({ mode: "event", eventId }).catch((err) =>
+            toast(err?.message || "Could not open event desk.", "error")
+          );
         }
       });
     }

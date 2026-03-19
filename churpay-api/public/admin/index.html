@@ -207,8 +207,13 @@
           <div class="home-shell-grid">
             <div class="card home-hero-card">
               <div class="home-hero-copy">
-                <span class="home-chip is-primary">Today's care focus</span>
+                <span class="home-chip is-primary">Control center</span>
+                <p id="homeHeroContext" class="home-hero-context">Loading church context...</p>
+                <h2 id="homeHeroTitle">Today at your church</h2>
                 <p id="homeHeroSummary" class="home-hero-summary">Loading your live ministry snapshot...</p>
+                <div class="home-hero-meta">
+                  <span id="homeHeroDateLine" class="home-meta-pill">Loading today's service context...</span>
+                </div>
                 <p class="home-hero-lead">Start with the people who need a response, then move into the wider ministry day.</p>
               </div>
               <div class="home-hero-actions">
@@ -989,15 +994,14 @@
             </div>
             <div class="workspace-tab-strip operations-shell-tabs" role="tablist" aria-label="Church Life tabs">
               <button class="btn ghost workspace-tab is-active" type="button" data-operations-view="overview">Overview</button>
+              <button class="btn ghost workspace-tab" type="button" data-operations-view="attendance">Attendance</button>
               <button class="btn ghost workspace-tab" type="button" data-operations-view="insights">Insights</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="services">Services</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="followups">Follow-ups</button>
+              <button class="btn ghost workspace-tab" type="button" data-operations-view="services">Services &amp; Check-ins</button>
+              <button class="btn ghost workspace-tab" type="button" data-operations-view="children">Children&apos;s Church</button>
               <button class="btn ghost workspace-tab" type="button" data-operations-view="prayer">Prayer</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="broadcasts">Broadcasts</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="volunteers">Volunteers</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="groups">Groups</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="children">Children</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="schedules">Schedules</button>
+              <button class="btn ghost workspace-tab" type="button" data-operations-view="events">Events</button>
+              <button class="btn ghost workspace-tab" type="button" data-operations-view="volunteers">Volunteers &amp; Rotas</button>
+              <button class="btn ghost workspace-tab" type="button" data-operations-view="followups">CRM &amp; Follow-up</button>
             </div>
           </div>
 
@@ -1078,6 +1082,100 @@
             </div>
           </section>
 
+          <section id="operationsViewAttendance" class="operations-view hidden">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Attendance Tracker</h2>
+                  <p id="operationsAttendanceMeta" class="meta-line">Track attendance against real services or manual dates using the same backend contract already proven in operations.</p>
+                </div>
+                <button id="refreshOperationsAttendanceBtn" class="btn ghost" type="button">Refresh attendance</button>
+              </div>
+            </div>
+
+            <div class="card card-grid">
+              <article class="stat-card">
+                <p>Services tracked</p>
+                <h3 id="operationsAttendanceTracked">0</h3>
+              </article>
+              <article class="stat-card">
+                <p>Average (last 8)</p>
+                <h3 id="operationsAttendanceAverage">0</h3>
+              </article>
+              <article class="stat-card">
+                <p>Peak attendance</p>
+                <h3 id="operationsAttendancePeak">0</h3>
+              </article>
+              <article class="stat-card">
+                <p>Latest service</p>
+                <h3 id="operationsAttendanceLatest">No data yet</h3>
+              </article>
+            </div>
+
+            <div class="card">
+              <form id="operationsAttendanceForm" class="form-grid operations-attendance-form">
+                <div class="filter-grid compact-grid">
+                  <label class="field">
+                    <span>Service (optional)</span>
+                    <select id="operationsAttendanceServiceSelect"></select>
+                  </label>
+                  <label class="field">
+                    <span>Service date</span>
+                    <input id="operationsAttendanceDateInput" type="date" />
+                  </label>
+                  <label class="field">
+                    <span>Total attendance</span>
+                    <input id="operationsAttendanceTotalInput" type="number" min="0" step="1" placeholder="0" />
+                  </label>
+                  <label class="field">
+                    <span>Adults</span>
+                    <input id="operationsAttendanceAdultsInput" type="number" min="0" step="1" placeholder="0" />
+                  </label>
+                  <label class="field">
+                    <span>Youth</span>
+                    <input id="operationsAttendanceYouthInput" type="number" min="0" step="1" placeholder="0" />
+                  </label>
+                  <label class="field">
+                    <span>Children</span>
+                    <input id="operationsAttendanceChildrenInput" type="number" min="0" step="1" placeholder="0" />
+                  </label>
+                  <label class="field">
+                    <span>First-time guests</span>
+                    <input id="operationsAttendanceGuestsInput" type="number" min="0" step="1" placeholder="0" />
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Notes (optional)</span>
+                  <input id="operationsAttendanceNotesInput" type="text" placeholder="e.g. Youth Sunday, guest preacher service" />
+                </label>
+                <div class="filter-actions">
+                  <button id="operationsAttendanceSubmitBtn" class="btn primary" type="submit">Save attendance</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Service date</th>
+                      <th>Service</th>
+                      <th>Total</th>
+                      <th>Adults</th>
+                      <th>Youth</th>
+                      <th>Children</th>
+                      <th>Guests</th>
+                      <th>Notes</th>
+                      <th>Updated</th>
+                    </tr>
+                  </thead>
+                  <tbody id="operationsAttendanceHistoryBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
           <section id="operationsViewInsights" class="operations-view hidden">
             <div class="card">
               <div class="card-head">
@@ -1139,7 +1237,7 @@
           <section id="operationsViewServices" class="operations-view hidden">
             <div class="card">
               <div class="card-head">
-                <h2>Services</h2>
+                <h2>Services &amp; Check-ins</h2>
                 <div class="filter-actions">
                   <button id="createServiceBtn" class="btn ghost" type="button">Add service</button>
                   <button id="registerDoorPersonBtn" class="btn ghost" type="button">Register person</button>
@@ -1498,7 +1596,7 @@
           <section id="operationsViewFollowups" class="operations-view hidden">
             <div id="communicationsFollowupsCard" class="card">
               <div class="card-head">
-                <h2 id="operationsFollowupsTitle">Follow-ups</h2>
+                <h2 id="operationsFollowupsTitle">CRM &amp; Follow-up</h2>
                 <button id="createFollowupBtn" class="btn ghost" type="button">New follow-up</button>
               </div>
               <p id="operationsFollowupsMeta" class="meta-line">Start with what is urgent, overdue, or already assigned for follow-up today.</p>
@@ -1556,7 +1654,7 @@
           <section id="operationsViewPrayer" class="operations-view hidden">
             <div class="card">
               <div class="card-head">
-                <h2>Prayer</h2>
+                <h2>Prayer Inbox</h2>
               </div>
               <p id="operationsPrayerMeta" class="meta-line">See urgent needs, what is in progress, and what still needs a human touch.</p>
             </div>
@@ -1580,6 +1678,104 @@
                     </tr>
                   </thead>
                   <tbody id="operationsPrayerBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section id="operationsViewEvents" class="operations-view hidden">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Church Events</h2>
+                  <p id="operationsEventsMeta" class="meta-line">Create, update, and review the same church events already supported by the native and backend event contracts.</p>
+                </div>
+                <div class="filter-actions">
+                  <button id="refreshOperationsEventsBtn" class="btn ghost" type="button">Reload events</button>
+                  <button id="operationsEventResetBtn" class="btn ghost" type="button">Clear form</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <form id="operationsEventForm" class="form-grid operations-events-form">
+                <input id="operationsEventIdInput" type="hidden" />
+                <div class="filter-grid compact-grid">
+                  <label class="field">
+                    <span>Title</span>
+                    <input id="operationsEventTitleInput" type="text" placeholder="Youth Conference 2026" />
+                  </label>
+                  <label class="field">
+                    <span>Event date</span>
+                    <input id="operationsEventDateInput" type="date" />
+                  </label>
+                  <label class="field">
+                    <span>Starts at</span>
+                    <input id="operationsEventStartsAtInput" type="time" />
+                  </label>
+                  <label class="field">
+                    <span>Ends at</span>
+                    <input id="operationsEventEndsAtInput" type="time" />
+                  </label>
+                  <label class="field">
+                    <span>Venue</span>
+                    <input id="operationsEventVenueInput" type="text" placeholder="Main Auditorium" />
+                  </label>
+                  <label class="field">
+                    <span>Poster URL</span>
+                    <input id="operationsEventPosterUrlInput" type="url" placeholder="https://..." />
+                  </label>
+                  <label class="field">
+                    <span>Status</span>
+                    <select id="operationsEventStatusSelect">
+                      <option value="DRAFT">Draft</option>
+                      <option value="PUBLISHED">Published</option>
+                      <option value="CANCELLED">Cancelled</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Ticket target (optional)</span>
+                    <input id="operationsEventCapacityInput" type="number" min="1" step="1" placeholder="300" />
+                  </label>
+                  <label class="field">
+                    <span>Ticket price (ZAR)</span>
+                    <input id="operationsEventPriceInput" type="number" min="0" step="0.01" placeholder="150.00" />
+                  </label>
+                </div>
+                <div class="filter-grid compact-grid">
+                  <label class="field checkbox-field">
+                    <input id="operationsEventIsTicketedInput" type="checkbox" />
+                    <span>Ticketed event</span>
+                  </label>
+                  <label class="field checkbox-field">
+                    <input id="operationsEventNotifyOnPublishInput" type="checkbox" checked />
+                    <span>Notify on publish</span>
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Description</span>
+                  <textarea id="operationsEventDescriptionInput" rows="4" placeholder="Event details"></textarea>
+                </label>
+                <div class="filter-actions">
+                  <button id="operationsEventSubmitBtn" class="btn primary" type="submit">Create event</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Event</th>
+                      <th>Date</th>
+                      <th>Status</th>
+                      <th>Tickets / registrations</th>
+                      <th>Venue</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="operationsEventsBody"></tbody>
                 </table>
               </div>
             </div>
@@ -1658,7 +1854,7 @@
           <section id="operationsViewVolunteers" class="operations-view hidden">
             <div class="card">
               <div class="card-head">
-                <h2>Volunteers</h2>
+                <h2>Volunteer Governance &amp; Rotas</h2>
               </div>
               <p id="operationsVolunteersMeta" class="meta-line">Spot overloaded people early and keep ministry teams reliable.</p>
             </div>
@@ -1866,7 +2062,7 @@
           <section id="operationsViewChildren" class="operations-view hidden">
             <div class="card">
               <div class="card-head">
-                <h2>Children</h2>
+                <h2>Children&apos;s Church</h2>
                 <div class="filter-actions">
                   <button id="addChildProfileBtn" class="btn ghost" type="button">Add child profile</button>
                   <button id="walkInChildCheckinBtn" class="btn ghost" type="button">Walk-in child check-in</button>
@@ -2027,7 +2223,7 @@
           <section id="operationsViewSchedules" class="operations-view hidden">
             <div class="card">
               <div class="card-head">
-                <h2>Schedules</h2>
+                <h2>Rota schedules</h2>
               </div>
               <p id="operationsSchedulesMeta" class="meta-line">See what is happening today and what is already staffed for the next run of services.</p>
             </div>
