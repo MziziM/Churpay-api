@@ -4861,13 +4861,13 @@
     if (!el.memberDetailBody) return;
 
     if (!row) {
-      if (el.memberDetailTitle) el.memberDetailTitle.textContent = "Selected member";
+      if (el.memberDetailTitle) el.memberDetailTitle.textContent = "Member record";
       if (el.memberDetailMeta) {
-        el.memberDetailMeta.textContent = "Select a member row to load the full registered record here.";
+        el.memberDetailMeta.textContent = "Select a member row to open the full registered record in an editable format.";
       }
       el.memberDetailBody.classList.add("empty-state");
       el.memberDetailBody.innerHTML =
-        "Select a member row to view contact details, address, household, children, and church activity.";
+        "Select a member row to open contact details, address, household, children, and church activity in a full member record form.";
       return;
     }
 
@@ -4941,62 +4941,260 @@
     const profileNotes = truncateWorkspaceCopy(profile.notes || "", 260);
     const ministryTags = Array.isArray(profile.ministryTags) ? profile.ministryTags : [];
 
+    const dateOfBirthLabel = member.dateOfBirth
+      ? formatDateOnly(member.dateOfBirth)
+      : (basicDateOfBirth ? formatDateOnly(basicDateOfBirth) : "Not set");
+    const roleLabel = member.role ? labelizeToken(member.role, "") : row.role ? labelizeToken(row.role, "") : "Member";
+    const baptismStatus = String(profile.baptismStatus || "UNKNOWN").trim().toUpperCase() || "UNKNOWN";
+    const notesValue = String(profile.notes || "").trim();
+    const tagsValue = ministryTags.join(", ");
+
     el.memberDetailBody.classList.remove("empty-state");
     el.memberDetailBody.innerHTML = `
-      <div class="people-member-detail-grid">
-        <section class="people-member-detail-section">
-          <h3>Member</h3>
-          ${formatOperationsFollowupSummaryList([
-            { label: "Member ID", value: member.memberId || row.memberId || "" },
-            { label: "Role", value: member.role ? labelizeToken(member.role, "") : row.role ? labelizeToken(row.role, "") : "" },
-            { label: "Date of birth", value: member.dateOfBirth ? formatDateOnly(member.dateOfBirth) : basicDateOfBirth ? formatDateOnly(basicDateOfBirth) : "" },
-            { label: "Joined", value: joinDate ? formatDate(joinDate) : "" },
-            { label: "Baptism", value: profile.baptismStatus ? labelizeToken(profile.baptismStatus, "") : "" },
-          ])}
-        </section>
-        <section class="people-member-detail-section">
-          <h3>Contact</h3>
-          ${formatOperationsFollowupSummaryList([
-            { label: "Primary contact", value: contactLine || "No contact details on this record" },
-            { label: "WhatsApp / alternate", value: alternateContact || "" },
-            { label: "Emergency contact", value: emergencyContact || "" },
-            { label: "Occupation", value: profile.occupation || "" },
-          ])}
-        </section>
-        <section class="people-member-detail-section">
-          <h3>Address</h3>
-          ${formatOperationsFollowupSummaryList([
-            { label: "Household", value: householdLine || "" },
-            { label: "Address", value: addressLine || "No address on record" },
-            { label: "Area", value: joinWorkspaceBits([profile.suburb || "", profile.city || "", profile.province || "", profile.postalCode || ""]) || "" },
-          ])}
-        </section>
-        <section class="people-member-detail-section people-member-detail-section-wide">
-          <h3>Family</h3>
-          <div class="people-member-detail-stack">
-            <div>
-              <p class="meta-line">Children</p>
-              ${formatOperationsFollowupChildren(children)}
+      <form class="people-member-record-form" data-member-record-form="true">
+        <div class="people-member-form-grid">
+          <section class="people-member-form-section people-member-form-section-wide">
+            <div class="people-member-form-section-head">
+              <div>
+                <p class="meta-line">Member record</p>
+                <h3>Identity and contact</h3>
+              </div>
+              <p class="meta-line">Role and date of birth stay read-only here. They are shown for context.</p>
             </div>
-            <div>
-              <p class="meta-line">Relationships</p>
-              ${formatOperationsFollowupRelationships(relationships)}
+            <div class="people-member-readonly-strip">
+              <div class="people-member-inline-fact"><span>Member ID</span><strong>${escapeHtml(member.memberId || row.memberId || "-")}</strong></div>
+              <div class="people-member-inline-fact"><span>Role</span><strong>${escapeHtml(roleLabel || "-")}</strong></div>
+              <div class="people-member-inline-fact"><span>Date of birth</span><strong>${escapeHtml(dateOfBirthLabel)}</strong></div>
             </div>
-          </div>
-        </section>
-        <section class="people-member-detail-section">
-          <h3>Profile</h3>
-          ${formatOperationsFollowupSummaryList([
-            { label: "Notes", value: profileNotes || "No extra notes on this record yet." },
-          ])}
-          ${formatPeopleMemberTags(ministryTags)}
-        </section>
-        <section class="people-member-detail-section">
-          <h3>Recent activity</h3>
-          ${formatOperationsFollowupActivity(record)}
-        </section>
-      </div>
+            <div class="filter-grid compact-grid people-member-form-fields">
+              <label class="field">
+                <span>Full name</span>
+                <input name="fullName" type="text" value="${escapeHtml(member.fullName || row.fullName || "")}" required />
+              </label>
+              <label class="field">
+                <span>Phone</span>
+                <input name="phone" type="text" value="${escapeHtml(member.phone || row.phone || "")}" placeholder="0710000000" />
+              </label>
+              <label class="field">
+                <span>Email</span>
+                <input name="email" type="email" value="${escapeHtml(member.email || row.email || "")}" placeholder="member@church.org" />
+              </label>
+              <label class="field">
+                <span>Join date</span>
+                <input name="joinDate" type="date" value="${escapeHtml(toDateInputValue(joinDate))}" />
+              </label>
+            </div>
+          </section>
+
+          <section class="people-member-form-section">
+            <div class="people-member-form-section-head">
+              <div>
+                <p class="meta-line">Household</p>
+                <h3>Home details</h3>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid people-member-form-fields">
+              <label class="field">
+                <span>Household name</span>
+                <input name="householdName" type="text" value="${escapeHtml(profile.householdName || "")}" />
+              </label>
+              <label class="field">
+                <span>Household role</span>
+                <input name="householdRole" type="text" value="${escapeHtml(profile.householdRole || "")}" placeholder="HEAD" />
+              </label>
+              <label class="field">
+                <span>Address line 1</span>
+                <input name="addressLine1" type="text" value="${escapeHtml(profile.addressLine1 || "")}" />
+              </label>
+              <label class="field">
+                <span>Address line 2</span>
+                <input name="addressLine2" type="text" value="${escapeHtml(profile.addressLine2 || "")}" />
+              </label>
+              <label class="field">
+                <span>Suburb</span>
+                <input name="suburb" type="text" value="${escapeHtml(profile.suburb || "")}" />
+              </label>
+              <label class="field">
+                <span>City</span>
+                <input name="city" type="text" value="${escapeHtml(profile.city || "")}" />
+              </label>
+              <label class="field">
+                <span>Province</span>
+                <input name="province" type="text" value="${escapeHtml(profile.province || "")}" />
+              </label>
+              <label class="field">
+                <span>Postal code</span>
+                <input name="postalCode" type="text" value="${escapeHtml(profile.postalCode || "")}" />
+              </label>
+              <label class="field">
+                <span>Country</span>
+                <input name="country" type="text" value="${escapeHtml(profile.country || "")}" />
+              </label>
+            </div>
+          </section>
+
+          <section class="people-member-form-section">
+            <div class="people-member-form-section-head">
+              <div>
+                <p class="meta-line">Contacts</p>
+                <h3>Additional details</h3>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid people-member-form-fields">
+              <label class="field">
+                <span>WhatsApp number</span>
+                <input name="whatsappNumber" type="text" value="${escapeHtml(profile.whatsappNumber || "")}" />
+              </label>
+              <label class="field">
+                <span>Alternate phone</span>
+                <input name="alternatePhone" type="text" value="${escapeHtml(profile.alternatePhone || "")}" />
+              </label>
+              <label class="field">
+                <span>Occupation</span>
+                <input name="occupation" type="text" value="${escapeHtml(profile.occupation || "")}" />
+              </label>
+              <label class="field">
+                <span>Emergency contact name</span>
+                <input name="emergencyContactName" type="text" value="${escapeHtml(profile.emergencyContactName || "")}" />
+              </label>
+              <label class="field">
+                <span>Emergency contact phone</span>
+                <input name="emergencyContactPhone" type="text" value="${escapeHtml(profile.emergencyContactPhone || "")}" />
+              </label>
+              <label class="field">
+                <span>Emergency contact relation</span>
+                <input name="emergencyContactRelation" type="text" value="${escapeHtml(profile.emergencyContactRelation || "")}" />
+              </label>
+            </div>
+          </section>
+
+          <section class="people-member-form-section">
+            <div class="people-member-form-section-head">
+              <div>
+                <p class="meta-line">Church profile</p>
+                <h3>Membership details</h3>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid people-member-form-fields">
+              <label class="field">
+                <span>Baptism status</span>
+                <select name="baptismStatus">
+                  <option value="UNKNOWN" ${baptismStatus === "UNKNOWN" ? "selected" : ""}>Unknown</option>
+                  <option value="YES" ${baptismStatus === "YES" ? "selected" : ""}>Yes</option>
+                  <option value="NO" ${baptismStatus === "NO" ? "selected" : ""}>No</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Ministry tags</span>
+                <input name="ministryTags" type="text" value="${escapeHtml(tagsValue)}" placeholder="ushers, choir, youth" />
+              </label>
+              <label class="field field-checkbox">
+                <input name="consentData" type="checkbox" ${profile.consentData ? "checked" : ""} />
+                <span>Data consent</span>
+              </label>
+              <label class="field field-checkbox">
+                <input name="consentContact" type="checkbox" ${profile.consentContact ? "checked" : ""} />
+                <span>Contact consent</span>
+              </label>
+              <label class="field people-member-form-notes">
+                <span>Notes</span>
+                <textarea name="notes" rows="5" placeholder="Member notes, pastoral context, or registration detail">${escapeHtml(notesValue)}</textarea>
+              </label>
+            </div>
+          </section>
+
+          <section class="people-member-detail-section people-member-detail-section-wide">
+            <h3>Family</h3>
+            <div class="people-member-detail-stack">
+              <div>
+                <p class="meta-line">Children</p>
+                ${formatOperationsFollowupChildren(children)}
+              </div>
+              <div>
+                <p class="meta-line">Relationships</p>
+                ${formatOperationsFollowupRelationships(relationships)}
+              </div>
+            </div>
+          </section>
+
+          <section class="people-member-detail-section">
+            <h3>Recent activity</h3>
+            ${formatOperationsFollowupActivity(record)}
+          </section>
+        </div>
+
+        <div class="people-member-form-actions">
+          <button type="reset" class="btn ghost">Reset</button>
+          <button type="submit" class="btn primary" data-member-save-btn="true">Save member record</button>
+        </div>
+      </form>
     `;
+  }
+
+  async function submitSelectedMemberDetailForm(formEl) {
+    const row = currentMemberRow();
+    if (!row) {
+      toast("Select a member first.", "info");
+      return;
+    }
+    const memberPk = memberRowKey(row);
+    if (!memberPk) {
+      toast("This member record cannot be edited from the current list.", "error");
+      return;
+    }
+
+    const formData = new FormData(formEl);
+    const textValue = (name) => String(formData.get(name) || "").trim();
+    const nullableTextValue = (name) => {
+      const value = textValue(name);
+      return value || null;
+    };
+    const ministryTags = textValue("ministryTags")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const saveBtn = formEl.querySelector("[data-member-save-btn='true']");
+    const payload = {
+      fullName: textValue("fullName"),
+      phone: nullableTextValue("phone"),
+      email: nullableTextValue("email"),
+      joinDate: nullableTextValue("joinDate"),
+      householdName: nullableTextValue("householdName"),
+      householdRole: nullableTextValue("householdRole"),
+      addressLine1: nullableTextValue("addressLine1"),
+      addressLine2: nullableTextValue("addressLine2"),
+      suburb: nullableTextValue("suburb"),
+      city: nullableTextValue("city"),
+      province: nullableTextValue("province"),
+      postalCode: nullableTextValue("postalCode"),
+      country: nullableTextValue("country"),
+      whatsappNumber: nullableTextValue("whatsappNumber"),
+      alternatePhone: nullableTextValue("alternatePhone"),
+      occupation: nullableTextValue("occupation"),
+      emergencyContactName: nullableTextValue("emergencyContactName"),
+      emergencyContactPhone: nullableTextValue("emergencyContactPhone"),
+      emergencyContactRelation: nullableTextValue("emergencyContactRelation"),
+      baptismStatus: textValue("baptismStatus") || "UNKNOWN",
+      ministryTags,
+      consentData: formEl.elements.namedItem("consentData")?.checked === true,
+      consentContact: formEl.elements.namedItem("consentContact")?.checked === true,
+      notes: nullableTextValue("notes"),
+    };
+
+    try {
+      setBusy(saveBtn, true, "Saving...", "Save member record");
+      await apiRequest(`/api/admin/church-life/member-profiles/${encodeURIComponent(memberPk)}`, {
+        method: "PUT",
+        body: payload,
+      });
+      state.selectedMemberId = memberPk;
+      await loadMembers();
+      toast("Member record updated.", "success");
+    } catch (err) {
+      toast(err?.message || "Could not update member record.", "error");
+    } finally {
+      setBusy(saveBtn, false, "Saving...", "Save member record");
+    }
   }
 
   async function syncSelectedMemberDetail() {
@@ -10442,6 +10640,16 @@
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
         selectMemberFromRow(row);
+      });
+    }
+
+    if (el.memberDetailBody) {
+      el.memberDetailBody.addEventListener("submit", (event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLFormElement)) return;
+        if (!target.matches("[data-member-record-form='true']")) return;
+        event.preventDefault();
+        void submitSelectedMemberDetailForm(target);
       });
     }
 

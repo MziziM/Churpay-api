@@ -3439,6 +3439,126 @@ html[data-theme="light"] .btn.danger {
   gap: 18px;
 }
 
+#panel-members.people-panel .people-member-record-form {
+  display: grid;
+  gap: 20px;
+}
+
+#panel-members.people-panel .people-member-form-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+#panel-members.people-panel .people-member-form-section {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid var(--admin-surface-frame-border);
+  border-radius: 20px;
+  background: var(--admin-color-surface);
+  box-shadow: var(--admin-surface-frame-shadow);
+}
+
+#panel-members.people-panel .people-member-form-section-wide {
+  grid-column: 1 / -1;
+}
+
+#panel-members.people-panel .people-member-form-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#panel-members.people-panel .people-member-form-section-head h3 {
+  margin: 0;
+  color: var(--admin-color-text-strong);
+  font-size: 1.02rem;
+  font-weight: 800;
+}
+
+#panel-members.people-panel .people-member-form-section-head .meta-line {
+  margin: 0;
+  max-width: 520px;
+}
+
+#panel-members.people-panel .people-member-readonly-strip {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+#panel-members.people-panel .people-member-inline-fact {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--admin-surface-inline-border);
+  border-radius: 16px;
+  background: var(--admin-surface-inline-bg);
+}
+
+#panel-members.people-panel .people-member-inline-fact span {
+  color: var(--admin-color-text-label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#panel-members.people-panel .people-member-inline-fact strong {
+  color: var(--admin-color-text-strong);
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+#panel-members.people-panel .people-member-form-fields {
+  margin-bottom: 0;
+}
+
+#panel-members.people-panel .people-member-form-fields .field span {
+  color: var(--admin-color-text-label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#panel-members.people-panel .people-member-form-fields input,
+#panel-members.people-panel .people-member-form-fields select,
+#panel-members.people-panel .people-member-form-fields textarea {
+  background: var(--admin-color-input-bg);
+  border-color: var(--admin-color-border-input);
+  color: var(--admin-color-text-strong);
+}
+
+#panel-members.people-panel .people-member-form-fields textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+#panel-members.people-panel .people-member-form-fields .field-checkbox {
+  min-height: 46px;
+  padding-top: 0;
+  align-self: center;
+}
+
+#panel-members.people-panel .people-member-form-notes {
+  grid-column: 1 / -1;
+}
+
+#panel-members.people-panel .people-member-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+#panel-members.people-panel .people-member-form-actions .btn {
+  min-width: 172px;
+}
+
 #panel-members.people-panel .people-member-detail-grid {
   display: grid;
   gap: 16px;
