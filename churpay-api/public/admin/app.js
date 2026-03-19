@@ -58,6 +58,8 @@
       limit: 25,
     },
     members: [],
+    memberRecordCache: {},
+    selectedMemberId: "",
     memberMeta: { count: 0, returned: 0, limit: 50, offset: 0 },
     memberFilters: {
       search: "",
@@ -374,6 +376,9 @@
     refreshMembersBtn: $("refreshMembersBtn"),
     memberMeta: $("memberMeta"),
     membersBody: $("membersBody"),
+    memberDetailTitle: $("memberDetailTitle"),
+    memberDetailMeta: $("memberDetailMeta"),
+    memberDetailBody: $("memberDetailBody"),
     operationsPanel: $("panel-operations"),
     refreshOperationsBtn: $("refreshOperationsBtn"),
     operationsTitle: $("operationsTitle"),
@@ -4700,6 +4705,7 @@
   }
 
   async function loadMembers() {
+    state.memberRecordCache = {};
     renderSkeletonRows(el.membersBody, 5, 6);
 
     const query = {
@@ -4717,7 +4723,9 @@
       state.memberMeta = meta;
 
       if (!rows.length) {
+        state.selectedMemberId = "";
         renderEmpty(el.membersBody, 6, "No members found for current filters.");
+        renderSelectedMemberDetail(null);
       } else {
         const canEditRoles = isChurchAdminRole(state.profile?.role);
         el.membersBody.innerHTML = rows
@@ -4737,9 +4745,16 @@
                 </select>
               `
               : `<span class="badge ${roleClass}">${escapeHtml(roleLower)}</span>`;
+            const memberId = String(member.memberId || member.member_id || "").trim();
+            const memberKey = memberRowKey(member);
             return `
-              <tr>
-                <td>${escapeHtml(member.fullName || "-")}</td>
+              <tr data-member-id="${escapeHtml(memberKey)}" tabindex="0" aria-selected="false">
+                <td>
+                  <div class="member-row-cell">
+                    <strong class="member-row-name">${escapeHtml(member.fullName || "-")}</strong>
+                    ${memberId ? `<div class="member-row-subline">Member ID ${escapeHtml(memberId)}</div>` : ""}
+                  </div>
+                </td>
                 <td>${escapeHtml(member.phone || "-")}</td>
                 <td>${escapeHtml(member.email || "-")}</td>
                 <td>${escapeHtml(dateOfBirth || "-")}</td>
@@ -4791,16 +4806,226 @@
             );
           });
         }
+
+        const selectedRow = rows.find((member) => memberRowKey(member) === String(state.selectedMemberId || ""));
+        if (!selectedRow) {
+          state.selectedMemberId = memberRowKey(rows[0]);
+        }
+        updateMemberRowSelection();
+        await syncSelectedMemberDetail();
       }
 
-      el.memberMeta.textContent = `Showing ${rows.length} of ${Number(meta.count || rows.length)} members`;
+      el.memberMeta.textContent = !rows.length
+        ? "No members match the current filters."
+        : `Showing ${rows.length} of ${Number(meta.count || rows.length)} members. Select a row to view the full registered record.`;
     } catch (err) {
       if (err.status === 404) {
+        state.selectedMemberId = "";
         renderEmpty(el.membersBody, 6, "Members endpoint is not enabled yet on this deploy.");
         el.memberMeta.textContent = "Members endpoint unavailable.";
+        renderSelectedMemberDetail(null);
         return;
       }
       throw err;
+    }
+  }
+
+  function memberRowKey(member) {
+    return String(member?.id || member?.memberPk || member?.member_pk || "").trim();
+  }
+
+  function currentMemberRow() {
+    return state.members.find((member) => memberRowKey(member) === String(state.selectedMemberId || "")) || null;
+  }
+
+  function updateMemberRowSelection() {
+    if (!el.membersBody) return;
+    Array.from(el.membersBody.querySelectorAll("tr[data-member-id]")).forEach((rowEl) => {
+      const active = String(rowEl.getAttribute("data-member-id") || "") === String(state.selectedMemberId || "");
+      rowEl.classList.toggle("is-selected", active);
+      rowEl.setAttribute("aria-selected", active ? "true" : "false");
+    });
+  }
+
+  function formatPeopleMemberTags(tags = []) {
+    const normalized = Array.isArray(tags) ? tags.map((tag) => String(tag || "").trim()).filter(Boolean) : [];
+    if (!normalized.length) return `<p class="meta-line">No tags on this member record yet.</p>`;
+    return `
+      <div class="people-member-tag-list">
+        ${normalized.slice(0, 10).map((tag) => `<span class="people-member-tag">${escapeHtml(tag)}</span>`).join("")}
+      </div>
+    `;
+  }
+
+  function renderSelectedMemberDetail(row, detailState = {}) {
+    if (!el.memberDetailBody) return;
+
+    if (!row) {
+      if (el.memberDetailTitle) el.memberDetailTitle.textContent = "Selected member";
+      if (el.memberDetailMeta) {
+        el.memberDetailMeta.textContent = "Select a member row to load the full registered record here.";
+      }
+      el.memberDetailBody.classList.add("empty-state");
+      el.memberDetailBody.innerHTML =
+        "Select a member row to view contact details, address, household, children, and church activity.";
+      return;
+    }
+
+    const detailTitle = row.fullName || row.memberId || row.email || row.phone || "Member";
+    const metaLine = joinWorkspaceBits([
+      row.memberId ? `Member ID ${row.memberId}` : "",
+      row.role ? labelizeToken(row.role, "") : "",
+      row.createdAt || row.created_at ? `Joined ${formatDate(row.createdAt || row.created_at)}` : "",
+    ]);
+    if (el.memberDetailTitle) el.memberDetailTitle.textContent = detailTitle;
+    if (el.memberDetailMeta) {
+      el.memberDetailMeta.textContent = metaLine || "Registered member details and activity context.";
+    }
+
+    if (detailState?.loading) {
+      el.memberDetailBody.classList.remove("empty-state");
+      el.memberDetailBody.innerHTML = `<p class="meta-line">Loading the full registered member record...</p>`;
+      return;
+    }
+
+    const basicContact = formatContactLine(row.phone, row.email);
+    const basicDateOfBirth =
+      typeof row.dateOfBirth === "string"
+        ? row.dateOfBirth
+        : (typeof row.date_of_birth === "string" ? row.date_of_birth : "");
+
+    if (detailState?.unavailable || !detailState?.record) {
+      el.memberDetailBody.classList.remove("empty-state");
+      el.memberDetailBody.innerHTML = `
+        <div class="people-member-detail-grid">
+          <section class="people-member-detail-section">
+            <h3>Member</h3>
+            ${formatOperationsFollowupSummaryList([
+              { label: "Member ID", value: row.memberId || "" },
+              { label: "Role", value: row.role ? labelizeToken(row.role, "") : "" },
+              { label: "Date of birth", value: basicDateOfBirth ? formatDateOnly(basicDateOfBirth) : "" },
+              { label: "Joined", value: row.createdAt || row.created_at ? formatDate(row.createdAt || row.created_at) : "" },
+            ])}
+          </section>
+          <section class="people-member-detail-section">
+            <h3>Contact</h3>
+            ${formatOperationsFollowupSummaryList([
+              { label: "Primary contact", value: basicContact || "No contact details on this record" },
+              { label: "Profile access", value: detailState?.error || "Full registered detail is unavailable right now." },
+            ])}
+          </section>
+        </div>
+      `;
+      return;
+    }
+
+    const record = detailState.record || {};
+    const member = record.member || {};
+    const profile = record.profile || {};
+    const family = record.family || {};
+    const children = Array.isArray(family.children) ? family.children : [];
+    const relationships = Array.isArray(family.relationships) ? family.relationships : [];
+    const contactLine = formatContactLine(member.phone, member.email) || basicContact;
+    const alternateContact = formatContactLine(profile.whatsappNumber, profile.alternatePhone);
+    const emergencyContact = joinWorkspaceBits([
+      profile.emergencyContactName || "",
+      profile.emergencyContactRelation || "",
+      profile.emergencyContactPhone || "",
+    ]);
+    const householdLine = joinWorkspaceBits([
+      profile.householdName || "",
+      profile.householdRole ? labelizeToken(profile.householdRole, "") : "",
+    ]);
+    const addressLine = formatOperationsFollowupAddress(profile);
+    const joinDate = member.joinDate || profile.joinDate || member.createdAt || row.createdAt || row.created_at || "";
+    const profileNotes = truncateWorkspaceCopy(profile.notes || "", 260);
+    const ministryTags = Array.isArray(profile.ministryTags) ? profile.ministryTags : [];
+
+    el.memberDetailBody.classList.remove("empty-state");
+    el.memberDetailBody.innerHTML = `
+      <div class="people-member-detail-grid">
+        <section class="people-member-detail-section">
+          <h3>Member</h3>
+          ${formatOperationsFollowupSummaryList([
+            { label: "Member ID", value: member.memberId || row.memberId || "" },
+            { label: "Role", value: member.role ? labelizeToken(member.role, "") : row.role ? labelizeToken(row.role, "") : "" },
+            { label: "Date of birth", value: member.dateOfBirth ? formatDateOnly(member.dateOfBirth) : basicDateOfBirth ? formatDateOnly(basicDateOfBirth) : "" },
+            { label: "Joined", value: joinDate ? formatDate(joinDate) : "" },
+            { label: "Baptism", value: profile.baptismStatus ? labelizeToken(profile.baptismStatus, "") : "" },
+          ])}
+        </section>
+        <section class="people-member-detail-section">
+          <h3>Contact</h3>
+          ${formatOperationsFollowupSummaryList([
+            { label: "Primary contact", value: contactLine || "No contact details on this record" },
+            { label: "WhatsApp / alternate", value: alternateContact || "" },
+            { label: "Emergency contact", value: emergencyContact || "" },
+            { label: "Occupation", value: profile.occupation || "" },
+          ])}
+        </section>
+        <section class="people-member-detail-section">
+          <h3>Address</h3>
+          ${formatOperationsFollowupSummaryList([
+            { label: "Household", value: householdLine || "" },
+            { label: "Address", value: addressLine || "No address on record" },
+            { label: "Area", value: joinWorkspaceBits([profile.suburb || "", profile.city || "", profile.province || "", profile.postalCode || ""]) || "" },
+          ])}
+        </section>
+        <section class="people-member-detail-section people-member-detail-section-wide">
+          <h3>Family</h3>
+          <div class="people-member-detail-stack">
+            <div>
+              <p class="meta-line">Children</p>
+              ${formatOperationsFollowupChildren(children)}
+            </div>
+            <div>
+              <p class="meta-line">Relationships</p>
+              ${formatOperationsFollowupRelationships(relationships)}
+            </div>
+          </div>
+        </section>
+        <section class="people-member-detail-section">
+          <h3>Profile</h3>
+          ${formatOperationsFollowupSummaryList([
+            { label: "Notes", value: profileNotes || "No extra notes on this record yet." },
+          ])}
+          ${formatPeopleMemberTags(ministryTags)}
+        </section>
+        <section class="people-member-detail-section">
+          <h3>Recent activity</h3>
+          ${formatOperationsFollowupActivity(record)}
+        </section>
+      </div>
+    `;
+  }
+
+  async function syncSelectedMemberDetail() {
+    const row = currentMemberRow();
+    if (!row) {
+      renderSelectedMemberDetail(null);
+      return;
+    }
+
+    const cacheKey = memberRowKey(row);
+    const cached = state.memberRecordCache[cacheKey];
+    if (cached && !cached.loading) {
+      renderSelectedMemberDetail(row, cached);
+      return;
+    }
+
+    renderSelectedMemberDetail(row, { loading: true });
+    if (cached?.loading) return;
+    state.memberRecordCache[cacheKey] = { loading: true };
+
+    const detailState = await safeWorkspaceRequest(
+      () => apiRequest(`/api/admin/people/${encodeURIComponent(cacheKey)}/record`),
+      { record: null }
+    );
+    state.memberRecordCache[cacheKey] = detailState;
+
+    const currentRow = currentMemberRow();
+    if (currentRow && memberRowKey(currentRow) === cacheKey) {
+      renderSelectedMemberDetail(currentRow, detailState);
     }
   }
 
@@ -6145,6 +6370,7 @@
     }
     const searchValue = String(row?.memberId || row?.personName || row?.memberPhone || row?.memberEmail || "").trim();
     state.memberFilters.search = searchValue;
+    state.selectedMemberId = String(row?.memberPk || "").trim();
     if (el.memberSearchInput) el.memberSearchInput.value = searchValue;
     switchTab("members", true);
   }
@@ -9759,6 +9985,8 @@
     state.dashboardTransactions = [];
     state.txRows = [];
     state.members = [];
+    state.memberRecordCache = {};
+    state.selectedMemberId = "";
     state.growthSubscription = null;
     state.operationsView = "overview";
     state.operationsGroupId = "";
@@ -10186,6 +10414,36 @@
         toast(err.message || "Could not refresh members", "error");
       }
     });
+
+    if (el.membersBody) {
+      const selectMemberFromRow = (rowEl) => {
+        const memberId = String(rowEl?.getAttribute("data-member-id") || "").trim();
+        if (!memberId) return;
+        state.selectedMemberId = memberId;
+        updateMemberRowSelection();
+        void syncSelectedMemberDetail();
+      };
+
+      el.membersBody.addEventListener("click", (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        if (target.closest("select, button, a, input, label")) return;
+        const row = target.closest("tr[data-member-id]");
+        if (!row) return;
+        selectMemberFromRow(row);
+      });
+
+      el.membersBody.addEventListener("keydown", (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        if (target.closest("select, button, a, input, label")) return;
+        const row = target.closest("tr[data-member-id]");
+        if (!row) return;
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        selectMemberFromRow(row);
+      });
+    }
 
     if (el.refreshOperationsBtn) {
       el.refreshOperationsBtn.addEventListener("click", async () => {

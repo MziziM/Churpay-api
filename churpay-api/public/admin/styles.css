@@ -3386,6 +3386,110 @@ html[data-theme="light"] .btn.danger {
   background: var(--admin-surface-table-row-hover);
 }
 
+#panel-members.people-panel .people-table-wrap tbody tr[data-member-id] {
+  cursor: pointer;
+}
+
+#panel-members.people-panel .people-table-wrap tbody tr[data-member-id].is-selected {
+  background: color-mix(in srgb, var(--home-support-accent) 14%, var(--admin-surface-table-bg));
+}
+
+#panel-members.people-panel .member-row-cell {
+  display: grid;
+  gap: 4px;
+}
+
+#panel-members.people-panel .member-row-name {
+  color: var(--admin-color-text-strong);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+#panel-members.people-panel .member-row-subline {
+  color: var(--admin-color-text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+#panel-members.people-panel .people-member-detail-card {
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid var(--admin-surface-frame-border);
+  border-radius: 22px;
+  background: var(--admin-surface-frame-bg);
+  box-shadow: var(--admin-surface-frame-shadow);
+}
+
+#panel-members.people-panel .people-member-detail-head {
+  margin-bottom: 0;
+  align-items: flex-start;
+}
+
+#panel-members.people-panel .people-member-detail-head h3 {
+  margin: 0;
+  color: var(--admin-color-text-strong);
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+#panel-members.people-panel .people-member-detail-body {
+  display: grid;
+  gap: 18px;
+}
+
+#panel-members.people-panel .people-member-detail-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+#panel-members.people-panel .people-member-detail-section {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--admin-color-border-soft);
+  border-radius: 18px;
+  background: var(--admin-color-surface);
+}
+
+#panel-members.people-panel .people-member-detail-section h3 {
+  margin: 0;
+  color: var(--admin-color-text-strong);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+#panel-members.people-panel .people-member-detail-section-wide {
+  grid-column: 1 / -1;
+}
+
+#panel-members.people-panel .people-member-detail-stack {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+#panel-members.people-panel .people-member-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#panel-members.people-panel .people-member-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--admin-surface-inline-border);
+  border-radius: 999px;
+  background: var(--admin-surface-inline-bg);
+  color: var(--admin-color-text-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 #panel-finance.finance-panel {
   gap: var(--space-5);
   padding: var(--space-5);
