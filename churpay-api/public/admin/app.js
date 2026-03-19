@@ -4239,7 +4239,7 @@
   }
 
   async function loadTransactions() {
-    renderSkeletonRows(el.transactionsBody, 9, 7);
+    renderSkeletonRows(el.transactionsBody, 12, 7);
 
     const query = txQueryFromFilters(state.txFilters);
     const data = await apiRequest("/api/admin/dashboard/transactions/recent" + buildQuery(query));
@@ -4255,7 +4255,7 @@
     };
 
     if (!rows.length) {
-      renderEmpty(el.transactionsBody, 9, "No transactions match your filters.", "Clear filters", "clearTxFiltersBtn");
+      renderEmpty(el.transactionsBody, 12, "No transactions match your filters.", "Clear filters", "clearTxFiltersBtn");
       window.setTimeout(() => {
         const node = $("clearTxFiltersBtn");
         if (node) node.addEventListener("click", resetTransactionFilters, { once: true });
@@ -4271,6 +4271,9 @@
             <tr>
               <td>${escapeHtml(tx.reference || "-")}</td>
               <td>${escapeHtml(formatMoney(tx.amount))}</td>
+              <td>${escapeHtml(formatMoney(tx.platformFeeAmount))}</td>
+              <td>${escapeHtml(formatMoney(tx.payfastFeeAmount))}</td>
+              <td>${escapeHtml(formatMoney(tx.churchNetAmount))}</td>
               <td>${escapeHtml(tx.fundName || tx.fundCode || "-")}</td>
               <td>${escapeHtml(formatPayerDisplay(tx))}</td>
               <td>${escapeHtml(method)}</td>
