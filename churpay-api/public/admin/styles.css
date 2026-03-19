@@ -7101,19 +7101,28 @@ html[data-theme="dark"] :is(
   font-weight: 650;
 }
 
-#panel-dashboard.home-panel .home-service-progress {
-  height: 10px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--home-accent) 10%, white);
+#panel-dashboard.home-panel .home-service-progress-label {
+  color: var(--admin-color-text-soft);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-#panel-dashboard.home-panel .home-service-progress span {
-  display: block;
-  height: 100%;
-  width: 0;
-  border-radius: inherit;
-  background: var(--home-support-accent);
+#panel-dashboard.home-panel .home-service-progress-value {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--home-support-accent) 12%, white);
+  color: var(--home-accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#panel-dashboard.home-panel .home-service-progress {
+  display: none;
 }
 
 #panel-dashboard.home-panel .home-service-note,
@@ -7352,22 +7361,23 @@ html[data-theme="dark"] :is(
   font-weight: 600;
 }
 
-#panel-dashboard.home-panel .home-signal-score {
-  color: var(--admin-color-text-strong);
-  font-size: 14px;
-  font-weight: 800;
-}
-
-#panel-dashboard.home-panel .home-signal-bar {
-  height: 10px;
-  background: color-mix(in srgb, var(--home-accent) 10%, white);
+#panel-dashboard.home-panel .home-signal-state {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--home-support-accent) 12%, white);
+  color: var(--home-accent-ink);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 #panel-dashboard.home-panel .home-signal-item p {
   margin: 0;
   color: var(--admin-color-text-soft);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 @media (max-width: 1180px) {
@@ -7441,7 +7451,9 @@ html[data-theme="dark"] #panel-dashboard.home-panel :is(.home-meta-pill, .home-h
 
 html[data-theme="dark"] #panel-dashboard.home-panel .home-service-chip,
 html[data-theme="dark"] #panel-dashboard.home-panel .home-action-mark,
-html[data-theme="dark"] #panel-dashboard.home-panel .home-followup-action {
+html[data-theme="dark"] #panel-dashboard.home-panel .home-followup-action,
+html[data-theme="dark"] #panel-dashboard.home-panel .home-service-progress-value,
+html[data-theme="dark"] #panel-dashboard.home-panel .home-signal-state {
   background: rgba(14, 165, 163, 0.14);
   color: #d7fbf7;
 }
