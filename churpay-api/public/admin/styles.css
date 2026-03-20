@@ -5698,6 +5698,10 @@ html[data-theme="light"] .badge.inactive {
   align-items: start;
 }
 
+#panel-settings .settings-operations-grid {
+  align-items: start;
+}
+
 #panel-settings .settings-alerts-head {
   align-items: flex-start;
 }
@@ -5724,6 +5728,21 @@ html[data-theme="light"] .badge.inactive {
   border-radius: var(--admin-radius-card, var(--radius-md));
   background: var(--admin-surface-frame-bg);
   box-shadow: var(--admin-surface-frame-shadow);
+}
+
+#panel-settings .settings-device-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+#panel-settings .settings-device-item-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 #panel-settings .settings-alert-item.is-unread {

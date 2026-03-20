@@ -23,6 +23,9 @@
     adminWhatsAppConsentUnavailable: false,
     adminPushTokens: [],
     adminPushTokenMeta: { activeTokenCount: 0 },
+    settingsDeviceAccounts: [],
+    settingsDeviceAccountsUnavailable: false,
+    settingsDeviceAccountsError: "",
     church: null,
     funds: [],
     totals: [],
@@ -623,6 +626,16 @@
     adminEmailInput: $("adminEmailInput"),
     adminPasswordInput: $("adminPasswordInput"),
     saveAdminProfileBtn: $("saveAdminProfileBtn"),
+    deviceAccountsMeta: $("deviceAccountsMeta"),
+    refreshDeviceAccountsBtn: $("refreshDeviceAccountsBtn"),
+    deviceAccountForm: $("deviceAccountForm"),
+    deviceAccountModeSelect: $("deviceAccountModeSelect"),
+    deviceAccountNameInput: $("deviceAccountNameInput"),
+    deviceAccountPhoneInput: $("deviceAccountPhoneInput"),
+    deviceAccountEmailInput: $("deviceAccountEmailInput"),
+    deviceAccountPasswordInput: $("deviceAccountPasswordInput"),
+    saveDeviceAccountBtn: $("saveDeviceAccountBtn"),
+    deviceAccountsList: $("deviceAccountsList"),
     adminAlertsMeta: $("adminAlertsMeta"),
     adminUnreadAlertsBadge: $("adminUnreadAlertsBadge"),
     refreshAdminAlertsBtn: $("refreshAdminAlertsBtn"),
@@ -2227,6 +2240,96 @@
       .join("");
   }
 
+  function labelizeDeviceMode(mode) {
+    const key = String(mode || "").trim().toUpperCase();
+    if (key === "DOOR") return "Door desk";
+    if (key === "KIDS") return "Kids desk";
+    if (key === "VISITOR") return "Visitor desk";
+    return labelizeToken(key || "device");
+  }
+
+  function findSettingsDeviceAccount(accountId) {
+    const id = String(accountId || "").trim();
+    if (!id) return null;
+    return (Array.isArray(state.settingsDeviceAccounts) ? state.settingsDeviceAccounts : []).find(
+      (row) => String(row?.id || "").trim() === id
+    ) || null;
+  }
+
+  function renderSettingsDeviceAccounts() {
+    const rows = Array.isArray(state.settingsDeviceAccounts) ? state.settingsDeviceAccounts : [];
+    const unavailable = state.settingsDeviceAccountsUnavailable === true;
+    const canManage = isChurchAdminRole(state.profile?.role);
+    const counts = rows.reduce(
+      (acc, row) => {
+        const mode = String(row?.deviceMode || "").trim().toUpperCase();
+        if (mode === "DOOR") acc.door += 1;
+        else if (mode === "KIDS") acc.kids += 1;
+        else if (mode === "VISITOR") acc.visitor += 1;
+        return acc;
+      },
+      { door: 0, kids: 0, visitor: 0 }
+    );
+
+    if (el.deviceAccountsMeta) {
+      if (unavailable) {
+        el.deviceAccountsMeta.textContent = state.settingsDeviceAccountsError || "Desk device controls are unavailable on this deploy right now.";
+      } else if (rows.length) {
+        el.deviceAccountsMeta.textContent = `${formatCount(rows.length)} desk device(s): ${formatCount(counts.door)} door, ${formatCount(counts.kids)} kids, ${formatCount(counts.visitor)} visitor. These stay outside the member directory.`;
+      } else {
+        el.deviceAccountsMeta.textContent = "Create dedicated Door, Kids, and Visitor desk logins here. These are device accounts, not member records.";
+      }
+    }
+
+    const inputs = [
+      el.deviceAccountModeSelect,
+      el.deviceAccountNameInput,
+      el.deviceAccountPhoneInput,
+      el.deviceAccountEmailInput,
+      el.deviceAccountPasswordInput,
+      el.saveDeviceAccountBtn,
+      el.refreshDeviceAccountsBtn,
+    ].filter(Boolean);
+    inputs.forEach((field) => {
+      field.disabled = unavailable || !canManage;
+    });
+
+    if (!el.deviceAccountsList) return;
+    if (unavailable) {
+      el.deviceAccountsList.innerHTML = `<div class="empty-state">Desk device controls are unavailable on this deploy right now.</div>`;
+      return;
+    }
+    if (!rows.length) {
+      el.deviceAccountsList.innerHTML = `<div class="empty-state">No desk devices configured yet.</div>`;
+      return;
+    }
+
+    el.deviceAccountsList.innerHTML = rows
+      .map((row) => {
+        const accountId = String(row?.id || "").trim();
+        const memberId = String(row?.memberId || "").trim();
+        const identity = [String(row?.phone || "").trim(), String(row?.email || "").trim()].filter(Boolean).join(" | ") || "No phone or email";
+        const updatedAt = row?.updatedAt || row?.createdAt || "";
+        return `
+          <article class="settings-device-item">
+            <div class="settings-device-item-head">
+              <div>
+                <strong>${escapeHtml(labelizeDeviceMode(row?.deviceMode))}</strong>
+                <div class="table-note">${escapeHtml(String(row?.fullName || "").trim() || "Unnamed desk device")}</div>
+              </div>
+              <span class="badge inactive">${escapeHtml(labelizeDeviceMode(row?.deviceMode))}</span>
+            </div>
+            <div class="table-note">${escapeHtml(identity)}${memberId ? ` | ${escapeHtml(memberId)}` : ""}${updatedAt ? ` | Updated ${escapeHtml(formatDate(updatedAt))}` : ""}</div>
+            <div class="settings-device-item-actions">
+              <button class="btn ghost" type="button" data-device-account-action="reset" data-id="${escapeHtml(accountId)}">Reset password</button>
+              <button class="btn ghost" type="button" data-device-account-action="remove" data-id="${escapeHtml(accountId)}">Remove device</button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
   function renderAdminWhatsAppConsent() {
     const consent = state.adminWhatsAppConsent || createInitialAdminWhatsAppConsentState();
     const unavailable = state.adminWhatsAppConsentUnavailable === true;
@@ -2323,8 +2426,122 @@
     renderAdminWhatsAppConsent();
   }
 
-  async function loadSettingsAlertsConsentWorkspace() {
-    await Promise.all([loadAdminAlerts(), loadAdminWhatsAppConsent(), loadAdminPushTokens()]);
+  async function safeSettingsDeviceAccountsRequest(read, fallback) {
+    try {
+      return await read();
+    } catch (err) {
+      if (err?.status === 404 || err?.status === 405 || err?.status === 503) {
+        return Object.assign({}, fallback || {}, {
+          ok: false,
+          unavailable: true,
+          error: err?.message || "Desk device controls are unavailable right now.",
+        });
+      }
+      throw err;
+    }
+  }
+
+  function clearDeviceAccountForm({ keepMode = true } = {}) {
+    if (el.deviceAccountModeSelect && !keepMode) el.deviceAccountModeSelect.value = "DOOR";
+    if (el.deviceAccountNameInput) el.deviceAccountNameInput.value = "";
+    if (el.deviceAccountPhoneInput) el.deviceAccountPhoneInput.value = "";
+    if (el.deviceAccountEmailInput) el.deviceAccountEmailInput.value = "";
+    if (el.deviceAccountPasswordInput) el.deviceAccountPasswordInput.value = "";
+  }
+
+  async function loadSettingsDeviceAccounts() {
+    if (el.deviceAccountsMeta) el.deviceAccountsMeta.textContent = "Loading desk devices...";
+    if (el.deviceAccountsList) {
+      el.deviceAccountsList.innerHTML = `<div class="empty-state">Loading desk devices...</div>`;
+    }
+
+    const data = await safeSettingsDeviceAccountsRequest(() => apiRequest("/api/admin/device-accounts"), {
+      ok: false,
+      accounts: [],
+    });
+
+    state.settingsDeviceAccounts = Array.isArray(data?.accounts) ? data.accounts : [];
+    state.settingsDeviceAccountsUnavailable = data?.unavailable === true;
+    state.settingsDeviceAccountsError = String(data?.error || "").trim();
+    renderSettingsDeviceAccounts();
+  }
+
+  async function onSaveDeviceAccount(event) {
+    event.preventDefault();
+    if (!el.saveDeviceAccountBtn) return;
+    if (!isChurchAdminRole(state.profile?.role)) {
+      toast("Only church admins can manage desk devices.", "error");
+      return;
+    }
+
+    setBusy(el.saveDeviceAccountBtn, true, "Saving...", "Save device account");
+    try {
+      const body = {
+        deviceMode: String(el.deviceAccountModeSelect?.value || "DOOR").trim().toUpperCase(),
+        fullName: String(el.deviceAccountNameInput?.value || "").trim(),
+        phone: String(el.deviceAccountPhoneInput?.value || "").trim(),
+        email: String(el.deviceAccountEmailInput?.value || "").trim(),
+        password: String(el.deviceAccountPasswordInput?.value || ""),
+      };
+      const data = await apiRequest("/api/admin/device-accounts", { method: "POST", body });
+      clearDeviceAccountForm();
+      await loadSettingsDeviceAccounts();
+      toast(`${labelizeDeviceMode(data?.account?.deviceMode || body.deviceMode)} saved.`, "success");
+    } catch (err) {
+      toast(err?.message || "Could not save desk device.", "error");
+    } finally {
+      setBusy(el.saveDeviceAccountBtn, false, "Saving...", "Save device account");
+    }
+  }
+
+  async function resetSettingsDeviceAccountPassword(accountId) {
+    const row = findSettingsDeviceAccount(accountId);
+    if (!row?.id) return;
+    const password = await promptAction({
+      title: `Reset ${labelizeDeviceMode(row.deviceMode)} password`,
+      body: `Set a new password for ${row.fullName || labelizeDeviceMode(row.deviceMode)}.`,
+      label: "New password",
+      placeholder: "6+ characters",
+      inputType: "password",
+      okLabel: "Save password",
+    });
+    if (password === null) return;
+    if (String(password || "").length < 6) {
+      toast("Password must be at least 6 characters.", "error");
+      return;
+    }
+    await apiRequest(`/api/admin/device-accounts/${encodeURIComponent(row.id)}/reset-password`, {
+      method: "POST",
+      body: { password: String(password || "") },
+    });
+    await loadSettingsDeviceAccounts();
+    toast("Desk device password updated.", "success");
+  }
+
+  async function removeSettingsDeviceAccount(accountId) {
+    const row = findSettingsDeviceAccount(accountId);
+    if (!row?.id) return;
+    const confirmed = await confirmAction({
+      title: `Remove ${labelizeDeviceMode(row.deviceMode)}`,
+      body: `Remove device access for ${row.fullName || labelizeDeviceMode(row.deviceMode)}? This device will stop working until recreated.`,
+      okLabel: "Remove device",
+      okVariant: "danger",
+    });
+    if (!confirmed) return;
+
+    await apiRequest(`/api/admin/device-accounts/${encodeURIComponent(row.id)}`, { method: "DELETE" });
+    await loadSettingsDeviceAccounts();
+    toast("Desk device removed.", "info");
+  }
+
+  async function loadSettingsWorkspace() {
+    const tasks = [loadGrowthSubscription(), loadAdminWhatsAppConsent(), loadAdminPushTokens(), loadSettingsDeviceAccounts()];
+    if (isChurchAdminRole(state.profile?.role)) {
+      tasks.push(loadPayfastStatus());
+    } else {
+      showPayfastSetupCard(false);
+    }
+    await Promise.all(tasks);
   }
 
   async function markAdminNotificationRead(notificationId, button = null) {
@@ -2415,16 +2632,6 @@
     } finally {
       setBusy(el.saveAdminWhatsAppConsentBtn, false, "Saving...", "Save WhatsApp consent");
     }
-  }
-
-  async function loadSettingsWorkspace() {
-    const tasks = [loadGrowthSubscription(), loadSettingsAlertsConsentWorkspace()];
-    if (isChurchAdminRole(state.profile?.role)) {
-      tasks.push(loadPayfastStatus());
-    } else {
-      showPayfastSetupCard(false);
-    }
-    await Promise.all(tasks);
   }
 
   async function loadCurrentTabData(tabName) {
@@ -11401,6 +11608,52 @@
 
     el.churchForm.addEventListener("submit", onSaveChurch);
     el.adminProfileForm.addEventListener("submit", onSaveAdminProfile);
+
+    if (el.deviceAccountForm) {
+      el.deviceAccountForm.addEventListener("submit", async (event) => {
+        try {
+          await onSaveDeviceAccount(event);
+        } catch (err) {
+          toast(err?.message || "Could not save desk device.", "error");
+        }
+      });
+    }
+
+    if (el.refreshDeviceAccountsBtn) {
+      el.refreshDeviceAccountsBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.refreshDeviceAccountsBtn, true, "Refreshing...", "Refresh devices");
+          await loadSettingsDeviceAccounts();
+        } catch (err) {
+          toast(err?.message || "Could not refresh desk devices.", "error");
+        } finally {
+          setBusy(el.refreshDeviceAccountsBtn, false, "Refreshing...", "Refresh devices");
+        }
+      });
+    }
+
+    if (el.deviceAccountsList) {
+      el.deviceAccountsList.addEventListener("click", async (event) => {
+        const origin = event.target;
+        if (!(origin instanceof Element)) return;
+        const button = origin.closest("[data-device-account-action][data-id]");
+        if (!(button instanceof HTMLButtonElement)) return;
+        const accountId = String(button.getAttribute("data-id") || "").trim();
+        const action = String(button.getAttribute("data-device-account-action") || "").trim().toLowerCase();
+        if (!accountId || !action) return;
+        try {
+          if (action === "reset") {
+            await resetSettingsDeviceAccountPassword(accountId);
+            return;
+          }
+          if (action === "remove") {
+            await removeSettingsDeviceAccount(accountId);
+          }
+        } catch (err) {
+          toast(err?.message || "Could not update desk device.", "error");
+        }
+      });
+    }
 
     if (el.refreshAdminAlertsBtn) {
       el.refreshAdminAlertsBtn.addEventListener("click", async () => {

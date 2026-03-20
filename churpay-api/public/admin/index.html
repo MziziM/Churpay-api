@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260320d" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260320e" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -2248,7 +2248,7 @@
 
             <section>
               <div class="card-head">
-                <h2>Admin profile</h2>
+                <h2>Admin account</h2>
               </div>
               <form id="adminProfileForm" class="form-grid">
                 <label class="field">
@@ -2272,21 +2272,48 @@
             </section>
           </div>
 
-          <div class="card two-col-grid settings-alerts-grid">
+          <div class="card two-col-grid settings-operations-grid">
             <section>
               <div class="card-head settings-alerts-head">
                 <div>
-                  <h2>Alerts</h2>
-                  <p id="adminAlertsMeta" class="meta-line">In-app alerts for this admin account will appear here.</p>
+                  <h2>Door, kids &amp; visitor devices</h2>
+                  <p id="deviceAccountsMeta" class="meta-line">Create dedicated desk logins for Door, Kids, and Visitor flows. These are device accounts, not member records.</p>
                 </div>
                 <div class="settings-alerts-actions">
-                  <span id="adminUnreadAlertsBadge" class="badge inactive">0 unread</span>
-                  <button id="refreshAdminAlertsBtn" class="btn ghost" type="button">Refresh alerts</button>
-                  <button id="markAllAdminAlertsReadBtn" class="btn ghost" type="button">Mark all read</button>
+                  <button id="refreshDeviceAccountsBtn" class="btn ghost" type="button">Refresh devices</button>
                 </div>
               </div>
-              <div id="adminAlertsList" class="settings-alert-list">
-                <div class="empty-state">Alerts will appear here once loaded.</div>
+              <form id="deviceAccountForm" class="form-grid">
+                <label class="field">
+                  <span>Desk</span>
+                  <select id="deviceAccountModeSelect">
+                    <option value="DOOR">Door desk</option>
+                    <option value="KIDS">Kids desk</option>
+                    <option value="VISITOR">Visitor desk</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Display name</span>
+                  <input id="deviceAccountNameInput" type="text" placeholder="Front door tablet" required />
+                </label>
+                <label class="field">
+                  <span>Phone (optional)</span>
+                  <input id="deviceAccountPhoneInput" type="text" placeholder="0710000000" />
+                </label>
+                <label class="field">
+                  <span>Email (optional)</span>
+                  <input id="deviceAccountEmailInput" type="email" placeholder="door@church.org" />
+                </label>
+                <label class="field">
+                  <span>Password</span>
+                  <input id="deviceAccountPasswordInput" type="password" placeholder="6+ characters" required />
+                </label>
+                <div class="filter-actions">
+                  <button id="saveDeviceAccountBtn" class="btn primary" type="submit">Save device account</button>
+                </div>
+              </form>
+              <div id="deviceAccountsList" class="settings-device-list">
+                <div class="empty-state">Desk device accounts will appear here once loaded.</div>
               </div>
             </section>
 
@@ -2414,6 +2441,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260320d"></script>
+  <script src="/admin/app.js?v=20260320e"></script>
 </body>
 </html>
