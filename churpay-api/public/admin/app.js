@@ -97,6 +97,7 @@
     operationsChildrenHouseholdRouteMode: "unknown",
     operationsDesk: createInitialOperationsDeskState(),
     operationsChildrenEditor: createInitialOperationsChildrenEditorState(),
+    operationsEventEditor: createInitialOperationsEventEditorState(),
   };
 
   const TAB_PATHS = {
@@ -174,6 +175,8 @@
   const CHECKIN_KIDS_ACTIONS = ["checkin", "pickup"];
   const CHECKIN_DESK_LIVE_LIMIT = 10;
   const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const EVENT_POSTER_SOURCE_MAX_BYTES = 20 * 1024 * 1024;
+  const EVENT_POSTER_DATA_URL_MAX_LENGTH = 850000;
 
   const ADMIN_PORTAL_TABS = Object.keys(TAB_TITLE);
   const DEFAULT_ACCOUNTANT_TABS = ["dashboard", "transactions", "statements"];
@@ -392,6 +395,11 @@
     memberDetailTitle: $("memberDetailTitle"),
     memberDetailMeta: $("memberDetailMeta"),
     memberDetailBody: $("memberDetailBody"),
+    operationsEventDialog: $("operationsEventDialog"),
+    operationsEventDialogLabel: $("operationsEventDialogLabel"),
+    operationsEventDialogTitle: $("operationsEventDialogTitle"),
+    operationsEventDialogMeta: $("operationsEventDialogMeta"),
+    operationsEventDialogCloseBtn: $("operationsEventDialogCloseBtn"),
     operationsPanel: $("panel-operations"),
     refreshOperationsBtn: $("refreshOperationsBtn"),
     operationsTitle: $("operationsTitle"),
@@ -499,6 +507,8 @@
     operationsPrayerMeta: $("operationsPrayerMeta"),
     operationsEventsMeta: $("operationsEventsMeta"),
     refreshOperationsEventsBtn: $("refreshOperationsEventsBtn"),
+    openOperationsEventDialogBtn: $("openOperationsEventDialogBtn"),
+    openOperationsEventLaunchBtn: $("openOperationsEventLaunchBtn"),
     operationsEventResetBtn: $("operationsEventResetBtn"),
     operationsEventForm: $("operationsEventForm"),
     operationsEventIdInput: $("operationsEventIdInput"),
@@ -507,13 +517,21 @@
     operationsEventStartsAtInput: $("operationsEventStartsAtInput"),
     operationsEventEndsAtInput: $("operationsEventEndsAtInput"),
     operationsEventVenueInput: $("operationsEventVenueInput"),
+    operationsEventPosterFileInput: $("operationsEventPosterFileInput"),
     operationsEventPosterUrlInput: $("operationsEventPosterUrlInput"),
+    operationsEventPosterHelp: $("operationsEventPosterHelp"),
+    operationsEventPosterPreview: $("operationsEventPosterPreview"),
+    operationsEventPosterClearBtn: $("operationsEventPosterClearBtn"),
     operationsEventStatusSelect: $("operationsEventStatusSelect"),
     operationsEventCapacityInput: $("operationsEventCapacityInput"),
     operationsEventPriceInput: $("operationsEventPriceInput"),
     operationsEventIsTicketedInput: $("operationsEventIsTicketedInput"),
     operationsEventNotifyOnPublishInput: $("operationsEventNotifyOnPublishInput"),
     operationsEventDescriptionInput: $("operationsEventDescriptionInput"),
+    operationsEventShareMeta: $("operationsEventShareMeta"),
+    operationsEventShareBtn: $("operationsEventShareBtn"),
+    operationsEventCopyLinkBtn: $("operationsEventCopyLinkBtn"),
+    operationsEventOpenPublicLink: $("operationsEventOpenPublicLink"),
     operationsEventSubmitBtn: $("operationsEventSubmitBtn"),
     operationsEventsBody: $("operationsEventsBody"),
     operationsBroadcastsMeta: $("operationsBroadcastsMeta"),
@@ -1673,6 +1691,33 @@
     el.memberRecordDialog.removeAttribute("open");
   }
 
+  function openOperationsEventDialog() {
+    const blockingDialogOpen =
+      !!el.operationsEventDialog &&
+      !el.operationsEventDialog.open &&
+      !!Array.from(document.querySelectorAll("dialog[open]")).find((node) => node !== el.operationsEventDialog);
+    if (!el.operationsEventDialog || blockingDialogOpen) {
+      return false;
+    }
+    if (typeof el.operationsEventDialog.showModal !== "function") {
+      el.operationsEventDialog.setAttribute("open", "open");
+      return true;
+    }
+    if (!el.operationsEventDialog.open) {
+      el.operationsEventDialog.showModal();
+    }
+    return true;
+  }
+
+  function closeOperationsEventDialog() {
+    if (!el.operationsEventDialog || !el.operationsEventDialog.open) return;
+    if (typeof el.operationsEventDialog.close === "function") {
+      el.operationsEventDialog.close();
+      return;
+    }
+    el.operationsEventDialog.removeAttribute("open");
+  }
+
   function renderSkeletonRows(tbody, cols, rows = 4) {
     if (!tbody) return;
     const colsSafe = Math.max(1, Number(cols || 1));
@@ -1753,6 +1798,20 @@
       initialParentRef: "",
       defaults: createOperationsChildrenEditorDefaults(),
       contextRow: null,
+    };
+  }
+
+  function createInitialOperationsEventEditorState() {
+    return {
+      posterDataUrl: "",
+      posterUploadName: "",
+      posterWarning: "",
+      posterTooLarge: false,
+      publicRegistrationUrl: "",
+      eventId: "",
+      title: "",
+      status: "DRAFT",
+      isTicketed: false,
     };
   }
 
@@ -7249,11 +7308,102 @@
     return formatCount(numericValue);
   }
 
+  function formatFileSize(bytes) {
+    const numeric = Number(bytes);
+    if (!Number.isFinite(numeric) || numeric <= 0) return "0 B";
+    if (numeric >= 1024 * 1024) return `${(numeric / (1024 * 1024)).toFixed(1)} MB`;
+    if (numeric >= 1024) return `${Math.round(numeric / 1024)} KB`;
+    return `${Math.round(numeric)} B`;
+  }
+
+  function buildOperationsPublicEventRegistrationUrl(row = {}) {
+    const explicit = String(row?.publicRegistrationUrl || "").trim();
+    if (explicit) return explicit;
+    const eventId = String(row?.id || state.operationsEventEditor?.eventId || "").trim();
+    if (!UUID_REGEX.test(eventId)) return "";
+    return `${window.location.origin}/event-register.html?eventId=${encodeURIComponent(eventId)}`;
+  }
+
+  function setOperationsEventEditorState(next = {}) {
+    state.operationsEventEditor = Object.assign(createInitialOperationsEventEditorState(), state.operationsEventEditor || {}, next || {});
+  }
+
+  function renderOperationsEventPosterPreview() {
+    if (!el.operationsEventPosterPreview || !el.operationsEventPosterHelp) return;
+    const posterUrl = String(el.operationsEventPosterUrlInput?.value || "").trim();
+    const editorState = state.operationsEventEditor || createInitialOperationsEventEditorState();
+    const previewSrc = posterUrl || String(editorState.posterDataUrl || "").trim();
+
+    if (editorState.posterWarning) {
+      el.operationsEventPosterHelp.textContent = editorState.posterWarning;
+    } else if (editorState.posterUploadName) {
+      el.operationsEventPosterHelp.textContent = `${editorState.posterUploadName} is ready for this event.`;
+    } else if (posterUrl) {
+      el.operationsEventPosterHelp.textContent = "Hosted poster URL will be used for this event.";
+    } else {
+      el.operationsEventPosterHelp.textContent = "No poster uploaded yet.";
+    }
+
+    if (!previewSrc) {
+      el.operationsEventPosterPreview.className = "operations-event-poster-preview empty-state";
+      el.operationsEventPosterPreview.textContent = "No poster uploaded yet.";
+      return;
+    }
+
+    el.operationsEventPosterPreview.className = "operations-event-poster-preview";
+    el.operationsEventPosterPreview.innerHTML = `<img src="${escapeHtml(previewSrc)}" alt="Event poster preview" />`;
+  }
+
+  function renderOperationsEventShareUi() {
+    const editorState = state.operationsEventEditor || createInitialOperationsEventEditorState();
+    const shareUrl = buildOperationsPublicEventRegistrationUrl(editorState);
+    const published = normalizeOperationsEventStatus(editorState.status) === "PUBLISHED" && !!shareUrl;
+    const ticketed = editorState.isTicketed === true;
+
+    if (el.operationsEventShareBtn) el.operationsEventShareBtn.disabled = !published;
+    if (el.operationsEventCopyLinkBtn) el.operationsEventCopyLinkBtn.disabled = !published;
+    if (el.operationsEventOpenPublicLink) {
+      el.operationsEventOpenPublicLink.classList.toggle("hidden", !published);
+      el.operationsEventOpenPublicLink.href = published ? shareUrl : "#";
+    }
+
+    if (el.operationsEventShareMeta) {
+      if (!editorState.eventId) {
+        el.operationsEventShareMeta.textContent =
+          "Save the event first. Published events expose a public registration and ticket link for external guests.";
+      } else if (!published) {
+        el.operationsEventShareMeta.textContent =
+          "Publish this event to unlock the public registration and ticket link for external guests.";
+      } else if (ticketed) {
+        el.operationsEventShareMeta.textContent =
+          "External guests can use this public link to register and buy tickets without using the app.";
+      } else {
+        el.operationsEventShareMeta.textContent =
+          "External guests can use this public link to register for the event without using the app.";
+      }
+    }
+  }
+
   function syncOperationsEventSubmitUi() {
+    const editorState = state.operationsEventEditor || createInitialOperationsEventEditorState();
     const editing = !!String(el.operationsEventIdInput?.value || "").trim();
     if (el.operationsEventSubmitBtn) {
       el.operationsEventSubmitBtn.textContent = editing ? "Update event" : "Create event";
     }
+    if (el.operationsEventDialogLabel) {
+      el.operationsEventDialogLabel.textContent = editing ? "Edit church event" : "Create church event";
+    }
+    if (el.operationsEventDialogTitle) {
+      el.operationsEventDialogTitle.textContent =
+        editing ? String(editorState.title || el.operationsEventTitleInput?.value || "Church event").trim() || "Church event" : "New church event";
+    }
+    if (el.operationsEventDialogMeta) {
+      el.operationsEventDialogMeta.textContent = editing
+        ? "Update the event, poster, and public sharing from one full-form surface."
+        : "Create the event here, then publish it to unlock public registration and ticket sharing.";
+    }
+    renderOperationsEventPosterPreview();
+    renderOperationsEventShareUi();
   }
 
   function resetOperationsEventForm() {
@@ -7261,6 +7411,8 @@
     if (el.operationsEventIdInput) el.operationsEventIdInput.value = "";
     if (el.operationsEventStatusSelect) el.operationsEventStatusSelect.value = "DRAFT";
     if (el.operationsEventNotifyOnPublishInput) el.operationsEventNotifyOnPublishInput.checked = true;
+    if (el.operationsEventPosterFileInput) el.operationsEventPosterFileInput.value = "";
+    state.operationsEventEditor = createInitialOperationsEventEditorState();
     syncOperationsEventSubmitUi();
   }
 
@@ -7272,12 +7424,26 @@
     if (el.operationsEventEndsAtInput) el.operationsEventEndsAtInput.value = toTimeInputValue(row?.endsAt);
     if (el.operationsEventVenueInput) el.operationsEventVenueInput.value = String(row?.venue || "").trim();
     if (el.operationsEventPosterUrlInput) el.operationsEventPosterUrlInput.value = String(row?.posterUrl || "").trim();
+    if (el.operationsEventPosterFileInput) el.operationsEventPosterFileInput.value = "";
     if (el.operationsEventStatusSelect) el.operationsEventStatusSelect.value = normalizeOperationsEventStatus(row?.status);
     if (el.operationsEventCapacityInput) el.operationsEventCapacityInput.value = row?.capacity == null ? "" : String(row.capacity);
     if (el.operationsEventPriceInput) el.operationsEventPriceInput.value = row?.price == null ? "" : String(row.price);
     if (el.operationsEventIsTicketedInput) el.operationsEventIsTicketedInput.checked = row?.isTicketed === true;
     if (el.operationsEventNotifyOnPublishInput) el.operationsEventNotifyOnPublishInput.checked = row?.notifyOnPublish !== false;
     if (el.operationsEventDescriptionInput) el.operationsEventDescriptionInput.value = String(row?.description || "").trim();
+    setOperationsEventEditorState({
+      eventId: String(row?.id || "").trim(),
+      title: String(row?.title || "").trim(),
+      status: normalizeOperationsEventStatus(row?.status),
+      isTicketed: row?.isTicketed === true,
+      publicRegistrationUrl: buildOperationsPublicEventRegistrationUrl(row),
+      posterDataUrl: String(row?.posterDataUrl || "").trim(),
+      posterUploadName: "",
+      posterWarning: row?.posterDataTooLarge
+        ? "The saved poster is too large to preview here. Use a hosted poster URL or replace it with a smaller image."
+        : "",
+      posterTooLarge: row?.posterDataTooLarge === true,
+    });
     syncOperationsEventSubmitUi();
   }
 
@@ -7295,6 +7461,7 @@
     const description = String(el.operationsEventDescriptionInput?.value || "").trim();
     const capacityValue = String(el.operationsEventCapacityInput?.value || "").trim();
     const priceValue = String(el.operationsEventPriceInput?.value || "").trim();
+    const posterDataUrl = String(state.operationsEventEditor?.posterDataUrl || "").trim();
 
     if (!title) throw new Error("Title is required.");
     if (!dateValue) throw new Error("Event date is required.");
@@ -7339,6 +7506,7 @@
         endsAt: endsAt || null,
         venue: venue || null,
         posterUrl: posterUrl || null,
+        posterDataUrl: posterDataUrl || null,
         capacity,
         isTicketed,
         price: isTicketed ? price : null,
@@ -7346,6 +7514,151 @@
         notifyOnPublish,
       },
     };
+  }
+
+  async function loadImageElementFromFile(file) {
+    return new Promise((resolve, reject) => {
+      const objectUrl = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(image);
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error("Could not read the poster image."));
+      };
+      image.src = objectUrl;
+    });
+  }
+
+  async function compressOperationsEventPosterFile(file) {
+    if (!(file instanceof File)) throw new Error("Choose an image file first.");
+    if (file.size > EVENT_POSTER_SOURCE_MAX_BYTES) {
+      throw new Error("Poster image must be 20MB or smaller.");
+    }
+
+    const image = await loadImageElementFromFile(file);
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("This browser cannot prepare the poster image.");
+    }
+
+    const strategies = [
+      { maxWidth: 1600, quality: 0.92 },
+      { maxWidth: 1400, quality: 0.88 },
+      { maxWidth: 1240, quality: 0.84 },
+      { maxWidth: 1080, quality: 0.8 },
+      { maxWidth: 960, quality: 0.76 },
+      { maxWidth: 840, quality: 0.72 },
+      { maxWidth: 720, quality: 0.68 },
+    ];
+
+    const naturalWidth = Math.max(1, Number(image.naturalWidth || image.width || 1));
+    const naturalHeight = Math.max(1, Number(image.naturalHeight || image.height || 1));
+
+    for (const strategy of strategies) {
+      const scale = Math.min(1, strategy.maxWidth / naturalWidth);
+      canvas.width = Math.max(1, Math.round(naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(naturalHeight * scale));
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", strategy.quality);
+      if (dataUrl.length <= EVENT_POSTER_DATA_URL_MAX_LENGTH) {
+        return dataUrl;
+      }
+    }
+
+    throw new Error("This poster is too large for the current event contract. Use a hosted poster URL or a smaller image.");
+  }
+
+  function clearOperationsEventPosterUpload({ keepMessage = false } = {}) {
+    setOperationsEventEditorState({
+      posterDataUrl: "",
+      posterUploadName: "",
+      posterTooLarge: false,
+      posterWarning: keepMessage ? state.operationsEventEditor?.posterWarning || "" : "",
+    });
+    if (el.operationsEventPosterFileInput) el.operationsEventPosterFileInput.value = "";
+    syncOperationsEventSubmitUi();
+  }
+
+  async function handleOperationsEventPosterFileChange() {
+    const file = el.operationsEventPosterFileInput?.files?.[0];
+    if (!(file instanceof File)) return;
+
+    setOperationsEventEditorState({
+      posterWarning: `Preparing ${file.name} (${formatFileSize(file.size)})...`,
+    });
+    syncOperationsEventSubmitUi();
+
+    try {
+      const dataUrl = await compressOperationsEventPosterFile(file);
+      if (el.operationsEventPosterUrlInput) el.operationsEventPosterUrlInput.value = "";
+      setOperationsEventEditorState({
+        posterDataUrl: dataUrl,
+        posterUploadName: file.name,
+        posterTooLarge: false,
+        posterWarning: `Uploaded ${file.name}. ChurPay optimized it for this event.`,
+      });
+      toast("Poster image ready.", "success");
+    } catch (err) {
+      setOperationsEventEditorState({
+        posterDataUrl: "",
+        posterUploadName: file.name,
+        posterTooLarge: true,
+        posterWarning: err?.message || "Could not prepare the poster image.",
+      });
+      toast(err?.message || "Could not prepare the poster image.", "error");
+    } finally {
+      if (el.operationsEventPosterFileInput) el.operationsEventPosterFileInput.value = "";
+      syncOperationsEventSubmitUi();
+    }
+  }
+
+  async function shareOperationsEventPublicLink(row = {}, { copyOnly = false } = {}) {
+    const safeRow = Object.assign({}, row || {}, {
+      id: String(row?.id || state.operationsEventEditor?.eventId || "").trim(),
+      status: normalizeOperationsEventStatus(row?.status || state.operationsEventEditor?.status || "DRAFT"),
+      isTicketed: row?.isTicketed != null ? row.isTicketed === true : state.operationsEventEditor?.isTicketed === true,
+      title: String(row?.title || state.operationsEventEditor?.title || "").trim(),
+      publicRegistrationUrl: buildOperationsPublicEventRegistrationUrl(row),
+    });
+
+    if (safeRow.status !== "PUBLISHED") {
+      toast("Publish the event first to unlock the public registration link.", "error");
+      return;
+    }
+    const link = buildOperationsPublicEventRegistrationUrl(safeRow);
+    if (!link) {
+      toast("Save the event first to generate the public link.", "error");
+      return;
+    }
+
+    const shareTitle = safeRow.title || "Church event";
+    if (!copyOnly && navigator.share) {
+      try {
+        await navigator.share({ title: shareTitle, url: link });
+        return;
+      } catch (_err) {
+        // Fall back to clipboard below.
+      }
+    }
+
+    await copyToClipboard(link, safeRow.isTicketed ? "Ticket link copied for sharing." : "Event link copied for sharing.");
+  }
+
+  function openOperationsEventCreateDialog() {
+    resetOperationsEventForm();
+    openOperationsEventDialog();
+    window.setTimeout(() => el.operationsEventTitleInput?.focus(), 20);
+  }
+
+  function openOperationsEventEditDialog(row = {}) {
+    fillOperationsEventForm(row);
+    openOperationsEventDialog();
+    window.setTimeout(() => el.operationsEventTitleInput?.focus(), 20);
   }
 
   function renderOperationsEvents(eventsData) {
@@ -7387,6 +7700,7 @@
           .map((row) => {
             const rowStatus = normalizeOperationsEventStatus(row?.status);
             const deskEligible = rowStatus === "PUBLISHED" && String(row?.endsAt || row?.startsAt || "") >= todayIso;
+            const shareEligible = rowStatus === "PUBLISHED" && !!buildOperationsPublicEventRegistrationUrl(row);
             return `
               <tr>
                 <td>${escapeHtml(row?.title || "Event")}<div class="table-note">${escapeHtml(
@@ -7395,12 +7709,19 @@
                 <td>${escapeHtml(formatDate(row?.startsAt || row?.createdAt))}</td>
                 <td><span class="badge ${workspaceBadgeClass(rowStatus)}">${escapeHtml(rowStatus)}</span></td>
                 <td>${escapeHtml(formatCount(row?.ticketsSoldCount || 0))} sold<div class="table-note">${escapeHtml(
-                  `${formatCount(row?.totalRegistrationCount || 0)} registrations | target ${formatOperationsEventTarget(row?.capacity)}`
+                  `${formatCount(row?.totalRegistrationCount || row?.totalRegistrationsCount || 0)} registrations | ${formatCount(
+                    row?.externalRegistrationsCount || 0
+                  )} external | target ${formatOperationsEventTarget(row?.capacity)}`
                 )}</div></td>
                 <td>${escapeHtml(row?.venue || "-")}</td>
                 <td class="member-actions-cell">
                   <div class="actions-cell">
                     <button class="btn ghost" type="button" data-event-action="edit" data-id="${escapeHtml(String(row?.id || ""))}">Edit</button>
+                    ${
+                      shareEligible
+                        ? `<button class="btn ghost" type="button" data-event-action="share" data-id="${escapeHtml(String(row?.id || ""))}">Share link</button>`
+                        : ""
+                    }
                     ${
                       deskEligible
                         ? `<button class="btn ghost" type="button" data-event-action="desk" data-id="${escapeHtml(String(row?.id || ""))}">Open event desk</button>`
@@ -8377,7 +8698,7 @@
       const copy = {
         door: "Use the selected service to check members in or capture a first-time visitor with the native Church Life payload.",
         registration:
-          "Register a member profile with the same fields the native admin desk already saves before they check into a service.",
+          "Register a member profile with the same fields the native admin desk already saves before check-in.",
         event:
           "Use the native event desk contract: select a published event, then check in by ticket token or registration id.",
         kids:
@@ -8824,7 +9145,7 @@
     }
 
     const submitter = event.submitter || null;
-    setBusy(submitter, true, "Registering...", "Register person");
+    setBusy(submitter, true, "Registering...", "Register member");
     try {
       const body = {
         fullName,
@@ -8857,7 +9178,7 @@
         pills: data?.existing ? [{ tone: "active", label: "Existing member" }] : [{ tone: "success", label: "New member" }],
       });
     } finally {
-      setBusy(submitter, false, "Registering...", "Register person");
+      setBusy(submitter, false, "Registering...", "Register member");
     }
   }
 
@@ -9771,7 +10092,7 @@
       return;
     }
 
-    setBusy(el.operationsChildrenParentLookupBtn, true, "Finding...", "Find parent");
+    setBusy(el.operationsChildrenParentLookupBtn, true, "Finding...", "Find household");
     try {
       const parent = await resolveOperationsParentMember(parentRef);
       state.operationsChildrenEditor = Object.assign({}, state.operationsChildrenEditor, {
@@ -9782,7 +10103,7 @@
       toast("Parent household found.", "success");
       window.setTimeout(() => el.operationsChildrenChildNameInput?.focus(), 20);
     } finally {
-      setBusy(el.operationsChildrenParentLookupBtn, false, "Finding...", "Find parent");
+      setBusy(el.operationsChildrenParentLookupBtn, false, "Finding...", "Find household");
     }
   }
 
@@ -10100,8 +10421,8 @@
 
   async function registerDoorPersonFromPrompt() {
     const fullName = await promptAction({
-      title: "Register person",
-      body: "Create or refresh the member record before check-in.",
+      title: "Register member",
+      body: "Create or refresh the member profile before check-in.",
       label: "Full name",
       placeholder: "Member full name",
       okLabel: "Next",
@@ -10139,7 +10460,7 @@
       title: "Date of birth",
       body: "This is required to complete the member record.",
       label: "Date of birth",
-      okLabel: "Register person",
+      okLabel: "Register member",
       inputType: "date",
     });
     if (dateOfBirth === null) return;
@@ -10192,8 +10513,8 @@
     const parentRef = await promptAction({
       title: "Add child profile",
       body: "Use the parent phone, email, or member ID already in ChurPay.",
-      label: "Parent reference",
-      placeholder: "0710000000",
+      label: "Parent lookup",
+      placeholder: "Phone, email, or member ID",
       okLabel: "Next",
     });
     if (parentRef === null) return;
@@ -11145,9 +11466,80 @@
       });
     }
 
+    if (el.openOperationsEventDialogBtn) {
+      el.openOperationsEventDialogBtn.addEventListener("click", () => {
+        openOperationsEventCreateDialog();
+      });
+    }
+
+    if (el.openOperationsEventLaunchBtn) {
+      el.openOperationsEventLaunchBtn.addEventListener("click", () => {
+        openOperationsEventCreateDialog();
+      });
+    }
+
+    if (el.operationsEventDialogCloseBtn) {
+      el.operationsEventDialogCloseBtn.addEventListener("click", () => {
+        closeOperationsEventDialog();
+      });
+    }
+
     if (el.operationsEventForm) {
       el.operationsEventForm.addEventListener("submit", (event) => {
         submitOperationsEvent(event).catch((err) => toast(err?.message || "Could not save event.", "error"));
+      });
+    }
+
+    if (el.operationsEventPosterFileInput) {
+      el.operationsEventPosterFileInput.addEventListener("change", () => {
+        void handleOperationsEventPosterFileChange();
+      });
+    }
+
+    if (el.operationsEventPosterClearBtn) {
+      el.operationsEventPosterClearBtn.addEventListener("click", () => {
+        clearOperationsEventPosterUpload();
+      });
+    }
+
+    if (el.operationsEventPosterUrlInput) {
+      el.operationsEventPosterUrlInput.addEventListener("input", () => {
+        syncOperationsEventSubmitUi();
+      });
+    }
+
+    if (el.operationsEventTitleInput) {
+      el.operationsEventTitleInput.addEventListener("input", () => {
+        setOperationsEventEditorState({ title: String(el.operationsEventTitleInput.value || "").trim() });
+        syncOperationsEventSubmitUi();
+      });
+    }
+
+    if (el.operationsEventStatusSelect) {
+      el.operationsEventStatusSelect.addEventListener("change", () => {
+        setOperationsEventEditorState({ status: normalizeOperationsEventStatus(el.operationsEventStatusSelect.value) });
+        syncOperationsEventSubmitUi();
+      });
+    }
+
+    if (el.operationsEventIsTicketedInput) {
+      el.operationsEventIsTicketedInput.addEventListener("change", () => {
+        setOperationsEventEditorState({ isTicketed: el.operationsEventIsTicketedInput.checked === true });
+        syncOperationsEventSubmitUi();
+      });
+    }
+
+    if (el.operationsEventShareBtn) {
+      el.operationsEventShareBtn.addEventListener("click", () => {
+        void shareOperationsEventPublicLink().catch((err) => toast(err?.message || "Could not share the public event link.", "error"));
+      });
+    }
+
+    if (el.operationsEventCopyLinkBtn) {
+      el.operationsEventCopyLinkBtn.addEventListener("click", () => {
+        void shareOperationsEventPublicLink({}, { copyOnly: true }).catch((err) =>
+          toast(err?.message || "Could not copy the public event link.", "error")
+        );
       });
     }
 
@@ -11396,7 +11788,7 @@
 
     if (el.operationsDeskRegistrationForm) {
       el.operationsDeskRegistrationForm.addEventListener("submit", (event) => {
-        submitOperationsDeskRegistration(event).catch((err) => toast(err?.message || "Could not register person.", "error"));
+        submitOperationsDeskRegistration(event).catch((err) => toast(err?.message || "Could not register member.", "error"));
       });
     }
 
@@ -11451,7 +11843,7 @@
     if (el.operationsChildrenParentLookupBtn) {
       el.operationsChildrenParentLookupBtn.addEventListener("click", () => {
         lookupOperationsChildrenEditorParent().catch((err) =>
-          toast(err?.message || "Could not find the parent household.", "error")
+          toast(err?.message || "Could not find the household.", "error")
         );
       });
     }
@@ -11461,7 +11853,7 @@
         if (event.key !== "Enter") return;
         event.preventDefault();
         lookupOperationsChildrenEditorParent().catch((err) =>
-          toast(err?.message || "Could not find the parent household.", "error")
+          toast(err?.message || "Could not find the household.", "error")
         );
       });
     }
@@ -11545,9 +11937,13 @@
         if (!eventId || !action) return;
         const row = state.operationsEventRows.find((item) => String(item?.id || "").trim() === eventId) || null;
         if (action === "edit" && row) {
-          fillOperationsEventForm(row);
-          el.operationsEventForm?.scrollIntoView({ behavior: "smooth", block: "start" });
-          window.setTimeout(() => el.operationsEventTitleInput?.focus(), 120);
+          openOperationsEventEditDialog(row);
+          return;
+        }
+        if (action === "share" && row) {
+          void shareOperationsEventPublicLink(row).catch((err) =>
+            toast(err?.message || "Could not share the public event link.", "error")
+          );
           return;
         }
         if (action === "desk") {

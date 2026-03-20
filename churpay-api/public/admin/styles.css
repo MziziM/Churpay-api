@@ -455,6 +455,120 @@ img {
   padding-right: 4px;
 }
 
+.operations-event-dialog .operations-event-card {
+  width: min(1180px, calc(100vw - 28px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: clamp(20px, 3vw, 30px);
+  border-color: var(--admin-surface-panel-border);
+  border-radius: 28px;
+  background: var(--admin-surface-panel-bg);
+  box-shadow: var(--admin-shadow-panel);
+}
+
+.operations-event-dialog .operations-event-head {
+  align-items: start;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--admin-color-border-soft);
+}
+
+.operations-event-dialog .operations-event-head h3,
+.operations-event-dialog .operations-event-head .meta-line,
+.operations-event-dialog .operations-event-form-section-head h4,
+.operations-event-dialog .operations-event-form-section-head .meta-line {
+  margin: 0;
+}
+
+.operations-event-dialog .operations-event-body {
+  min-width: 0;
+}
+
+.operations-event-dialog .operations-events-form {
+  display: grid;
+  gap: 16px;
+}
+
+.operations-event-dialog .operations-event-form-section {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--admin-surface-frame-border);
+  border-radius: 20px;
+  background: var(--admin-surface-frame-bg);
+  box-shadow: var(--admin-surface-frame-shadow);
+}
+
+.operations-event-dialog .operations-event-form-section-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.operations-event-dialog .operations-event-form-section-head > * {
+  min-width: 0;
+}
+
+.operations-event-dialog .operations-event-form-section-head h4 {
+  font-size: 1rem;
+  letter-spacing: -0.03em;
+  color: #0b1324;
+}
+
+.operations-event-dialog .operations-event-inline-actions,
+.operations-event-dialog .operations-event-share-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.operations-event-dialog .operations-event-poster-preview {
+  min-height: 220px;
+  padding: 16px;
+  border: 1px dashed var(--admin-surface-frame-border);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--admin-surface-frame-bg) 88%, white 12%);
+}
+
+.operations-event-dialog .operations-event-poster-preview.empty-state {
+  display: grid;
+  place-items: center;
+  color: var(--text-soft);
+  text-align: center;
+}
+
+.operations-event-dialog .operations-event-poster-preview img {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #eef5ff;
+}
+
+.operations-event-dialog .operations-event-foot {
+  padding-top: 16px;
+  border-top: 1px solid var(--admin-color-border-soft);
+}
+
+#panel-operations.church-life-shell .operations-event-launch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--admin-surface-frame-border);
+  border-radius: 20px;
+  background: var(--admin-surface-frame-bg);
+  box-shadow: var(--admin-surface-frame-shadow);
+}
+
+#panel-operations.church-life-shell .operations-event-launch-card h2,
+#panel-operations.church-life-shell .operations-event-launch-card .meta-line {
+  margin: 0;
+}
+
 .member-edit-dialog {
   width: min(760px, calc(100vw - 24px));
 }
@@ -6456,6 +6570,18 @@ html[data-theme="light"] .badge.inactive {
     width: 100%;
   }
 
+  .operations-event-dialog .operations-event-form-section-head,
+  .operations-event-dialog .operations-event-share-actions,
+  #panel-operations.church-life-shell .operations-event-launch-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #panel-operations.church-life-shell .operations-event-launch-card .btn,
+  .operations-event-dialog .operations-event-share-actions .btn {
+    width: 100%;
+  }
+
   .super-form-card {
     padding: var(--space-5);
   }
@@ -7131,7 +7257,9 @@ html[data-theme="dark"] #panel-operations.church-life-shell :is(
   .operations-desk-result,
   .operations-children-editor-section,
   .operations-children-editor-context,
-  .operations-children-parent-summary
+  .operations-children-parent-summary,
+  .operations-event-form-section,
+  .operations-event-launch-card
 ) {
   background: var(--admin-dark-surface-elevated);
   border-color: var(--admin-dark-border);
@@ -7142,6 +7270,33 @@ html[data-theme="dark"] #panel-operations.church-life-shell .operations-children
 html[data-theme="dark"] #panel-operations.church-life-shell .operations-desk-result-pills span {
   background: rgba(14, 165, 163, 0.12);
   color: #8ee5dc;
+}
+
+html[data-theme="dark"] .operations-event-dialog .operations-event-card {
+  border-color: var(--admin-dark-border-strong);
+  background: var(--admin-dark-dialog-bg);
+  color: var(--admin-dark-text);
+  box-shadow: 0 28px 64px rgba(2, 6, 23, 0.46);
+}
+
+html[data-theme="dark"] .operations-event-dialog .operations-event-head,
+html[data-theme="dark"] .operations-event-dialog .operations-event-foot {
+  border-color: var(--admin-dark-border);
+}
+
+html[data-theme="dark"] .operations-event-dialog .operations-event-head .meta-line,
+html[data-theme="dark"] .operations-event-dialog .operations-event-form-section-head .meta-line,
+html[data-theme="dark"] .operations-event-dialog .operations-event-poster-preview.empty-state {
+  color: var(--admin-dark-text-muted);
+}
+
+html[data-theme="dark"] .operations-event-dialog .operations-event-poster-preview {
+  border-color: var(--admin-dark-border);
+  background: var(--admin-dark-surface-elevated);
+}
+
+html[data-theme="dark"] .operations-event-dialog .operations-event-poster-preview img {
+  background: var(--admin-dark-surface);
 }
 
 html[data-theme="dark"] #panel-finance.finance-panel .finance-shell-card {

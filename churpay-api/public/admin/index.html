@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260320e" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260320f" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -130,6 +130,152 @@
       <menu class="dialog-foot people-record-foot">
         <button id="memberRecordCloseBtn" type="button" class="btn ghost">Close</button>
       </menu>
+    </div>
+  </dialog>
+
+  <dialog id="operationsEventDialog" class="confirm-dialog confirm-dialog-wide operations-event-dialog">
+    <div class="confirm-card dialog-form operations-event-card">
+      <div class="dialog-head operations-event-head">
+        <div>
+          <p id="operationsEventDialogLabel" class="meta-line">Church event</p>
+          <h3 id="operationsEventDialogTitle">Create event</h3>
+          <p id="operationsEventDialogMeta" class="meta-line">Use one full-form event surface for posters, tickets, and public sharing.</p>
+        </div>
+        <button id="operationsEventDialogCloseBtn" type="button" class="btn ghost">Close</button>
+      </div>
+      <div class="dialog-body operations-event-body">
+        <form id="operationsEventForm" class="form-grid operations-events-form">
+          <input id="operationsEventIdInput" type="hidden" />
+
+          <section class="operations-event-form-section">
+            <div class="operations-event-form-section-head">
+              <div>
+                <p class="meta-line">Event details</p>
+                <h4>Identity and schedule</h4>
+              </div>
+              <p class="meta-line">Use the same event contract already supported in the app and backend.</p>
+            </div>
+            <div class="filter-grid compact-grid">
+              <label class="field">
+                <span>Title</span>
+                <input id="operationsEventTitleInput" type="text" placeholder="Youth Conference 2026" />
+              </label>
+              <label class="field">
+                <span>Event date</span>
+                <input id="operationsEventDateInput" type="date" />
+              </label>
+              <label class="field">
+                <span>Starts at</span>
+                <input id="operationsEventStartsAtInput" type="time" />
+              </label>
+              <label class="field">
+                <span>Ends at</span>
+                <input id="operationsEventEndsAtInput" type="time" />
+              </label>
+              <label class="field">
+                <span>Venue</span>
+                <input id="operationsEventVenueInput" type="text" placeholder="Main Auditorium" />
+              </label>
+              <label class="field">
+                <span>Status</span>
+                <select id="operationsEventStatusSelect">
+                  <option value="DRAFT">Draft</option>
+                  <option value="PUBLISHED">Published</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <section class="operations-event-form-section">
+            <div class="operations-event-form-section-head">
+              <div>
+                <p class="meta-line">Tickets and access</p>
+                <h4>Registration setup</h4>
+              </div>
+              <p class="meta-line">Ticketed events can be shared to external guests through the public event link after saving.</p>
+            </div>
+            <div class="filter-grid compact-grid">
+              <label class="field">
+                <span>Ticket target (optional)</span>
+                <input id="operationsEventCapacityInput" type="number" min="1" step="1" placeholder="300" />
+              </label>
+              <label class="field">
+                <span>Ticket price (ZAR)</span>
+                <input id="operationsEventPriceInput" type="number" min="0" step="0.01" placeholder="150.00" />
+              </label>
+            </div>
+            <div class="filter-grid compact-grid">
+              <label class="field checkbox-field">
+                <input id="operationsEventIsTicketedInput" type="checkbox" />
+                <span>Ticketed event</span>
+              </label>
+              <label class="field checkbox-field">
+                <input id="operationsEventNotifyOnPublishInput" type="checkbox" checked />
+                <span>Notify on publish</span>
+              </label>
+            </div>
+          </section>
+
+          <section class="operations-event-form-section">
+            <div class="operations-event-form-section-head">
+              <div>
+                <p class="meta-line">Poster</p>
+                <h4>Poster image</h4>
+              </div>
+              <p class="meta-line">Choose an image up to 20MB. ChurPay will optimize it for the current event poster contract, or use a hosted poster URL.</p>
+            </div>
+            <div class="filter-grid compact-grid">
+              <label class="field">
+                <span>Poster image</span>
+                <input id="operationsEventPosterFileInput" type="file" accept="image/png,image/jpeg,image/webp" />
+              </label>
+              <label class="field">
+                <span>Poster URL</span>
+                <input id="operationsEventPosterUrlInput" type="url" placeholder="https://..." />
+              </label>
+            </div>
+            <p id="operationsEventPosterHelp" class="meta-line">No poster uploaded yet.</p>
+            <div id="operationsEventPosterPreview" class="operations-event-poster-preview empty-state">No poster uploaded yet.</div>
+            <div class="operations-event-inline-actions">
+              <button id="operationsEventPosterClearBtn" class="btn ghost" type="button">Clear uploaded poster</button>
+            </div>
+          </section>
+
+          <section class="operations-event-form-section">
+            <div class="operations-event-form-section-head">
+              <div>
+                <p class="meta-line">Public sharing</p>
+                <h4>Share event link</h4>
+              </div>
+              <p id="operationsEventShareMeta" class="meta-line">Save the event first. Published events expose a public registration and ticket link for external guests.</p>
+            </div>
+            <div class="operations-event-share-actions">
+              <button id="operationsEventShareBtn" class="btn ghost" type="button">Share public link</button>
+              <button id="operationsEventCopyLinkBtn" class="btn ghost" type="button">Copy public link</button>
+              <a id="operationsEventOpenPublicLink" class="btn ghost hidden" href="#" target="_blank" rel="noopener noreferrer">Open public page</a>
+            </div>
+          </section>
+
+          <section class="operations-event-form-section">
+            <div class="operations-event-form-section-head">
+              <div>
+                <p class="meta-line">Description</p>
+                <h4>Event details</h4>
+              </div>
+            </div>
+            <label class="field">
+              <span>Description</span>
+              <textarea id="operationsEventDescriptionInput" rows="4" placeholder="Event details"></textarea>
+            </label>
+          </section>
+
+          <menu class="dialog-foot operations-event-foot">
+            <button id="operationsEventResetBtn" class="btn ghost" type="button">Reset</button>
+            <button id="operationsEventSubmitBtn" class="btn primary" type="submit">Create event</button>
+          </menu>
+        </form>
+      </div>
     </div>
   </dialog>
 
@@ -1173,7 +1319,7 @@
                 <h2>Services &amp; Check-ins</h2>
                 <div class="filter-actions">
                   <button id="createServiceBtn" class="btn ghost" type="button">Add service</button>
-                  <button id="registerDoorPersonBtn" class="btn ghost" type="button">Register person</button>
+                  <button id="registerDoorPersonBtn" class="btn ghost" type="button">Register member</button>
                 </div>
               </div>
               <p id="operationsServicesMeta" class="meta-line">Keep upcoming and recently closed services visible without opening a second portal.</p>
@@ -1277,12 +1423,12 @@
                   <section id="operationsDeskRegistrationPanel" class="operations-desk-panel hidden">
                     <form id="operationsDeskRegistrationForm" class="form-grid operations-desk-form operations-desk-registration-form">
                       <div class="operations-desk-form-copy">
-                        <p class="meta-line">Create or refresh a member profile using the same core field set already supported in the native desk flow.</p>
+                        <p class="meta-line">Create or refresh a member profile using the same core registration fields already supported in the app and desk flow.</p>
                       </div>
                       <section class="operations-desk-form-section">
                         <div class="operations-desk-form-section-head">
                           <h3>Member details</h3>
-                          <p class="meta-line">Full name, phone or email, and date of birth are required to complete the profile.</p>
+                          <p class="meta-line">Full name, phone or email, and date of birth are required to complete the member profile.</p>
                         </div>
                         <div class="filter-grid">
                           <label class="field">
@@ -1336,7 +1482,7 @@
                         </div>
                       </section>
                       <div class="operations-desk-actions">
-                        <button id="operationsDeskRegistrationSubmitBtn" class="btn primary" type="submit">Register person</button>
+                        <button id="operationsDeskRegistrationSubmitBtn" class="btn primary" type="submit">Register member</button>
                       </div>
                     </form>
                   </section>
@@ -1392,10 +1538,10 @@
                             </select>
                           </label>
                           <label class="field">
-                            <span>Parent reference</span>
+                            <span>Parent lookup</span>
                             <input id="operationsDeskKidsParentRefInput" type="text" placeholder="Phone, email, or member ID" />
                           </label>
-                          <button id="operationsDeskKidsLookupBtn" class="btn ghost" type="button">Load roster</button>
+                          <button id="operationsDeskKidsLookupBtn" class="btn ghost" type="button">Find household</button>
                         </div>
                         <p id="operationsDeskKidsRosterMeta" class="meta-line">Load a household roster or fall back to a walk-in child entry.</p>
                         <div class="filter-grid">
@@ -1658,78 +1804,24 @@
               <div class="card-head">
                 <div>
                   <h2>Church Events</h2>
-                  <p id="operationsEventsMeta" class="meta-line">Create, update, and review the same church events already supported by the native and backend event contracts.</p>
+                  <p id="operationsEventsMeta" class="meta-line">Create, update, and share church events using the same poster, registration, and ticket contracts already supported by the app and backend.</p>
                 </div>
                 <div class="filter-actions">
                   <button id="refreshOperationsEventsBtn" class="btn ghost" type="button">Reload events</button>
-                  <button id="operationsEventResetBtn" class="btn ghost" type="button">Clear form</button>
+                  <button id="openOperationsEventDialogBtn" class="btn primary" type="button">Create event</button>
                 </div>
               </div>
             </div>
 
             <div class="card">
-              <form id="operationsEventForm" class="form-grid operations-events-form">
-                <input id="operationsEventIdInput" type="hidden" />
-                <div class="filter-grid compact-grid">
-                  <label class="field">
-                    <span>Title</span>
-                    <input id="operationsEventTitleInput" type="text" placeholder="Youth Conference 2026" />
-                  </label>
-                  <label class="field">
-                    <span>Event date</span>
-                    <input id="operationsEventDateInput" type="date" />
-                  </label>
-                  <label class="field">
-                    <span>Starts at</span>
-                    <input id="operationsEventStartsAtInput" type="time" />
-                  </label>
-                  <label class="field">
-                    <span>Ends at</span>
-                    <input id="operationsEventEndsAtInput" type="time" />
-                  </label>
-                  <label class="field">
-                    <span>Venue</span>
-                    <input id="operationsEventVenueInput" type="text" placeholder="Main Auditorium" />
-                  </label>
-                  <label class="field">
-                    <span>Poster URL</span>
-                    <input id="operationsEventPosterUrlInput" type="url" placeholder="https://..." />
-                  </label>
-                  <label class="field">
-                    <span>Status</span>
-                    <select id="operationsEventStatusSelect">
-                      <option value="DRAFT">Draft</option>
-                      <option value="PUBLISHED">Published</option>
-                      <option value="CANCELLED">Cancelled</option>
-                    </select>
-                  </label>
-                  <label class="field">
-                    <span>Ticket target (optional)</span>
-                    <input id="operationsEventCapacityInput" type="number" min="1" step="1" placeholder="300" />
-                  </label>
-                  <label class="field">
-                    <span>Ticket price (ZAR)</span>
-                    <input id="operationsEventPriceInput" type="number" min="0" step="0.01" placeholder="150.00" />
-                  </label>
+              <div class="operations-event-launch-card">
+                <div>
+                  <p class="meta-line">Event editor</p>
+                  <h2>Use a full event form</h2>
+                  <p class="meta-line">Open one full event form surface for posters, tickets, and public sharing instead of editing events inline.</p>
                 </div>
-                <div class="filter-grid compact-grid">
-                  <label class="field checkbox-field">
-                    <input id="operationsEventIsTicketedInput" type="checkbox" />
-                    <span>Ticketed event</span>
-                  </label>
-                  <label class="field checkbox-field">
-                    <input id="operationsEventNotifyOnPublishInput" type="checkbox" checked />
-                    <span>Notify on publish</span>
-                  </label>
-                </div>
-                <label class="field">
-                  <span>Description</span>
-                  <textarea id="operationsEventDescriptionInput" rows="4" placeholder="Event details"></textarea>
-                </label>
-                <div class="filter-actions">
-                  <button id="operationsEventSubmitBtn" class="btn primary" type="submit">Create event</button>
-                </div>
-              </form>
+                <button id="openOperationsEventLaunchBtn" class="btn ghost" type="button">Open event form</button>
+              </div>
             </div>
 
             <div class="card">
@@ -2117,10 +2209,10 @@
                     </div>
                     <div class="operations-children-lookup-row">
                       <label class="field">
-                        <span>Parent reference</span>
-                        <input id="operationsChildrenParentRefInput" type="text" placeholder="0710000000" />
+                        <span>Parent lookup</span>
+                        <input id="operationsChildrenParentRefInput" type="text" placeholder="Phone, email, or member ID" />
                       </label>
-                      <button id="operationsChildrenParentLookupBtn" class="btn ghost" type="button">Find parent</button>
+                      <button id="operationsChildrenParentLookupBtn" class="btn ghost" type="button">Find household</button>
                     </div>
                     <div id="operationsChildrenParentSummary" class="operations-children-parent-summary empty-state">Look up a parent to attach this child profile to the correct household.</div>
                   </section>
@@ -2441,6 +2533,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260320e"></script>
+  <script src="/admin/app.js?v=20260320f"></script>
 </body>
 </html>
