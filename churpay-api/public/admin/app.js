@@ -4503,6 +4503,7 @@
   async function openStatementPrintView() {
     readStatementFiltersFromInputs();
     const query = statementQueryFromFilters(state.statementFilters);
+    query.autoprint = 1;
 
     const res = await fetch("/api/admin/statements/print" + buildQuery(query), {
       headers: { Authorization: `Bearer ${state.token}`, Accept: "text/html" },
