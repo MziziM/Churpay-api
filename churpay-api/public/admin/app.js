@@ -970,6 +970,18 @@
     return "Children's Church household profiles are unavailable on this deploy right now. Check-ins still work.";
   }
 
+  function isChildrenHouseholdIncludeAllRequest(params = {}) {
+    const parentRef = String(params?.parentRef || "").trim();
+    return toBoolean(params?.includeAll) === true || !parentRef;
+  }
+
+  function isChildrenHouseholdParentRequiredError(err) {
+    const statusCode = Number(err?.status || 0);
+    const message = String(err?.message || "");
+    if (statusCode !== 400) return false;
+    return /parent(?:\s+phone|\s+email|\s+member\s+id|\s*ref)?.*required/i.test(message);
+  }
+
   async function requestAdminChildrenHousehold(params = {}, fallback = {}) {
     if (state.operationsChildrenHouseholdRouteMode === "unavailable") {
       return Object.assign({}, fallback || {}, {
@@ -982,6 +994,7 @@
     const primaryPath = "/api/admin/church-life/children-household" + query;
     const legacyPath = "/api/admin/church-life/household/children" + query;
     const preferredMode = state.operationsChildrenHouseholdRouteMode;
+    const includeAllRequest = isChildrenHouseholdIncludeAllRequest(params);
 
     return safeWorkspaceRequest(async () => {
       const tryLegacy = async (sourceError) => {
@@ -991,10 +1004,15 @@
           return data;
         } catch (legacyErr) {
           const legacyStatus = Number(legacyErr?.status || 0);
-          if (legacyStatus === 404 || legacyStatus === 405 || legacyStatus === 503) {
+          if (
+            legacyStatus === 404 ||
+            legacyStatus === 405 ||
+            legacyStatus === 503 ||
+            (includeAllRequest && isChildrenHouseholdParentRequiredError(legacyErr))
+          ) {
             state.operationsChildrenHouseholdRouteMode = "unavailable";
             const unavailableErr = new Error(operationsChildrenUnavailableMessage());
-            unavailableErr.status = legacyStatus || Number(sourceError?.status || 0) || 503;
+            unavailableErr.status = 503;
             throw unavailableErr;
           }
           throw legacyErr;
@@ -1011,7 +1029,12 @@
         return data;
       } catch (err) {
         const statusCode = Number(err?.status || 0);
-        if (statusCode === 404 || statusCode === 405 || statusCode === 503) {
+        if (
+          statusCode === 404 ||
+          statusCode === 405 ||
+          statusCode === 503 ||
+          (includeAllRequest && isChildrenHouseholdParentRequiredError(err))
+        ) {
           return tryLegacy(err);
         }
         throw err;
