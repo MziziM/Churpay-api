@@ -970,6 +970,16 @@
     return "Children's Church household profiles are unavailable on this deploy right now. Check-ins still work.";
   }
 
+  function memberDetailUnavailableMessage(rawMessage, fallbackMessage) {
+    const fallback = String(fallbackMessage || "Full member detail is unavailable right now.").trim();
+    const message = String(rawMessage || "").trim();
+    if (!message) return fallback;
+    if (/^HTTP\s*404\b/i.test(message)) return fallback;
+    if (/^HTTP\s*403\b/i.test(message)) return "Full member detail is not available in this role.";
+    if (/^HTTP\s*429\b/i.test(message) || /^HTTP\s*503\b/i.test(message)) return "Full member detail is unavailable right now.";
+    return message;
+  }
+
   function isChildrenHouseholdIncludeAllRequest(params = {}) {
     const parentRef = String(params?.parentRef || "").trim();
     const includeAllValue = String(params?.includeAll || "").trim().toLowerCase();
@@ -5386,7 +5396,7 @@
             <h3>Contact</h3>
             ${formatOperationsFollowupSummaryList([
               { label: "Primary contact", value: basicContact || "No contact details on this record" },
-              { label: "Profile access", value: detailState?.error || "Full registered detail is unavailable right now." },
+              { label: "Member detail", value: memberDetailUnavailableMessage(detailState?.error, "Full registered detail is unavailable right now.") },
             ])}
           </section>
         </div>
@@ -6967,7 +6977,7 @@
               { label: "Title", value: row?.title || formatFollowupTypeLabel(row?.followupType) },
               { label: "Assigned to", value: row?.assignedMemberName || "Unassigned" },
               { label: "Notes", value: notesLine || "No notes on this follow-up yet." },
-              { label: "Profile access", value: detailState?.error || "Full member profile is unavailable in this role or deploy." },
+              { label: "Member detail", value: memberDetailUnavailableMessage(detailState?.error, "Full member profile is unavailable right now.") },
             ])}
           </section>
         </div>
