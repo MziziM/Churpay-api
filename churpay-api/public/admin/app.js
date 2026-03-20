@@ -396,6 +396,21 @@
     memberDetailTitle: $("memberDetailTitle"),
     memberDetailMeta: $("memberDetailMeta"),
     memberDetailBody: $("memberDetailBody"),
+    operationsServiceDialog: $("operationsServiceDialog"),
+    operationsServiceDialogLabel: $("operationsServiceDialogLabel"),
+    operationsServiceDialogTitle: $("operationsServiceDialogTitle"),
+    operationsServiceDialogMeta: $("operationsServiceDialogMeta"),
+    operationsServiceDialogCloseBtn: $("operationsServiceDialogCloseBtn"),
+    operationsServiceForm: $("operationsServiceForm"),
+    operationsServiceIdInput: $("operationsServiceIdInput"),
+    operationsServiceNameInput: $("operationsServiceNameInput"),
+    operationsServiceDateInput: $("operationsServiceDateInput"),
+    operationsServiceStartsAtInput: $("operationsServiceStartsAtInput"),
+    operationsServiceEndsAtInput: $("operationsServiceEndsAtInput"),
+    operationsServiceLocationInput: $("operationsServiceLocationInput"),
+    operationsServiceStatusSelect: $("operationsServiceStatusSelect"),
+    operationsServiceResetBtn: $("operationsServiceResetBtn"),
+    operationsServiceSubmitBtn: $("operationsServiceSubmitBtn"),
     operationsEventDialog: $("operationsEventDialog"),
     operationsEventDialogLabel: $("operationsEventDialogLabel"),
     operationsEventDialogTitle: $("operationsEventDialogTitle"),
@@ -1690,6 +1705,33 @@
       return;
     }
     el.memberRecordDialog.removeAttribute("open");
+  }
+
+  function openOperationsServiceDialog() {
+    const blockingDialogOpen =
+      !!el.operationsServiceDialog &&
+      !el.operationsServiceDialog.open &&
+      !!Array.from(document.querySelectorAll("dialog[open]")).find((node) => node !== el.operationsServiceDialog);
+    if (!el.operationsServiceDialog || blockingDialogOpen) {
+      return false;
+    }
+    if (typeof el.operationsServiceDialog.showModal !== "function") {
+      el.operationsServiceDialog.setAttribute("open", "open");
+      return true;
+    }
+    if (!el.operationsServiceDialog.open) {
+      el.operationsServiceDialog.showModal();
+    }
+    return true;
+  }
+
+  function closeOperationsServiceDialog() {
+    if (!el.operationsServiceDialog || !el.operationsServiceDialog.open) return;
+    if (typeof el.operationsServiceDialog.close === "function") {
+      el.operationsServiceDialog.close();
+      return;
+    }
+    el.operationsServiceDialog.removeAttribute("open");
   }
 
   function openOperationsEventDialog() {
@@ -10251,88 +10293,115 @@
     return parent;
   }
 
-  async function createOrEditServiceFromPrompt(serviceId = "") {
-    const current = serviceId ? findOperationsServiceRow(serviceId) : null;
-    const actionLabel = current ? "Update service" : "Create service";
+  function syncOperationsServiceSubmitUi() {
+    const editing = !!String(el.operationsServiceIdInput?.value || "").trim();
+    const serviceName = String(el.operationsServiceNameInput?.value || "").trim();
+    const status = String(el.operationsServiceStatusSelect?.value || "PUBLISHED").trim().toUpperCase();
+    if (el.operationsServiceSubmitBtn) {
+      el.operationsServiceSubmitBtn.textContent = editing ? "Update service" : "Create service";
+    }
+    if (el.operationsServiceDialogLabel) {
+      el.operationsServiceDialogLabel.textContent = editing ? "Edit service" : "Create service";
+    }
+    if (el.operationsServiceDialogTitle) {
+      el.operationsServiceDialogTitle.textContent = editing
+        ? serviceName || "Edit service"
+        : serviceName || "New service";
+    }
+    if (el.operationsServiceDialogMeta) {
+      el.operationsServiceDialogMeta.textContent = editing
+        ? `Update the service details here. ${status === "DRAFT" ? "Draft services stay out of check-in until you publish them." : "Published services stay ready for the desk flows."}`
+        : "Create the service here, then use Services & Check-ins to run member, visitor, and kids desk work.";
+    }
+  }
 
-    const serviceName = await promptAction({
-      title: current ? "Edit service" : "Add service",
-      body: "Use the service name your team will recognize tomorrow.",
-      label: "Service name",
-      placeholder: "Sunday Celebration",
-      value: current?.serviceName || "",
-      okLabel: "Next",
-    });
-    if (serviceName === null) return;
-    if (!String(serviceName || "").trim()) {
-      toast("Service name is required.", "error");
-      return;
+  function resetOperationsServiceForm() {
+    if (el.operationsServiceForm) el.operationsServiceForm.reset();
+    if (el.operationsServiceIdInput) el.operationsServiceIdInput.value = "";
+    if (el.operationsServiceDateInput) el.operationsServiceDateInput.value = isoTodayLocal();
+    if (el.operationsServiceStatusSelect) el.operationsServiceStatusSelect.value = "PUBLISHED";
+    syncOperationsServiceSubmitUi();
+  }
+
+  function fillOperationsServiceForm(row = {}) {
+    if (el.operationsServiceIdInput) el.operationsServiceIdInput.value = String(row?.id || "").trim();
+    if (el.operationsServiceNameInput) el.operationsServiceNameInput.value = String(row?.serviceName || "").trim();
+    if (el.operationsServiceDateInput) {
+      el.operationsServiceDateInput.value = toDateInputValue(row?.serviceDate || row?.startsAt || isoTodayLocal());
+    }
+    if (el.operationsServiceStartsAtInput) el.operationsServiceStartsAtInput.value = toTimeInputValue(row?.startsAt);
+    if (el.operationsServiceEndsAtInput) el.operationsServiceEndsAtInput.value = toTimeInputValue(row?.endsAt);
+    if (el.operationsServiceLocationInput) el.operationsServiceLocationInput.value = String(row?.location || "").trim();
+    if (el.operationsServiceStatusSelect) {
+      el.operationsServiceStatusSelect.value = row?.published === false ? "DRAFT" : "PUBLISHED";
+    }
+    syncOperationsServiceSubmitUi();
+  }
+
+  function readOperationsServiceFormValues() {
+    const id = String(el.operationsServiceIdInput?.value || "").trim();
+    const serviceName = String(el.operationsServiceNameInput?.value || "").trim();
+    const serviceDate = String(el.operationsServiceDateInput?.value || "").trim();
+    const startsAtValue = String(el.operationsServiceStartsAtInput?.value || "").trim();
+    const endsAtValue = String(el.operationsServiceEndsAtInput?.value || "").trim();
+    const location = String(el.operationsServiceLocationInput?.value || "").trim();
+    const status = String(el.operationsServiceStatusSelect?.value || "PUBLISHED").trim().toUpperCase();
+
+    if (!serviceName) throw new Error("Service name is required.");
+    if (!serviceDate) throw new Error("Service date is required.");
+    if (endsAtValue && !startsAtValue) throw new Error("Add a start time before the end time.");
+
+    const startsAt = startsAtValue ? buildIsoDateTime(serviceDate, startsAtValue) : null;
+    const endsAt = endsAtValue ? buildIsoDateTime(serviceDate, endsAtValue) : null;
+    if (startsAt && endsAt && new Date(endsAt).getTime() < new Date(startsAt).getTime()) {
+      throw new Error("End time must be after the start time.");
     }
 
-    const serviceDate = await promptAction({
-      title: "Service date",
-      body: "Pick the date for this service.",
-      label: "Date",
-      value: toDateInputValue(current?.serviceDate || isoTodayLocal()),
-      okLabel: "Next",
-      inputType: "date",
-    });
-    if (serviceDate === null) return;
-    if (!String(serviceDate || "").trim()) {
-      toast("Service date is required.", "error");
-      return;
+    return {
+      id,
+      payload: {
+        serviceName,
+        serviceDate,
+        startsAt,
+        endsAt,
+        location: location || null,
+        published: status !== "DRAFT",
+      },
+    };
+  }
+
+  function openOperationsServiceCreateDialog() {
+    resetOperationsServiceForm();
+    if (openOperationsServiceDialog()) {
+      window.setTimeout(() => el.operationsServiceNameInput?.focus(), 20);
     }
+  }
 
-    const startsAt = await promptAction({
-      title: "Start time",
-      body: "Optional. Leave blank if you want to add it later.",
-      label: "Starts at",
-      value: toDateTimeLocalValue(current?.startsAt),
-      placeholder: "Optional",
-      okLabel: "Next",
-      inputType: "datetime-local",
-    });
-    if (startsAt === null) return;
+  function openOperationsServiceEditDialog(row = {}) {
+    resetOperationsServiceForm();
+    fillOperationsServiceForm(row);
+    if (openOperationsServiceDialog()) {
+      window.setTimeout(() => el.operationsServiceNameInput?.focus(), 20);
+    }
+  }
 
-    const endsAt = await promptAction({
-      title: "End time",
-      body: "Optional. Leave blank if you want to add it later.",
-      label: "Ends at",
-      value: toDateTimeLocalValue(current?.endsAt),
-      placeholder: "Optional",
-      okLabel: "Next",
-      inputType: "datetime-local",
-    });
-    if (endsAt === null) return;
-
-    const location = await promptAction({
-      title: "Location",
-      body: "Optional but useful for staff and children's teams.",
-      label: "Location",
-      placeholder: "Main auditorium",
-      value: current?.location || "",
-      okLabel: actionLabel,
-    });
-    if (location === null) return;
-
-    await apiRequest(
-      current ? `/api/admin/church-life/services/${encodeURIComponent(serviceId)}` : "/api/admin/church-life/services",
-      {
-        method: current ? "PATCH" : "POST",
-        body: {
-          serviceName: String(serviceName || "").trim(),
-          serviceDate: String(serviceDate || "").trim(),
-          startsAt: String(startsAt || "").trim() || null,
-          endsAt: String(endsAt || "").trim() || null,
-          location: String(location || "").trim() || null,
-          published: current ? current.published !== false : true,
-        },
-      }
-    );
-
-    state.operationsServiceRows = [];
-    toast(current ? "Service updated." : "Service created.", "success");
-    await loadOperationsWorkspace({ view: "services" });
+  async function submitOperationsService(event) {
+    event?.preventDefault?.();
+    const submitter = el.operationsServiceSubmitBtn;
+    const { id, payload } = readOperationsServiceFormValues();
+    try {
+      setBusy(submitter, true, "Saving...", id ? "Update service" : "Create service");
+      await apiRequest(id ? `/api/admin/church-life/services/${encodeURIComponent(id)}` : "/api/admin/church-life/services", {
+        method: id ? "PATCH" : "POST",
+        body: payload,
+      });
+      state.operationsServiceRows = [];
+      closeOperationsServiceDialog();
+      toast(id ? "Service updated." : "Service created.", "success");
+      await loadOperationsWorkspace({ view: "services" });
+    } finally {
+      setBusy(submitter, false, "Saving...", id ? "Update service" : "Create service");
+    }
   }
 
   async function openServiceStreamLink(serviceId) {
@@ -11478,6 +11547,34 @@
       });
     }
 
+    if (el.operationsServiceResetBtn) {
+      el.operationsServiceResetBtn.addEventListener("click", () => {
+        resetOperationsServiceForm();
+      });
+    }
+
+    if (el.operationsServiceDialogCloseBtn) {
+      el.operationsServiceDialogCloseBtn.addEventListener("click", () => {
+        closeOperationsServiceDialog();
+      });
+    }
+
+    if (el.operationsServiceForm) {
+      el.operationsServiceForm.addEventListener("submit", (event) => {
+        submitOperationsService(event).catch((err) => toast(err?.message || "Could not save service.", "error"));
+      });
+    }
+
+    [el.operationsServiceNameInput, el.operationsServiceStatusSelect].forEach((node) => {
+      if (!node) return;
+      node.addEventListener("input", () => {
+        syncOperationsServiceSubmitUi();
+      });
+      node.addEventListener("change", () => {
+        syncOperationsServiceSubmitUi();
+      });
+    });
+
     if (el.openOperationsEventDialogBtn) {
       el.openOperationsEventDialogBtn.addEventListener("click", () => {
         openOperationsEventCreateDialog();
@@ -11654,7 +11751,7 @@
 
     if (el.createServiceBtn) {
       el.createServiceBtn.addEventListener("click", () => {
-        createOrEditServiceFromPrompt().catch((err) => toast(err?.message || "Could not save service.", "error"));
+        openOperationsServiceCreateDialog();
       });
     }
 
@@ -11929,7 +12026,12 @@
           return;
         }
         if (action === "edit") {
-          void createOrEditServiceFromPrompt(serviceId).catch((err) => toast(err?.message || "Could not update service.", "error"));
+          const row = findOperationsServiceRow(serviceId);
+          if (!row) {
+            toast("Could not load this service.", "error");
+            return;
+          }
+          openOperationsServiceEditDialog(row);
           return;
         }
         if (action === "stream") {

@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260320g" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260320i" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -128,6 +128,78 @@
       </div>
       <div id="memberDetailBody" class="dialog-body portal-form-body people-member-detail-body empty-state">
         Select a member row to open contact details, address, household, children, and church activity in a full member record form.
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="operationsServiceDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-service-dialog">
+    <div class="confirm-card dialog-form portal-form-card operations-service-card">
+      <div class="dialog-head portal-form-head operations-service-head">
+        <div>
+          <p id="operationsServiceDialogLabel" class="meta-line">Create service</p>
+          <h3 id="operationsServiceDialogTitle">New service</h3>
+          <p id="operationsServiceDialogMeta" class="meta-line">Use one full-form surface for service details before the desk flows begin.</p>
+        </div>
+        <button id="operationsServiceDialogCloseBtn" type="button" class="btn ghost">Close</button>
+      </div>
+      <div class="dialog-body portal-form-body operations-service-body">
+        <form id="operationsServiceForm" class="operations-service-form">
+          <input id="operationsServiceIdInput" type="hidden" />
+
+          <section class="portal-form-section operations-service-form-section">
+            <div class="portal-form-section-head operations-service-form-section-head">
+              <div>
+                <p class="meta-line">Service details</p>
+                <h4>Identity and schedule</h4>
+              </div>
+              <p class="meta-line">Keep this aligned with the service name, date, time, and location your team will actually use on the day.</p>
+            </div>
+            <div class="filter-grid compact-grid">
+              <label class="field">
+                <span>Service name</span>
+                <input id="operationsServiceNameInput" type="text" placeholder="Sunday Celebration" required />
+              </label>
+              <label class="field">
+                <span>Service date</span>
+                <input id="operationsServiceDateInput" type="date" required />
+              </label>
+              <label class="field">
+                <span>Starts at (optional)</span>
+                <input id="operationsServiceStartsAtInput" type="time" />
+              </label>
+              <label class="field">
+                <span>Ends at (optional)</span>
+                <input id="operationsServiceEndsAtInput" type="time" />
+              </label>
+              <label class="field">
+                <span>Location (optional)</span>
+                <input id="operationsServiceLocationInput" type="text" placeholder="Main auditorium" />
+              </label>
+              <label class="field">
+                <span>Status</span>
+                <select id="operationsServiceStatusSelect">
+                  <option value="PUBLISHED">Published</option>
+                  <option value="DRAFT">Draft</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <section class="portal-form-section operations-service-form-section">
+            <div class="portal-form-section-head operations-service-form-section-head">
+              <div>
+                <p class="meta-line">Desk readiness</p>
+                <h4>What happens next</h4>
+              </div>
+            </div>
+            <p class="meta-line">Published services become available in Door, Registration, Event, and Kids desk flows. Draft services stay visible here until the team is ready.</p>
+          </section>
+
+          <menu class="dialog-foot portal-form-foot operations-service-foot">
+            <button id="operationsServiceResetBtn" class="btn ghost" type="button">Reset</button>
+            <button id="operationsServiceSubmitBtn" class="btn primary" type="submit">Create service</button>
+          </menu>
+        </form>
       </div>
     </div>
   </dialog>
@@ -2532,6 +2604,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260320h"></script>
+  <script src="/admin/app.js?v=20260320i"></script>
 </body>
 </html>

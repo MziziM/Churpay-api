@@ -501,6 +501,11 @@ img {
   gap: 16px;
 }
 
+.operations-service-dialog .operations-service-form {
+  display: grid;
+  gap: 16px;
+}
+
 .operations-event-dialog .operations-event-poster-preview {
   min-height: 220px;
   padding: 16px;
