@@ -63,6 +63,7 @@
     members: [],
     memberRecordCache: {},
     selectedMemberId: "",
+    pendingMemberRecordOpen: false,
     memberMeta: { count: 0, returned: 0, limit: 50, offset: 0 },
     memberFilters: {
       search: "",
@@ -2064,8 +2065,8 @@
       return;
     }
     if (action === "visitor-followup") {
-      state.communicationsEntry = "followups";
-      state.operationsView = "followups";
+      state.communicationsEntry = "visitors";
+      state.operationsView = communicationsEntryView("visitors");
       switchTab("communications", true);
       return;
     }
@@ -5122,6 +5123,7 @@
 
       if (!rows.length) {
         state.selectedMemberId = "";
+        state.pendingMemberRecordOpen = false;
         renderEmpty(el.membersBody, 6, "No members found for current filters.");
         closeMemberRecordDialog();
         renderSelectedMemberDetail(null);
@@ -5210,9 +5212,14 @@
         if (!selectedRow) {
           closeMemberRecordDialog();
           state.selectedMemberId = memberRowKey(rows[0]);
+          state.pendingMemberRecordOpen = false;
         }
         updateMemberRowSelection();
         await syncSelectedMemberDetail();
+        if (selectedRow && state.pendingMemberRecordOpen) {
+          openMemberRecordDialog();
+        }
+        state.pendingMemberRecordOpen = false;
       }
 
       el.memberMeta.textContent = !rows.length
@@ -5221,6 +5228,7 @@
     } catch (err) {
       if (err.status === 404) {
         state.selectedMemberId = "";
+        state.pendingMemberRecordOpen = false;
         renderEmpty(el.membersBody, 6, "Members endpoint is not enabled yet on this deploy.");
         el.memberMeta.textContent = "Members endpoint unavailable.";
         closeMemberRecordDialog();
@@ -7009,9 +7017,13 @@
       return;
     }
     const searchValue = String(row?.memberId || row?.personName || row?.memberPhone || row?.memberEmail || "").trim();
+    const selectedMemberId = String(row?.memberPk || "").trim();
     state.memberFilters.search = searchValue;
-    state.selectedMemberId = String(row?.memberPk || "").trim();
+    state.memberFilters.role = "";
+    state.selectedMemberId = selectedMemberId;
+    state.pendingMemberRecordOpen = Boolean(selectedMemberId);
     if (el.memberSearchInput) el.memberSearchInput.value = searchValue;
+    if (el.memberRoleSelect) el.memberRoleSelect.value = "";
     switchTab("members", true);
   }
 
