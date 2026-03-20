@@ -2035,19 +2035,19 @@
     const view = normalizeChurchLifeView(viewName);
     if (isCommunicationsTab()) {
       if (view === "broadcasts") {
-        el.operationsMeta.textContent = "Broadcast history, saved audiences, and templates stay together in one comms workspace.";
+        el.operationsMeta.textContent = "Broadcast history, saved audiences, and templates stay together here.";
         return;
       }
       if (view === "followups") {
-        el.operationsMeta.textContent = "Visitor intake, member follow-ups, and next actions stay together in one comms workspace.";
+        el.operationsMeta.textContent = "Visitor intake, member follow-ups, and next actions stay together here.";
         return;
       }
-      el.operationsMeta.textContent = "Keep visitor intake, follow-up, broadcasts, and reusable message tools in one clear admin workspace.";
+      el.operationsMeta.textContent = "Keep visitor intake, follow-ups, broadcasts, and reusable message tools together in Comms.";
       return;
     }
 
     if (view === "overview") {
-      el.operationsMeta.textContent = "Keep live ministry work visible without turning this into a wall of broken widgets.";
+      el.operationsMeta.textContent = "Keep today's ministry work clear and easy to act on.";
       return;
     }
 
@@ -2062,7 +2062,7 @@
     }
 
     if (view === "children") {
-      el.operationsMeta.textContent = "Children's Church keeps roster, check-in, pickup, and child profiles in one calm workspace.";
+      el.operationsMeta.textContent = "Children's Church keeps the roster, check-in, pickup, and child profiles together.";
       return;
     }
 
@@ -5290,7 +5290,7 @@
 
       el.memberMeta.textContent = !rows.length
         ? "No members match the current filters."
-        : `Showing ${rows.length} of ${Number(meta.count || rows.length)} members. Click a row to open the full registered record.`;
+        : `Showing ${rows.length} of ${Number(meta.count || rows.length)} members. Click a row to open the registered member record.`;
     } catch (err) {
       if (err.status === 404) {
         state.selectedMemberId = "";
@@ -5338,7 +5338,7 @@
     if (!row) {
       if (el.memberDetailTitle) el.memberDetailTitle.textContent = "Member record";
       if (el.memberDetailMeta) {
-        el.memberDetailMeta.textContent = "Select a member row to open the full registered record in an editable format.";
+        el.memberDetailMeta.textContent = "Open the full registered member record from the list below.";
       }
       el.memberDetailBody.classList.add("empty-state");
       el.memberDetailBody.innerHTML =
@@ -7477,8 +7477,8 @@
     }
     if (el.operationsEventDialogMeta) {
       el.operationsEventDialogMeta.textContent = editing
-        ? "Update the event, poster, and public sharing from one full-form surface."
-        : "Create the event here, then publish it to unlock public registration and ticket sharing.";
+        ? "Update the event, poster, and public sharing here."
+        : "Create the event here, then publish it to open public registration and ticket sharing.";
     }
     renderOperationsEventPosterPreview();
     renderOperationsEventShareUi();
@@ -7518,7 +7518,7 @@
       posterDataUrl: String(row?.posterDataUrl || "").trim(),
       posterUploadName: "",
       posterWarning: row?.posterDataTooLarge
-        ? "The saved poster is too large to preview here. Use a hosted poster URL or replace it with a smaller image."
+        ? "The saved poster is too large to preview here. Use a poster URL or replace it with a smaller image."
         : "",
       posterTooLarge: row?.posterDataTooLarge === true,
     });
@@ -7648,7 +7648,7 @@
       }
     }
 
-    throw new Error("This poster is too large for the current event contract. Use a hosted poster URL or a smaller image.");
+    throw new Error("This poster is too large to upload here. Use a poster URL or a smaller image.");
   }
 
   function clearOperationsEventPosterUpload({ keepMessage = false } = {}) {
@@ -7755,7 +7755,7 @@
         el.operationsEventsMeta.textContent = eventsData?.error || "Church events are unavailable right now.";
       } else if (!rows.length) {
         el.operationsEventsMeta.textContent =
-          "Create, update, and review the same church events already supported by the native and backend event contracts.";
+          "Create, update, and review church events, posters, and public links from one place.";
       } else {
         el.operationsEventsMeta.textContent = `${formatCount(rows.length)} event(s) loaded. ${formatCount(
           publishedRows.length
@@ -8778,7 +8778,7 @@
         registration:
           "Register a member profile with the same fields the native admin desk already saves before check-in.",
         event:
-          "Use the native event desk contract: select a published event, then check in by ticket token or registration id.",
+        "Select a published event, then check in guests by ticket token or registration ID.",
         kids:
           "Load a household roster, handle a walk-in child, or complete pickup from the same kids desk flow.",
       };
@@ -9932,7 +9932,7 @@
     const mode = normalizeOperationsChildrenEditorMode(state.operationsChildrenEditor?.mode);
     const row = currentOperationsChildrenEditorRow();
     if (mode === "idle") {
-      el.operationsChildrenEditorContext.innerHTML = `<div class="empty-state">Choose Add child profile or Edit to open a full-form surface.</div>`;
+      el.operationsChildrenEditorContext.innerHTML = `<div class="empty-state">Choose Add child profile or Edit to open the child form.</div>`;
       return;
     }
 
@@ -10043,11 +10043,11 @@
     }
     if (el.operationsChildrenEditorMeta) {
       const copy = {
-        idle: "Use one full-form surface for household child profiles and walk-in record cleanup.",
+        idle: "Use this form to manage household child profiles and walk-in records.",
         "create-household":
-          "Create a saved household child profile using the same backend-supported fields already used in the app.",
+          "Create a saved household child profile using the same fields already used in ChurPay.",
         "edit-household": "Update the saved child profile without leaving the Children workspace.",
-        "edit-walkin": "Clean up the supported walk-in child and parent contact fields from one calm editor.",
+        "edit-walkin": "Update the walk-in child and parent contact details here.",
       };
       el.operationsChildrenEditorMeta.textContent = copy[mode] || copy.idle;
     }
