@@ -972,7 +972,8 @@
 
   function isChildrenHouseholdIncludeAllRequest(params = {}) {
     const parentRef = String(params?.parentRef || "").trim();
-    return toBoolean(params?.includeAll) === true || !parentRef;
+    const includeAllValue = String(params?.includeAll || "").trim().toLowerCase();
+    return includeAllValue === "true" || includeAllValue === "1" || includeAllValue === "yes" || !parentRef;
   }
 
   function isChildrenHouseholdParentRequiredError(err) {
