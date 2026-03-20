@@ -5316,7 +5316,7 @@
   }
 
   function memberRowKey(member) {
-    return String(member?.id || member?.memberPk || member?.member_pk || "").trim();
+    return String(member?.memberPk || member?.member_pk || member?.id || "").trim();
   }
 
   function currentMemberRow() {
