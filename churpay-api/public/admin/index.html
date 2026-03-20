@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260319p" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260320d" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -941,15 +941,15 @@
           <div id="communicationsGuideCard" class="card hidden">
             <div class="card-head">
               <div>
-                <h2>Comms workspace</h2>
-                <p class="meta-line">Use Comms for visitors, follow-ups, broadcasts, and messaging settings. Use Church Life for services, prayer, volunteers, groups, children, and schedules.</p>
+                <h2>Comms</h2>
+                <p class="meta-line">Use Comms for visitor intake, member follow-ups, broadcasts, and saved audiences/templates. Use Church Life for services, prayer, volunteers, children, and events.</p>
               </div>
             </div>
             <div class="filter-grid compact-grid">
-              <button class="btn ghost workspace-tab" type="button" data-communications-entry="visitors">Visitors</button>
-              <button class="btn ghost workspace-tab" type="button" data-communications-entry="followups">Follow-ups</button>
+              <button class="btn ghost workspace-tab" type="button" data-communications-entry="visitors">Visitor queue</button>
+              <button class="btn ghost workspace-tab" type="button" data-communications-entry="followups">Member follow-ups</button>
               <button class="btn ghost workspace-tab" type="button" data-communications-entry="broadcasts">Broadcasts</button>
-              <button class="btn ghost workspace-tab" type="button" data-communications-entry="messaging">Messaging settings</button>
+              <button class="btn ghost workspace-tab" type="button" data-communications-entry="messaging">Audiences &amp; templates</button>
             </div>
           </div>
 
@@ -1527,69 +1527,71 @@
           </section>
 
           <section id="operationsViewFollowups" class="operations-view hidden">
-            <div id="communicationsFollowupsCard" class="card">
-              <div class="card-head">
-                <h2 id="operationsFollowupsTitle">CRM &amp; Follow-up</h2>
-                <button id="createFollowupBtn" class="btn ghost" type="button">Create care follow-up</button>
+            <div id="communicationsFollowupsStack" class="operations-substack">
+              <div id="communicationsFollowupsCard" class="card">
+                <div class="card-head">
+                  <h2 id="operationsFollowupsTitle">CRM &amp; Follow-up</h2>
+                  <button id="createFollowupBtn" class="btn ghost" type="button">Create care follow-up</button>
+                </div>
+                <p id="operationsFollowupsMeta" class="meta-line">Review the pastoral care queue here. Use Comms for visitor follow-up, broadcasts, and messaging.</p>
               </div>
-              <p id="operationsFollowupsMeta" class="meta-line">Review the pastoral care queue here. Use Comms for visitor follow-up, broadcasts, and messaging.</p>
-            </div>
 
-            <div class="card card-grid">
-              <article class="stat-card"><p>Open queue</p><h3 id="operationsFollowupsOpen">0</h3></article>
-              <article class="stat-card"><p>Urgent now</p><h3 id="operationsFollowupsUrgent">0</h3></article>
-              <article class="stat-card"><p>Assigned to you</p><h3 id="operationsFollowupsMine">0</h3></article>
-            </div>
-
-            <div class="card">
-              <div class="table-wrap">
-                <table class="operations-followups-table">
-                  <thead>
-                    <tr>
-                      <th>Follow-up</th>
-                      <th>Care record</th>
-                      <th>Assignment</th>
-                      <th>Status</th>
-                      <th>Due & context</th>
-                    </tr>
-                  </thead>
-                  <tbody id="operationsFollowupsBody"></tbody>
-                </table>
+              <div class="card card-grid">
+                <article class="stat-card"><p>Open queue</p><h3 id="operationsFollowupsOpen">0</h3></article>
+                <article class="stat-card"><p>Urgent now</p><h3 id="operationsFollowupsUrgent">0</h3></article>
+                <article class="stat-card"><p>Assigned to you</p><h3 id="operationsFollowupsMine">0</h3></article>
               </div>
-            </div>
 
-            <div class="card operations-followup-members-card">
-              <div class="card-head">
-                <div>
-                  <h2>Church members in follow-up</h2>
-                  <p id="operationsFollowupMembersMeta" class="meta-line">Member-linked care records appear here so the team can work from real people, not only tasks.</p>
+              <div class="card">
+                <div class="table-wrap">
+                  <table class="operations-followups-table">
+                    <thead>
+                      <tr>
+                        <th>Follow-up</th>
+                        <th>Care record</th>
+                        <th>Assignment</th>
+                        <th>Status</th>
+                        <th>Due & context</th>
+                      </tr>
+                    </thead>
+                    <tbody id="operationsFollowupsBody"></tbody>
+                  </table>
                 </div>
               </div>
-              <div class="table-wrap">
-                <table class="operations-followup-members-table">
-                  <thead>
-                    <tr>
-                      <th>Member</th>
-                      <th>Contact</th>
-                      <th>Open follow-ups</th>
-                      <th>Next due</th>
-                    </tr>
-                  </thead>
-                  <tbody id="operationsFollowupMembersBody"></tbody>
-                </table>
-              </div>
-            </div>
 
-            <div class="card operations-followup-detail-card">
-              <div class="card-head">
-                <div>
-                  <h2 id="operationsFollowupDetailTitle">Selected care record</h2>
-                  <p id="operationsFollowupDetailMeta" class="meta-line">Select a follow-up row to see the member or visitor context needed for action.</p>
+              <div class="card operations-followup-members-card">
+                <div class="card-head">
+                  <div>
+                    <h2>Church members in follow-up</h2>
+                    <p id="operationsFollowupMembersMeta" class="meta-line">Member-linked care records appear here so the team can work from real people, not only tasks.</p>
+                  </div>
                 </div>
-                <button id="operationsFollowupOpenPeopleBtn" class="btn ghost hidden" type="button">Open People</button>
+                <div class="table-wrap">
+                  <table class="operations-followup-members-table">
+                    <thead>
+                      <tr>
+                        <th>Member</th>
+                        <th>Contact</th>
+                        <th>Open follow-ups</th>
+                        <th>Next due</th>
+                      </tr>
+                    </thead>
+                    <tbody id="operationsFollowupMembersBody"></tbody>
+                  </table>
+                </div>
               </div>
-              <div id="operationsFollowupDetailBody" class="operations-followup-detail-body empty-state">
-                Select a follow-up row to load member contact, family, and care context here.
+
+              <div class="card operations-followup-detail-card">
+                <div class="card-head">
+                  <div>
+                    <h2 id="operationsFollowupDetailTitle">Selected care record</h2>
+                    <p id="operationsFollowupDetailMeta" class="meta-line">Select a follow-up row to see the member or visitor context needed for action.</p>
+                  </div>
+                  <button id="operationsFollowupOpenPeopleBtn" class="btn ghost hidden" type="button">Open People</button>
+                </div>
+                <div id="operationsFollowupDetailBody" class="operations-followup-detail-body empty-state">
+                  Select a follow-up row to load member contact, family, and care context here.
+                </div>
               </div>
             </div>
 
@@ -1750,34 +1752,36 @@
           </section>
 
           <section id="operationsViewBroadcasts" class="operations-view hidden">
-            <div id="communicationsBroadcastsCard" class="card">
-              <div class="card-head">
-                <h2 id="operationsBroadcastsTitle">Broadcasts</h2>
-                <button id="sendBroadcastBtn" class="btn ghost" type="button">Send broadcast</button>
+            <div id="communicationsBroadcastsStack" class="operations-substack">
+              <div id="communicationsBroadcastsCard" class="card">
+                <div class="card-head">
+                  <h2 id="operationsBroadcastsTitle">Broadcasts</h2>
+                  <button id="sendBroadcastBtn" class="btn ghost" type="button">Send broadcast</button>
+                </div>
+                <p id="operationsBroadcastsMeta" class="meta-line">Keep communication history close to the rest of Church Life, without turning this screen into a marketing dashboard.</p>
               </div>
-              <p id="operationsBroadcastsMeta" class="meta-line">Keep communication history close to the rest of Church Life, without turning this screen into a marketing dashboard.</p>
-            </div>
 
-            <div class="card card-grid">
-              <article class="stat-card"><p>Recent broadcasts</p><h3 id="operationsBroadcastsTotal">0</h3></article>
-              <article class="stat-card"><p>Audience reached</p><h3 id="operationsBroadcastsAudience">0</h3></article>
-              <article class="stat-card"><p>Sent</p><h3 id="operationsBroadcastsSent">0</h3></article>
-              <article class="stat-card"><p>Failed</p><h3 id="operationsBroadcastsFailed">0</h3></article>
-            </div>
+              <div class="card card-grid">
+                <article class="stat-card"><p>Recent broadcasts</p><h3 id="operationsBroadcastsTotal">0</h3></article>
+                <article class="stat-card"><p>Audience reached</p><h3 id="operationsBroadcastsAudience">0</h3></article>
+                <article class="stat-card"><p>Sent</p><h3 id="operationsBroadcastsSent">0</h3></article>
+                <article class="stat-card"><p>Failed</p><h3 id="operationsBroadcastsFailed">0</h3></article>
+              </div>
 
-            <div class="card">
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Title</th>
-                      <th>Status</th>
-                      <th>Audience</th>
-                      <th>Sent</th>
-                    </tr>
-                  </thead>
-                  <tbody id="operationsBroadcastsBody"></tbody>
-                </table>
+              <div class="card">
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Title</th>
+                        <th>Status</th>
+                        <th>Audience</th>
+                        <th>Sent</th>
+                      </tr>
+                    </thead>
+                    <tbody id="operationsBroadcastsBody"></tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
@@ -2410,6 +2414,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260320c"></script>
+  <script src="/admin/app.js?v=20260320d"></script>
 </body>
 </html>

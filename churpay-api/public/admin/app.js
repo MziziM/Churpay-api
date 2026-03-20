@@ -395,6 +395,10 @@
     operationsMeta: $("operationsMeta"),
     operationsShellChip: $("operationsShellChip"),
     communicationsGuideCard: $("communicationsGuideCard"),
+    communicationsFollowupsStack: $("communicationsFollowupsStack"),
+    communicationsVisitorsCard: $("communicationsVisitorsCard"),
+    communicationsBroadcastsStack: $("communicationsBroadcastsStack"),
+    communicationsMessagingCard: $("communicationsMessagingCard"),
     operationsFollowupsTitle: $("operationsFollowupsTitle"),
     operationsFollowupDetailTitle: $("operationsFollowupDetailTitle"),
     operationsFollowupDetailMeta: $("operationsFollowupDetailMeta"),
@@ -1795,10 +1799,35 @@
     return "communicationsFollowupsCard";
   }
 
+  function syncCommunicationsEntryPanels() {
+    const commsActive = isCommunicationsTab();
+    const entry = String(state.communicationsEntry || "").trim().toLowerCase();
+    const showVisitors = commsActive && entry === "visitors";
+    const showMessaging = commsActive && entry === "messaging";
+    const showBroadcasts = commsActive && entry === "broadcasts";
+    const showFollowups = !commsActive || (!showVisitors && !showBroadcasts && !showMessaging);
+
+    if (el.communicationsFollowupsStack) {
+      el.communicationsFollowupsStack.classList.toggle("hidden", commsActive ? !showFollowups : false);
+    }
+    if (el.communicationsVisitorsCard) {
+      el.communicationsVisitorsCard.classList.toggle("hidden", commsActive ? !showVisitors : false);
+    }
+    if (el.communicationsBroadcastsStack) {
+      el.communicationsBroadcastsStack.classList.toggle("hidden", commsActive ? !showBroadcasts : false);
+    }
+    if (el.communicationsMessagingCard) {
+      el.communicationsMessagingCard.classList.toggle("hidden", commsActive ? !showMessaging : false);
+    }
+  }
+
   function syncCommunicationsGuideUi() {
     syncOperationsShellMode();
     const commsActive = isCommunicationsTab();
-    const visitorsActive = commsActive && String(state.communicationsEntry || "").trim().toLowerCase() === "visitors";
+    const entry = String(state.communicationsEntry || "").trim().toLowerCase();
+    const visitorsActive = commsActive && entry === "visitors";
+    const broadcastsActive = commsActive && entry === "broadcasts";
+    const messagingActive = commsActive && entry === "messaging";
     if (el.operationsTitle) el.operationsTitle.textContent = commsActive ? "Comms" : "Church Life";
     if (el.operationsShellChip) el.operationsShellChip.textContent = commsActive ? "Comms" : "Church Life";
     if (el.refreshOperationsBtn) {
@@ -1816,9 +1845,14 @@
     });
 
     if (el.operationsFollowupsTitle) {
-      el.operationsFollowupsTitle.textContent = commsActive ? "Follow-ups" : "CRM & Follow-up";
+      el.operationsFollowupsTitle.textContent = commsActive ? "Member follow-ups" : "CRM & Follow-up";
     }
     if (el.createFollowupBtn) el.createFollowupBtn.textContent = commsActive ? "Create follow-up" : "Create care follow-up";
+    if (el.operationsFollowupsMeta) {
+      el.operationsFollowupsMeta.textContent = commsActive
+        ? "Work the member care queue here. Use Visitor queue for guest intake and Broadcasts for outgoing messages."
+        : "Review the pastoral care queue here. Use Comms for visitor follow-up, broadcasts, and messaging.";
+    }
     if (el.operationsVisitorsContext) {
       el.operationsVisitorsContext.classList.toggle("hidden", !visitorsActive);
     }
@@ -1826,23 +1860,33 @@
       el.operationsVisitorsIntro.classList.toggle("hidden", !visitorsActive);
     }
     if (el.operationsVisitorsTitle) {
-      el.operationsVisitorsTitle.textContent = visitorsActive ? "Visitors & next steps" : commsActive ? "Visitors" : "Visitor signals";
+      el.operationsVisitorsTitle.textContent = visitorsActive ? "Visitor queue" : commsActive ? "Visitor queue" : "Visitor signals";
     }
     if (el.runAutoFollowupsBtn) {
       el.runAutoFollowupsBtn.textContent = visitorsActive
-        ? "Review visitor follow-ups"
+        ? "Run visitor follow-ups"
         : commsActive
           ? "Run visitor follow-ups"
           : "Open Comms";
     }
     if (el.operationsBroadcastsTitle) el.operationsBroadcastsTitle.textContent = "Broadcasts";
     if (el.sendBroadcastBtn) el.sendBroadcastBtn.textContent = commsActive ? "Send broadcast message" : "Send broadcast";
+    if (el.operationsBroadcastsMeta) {
+      el.operationsBroadcastsMeta.textContent = commsActive
+        ? broadcastsActive
+          ? "Review sent messages and audience reach here."
+          : messagingActive
+            ? "Saved audiences and reusable templates stay together here."
+            : "Broadcasts, audiences, and templates stay together in Comms."
+        : "Keep communication history close to the rest of Church Life, without turning this screen into a marketing dashboard.";
+    }
     if (el.operationsMessagingAudiencesTitle) {
-      el.operationsMessagingAudiencesTitle.textContent = commsActive ? "Messaging audiences" : "Saved audiences";
+      el.operationsMessagingAudiencesTitle.textContent = commsActive ? "Audiences" : "Saved audiences";
     }
     if (el.operationsMessagingTemplatesTitle) {
-      el.operationsMessagingTemplatesTitle.textContent = commsActive ? "Message templates" : "Templates";
+      el.operationsMessagingTemplatesTitle.textContent = commsActive ? "Templates" : "Templates";
     }
+    syncCommunicationsEntryPanels();
   }
 
   function setOperationsShellMeta(viewName = state.operationsView) {
@@ -1852,14 +1896,14 @@
     const view = normalizeChurchLifeView(viewName);
     if (isCommunicationsTab()) {
       if (view === "broadcasts") {
-        el.operationsMeta.textContent = "Broadcasts, audiences, templates, and messaging settings stay together in one comms workspace.";
+        el.operationsMeta.textContent = "Broadcast history, saved audiences, and templates stay together in one comms workspace.";
         return;
       }
       if (view === "followups") {
-        el.operationsMeta.textContent = "Visitors, follow-up tasks, and next actions stay together in one comms workspace.";
+        el.operationsMeta.textContent = "Visitor intake, member follow-ups, and next actions stay together in one comms workspace.";
         return;
       }
-      el.operationsMeta.textContent = "Keep visitors, follow-up, broadcasts, and messaging tools in one clear admin workspace.";
+      el.operationsMeta.textContent = "Keep visitor intake, follow-up, broadcasts, and reusable message tools in one clear admin workspace.";
       return;
     }
 
@@ -2419,10 +2463,10 @@
     }
     if (tabName === "communications") {
       state.communicationsEntry = state.communicationsEntry || "followups";
-      state.operationsView = "followups";
+      state.operationsView = communicationsEntryView(state.communicationsEntry);
       syncChurchLifeViewUi();
-      setOperationsShellMeta("followups");
-      await loadOperationsWorkspace({ view: "followups" });
+      setOperationsShellMeta(state.operationsView);
+      await loadOperationsWorkspace({ view: state.operationsView });
       window.setTimeout(() => scrollToCommunicationsEntry(state.communicationsEntry || "followups"), 120);
       return;
     }
@@ -2438,8 +2482,8 @@
     const resetOperationsView = !!options?.resetOperationsView;
 
     if (resolved === "communications") {
-      state.communicationsEntry = "followups";
-      state.operationsView = "followups";
+      state.communicationsEntry = state.communicationsEntry || "followups";
+      state.operationsView = communicationsEntryView(state.communicationsEntry);
     }
     if (resolved === "operations" && resetOperationsView) {
       state.operationsView = "overview";
@@ -8930,7 +8974,7 @@
     if (currentView === "broadcasts") {
       if (el.operationsBroadcastsMeta) {
         el.operationsBroadcastsMeta.textContent = isCommunicationsTab()
-          ? "Loading broadcasts and messaging settings..."
+          ? "Loading broadcasts, audiences, and templates..."
           : "Loading broadcasts...";
       }
       renderSkeletonRows(el.operationsBroadcastsBody, 4, 6);

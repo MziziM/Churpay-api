@@ -3030,6 +3030,15 @@ html[data-theme="light"] .btn.danger {
   background: var(--admin-surface-card-bg);
 }
 
+#panel-operations.comms-shell .operations-shell-tabs {
+  display: none;
+}
+
+#panel-operations .operations-substack {
+  display: grid;
+  gap: var(--space-5);
+}
+
 #panel-operations.comms-shell #communicationsGuideCard .card-head {
   align-items: flex-start;
   margin-bottom: 12px;
