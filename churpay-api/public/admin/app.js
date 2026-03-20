@@ -5354,8 +5354,8 @@
     el.memberDetailBody.innerHTML = `
       <form class="people-member-record-form" data-member-record-form="true">
         <div class="people-member-form-grid">
-          <section class="people-member-form-section people-member-form-section-wide">
-            <div class="people-member-form-section-head">
+          <section class="portal-form-section people-member-form-section people-member-form-section-wide">
+            <div class="portal-form-section-head people-member-form-section-head">
               <div>
                 <p class="meta-line">Member record</p>
                 <h3>Identity and contact</h3>
@@ -5387,8 +5387,8 @@
             </div>
           </section>
 
-          <section class="people-member-form-section">
-            <div class="people-member-form-section-head">
+          <section class="portal-form-section people-member-form-section">
+            <div class="portal-form-section-head people-member-form-section-head">
               <div>
                 <p class="meta-line">Household</p>
                 <h3>Home details</h3>
@@ -5434,8 +5434,8 @@
             </div>
           </section>
 
-          <section class="people-member-form-section">
-            <div class="people-member-form-section-head">
+          <section class="portal-form-section people-member-form-section">
+            <div class="portal-form-section-head people-member-form-section-head">
               <div>
                 <p class="meta-line">Contacts</p>
                 <h3>Additional details</h3>
@@ -5469,8 +5469,8 @@
             </div>
           </section>
 
-          <section class="people-member-form-section">
-            <div class="people-member-form-section-head">
+          <section class="portal-form-section people-member-form-section">
+            <div class="portal-form-section-head people-member-form-section-head">
               <div>
                 <p class="meta-line">Church profile</p>
                 <h3>Membership details</h3>
@@ -5504,8 +5504,8 @@
             </div>
           </section>
 
-          <section class="people-member-detail-section people-member-detail-section-wide">
-            <div class="people-member-form-section-head">
+          <section class="portal-form-section people-member-detail-section people-member-detail-section-wide">
+            <div class="portal-form-section-head people-member-form-section-head">
               <div>
                 <p class="meta-line">Household and family</p>
                 <h3>Household children</h3>
@@ -5524,7 +5524,7 @@
             </div>
           </section>
 
-          <section class="people-member-detail-section">
+          <section class="portal-form-section people-member-detail-section">
             <h3>Recent activity</h3>
             ${formatOperationsFollowupActivity(record)}
           </section>

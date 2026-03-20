@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260320f" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260320g" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -116,26 +116,25 @@
     </form>
   </dialog>
 
-  <dialog id="memberRecordDialog" class="confirm-dialog confirm-dialog-wide people-record-dialog">
-    <div class="confirm-card dialog-form people-record-card">
-      <div class="dialog-head people-record-head">
+  <dialog id="memberRecordDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog people-record-dialog">
+    <div class="confirm-card dialog-form portal-form-card people-record-card">
+      <div class="dialog-head portal-form-head people-record-head">
         <div>
+          <p class="meta-line">Member record</p>
           <h3 id="memberDetailTitle">Member record</h3>
           <p id="memberDetailMeta" class="meta-line">Select a member row to open the full registered record in an editable format.</p>
         </div>
+        <button id="memberRecordCloseBtn" type="button" class="btn ghost">Close</button>
       </div>
-      <div id="memberDetailBody" class="dialog-body people-member-detail-body empty-state">
+      <div id="memberDetailBody" class="dialog-body portal-form-body people-member-detail-body empty-state">
         Select a member row to open contact details, address, household, children, and church activity in a full member record form.
       </div>
-      <menu class="dialog-foot people-record-foot">
-        <button id="memberRecordCloseBtn" type="button" class="btn ghost">Close</button>
-      </menu>
     </div>
   </dialog>
 
-  <dialog id="operationsEventDialog" class="confirm-dialog confirm-dialog-wide operations-event-dialog">
-    <div class="confirm-card dialog-form operations-event-card">
-      <div class="dialog-head operations-event-head">
+  <dialog id="operationsEventDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-event-dialog">
+    <div class="confirm-card dialog-form portal-form-card operations-event-card">
+      <div class="dialog-head portal-form-head operations-event-head">
         <div>
           <p id="operationsEventDialogLabel" class="meta-line">Church event</p>
           <h3 id="operationsEventDialogTitle">Create event</h3>
@@ -143,12 +142,12 @@
         </div>
         <button id="operationsEventDialogCloseBtn" type="button" class="btn ghost">Close</button>
       </div>
-      <div class="dialog-body operations-event-body">
+      <div class="dialog-body portal-form-body operations-event-body">
         <form id="operationsEventForm" class="form-grid operations-events-form">
           <input id="operationsEventIdInput" type="hidden" />
 
-          <section class="operations-event-form-section">
-            <div class="operations-event-form-section-head">
+          <section class="portal-form-section operations-event-form-section">
+            <div class="portal-form-section-head operations-event-form-section-head">
               <div>
                 <p class="meta-line">Event details</p>
                 <h4>Identity and schedule</h4>
@@ -187,8 +186,8 @@
             </div>
           </section>
 
-          <section class="operations-event-form-section">
-            <div class="operations-event-form-section-head">
+          <section class="portal-form-section operations-event-form-section">
+            <div class="portal-form-section-head operations-event-form-section-head">
               <div>
                 <p class="meta-line">Tickets and access</p>
                 <h4>Registration setup</h4>
@@ -217,8 +216,8 @@
             </div>
           </section>
 
-          <section class="operations-event-form-section">
-            <div class="operations-event-form-section-head">
+          <section class="portal-form-section operations-event-form-section">
+            <div class="portal-form-section-head operations-event-form-section-head">
               <div>
                 <p class="meta-line">Poster</p>
                 <h4>Poster image</h4>
@@ -237,28 +236,28 @@
             </div>
             <p id="operationsEventPosterHelp" class="meta-line">No poster uploaded yet.</p>
             <div id="operationsEventPosterPreview" class="operations-event-poster-preview empty-state">No poster uploaded yet.</div>
-            <div class="operations-event-inline-actions">
+            <div class="portal-form-inline-actions operations-event-inline-actions">
               <button id="operationsEventPosterClearBtn" class="btn ghost" type="button">Clear uploaded poster</button>
             </div>
           </section>
 
-          <section class="operations-event-form-section">
-            <div class="operations-event-form-section-head">
+          <section class="portal-form-section operations-event-form-section">
+            <div class="portal-form-section-head operations-event-form-section-head">
               <div>
                 <p class="meta-line">Public sharing</p>
                 <h4>Share event link</h4>
               </div>
               <p id="operationsEventShareMeta" class="meta-line">Save the event first. Published events expose a public registration and ticket link for external guests.</p>
             </div>
-            <div class="operations-event-share-actions">
+            <div class="portal-form-inline-actions operations-event-share-actions">
               <button id="operationsEventShareBtn" class="btn ghost" type="button">Share public link</button>
               <button id="operationsEventCopyLinkBtn" class="btn ghost" type="button">Copy public link</button>
               <a id="operationsEventOpenPublicLink" class="btn ghost hidden" href="#" target="_blank" rel="noopener noreferrer">Open public page</a>
             </div>
           </section>
 
-          <section class="operations-event-form-section">
-            <div class="operations-event-form-section-head">
+          <section class="portal-form-section operations-event-form-section">
+            <div class="portal-form-section-head operations-event-form-section-head">
               <div>
                 <p class="meta-line">Description</p>
                 <h4>Event details</h4>
@@ -270,7 +269,7 @@
             </label>
           </section>
 
-          <menu class="dialog-foot operations-event-foot">
+          <menu class="dialog-foot portal-form-foot operations-event-foot">
             <button id="operationsEventResetBtn" class="btn ghost" type="button">Reset</button>
             <button id="operationsEventSubmitBtn" class="btn primary" type="submit">Create event</button>
           </menu>
@@ -2533,6 +2532,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260320f"></script>
+  <script src="/admin/app.js?v=20260320g"></script>
 </body>
 </html>
