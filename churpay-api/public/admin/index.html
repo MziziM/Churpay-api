@@ -725,6 +725,21 @@
 
             <div id="statementMeta" class="meta-line">Choose a date range and load the statement.</div>
 
+            <section id="statementTicketsSection" class="statement-ticket-breakdown hidden">
+              <div class="card-head">
+                <h3>Tickets breakdown</h3>
+              </div>
+              <p id="statementTicketsMeta" class="meta-line">Ticket sales in this statement range.</p>
+              <div class="card card-grid" style="margin-top:12px;">
+                <article class="stat-card"><p>Ticket sales</p><h3 id="statementTicketsDonationTotal">R 0.00</h3></article>
+                <article class="stat-card"><p>Processing fee (Churpay)</p><h3 id="statementTicketsFeeTotal">R 0.00</h3></article>
+                <article class="stat-card"><p>PayFast fees</p><h3 id="statementTicketsPayfastFeeTotal">R 0.00</h3></article>
+                <article class="stat-card"><p>Net received</p><h3 id="statementTicketsNetReceivedTotal">R 0.00</h3></article>
+                <article class="stat-card"><p>Total charged</p><h3 id="statementTicketsTotalCharged">R 0.00</h3></article>
+                <article class="stat-card"><p>Ticket payments</p><h3 id="statementTicketsTxCount">0</h3></article>
+              </div>
+            </section>
+
             <div class="two-col-grid" style="margin-top:12px;">
               <section>
                 <h3 style="margin:0 0 10px;">By fund</h3>
@@ -2395,6 +2410,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260320a"></script>
+  <script src="/admin/app.js?v=20260320b"></script>
 </body>
 </html>

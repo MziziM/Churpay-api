@@ -345,6 +345,14 @@
     statementTotalCharged: $("statementTotalCharged"),
     statementTxCount: $("statementTxCount"),
     statementMeta: $("statementMeta"),
+    statementTicketsSection: $("statementTicketsSection"),
+    statementTicketsMeta: $("statementTicketsMeta"),
+    statementTicketsDonationTotal: $("statementTicketsDonationTotal"),
+    statementTicketsFeeTotal: $("statementTicketsFeeTotal"),
+    statementTicketsPayfastFeeTotal: $("statementTicketsPayfastFeeTotal"),
+    statementTicketsNetReceivedTotal: $("statementTicketsNetReceivedTotal"),
+    statementTicketsTotalCharged: $("statementTicketsTotalCharged"),
+    statementTicketsTxCount: $("statementTicketsTxCount"),
     statementByFundBody: $("statementByFundBody"),
     statementByMethodBody: $("statementByMethodBody"),
 
@@ -4405,8 +4413,35 @@
     return "No processing fees were charged in this statement range.";
   }
 
+  function renderStatementTicketsBreakdown(payload) {
+    if (!el.statementTicketsSection) return;
+    const byFund = Array.isArray(payload?.breakdown?.byFund) ? payload.breakdown.byFund : [];
+    const ticketsRow = byFund.find((row) => {
+      const code = String(row?.fundCode || "").trim().toLowerCase();
+      const name = String(row?.fundName || "").trim().toLowerCase();
+      return code === "tickets" || name === "tickets";
+    });
+
+    if (!ticketsRow) {
+      el.statementTicketsSection.classList.add("hidden");
+      return;
+    }
+
+    el.statementTicketsSection.classList.remove("hidden");
+    if (el.statementTicketsMeta) {
+      el.statementTicketsMeta.textContent = `${formatCount(ticketsRow.transactionCount || 0)} ticket payment(s) in this statement range.`;
+    }
+    if (el.statementTicketsDonationTotal) el.statementTicketsDonationTotal.textContent = formatMoney(ticketsRow.donationTotal || 0);
+    if (el.statementTicketsFeeTotal) el.statementTicketsFeeTotal.textContent = formatMoney(ticketsRow.feeTotal || 0);
+    if (el.statementTicketsPayfastFeeTotal) el.statementTicketsPayfastFeeTotal.textContent = formatMoney(ticketsRow.payfastFeeTotal || 0);
+    if (el.statementTicketsNetReceivedTotal) el.statementTicketsNetReceivedTotal.textContent = formatMoney(ticketsRow.netReceivedTotal || 0);
+    if (el.statementTicketsTotalCharged) el.statementTicketsTotalCharged.textContent = formatMoney(ticketsRow.totalCharged || 0);
+    if (el.statementTicketsTxCount) el.statementTicketsTxCount.textContent = String(ticketsRow.transactionCount || 0);
+  }
+
   async function loadStatementSummary() {
     if (el.statementMeta) el.statementMeta.textContent = "Loading statement...";
+    if (el.statementTicketsSection) el.statementTicketsSection.classList.add("hidden");
     renderSkeletonRows(el.statementByFundBody, 7, 4);
     renderSkeletonRows(el.statementByMethodBody, 7, 4);
 
@@ -4436,6 +4471,7 @@
     }
 
     renderStatementTables(data);
+    renderStatementTicketsBreakdown(data);
   }
 
   async function downloadStatementCsv() {
