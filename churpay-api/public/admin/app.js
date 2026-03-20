@@ -9644,7 +9644,7 @@
       renderSkeletonRows(el.operationsChildrenCheckinsBody, 5, 6);
 
       const [childrenData, checkinsData] = await Promise.all([
-        loadAdminChildrenHouseholdData({ includeAll: true, limit: 40 }),
+        loadAdminChildrenHouseholdData({ includeAll: true, limit: 120 }),
         safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/children-check-ins" + buildQuery({ status: "all", limit: 80 })), {
           checkIns: [],
           summary: {},
