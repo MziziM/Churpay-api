@@ -8317,10 +8317,10 @@
           parts.push("Household child profiles are unavailable right now.");
           parts.push(`Showing ${formatCount(checkIns.length)} child(ren) from the current service roster instead.`);
         } else {
-          parts.push(childrenData?.error || "Children profiles are unavailable right now.");
+          parts.push(childrenData?.error || "Children list is unavailable right now.");
         }
       } else {
-        parts.push(`${formatCount(children.length)} child profile(s) loaded.`);
+        parts.push(`${formatCount(children.length)} child record(s) loaded.`);
       }
       if (!checkinsData?.unavailable && checkinsData?.service?.serviceName) {
         parts.push(
@@ -8336,10 +8336,10 @@
           el.operationsChildrenBody,
           5,
           childrenData?.unavailable && checkIns.length
-            ? "Household child profiles are unavailable on this deploy. Use the current service roster on the right."
+              ? "Household child profiles are unavailable on this deploy. Use the current service roster on the right."
             : childrenData?.unavailable
-              ? childrenData?.error || "Children profiles are unavailable."
-              : "No children profiles yet."
+              ? childrenData?.error || "Children list is unavailable."
+              : "No household or walk-in child records yet."
         );
       } else {
         el.operationsChildrenBody.innerHTML = children
