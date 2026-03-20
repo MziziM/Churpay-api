@@ -980,6 +980,122 @@
     return message;
   }
 
+  function memberRecordSearchTerm(row) {
+    return String(
+      row?.memberId ||
+        row?.fullName ||
+        row?.personName ||
+        row?.phone ||
+        row?.memberPhone ||
+        row?.email ||
+        row?.memberEmail ||
+        ""
+    ).trim();
+  }
+
+  function buildMemberRecordFromProfileRow(row, profileRow) {
+    const member = {
+      memberPk: profileRow?.memberPk || row?.memberPk || row?.member_pk || row?.id || null,
+      churchId: profileRow?.churchId || row?.churchId || null,
+      memberId: profileRow?.memberId || row?.memberId || row?.member_id || null,
+      fullName: profileRow?.fullName || row?.fullName || row?.personName || null,
+      phone: profileRow?.phone || row?.phone || row?.memberPhone || null,
+      email: profileRow?.email || row?.email || row?.memberEmail || null,
+      role: String(profileRow?.role || row?.role || "member").trim().toLowerCase(),
+      dateOfBirth: profileRow?.dateOfBirth || row?.dateOfBirth || row?.date_of_birth || null,
+      createdAt: profileRow?.memberCreatedAt || profileRow?.createdAt || row?.createdAt || row?.created_at || null,
+      updatedAt: profileRow?.updatedAt || row?.updatedAt || row?.updated_at || null,
+    };
+    const profile = {
+      householdName: profileRow?.householdName || null,
+      householdRole: profileRow?.householdRole || null,
+      addressLine1: profileRow?.addressLine1 || null,
+      addressLine2: profileRow?.addressLine2 || null,
+      suburb: profileRow?.suburb || null,
+      city: profileRow?.city || null,
+      province: profileRow?.province || null,
+      postalCode: profileRow?.postalCode || null,
+      country: profileRow?.country || null,
+      alternatePhone: profileRow?.alternatePhone || null,
+      whatsappNumber: profileRow?.whatsappNumber || null,
+      occupation: profileRow?.occupation || null,
+      emergencyContactName: profileRow?.emergencyContactName || null,
+      emergencyContactPhone: profileRow?.emergencyContactPhone || null,
+      emergencyContactRelation: profileRow?.emergencyContactRelation || null,
+      ministryTags: Array.isArray(profileRow?.ministryTags) ? profileRow.ministryTags : [],
+      joinDate: profileRow?.joinDate || null,
+      consentData: profileRow?.consentData === true,
+      consentContact: profileRow?.consentContact === true,
+      consentUpdatedAt: profileRow?.consentUpdatedAt || null,
+      baptismStatus: profileRow?.baptismStatus || "UNKNOWN",
+      notes: profileRow?.notes || null,
+      childrenCount: Number(profileRow?.childrenCount || 0),
+    };
+    return {
+      record: {
+        member,
+        profile,
+        family: { children: [], relationships: [] },
+        followups: [],
+        attendance: [],
+        volunteerTerms: [],
+        giving: {
+          summary: {
+            totalAmount: 0,
+            transactionCount: 0,
+            lastGiftAt: null,
+          },
+        },
+        availability: {
+          profile: true,
+          family: false,
+          followups: false,
+          attendance: false,
+          giving: false,
+          roles: false,
+        },
+      },
+      fallback: true,
+    };
+  }
+
+  async function loadMemberRecordDetail(rowLike) {
+    const cacheKey = String(
+      rowLike?.memberPk || rowLike?.member_pk || rowLike?.id || rowLike?.memberId || ""
+    ).trim();
+    if (!cacheKey) {
+      return { record: null, unavailable: true, error: "Full registered detail is unavailable right now." };
+    }
+
+    const primary = await safeWorkspaceRequest(
+      () => apiRequest(`/api/admin/people/${encodeURIComponent(cacheKey)}/record`),
+      { record: null }
+    );
+    if (!primary?.unavailable && primary?.record) {
+      return primary;
+    }
+
+    const search = memberRecordSearchTerm(rowLike);
+    const fallback = await safeWorkspaceRequest(
+      () => apiRequest(`/api/admin/church-life/member-profiles${buildQuery({ search, limit: search ? 40 : 120, offset: 0 })}`),
+      { profiles: [] }
+    );
+    if (!fallback?.unavailable && Array.isArray(fallback?.profiles)) {
+      const matchedProfile =
+        fallback.profiles.find((profile) => String(profile?.memberPk || "").trim() === cacheKey) ||
+        fallback.profiles.find((profile) => {
+          const memberId = String(rowLike?.memberId || "").trim();
+          return memberId && String(profile?.memberId || "").trim() === memberId;
+        }) ||
+        null;
+      if (matchedProfile) {
+        return buildMemberRecordFromProfileRow(rowLike, matchedProfile);
+      }
+    }
+
+    return primary;
+  }
+
   function isChildrenHouseholdIncludeAllRequest(params = {}) {
     const parentRef = String(params?.parentRef || "").trim();
     const includeAllValue = String(params?.includeAll || "").trim().toLowerCase();
@@ -5716,10 +5832,7 @@
     if (cached?.loading) return;
     state.memberRecordCache[cacheKey] = { loading: true };
 
-    const detailState = await safeWorkspaceRequest(
-      () => apiRequest(`/api/admin/people/${encodeURIComponent(cacheKey)}/record`),
-      { record: null }
-    );
+    const detailState = await loadMemberRecordDetail(row);
     state.memberRecordCache[cacheKey] = detailState;
 
     const currentRow = currentMemberRow();
@@ -7070,10 +7183,7 @@
     if (cached?.loading) return;
     state.operationsFollowupRecordCache[cacheKey] = { loading: true };
 
-    const detailState = await safeWorkspaceRequest(
-      () => apiRequest(`/api/admin/people/${encodeURIComponent(cacheKey)}/record`),
-      { record: null }
-    );
+    const detailState = await loadMemberRecordDetail(row);
     state.operationsFollowupRecordCache[cacheKey] = detailState;
 
     const currentRow = currentOperationsFollowupRow();
