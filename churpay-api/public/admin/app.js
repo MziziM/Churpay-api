@@ -11086,6 +11086,11 @@
       showAuth(false);
       startInactivityWatch();
       showLoading(true);
+      state.currentTab = "dashboard";
+      state.operationsView = "overview";
+      if (window.location.pathname !== TAB_PATHS.dashboard) {
+        window.history.replaceState({ tab: "dashboard" }, "", TAB_PATHS.dashboard);
+      }
 
       await bootstrapPortal();
       toast("Welcome back.", "success");
