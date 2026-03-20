@@ -4384,6 +4384,27 @@
     }
   }
 
+  function buildStatementFeeNote(payload) {
+    const summary = payload?.summary || {};
+    const txCount = Number(summary.transactionCount || 0);
+    if (txCount <= 0) return "";
+
+    const feeTotal = Number(summary.feeTotal || 0);
+    const payfastFeeTotal = Number(summary.payfastFeeTotal || 0);
+    if (feeTotal > 0 || payfastFeeTotal > 0) return "";
+
+    const byMethod = Array.isArray(payload?.breakdown?.byMethod) ? payload.breakdown.byMethod : [];
+    const providers = byMethod
+      .map((row) => String(row?.provider || "").trim().toLowerCase())
+      .filter(Boolean);
+
+    if (providers.length && providers.every((provider) => provider === "cash" || provider === "manual")) {
+      return "This statement range contains cash/manual records only, so processing fees are R0.00.";
+    }
+
+    return "No processing fees were charged in this statement range.";
+  }
+
   async function loadStatementSummary() {
     if (el.statementMeta) el.statementMeta.textContent = "Loading statement...";
     renderSkeletonRows(el.statementByFundBody, 7, 4);
@@ -4407,7 +4428,12 @@
     const statusHint = meta.defaultStatuses
       ? `Finalized statuses: ${meta.defaultStatuses.join(", ")}`
       : (state.statementFilters.allStatuses ? "All statuses included" : "Status filter applied");
-    if (el.statementMeta) el.statementMeta.textContent = `Period: ${fromLabel} to ${toLabel}. ${statusHint}.`;
+    const feeNote = buildStatementFeeNote(data);
+    if (el.statementMeta) {
+      el.statementMeta.textContent = feeNote
+        ? `Period: ${fromLabel} to ${toLabel}. ${statusHint}. ${feeNote}`
+        : `Period: ${fromLabel} to ${toLabel}. ${statusHint}.`;
+    }
 
     renderStatementTables(data);
   }
