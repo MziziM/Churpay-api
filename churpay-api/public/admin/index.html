@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260326b" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260326d" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -1337,6 +1337,38 @@
           </div>
 
           <section id="operationsViewOverview" class="operations-view">
+            <div class="card two-col-grid operations-overview-top-grid">
+              <section class="operations-overview-focus-card">
+                <div class="card-head operations-overview-focus-head">
+                  <div>
+                    <p class="meta-line">Today in Church Life</p>
+                    <h2 id="operationsOverviewServiceTitle">No service scheduled yet</h2>
+                    <p id="operationsOverviewServiceMeta" class="meta-line">Create the next service, then move straight into the desk flows when the team is ready.</p>
+                  </div>
+                  <span id="operationsOverviewServiceBadge" class="badge pending">No service</span>
+                </div>
+                <p id="operationsOverviewServiceNote" class="meta-line">Use Services &amp; Check-ins for live church flow, then open Attendance once the service totals are ready.</p>
+                <div class="filter-actions operations-overview-focus-actions">
+                  <button id="operationsOverviewPrimaryBtn" class="btn primary" type="button">Open services</button>
+                  <button id="operationsOverviewSecondaryBtn" class="btn ghost" type="button">Open attendance</button>
+                </div>
+              </section>
+              <section class="operations-overview-actions-card">
+                <div class="card-head operations-overview-actions-head">
+                  <div>
+                    <h2>Next actions</h2>
+                    <p id="operationsOverviewActionsMeta" class="meta-line">Choose the next ministry task instead of hunting through the rest of Church Life.</p>
+                  </div>
+                </div>
+                <div class="operations-overview-action-grid">
+                  <button id="operationsOverviewServicesBtn" class="btn ghost" type="button">Services &amp; Check-ins</button>
+                  <button id="operationsOverviewKidsBtn" class="btn ghost" type="button">Open kids desk</button>
+                  <button id="operationsOverviewCareBtn" class="btn ghost" type="button">Open Care</button>
+                  <button id="operationsOverviewCommsBtn" class="btn ghost" type="button">Open Comms</button>
+                </div>
+              </section>
+            </div>
+
             <div class="card card-grid">
               <article class="stat-card">
                 <p>Attendance</p>
@@ -1363,7 +1395,10 @@
             <div class="card two-col-grid">
               <section>
                 <div class="card-head">
-                  <h2>Attendance trend</h2>
+                  <div>
+                    <h2>Recent services</h2>
+                    <p id="operationsOverviewRecentMeta" class="meta-line">Keep the latest service totals close, then open Attendance to correct or complete them.</p>
+                  </div>
                 </div>
                 <div id="operationsTrendChart" class="empty-state">No attendance history yet</div>
                 <div class="table-wrap">
@@ -1380,7 +1415,10 @@
               </section>
               <section>
                 <div class="card-head">
-                  <h2>Care queue</h2>
+                  <div>
+                    <h2>Care needing attention</h2>
+                    <p id="operationsOverviewQueueMeta" class="meta-line">Use Care for ministry context and Comms for the live follow-up queue.</p>
+                  </div>
                 </div>
                 <div class="table-wrap">
                   <table>
@@ -2705,6 +2743,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260326c"></script>
+  <script src="/admin/app.js?v=20260326d"></script>
 </body>
 </html>

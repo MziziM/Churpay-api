@@ -428,6 +428,19 @@
     operationsTitle: $("operationsTitle"),
     operationsMeta: $("operationsMeta"),
     operationsShellChip: $("operationsShellChip"),
+    operationsOverviewServiceTitle: $("operationsOverviewServiceTitle"),
+    operationsOverviewServiceMeta: $("operationsOverviewServiceMeta"),
+    operationsOverviewServiceBadge: $("operationsOverviewServiceBadge"),
+    operationsOverviewServiceNote: $("operationsOverviewServiceNote"),
+    operationsOverviewPrimaryBtn: $("operationsOverviewPrimaryBtn"),
+    operationsOverviewSecondaryBtn: $("operationsOverviewSecondaryBtn"),
+    operationsOverviewActionsMeta: $("operationsOverviewActionsMeta"),
+    operationsOverviewServicesBtn: $("operationsOverviewServicesBtn"),
+    operationsOverviewKidsBtn: $("operationsOverviewKidsBtn"),
+    operationsOverviewCareBtn: $("operationsOverviewCareBtn"),
+    operationsOverviewCommsBtn: $("operationsOverviewCommsBtn"),
+    operationsOverviewRecentMeta: $("operationsOverviewRecentMeta"),
+    operationsOverviewQueueMeta: $("operationsOverviewQueueMeta"),
     communicationsGuideCard: $("communicationsGuideCard"),
     communicationsFollowupsStack: $("communicationsFollowupsStack"),
     communicationsVisitorsCard: $("communicationsVisitorsCard"),
@@ -2391,6 +2404,44 @@
     const view = communicationsEntryView(entry);
     setOperationsView(view);
     window.setTimeout(() => scrollToCommunicationsEntry(entry), 120);
+  }
+
+  async function runOperationsOverviewAction(actionName, options = {}) {
+    const action = String(actionName || "").trim().toLowerCase();
+    const serviceId = String(options?.serviceId || "").trim();
+    const commsEntry = String(options?.entry || "followups").trim().toLowerCase();
+
+    if (!action) return;
+    if (action === "create-service") {
+      setOperationsView("services");
+      openOperationsServiceCreateDialog();
+      return;
+    }
+    if (action === "door-desk") {
+      setOperationsView("services");
+      await openOperationsCheckInDesk({ mode: "door", serviceId });
+      return;
+    }
+    if (action === "kids-desk") {
+      setOperationsView("services");
+      await openOperationsCheckInDesk({ mode: "kids", kidsAction: "checkin", serviceId });
+      return;
+    }
+    if (action === "attendance") {
+      setOperationsView("attendance");
+      return;
+    }
+    if (action === "care") {
+      setOperationsView("followups");
+      return;
+    }
+    if (action === "comms") {
+      state.communicationsEntry = commsEntry;
+      state.operationsView = communicationsEntryView(commsEntry);
+      switchTab("communications", true);
+      return;
+    }
+    setOperationsView("services");
   }
 
   function openHomeCareFocusAction(actionName) {
@@ -6383,7 +6434,7 @@
     `;
   }
 
-  function renderOperationsOverview(overviewData, followupsData, attendanceData) {
+  function renderOperationsOverview(overviewData, followupsData, attendanceData, servicesData = {}) {
     const attention = overviewData?.attention || {};
     const snapshot = overviewData?.snapshot || {};
     const followups = Array.isArray(followupsData?.followups) ? followupsData.followups : [];
@@ -6391,6 +6442,9 @@
     const currentRow = historyRows[0] || null;
     const previousRow = historyRows[1] || null;
     const visitorFollowups = operationsVisitorFollowupRows(followups);
+    const openCareRows = followups.filter((row) => !isDoneLikeStatus(row?.status));
+    const primaryService = pickHomePrimaryService(servicesData);
+    const primaryServiceStatus = primaryService ? churchLifeServiceStatus(primaryService) : null;
     const attendanceValue =
       currentRow?.totalAttendance != null
         ? currentRow.totalAttendance
@@ -6431,6 +6485,86 @@
             : "Visitor calls still waiting for a response";
     }
 
+    if (el.operationsOverviewServiceTitle) {
+      el.operationsOverviewServiceTitle.textContent = primaryService?.serviceName || "No service scheduled yet";
+    }
+    if (el.operationsOverviewServiceMeta) {
+      const serviceMeta = [primaryService?.serviceDate ? formatDateOnly(primaryService.serviceDate) : "", primaryService?.location || ""]
+        .filter(Boolean)
+        .join(" • ");
+      el.operationsOverviewServiceMeta.textContent = primaryService
+        ? [serviceMeta, primaryServiceStatus?.label || ""].filter(Boolean).join(" • ")
+        : servicesData?.unavailable
+          ? servicesData?.error || "Service timing is unavailable right now."
+          : "Create the next service, then move straight into the desk flows when the team is ready.";
+    }
+    if (el.operationsOverviewServiceBadge) {
+      const badgeTone = workspaceBadgeClass(primaryServiceStatus?.tone || "PENDING");
+      el.operationsOverviewServiceBadge.className = `badge ${badgeTone}`;
+      el.operationsOverviewServiceBadge.textContent = primaryServiceStatus?.label || "No service";
+    }
+    if (el.operationsOverviewServiceNote) {
+      let note = "Use Services & Check-ins for live church flow, then open Attendance once the service totals are ready.";
+      if (primaryService?.checkInOpen) {
+        note = "Check-in is already live. Open the door desk or kids desk now to keep the service moving.";
+      } else if (primaryService?.published === false) {
+        note = "This service is still in draft. Publish it from Services & Check-ins before the team starts working from it.";
+      } else if (primaryService?.isClosed) {
+        note = "This service is closed. Open Attendance to review totals or move to the next service in Services & Check-ins.";
+      } else if (!primaryService && servicesData?.unavailable) {
+        note = servicesData?.error || "Service readiness is unavailable right now.";
+      }
+      el.operationsOverviewServiceNote.textContent = note;
+    }
+    if (el.operationsOverviewPrimaryBtn) {
+      const primaryAction = primaryService?.checkInOpen ? "door-desk" : primaryService ? "services" : "create-service";
+      el.operationsOverviewPrimaryBtn.dataset.action = primaryAction;
+      el.operationsOverviewPrimaryBtn.dataset.serviceId = String(primaryService?.id || "").trim();
+      el.operationsOverviewPrimaryBtn.textContent = primaryService?.checkInOpen
+        ? "Open door desk"
+        : primaryService
+          ? "Manage service"
+          : "Create service";
+    }
+    if (el.operationsOverviewSecondaryBtn) {
+      el.operationsOverviewSecondaryBtn.dataset.action = "attendance";
+      el.operationsOverviewSecondaryBtn.textContent = "Open attendance";
+    }
+    if (el.operationsOverviewActionsMeta) {
+      el.operationsOverviewActionsMeta.textContent = followupsData?.unavailable
+        ? "Choose the next ministry task, then open the matching workspace."
+        : `${formatCount(openCareRows.length)} open care item(s) and ${formatCount(visitorFollowups.length)} visitor follow-up item(s) are visible right now.`;
+    }
+    if (el.operationsOverviewServicesBtn) {
+      el.operationsOverviewServicesBtn.dataset.action = "services";
+    }
+    if (el.operationsOverviewKidsBtn) {
+      el.operationsOverviewKidsBtn.dataset.action = "kids-desk";
+      el.operationsOverviewKidsBtn.dataset.serviceId = String(primaryService?.id || "").trim();
+    }
+    if (el.operationsOverviewCareBtn) {
+      el.operationsOverviewCareBtn.dataset.action = "care";
+      el.operationsOverviewCareBtn.textContent = openCareRows.length > 0 ? "Review Care" : "Open Care";
+    }
+    if (el.operationsOverviewCommsBtn) {
+      const commsEntry = visitorFollowups.length > 0 ? "visitors" : "followups";
+      el.operationsOverviewCommsBtn.dataset.action = "comms";
+      el.operationsOverviewCommsBtn.dataset.entry = commsEntry;
+      el.operationsOverviewCommsBtn.textContent = visitorFollowups.length > 0 ? "Open visitor queue" : "Open Comms";
+    }
+    if (el.operationsOverviewRecentMeta) {
+      el.operationsOverviewRecentMeta.textContent = historyRows.length
+        ? `Last ${formatCount(Math.min(historyRows.length, 6))} recorded service${historyRows.length === 1 ? "" : "s"} are shown here.`
+        : "Keep the latest service totals close, then open Attendance to correct or complete them.";
+    }
+    if (el.operationsOverviewQueueMeta) {
+      el.operationsOverviewQueueMeta.textContent = followupsData?.unavailable
+        ? followupsData?.error || "Care queue is unavailable right now."
+        : openCareRows.length > 0
+          ? `${formatCount(openCareRows.length)} care item(s) still need a response. Use Care for context and Comms for live follow-up work.`
+          : "Use Care for ministry context and Comms for the live follow-up queue.";
+    }
+
     if (el.operationsMeta) {
       if (isCommunicationsTab()) {
         const openFollowups = followups.filter((row) => !isDoneLikeStatus(row.status));
@@ -6443,7 +6577,7 @@
       if (overviewData?.unavailable) {
         parts.push(overviewData?.error || "Church Life overview is unavailable right now.");
       } else {
-        parts.push(operationsGrowthDirectionText(currentRow, previousRow, historyRows));
+        parts.push(primaryService?.serviceName ? `${primaryService.serviceName} is the next active service in Church Life.` : "Start with the next live church task.");
         if (firstTimeVisitorsValue == null) {
           parts.push("Visitor activity will appear here once attendance is recorded.");
         } else if (visitorFollowupsValue == null) {
@@ -6486,14 +6620,14 @@
     }
 
     if (el.operationsQueueBody) {
-      if (!followups.length) {
+      if (!openCareRows.length) {
         renderEmpty(
           el.operationsQueueBody,
           3,
           followupsData?.unavailable ? followupsData?.error || "Care queue is unavailable." : "No follow-ups due right now."
         );
       } else {
-        el.operationsQueueBody.innerHTML = followups
+        el.operationsQueueBody.innerHTML = openCareRows
           .slice(0, 8)
           .map((row) => `
             <tr>
@@ -9781,7 +9915,7 @@
       renderSkeletonRows(el.operationsTrendBody, 2, 6);
       renderSkeletonRows(el.operationsQueueBody, 3, 6);
 
-      const [overviewData, followupsData, attendanceData] = await Promise.all([
+      const [overviewData, followupsData, attendanceData, servicesData] = await Promise.all([
         safeWorkspaceRequest(() => apiRequest("/api/admin/operations/overview"), {
           attention: {},
           snapshot: {},
@@ -9795,9 +9929,12 @@
           summary: {},
           meta: {},
         }),
+        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/services" + buildQuery({ limit: 12 })), {
+          services: [],
+        }),
       ]);
 
-      renderOperationsOverview(overviewData, followupsData, attendanceData);
+      renderOperationsOverview(overviewData, followupsData, attendanceData, servicesData);
       return;
     }
 
@@ -12194,6 +12331,23 @@
         openOperationsGroupCreateDialog();
       });
     }
+
+    [
+      el.operationsOverviewPrimaryBtn,
+      el.operationsOverviewSecondaryBtn,
+      el.operationsOverviewServicesBtn,
+      el.operationsOverviewKidsBtn,
+      el.operationsOverviewCareBtn,
+      el.operationsOverviewCommsBtn,
+    ].forEach((button) => {
+      if (!button) return;
+      button.addEventListener("click", () => {
+        void runOperationsOverviewAction(button.dataset.action, {
+          serviceId: button.dataset.serviceId,
+          entry: button.dataset.entry,
+        }).catch((err) => toast(err?.message || "Could not open that Church Life action.", "error"));
+      });
+    });
 
     if (el.createServiceBtn) {
       el.createServiceBtn.addEventListener("click", () => {
