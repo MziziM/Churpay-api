@@ -35,6 +35,7 @@
     homeOperationsOverview: null,
     homeServicesData: null,
     homeChildrenCheckins: null,
+    homeAttendanceData: null,
     chartDays: 14,
     financeWeeks: 12,
     financeDonorFilters: {
@@ -3494,6 +3495,16 @@
     return data;
   }
 
+  async function loadHomeAttendanceData() {
+    const data = await safeWorkspaceRequest(() => apiRequest("/api/admin/operations/attendance" + buildQuery({ limit: 8 })), {
+      rows: [],
+      summary: {},
+      meta: {},
+    });
+    state.homeAttendanceData = data;
+    return data;
+  }
+
   function calculateDashboardStats() {
     const tx = state.dashboardTransactions.slice();
     const now = new Date();
@@ -3677,11 +3688,16 @@
     const overviewData = state.homeOperationsOverview || {};
     const servicesData = state.homeServicesData || {};
     const childrenData = state.homeChildrenCheckins || {};
+    const attendanceData = state.homeAttendanceData || {};
     const visitorPreview = state.homeVisitorFollowupPreview || {};
     const prayerPreview = state.homePrayerRequests || {};
     const growthSubscription = resolveHomeGrowthSubscription();
     const attention = overviewData?.attention || {};
     const snapshot = overviewData?.snapshot || {};
+    const attendanceHistoryRows = operationsAttendanceHistoryRows(attendanceData, overviewData);
+    const latestRecordedRow = attendanceHistoryRows[0] || null;
+    const snapshotAttendance =
+      !overviewData?.unavailable && snapshot.attendanceThisSunday != null ? Number(snapshot.attendanceThisSunday || 0) : null;
     const firstTimeVisitorRows = Array.isArray(visitorPreview?.firstTimeVisitors) ? visitorPreview.firstTimeVisitors : [];
     const missedThreeWeeksRows = Array.isArray(visitorPreview?.missedThreeWeeks) ? visitorPreview.missedThreeWeeks : [];
     const atRiskRows = Array.isArray(visitorPreview?.atRiskPredicted) ? visitorPreview.atRiskPredicted : [];
@@ -3704,7 +3720,11 @@
         ? Number(attention.followupsDue || 0)
         : firstTimeVisitorRows.length + missedThreeWeeksRows.length + atRiskRows.length;
     const attendanceThisSunday =
-      !overviewData?.unavailable && snapshot.attendanceThisSunday != null ? Number(snapshot.attendanceThisSunday || 0) : null;
+      Number.isFinite(snapshotAttendance) && snapshotAttendance > 0
+        ? snapshotAttendance
+        : latestRecordedRow?.totalAttendance != null
+          ? latestRecordedRow.totalAttendance
+          : snapshotAttendance;
     const servicesToday = !overviewData?.unavailable && snapshot.servicesToday != null ? Number(snapshot.servicesToday || 0) : 0;
     const todayIso = isoTodayLocal();
     const primaryService = pickHomePrimaryService(servicesData);
@@ -3717,6 +3737,21 @@
     const primaryServiceMeta = [primaryService?.serviceDate ? formatDateOnly(primaryService.serviceDate) : "", primaryServiceLocation]
       .filter(Boolean)
       .join(" • ");
+    const childrenOverviewCount =
+      childrenData?.unavailable
+        ? latestRecordedRow?.childrenCount ?? null
+        : childrenCheckIns.length > 0
+          ? childrenCheckIns.length
+          : latestRecordedRow?.childrenCount ?? null;
+    const latestRecordedVisitors =
+      latestRecordedRow?.firstTimeGuests != null
+        ? latestRecordedRow.firstTimeGuests
+        : !overviewData?.unavailable && attention.firstTimeGuests != null
+          ? Number(attention.firstTimeGuests || 0)
+          : firstTimeVisitorRows.length;
+    const attendanceStateDetail = latestRecordedRow?.serviceDate
+      ? `Latest recorded service: ${formatDateOnly(latestRecordedRow.serviceDate)}.`
+      : "Attendance will update after the next recorded service.";
 
     const heroContext = primaryServiceStatus?.label || "Today";
     let heroSummary = primaryService
@@ -3853,11 +3888,14 @@
           attendanceThisSunday == null
             ? "No data yet"
             : `${formatCount(attendanceThisSunday)} recorded`,
-        detail: primaryService
-          ? `${primaryServiceStatus?.label || "Published"}${primaryService?.location ? ` at ${primaryService.location}` : ""}.`
-          : servicesToday > 0
-            ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} on today's calendar.`
-            : "No live service detail is loaded on Home right now.",
+        detail:
+          Number.isFinite(snapshotAttendance) && snapshotAttendance > 0
+            ? primaryService
+              ? `${primaryServiceStatus?.label || "Published"}${primaryService?.location ? ` at ${primaryService.location}` : ""}.`
+              : servicesToday > 0
+                ? `${formatCount(servicesToday)} service${servicesToday === 1 ? "" : "s"} on today's calendar.`
+                : attendanceStateDetail
+            : attendanceStateDetail,
       },
       {
         label: "Giving",
@@ -3876,11 +3914,13 @@
       },
       {
         label: "First-time visitors",
-        state: firstTimeGuests === 0 ? "None" : `${formatCount(firstTimeGuests)} new`,
+        state: latestRecordedVisitors === 0 ? "None" : `${formatCount(latestRecordedVisitors)} new`,
         detail:
-          firstTimeGuests === 0
+          latestRecordedVisitors === 0
             ? "No first-time guests are waiting for follow-up."
-            : `${formatCount(firstTimeGuests)} first-time guest${firstTimeGuests === 1 ? "" : "s"} need a welcome touch.`,
+            : `${formatCount(latestRecordedVisitors)} first-time guest${
+                latestRecordedVisitors === 1 ? "" : "s"
+              } need a welcome touch.`,
       },
     ];
 
@@ -3913,8 +3953,8 @@
       nextActionLabel,
       nextActionTarget,
       attendanceThisSunday,
-      childrenOpenCheckins: childrenData?.unavailable ? null : childrenCheckIns.length,
-      firstTimeGuests,
+      childrenOpenCheckins: childrenOverviewCount,
+      firstTimeGuests: latestRecordedVisitors,
       followupsDue,
       queueItems,
       healthSignals,
@@ -4194,6 +4234,7 @@
       loadHomeOperationsOverview(),
       loadHomeServices(),
       loadHomeChildrenCheckins(),
+      loadHomeAttendanceData(),
     ]);
     const stats = calculateDashboardStats();
     renderDashboardStats(stats);
@@ -6108,7 +6149,8 @@
           firstTimeGuests: Number.isFinite(visitors) ? visitors : null,
         };
       })
-      .filter((row) => row.serviceDate || row.totalAttendance !== null);
+      .filter((row) => row.serviceDate || row.totalAttendance !== null)
+      .sort((left, right) => String(right?.serviceDate || "").localeCompare(String(left?.serviceDate || "")));
     if (normalizedRows.length) return normalizedRows;
 
     const trendWeeks = Array.isArray(overviewData?.trend?.weeks) ? overviewData.trend.weeks : [];
