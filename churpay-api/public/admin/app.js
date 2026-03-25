@@ -579,6 +579,8 @@
     operationsChildrenOpenCheckins: $("operationsChildrenOpenCheckins"),
     operationsChildrenBody: $("operationsChildrenBody"),
     operationsChildrenCheckinsBody: $("operationsChildrenCheckinsBody"),
+    operationsChildrenDialog: $("operationsChildrenDialog"),
+    operationsChildrenLaunchBtn: $("operationsChildrenLaunchBtn"),
     operationsChildrenEditorCard: $("operationsChildrenEditorCard"),
     operationsChildrenEditorLabel: $("operationsChildrenEditorLabel"),
     operationsChildrenEditorTitle: $("operationsChildrenEditorTitle"),
@@ -1910,6 +1912,33 @@
       return;
     }
     el.operationsEventDialog.removeAttribute("open");
+  }
+
+  function openOperationsChildrenDialog() {
+    const blockingDialogOpen =
+      !!el.operationsChildrenDialog &&
+      !el.operationsChildrenDialog.open &&
+      !!Array.from(document.querySelectorAll("dialog[open]")).find((node) => node !== el.operationsChildrenDialog);
+    if (!el.operationsChildrenDialog || blockingDialogOpen) {
+      return false;
+    }
+    if (typeof el.operationsChildrenDialog.showModal !== "function") {
+      el.operationsChildrenDialog.setAttribute("open", "open");
+      return true;
+    }
+    if (!el.operationsChildrenDialog.open) {
+      el.operationsChildrenDialog.showModal();
+    }
+    return true;
+  }
+
+  function closeOperationsChildrenDialog() {
+    if (!el.operationsChildrenDialog || !el.operationsChildrenDialog.open) return;
+    if (typeof el.operationsChildrenDialog.close === "function") {
+      el.operationsChildrenDialog.close();
+      return;
+    }
+    el.operationsChildrenDialog.removeAttribute("open");
   }
 
   function renderSkeletonRows(tbody, cols, rows = 4) {
@@ -10217,6 +10246,12 @@
       el.operationsChildrenEditorSaveBtn.textContent =
         mode === "create-household" ? "Save child profile" : "Save changes";
     }
+
+    if (active) {
+      openOperationsChildrenDialog();
+    } else {
+      closeOperationsChildrenDialog();
+    }
   }
 
   function closeOperationsChildrenEditor() {
@@ -12128,9 +12163,28 @@
       });
     }
 
+    if (el.operationsChildrenLaunchBtn) {
+      el.operationsChildrenLaunchBtn.addEventListener("click", () => {
+        try {
+          openOperationsChildrenCreateEditor();
+        } catch (err) {
+          toast(err?.message || "Could not open child profile form.", "error");
+        }
+      });
+    }
+
     if (el.operationsChildrenEditorCancelBtn) {
       el.operationsChildrenEditorCancelBtn.addEventListener("click", () => {
         closeOperationsChildrenEditor();
+      });
+    }
+
+    if (el.operationsChildrenDialog) {
+      el.operationsChildrenDialog.addEventListener("close", () => {
+        if (normalizeOperationsChildrenEditorMode(state.operationsChildrenEditor?.mode) === "idle") return;
+        state.operationsChildrenEditor = createInitialOperationsChildrenEditorState();
+        setOperationsChildrenEditorValues(createOperationsChildrenEditorDefaults());
+        renderOperationsChildrenEditor();
       });
     }
 

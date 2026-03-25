@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260320i" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260326a" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -344,6 +344,106 @@
           <menu class="dialog-foot portal-form-foot operations-event-foot">
             <button id="operationsEventResetBtn" class="btn ghost" type="button">Reset</button>
             <button id="operationsEventSubmitBtn" class="btn primary" type="submit">Create event</button>
+          </menu>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="operationsChildrenDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-children-dialog">
+    <div id="operationsChildrenEditorCard" class="confirm-card dialog-form portal-form-card operations-children-card">
+      <div class="dialog-head portal-form-head operations-children-editor-head">
+        <div>
+          <p id="operationsChildrenEditorLabel" class="meta-line">Child profile editor</p>
+          <h3 id="operationsChildrenEditorTitle">Open a child form</h3>
+          <p id="operationsChildrenEditorMeta" class="meta-line">Use this form to manage household child profiles and walk-in records.</p>
+        </div>
+        <button id="operationsChildrenEditorCancelBtn" type="button" class="btn ghost">Close</button>
+      </div>
+      <div class="dialog-body portal-form-body operations-children-body">
+        <div id="operationsChildrenEditorContext" class="operations-children-editor-context">
+          <div class="empty-state">Choose Add child profile or Edit to open the child form.</div>
+        </div>
+        <form id="operationsChildrenEditorForm" class="form-grid operations-children-editor-form hidden">
+          <section id="operationsChildrenParentLookupSection" class="portal-form-section operations-children-editor-section">
+            <div class="portal-form-section-head operations-children-editor-section-head">
+              <div>
+                <p class="meta-line">Parent context</p>
+                <h4>Find the household</h4>
+              </div>
+              <p class="meta-line">Use the parent phone, email, or member ID already stored in ChurPay.</p>
+            </div>
+            <div class="operations-children-lookup-row">
+              <label class="field">
+                <span>Parent lookup</span>
+                <input id="operationsChildrenParentRefInput" type="text" placeholder="Phone, email, or member ID" />
+              </label>
+              <button id="operationsChildrenParentLookupBtn" class="btn ghost" type="button">Find household</button>
+            </div>
+            <div id="operationsChildrenParentSummary" class="operations-children-parent-summary empty-state">Look up a parent to attach this child profile to the correct household.</div>
+          </section>
+
+          <section class="portal-form-section operations-children-editor-section">
+            <div class="portal-form-section-head operations-children-editor-section-head">
+              <div>
+                <p class="meta-line">Child profile</p>
+                <h4>Profile details</h4>
+              </div>
+              <p class="meta-line">These fields match the child profile details already used in ChurPay.</p>
+            </div>
+            <div class="filter-grid operations-children-editor-grid">
+              <label class="field">
+                <span>Child name</span>
+                <input id="operationsChildrenChildNameInput" type="text" placeholder="Child full name" />
+              </label>
+              <label class="field">
+                <span>Date of birth</span>
+                <input id="operationsChildrenDateOfBirthInput" type="date" />
+              </label>
+              <label class="field">
+                <span>Relationship</span>
+                <input id="operationsChildrenRelationshipInput" type="text" list="operationsChildrenRelationshipOptions" placeholder="CHILD" />
+              </label>
+              <label class="field">
+                <span>School grade</span>
+                <input id="operationsChildrenSchoolGradeInput" type="text" placeholder="Grade 4" />
+              </label>
+            </div>
+            <datalist id="operationsChildrenRelationshipOptions">
+              <option value="CHILD"></option>
+              <option value="STEP_CHILD"></option>
+              <option value="GRANDCHILD"></option>
+              <option value="OTHER"></option>
+            </datalist>
+          </section>
+
+          <section id="operationsChildrenWalkInFields" class="portal-form-section operations-children-editor-section hidden">
+            <div class="portal-form-section-head operations-children-editor-section-head">
+              <div>
+                <p class="meta-line">Walk-in contact</p>
+                <h4>Parent details</h4>
+              </div>
+              <p class="meta-line">Walk-in rows support the current returning-child contact cleanup fields only.</p>
+            </div>
+            <div class="filter-grid operations-children-editor-grid">
+              <label class="field">
+                <span>Parent name</span>
+                <input id="operationsChildrenParentNameInput" type="text" placeholder="Parent name" />
+              </label>
+              <label class="field">
+                <span>Parent phone</span>
+                <input id="operationsChildrenParentPhoneInput" type="text" placeholder="0710000000" />
+              </label>
+              <label class="field">
+                <span>Parent email</span>
+                <input id="operationsChildrenParentEmailInput" type="email" placeholder="parent@example.com" />
+              </label>
+            </div>
+          </section>
+
+          <menu class="dialog-foot portal-form-foot operations-children-editor-actions">
+            <button id="operationsChildrenEditorResetBtn" class="btn ghost" type="button">Reset</button>
+            <button id="operationsChildrenEditorSaveBtn" class="btn primary" type="submit">Save child</button>
           </menu>
         </form>
       </div>
@@ -2257,100 +2357,15 @@
                 </div>
               </div>
 
-              <aside id="operationsChildrenEditorCard" class="card operations-children-editor-card">
-                <div class="card-head operations-children-editor-head">
+              <aside class="card operations-children-launch-card">
+                <div class="card-head operations-children-launch-head">
                   <div>
-                    <p id="operationsChildrenEditorLabel" class="meta-line">Child profile editor</p>
-                    <h2 id="operationsChildrenEditorTitle">Open a child form</h2>
+                    <p class="meta-line">Child records</p>
+                    <h2>Manage child profiles</h2>
                   </div>
-                  <button id="operationsChildrenEditorCancelBtn" class="btn ghost hidden" type="button">Close</button>
+                  <button id="operationsChildrenLaunchBtn" class="btn ghost" type="button">Add child profile</button>
                 </div>
-                <p id="operationsChildrenEditorMeta" class="meta-line">Use this form to manage household child profiles and walk-in records.</p>
-                <div id="operationsChildrenEditorContext" class="operations-children-editor-context">
-                  <div class="empty-state">Choose Add child profile or Edit to open the child form.</div>
-                </div>
-                <form id="operationsChildrenEditorForm" class="form-grid operations-children-editor-form hidden">
-                  <section id="operationsChildrenParentLookupSection" class="operations-children-editor-section">
-                    <div class="operations-children-editor-section-head">
-                      <div>
-                        <p class="meta-line">Parent context</p>
-                        <h3>Find the household</h3>
-                      </div>
-                      <p class="meta-line">Use the parent phone, email, or member ID already stored in ChurPay.</p>
-                    </div>
-                    <div class="operations-children-lookup-row">
-                      <label class="field">
-                        <span>Parent lookup</span>
-                        <input id="operationsChildrenParentRefInput" type="text" placeholder="Phone, email, or member ID" />
-                      </label>
-                      <button id="operationsChildrenParentLookupBtn" class="btn ghost" type="button">Find household</button>
-                    </div>
-                    <div id="operationsChildrenParentSummary" class="operations-children-parent-summary empty-state">Look up a parent to attach this child profile to the correct household.</div>
-                  </section>
-
-                  <section class="operations-children-editor-section">
-                    <div class="operations-children-editor-section-head">
-                      <div>
-                        <p class="meta-line">Child profile</p>
-                        <h3>Profile details</h3>
-                      </div>
-                      <p class="meta-line">These fields match the child profile details already used in ChurPay.</p>
-                    </div>
-                    <div class="filter-grid operations-children-editor-grid">
-                      <label class="field">
-                        <span>Child name</span>
-                        <input id="operationsChildrenChildNameInput" type="text" placeholder="Child full name" />
-                      </label>
-                      <label class="field">
-                        <span>Date of birth</span>
-                        <input id="operationsChildrenDateOfBirthInput" type="date" />
-                      </label>
-                      <label class="field">
-                        <span>Relationship</span>
-                        <input id="operationsChildrenRelationshipInput" type="text" list="operationsChildrenRelationshipOptions" placeholder="CHILD" />
-                      </label>
-                      <label class="field">
-                        <span>School grade</span>
-                        <input id="operationsChildrenSchoolGradeInput" type="text" placeholder="Grade 4" />
-                      </label>
-                    </div>
-                    <datalist id="operationsChildrenRelationshipOptions">
-                      <option value="CHILD"></option>
-                      <option value="STEP_CHILD"></option>
-                      <option value="GRANDCHILD"></option>
-                      <option value="OTHER"></option>
-                    </datalist>
-                  </section>
-
-                  <section id="operationsChildrenWalkInFields" class="operations-children-editor-section hidden">
-                    <div class="operations-children-editor-section-head">
-                      <div>
-                        <p class="meta-line">Walk-in contact</p>
-                        <h3>Parent details</h3>
-                      </div>
-                      <p class="meta-line">Walk-in rows support the current returning-child contact cleanup fields only.</p>
-                    </div>
-                    <div class="filter-grid operations-children-editor-grid">
-                      <label class="field">
-                        <span>Parent name</span>
-                        <input id="operationsChildrenParentNameInput" type="text" placeholder="Parent name" />
-                      </label>
-                      <label class="field">
-                        <span>Parent phone</span>
-                        <input id="operationsChildrenParentPhoneInput" type="text" placeholder="0710000000" />
-                      </label>
-                      <label class="field">
-                        <span>Parent email</span>
-                        <input id="operationsChildrenParentEmailInput" type="email" placeholder="parent@example.com" />
-                      </label>
-                    </div>
-                  </section>
-
-                  <div class="operations-children-editor-actions">
-                    <button id="operationsChildrenEditorResetBtn" class="btn ghost" type="button">Reset</button>
-                    <button id="operationsChildrenEditorSaveBtn" class="btn primary" type="submit">Save child</button>
-                  </div>
-                </form>
+                <p class="meta-line">Use Add child profile or Edit on any row to open the full child form without losing the children list.</p>
               </aside>
             </div>
           </section>
@@ -2604,6 +2619,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260325a"></script>
+  <script src="/admin/app.js?v=20260326a"></script>
 </body>
 </html>
