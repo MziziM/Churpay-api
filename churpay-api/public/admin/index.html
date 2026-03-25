@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260326a" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260326b" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -1252,6 +1252,7 @@
               <button class="btn ghost workspace-tab" type="button" data-operations-view="events">Events</button>
               <button class="btn ghost workspace-tab" type="button" data-operations-view="volunteers">Volunteers &amp; Rotas</button>
               <button class="btn ghost workspace-tab" type="button" data-operations-view="followups">CRM &amp; Follow-up</button>
+              <button class="btn ghost workspace-tab" type="button" data-operations-view="groups">Groups</button>
             </div>
           </div>
 
@@ -2318,7 +2319,27 @@
                 <div class="card two-col-grid">
                   <section>
                     <div class="card-head">
-                      <h2>Children list</h2>
+                      <div>
+                        <h2>Children list</h2>
+                        <p id="operationsChildrenListMeta" class="meta-line">Search household and walk-in child records without leaving Church Life.</p>
+                      </div>
+                    </div>
+                    <div class="operations-children-filters">
+                      <label class="field">
+                        <span>Search child or parent</span>
+                        <input id="operationsChildrenSearchInput" type="text" placeholder="Child name or parent name" />
+                      </label>
+                      <label class="field">
+                        <span>Source</span>
+                        <select id="operationsChildrenSourceFilter">
+                          <option value="ALL">All sources</option>
+                          <option value="HOUSEHOLD">Household</option>
+                          <option value="WALK_IN">Walk In</option>
+                        </select>
+                      </label>
+                      <div class="filter-actions">
+                        <button id="operationsChildrenFiltersResetBtn" class="btn ghost" type="button">Clear filters</button>
+                      </div>
                     </div>
                     <div class="table-wrap">
                       <table>
@@ -2619,6 +2640,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260326a"></script>
+  <script src="/admin/app.js?v=20260326b"></script>
 </body>
 </html>

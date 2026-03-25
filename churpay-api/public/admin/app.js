@@ -96,6 +96,10 @@
     operationsChildrenRows: [],
     operationsChildrenCheckInRows: [],
     operationsChildrenService: null,
+    operationsChildrenFilters: {
+      search: "",
+      source: "ALL",
+    },
     operationsChildrenHouseholdRouteMode: "unknown",
     operationsDesk: createInitialOperationsDeskState(),
     operationsChildrenEditor: createInitialOperationsChildrenEditorState(),
@@ -135,6 +139,7 @@
     "insights",
     "services",
     "followups",
+    "groups",
     "prayer",
     "events",
     "broadcasts",
@@ -142,7 +147,6 @@
     "children",
   ];
   const CHURCH_LIFE_VIEW_ALIASES = {
-    groups: "followups",
     schedules: "volunteers",
     crm: "followups",
     events: "events",
@@ -154,6 +158,7 @@
     insights: "Insights",
     services: "Services & Check-ins",
     followups: "CRM & Follow-up",
+    groups: "Groups",
     prayer: "Prayer",
     events: "Events",
     broadcasts: "Broadcasts",
@@ -165,7 +170,8 @@
     attendance: ["operationsViewAttendance"],
     insights: ["operationsViewInsights"],
     services: ["operationsViewServices"],
-    followups: ["operationsViewFollowups", "operationsViewGroups"],
+    followups: ["operationsViewFollowups"],
+    groups: ["operationsViewGroups"],
     prayer: ["operationsViewPrayer"],
     events: ["operationsViewEvents"],
     broadcasts: ["operationsViewBroadcasts"],
@@ -577,6 +583,10 @@
     operationsChildrenHousehold: $("operationsChildrenHousehold"),
     operationsChildrenWalkIns: $("operationsChildrenWalkIns"),
     operationsChildrenOpenCheckins: $("operationsChildrenOpenCheckins"),
+    operationsChildrenSearchInput: $("operationsChildrenSearchInput"),
+    operationsChildrenSourceFilter: $("operationsChildrenSourceFilter"),
+    operationsChildrenFiltersResetBtn: $("operationsChildrenFiltersResetBtn"),
+    operationsChildrenListMeta: $("operationsChildrenListMeta"),
     operationsChildrenBody: $("operationsChildrenBody"),
     operationsChildrenCheckinsBody: $("operationsChildrenCheckinsBody"),
     operationsChildrenDialog: $("operationsChildrenDialog"),
@@ -2059,6 +2069,57 @@
     return CHURCH_LIFE_VIEWS.includes(canonical) ? canonical : "overview";
   }
 
+  function normalizeOperationsChildrenSourceFilter(sourceName) {
+    const value = String(sourceName || "ALL").trim().toUpperCase();
+    return ["ALL", "HOUSEHOLD", "WALK_IN"].includes(value) ? value : "ALL";
+  }
+
+  function readOperationsChildrenFilters() {
+    state.operationsChildrenFilters.search = String(el.operationsChildrenSearchInput?.value || "").trim();
+    state.operationsChildrenFilters.source = normalizeOperationsChildrenSourceFilter(el.operationsChildrenSourceFilter?.value);
+  }
+
+  function writeOperationsChildrenFilters() {
+    if (el.operationsChildrenSearchInput) {
+      el.operationsChildrenSearchInput.value = String(state.operationsChildrenFilters.search || "");
+    }
+    if (el.operationsChildrenSourceFilter) {
+      el.operationsChildrenSourceFilter.value = normalizeOperationsChildrenSourceFilter(state.operationsChildrenFilters.source);
+    }
+  }
+
+  function operationsChildrenFiltersActive() {
+    return !!String(state.operationsChildrenFilters.search || "").trim() ||
+      normalizeOperationsChildrenSourceFilter(state.operationsChildrenFilters.source) !== "ALL";
+  }
+
+  function filterOperationsChildrenRows(rows) {
+    const search = String(state.operationsChildrenFilters.search || "").trim().toLowerCase();
+    const sourceFilter = normalizeOperationsChildrenSourceFilter(state.operationsChildrenFilters.source);
+    return (Array.isArray(rows) ? rows : []).filter((row) => {
+      const source = String(row?.source || "").trim().toUpperCase();
+      if (sourceFilter !== "ALL" && source !== sourceFilter) {
+        return false;
+      }
+      if (!search) {
+        return true;
+      }
+      const haystack = [
+        row?.childName,
+        row?.childMemberName,
+        row?.parentMemberName,
+        row?.parentName,
+        row?.relationship,
+        row?.schoolGrade,
+        source === "WALK_IN" ? "walk in" : "household",
+      ]
+        .map((value) => String(value || "").trim().toLowerCase())
+        .filter(Boolean)
+        .join(" ");
+      return haystack.includes(search);
+    });
+  }
+
   function churchLifeVisiblePanels(viewName = state.operationsView) {
     const view = normalizeChurchLifeView(viewName);
     if (isCommunicationsTab()) {
@@ -2238,7 +2299,12 @@
     }
 
     if (view === "followups") {
-      el.operationsMeta.textContent = "Review care context and groups here. Use Comms for visitor follow-up execution, broadcasts, and messaging.";
+      el.operationsMeta.textContent = "Review pastoral care context here. Use Comms for visitor follow-up execution, broadcasts, and messaging.";
+      return;
+    }
+
+    if (view === "groups") {
+      el.operationsMeta.textContent = "Keep groups, leaders, members, and meetings together without mixing them into care follow-ups.";
       return;
     }
 
@@ -8483,6 +8549,7 @@
   function renderOperationsChildren(childrenData, checkinsData) {
     const children = Array.isArray(childrenData?.children) ? childrenData.children : [];
     const checkIns = Array.isArray(checkinsData?.checkIns) ? checkinsData.checkIns : [];
+    const filteredChildren = filterOperationsChildrenRows(children);
     const checkedOutCount =
       Number.isFinite(Number(checkinsData?.summary?.checkedOutCount)) ? Number(checkinsData.summary.checkedOutCount) : 0;
     const checkedInCount =
@@ -8494,6 +8561,7 @@
     state.operationsChildrenRows = children;
     state.operationsChildrenCheckInRows = checkIns;
     state.operationsChildrenService = checkinsData?.service || null;
+    writeOperationsChildrenFilters();
     renderOperationsChildrenEditor();
 
     if (el.operationsChildrenProfiles) el.operationsChildrenProfiles.textContent = formatCount(children.length);
@@ -8521,6 +8589,18 @@
       el.operationsChildrenMeta.textContent = parts.join(" ");
     }
 
+    if (el.operationsChildrenListMeta) {
+      if (!children.length) {
+        el.operationsChildrenListMeta.textContent = childrenData?.unavailable
+          ? "Household and walk-in child records are unavailable right now."
+          : "No household or walk-in child records yet.";
+      } else if (operationsChildrenFiltersActive()) {
+        el.operationsChildrenListMeta.textContent = `Showing ${formatCount(filteredChildren.length)} of ${formatCount(children.length)} child record(s).`;
+      } else {
+        el.operationsChildrenListMeta.textContent = `${formatCount(children.length)} child record(s) across household profiles and walk-ins.`;
+      }
+    }
+
     if (el.operationsChildrenBody) {
       if (!children.length) {
         renderEmpty(
@@ -8532,8 +8612,10 @@
               ? childrenData?.error || "Children list is unavailable."
               : "No household or walk-in child records yet."
         );
+      } else if (!filteredChildren.length) {
+        renderEmpty(el.operationsChildrenBody, 5, "No child records match the current filters.");
       } else {
-        el.operationsChildrenBody.innerHTML = children
+        el.operationsChildrenBody.innerHTML = filteredChildren
           .map((row) => {
             const rowKey = operationsChildRowKey(row);
             const canEdit = String(row?.source || "").toUpperCase() === "HOUSEHOLD" || isEditableWalkInChildRow(row);
@@ -8612,6 +8694,16 @@
       state.operationsDesk.kidsCheckInsError = String(checkinsData?.error || "").trim();
       renderOperationsDeskKidsPickupOptions();
     }
+  }
+
+  function rerenderOperationsChildrenFromState() {
+    renderOperationsChildren(
+      { children: state.operationsChildrenRows || [] },
+      {
+        checkIns: state.operationsChildrenCheckInRows || [],
+        service: state.operationsChildrenService || null,
+      }
+    );
   }
 
   function currentOperationsDeskServiceRow() {
@@ -9699,11 +9791,6 @@
       }
       renderSkeletonRows(el.operationsFollowupsBody, 5, 6);
       renderSkeletonRows(el.operationsAutoFollowupsBody, 4, 6);
-      if (!isCommunicationsTab()) {
-        renderSkeletonRows(el.operationsGroupsBody, 5, 6);
-        renderSkeletonRows(el.operationsGroupMembersBody, 4, 6);
-        renderSkeletonRows(el.operationsGroupMeetingsBody, 4, 6);
-      }
 
       const baseRequests = [
         safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 40 })), {
@@ -9716,36 +9803,41 @@
           meta: {},
         }),
       ];
-      const extraRequests = isCommunicationsTab()
-        ? []
-        : [
-            safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/groups" + buildQuery({ limit: 40 })), {
-              groups: [],
-            }),
-          ];
-      const [followupsData, autoPreviewData, groupsData = { groups: [] }] = await Promise.all(baseRequests.concat(extraRequests));
+      const [followupsData, autoPreviewData] = await Promise.all(baseRequests);
       renderOperationsFollowups(followupsData, autoPreviewData);
-      if (!isCommunicationsTab()) {
-        const groups = Array.isArray(groupsData?.groups) ? groupsData.groups : [];
-        if (!state.operationsGroupId || !groups.some((row) => String(row?.id || "") === String(state.operationsGroupId || ""))) {
-          state.operationsGroupId = String(groups[0]?.id || "").trim();
-        }
-        let membersData = { members: [] };
-        let meetingsData = { meetings: [] };
-        if (state.operationsGroupId) {
-          [membersData, meetingsData] = await Promise.all([
-            safeWorkspaceRequest(
-              () => apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(state.operationsGroupId)}/members`),
-              { members: [] }
-            ),
-            safeWorkspaceRequest(
-              () => apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(state.operationsGroupId)}/meetings` + buildQuery({ limit: 12 })),
-              { meetings: [] }
-            ),
-          ]);
-        }
-        renderOperationsGroups(groupsData, membersData, meetingsData);
+      return;
+    }
+
+    if (currentView === "groups") {
+      if (el.operationsGroupsMeta) {
+        el.operationsGroupsMeta.textContent = "Loading groups...";
       }
+      renderSkeletonRows(el.operationsGroupsBody, 5, 6);
+      renderSkeletonRows(el.operationsGroupMembersBody, 4, 6);
+      renderSkeletonRows(el.operationsGroupMeetingsBody, 4, 6);
+
+      const groupsData = await safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/groups" + buildQuery({ limit: 40 })), {
+        groups: [],
+      });
+      const groups = Array.isArray(groupsData?.groups) ? groupsData.groups : [];
+      if (!state.operationsGroupId || !groups.some((row) => String(row?.id || "") === String(state.operationsGroupId || ""))) {
+        state.operationsGroupId = String(groups[0]?.id || "").trim();
+      }
+      let membersData = { members: [] };
+      let meetingsData = { meetings: [] };
+      if (state.operationsGroupId) {
+        [membersData, meetingsData] = await Promise.all([
+          safeWorkspaceRequest(
+            () => apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(state.operationsGroupId)}/members`),
+            { members: [] }
+          ),
+          safeWorkspaceRequest(
+            () => apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(state.operationsGroupId)}/meetings` + buildQuery({ limit: 12 })),
+            { meetings: [] }
+          ),
+        ]);
+      }
+      renderOperationsGroups(groupsData, membersData, meetingsData);
       return;
     }
 
@@ -9831,6 +9923,7 @@
 
     if (currentView === "children") {
       if (el.operationsChildrenMeta) el.operationsChildrenMeta.textContent = "Loading children workspace...";
+      if (el.operationsChildrenListMeta) el.operationsChildrenListMeta.textContent = "Loading child records...";
       renderSkeletonRows(el.operationsChildrenBody, 5, 5);
       renderSkeletonRows(el.operationsChildrenCheckinsBody, 5, 6);
 
@@ -12170,6 +12263,28 @@
         } catch (err) {
           toast(err?.message || "Could not open child profile form.", "error");
         }
+      });
+    }
+
+    if (el.operationsChildrenSearchInput) {
+      el.operationsChildrenSearchInput.addEventListener("input", () => {
+        readOperationsChildrenFilters();
+        rerenderOperationsChildrenFromState();
+      });
+    }
+
+    if (el.operationsChildrenSourceFilter) {
+      el.operationsChildrenSourceFilter.addEventListener("change", () => {
+        readOperationsChildrenFilters();
+        rerenderOperationsChildrenFromState();
+      });
+    }
+
+    if (el.operationsChildrenFiltersResetBtn) {
+      el.operationsChildrenFiltersResetBtn.addEventListener("click", () => {
+        state.operationsChildrenFilters = { search: "", source: "ALL" };
+        writeOperationsChildrenFilters();
+        rerenderOperationsChildrenFromState();
       });
     }
 

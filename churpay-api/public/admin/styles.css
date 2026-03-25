@@ -2602,10 +2602,10 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-operations.church-life-shell {
-  gap: var(--space-5);
-  padding: var(--space-4);
+  gap: var(--space-4);
+  padding: 14px;
   border: 1px solid var(--admin-surface-panel-border);
-  border-radius: 24px;
+  border-radius: 22px;
   background: var(--admin-surface-panel-bg);
   box-shadow: var(--admin-surface-panel-shadow);
 }
@@ -2619,34 +2619,22 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-operations.church-life-shell .operations-shell-card {
-  position: relative;
-  overflow: hidden;
   display: grid;
-  gap: var(--space-4);
-  padding: clamp(22px, 2.8vw, 28px);
-  border-color: var(--admin-surface-shell-border);
-  border-radius: 22px;
-  background: var(--admin-surface-shell-bg);
+  gap: 10px;
+  padding: clamp(18px, 2.3vw, 22px);
+  border-color: var(--admin-surface-card-border);
+  border-radius: 20px;
+  background: var(--admin-surface-card-bg);
+  box-shadow: var(--admin-surface-card-shadow);
 }
 
 #panel-operations.church-life-shell .operations-shell-intro {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 #panel-operations.church-life-shell .operations-shell-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 30px;
-  width: fit-content;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--admin-surface-shell-chip-border);
-  background: var(--admin-surface-shell-chip-bg);
-  color: var(--admin-surface-shell-chip-color);
-  font-size: 12px;
-  font-weight: 700;
+  display: none;
 }
 
 #panel-operations.church-life-shell .operations-shell-header {
@@ -2656,19 +2644,19 @@ html[data-theme="light"] .btn.danger {
 
 #panel-operations.church-life-shell .operations-shell-header h2 {
   margin: 0;
-  font-size: clamp(1.8rem, 3vw, 2.35rem);
+  font-size: clamp(1.5rem, 2.4vw, 1.95rem);
   line-height: 1;
   letter-spacing: -0.05em;
   color: #0b1324;
 }
 
 #panel-operations.church-life-shell .operations-shell-header .meta-line {
-  margin-top: var(--space-2);
+  margin-top: 6px;
   margin-bottom: 0;
-  max-width: 680px;
+  max-width: 620px;
   color: #667085;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 #panel-operations.church-life-shell .operations-shell-card #refreshOperationsBtn {
@@ -2678,13 +2666,13 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-operations.church-life-shell .operations-shell-tabs {
-  gap: 10px;
+  gap: 8px;
   padding-top: 0;
 }
 
 #panel-operations.church-life-shell .operations-shell-tabs .workspace-tab {
-  min-height: 40px;
-  padding-inline: 15px;
+  min-height: 38px;
+  padding-inline: 14px;
   border-color: var(--admin-surface-inline-border);
   background: var(--admin-surface-inline-bg);
   color: var(--admin-color-text-soft);
@@ -2872,14 +2860,24 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-operations.church-life-shell .operations-children-launch-card {
-  position: sticky;
-  top: 0;
   display: grid;
-  gap: 14px;
-  padding: 20px 22px;
+  gap: 12px;
+  padding: 18px 20px;
   border-color: var(--admin-surface-frame-border);
   background: var(--admin-surface-frame-bg);
   box-shadow: var(--admin-surface-frame-shadow);
+}
+
+#panel-operations.church-life-shell .operations-children-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(180px, 0.7fr) auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+
+#panel-operations.church-life-shell .operations-children-filters .filter-actions {
+  justify-content: flex-end;
 }
 
 #panel-operations.church-life-shell .operations-children-launch-head {
@@ -2997,10 +2995,10 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-operations.comms-shell {
-  gap: var(--space-5);
-  padding: var(--space-4);
+  gap: var(--space-4);
+  padding: 14px;
   border: 1px solid var(--admin-surface-panel-border);
-  border-radius: 24px;
+  border-radius: 22px;
   background: var(--admin-surface-panel-bg);
   box-shadow: var(--admin-surface-panel-shadow);
 }
@@ -3014,34 +3012,22 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-operations.comms-shell .operations-shell-card {
-  position: relative;
-  overflow: hidden;
   display: grid;
-  gap: var(--space-4);
-  padding: clamp(22px, 2.8vw, 28px);
-  border-color: var(--admin-surface-shell-border);
-  border-radius: 22px;
-  background: var(--admin-surface-shell-bg);
+  gap: 10px;
+  padding: clamp(18px, 2.3vw, 22px);
+  border-color: var(--admin-surface-card-border);
+  border-radius: 20px;
+  background: var(--admin-surface-card-bg);
+  box-shadow: var(--admin-surface-card-shadow);
 }
 
 #panel-operations.comms-shell .operations-shell-intro {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 #panel-operations.comms-shell .operations-shell-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 30px;
-  width: fit-content;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--admin-surface-shell-chip-border);
-  background: var(--admin-surface-shell-chip-bg);
-  color: var(--admin-surface-shell-chip-color);
-  font-size: 12px;
-  font-weight: 700;
+  display: none;
 }
 
 #panel-operations.comms-shell .operations-shell-header {
@@ -3051,19 +3037,19 @@ html[data-theme="light"] .btn.danger {
 
 #panel-operations.comms-shell .operations-shell-header h2 {
   margin: 0;
-  font-size: clamp(1.8rem, 3vw, 2.35rem);
+  font-size: clamp(1.5rem, 2.4vw, 1.95rem);
   line-height: 1;
   letter-spacing: -0.05em;
   color: #0b1324;
 }
 
 #panel-operations.comms-shell .operations-shell-header .meta-line {
-  margin-top: var(--space-2);
+  margin-top: 6px;
   margin-bottom: 0;
-  max-width: 680px;
+  max-width: 620px;
   color: #667085;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 #panel-operations.comms-shell .operations-shell-card #refreshOperationsBtn {
@@ -6489,6 +6475,7 @@ html[data-theme="light"] .badge.inactive {
   #panel-operations.church-life-shell .operations-desk-toolbar,
   #panel-operations.church-life-shell .operations-desk-layout,
   #panel-operations.church-life-shell .operations-children-layout,
+  #panel-operations.church-life-shell .operations-children-filters,
   .operations-children-dialog .operations-children-lookup-row {
     grid-template-columns: 1fr;
   }
