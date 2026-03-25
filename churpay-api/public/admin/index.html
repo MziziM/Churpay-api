@@ -450,6 +450,71 @@
     </div>
   </dialog>
 
+  <dialog id="operationsGroupDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-group-dialog">
+    <div class="confirm-card dialog-form portal-form-card operations-group-card">
+      <div class="dialog-head portal-form-head operations-group-head">
+        <div>
+          <p id="operationsGroupDialogLabel" class="meta-line">Create group</p>
+          <h3 id="operationsGroupDialogTitle">New group</h3>
+          <p id="operationsGroupDialogMeta" class="meta-line">Keep the group name, type, notes, and usual meeting location together in one form.</p>
+        </div>
+        <button id="operationsGroupDialogCloseBtn" type="button" class="btn ghost">Close</button>
+      </div>
+      <div class="dialog-body portal-form-body operations-group-body">
+        <form id="operationsGroupForm" class="form-grid operations-group-form">
+          <section class="portal-form-section operations-group-section">
+            <div class="portal-form-section-head operations-group-section-head">
+              <div>
+                <p class="meta-line">Group setup</p>
+                <h4>Basic details</h4>
+              </div>
+              <p class="meta-line">These details shape how the group appears in Church Life for leaders and admin follow-up.</p>
+            </div>
+            <div class="filter-grid operations-group-grid">
+              <label class="field">
+                <span>Group name</span>
+                <input id="operationsGroupNameInput" type="text" placeholder="Young Adults Midweek" required />
+              </label>
+              <label class="field">
+                <span>Group type</span>
+                <select id="operationsGroupTypeSelect">
+                  <option value="SMALL_GROUP">Small group</option>
+                  <option value="MINISTRY">Ministry</option>
+                  <option value="SERVE_TEAM">Serve team</option>
+                  <option value="CLASS">Class</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Default location</span>
+                <input id="operationsGroupLocationInput" type="text" placeholder="Main hall" />
+              </label>
+            </div>
+          </section>
+
+          <section class="portal-form-section operations-group-section">
+            <div class="portal-form-section-head operations-group-section-head">
+              <div>
+                <p class="meta-line">Group notes</p>
+                <h4>Description</h4>
+              </div>
+              <p class="meta-line">Use this to explain the kind of group, who it is for, and how the team should use it.</p>
+            </div>
+            <label class="field">
+              <span>Description</span>
+              <textarea id="operationsGroupDescriptionInput" rows="4" placeholder="Optional description for the team"></textarea>
+            </label>
+          </section>
+
+          <menu class="dialog-foot portal-form-foot operations-group-foot">
+            <button id="operationsGroupResetBtn" class="btn ghost" type="button">Reset</button>
+            <button id="operationsGroupSubmitBtn" class="btn primary" type="submit">Create group</button>
+          </menu>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
   <section id="authView" class="auth-view">
     <div class="auth-card">
       <img src="/assets/brand/churpay-logo-bold.svg?v=20260216e" alt="Churpay" class="auth-logo" data-logo />
@@ -1251,7 +1316,7 @@
               <button class="btn ghost workspace-tab" type="button" data-operations-view="prayer">Prayer</button>
               <button class="btn ghost workspace-tab" type="button" data-operations-view="events">Events</button>
               <button class="btn ghost workspace-tab" type="button" data-operations-view="volunteers">Volunteers &amp; Rotas</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="followups">CRM &amp; Follow-up</button>
+              <button class="btn ghost workspace-tab" type="button" data-operations-view="followups">Care</button>
               <button class="btn ghost workspace-tab" type="button" data-operations-view="groups">Groups</button>
             </div>
           </div>
@@ -1500,7 +1565,7 @@
             <div id="operationsCheckinDeskCard" class="card operations-desk-card">
               <div class="card-head">
                 <div>
-                  <h2>Check-in Desk</h2>
+                  <h2 id="operationsDeskTitle">Check-in Desk</h2>
                   <p id="operationsDeskMeta" class="meta-line">Run door, registration, event, and kids desk flows from one shared Church Life surface.</p>
                 </div>
                 <div class="filter-actions">
@@ -1848,7 +1913,7 @@
             <div id="communicationsFollowupsStack" class="operations-substack">
               <div id="communicationsFollowupsCard" class="card">
                 <div class="card-head">
-                  <h2 id="operationsFollowupsTitle">CRM &amp; Follow-up</h2>
+                  <h2 id="operationsFollowupsTitle">Care</h2>
                   <button id="createFollowupBtn" class="btn ghost" type="button">Create care follow-up</button>
                 </div>
                 <p id="operationsFollowupsMeta" class="meta-line">Review the pastoral care queue here. Use Comms for visitor follow-up, broadcasts, and messaging.</p>
@@ -1877,7 +1942,7 @@
                 </div>
               </div>
 
-              <div class="card operations-followup-members-card">
+              <div id="operationsFollowupMembersCard" class="card operations-followup-members-card">
                 <div class="card-head">
                   <div>
                     <h2>Church members in follow-up</h2>
@@ -2222,7 +2287,7 @@
             <div class="card">
               <div class="card-head">
                 <h2>Groups</h2>
-                <button id="createGroupBtn" class="btn ghost" type="button">Create group</button>
+                <button id="createGroupBtn" class="btn ghost" type="button">New group</button>
               </div>
               <p id="operationsGroupsMeta" class="meta-line">Bring small groups, leaders, members, and meetings back into one working flow.</p>
             </div>
@@ -2301,7 +2366,7 @@
                 <h2>Children&apos;s Church</h2>
                 <div class="filter-actions">
                   <button id="addChildProfileBtn" class="btn ghost" type="button">Add child profile</button>
-                  <button id="walkInChildCheckinBtn" class="btn ghost" type="button">Walk-in child check-in</button>
+                  <button id="walkInChildCheckinBtn" class="btn ghost" type="button">Open kids desk</button>
                 </div>
               </div>
               <p id="operationsChildrenMeta" class="meta-line">Keep household child profiles, walk-ins, and live children&apos;s check-ins moving from the same workspace.</p>
@@ -2381,12 +2446,12 @@
               <aside class="card operations-children-launch-card">
                 <div class="card-head operations-children-launch-head">
                   <div>
-                    <p class="meta-line">Child records</p>
-                    <h2>Manage child profiles</h2>
+                    <p class="meta-line">Today&apos;s child tasks</p>
+                    <h2>Use the kids desk for live check-in and pickup</h2>
                   </div>
-                  <button id="operationsChildrenLaunchBtn" class="btn ghost" type="button">Add child profile</button>
+                  <button id="operationsChildrenLaunchBtn" class="btn ghost" type="button">Open kids desk</button>
                 </div>
-                <p class="meta-line">Use Add child profile or Edit on any row to open the full child form without losing the children list.</p>
+                <p class="meta-line">Use the kids desk for today&apos;s roster, then use Add child profile or Edit on any row for saved records.</p>
               </aside>
             </div>
           </section>
@@ -2640,6 +2705,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260326b"></script>
+  <script src="/admin/app.js?v=20260326c"></script>
 </body>
 </html>

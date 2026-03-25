@@ -157,7 +157,7 @@
     attendance: "Attendance",
     insights: "Insights",
     services: "Services & Check-ins",
-    followups: "CRM & Follow-up",
+    followups: "Care",
     groups: "Groups",
     prayer: "Prayer",
     events: "Events",
@@ -438,6 +438,7 @@
     operationsFollowupDetailMeta: $("operationsFollowupDetailMeta"),
     operationsFollowupDetailBody: $("operationsFollowupDetailBody"),
     operationsFollowupOpenPeopleBtn: $("operationsFollowupOpenPeopleBtn"),
+    operationsFollowupMembersCard: $("operationsFollowupMembersCard"),
     operationsFollowupMembersMeta: $("operationsFollowupMembersMeta"),
     operationsFollowupMembersBody: $("operationsFollowupMembersBody"),
     operationsAttendanceMeta: $("operationsAttendanceMeta"),
@@ -462,6 +463,7 @@
     createServiceBtn: $("createServiceBtn"),
     registerDoorPersonBtn: $("registerDoorPersonBtn"),
     operationsCheckinDeskCard: $("operationsCheckinDeskCard"),
+    operationsDeskTitle: $("operationsDeskTitle"),
     operationsDeskMeta: $("operationsDeskMeta"),
     operationsDeskResetBtn: $("operationsDeskResetBtn"),
     operationsDeskServiceSelect: $("operationsDeskServiceSelect"),
@@ -591,6 +593,18 @@
     operationsChildrenCheckinsBody: $("operationsChildrenCheckinsBody"),
     operationsChildrenDialog: $("operationsChildrenDialog"),
     operationsChildrenLaunchBtn: $("operationsChildrenLaunchBtn"),
+    operationsGroupDialog: $("operationsGroupDialog"),
+    operationsGroupDialogLabel: $("operationsGroupDialogLabel"),
+    operationsGroupDialogTitle: $("operationsGroupDialogTitle"),
+    operationsGroupDialogMeta: $("operationsGroupDialogMeta"),
+    operationsGroupDialogCloseBtn: $("operationsGroupDialogCloseBtn"),
+    operationsGroupForm: $("operationsGroupForm"),
+    operationsGroupNameInput: $("operationsGroupNameInput"),
+    operationsGroupTypeSelect: $("operationsGroupTypeSelect"),
+    operationsGroupLocationInput: $("operationsGroupLocationInput"),
+    operationsGroupDescriptionInput: $("operationsGroupDescriptionInput"),
+    operationsGroupResetBtn: $("operationsGroupResetBtn"),
+    operationsGroupSubmitBtn: $("operationsGroupSubmitBtn"),
     operationsChildrenEditorCard: $("operationsChildrenEditorCard"),
     operationsChildrenEditorLabel: $("operationsChildrenEditorLabel"),
     operationsChildrenEditorTitle: $("operationsChildrenEditorTitle"),
@@ -1951,6 +1965,33 @@
     el.operationsChildrenDialog.removeAttribute("open");
   }
 
+  function openOperationsGroupDialog() {
+    const blockingDialogOpen =
+      !!el.operationsGroupDialog &&
+      !el.operationsGroupDialog.open &&
+      !!Array.from(document.querySelectorAll("dialog[open]")).find((node) => node !== el.operationsGroupDialog);
+    if (!el.operationsGroupDialog || blockingDialogOpen) {
+      return false;
+    }
+    if (typeof el.operationsGroupDialog.showModal !== "function") {
+      el.operationsGroupDialog.setAttribute("open", "open");
+      return true;
+    }
+    if (!el.operationsGroupDialog.open) {
+      el.operationsGroupDialog.showModal();
+    }
+    return true;
+  }
+
+  function closeOperationsGroupDialog() {
+    if (!el.operationsGroupDialog || !el.operationsGroupDialog.open) return;
+    if (typeof el.operationsGroupDialog.close === "function") {
+      el.operationsGroupDialog.close();
+      return;
+    }
+    el.operationsGroupDialog.removeAttribute("open");
+  }
+
   function renderSkeletonRows(tbody, cols, rows = 4) {
     if (!tbody) return;
     const colsSafe = Math.max(1, Number(cols || 1));
@@ -2167,13 +2208,16 @@
       el.communicationsFollowupsStack.classList.toggle("hidden", commsActive ? !showFollowups : false);
     }
     if (el.communicationsVisitorsCard) {
-      el.communicationsVisitorsCard.classList.toggle("hidden", commsActive ? !showVisitors : false);
+      el.communicationsVisitorsCard.classList.toggle("hidden", !commsActive || !showVisitors);
     }
     if (el.communicationsBroadcastsStack) {
       el.communicationsBroadcastsStack.classList.toggle("hidden", commsActive ? !showBroadcasts : false);
     }
     if (el.communicationsMessagingCard) {
       el.communicationsMessagingCard.classList.toggle("hidden", commsActive ? !showMessaging : false);
+    }
+    if (el.operationsFollowupMembersCard) {
+      el.operationsFollowupMembersCard.classList.toggle("hidden", !commsActive || !showFollowups);
     }
   }
 
@@ -2201,13 +2245,18 @@
     });
 
     if (el.operationsFollowupsTitle) {
-      el.operationsFollowupsTitle.textContent = commsActive ? "Member follow-ups" : "CRM & Follow-up";
+      el.operationsFollowupsTitle.textContent = commsActive ? "Member follow-ups" : "Care";
     }
-    if (el.createFollowupBtn) el.createFollowupBtn.textContent = commsActive ? "Create follow-up" : "Create care follow-up";
+    if (el.createFollowupBtn) el.createFollowupBtn.textContent = commsActive ? "Create follow-up" : "Create care task";
     if (el.operationsFollowupsMeta) {
       el.operationsFollowupsMeta.textContent = commsActive
         ? "Work the member care queue here. Use Visitor queue for guest intake and Broadcasts for outgoing messages."
-        : "Review the pastoral care queue here. Use Comms for visitor follow-up, broadcasts, and messaging.";
+        : "Keep pastoral care visible here. Use Comms to work the live visitor queue, member follow-ups, and broadcasts.";
+    }
+    if (el.operationsFollowupMembersMeta) {
+      el.operationsFollowupMembersMeta.textContent = commsActive
+        ? "Member-linked follow-ups appear here so the team can act from real people, not only tasks."
+        : "Care-linked members appear here when the team needs member context close to the care queue.";
     }
     if (el.operationsVisitorsContext) {
       el.operationsVisitorsContext.classList.toggle("hidden", !visitorsActive);
@@ -9055,13 +9104,22 @@
     if (el.operationsDeskKidsCheckinForm) el.operationsDeskKidsCheckinForm.classList.toggle("hidden", mode !== "kids" || kidsAction !== "checkin");
     if (el.operationsDeskKidsPickupForm) el.operationsDeskKidsPickupForm.classList.toggle("hidden", mode !== "kids" || kidsAction !== "pickup");
 
+    if (el.operationsDeskTitle) {
+      const titles = {
+        door: "Door desk",
+        registration: "Registration desk",
+        event: "Event desk",
+        kids: "Kids desk",
+      };
+      el.operationsDeskTitle.textContent = titles[mode] || titles.door;
+    }
     if (el.operationsDeskMeta) {
       const copy = {
         door: "Use the selected service to check members in or capture a first-time visitor with the native Church Life payload.",
         registration:
           "Register a member profile with the same fields the native admin desk already saves before check-in.",
         event:
-        "Select a published event, then check in guests by ticket token or registration ID.",
+          "Select a published event, then check guests in by ticket token or registration ID.",
         kids:
           "Load a household roster, handle a walk-in child, or complete pickup from the same kids desk flow.",
       };
@@ -10053,40 +10111,81 @@
     await loadOperationsWorkspace({ view: "broadcasts" });
   }
 
-  async function createGroupFromPrompt() {
-    const name = await promptAction({
-      title: "Create group",
-      body: "Start with the group name.",
-      label: "Group name",
-      placeholder: "Young Adults Midweek",
-      okLabel: "Next",
-    });
-    if (name === null) return;
-    if (!String(name || "").trim()) {
-      toast("Group name is required.", "error");
-      return;
+  function syncOperationsGroupSubmitUi() {
+    const groupName = String(el.operationsGroupNameInput?.value || "").trim();
+    const groupType = String(el.operationsGroupTypeSelect?.value || "SMALL_GROUP")
+      .trim()
+      .toUpperCase();
+    if (el.operationsGroupSubmitBtn) {
+      el.operationsGroupSubmitBtn.textContent = "Create group";
     }
+    if (el.operationsGroupDialogLabel) {
+      el.operationsGroupDialogLabel.textContent = "Create group";
+    }
+    if (el.operationsGroupDialogTitle) {
+      el.operationsGroupDialogTitle.textContent = groupName || "New group";
+    }
+    if (el.operationsGroupDialogMeta) {
+      const groupTypeLabel = {
+        SMALL_GROUP: "Small groups",
+        MINISTRY: "Ministries",
+        SERVE_TEAM: "Serve teams",
+        CLASS: "Classes",
+        OTHER: "Groups",
+      }[groupType] || "Groups";
+      el.operationsGroupDialogMeta.textContent = `${groupTypeLabel} stay clearer when the name, type, location, and notes are saved together here.`;
+    }
+  }
 
-    const location = await promptAction({
-      title: "Default location",
-      body: "Optional. This will be used for meetings unless you change it later.",
-      label: "Location",
-      placeholder: "Main hall",
-      okLabel: "Create group",
-    });
-    if (location === null) return;
+  function resetOperationsGroupForm() {
+    if (el.operationsGroupForm) el.operationsGroupForm.reset();
+    if (el.operationsGroupTypeSelect) el.operationsGroupTypeSelect.value = "SMALL_GROUP";
+    syncOperationsGroupSubmitUi();
+  }
 
-    const data = await apiRequest("/api/admin/church-life/groups", {
-      method: "POST",
-      body: {
-        name: String(name || "").trim(),
-        groupType: "SMALL_GROUP",
-        defaultLocation: String(location || "").trim() || null,
-      },
-    });
-    state.operationsGroupId = String(data?.group?.id || "").trim();
-    toast("Group created.", "success");
-    await loadOperationsWorkspace({ view: "groups" });
+  function readOperationsGroupFormValues() {
+    const name = String(el.operationsGroupNameInput?.value || "").trim();
+    const groupType = String(el.operationsGroupTypeSelect?.value || "SMALL_GROUP")
+      .trim()
+      .toUpperCase();
+    const defaultLocation = String(el.operationsGroupLocationInput?.value || "").trim();
+    const description = String(el.operationsGroupDescriptionInput?.value || "").trim();
+
+    if (!name) throw new Error("Group name is required.");
+
+    return {
+      name,
+      groupType: groupType || "SMALL_GROUP",
+      defaultLocation: defaultLocation || null,
+      description: description || null,
+      active: true,
+    };
+  }
+
+  function openOperationsGroupCreateDialog() {
+    resetOperationsGroupForm();
+    if (openOperationsGroupDialog()) {
+      window.setTimeout(() => el.operationsGroupNameInput?.focus(), 20);
+    }
+  }
+
+  async function submitOperationsGroup(event) {
+    event?.preventDefault?.();
+    const submitter = el.operationsGroupSubmitBtn;
+    const payload = readOperationsGroupFormValues();
+    try {
+      setBusy(submitter, true, "Saving...", "Create group");
+      const data = await apiRequest("/api/admin/church-life/groups", {
+        method: "POST",
+        body: payload,
+      });
+      state.operationsGroupId = String(data?.group?.id || "").trim();
+      closeOperationsGroupDialog();
+      toast("Group created.", "success");
+      await loadOperationsWorkspace({ view: "groups" });
+    } finally {
+      setBusy(submitter, false, "Saving...", "Create group");
+    }
   }
 
   async function toggleGroupActive(groupId) {
@@ -12062,9 +12161,37 @@
       });
     }
 
+    if (el.operationsGroupDialogCloseBtn) {
+      el.operationsGroupDialogCloseBtn.addEventListener("click", () => {
+        closeOperationsGroupDialog();
+      });
+    }
+
+    if (el.operationsGroupResetBtn) {
+      el.operationsGroupResetBtn.addEventListener("click", () => {
+        resetOperationsGroupForm();
+      });
+    }
+
+    if (el.operationsGroupForm) {
+      el.operationsGroupForm.addEventListener("submit", (event) => {
+        submitOperationsGroup(event).catch((err) => toast(err?.message || "Could not save group.", "error"));
+      });
+    }
+
+    [el.operationsGroupNameInput, el.operationsGroupTypeSelect].forEach((node) => {
+      if (!node) return;
+      node.addEventListener("input", () => {
+        syncOperationsGroupSubmitUi();
+      });
+      node.addEventListener("change", () => {
+        syncOperationsGroupSubmitUi();
+      });
+    });
+
     if (el.createGroupBtn) {
       el.createGroupBtn.addEventListener("click", () => {
-        createGroupFromPrompt().catch((err) => toast(err?.message || "Could not create group.", "error"));
+        openOperationsGroupCreateDialog();
       });
     }
 
@@ -12258,11 +12385,12 @@
 
     if (el.operationsChildrenLaunchBtn) {
       el.operationsChildrenLaunchBtn.addEventListener("click", () => {
-        try {
-          openOperationsChildrenCreateEditor();
-        } catch (err) {
-          toast(err?.message || "Could not open child profile form.", "error");
-        }
+        void openOperationsCheckInDesk({
+          mode: "kids",
+          kidsAction: "checkin",
+          serviceId: state.operationsChildrenService?.id || state.operationsDesk.serviceId || "",
+          source: "WALK_IN",
+        }).catch((err) => toast(err?.message || "Could not open kids desk.", "error"));
       });
     }
 
