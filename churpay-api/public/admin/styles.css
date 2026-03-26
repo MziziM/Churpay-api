@@ -2903,7 +2903,8 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-operations.church-life-shell .operations-overview-focus-card,
-#panel-operations.church-life-shell .operations-overview-actions-card {
+#panel-operations.church-life-shell .operations-overview-actions-card,
+#panel-operations.church-life-shell .operations-tab-focus-card {
   display: grid;
   gap: 14px;
   padding: 18px 20px;
@@ -2914,21 +2915,30 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-operations.church-life-shell .operations-overview-focus-head,
-#panel-operations.church-life-shell .operations-overview-actions-head {
+#panel-operations.church-life-shell .operations-overview-actions-head,
+#panel-operations.church-life-shell .operations-tab-focus-head {
   margin-bottom: 0;
   align-items: flex-start;
 }
 
 #panel-operations.church-life-shell .operations-overview-focus-head h2,
-#panel-operations.church-life-shell .operations-overview-actions-head h2 {
+#panel-operations.church-life-shell .operations-overview-actions-head h2,
+#panel-operations.church-life-shell .operations-tab-focus-head h2 {
   margin: 0;
   font-size: 1.18rem;
   letter-spacing: -0.04em;
   color: #0b1324;
 }
 
-#panel-operations.church-life-shell .operations-overview-focus-actions {
+#panel-operations.church-life-shell .operations-overview-focus-actions,
+#panel-operations.church-life-shell .operations-tab-focus-actions {
   justify-content: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#panel-operations.church-life-shell .operations-tab-focus-actions .btn {
+  min-height: 44px;
 }
 
 #panel-operations.church-life-shell .operations-overview-action-grid {
@@ -6616,6 +6626,7 @@ html[data-theme="light"] .badge.inactive {
 
   #panel-operations.church-life-shell .operations-overview-action-grid .btn,
   #panel-operations.church-life-shell .operations-overview-focus-actions .btn,
+  #panel-operations.church-life-shell .operations-tab-focus-actions .btn,
   #panel-operations.church-life-shell .operations-children-focus-actions .btn,
   #panel-operations.church-life-shell .operations-desk-actions .btn,
   .operations-children-dialog .operations-children-editor-actions .btn {

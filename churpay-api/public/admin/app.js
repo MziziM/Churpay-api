@@ -548,7 +548,23 @@
     operationsAutoFollowupsMeta: $("operationsAutoFollowupsMeta"),
     operationsAutoFollowupsBody: $("operationsAutoFollowupsBody"),
     operationsPrayerMeta: $("operationsPrayerMeta"),
+    operationsPrayerFocusKicker: $("operationsPrayerFocusKicker"),
+    operationsPrayerFocusTitle: $("operationsPrayerFocusTitle"),
+    operationsPrayerFocusMeta: $("operationsPrayerFocusMeta"),
+    operationsPrayerFocusBadge: $("operationsPrayerFocusBadge"),
+    operationsPrayerFocusContext: $("operationsPrayerFocusContext"),
+    operationsPrayerCareBtn: $("operationsPrayerCareBtn"),
     operationsEventsMeta: $("operationsEventsMeta"),
+    operationsEventsFocusKicker: $("operationsEventsFocusKicker"),
+    operationsEventsFocusTitle: $("operationsEventsFocusTitle"),
+    operationsEventsFocusMeta: $("operationsEventsFocusMeta"),
+    operationsEventsFocusBadge: $("operationsEventsFocusBadge"),
+    operationsEventsFocusContext: $("operationsEventsFocusContext"),
+    operationsEventsDeskBtn: $("operationsEventsDeskBtn"),
+    operationsEventsDraftTotal: $("operationsEventsDraftTotal"),
+    operationsEventsPublishedTotal: $("operationsEventsPublishedTotal"),
+    operationsEventsTicketedTotal: $("operationsEventsTicketedTotal"),
+    operationsEventsDeskReadyTotal: $("operationsEventsDeskReadyTotal"),
     refreshOperationsEventsBtn: $("refreshOperationsEventsBtn"),
     openOperationsEventDialogBtn: $("openOperationsEventDialogBtn"),
     openOperationsEventLaunchBtn: $("openOperationsEventLaunchBtn"),
@@ -585,6 +601,12 @@
     operationsMessagingTemplatesTitle: $("operationsMessagingTemplatesTitle"),
     operationsBroadcastTemplatesBody: $("operationsBroadcastTemplatesBody"),
     operationsVolunteersMeta: $("operationsVolunteersMeta"),
+    operationsVolunteersFocusKicker: $("operationsVolunteersFocusKicker"),
+    operationsVolunteersFocusTitle: $("operationsVolunteersFocusTitle"),
+    operationsVolunteersFocusMeta: $("operationsVolunteersFocusMeta"),
+    operationsVolunteersFocusBadge: $("operationsVolunteersFocusBadge"),
+    operationsVolunteersFocusContext: $("operationsVolunteersFocusContext"),
+    operationsVolunteersSchedulesBtn: $("operationsVolunteersSchedulesBtn"),
     operationsSchedulesMeta: $("operationsSchedulesMeta"),
     createGroupBtn: $("createGroupBtn"),
     operationsGroupsMeta: $("operationsGroupsMeta"),
@@ -663,6 +685,13 @@
     operationsTrendBody: $("operationsTrendBody"),
     operationsQueueBody: $("operationsQueueBody"),
     operationsInsightsAttendees: $("operationsInsightsAttendees"),
+    operationsInsightsFocusKicker: $("operationsInsightsFocusKicker"),
+    operationsInsightsFocusTitle: $("operationsInsightsFocusTitle"),
+    operationsInsightsFocusMeta: $("operationsInsightsFocusMeta"),
+    operationsInsightsFocusBadge: $("operationsInsightsFocusBadge"),
+    operationsInsightsFocusContext: $("operationsInsightsFocusContext"),
+    operationsInsightsCareBtn: $("operationsInsightsCareBtn"),
+    operationsInsightsCommsBtn: $("operationsInsightsCommsBtn"),
     operationsInsightsFirstTime: $("operationsInsightsFirstTime"),
     operationsInsightsReturning: $("operationsInsightsReturning"),
     operationsInsightsAttendanceDelta: $("operationsInsightsAttendanceDelta"),
@@ -6912,6 +6941,52 @@
       el.operationsInsightsMeta.textContent = parts.join(" ");
     }
 
+    if (el.operationsInsightsFocusTitle || el.operationsInsightsFocusMeta || el.operationsInsightsFocusBadge || el.operationsInsightsFocusContext) {
+      let title = "Review this week's ministry movement";
+      let meta = "Use these signals to decide whether the next step belongs in Care or Comms.";
+      let context = "No growth summary yet.";
+      let badgeLabel = "Growth active";
+      let badgeClass = "pending";
+      if (insightsData?.unavailable) {
+        title = "Growth insights are unavailable right now";
+        meta = "Refresh this tab or return to Care and Comms while the Growth feed catches up.";
+        context = insightsData?.error || "Growth signals are unavailable.";
+        badgeLabel = "Unavailable";
+        badgeClass = "failed";
+      } else if (atRiskMembers.length) {
+        title = "Follow up with members at risk of drifting";
+        meta = "Care should move first when attendance is softening or people have not been seen recently.";
+        context = `${formatCount(atRiskMembers.length)} at-risk member(s) flagged over the last ${formatCount(overview.weeks || 8)} week(s).`;
+        badgeLabel = "Attention needed";
+        badgeClass = "failed";
+      } else if (attendanceDelta !== null && attendanceDelta < 0) {
+        title = "Attendance dipped from the previous week";
+        meta = "Use this view to spot the change, then move into Care or Comms to act on it.";
+        context = `${formatPercentChange(attendanceDelta)} from last week. Retention is ${Number(overview.retentionRatePct || 0).toFixed(1)}%.`;
+        badgeLabel = "Watch closely";
+        badgeClass = "pending";
+      } else if (Number(currentWeek?.firstTimeVisitors || 0) > 0) {
+        title = "New people arrived this week";
+        meta = "Comms should pick up the visitor side quickly so first-time guests are not left waiting.";
+        context = `${formatCount(currentWeek?.firstTimeVisitors || 0)} first-time visitor(s) and ${formatCount(currentWeek?.returningVisitors || 0)} returning guest(s) this week.`;
+        badgeLabel = "Comms ready";
+        badgeClass = "paid";
+      } else if (weeklyTrend.length) {
+        title = "Growth looks steady this week";
+        meta = "Keep an eye on recent services here, then move into Care only when a real signal needs follow-up.";
+        context = `${formatCount(currentWeek?.uniqueAttendees || 0)} attendees and ${Number(currentWeek?.donorParticipationRatePct || 0).toFixed(1)}% donor participation this week.`;
+        badgeLabel = "Steady week";
+        badgeClass = "paid";
+      }
+      if (el.operationsInsightsFocusTitle) el.operationsInsightsFocusTitle.textContent = title;
+      if (el.operationsInsightsFocusMeta) el.operationsInsightsFocusMeta.textContent = meta;
+      if (el.operationsInsightsFocusContext) el.operationsInsightsFocusContext.textContent = context;
+      if (el.operationsInsightsFocusBadge) {
+        el.operationsInsightsFocusBadge.className = `badge ${badgeClass}`;
+        el.operationsInsightsFocusBadge.textContent = badgeLabel;
+      }
+    }
+
     if (el.operationsInsightsTrendBody) {
       if (!weeklyTrend.length) {
         renderEmpty(
@@ -7780,6 +7855,46 @@
         : `${formatCount(prayerRequests.length)} prayer request(s) loaded.`;
     }
 
+    if (el.operationsPrayerFocusTitle || el.operationsPrayerFocusMeta || el.operationsPrayerFocusBadge || el.operationsPrayerFocusContext) {
+      let title = "Review prayer requests that still need attention";
+      let meta = "Use Prayer for the inbox, then move into Care when a request needs longer pastoral follow-up.";
+      let context = `${formatCount(prayerRequests.length)} prayer request(s) loaded.`;
+      let badgeLabel = "Prayer queue";
+      let badgeClass = "pending";
+      if (prayerData?.unavailable) {
+        title = "Prayer requests are unavailable right now";
+        meta = "Refresh this tab or return to Care while the prayer feed catches up.";
+        context = prayerData?.error || "Prayer requests are unavailable.";
+        badgeLabel = "Unavailable";
+        badgeClass = "failed";
+      } else if (newRows.length) {
+        title = "New prayer requests still need a human touch";
+        meta = "Start with the newest needs here, then move into Care when a prayer request becomes ongoing pastoral work.";
+        context = `${formatCount(newRows.length)} new, ${formatCount(inProgressRows.length)} in progress, ${formatCount(mineRows.length)} assigned to you.`;
+        badgeLabel = "Needs attention";
+        badgeClass = "failed";
+      } else if (inProgressRows.length) {
+        title = "Follow through on in-progress prayer care";
+        meta = "Keep active prayer work visible so the team finishes what has already started.";
+        context = `${formatCount(inProgressRows.length)} in progress and ${formatCount(mineRows.length)} assigned to you.`;
+        badgeLabel = "In progress";
+        badgeClass = "pending";
+      } else if (!prayerRequests.length) {
+        title = "Prayer inbox is clear right now";
+        meta = "No live prayer work is waiting. New requests will appear here when they come in.";
+        context = "No prayer requests right now.";
+        badgeLabel = "Clear";
+        badgeClass = "paid";
+      }
+      if (el.operationsPrayerFocusTitle) el.operationsPrayerFocusTitle.textContent = title;
+      if (el.operationsPrayerFocusMeta) el.operationsPrayerFocusMeta.textContent = meta;
+      if (el.operationsPrayerFocusContext) el.operationsPrayerFocusContext.textContent = context;
+      if (el.operationsPrayerFocusBadge) {
+        el.operationsPrayerFocusBadge.className = `badge ${badgeClass}`;
+        el.operationsPrayerFocusBadge.textContent = badgeLabel;
+      }
+    }
+
     if (el.operationsPrayerBody) {
       if (!prayerRequests.length) {
         renderEmpty(
@@ -8197,11 +8312,17 @@
     state.operationsEventRows = rows;
     const publishedRows = rows.filter((row) => normalizeOperationsEventStatus(row?.status) === "PUBLISHED");
     const draftRows = rows.filter((row) => normalizeOperationsEventStatus(row?.status) === "DRAFT");
+    const ticketedRows = rows.filter((row) => row?.isTicketed === true);
     const todayIso = isoTodayLocal();
     const liveDeskRows = rows.filter((row) => {
       if (normalizeOperationsEventStatus(row?.status) !== "PUBLISHED") return false;
       return String(row?.endsAt || row?.startsAt || "") >= todayIso;
     });
+
+    if (el.operationsEventsDraftTotal) el.operationsEventsDraftTotal.textContent = formatCount(draftRows.length);
+    if (el.operationsEventsPublishedTotal) el.operationsEventsPublishedTotal.textContent = formatCount(publishedRows.length);
+    if (el.operationsEventsTicketedTotal) el.operationsEventsTicketedTotal.textContent = formatCount(ticketedRows.length);
+    if (el.operationsEventsDeskReadyTotal) el.operationsEventsDeskReadyTotal.textContent = formatCount(liveDeskRows.length);
 
     if (el.operationsEventsMeta) {
       if (eventsData?.unavailable) {
@@ -8216,6 +8337,57 @@
           liveDeskRows.length
         )} ready for the event desk.`;
       }
+    }
+
+    if (el.operationsEventsFocusTitle || el.operationsEventsFocusMeta || el.operationsEventsFocusBadge || el.operationsEventsFocusContext) {
+      let title = "Create or publish the next event";
+      let meta = "Keep posters, public registration, tickets, and the event desk tied to the same event record.";
+      let context = "No event summary yet.";
+      let badgeLabel = "Events ready";
+      let badgeClass = "pending";
+      if (eventsData?.unavailable) {
+        title = "Church events are unavailable right now";
+        meta = "Refresh this tab before working the next event.";
+        context = eventsData?.error || "Church events are unavailable.";
+        badgeLabel = "Unavailable";
+        badgeClass = "failed";
+      } else if (liveDeskRows.length) {
+        title = "Open the event desk for live arrivals";
+        meta = "Published events that are still active should move straight into the event desk for guest arrival and ticket scans.";
+        context = `${formatCount(liveDeskRows.length)} published event(s) are ready for the event desk right now.`;
+        badgeLabel = "Desk ready";
+        badgeClass = "paid";
+      } else if (draftRows.length) {
+        title = "Publish the next event and unlock sharing";
+        meta = "Use the event form to finish the poster, ticket settings, and public link before the team starts promoting it.";
+        context = `${formatCount(draftRows.length)} draft event(s) are waiting to be published.`;
+        badgeLabel = "Drafts waiting";
+        badgeClass = "pending";
+      } else if (publishedRows.length) {
+        title = "Monitor published events and registrations";
+        meta = "Use this workspace to keep public registration, tickets, and event-day arrivals connected.";
+        context = `${formatCount(publishedRows.length)} published event(s) and ${formatCount(ticketedRows.length)} ticketed event(s) loaded.`;
+        badgeLabel = "Published";
+        badgeClass = "paid";
+      } else if (!rows.length) {
+        title = "Create the next church event";
+        meta = "Start with the full event form, then publish the event to open public registration and ticket sharing.";
+        context = "No events created yet.";
+        badgeLabel = "Start here";
+        badgeClass = "pending";
+      }
+      if (el.operationsEventsFocusTitle) el.operationsEventsFocusTitle.textContent = title;
+      if (el.operationsEventsFocusMeta) el.operationsEventsFocusMeta.textContent = meta;
+      if (el.operationsEventsFocusContext) el.operationsEventsFocusContext.textContent = context;
+      if (el.operationsEventsFocusBadge) {
+        el.operationsEventsFocusBadge.className = `badge ${badgeClass}`;
+        el.operationsEventsFocusBadge.textContent = badgeLabel;
+      }
+    }
+    if (el.operationsEventsDeskBtn) {
+      const canOpenDesk = !eventsData?.unavailable && liveDeskRows.length > 0;
+      el.operationsEventsDeskBtn.disabled = !canOpenDesk;
+      el.operationsEventsDeskBtn.setAttribute("aria-disabled", canOpenDesk ? "false" : "true");
     }
 
     if (el.operationsEventsBody) {
@@ -8445,6 +8617,52 @@
       el.operationsVolunteersMeta.textContent = parts.join(" ");
     }
 
+    if (el.operationsVolunteersFocusTitle || el.operationsVolunteersFocusMeta || el.operationsVolunteersFocusBadge || el.operationsVolunteersFocusContext) {
+      let title = "Review today's volunteer teams before the service starts";
+      let meta = "Use this workspace to see who needs support, what is staffed today, and which ministry terms need review next.";
+      let context = `${formatCount(todayRows.length)} schedule(s) on today's run sheet.`;
+      let badgeLabel = "Volunteer view";
+      let badgeClass = "pending";
+      if (volunteerData?.unavailable && schedulesData?.unavailable) {
+        title = "Volunteer data is unavailable right now";
+        meta = "Refresh this tab before working volunteer assignments.";
+        context = volunteerData?.error || schedulesData?.error || "Volunteer data is unavailable.";
+        badgeLabel = "Unavailable";
+        badgeClass = "failed";
+      } else if (overloadMembers.length) {
+        title = "Support overloaded volunteers before the next run";
+        meta = "Start with people carrying too many active roles, then confirm today's run sheet still has the right coverage.";
+        context = `${formatCount(overloadMembers.length)} overload alert(s), ${formatCount(todayRows.length)} schedule(s) today, ${formatCount(reviews.length)} term review(s) due.`;
+        badgeLabel = "Needs support";
+        badgeClass = "failed";
+      } else if (todayRows.length) {
+        title = "Today's run sheet is ready for review";
+        meta = "Check assignments and served counts here, then use the rota section below for fuller schedule detail.";
+        context = `${formatCount(todayRows.length)} schedule(s) today with ${formatCount(todayRows.reduce((sum, row) => sum + Number(row?.assignmentCount || 0), 0))} assignment(s).`;
+        badgeLabel = "Run sheet ready";
+        badgeClass = "paid";
+      } else if (reviews.length) {
+        title = "Volunteer term reviews need attention";
+        meta = "No urgent overload is showing, but ministry terms are coming due and should be reviewed soon.";
+        context = `${formatCount(reviews.length)} term review(s) due across ${formatCount(ministries.length)} ministry setup item(s).`;
+        badgeLabel = "Reviews due";
+        badgeClass = "pending";
+      } else {
+        title = "Volunteer teams look steady";
+        meta = "Keep an eye on the run sheet and ministry setup here, even when nothing urgent is flashing.";
+        context = `${formatCount(ministries.length)} ministry setup item(s), ${formatCount(roles.length)} role setup item(s), and ${formatCount(auditLogs.length)} recent activity row(s) loaded.`;
+        badgeLabel = "Steady";
+        badgeClass = "paid";
+      }
+      if (el.operationsVolunteersFocusTitle) el.operationsVolunteersFocusTitle.textContent = title;
+      if (el.operationsVolunteersFocusMeta) el.operationsVolunteersFocusMeta.textContent = meta;
+      if (el.operationsVolunteersFocusContext) el.operationsVolunteersFocusContext.textContent = context;
+      if (el.operationsVolunteersFocusBadge) {
+        el.operationsVolunteersFocusBadge.className = `badge ${badgeClass}`;
+        el.operationsVolunteersFocusBadge.textContent = badgeLabel;
+      }
+    }
+
     if (el.operationsVolunteersBody) {
       if (!overloadMembers.length) {
         renderEmpty(
@@ -8600,7 +8818,9 @@
     if (el.operationsSchedulesMeta) {
       el.operationsSchedulesMeta.textContent = schedulesData?.unavailable
         ? schedulesData?.error || "Schedules are unavailable right now."
-        : `${formatCount(schedules.length)} schedule(s) loaded.`;
+        : todayRows.length
+          ? `${formatCount(todayRows.length)} schedule(s) on today’s run sheet. ${formatCount(todaySummary.assignments)} assignment(s), ${formatCount(todaySummary.served)} served, ${formatCount(todaySummary.noShow)} no-show.`
+          : `${formatCount(schedules.length)} schedule(s) loaded.`;
     }
 
     if (el.operationsSchedulesBody) {
@@ -12238,6 +12458,24 @@
       });
     }
 
+    if (el.operationsInsightsCareBtn) {
+      el.operationsInsightsCareBtn.addEventListener("click", () => {
+        void runOperationsOverviewAction("care");
+      });
+    }
+
+    if (el.operationsInsightsCommsBtn) {
+      el.operationsInsightsCommsBtn.addEventListener("click", () => {
+        void runOperationsOverviewAction("comms", { entry: "visitors" });
+      });
+    }
+
+    if (el.operationsPrayerCareBtn) {
+      el.operationsPrayerCareBtn.addEventListener("click", () => {
+        void runOperationsOverviewAction("care");
+      });
+    }
+
     if (el.operationsEventResetBtn) {
       el.operationsEventResetBtn.addEventListener("click", () => {
         resetOperationsEventForm();
@@ -12281,6 +12519,25 @@
     if (el.openOperationsEventLaunchBtn) {
       el.openOperationsEventLaunchBtn.addEventListener("click", () => {
         openOperationsEventCreateDialog();
+      });
+    }
+
+    if (el.operationsEventsDeskBtn) {
+      el.operationsEventsDeskBtn.addEventListener("click", () => {
+        const todayIso = isoTodayLocal();
+        const deskRow =
+          state.operationsEventRows.find((row) => {
+            if (normalizeOperationsEventStatus(row?.status) !== "PUBLISHED") return false;
+            return String(row?.endsAt || row?.startsAt || "") >= todayIso;
+          }) || null;
+        const eventId = String(deskRow?.id || "").trim();
+        if (!eventId) {
+          toast("No published event is ready for the event desk right now.", "error");
+          return;
+        }
+        void openOperationsCheckInDesk({ mode: "event", eventId }).catch((err) =>
+          toast(err?.message || "Could not open event desk.", "error")
+        );
       });
     }
 
@@ -12346,6 +12603,14 @@
         void shareOperationsEventPublicLink({}, { copyOnly: true }).catch((err) =>
           toast(err?.message || "Could not copy the public event link.", "error")
         );
+      });
+    }
+
+    if (el.operationsVolunteersSchedulesBtn) {
+      el.operationsVolunteersSchedulesBtn.addEventListener("click", () => {
+        const schedulesView = document.getElementById("operationsViewSchedules");
+        if (!schedulesView) return;
+        schedulesView.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     }
 
