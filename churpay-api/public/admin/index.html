@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260326d" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260326e" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -1597,14 +1597,14 @@
                   <button id="registerDoorPersonBtn" class="btn ghost" type="button">Register member</button>
                 </div>
               </div>
-              <p id="operationsServicesMeta" class="meta-line">Keep upcoming and recently closed services visible without opening a second portal.</p>
+              <p id="operationsServicesMeta" class="meta-line">Pick the service, then open the desk that matches the next Sunday task in front of you.</p>
             </div>
 
             <div id="operationsCheckinDeskCard" class="card operations-desk-card">
               <div class="card-head">
                 <div>
                   <h2 id="operationsDeskTitle">Check-in Desk</h2>
-                  <p id="operationsDeskMeta" class="meta-line">Run door, registration, event, and kids desk flows from one shared Church Life surface.</p>
+                  <p id="operationsDeskMeta" class="meta-line">Keep door, registration, event, and kids work together without opening another workspace.</p>
                 </div>
                 <div class="filter-actions">
                   <button id="operationsDeskResetBtn" class="btn ghost" type="button">Clear desk</button>
@@ -1616,12 +1616,24 @@
                   <span>Service</span>
                   <select id="operationsDeskServiceSelect"></select>
                 </label>
-                <button id="operationsDeskLiveRefreshBtn" class="btn ghost" type="button">Refresh live attendance</button>
+                <button id="operationsDeskLiveRefreshBtn" class="btn ghost" type="button">Refresh service snapshot</button>
               </div>
+
+              <section class="operations-desk-focus">
+                <div class="operations-desk-focus-copy">
+                  <p id="operationsDeskFocusKicker" class="operations-desk-focus-kicker">Current task</p>
+                  <h3 id="operationsDeskFocusTitle">Welcome members into the selected service</h3>
+                  <p id="operationsDeskFocusMeta" class="meta-line">Use the door desk when the team is checking people in as they arrive.</p>
+                </div>
+                <div class="operations-desk-focus-context">
+                  <span id="operationsDeskFocusBadge" class="badge pending">Service check-in</span>
+                  <p id="operationsDeskFocusContext" class="meta-line">Select a service to start.</p>
+                </div>
+              </section>
 
               <div class="workspace-tab-strip operations-desk-mode-strip" role="tablist" aria-label="Check-in desk modes">
                 <button class="btn ghost workspace-tab is-active" type="button" data-checkin-desk-mode="door">Door desk</button>
-                <button class="btn ghost workspace-tab" type="button" data-checkin-desk-mode="registration">Registration</button>
+                <button class="btn ghost workspace-tab" type="button" data-checkin-desk-mode="registration">Registration desk</button>
                 <button class="btn ghost workspace-tab" type="button" data-checkin-desk-mode="event">Event desk</button>
                 <button class="btn ghost workspace-tab" type="button" data-checkin-desk-mode="kids">Kids desk</button>
               </div>
@@ -1636,6 +1648,10 @@
 
                     <form id="operationsDeskDoorMemberForm" class="form-grid operations-desk-form">
                       <div id="operationsDeskDoorMemberPanel" class="operations-desk-subpanel">
+                        <div class="operations-desk-panel-copy">
+                          <h3>Member check-in</h3>
+                          <p class="meta-line">Search by phone, email, or member ID and move the person straight into the selected service.</p>
+                        </div>
                         <div class="filter-grid">
                           <label class="field">
                             <span>Phone, email, or member ID</span>
@@ -1654,6 +1670,10 @@
 
                     <form id="operationsDeskDoorVisitorForm" class="form-grid operations-desk-form hidden">
                       <div id="operationsDeskDoorVisitorPanel" class="operations-desk-subpanel">
+                        <div class="operations-desk-panel-copy">
+                          <h3>Visitor check-in</h3>
+                          <p class="meta-line">Capture a first-time guest quickly so the team can greet them and follow up later.</p>
+                        </div>
                         <div class="filter-grid">
                           <label class="field">
                             <span>Visitor name</span>
@@ -1764,6 +1784,9 @@
 
                   <section id="operationsDeskEventPanel" class="operations-desk-panel hidden">
                     <form id="operationsDeskEventForm" class="form-grid operations-desk-form">
+                      <div class="operations-desk-form-copy">
+                        <p class="meta-line">Use the event desk for public registrations and ticket scans on the day of the event.</p>
+                      </div>
                       <div class="operations-desk-toolbar">
                         <label class="field">
                           <span>Published event</span>
@@ -1803,6 +1826,10 @@
 
                     <form id="operationsDeskKidsCheckinForm" class="form-grid operations-desk-form">
                       <div id="operationsDeskKidsCheckinPanel" class="operations-desk-subpanel">
+                        <div class="operations-desk-panel-copy">
+                          <h3>Child check-in</h3>
+                          <p class="meta-line">Load the household, choose the child profile, or register a walk-in child for today’s class.</p>
+                        </div>
                         <div class="operations-desk-toolbar">
                           <label class="field">
                             <span>Roster source</span>
@@ -1863,6 +1890,10 @@
 
                     <form id="operationsDeskKidsPickupForm" class="form-grid operations-desk-form hidden">
                       <div id="operationsDeskKidsPickupPanel" class="operations-desk-subpanel">
+                        <div class="operations-desk-panel-copy">
+                          <h3>Child pickup</h3>
+                          <p class="meta-line">Use the open check-in record below to complete pickup and keep the class roster current.</p>
+                        </div>
                         <div class="filter-grid">
                           <label class="field">
                             <span>Open child check-in</span>
@@ -1895,8 +1926,8 @@
                   <section class="operations-desk-context">
                     <div class="card-head operations-desk-context-head">
                       <div>
-                        <h3>Desk result</h3>
-                        <p class="meta-line">Latest outcome from the shared desk.</p>
+                        <h3>Latest desk outcome</h3>
+                        <p class="meta-line">Keep the latest result visible while the next person steps up.</p>
                       </div>
                     </div>
                     <div id="operationsDeskResult" class="empty-state">Choose a desk flow or use a row action below to prefill the next step.</div>
@@ -1905,7 +1936,7 @@
                   <section class="operations-desk-context">
                     <div class="card-head operations-desk-context-head">
                       <div>
-                        <h3>Live attendance</h3>
+                        <h3>Live service snapshot</h3>
                         <p id="operationsDeskLiveMeta" class="meta-line">Select a service to load live attendance context.</p>
                       </div>
                     </div>
@@ -2743,6 +2774,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260326d"></script>
+  <script src="/admin/app.js?v=20260326e"></script>
 </body>
 </html>

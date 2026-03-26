@@ -481,6 +481,11 @@
     operationsDeskResetBtn: $("operationsDeskResetBtn"),
     operationsDeskServiceSelect: $("operationsDeskServiceSelect"),
     operationsDeskLiveRefreshBtn: $("operationsDeskLiveRefreshBtn"),
+    operationsDeskFocusKicker: $("operationsDeskFocusKicker"),
+    operationsDeskFocusTitle: $("operationsDeskFocusTitle"),
+    operationsDeskFocusMeta: $("operationsDeskFocusMeta"),
+    operationsDeskFocusBadge: $("operationsDeskFocusBadge"),
+    operationsDeskFocusContext: $("operationsDeskFocusContext"),
     operationsDeskDoorPanel: $("operationsDeskDoorPanel"),
     operationsDeskDoorMemberForm: $("operationsDeskDoorMemberForm"),
     operationsDeskDoorVisitorForm: $("operationsDeskDoorVisitorForm"),
@@ -6967,6 +6972,7 @@
       } else {
         parts.push(`${formatCount(upcomingRows.length)} upcoming service(s).`);
         parts.push(`${formatCount(openRows.length)} service(s) open for check-in.`);
+        parts.push("Choose the service, then use the desk that matches the task.");
       }
       el.operationsServicesMeta.textContent = parts.join(" ");
     }
@@ -7011,8 +7017,8 @@
                     checkInDisabledReason
                       ? ""
                       : `
-                        <button class="btn ghost" type="button" data-service-action="member" data-id="${escapeHtml(row.id)}">Member</button>
-                        <button class="btn ghost" type="button" data-service-action="visitor" data-id="${escapeHtml(row.id)}">Visitor</button>
+                        <button class="btn ghost" type="button" data-service-action="member" data-id="${escapeHtml(row.id)}">Door member</button>
+                        <button class="btn ghost" type="button" data-service-action="visitor" data-id="${escapeHtml(row.id)}">Door visitor</button>
                       `
                   }
                   <button class="btn ghost" type="button" data-service-action="edit" data-id="${escapeHtml(row.id)}">Edit</button>
@@ -9215,10 +9221,70 @@
       .join("");
   }
 
+  function renderOperationsDeskFocus() {
+    const mode = normalizeCheckInDeskMode(state.operationsDesk?.mode);
+    const doorMode = normalizeCheckInDoorMode(state.operationsDesk?.doorMode);
+    const kidsAction = normalizeCheckInKidsAction(state.operationsDesk?.kidsAction);
+    const service = currentOperationsDeskServiceRow();
+    const eventRow = currentOperationsDeskEventRow();
+    const serviceStatus = service ? churchLifeServiceStatus(service) : null;
+    const focusByMode = {
+      door: {
+        kicker: "Current task",
+        title: doorMode === "visitor" ? "Capture a first-time visitor at the door" : "Welcome members into the selected service",
+        meta:
+          doorMode === "visitor"
+            ? "Use the visitor desk when a guest needs to be captured quickly before they walk in."
+            : "Use the member door desk when a person is already known and just needs to be checked into service.",
+        badge: doorMode === "visitor" ? "Visitor check-in" : "Service check-in",
+        badgeTone: serviceStatus?.tone || "PENDING",
+        context: service?.id ? `${operationsDeskServiceLabel(service)}.` : "Select a service to start."
+      },
+      registration: {
+        kicker: "Current task",
+        title: "Register or refresh a member profile",
+        meta: "Use this desk when a person needs to be added properly before the team checks them into service.",
+        badge: "Member registration",
+        badgeTone: "OPEN",
+        context: service?.id ? `Working alongside ${operationsDeskServiceLabel(service)}.` : "Registration can be completed before you choose a service."
+      },
+      event: {
+        kicker: "Current task",
+        title: "Verify registrations and tickets",
+        meta: "Use the event desk for public registrations, ticket scans, and guest arrival on event day.",
+        badge: "Event desk",
+        badgeTone: String(eventRow?.status || "PENDING").trim().toUpperCase() || "PENDING",
+        context: eventRow?.id ? `${operationsDeskEventLabel(eventRow)}.` : "Choose a published event to start checking guests in."
+      },
+      kids: {
+        kicker: "Current task",
+        title: kidsAction === "pickup" ? "Record child pickup safely" : "Check children into class",
+        meta:
+          kidsAction === "pickup"
+            ? "Use open child check-ins to complete pickup and keep the class roster accurate."
+            : "Load the household or capture a walk-in child before they move into class.",
+        badge: kidsAction === "pickup" ? "Child pickup" : "Child check-in",
+        badgeTone: serviceStatus?.tone || "PENDING",
+        context: service?.id ? `${operationsDeskServiceLabel(service)}.` : "Select a service to start the kids desk."
+      },
+    };
+    const focus = focusByMode[mode] || focusByMode.door;
+
+    if (el.operationsDeskFocusKicker) el.operationsDeskFocusKicker.textContent = focus.kicker;
+    if (el.operationsDeskFocusTitle) el.operationsDeskFocusTitle.textContent = focus.title;
+    if (el.operationsDeskFocusMeta) el.operationsDeskFocusMeta.textContent = focus.meta;
+    if (el.operationsDeskFocusContext) el.operationsDeskFocusContext.textContent = focus.context;
+    if (el.operationsDeskFocusBadge) {
+      el.operationsDeskFocusBadge.className = `badge ${workspaceBadgeClass(focus.badgeTone)}`;
+      el.operationsDeskFocusBadge.textContent = focus.badge;
+    }
+  }
+
   function renderOperationsDeskUi() {
     renderOperationsDeskModeButtons();
     renderOperationsDeskServiceSelect();
     renderOperationsDeskEventSelect();
+    renderOperationsDeskFocus();
     renderOperationsDeskKidsRoster();
     renderOperationsDeskKidsPickupOptions();
     renderOperationsDeskResult();
@@ -9249,13 +9315,10 @@
     }
     if (el.operationsDeskMeta) {
       const copy = {
-        door: "Use the selected service to check members in or capture a first-time visitor with the native Church Life payload.",
-        registration:
-          "Register a member profile with the same fields the native admin desk already saves before check-in.",
-        event:
-          "Select a published event, then check guests in by ticket token or registration ID.",
-        kids:
-          "Load a household roster, handle a walk-in child, or complete pickup from the same kids desk flow.",
+        door: "Keep arrival moving by checking members in or capturing first-time visitors from the same desk.",
+        registration: "Register a member cleanly before check-in so the rest of Church Life has the right record.",
+        event: "Stay on top of arrivals by using one desk for registrations, guest verification, and ticket scans.",
+        kids: "Keep child check-in and pickup together so the class roster stays current through the day.",
       };
       el.operationsDeskMeta.textContent = copy[mode] || copy.door;
     }
@@ -12408,6 +12471,7 @@
     if (el.operationsDeskServiceSelect) {
       el.operationsDeskServiceSelect.addEventListener("change", () => {
         state.operationsDesk.serviceId = String(el.operationsDeskServiceSelect.value || "").trim();
+        renderOperationsDeskUi();
         void loadOperationsDeskLiveData(state.operationsDesk.serviceId).catch((err) =>
           toast(err?.message || "Could not load live attendance.", "error")
         );
@@ -12436,6 +12500,7 @@
     if (el.operationsDeskEventSelect) {
       el.operationsDeskEventSelect.addEventListener("change", () => {
         state.operationsDesk.eventId = String(el.operationsDeskEventSelect.value || "").trim();
+        renderOperationsDeskUi();
       });
     }
 

@@ -2774,6 +2774,46 @@ html[data-theme="light"] .btn.danger {
   align-items: end;
 }
 
+#panel-operations.church-life-shell .operations-desk-focus {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr);
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--admin-surface-frame-border);
+  border-radius: 20px;
+  background: var(--admin-surface-frame-bg);
+  box-shadow: var(--admin-surface-frame-shadow);
+  align-items: start;
+}
+
+#panel-operations.church-life-shell .operations-desk-focus-copy,
+#panel-operations.church-life-shell .operations-desk-focus-context {
+  display: grid;
+  gap: 8px;
+}
+
+#panel-operations.church-life-shell .operations-desk-focus-kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0f766e;
+}
+
+#panel-operations.church-life-shell .operations-desk-focus h3 {
+  margin: 0;
+  font-size: 1.18rem;
+  letter-spacing: -0.04em;
+  color: #0b1324;
+}
+
+#panel-operations.church-life-shell .operations-desk-focus-context {
+  justify-items: flex-start;
+  align-content: start;
+  padding: 2px 0;
+}
+
 #panel-operations.church-life-shell .operations-desk-mode-strip,
 #panel-operations.church-life-shell .operations-desk-submode-strip {
   gap: 10px;
@@ -2803,6 +2843,18 @@ html[data-theme="light"] .btn.danger {
 #panel-operations.church-life-shell .operations-desk-subpanel {
   display: grid;
   gap: 16px;
+}
+
+#panel-operations.church-life-shell .operations-desk-panel-copy {
+  display: grid;
+  gap: 6px;
+}
+
+#panel-operations.church-life-shell .operations-desk-panel-copy h3 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -0.03em;
+  color: #0b1324;
 }
 
 #panel-operations.church-life-shell .operations-desk-registration-form {
@@ -6517,6 +6569,7 @@ html[data-theme="light"] .badge.inactive {
   }
 
   #panel-operations.church-life-shell .operations-desk-toolbar,
+  #panel-operations.church-life-shell .operations-desk-focus,
   #panel-operations.church-life-shell .operations-desk-layout,
   #panel-operations.church-life-shell .operations-overview-action-grid,
   #panel-operations.church-life-shell .operations-children-layout,
