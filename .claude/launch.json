@@ -16,6 +16,13 @@
       "port": 5173
     },
     {
+      "name": "Design Preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["serve", "-p", "4000", "."],
+      "cwd": ".",
+      "port": 4000
+    },
+    {
       "name": "Expo (Mobile)",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["start"],
