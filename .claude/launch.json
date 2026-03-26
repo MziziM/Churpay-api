@@ -1,0 +1,26 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "Churpay API",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "cwd": "churpay-api",
+      "port": 3001
+    },
+    {
+      "name": "Churpay Web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite"],
+      "cwd": "churpay-web",
+      "port": 5173
+    },
+    {
+      "name": "Expo (Mobile)",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["start"],
+      "cwd": ".",
+      "port": 8081
+    }
+  ]
+}
