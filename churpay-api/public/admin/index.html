@@ -28,7 +28,7 @@
   <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260326e" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260326f" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -2433,21 +2433,34 @@
             <div class="card">
               <div class="card-head">
                 <h2>Children&apos;s Church</h2>
-                <div class="filter-actions">
-                  <button id="addChildProfileBtn" class="btn ghost" type="button">Add child profile</button>
-                  <button id="walkInChildCheckinBtn" class="btn ghost" type="button">Open kids desk</button>
-                </div>
               </div>
-              <p id="operationsChildrenMeta" class="meta-line">Keep household child profiles, walk-ins, and live children&apos;s check-ins moving from the same workspace.</p>
+              <p id="operationsChildrenMeta" class="meta-line">Run today&apos;s children flow here, then use the list for saved child records and the roster for live movement.</p>
             </div>
 
             <div class="operations-children-layout">
               <div class="operations-children-main">
+                <div class="card operations-children-focus-card">
+                  <div class="card-head operations-children-focus-head">
+                    <div>
+                      <p id="operationsChildrenFocusKicker" class="meta-line">Today&apos;s children flow</p>
+                      <h2 id="operationsChildrenFocusTitle">Open the kids desk for check-in</h2>
+                      <p id="operationsChildrenFocusMeta" class="meta-line">Use the kids desk for household lookup, walk-ins, and child pickup during the current service.</p>
+                    </div>
+                    <span id="operationsChildrenFocusBadge" class="badge pending">Desk ready</span>
+                  </div>
+                  <p id="operationsChildrenFocusContext" class="meta-line">No live service roster yet.</p>
+                  <div class="filter-actions operations-children-focus-actions">
+                    <button id="walkInChildCheckinBtn" class="btn primary" type="button">Open kids desk</button>
+                    <button id="operationsChildrenPickupBtn" class="btn ghost" type="button">Record pickup</button>
+                    <button id="addChildProfileBtn" class="btn ghost" type="button">Add child profile</button>
+                  </div>
+                </div>
+
                 <div class="card card-grid">
-                  <article class="stat-card"><p>Profiles loaded</p><h3 id="operationsChildrenProfiles">0</h3></article>
+                  <article class="stat-card"><p>Children in list</p><h3 id="operationsChildrenProfiles">0</h3></article>
                   <article class="stat-card"><p>Household profiles</p><h3 id="operationsChildrenHousehold">0</h3></article>
                   <article class="stat-card"><p>Walk-ins</p><h3 id="operationsChildrenWalkIns">0</h3></article>
-                  <article class="stat-card"><p>Current roster</p><h3 id="operationsChildrenOpenCheckins">0</h3></article>
+                  <article class="stat-card"><p>Checked in now</p><h3 id="operationsChildrenOpenCheckins">0</h3></article>
                 </div>
 
                 <div class="card two-col-grid">
@@ -2492,7 +2505,10 @@
                   </section>
                   <section>
                     <div class="card-head">
-                      <h2>Current service roster</h2>
+                      <div>
+                        <h2>Current service roster</h2>
+                        <p id="operationsChildrenRosterMeta" class="meta-line">Open the kids desk to keep today&apos;s roster moving.</p>
+                      </div>
                     </div>
                     <div class="table-wrap">
                       <table>
@@ -2515,12 +2531,12 @@
               <aside class="card operations-children-launch-card">
                 <div class="card-head operations-children-launch-head">
                   <div>
-                    <p class="meta-line">Today&apos;s child tasks</p>
-                    <h2>Use the kids desk for live check-in and pickup</h2>
+                    <p class="meta-line">How this workspace works</p>
+                    <h2>Use the list for records and the roster for live movement</h2>
                   </div>
-                  <button id="operationsChildrenLaunchBtn" class="btn ghost" type="button">Open kids desk</button>
                 </div>
-                <p class="meta-line">Use the kids desk for today&apos;s roster, then use Add child profile or Edit on any row for saved records.</p>
+                <p class="meta-line">Use the kids desk for live check-in and pickup, then use Add child profile or Edit on a row to keep saved child records clean.</p>
+                <button id="operationsChildrenLaunchBtn" class="btn ghost" type="button">Open kids desk</button>
               </aside>
             </div>
           </section>
@@ -2774,6 +2790,6 @@
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260326e"></script>
+  <script src="/admin/app.js?v=20260326f"></script>
 </body>
 </html>

@@ -603,10 +603,17 @@
     operationsChildrenHousehold: $("operationsChildrenHousehold"),
     operationsChildrenWalkIns: $("operationsChildrenWalkIns"),
     operationsChildrenOpenCheckins: $("operationsChildrenOpenCheckins"),
+    operationsChildrenFocusKicker: $("operationsChildrenFocusKicker"),
+    operationsChildrenFocusTitle: $("operationsChildrenFocusTitle"),
+    operationsChildrenFocusMeta: $("operationsChildrenFocusMeta"),
+    operationsChildrenFocusBadge: $("operationsChildrenFocusBadge"),
+    operationsChildrenFocusContext: $("operationsChildrenFocusContext"),
+    operationsChildrenPickupBtn: $("operationsChildrenPickupBtn"),
     operationsChildrenSearchInput: $("operationsChildrenSearchInput"),
     operationsChildrenSourceFilter: $("operationsChildrenSourceFilter"),
     operationsChildrenFiltersResetBtn: $("operationsChildrenFiltersResetBtn"),
     operationsChildrenListMeta: $("operationsChildrenListMeta"),
+    operationsChildrenRosterMeta: $("operationsChildrenRosterMeta"),
     operationsChildrenBody: $("operationsChildrenBody"),
     operationsChildrenCheckinsBody: $("operationsChildrenCheckinsBody"),
     operationsChildrenDialog: $("operationsChildrenDialog"),
@@ -8752,6 +8759,7 @@
     state.operationsChildrenService = checkinsData?.service || null;
     writeOperationsChildrenFilters();
     renderOperationsChildrenEditor();
+    renderOperationsChildrenFocus(checkinsData, checkIns, checkedInCount, checkedOutCount);
 
     if (el.operationsChildrenProfiles) el.operationsChildrenProfiles.textContent = formatCount(children.length);
     if (el.operationsChildrenHousehold) el.operationsChildrenHousehold.textContent = formatCount(householdCount);
@@ -8787,6 +8795,16 @@
         el.operationsChildrenListMeta.textContent = `Showing ${formatCount(filteredChildren.length)} of ${formatCount(children.length)} child record(s).`;
       } else {
         el.operationsChildrenListMeta.textContent = `${formatCount(children.length)} child record(s) across household profiles and walk-ins.`;
+      }
+    }
+
+    if (el.operationsChildrenRosterMeta) {
+      if (checkinsData?.unavailable) {
+        el.operationsChildrenRosterMeta.textContent = checkinsData?.error || "Children check-ins are unavailable right now.";
+      } else if (checkinsData?.service?.serviceName) {
+        el.operationsChildrenRosterMeta.textContent = `${operationsDeskServiceLabel(checkinsData.service)}. ${formatCount(checkedInCount)} checked in, ${formatCount(checkedOutCount)} checked out.`;
+      } else {
+        el.operationsChildrenRosterMeta.textContent = "Open the kids desk to keep today's roster moving.";
       }
     }
 
@@ -8882,6 +8900,67 @@
       state.operationsDesk.kidsCheckInsUnavailable = !!checkinsData?.unavailable;
       state.operationsDesk.kidsCheckInsError = String(checkinsData?.error || "").trim();
       renderOperationsDeskKidsPickupOptions();
+    }
+  }
+
+  function renderOperationsChildrenFocus(checkinsData, checkIns, checkedInCount, checkedOutCount) {
+    const service = checkinsData?.service || null;
+    const hasRoster = Array.isArray(checkIns) && checkIns.length > 0;
+    const unavailable = !!checkinsData?.unavailable;
+    if (el.operationsChildrenFocusKicker) {
+      el.operationsChildrenFocusKicker.textContent = service?.serviceName ? "Today's children flow" : "Children desk";
+    }
+    if (el.operationsChildrenFocusTitle) {
+      if (service?.serviceName && hasRoster) {
+        el.operationsChildrenFocusTitle.textContent = "Keep the live class roster moving";
+      } else if (service?.serviceName) {
+        el.operationsChildrenFocusTitle.textContent = "Open the kids desk for today's check-in";
+      } else {
+        el.operationsChildrenFocusTitle.textContent = "Open the kids desk for check-in";
+      }
+    }
+    if (el.operationsChildrenFocusMeta) {
+      if (service?.serviceName && hasRoster) {
+        el.operationsChildrenFocusMeta.textContent =
+          "Use the kids desk for new arrivals and pickup, then use the roster below to track who is still in class.";
+      } else if (service?.serviceName) {
+        el.operationsChildrenFocusMeta.textContent =
+          "Use the kids desk for household lookup, walk-ins, and the first child arrivals for the selected service.";
+      } else {
+        el.operationsChildrenFocusMeta.textContent =
+          "Use the kids desk for household lookup, walk-ins, and child pickup during the current service.";
+      }
+    }
+    if (el.operationsChildrenFocusContext) {
+      if (unavailable) {
+        el.operationsChildrenFocusContext.textContent =
+          checkinsData?.error || "The live children roster is unavailable right now.";
+      } else if (service?.serviceName) {
+        el.operationsChildrenFocusContext.textContent = `${operationsDeskServiceLabel(service)}. ${formatCount(checkedInCount)} checked in, ${formatCount(checkedOutCount)} checked out.`;
+      } else {
+        el.operationsChildrenFocusContext.textContent = "No live service roster yet.";
+      }
+    }
+    if (el.operationsChildrenFocusBadge) {
+      let badgeClass = "pending";
+      let badgeLabel = "Desk ready";
+      if (unavailable) {
+        badgeClass = "failed";
+        badgeLabel = "Roster unavailable";
+      } else if (service?.serviceName && hasRoster) {
+        badgeClass = "paid";
+        badgeLabel = "Roster live";
+      } else if (service?.serviceName) {
+        badgeClass = "pending";
+        badgeLabel = "Ready for check-in";
+      }
+      el.operationsChildrenFocusBadge.className = `badge ${badgeClass}`;
+      el.operationsChildrenFocusBadge.textContent = badgeLabel;
+    }
+    if (el.operationsChildrenPickupBtn) {
+      const canPickup = !unavailable && !!service?.id && hasRoster;
+      el.operationsChildrenPickupBtn.disabled = !canPickup;
+      el.operationsChildrenPickupBtn.setAttribute("aria-disabled", canPickup ? "false" : "true");
     }
   }
 
@@ -12610,6 +12689,17 @@
           serviceId: state.operationsChildrenService?.id || state.operationsDesk.serviceId || "",
           source: "WALK_IN",
         }).catch((err) => toast(err?.message || "Could not open kids desk.", "error"));
+      });
+    }
+
+    if (el.operationsChildrenPickupBtn) {
+      el.operationsChildrenPickupBtn.addEventListener("click", () => {
+        if (el.operationsChildrenPickupBtn.disabled) return;
+        void openOperationsCheckInDesk({
+          mode: "kids",
+          kidsAction: "pickup",
+          serviceId: state.operationsChildrenService?.id || state.operationsDesk.serviceId || "",
+        }).catch((err) => toast(err?.message || "Could not open kids pickup desk.", "error"));
       });
     }
 
