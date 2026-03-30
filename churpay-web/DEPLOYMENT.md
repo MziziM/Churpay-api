@@ -8,8 +8,15 @@
 
 ```bash
 VITE_API_BASE_URL=https://api.churpay.com
-VITE_APP_LINK=https://expo.dev
+VITE_IOS_APP_LINK=https://apps.apple.com/app/idYOUR_APP_ID
+VITE_ANDROID_APP_LINK=https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo
+VITE_APP_LINK=
 ```
+
+Notes:
+- Set `VITE_IOS_APP_LINK` to the public App Store URL before launch.
+- `VITE_ANDROID_APP_LINK` is prefilled from the current Android package id `com.churgroup.churpaydemo`.
+- Leave `VITE_APP_LINK` empty unless you want a single generic fallback URL.
 
 4. Set domain:
 - `churpay.com`

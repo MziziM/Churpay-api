@@ -3,31 +3,79 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Churpay | Giving Made Easy</title>
+    <title>Churpay | Giving App & Church Operating System</title>
     <meta
       name="description"
-      content="Churpay helps churches in South Africa accept giving in seconds with transparent processing fees, QR donations, and real-time reporting."
+      content="ChurPay for giving. ChurPay Growth for church operations, finance, people, attendance, volunteers, events, and reporting."
     />
-    <meta property="og:title" content="Churpay | Giving Made Easy" />
+    <meta property="og:title" content="Churpay | Giving App & Church Operating System" />
     <meta
       property="og:description"
-      content="Modern church giving for South Africa. Transparent processing fees. Fast, secure PayFast checkout."
+      content="ChurPay for giving. ChurPay Growth for church operations, finance, people, attendance, volunteers, events, and reporting."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://churpay.com" />
     <meta property="og:image" content="/assets/churpay-logo.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Churpay | Giving Made Easy" />
+    <meta name="twitter:title" content="Churpay | Giving App & Church Operating System" />
     <meta
       name="twitter:description"
-      content="Modern church giving for South Africa with clear processing fee breakdown."
+      content="ChurPay for giving. ChurPay Growth for church operations, finance, people, attendance, volunteers, events, and reporting."
     />
     <meta name="twitter:image" content="/assets/churpay-logo.png" />
+    <meta name="theme-color" content="#0B2E4A" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Churpay" />
+    <script>
+      (function initGoogleAnalytics() {
+        var gaId = String(window.__CHURPAY_GA_MEASUREMENT_ID || "G-6G183QD42S").trim();
+        if (!gaId || gaId.indexOf("VITE_") !== -1 || gaId.indexOf("%") !== -1) return;
+
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = window.gtag || function gtag() {
+          window.dataLayer.push(arguments);
+        };
+
+        window.gtag("js", new Date());
+        window.gtag("consent", "default", {
+          analytics_storage: "denied",
+          ad_storage: "denied",
+          ad_user_data: "denied",
+          ad_personalization: "denied",
+          wait_for_update: 500,
+        });
+
+        window.__CHURPAY_GA_BOOTED__ = true;
+        window.__CHURPAY_GA_CONFIGURED_IDS__ = window.__CHURPAY_GA_CONFIGURED_IDS__ || {};
+        if (!window.__CHURPAY_GA_CONFIGURED_IDS__[gaId]) {
+          window.gtag("config", gaId, {
+            send_page_view: false,
+            anonymize_ip: true,
+          });
+          window.__CHURPAY_GA_CONFIGURED_IDS__[gaId] = true;
+        }
+
+        var src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(gaId);
+        if (document.querySelector('script[src="' + src + '"]')) return;
+
+        var script = document.createElement("script");
+        script.async = true;
+        script.src = src;
+        script.dataset.churpayGa = gaId;
+        script.onload = function markLoaded() {
+          script.dataset.loaded = "true";
+        };
+        document.head.appendChild(script);
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/assets/churpay-logo.svg?v=20260216d" />
     <link rel="shortcut icon" href="/assets/churpay-logo.svg?v=20260216d" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <script type="module" crossorigin src="/assets/index-DOoo3aCs.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BZKvA_ru.css">
+    <link rel="manifest" href="/manifest.webmanifest?v=20260303a" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <script type="module" crossorigin src="/assets/index-OOYXG_UV.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-C_vYJOej.css">
   </head>
   <body>
     <div id="root"></div>

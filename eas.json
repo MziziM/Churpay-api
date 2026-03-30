@@ -33,6 +33,17 @@
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "android": {
+        "serviceAccountKeyPath": "./credentials/android/google-play-service-account.json",
+        "track": "open",
+        "releaseStatus": "completed"
+      },
+      "ios": {
+        "appleTeamId": "BH4AT32T9W",
+        "appleId": "mzwakhemzizi@gmail.com",
+        "ascAppId": "82273488641"
+      }
+    }
   }
 }

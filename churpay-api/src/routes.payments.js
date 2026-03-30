@@ -1,12 +1,13 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
-import { requireAuth, requireAdmin, requireStaff } from "./auth.js";
+import { requireAuth, requireAdmin, requireStaff, normalizeAccountType, normalizeDeviceMode } from "./auth.js";
 import { handlePayfastItn, payfastItnRawParser } from "./routes.webhooks.js";
 import { createNotification } from "./notifications.js";
 import {
   churchGrowthSegmentsCatalog,
   generateChurchAutoFollowups,
+  listPredictedAtRiskMembers,
   listChurchBroadcastAudience,
   normalizeBroadcastSegmentKey,
   previewAutoFollowups,
@@ -22,6 +23,9 @@ import {
   recordChurchPayfastConnectAttempt,
   validatePayfastCredentialConnection,
 } from "./payfast-church.js";
+import { sendEmail } from "./email-delivery.js";
+import { buildBrandedInfoEmail } from "./email-branding.js";
+import { retryWebhookInboxById } from "./payments/webhook-inbox.js";
 import {
   churchSubscriptionPlanConfig,
   computeSubscriptionAccess,
@@ -32,6 +36,15 @@ import {
   normalizeChurchSubscriptionPlanCode,
   normalizeChurchSubscriptionRow,
 } from "./church-subscriptions.js";
+import {
+  buildEventTicketCode,
+  buildEventTicketQrImageUrl,
+  buildEventTicketToken,
+  buildEventTicketWebUrl,
+  extractEventTicketToken,
+  parseEventTicketToken,
+  resolvePublicBaseUrl,
+} from "./event-tickets.js";
 import crypto from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 
@@ -47,10 +60,17 @@ const ADMIN_PORTAL_TABS = [
   "funds",
   "qr",
   "members",
+  "communications",
   "settings",
 ];
 const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "qr", "members"];
 const ACCOUNTANT_DEFAULT_TABS = ["dashboard", "transactions", "statements"];
+const PRAYER_POLICY_EDITABLE_ROLES = ["super", "admin", "pastor", "prayer_team_lead", "volunteer", "usher", "teacher", "finance"];
+const DEFAULT_PRAYER_STAFF_POLICY = Object.freeze({
+  blockedRoles: ["finance"],
+  assignRoles: ["super", "admin", "pastor", "prayer_team_lead"],
+  readAllRoles: ["super", "admin", "pastor", "prayer_team_lead"],
+});
 const DEFAULT_PLATFORM_FEE_FIXED = 2.5;
 const DEFAULT_PLATFORM_FEE_PCT = 0.0075;
 const DEFAULT_SUPERADMIN_CUT_PCT = 1.0;
@@ -60,7 +80,13 @@ const DEFAULT_RECURRING_GIVING_ENABLED = true;
 const CHURPAY_GROWTH_SUBSCRIPTION_SOURCE = "CHURPAY_GROWTH_SUBSCRIPTION";
 const CHURCH_EVENT_TICKET_SOURCE = "EVENT_TICKET";
 const CHURCH_EVENT_TICKET_MAX_QUANTITY = 20;
+const CHURCH_EVENT_EXTERNAL_REGISTRATION_SOURCE = "PUBLIC_LINK";
+const CHURCH_EVENT_EXTERNAL_REGISTRATION_STATUSES = new Set(["PENDING_PAYMENT", "REGISTERED", "CHECKED_IN", "CANCELLED"]);
+const CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES = ["PENDING_PAYMENT", "REGISTERED", "CHECKED_IN"];
 const CHURCH_LIFE_ACCESS_REQUIRED_CODE = "CHURPAY_GROWTH_ACTIVE_REQUIRED";
+const CHURCH_SERVICE_CATEGORIES = new Set(["MAIN", "CONNECT_GROUP"]);
+const CHURCH_SERVICE_MAIN_CATEGORY = "MAIN";
+const CHURCH_SERVICE_CONNECT_GROUP_CATEGORY = "CONNECT_GROUP";
 const CHURCH_LIFE_CHECKIN_METHODS = new Set(["TAP", "QR", "USHER"]);
 const CHURCH_LIFE_CHILD_CHECKIN_METHODS = new Set(["TEACHER", "QR", "USHER", "KIOSK", "MANUAL"]);
 const CHURCH_LIFE_CHILD_CHECKOUT_METHODS = new Set(["PARENT", "TEACHER", "USHER", "KIOSK", "MANUAL"]);
@@ -82,6 +108,12 @@ const CHURCH_LIFE_PRAYER_ASSIGNMENT_ROLES = new Set(["PRAYER_TEAM", "CARE_TEAM",
 const CHURCH_LIFE_EVENT_STATUSES = new Set(["DRAFT", "PUBLISHED", "CANCELLED"]);
 const CHURCH_EVENT_REGISTRATION_STATUSES = new Set(["REGISTERED", "CHECKED_IN", "CANCELLED"]);
 const CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES = ["REGISTERED", "CHECKED_IN"];
+const WEBHOOK_INBOX_RELIABILITY_STATUSES = new Set(["PENDING", "PROCESSING", "RETRY", "PROCESSED", "FAILED", "DEAD_LETTER"]);
+const RELIABILITY_INCIDENT_STATUSES = new Set(["OPEN", "RESOLVED", "IGNORED"]);
+const RELIABILITY_INCIDENT_SEVERITIES = new Set(["INFO", "WARN", "CRITICAL"]);
+const NOTIFICATION_OUTBOX_RELIABILITY_STATUSES = new Set(["PENDING", "SENT", "FAILED", "RETRY"]);
+const NOTIFICATION_DELIVERY_RELIABILITY_STATUSES = new Set(["SENT", "FAILED", "RETRY", "SKIPPED", "FALLBACK"]);
+const NOTIFICATION_RELIABILITY_CHANNELS = new Set(["IN_APP", "WHATSAPP"]);
 const CHURCH_GROUP_TYPES = new Set(["MINISTRY", "SMALL_GROUP", "SERVE_TEAM", "CLASS", "OTHER"]);
 const CHURCH_GROUP_MEMBER_ROLES = new Set(["LEADER", "ASSISTANT", "MEMBER", "VOLUNTEER"]);
 const CHURCH_GROUP_MEETING_STATUSES = new Set(["SCHEDULED", "COMPLETED", "CANCELLED"]);
@@ -126,16 +158,51 @@ const CHURCH_FAMILY_RECIPROCAL_TYPE = Object.freeze({
   STEP_CHILD: "STEP_PARENT",
   OTHER: "OTHER",
 });
+const CHILDREN_CHURCH_EXCLUDED_RELATIONSHIPS = new Set([
+  "SPOUSE",
+  "PARENT",
+  "MOTHER",
+  "FATHER",
+  "GUARDIAN",
+  "GRANDPARENT",
+  "AUNT_UNCLE",
+  "IN_LAW",
+  "STEP_PARENT",
+]);
 const CHURCH_FOLLOWUP_TYPES = new Set(["VISITOR_CALL", "PRAYER", "COUNSELING", "CARE", "GENERAL"]);
 const CHURCH_FOLLOWUP_STATUSES = new Set(["OPEN", "IN_PROGRESS", "CLOSED", "CANCELLED"]);
 const CHURCH_FOLLOWUP_PRIORITIES = new Set(["LOW", "MEDIUM", "HIGH", "URGENT"]);
 const CHURCH_FOLLOWUP_TASK_STATUSES = new Set(["TODO", "IN_PROGRESS", "DONE", "CANCELLED"]);
+const CHURCH_FOLLOWUP_DETAILS_MAX_LEN = 5000;
+const CHURCH_FOLLOWUP_VISITOR_CONTEXT_MARKER = "[[VISITOR_CONTEXT_JSON]]";
 const CHURCH_BROADCAST_STATUSES = new Set(["DRAFT", "SENT", "PARTIAL", "FAILED"]);
+const WHATSAPP_PROVIDER_CODES = new Set(["LOG", "HTTP"]);
+const WHATSAPP_TEMPLATE_STATUSES = new Set(["PENDING", "APPROVED", "REJECTED", "DISABLED"]);
 const VOLUNTEER_TERM_STATUSES = new Set(["ACTIVE", "REVIEW_DUE", "ENDED", "RENEWED"]);
 const VOLUNTEER_TERM_END_REASONS = new Set(["PROMOTED", "ENDED", "NON_RENEWED"]);
 const VOLUNTEER_SYSTEM_RATINGS = new Set(["NORMAL", "HIGH", "OVERLOAD", "HEALTHY", "NEEDS_ATTENTION", "AT_RISK"]);
+const VOLUNTEER_APP_SECTIONS = new Set([
+  "checkin",
+  "children",
+  "family",
+  "household",
+  "prayer",
+  "events",
+  "groups",
+  "volunteer",
+  "apologies",
+]);
+const VOLUNTEER_DEFAULT_APP_SECTIONS = Object.freeze(["volunteer", "checkin", "apologies", "prayer", "children"]);
+const VOLUNTEER_ALERT_SCOPES = new Set(["ASSIGNED_ONLY", "MINISTRY_ONLY"]);
+const VOLUNTEER_MEMBER_TERMS_STATUSES = new Set(["NOT_REQUIRED", "PENDING", "ACCEPTED", "DECLINED"]);
 const MINISTRY_SCHEDULE_STATUSES = new Set(["DRAFT", "PUBLISHED", "CLOSED"]);
 const MINISTRY_SCHEDULE_ASSIGNMENT_STATUSES = new Set(["ASSIGNED", "CONFIRMED", "DECLINED", "NO_SHOW", "SERVED"]);
+const KIOSK_DEVICE_MODES = new Set(["DOOR", "KIDS", "VISITOR"]);
+const KIOSK_DEVICE_MODE_ROLE_MAP = Object.freeze({
+  DOOR: "usher",
+  KIDS: "teacher",
+  VISITOR: "usher",
+});
 const CHURCH_LIFE_AUDIT_ACTIONS = new Set([
   "PROFILE_CREATED",
   "PROFILE_UPDATED",
@@ -199,6 +266,8 @@ const CHURCH_LIFE_PERMISSIONS = Object.freeze({
     "ops.attendance.read",
     "ops.attendance.write",
     "ops.insights.read",
+    "ops.reliability.read",
+    "ops.reliability.write",
     "services.read",
     "services.write",
     "checkins.live.read",
@@ -240,6 +309,7 @@ const CHURCH_LIFE_PERMISSIONS = Object.freeze({
     "ops.overview.read",
     "ops.attendance.read",
     "ops.insights.read",
+    "ops.reliability.read",
     "services.read",
     "checkins.live.read",
     "apologies.read",
@@ -268,6 +338,11 @@ const CHURCH_LIFE_PERMISSIONS = Object.freeze({
     "services.read",
     "checkins.live.read",
     "checkins.usher.write",
+    "children.household.read",
+    "children.checkins.read",
+    "children.checkins.write",
+    "children.pickups.write",
+    "children.contact.read",
     "apologies.read",
     "events.read",
     "followups.read",
@@ -351,6 +426,77 @@ const CHURCH_MEMBER_IMPORT_TARGET_FIELDS = Object.freeze([
   { key: "notes", label: "Notes" },
   { key: "baptismStatus", label: "Baptism Status" },
 ]);
+const CHURCH_MEMBER_IMPORT_FIELD_ALIASES = Object.freeze({
+  fullName: [
+    "fullname",
+    "fullnames",
+    "name",
+    "membername",
+    "contactname",
+    "firstnameandlastname",
+    "fullmembername",
+    "names",
+  ],
+  memberId: [
+    "memberid",
+    "id",
+    "churchmemberid",
+    "membernumber",
+    "membershipnumber",
+    "membershipid",
+    "memberno",
+    "membercode",
+    "reference",
+    "registrationnumber",
+  ],
+  email: ["email", "emailaddress", "mail", "primaryemail", "emailid"],
+  phone: [
+    "phone",
+    "phonenumber",
+    "mobile",
+    "mobilenumber",
+    "cell",
+    "cellphone",
+    "cellnumber",
+    "cellno",
+    "telephone",
+    "contactnumber",
+    "contact",
+    "phone1",
+    "msisdn",
+  ],
+  dateOfBirth: ["dateofbirth", "dob", "birthdate", "birth", "birthday", "bornon"],
+  joinDate: ["joindate", "joinedon", "datejoined", "joineddate", "membershipdate", "joined"],
+  householdName: ["householdname", "household", "familyname", "family", "surname"],
+  householdRole: ["householdrole", "familyrole", "relationship", "relation"],
+  addressLine1: ["addressline1", "address1", "streetaddress", "street", "address"],
+  addressLine2: ["addressline2", "address2", "unit", "building", "complex"],
+  suburb: ["suburb", "area", "district"],
+  city: ["city", "town", "municipality"],
+  province: ["province", "state", "region", "county"],
+  postalCode: ["postalcode", "postcode", "zipcode", "zip", "pincode"],
+  country: ["country", "nation"],
+  alternatePhone: ["alternatephone", "altphone", "secondaryphone", "phone2", "otherphone"],
+  whatsappNumber: ["whatsappnumber", "whatsapp", "whatsappphone", "wanumber"],
+  occupation: ["occupation", "job", "profession", "employment"],
+  emergencyContactName: ["emergencycontactname", "emergencyname", "nextofkinname", "kinname"],
+  emergencyContactPhone: ["emergencycontactphone", "emergencyphone", "nextofkinphone", "kinphone"],
+  emergencyContactRelation: ["emergencycontactrelation", "emergencyrelation", "nextofkinrelation", "kinrelation"],
+  ministryTags: ["ministrytags", "tags", "ministries", "groups", "interests", "servingareas"],
+  consentData: ["consentdata", "dataconsent", "privacyconsent", "popiaconsent"],
+  consentContact: ["consentcontact", "contactconsent", "marketingconsent", "communicationconsent", "optin"],
+  notes: ["notes", "note", "comments", "comment", "remarks", "additionalnotes"],
+  baptismStatus: ["baptismstatus", "baptized", "baptised", "baptism"],
+});
+const CHURCH_MEMBER_IMPORT_FIELD_ALIAS_TOKENS = Object.freeze(
+  CHURCH_MEMBER_IMPORT_TARGET_FIELDS.reduce((acc, field) => {
+    const tokens = [field.key, field.label, ...(CHURCH_MEMBER_IMPORT_FIELD_ALIASES[field.key] || [])]
+      .map((value) => normalizeMemberImportHeaderToken(value))
+      .filter(Boolean);
+    acc[field.key] = [...new Set(tokens)];
+    return acc;
+  }, {})
+);
 
 function normalizeAdminPortalTabs(value, { includeSettings = false } = {}) {
   const allowlist = includeSettings ? ADMIN_PORTAL_TABS : ACCOUNTANT_CONFIGURABLE_TABS;
@@ -375,8 +521,104 @@ function normalizeChurchStaffRole(role) {
   return CHURCH_ROLE_ALIASES[raw] || raw;
 }
 
+function normalizePrayerPolicyRoleList(value) {
+  const list = Array.isArray(value) ? value : [];
+  const out = [];
+  const seen = new Set();
+  for (const raw of list) {
+    const role = normalizeChurchStaffRole(raw);
+    if (!role) continue;
+    if (!CHURCH_STAFF_ROLES.has(role)) continue;
+    if (!PRAYER_POLICY_EDITABLE_ROLES.includes(role)) continue;
+    if (seen.has(role)) continue;
+    seen.add(role);
+    out.push(role);
+  }
+  return out;
+}
+
+function normalizePrayerPolicyOverrides(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out = {};
+  if (Object.prototype.hasOwnProperty.call(value, "blockedRoles")) {
+    out.blockedRoles = normalizePrayerPolicyRoleList(value.blockedRoles);
+  }
+  if (Object.prototype.hasOwnProperty.call(value, "assignRoles")) {
+    out.assignRoles = normalizePrayerPolicyRoleList(value.assignRoles);
+  }
+  if (Object.prototype.hasOwnProperty.call(value, "readAllRoles")) {
+    out.readAllRoles = normalizePrayerPolicyRoleList(value.readAllRoles);
+  }
+  return out;
+}
+
+function resolvePrayerPolicyConfig(settings) {
+  const overrides = normalizePrayerPolicyOverrides(settings?.prayerPolicy || {});
+  const blockedRoles = Object.prototype.hasOwnProperty.call(overrides, "blockedRoles")
+    ? overrides.blockedRoles
+    : DEFAULT_PRAYER_STAFF_POLICY.blockedRoles;
+  const assignRoles = Object.prototype.hasOwnProperty.call(overrides, "assignRoles")
+    ? overrides.assignRoles
+    : DEFAULT_PRAYER_STAFF_POLICY.assignRoles;
+  const readAllRoles = Object.prototype.hasOwnProperty.call(overrides, "readAllRoles")
+    ? overrides.readAllRoles
+    : DEFAULT_PRAYER_STAFF_POLICY.readAllRoles;
+  return {
+    blockedRoles: new Set(blockedRoles),
+    assignRoles: new Set(assignRoles),
+    readAllRoles: new Set(readAllRoles),
+    values: { blockedRoles, assignRoles, readAllRoles },
+    hasCustom: Object.keys(overrides).length > 0,
+  };
+}
+
+function serializePrayerPolicyForResponse(settings) {
+  const resolved = resolvePrayerPolicyConfig(settings);
+  return { ...resolved.values, hasCustom: resolved.hasCustom };
+}
+
 function isChurchStaffRole(role) {
-  return CHURCH_STAFF_ROLES.has(normalizeChurchStaffRole(role));
+  const normalizedRole = normalizeChurchStaffRole(role);
+  if (!normalizedRole || !CHURCH_STAFF_ROLES.has(normalizedRole)) return false;
+  if (["volunteer", "usher", "teacher"].includes(normalizedRole)) return false;
+  return true;
+}
+
+function resolveAccountType(user) {
+  const raw = user?.accountType || user?.account_type || null;
+  const key = String(raw || "")
+    .trim()
+    .toUpperCase();
+  if (!key) return null;
+  if (key === "DEVICE") return "DEVICE";
+  if (key === "PERSONAL") return "PERSONAL";
+  return null;
+}
+
+function resolveDeviceMode(user) {
+  const raw = user?.capabilities?.deviceMode || user?.deviceMode || user?.device_mode || null;
+  const key = String(raw || "")
+    .trim()
+    .toUpperCase();
+  if (!key) return null;
+  if (["DOOR", "KIDS", "VISITOR"].includes(key)) return key;
+  return null;
+}
+
+function isKioskAccount(user) {
+  if (!user) return false;
+  const accountType = resolveAccountType(user);
+  if (accountType === "DEVICE") return true;
+  return user?.capabilities?.kioskMode === true;
+}
+
+function resolveChurchLifeRole(req) {
+  const role = normalizeChurchStaffRole(req.user?.role);
+  if (!role) return "member";
+  if (["volunteer", "usher", "teacher"].includes(role) && !isKioskAccount(req.user)) {
+    return "member";
+  }
+  return role;
 }
 
 function getChurchLifePermissionSet(role) {
@@ -395,11 +637,23 @@ function hasChurchLifePermission(accessOrRole, permission) {
   return permissions.has("*") || permissions.has(key);
 }
 
+function canUseAdminPortalCommunicationsTab(role) {
+  const permissions = getChurchLifePermissionSet(role);
+  if (permissions.has("*")) return true;
+  return [
+    "broadcasts.read",
+    "broadcasts.write",
+    "followups.read",
+    "followups.write",
+    "autofollowups.preview",
+  ].some((permission) => permissions.has(permission));
+}
+
 function getChurchLifeAccess(req) {
   if (req.churchLifeAccess && req.churchLifeAccess.permissions instanceof Set) {
     return req.churchLifeAccess;
   }
-  const role = normalizeChurchStaffRole(req.user?.role);
+  const role = resolveChurchLifeRole(req);
   const access = {
     role,
     permissions: getChurchLifePermissionSet(role),
@@ -410,7 +664,11 @@ function getChurchLifeAccess(req) {
 
 function requireChurchLifeStaff(req, res, next) {
   return requireAuth(req, res, () => {
-    if (!isChurchStaffRole(req.user?.role)) {
+    const kioskMode = isKioskAccount(req.user);
+    const role = normalizeChurchStaffRole(req.user?.role);
+    const isVolunteerRole = ["volunteer", "usher", "teacher"].includes(role);
+    const isStaff = isChurchStaffRole(role) || (isVolunteerRole && kioskMode);
+    if (!isStaff) {
       return res.status(403).json({ error: "Staff role required", code: CHURCH_LIFE_PERMISSION_DENIED_CODE });
     }
     getChurchLifeAccess(req);
@@ -427,6 +685,22 @@ function requireChurchLifePermission(permission, message = "Forbidden") {
       code: CHURCH_LIFE_PERMISSION_DENIED_CODE,
       role: access.role,
       permission,
+    });
+  };
+}
+
+function requireChurchLifeAnyPermission(permissions, message = "Forbidden") {
+  const required = Array.isArray(permissions)
+    ? permissions.map((item) => String(item || "").trim()).filter(Boolean)
+    : [];
+  return (req, res, next) => {
+    const access = getChurchLifeAccess(req);
+    if (required.some((permission) => hasChurchLifePermission(access, permission))) return next();
+    return res.status(403).json({
+      error: message,
+      code: CHURCH_LIFE_PERMISSION_DENIED_CODE,
+      role: access.role,
+      permissions: required,
     });
   };
 }
@@ -454,7 +728,7 @@ async function getAdminPortalAccess({ role, churchId }) {
   if (normalizedRole === "admin" || normalizedRole === "super") {
     const allowedTabs = operationsEnabled
       ? ADMIN_PORTAL_TABS.slice()
-      : ADMIN_PORTAL_TABS.filter((tab) => tab !== "operations");
+      : ADMIN_PORTAL_TABS.filter((tab) => tab !== "operations" && tab !== "communications");
     return {
       role: normalizedRole,
       allowedTabs,
@@ -480,8 +754,12 @@ async function getAdminPortalAccess({ role, churchId }) {
     });
   }
 
+  if (operationsEnabled && canUseAdminPortalCommunicationsTab(normalizedRole) && !allowedTabs.includes("communications")) {
+    allowedTabs = normalizeAdminPortalTabs([...allowedTabs, "communications"], { includeSettings: true });
+  }
+
   if (!operationsEnabled) {
-    allowedTabs = allowedTabs.filter((tab) => tab !== "operations");
+    allowedTabs = allowedTabs.filter((tab) => tab !== "operations" && tab !== "communications");
   }
   if (!allowedTabs.length) {
     allowedTabs = ["dashboard"];
@@ -500,7 +778,10 @@ function requireAdminPortalTabsAny(...tabs) {
   return async (req, res, next) => {
     try {
       const role = normalizeChurchStaffRole(req.user?.role);
-      if (!isChurchStaffRole(role)) return res.status(403).json({ error: "Forbidden" });
+      const kioskMode = isKioskAccount(req.user);
+      const isVolunteerRole = ["volunteer", "usher", "teacher"].includes(role);
+      const isStaff = isChurchStaffRole(role) || (isVolunteerRole && kioskMode);
+      if (!isStaff) return res.status(403).json({ error: "Forbidden" });
 
       const churchId = requireChurch(req, res);
       if (!churchId) return;
@@ -610,10 +891,10 @@ function readCashFeeConfig() {
 
 function readRecurringConfig() {
   const forceEnabled = parseEnvBoolean(process.env.RECURRING_GIVING_FORCE_ENABLE) === true;
-  const parsed = parseEnvBoolean(process.env.RECURRING_GIVING_ENABLED);
-  const baseEnabled = typeof parsed === "boolean" ? parsed : DEFAULT_RECURRING_GIVING_ENABLED;
-  const enabled = forceEnabled ? true : baseEnabled;
-  return { enabled, forceEnabled };
+  const forceDisabled = parseEnvBoolean(process.env.RECURRING_GIVING_FORCE_DISABLE) === true;
+  // Recurring is generally on in production. Require an explicit force-disable to block it.
+  const enabled = forceEnabled ? true : !forceDisabled;
+  return { enabled, forceEnabled, forceDisabled };
 }
 
 function normalizeChurchOperationsSubscription(row) {
@@ -737,7 +1018,7 @@ async function resolveChurchCampusId(churchId, campusInput, { required = false, 
   return campus.id;
 }
 
-async function readChurchAttendanceSummary(churchId, campusId = null) {
+async function readChurchAttendanceSummary(churchId, campusId = null, { tx = db } = {}) {
   if (!churchId) {
     return {
       servicesTracked: 0,
@@ -749,16 +1030,61 @@ async function readChurchAttendanceSummary(churchId, campusId = null) {
   }
 
   try {
-    const row = await db.one(
+    const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
+    const childrenCheckinsLateral = hasChildrenCheckins
+      ? `
+      left join lateral (
+        select count(*)::int as count
+        from church_children_checkins cc
+        where cc.church_id = s.church_id and cc.service_id = s.id
+      ) cc on true
       `
-      with ranked as (
+      : `
+      left join lateral (
+        select 0::int as count
+      ) cc on true
+      `;
+    const row = await tx.one(
+      `
+      with attendance_rows as (
+        select
+          s.id as service_id,
+          coalesce(a.service_date, s.service_date)::date as service_date,
+          coalesce(a.total_attendance, (coalesce(mc.count, 0) + coalesce(cc.count, 0)))::int as total_attendance,
+          coalesce(a.updated_at, s.updated_at, s.created_at) as sort_updated_at
+        from church_services s
+        left join lateral (
+          select
+            ar.service_date,
+            ar.total_attendance,
+            ar.updated_at,
+            ar.created_at,
+            ar.id
+          from church_attendance_records ar
+          where ar.church_id = s.church_id and ar.service_id = s.id
+          order by ar.updated_at desc nulls last, ar.created_at desc nulls last, ar.id desc
+          limit 1
+        ) a on true
+        left join lateral (
+          select count(*)::int as count
+          from church_checkins c
+          where c.church_id = s.church_id and c.service_id = s.id
+        ) mc on true
+        ${childrenCheckinsLateral}
+        where s.church_id = $1
+          and ($2::uuid is null or s.campus_id = $2::uuid)
+          and (
+            a.total_attendance is not null
+            or coalesce(mc.count, 0) > 0
+            or coalesce(cc.count, 0) > 0
+          )
+      ),
+      ranked as (
         select
           service_date,
           total_attendance,
-          row_number() over (order by service_date desc, updated_at desc) as rn
-        from church_attendance_records
-        where church_id = $1
-          and ($2::uuid is null or campus_id = $2::uuid)
+          row_number() over (order by service_date desc, sort_updated_at desc nulls last) as rn
+        from attendance_rows
       )
       select
         count(*)::int as "servicesTracked",
@@ -813,6 +1139,23 @@ function parseChurchLifeDateTimeOrNull(value) {
   return parsed.toISOString();
 }
 
+function toChurchLifeIsoDate(value) {
+  const direct = parseChurchLifeDate(value);
+  if (direct) return direct;
+  const formatted = formatDateIsoLike(value);
+  return parseChurchLifeDate(formatted);
+}
+
+function isChurchServiceDateClosed(value, todayIsoDate = todayChurchLifeIsoDate()) {
+  const serviceIsoDate = toChurchLifeIsoDate(value);
+  if (!serviceIsoDate) return false;
+  return serviceIsoDate < todayIsoDate;
+}
+
+function isChurchServiceClosed(service, todayIsoDate = todayChurchLifeIsoDate()) {
+  return isChurchServiceDateClosed(service?.serviceDate ?? service, todayIsoDate);
+}
+
 function daysUntilDateTime(value, now = new Date()) {
   if (!value) return null;
   const target = new Date(String(value));
@@ -826,6 +1169,586 @@ function parseChurchLifeLimit(value, fallback = 20, max = 100) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(Math.max(Math.trunc(n), 1), max);
+}
+
+function normalizeReliabilityProvider(value) {
+  return String(value || "payfast")
+    .trim()
+    .toLowerCase() || "payfast";
+}
+
+function parseWebhookInboxStatusFilter(value) {
+  const token = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (!token || token === "ALL") return null;
+  if (!WEBHOOK_INBOX_RELIABILITY_STATUSES.has(token)) return null;
+  return token;
+}
+
+function parseNotificationOutboxStatusFilter(value) {
+  const token = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (!token || token === "ALL") return null;
+  if (!NOTIFICATION_OUTBOX_RELIABILITY_STATUSES.has(token)) return null;
+  return token;
+}
+
+function parseNotificationDeliveryStatusFilter(value) {
+  const token = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (!token || token === "ALL") return null;
+  if (!NOTIFICATION_DELIVERY_RELIABILITY_STATUSES.has(token)) return null;
+  return token;
+}
+
+function parseNotificationReliabilityChannelFilter(value) {
+  const token = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (!token || token === "ALL") return null;
+  if (!NOTIFICATION_RELIABILITY_CHANNELS.has(token)) return null;
+  return token;
+}
+
+function parseReliabilityIncidentStatusFilter(value) {
+  const token = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (!token || token === "ALL") return null;
+  if (!RELIABILITY_INCIDENT_STATUSES.has(token)) return null;
+  return token;
+}
+
+function parseReliabilityIncidentSeverityFilter(value) {
+  const token = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (!token || token === "ALL") return null;
+  if (!RELIABILITY_INCIDENT_SEVERITIES.has(token)) return null;
+  return token;
+}
+
+function resolveReliabilitySeverity(summary = {}) {
+  const openCritical = Number(summary?.openCritical || 0);
+  const openWarn = Number(summary?.openWarn || 0);
+  const openTotal = Number(summary?.open || 0);
+  if (openCritical > 0) return "CRITICAL";
+  if (openWarn > 0 || openTotal > 0) return "WARN";
+  return "OK";
+}
+
+function reliabilitySeverityRank(level) {
+  const token = String(level || "")
+    .trim()
+    .toUpperCase();
+  if (token === "CRITICAL") return 3;
+  if (token === "WARN") return 2;
+  if (token === "INFO") return 1;
+  return 0;
+}
+
+function mergeReliabilitySeverity(...levels) {
+  const highest = levels
+    .map((level) => String(level || "").trim().toUpperCase())
+    .sort((a, b) => reliabilitySeverityRank(b) - reliabilitySeverityRank(a))[0];
+  return highest || "OK";
+}
+
+async function loadChurchScopedWebhookInboxSummary(churchId, { provider = "payfast" } = {}) {
+  const providerKey = normalizeReliabilityProvider(provider);
+  const row = await db.one(
+    `
+    with scoped as (
+      select
+        w.status,
+        w.created_at,
+        w.updated_at,
+        coalesce(
+          nullif(w.normalized_event_json->>'churchId', ''),
+          nullif(substring(w.raw_body from '(?:^|&)custom_str1=([^&]+)'), ''),
+          pi.church_id::text
+        ) as resolved_church_id
+      from webhook_inbox w
+      left join payment_intents pi
+        on pi.m_payment_id = nullif(substring(w.raw_body from '(?:^|&)m_payment_id=([^&]+)'), '')
+      where lower(coalesce(w.provider, 'payfast')) = $1
+    )
+    select
+      count(*)::int as total,
+      count(*) filter (where status = 'PENDING')::int as pending,
+      count(*) filter (where status = 'PROCESSING')::int as processing,
+      count(*) filter (where status = 'RETRY')::int as retry,
+      count(*) filter (where status = 'PROCESSED')::int as processed,
+      count(*) filter (where status = 'FAILED')::int as failed,
+      count(*) filter (where status = 'DEAD_LETTER')::int as "deadLetter",
+      min(created_at) filter (where status in ('PENDING','PROCESSING','RETRY')) as "oldestOpenCreatedAt",
+      max(updated_at) as "lastUpdatedAt"
+    from (
+      select
+        status,
+        created_at,
+        updated_at
+      from scoped
+      where resolved_church_id = $2
+    ) filtered
+    `,
+    [providerKey, churchId]
+  );
+  return {
+    provider: providerKey,
+    total: Number(row?.total || 0),
+    pending: Number(row?.pending || 0),
+    processing: Number(row?.processing || 0),
+    retry: Number(row?.retry || 0),
+    processed: Number(row?.processed || 0),
+    failed: Number(row?.failed || 0),
+    deadLetter: Number(row?.deadLetter || 0),
+    oldestOpenCreatedAt: row?.oldestOpenCreatedAt || null,
+    lastUpdatedAt: row?.lastUpdatedAt || null,
+  };
+}
+
+async function loadChurchScopedWebhookInboxRows(churchId, { provider = "payfast", status = null, limit = 50 } = {}) {
+  const providerKey = normalizeReliabilityProvider(provider);
+  return db.manyOrNone(
+    `
+    with scoped as (
+      select
+        w.id,
+        lower(coalesce(w.provider, 'payfast')) as provider,
+        w.endpoint,
+        w.provider_event_id as "providerEventId",
+        w.status,
+        w.attempt_count as "attemptCount",
+        w.next_attempt_at as "nextAttemptAt",
+        w.last_attempted_at as "lastAttemptedAt",
+        w.processed_at as "processedAt",
+        w.locked_at as "lockedAt",
+        w.event_id as "eventId",
+        w.last_error as "lastError",
+        w.normalized_event_json as "normalizedEvent",
+        w.created_at as "createdAt",
+        w.updated_at as "updatedAt",
+        coalesce(
+          nullif(w.normalized_event_json->>'churchId', ''),
+          nullif(substring(w.raw_body from '(?:^|&)custom_str1=([^&]+)'), ''),
+          pi.church_id::text
+        ) as resolved_church_id,
+        coalesce(
+          nullif(w.normalized_event_json->>'providerIntentRef', ''),
+          nullif(substring(w.raw_body from '(?:^|&)m_payment_id=([^&]+)'), ''),
+          pi.m_payment_id
+        ) as "providerIntentRef",
+        coalesce(
+          nullif(w.normalized_event_json->>'providerRef', ''),
+          nullif(substring(w.raw_body from '(?:^|&)pf_payment_id=([^&]+)'), '')
+        ) as "providerRef"
+      from webhook_inbox w
+      left join payment_intents pi
+        on pi.m_payment_id = nullif(substring(w.raw_body from '(?:^|&)m_payment_id=([^&]+)'), '')
+      where lower(coalesce(w.provider, 'payfast')) = $1
+    )
+    select
+      id,
+      provider,
+      endpoint,
+      "providerEventId",
+      status,
+      "attemptCount",
+      "nextAttemptAt",
+      "lastAttemptedAt",
+      "processedAt",
+      "lockedAt",
+      "eventId",
+      "lastError",
+      "normalizedEvent",
+      "providerIntentRef",
+      "providerRef",
+      "createdAt",
+      "updatedAt"
+    from scoped
+    where resolved_church_id = $2
+      and ($3::text is null or status = $3::text)
+    order by "createdAt" desc
+    limit $4
+    `,
+    [providerKey, churchId, status, limit]
+  );
+}
+
+async function findChurchScopedWebhookInboxRow(churchId, rowId, { provider = "payfast" } = {}) {
+  const providerKey = normalizeReliabilityProvider(provider);
+  return db.oneOrNone(
+    `
+    with scoped as (
+      select
+        w.id,
+        w.status,
+        coalesce(
+          nullif(w.normalized_event_json->>'churchId', ''),
+          nullif(substring(w.raw_body from '(?:^|&)custom_str1=([^&]+)'), ''),
+          pi.church_id::text
+        ) as resolved_church_id
+      from webhook_inbox w
+      left join payment_intents pi
+        on pi.m_payment_id = nullif(substring(w.raw_body from '(?:^|&)m_payment_id=([^&]+)'), '')
+      where lower(coalesce(w.provider, 'payfast')) = $1
+    )
+    select id, status
+    from scoped
+    where resolved_church_id = $2
+      and id = $3
+    limit 1
+    `,
+    [providerKey, churchId, rowId]
+  );
+}
+
+async function loadChurchPaymentReconciliationSummary(churchId, { provider = "payfast" } = {}) {
+  const providerKey = normalizeReliabilityProvider(provider);
+  const row = await db.one(
+    `
+    select
+      count(*)::int as total,
+      count(*) filter (where i.status = 'OPEN')::int as open,
+      count(*) filter (where i.status = 'RESOLVED')::int as resolved,
+      count(*) filter (where i.status = 'IGNORED')::int as ignored,
+      count(*) filter (where i.status = 'OPEN' and i.severity = 'WARN')::int as "openWarn",
+      count(*) filter (where i.status = 'OPEN' and i.severity = 'CRITICAL')::int as "openCritical",
+      max(i.last_seen_at) as "lastSeenAt"
+    from payment_reconciliation_incidents i
+    join payment_intents pi on pi.id = i.intent_id
+    where pi.church_id = $1
+      and lower(coalesce(i.provider, 'payfast')) = $2
+    `,
+    [churchId, providerKey]
+  );
+  return {
+    provider: providerKey,
+    total: Number(row?.total || 0),
+    open: Number(row?.open || 0),
+    resolved: Number(row?.resolved || 0),
+    ignored: Number(row?.ignored || 0),
+    openWarn: Number(row?.openWarn || 0),
+    openCritical: Number(row?.openCritical || 0),
+    lastSeenAt: row?.lastSeenAt || null,
+  };
+}
+
+async function loadChurchPaymentReconciliationIncidents(
+  churchId,
+  { provider = "payfast", status = null, severity = null, limit = 50 } = {}
+) {
+  const providerKey = normalizeReliabilityProvider(provider);
+  return db.manyOrNone(
+    `
+    select
+      i.id,
+      i.intent_id as "intentId",
+      i.provider,
+      i.issue_code as "issueCode",
+      i.status,
+      i.severity,
+      i.details,
+      i.first_seen_at as "firstSeenAt",
+      i.last_seen_at as "lastSeenAt",
+      i.resolved_at as "resolvedAt",
+      i.created_at as "createdAt",
+      i.updated_at as "updatedAt",
+      pi.status as "intentStatus",
+      ${PI_SOURCE_TEXT_SQL} as "intentSource",
+      pi.amount as "intentAmount",
+      pi.currency as "intentCurrency",
+      pi.provider_intent_ref as "providerIntentRef",
+      pi.provider_payment_id as "providerPaymentId",
+      pi.m_payment_id as "mPaymentId"
+    from payment_reconciliation_incidents i
+    join payment_intents pi on pi.id = i.intent_id
+    where pi.church_id = $1
+      and lower(coalesce(i.provider, 'payfast')) = $2
+      and ($3::text is null or i.status = $3::text)
+      and ($4::text is null or i.severity = $4::text)
+    order by
+      case i.severity when 'CRITICAL' then 0 when 'WARN' then 1 else 2 end asc,
+      i.last_seen_at desc
+    limit $5
+    `,
+    [churchId, providerKey, status, severity, limit]
+  );
+}
+
+async function loadChurchWebhookAlertSummary(churchId, { provider = "payfast", includeGlobal = true } = {}) {
+  const providerKey = normalizeReliabilityProvider(provider);
+  const row = await db.one(
+    `
+    select
+      count(*)::int as total,
+      count(*) filter (where status = 'OPEN')::int as open,
+      count(*) filter (where status = 'RESOLVED')::int as resolved,
+      count(*) filter (where status = 'IGNORED')::int as ignored,
+      count(*) filter (where status = 'OPEN' and severity = 'WARN')::int as "openWarn",
+      count(*) filter (where status = 'OPEN' and severity = 'CRITICAL')::int as "openCritical",
+      max(last_seen_at) as "lastSeenAt"
+    from webhook_alert_incidents
+    where lower(coalesce(provider, 'payfast')) = $1
+      and (
+        church_id = $2::uuid
+        or ($3::boolean = true and church_id is null)
+      )
+    `,
+    [providerKey, churchId, includeGlobal]
+  );
+  return {
+    provider: providerKey,
+    total: Number(row?.total || 0),
+    open: Number(row?.open || 0),
+    resolved: Number(row?.resolved || 0),
+    ignored: Number(row?.ignored || 0),
+    openWarn: Number(row?.openWarn || 0),
+    openCritical: Number(row?.openCritical || 0),
+    lastSeenAt: row?.lastSeenAt || null,
+  };
+}
+
+async function loadChurchWebhookAlertIncidents(
+  churchId,
+  { provider = "payfast", status = null, severity = null, includeGlobal = true, limit = 50 } = {}
+) {
+  const providerKey = normalizeReliabilityProvider(provider);
+  return db.manyOrNone(
+    `
+    select
+      id,
+      provider,
+      issue_code as "issueCode",
+      scope_key as "scopeKey",
+      church_id as "churchId",
+      status,
+      severity,
+      details,
+      first_seen_at as "firstSeenAt",
+      last_seen_at as "lastSeenAt",
+      resolved_at as "resolvedAt",
+      last_notified_at as "lastNotifiedAt",
+      notify_count as "notifyCount",
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    from webhook_alert_incidents
+    where lower(coalesce(provider, 'payfast')) = $1
+      and (
+        church_id = $2::uuid
+        or ($3::boolean = true and church_id is null)
+      )
+      and ($4::text is null or status = $4::text)
+      and ($5::text is null or severity = $5::text)
+    order by
+      case severity when 'CRITICAL' then 0 when 'WARN' then 1 else 2 end asc,
+      last_seen_at desc
+    limit $6
+    `,
+    [providerKey, churchId, includeGlobal, status, severity, limit]
+  );
+}
+
+async function loadChurchNotificationOutboxSummary(churchId, { channel = null } = {}) {
+  const row = await db.one(
+    `
+    select
+      count(*)::int as total,
+      count(*) filter (where status = 'PENDING')::int as pending,
+      count(*) filter (where status = 'RETRY')::int as retry,
+      count(*) filter (where status = 'SENT')::int as sent,
+      count(*) filter (where status = 'FAILED')::int as failed,
+      min(created_at) filter (where status in ('PENDING', 'RETRY')) as "oldestOpenCreatedAt",
+      max(updated_at) as "lastUpdatedAt"
+    from notification_outbox
+    where church_id = $1
+      and ($2::text is null or channel = $2::text)
+    `,
+    [churchId, channel]
+  );
+  return {
+    channel: channel || "ALL",
+    total: Number(row?.total || 0),
+    pending: Number(row?.pending || 0),
+    retry: Number(row?.retry || 0),
+    sent: Number(row?.sent || 0),
+    failed: Number(row?.failed || 0),
+    oldestOpenCreatedAt: row?.oldestOpenCreatedAt || null,
+    lastUpdatedAt: row?.lastUpdatedAt || null,
+  };
+}
+
+function resolveNotificationOpsEnabled() {
+  const token = String(process.env.NOTIFICATION_OUTBOX_ENABLED || "true")
+    .trim()
+    .toLowerCase();
+  return !["0", "false", "no", "off"].includes(token);
+}
+
+function resolveNotificationPushConfiguration() {
+  const provider = String(process.env.PUSH_PROVIDER || "log")
+    .trim()
+    .toLowerCase() || "log";
+  return {
+    provider,
+    expoAccessTokenConfigured: !!String(process.env.EXPO_ACCESS_TOKEN || "").trim(),
+    outboxEnabled: resolveNotificationOpsEnabled(),
+  };
+}
+
+async function loadChurchNotificationPushHealthSummary(churchId) {
+  const staleDays = Math.min(Math.max(Number(process.env.PUSH_TOKEN_STALE_DAYS || 45), 1), 365);
+
+  const tokenStats = await db.one(
+    `
+    select
+      count(*)::int as "activeTokens",
+      count(*) filter (where lower(coalesce(pt.platform, '')) = 'ios')::int as "iosTokens",
+      count(*) filter (where lower(coalesce(pt.platform, '')) = 'android')::int as "androidTokens",
+      count(*) filter (where lower(coalesce(pt.platform, '')) = 'web')::int as "webTokens",
+      count(*) filter (
+        where pt.token !~ '^(ExponentPushToken|ExpoPushToken)\\[[^\\]]+\\]$'
+      )::int as "unsupportedTokens",
+      count(*) filter (
+        where pt.last_seen_at is null
+          or pt.last_seen_at < now() - ($2::int * interval '1 day')
+      )::int as "staleTokens",
+      count(distinct pt.member_id)::int as "membersWithTokens",
+      max(pt.last_seen_at) as "lastSeenAt"
+    from push_tokens pt
+    join members m on m.id = pt.member_id
+    where m.church_id = $1
+      and pt.revoked_at is null
+    `,
+    [churchId, staleDays]
+  );
+
+  let totalMembers = 0;
+  try {
+    const memberRow = await db.one(
+      `
+      select count(*)::int as total
+      from members
+      where church_id = $1
+        and coalesce(upper(account_type), 'MEMBER') <> 'DEVICE'
+      `,
+      [churchId]
+    );
+    totalMembers = Number(memberRow?.total || 0);
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+    const fallbackRow = await db.one(`select count(*)::int as total from members where church_id = $1`, [churchId]);
+    totalMembers = Number(fallbackRow?.total || 0);
+  }
+
+  const membersWithTokens = Number(tokenStats?.membersWithTokens || 0);
+  return {
+    staleDays,
+    activeTokens: Number(tokenStats?.activeTokens || 0),
+    staleTokens: Number(tokenStats?.staleTokens || 0),
+    unsupportedTokens: Number(tokenStats?.unsupportedTokens || 0),
+    byPlatform: {
+      ios: Number(tokenStats?.iosTokens || 0),
+      android: Number(tokenStats?.androidTokens || 0),
+      web: Number(tokenStats?.webTokens || 0),
+    },
+    membersWithTokens,
+    membersWithoutTokens: Math.max(totalMembers - membersWithTokens, 0),
+    tokenCoverageRatio:
+      totalMembers > 0 ? Math.min(Math.max(membersWithTokens / totalMembers, 0), 1) : 0,
+    lastSeenAt: tokenStats?.lastSeenAt || null,
+  };
+}
+
+async function loadChurchNotificationOutboxRows(churchId, { channel = null, status = null, limit = 60 } = {}) {
+  return db.manyOrNone(
+    `
+    select
+      id,
+      church_id as "churchId",
+      member_id as "memberId",
+      channel,
+      status,
+      to_phone as "toPhone",
+      template_key as "templateKey",
+      payload_json as payload,
+      provider_message_id as "providerMessageId",
+      last_error as "lastError",
+      attempt_count as "attemptCount",
+      last_attempted_at as "lastAttemptedAt",
+      next_attempt_at as "nextAttemptAt",
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    from notification_outbox
+    where church_id = $1
+      and ($2::text is null or channel = $2::text)
+      and ($3::text is null or status = $3::text)
+    order by created_at desc
+    limit $4
+    `,
+    [churchId, channel, status, limit]
+  );
+}
+
+async function loadChurchNotificationDeliverySummary(churchId, { channel = null } = {}) {
+  const row = await db.one(
+    `
+    select
+      count(*)::int as total,
+      count(*) filter (where status = 'SENT')::int as sent,
+      count(*) filter (where status = 'FAILED')::int as failed,
+      count(*) filter (where status = 'RETRY')::int as retry,
+      count(*) filter (where status = 'SKIPPED')::int as skipped,
+      count(*) filter (where status = 'FALLBACK')::int as fallback,
+      max(created_at) as "lastEventAt"
+    from notification_delivery_events
+    where church_id = $1
+      and ($2::text is null or channel = $2::text)
+    `,
+    [churchId, channel]
+  );
+  return {
+    channel: channel || "ALL",
+    total: Number(row?.total || 0),
+    sent: Number(row?.sent || 0),
+    failed: Number(row?.failed || 0),
+    retry: Number(row?.retry || 0),
+    skipped: Number(row?.skipped || 0),
+    fallback: Number(row?.fallback || 0),
+    lastEventAt: row?.lastEventAt || null,
+  };
+}
+
+async function loadChurchNotificationDeliveryRows(churchId, { channel = null, status = null, limit = 80 } = {}) {
+  return db.manyOrNone(
+    `
+    select
+      id,
+      outbox_id as "outboxId",
+      church_id as "churchId",
+      member_id as "memberId",
+      channel,
+      event_type as "eventType",
+      status,
+      provider,
+      provider_message_id as "providerMessageId",
+      error,
+      payload_json as payload,
+      attempt_count as "attemptCount",
+      created_at as "createdAt"
+    from notification_delivery_events
+    where church_id = $1
+      and ($2::text is null or channel = $2::text)
+      and ($3::text is null or status = $3::text)
+    order by created_at desc
+    limit $4
+    `,
+    [churchId, channel, status, limit]
+  );
 }
 
 function parseChurchLifeIntEnv(name, fallback) {
@@ -866,6 +1789,49 @@ function resolveChurchMemberAgeGroup(dateValue) {
   if (age <= CHURCH_LIFE_AGE_BOUNDARIES.youthMax) return "YOUTH";
   if (age >= CHURCH_LIFE_AGE_BOUNDARIES.seniorMin) return "SENIOR";
   return "ADULT";
+}
+
+async function resolveChurchServiceMemberAgeBreakdown({ churchId, serviceId, serviceDate, tx = db } = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  const safeServiceId = String(serviceId || "").trim();
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(safeServiceId)) {
+    return { memberCheckinsCount: 0, adultsCount: 0, youthCount: 0 };
+  }
+  const safeServiceDate = parseDateOnlyOrNull(serviceDate) || todayChurchLifeIsoDate();
+
+  const memberCheckinsRow = await tx.one(
+    `
+    select count(*)::int as count
+    from church_checkins
+    where church_id = $1 and service_id = $2
+    `,
+    [safeChurchId, safeServiceId]
+  );
+  const memberCheckinsCount = Math.max(Number(memberCheckinsRow?.count || 0), 0);
+
+  let youthCount = 0;
+  try {
+    const youthRow = await tx.one(
+      `
+      select
+        count(*) filter (
+          where m.date_of_birth is not null
+            and extract(year from age($3::date, m.date_of_birth::date)) <= $4::int
+        )::int as count
+      from church_checkins c
+      join members m on m.id = c.member_pk and m.church_id = c.church_id
+      where c.church_id = $1 and c.service_id = $2
+      `,
+      [safeChurchId, safeServiceId, safeServiceDate, CHURCH_LIFE_AGE_BOUNDARIES.youthMax]
+    );
+    youthCount = Math.max(Number(youthRow?.count || 0), 0);
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+  }
+
+  if (youthCount > memberCheckinsCount) youthCount = memberCheckinsCount;
+  const adultsCount = Math.max(memberCheckinsCount - youthCount, 0);
+  return { memberCheckinsCount, adultsCount, youthCount };
 }
 
 function normalizeChurchHouseholdChildGender(value) {
@@ -1307,6 +2273,305 @@ function parseXlsxSheetRows(buffer, requestedSheetName = "") {
   return rows;
 }
 
+function listXlsxSheetNames(buffer) {
+  const entries = readZipEntries(buffer);
+  const workbookXml = entries.get("xl/workbook.xml");
+  if (!workbookXml) {
+    throw new Error("Invalid XLSX file: workbook metadata is missing.");
+  }
+  const workbookText = workbookXml.toString("utf8");
+  const sheetMatches = Array.from(workbookText.matchAll(/<sheet\b([^>]*)\/?>/g));
+  if (!sheetMatches.length) {
+    throw new Error("No sheets found in XLSX file.");
+  }
+  const names = [];
+  for (const sheetMatch of sheetMatches) {
+    const attrs = parseXmlAttributes(sheetMatch[1]);
+    const name = String(attrs.name || "").trim();
+    if (name) names.push(name);
+  }
+  if (!names.length) {
+    throw new Error("No sheets found in XLSX file.");
+  }
+  return names;
+}
+
+function scoreMemberImportHeaderTokenForField(fieldKey, headerToken) {
+  const token = normalizeMemberImportHeaderToken(headerToken);
+  if (!token) return 0;
+  const aliases = CHURCH_MEMBER_IMPORT_FIELD_ALIAS_TOKENS[fieldKey] || [];
+  let best = 0;
+  for (const alias of aliases) {
+    if (!alias) continue;
+    if (token === alias) return 100;
+    if (token.includes(alias) || alias.includes(token)) {
+      const overlap = Math.min(token.length, alias.length) / Math.max(token.length, alias.length);
+      if (overlap >= 0.55) {
+        best = Math.max(best, Math.round(72 * overlap));
+      }
+    }
+  }
+  return best;
+}
+
+function detectMemberImportHeaderRow(rawRows = [], { withMeta = false } = {}) {
+  const rows = Array.isArray(rawRows) ? rawRows : [];
+  if (!rows.length) {
+    const empty = { index: 0, accepted: false, score: Number.NEGATIVE_INFINITY, recognized: 0, cellCount: 0 };
+    return withMeta ? empty : 0;
+  }
+  const inspectCount = Math.min(rows.length, 20);
+  let best = { index: 0, recognized: 0, score: Number.NEGATIVE_INFINITY, cellCount: 0 };
+
+  for (let index = 0; index < inspectCount; index += 1) {
+    const source = Array.isArray(rows[index]) ? rows[index] : [];
+    const cells = source.map((cell) => String(cell || "").trim()).filter(Boolean);
+    if (!cells.length) continue;
+
+    let score = 0;
+    let recognized = 0;
+    const seen = new Set();
+    for (const cell of cells) {
+      const token = normalizeMemberImportHeaderToken(cell);
+      if (!token) continue;
+      if (seen.has(token)) score -= 4;
+      seen.add(token);
+      if (/^\d+$/.test(token)) score -= 10;
+
+      let tokenBest = 0;
+      for (const field of CHURCH_MEMBER_IMPORT_TARGET_FIELDS) {
+        tokenBest = Math.max(tokenBest, scoreMemberImportHeaderTokenForField(field.key, token));
+      }
+      if (tokenBest >= 90) recognized += 1;
+      else if (tokenBest >= 65) recognized += 0.5;
+      score += tokenBest;
+    }
+
+    if (cells.length > 10) {
+      score -= (cells.length - 10) * 2;
+    }
+
+    if (
+      score > best.score ||
+      (score === best.score && recognized > best.recognized) ||
+      (score === best.score && recognized === best.recognized && cells.length > best.cellCount)
+    ) {
+      best = { index, score, recognized, cellCount: cells.length };
+    }
+  }
+
+  const accepted = best.recognized >= 2 && best.score >= 120;
+  if (withMeta) {
+    return {
+      index: accepted ? best.index : 0,
+      accepted,
+      score: best.score,
+      recognized: best.recognized,
+      cellCount: best.cellCount,
+    };
+  }
+  return accepted ? best.index : 0;
+}
+
+function detectMemberImportHeaderRowIndex(rawRows = []) {
+  return detectMemberImportHeaderRow(rawRows, { withMeta: false });
+}
+
+function buildMemberImportTableFromRows(rawRows, { sheetName = null, headerRowIndex = null, throwOnNoBody = true } = {}) {
+  const rows = Array.isArray(rawRows) ? rawRows : [];
+  if (!rows.length) {
+    if (throwOnNoBody) throw new Error("No rows found in the import file.");
+    return { headerRowIndex: 0, headers: [], rows: [] };
+  }
+
+  const resolvedHeaderRowIndex =
+    Number.isInteger(headerRowIndex) && headerRowIndex >= 0 ? headerRowIndex : detectMemberImportHeaderRowIndex(rows);
+  const headers = uniquifyImportHeaders(rows[resolvedHeaderRowIndex] || []);
+  const bodyRows = rows
+    .slice(resolvedHeaderRowIndex + 1)
+    .map((cells, index) => {
+      const values = {};
+      headers.forEach((header, headerIndex) => {
+        values[header] = String(cells?.[headerIndex] ?? "").trim();
+      });
+      const hasAnyValue = Object.values(values).some((value) => String(value || "").trim() !== "");
+      if (!hasAnyValue) return null;
+      return {
+        lineNumber: index + resolvedHeaderRowIndex + 2,
+        sheetName: sheetName || null,
+        values,
+      };
+    })
+    .filter(Boolean);
+
+  if (!bodyRows.length && throwOnNoBody) {
+    throw new Error("No member rows found below the header row.");
+  }
+
+  return {
+    headerRowIndex: resolvedHeaderRowIndex,
+    headers,
+    rows: bodyRows,
+  };
+}
+
+function mergeMemberImportSheetTables(sheetTables = []) {
+  const tables = Array.isArray(sheetTables) ? sheetTables.filter(Boolean) : [];
+  if (!tables.length) {
+    throw new Error("No member-like sheets were detected in the workbook.");
+  }
+
+  const globalHeaders = [];
+  const globalHeaderByKey = new Map();
+  const mergedRows = [];
+  const sheetNames = [];
+
+  for (const table of tables) {
+    const localHeaders = Array.isArray(table?.headers) ? table.headers : [];
+    const localRows = Array.isArray(table?.rows) ? table.rows : [];
+    const localToGlobal = new Map();
+
+    for (const header of localHeaders) {
+      const label = String(header || "").trim();
+      if (!label) continue;
+      const key = label.toLowerCase();
+      if (!globalHeaderByKey.has(key)) {
+        globalHeaderByKey.set(key, label);
+        globalHeaders.push(label);
+      }
+      localToGlobal.set(label, globalHeaderByKey.get(key));
+    }
+
+    const tableSheetName = String(table?.sheetName || "").trim() || null;
+    if (tableSheetName && !sheetNames.includes(tableSheetName)) {
+      sheetNames.push(tableSheetName);
+    }
+
+    for (const row of localRows) {
+      const values = {};
+      for (const header of localHeaders) {
+        const globalHeader = localToGlobal.get(header);
+        if (!globalHeader) continue;
+        values[globalHeader] = String(row?.values?.[header] ?? "").trim();
+      }
+      const hasAnyValue = Object.values(values).some((value) => String(value || "").trim() !== "");
+      if (!hasAnyValue) continue;
+      mergedRows.push({
+        lineNumber: Number(row?.lineNumber || 0),
+        sheetName: row?.sheetName || tableSheetName,
+        values,
+      });
+    }
+  }
+
+  if (!mergedRows.length) {
+    throw new Error("No member rows found in detected workbook sheets.");
+  }
+
+  return {
+    headerRowIndex: Number(tables[0]?.headerRowIndex || 0),
+    headers: globalHeaders,
+    rows: mergedRows,
+    sheetNames,
+  };
+}
+
+function normalizeImportBooleanToken(value) {
+  const token = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  if (!token) return null;
+  if (["1", "true", "yes", "y", "on"].includes(token)) return true;
+  if (["0", "false", "no", "n", "off"].includes(token)) return false;
+  return null;
+}
+
+function buildMemberImportColumnStats(headers = [], tableRows = []) {
+  const statsByHeader = new Map();
+  for (const header of headers) {
+    statsByHeader.set(String(header || ""), {
+      nonEmpty: 0,
+      email: 0,
+      phone: 0,
+      date: 0,
+      boolean: 0,
+      baptism: 0,
+      nameLike: 0,
+      memberIdLike: 0,
+      longText: 0,
+      delimited: 0,
+    });
+  }
+
+  const sampleRows = (Array.isArray(tableRows) ? tableRows : []).slice(0, 300);
+  for (const row of sampleRows) {
+    for (const header of headers) {
+      const stat = statsByHeader.get(String(header || ""));
+      if (!stat) continue;
+      const text = String(row?.values?.[header] ?? "").trim();
+      if (!text) continue;
+      stat.nonEmpty += 1;
+
+      if (normalizeImportEmail(text)) stat.email += 1;
+
+      const normalizedPhone = normalizeImportPhone(text);
+      const phoneDigits = String(normalizedPhone || "").replace(/\D+/g, "");
+      if (phoneDigits.length >= 9 && phoneDigits.length <= 15) stat.phone += 1;
+
+      const parsedDate = parseImportDateValue(text);
+      if (parsedDate?.value && !parsedDate?.error) stat.date += 1;
+
+      if (normalizeImportBooleanToken(text) !== null) stat.boolean += 1;
+
+      const baptismToken = normalizeUpperToken(text);
+      if (["YES", "NO", "UNKNOWN", "Y", "N", "TRUE", "FALSE", "1", "0", "BAPTISED", "BAPTIZED"].includes(baptismToken)) {
+        stat.baptism += 1;
+      }
+
+      if (/[a-z]/i.test(text) && /\s/.test(text) && !/@/.test(text) && text.length <= 160) {
+        stat.nameLike += 1;
+      }
+      if (/^[a-z0-9][a-z0-9._/-]{2,}$/i.test(text) && !/@/.test(text) && !/\s/.test(text)) {
+        stat.memberIdLike += 1;
+      }
+      if (text.length >= 24) stat.longText += 1;
+      if (/[;,]/.test(text)) stat.delimited += 1;
+    }
+  }
+
+  return statsByHeader;
+}
+
+function inferMemberImportFieldScore(fieldKey, stats) {
+  const nonEmpty = Number(stats?.nonEmpty || 0);
+  if (!nonEmpty) return 0;
+  const ratio = (key) => Number(stats?.[key] || 0) / nonEmpty;
+  switch (fieldKey) {
+    case "email":
+      return ratio("email") >= 0.6 ? Math.round(75 + ratio("email") * 20) : 0;
+    case "phone":
+      return ratio("phone") >= 0.6 ? Math.round(72 + ratio("phone") * 20) : 0;
+    case "dateOfBirth":
+    case "joinDate":
+      return ratio("date") >= 0.6 ? Math.round(55 + ratio("date") * 20) : 0;
+    case "consentData":
+    case "consentContact":
+      return ratio("boolean") >= 0.7 ? Math.round(58 + ratio("boolean") * 20) : 0;
+    case "baptismStatus":
+      return ratio("baptism") >= 0.65 ? Math.round(62 + ratio("baptism") * 20) : 0;
+    case "fullName":
+      return ratio("nameLike") >= 0.6 ? Math.round(48 + ratio("nameLike") * 24) : 0;
+    case "memberId":
+      return ratio("memberIdLike") >= 0.6 ? Math.round(50 + ratio("memberIdLike") * 22) : 0;
+    case "notes":
+      return ratio("longText") >= 0.55 ? Math.round(52 + ratio("longText") * 20) : 0;
+    case "ministryTags":
+      return ratio("delimited") >= 0.4 ? Math.round(44 + ratio("delimited") * 20) : 0;
+    default:
+      return 0;
+  }
+}
+
 function parseMemberImportFileTable({ fileName, fileBase64, mimeType, sheetName }) {
   const payload = decodeBase64Payload(fileBase64);
   if (!payload.length) {
@@ -1324,32 +2589,71 @@ function parseMemberImportFileTable({ fileName, fileBase64, mimeType, sheetName 
     throw new Error("Unsupported file type. Upload a .csv or .xlsx file.");
   }
 
-  const rows = fileType === "xlsx" ? parseXlsxSheetRows(payload, sheetName) : parseCsvTableRows(payload.toString("utf8"));
-  if (!rows.length) {
-    throw new Error("No rows found in the import file.");
+  const normalizedSheetName = String(sheetName || "").trim();
+  if (fileType === "xlsx") {
+    if (normalizedSheetName) {
+      const rows = parseXlsxSheetRows(payload, normalizedSheetName);
+      const parsed = buildMemberImportTableFromRows(rows, { sheetName: normalizedSheetName });
+      return {
+        fileType,
+        headerRowIndex: parsed.headerRowIndex,
+        headers: parsed.headers,
+        rows: parsed.rows,
+        sheetNames: [normalizedSheetName],
+      };
+    }
+
+    const workbookSheetNames = listXlsxSheetNames(payload);
+    const detectedTables = [];
+    for (const workbookSheetName of workbookSheetNames) {
+      const sheetRows = parseXlsxSheetRows(payload, workbookSheetName);
+      if (!sheetRows.length) continue;
+      const headerMeta = detectMemberImportHeaderRow(sheetRows, { withMeta: true });
+      if (!headerMeta.accepted) continue;
+      const parsed = buildMemberImportTableFromRows(sheetRows, {
+        sheetName: workbookSheetName,
+        headerRowIndex: headerMeta.index,
+        throwOnNoBody: false,
+      });
+      if (parsed.rows.length) {
+        detectedTables.push({
+          ...parsed,
+          sheetName: workbookSheetName,
+        });
+      }
+    }
+
+    if (detectedTables.length) {
+      const merged = mergeMemberImportSheetTables(detectedTables);
+      return {
+        fileType,
+        headerRowIndex: merged.headerRowIndex,
+        headers: merged.headers,
+        rows: merged.rows,
+        sheetNames: merged.sheetNames,
+      };
+    }
+
+    const fallbackSheetName = workbookSheetNames[0];
+    const fallbackRows = parseXlsxSheetRows(payload, fallbackSheetName);
+    const fallback = buildMemberImportTableFromRows(fallbackRows, { sheetName: fallbackSheetName });
+    return {
+      fileType,
+      headerRowIndex: fallback.headerRowIndex,
+      headers: fallback.headers,
+      rows: fallback.rows,
+      sheetNames: [fallbackSheetName],
+    };
   }
 
-  const headers = uniquifyImportHeaders(rows[0]);
-  const bodyRows = rows
-    .slice(1)
-    .map((cells, index) => {
-      const values = {};
-      headers.forEach((header, headerIndex) => {
-        values[header] = String(cells?.[headerIndex] ?? "").trim();
-      });
-      const hasAnyValue = Object.values(values).some((value) => String(value || "").trim() !== "");
-      if (!hasAnyValue) return null;
-      return {
-        lineNumber: index + 2,
-        values,
-      };
-    })
-    .filter(Boolean);
-
+  const rows = parseCsvTableRows(payload.toString("utf8"));
+  const parsed = buildMemberImportTableFromRows(rows);
   return {
     fileType,
-    headers,
-    rows: bodyRows,
+    headerRowIndex: parsed.headerRowIndex,
+    headers: parsed.headers,
+    rows: parsed.rows,
+    sheetNames: [],
   };
 }
 
@@ -1360,46 +2664,39 @@ function normalizeMemberImportHeaderToken(value) {
     .replace(/[^a-z0-9]+/g, "");
 }
 
-function buildMemberImportRecommendedMapping(headers = []) {
-  const aliasesByField = {
-    fullName: ["fullname", "name", "membername"],
-    memberId: ["memberid", "id", "churchmemberid", "membernumber"],
-    email: ["email", "emailaddress", "mail"],
-    phone: ["phone", "phonenumber", "mobile", "cell", "cellphone", "telephone", "contactnumber"],
-    dateOfBirth: ["dateofbirth", "dob", "birthdate", "birth"],
-    joinDate: ["joindate", "joinedon", "datejoined", "joineddate"],
-    householdName: ["householdname", "household", "familyname"],
-    householdRole: ["householdrole", "familyrole", "relationship"],
-    addressLine1: ["addressline1", "address1", "streetaddress", "street"],
-    addressLine2: ["addressline2", "address2", "unit", "building"],
-    suburb: ["suburb", "area"],
-    city: ["city", "town"],
-    province: ["province", "state", "region"],
-    postalCode: ["postalcode", "postcode", "zipcode", "zip"],
-    country: ["country", "nation"],
-    alternatePhone: ["alternatephone", "altphone", "secondaryphone"],
-    whatsappNumber: ["whatsappnumber", "whatsapp", "whatsappphone"],
-    occupation: ["occupation", "job", "profession"],
-    emergencyContactName: ["emergencycontactname", "emergencyname", "nextofkinname"],
-    emergencyContactPhone: ["emergencycontactphone", "emergencyphone", "nextofkinphone"],
-    emergencyContactRelation: ["emergencycontactrelation", "emergencyrelation", "nextofkinrelation"],
-    ministryTags: ["ministrytags", "tags", "ministries", "groups"],
-    consentData: ["consentdata", "dataconsent"],
-    consentContact: ["consentcontact", "contactconsent", "marketingconsent"],
-    notes: ["notes", "note", "comments", "remarks"],
-    baptismStatus: ["baptismstatus", "baptized", "baptised", "baptism"],
-  };
-
+function buildMemberImportRecommendedMapping(headers = [], tableRows = []) {
   const indexedHeaders = headers.map((header) => ({
     header,
     token: normalizeMemberImportHeaderToken(header),
   }));
+  const statsByHeader = buildMemberImportColumnStats(headers, tableRows);
   const mapping = {};
+  const usedHeaders = new Set();
+  const priority = ["fullName", "memberId", "email", "phone", "dateOfBirth", "joinDate", "baptismStatus", "consentData", "consentContact"];
+  const orderedFieldKeys = [
+    ...priority,
+    ...CHURCH_MEMBER_IMPORT_TARGET_FIELDS.map((field) => field.key).filter((key) => !priority.includes(key)),
+  ];
 
-  for (const field of CHURCH_MEMBER_IMPORT_TARGET_FIELDS) {
-    const aliases = aliasesByField[field.key] || [];
-    const hit = indexedHeaders.find((entry) => aliases.includes(entry.token));
-    mapping[field.key] = hit ? hit.header : null;
+  for (const fieldKey of orderedFieldKeys) {
+    let best = { header: null, score: 0 };
+    for (const entry of indexedHeaders) {
+      if (!entry?.header || usedHeaders.has(entry.header)) continue;
+      const aliasScore = scoreMemberImportHeaderTokenForField(fieldKey, entry.token);
+      const inferenceScore = inferMemberImportFieldScore(fieldKey, statsByHeader.get(entry.header));
+      const combinedScore = aliasScore > 0 ? aliasScore : inferenceScore;
+      if (combinedScore > best.score) {
+        best = { header: entry.header, score: combinedScore };
+      }
+    }
+    const isCoreField = priority.includes(fieldKey);
+    const minScore = isCoreField ? 55 : 78;
+    if (best.header && best.score >= minScore) {
+      mapping[fieldKey] = best.header;
+      usedHeaders.add(best.header);
+    } else {
+      mapping[fieldKey] = null;
+    }
   }
 
   return mapping;
@@ -1412,9 +2709,9 @@ function normalizeMemberImportDuplicateMode(value) {
   return CHURCH_MEMBER_IMPORT_DUPLICATE_MODES.has(key) ? key : "skip";
 }
 
-function normalizeMemberImportMapping(mappingRaw, headers = []) {
+function normalizeMemberImportMapping(mappingRaw, headers = [], tableRows = []) {
   const allowed = new Set(headers.map((header) => String(header || "")));
-  const recommended = buildMemberImportRecommendedMapping(headers);
+  const recommended = buildMemberImportRecommendedMapping(headers, tableRows);
   const payload = mappingRaw && typeof mappingRaw === "object" && !Array.isArray(mappingRaw) ? mappingRaw : {};
   const mapping = {};
 
@@ -1504,9 +2801,11 @@ async function loadMemberImportExistingLookup(churchId, preparedRows) {
   const emails = [];
   const phones = [];
   const memberIds = [];
+  const fullNameDateOfBirthKeys = [];
   const seenEmail = new Set();
   const seenPhone = new Set();
   const seenMemberId = new Set();
+  const seenFullNameDateOfBirth = new Set();
 
   for (const row of preparedRows) {
     if (!row || row.errors?.length) continue;
@@ -1531,13 +2830,21 @@ async function loadMemberImportExistingLookup(churchId, preparedRows) {
         memberIds.push(key);
       }
     }
+    if (row.dedupeBy === "fullNameDateOfBirth" && row.dedupeValue) {
+      const key = String(row.dedupeValue || "").toLowerCase();
+      if (!seenFullNameDateOfBirth.has(key)) {
+        seenFullNameDateOfBirth.add(key);
+        fullNameDateOfBirthKeys.push(key);
+      }
+    }
   }
 
-  if (!emails.length && !phones.length && !memberIds.length) {
+  if (!emails.length && !phones.length && !memberIds.length && !fullNameDateOfBirthKeys.length) {
     return {
       byEmail: new Map(),
       byPhone: new Map(),
       byMemberId: new Map(),
+      byFullNameDateOfBirth: new Map(),
     };
   }
 
@@ -1557,15 +2864,24 @@ async function loadMemberImportExistingLookup(churchId, preparedRows) {
         (cardinality($2::text[]) > 0 and lower(coalesce(email, '')) = any($2::text[]))
         or (cardinality($3::text[]) > 0 and regexp_replace(coalesce(phone, ''), '[^0-9]+', '', 'g') = any($3::text[]))
         or (cardinality($4::text[]) > 0 and lower(coalesce(member_id, '')) = any($4::text[]))
+        or (
+          cardinality($5::text[]) > 0
+          and (
+            lower(regexp_replace(coalesce(full_name, ''), '[^a-z0-9]+', '', 'g'))
+            || '|'
+            || coalesce(to_char(date_of_birth::date, 'YYYY-MM-DD'), '')
+          ) = any($5::text[])
+        )
       )
     order by updated_at desc nulls last, created_at desc nulls last
     `,
-    [churchId, emails, phones, memberIds]
+    [churchId, emails, phones, memberIds, fullNameDateOfBirthKeys]
   );
 
   const byEmail = new Map();
   const byPhone = new Map();
   const byMemberId = new Map();
+  const byFullNameDateOfBirth = new Map();
   for (const row of rows) {
     const email = String(row?.email || "")
       .trim()
@@ -1574,13 +2890,22 @@ async function loadMemberImportExistingLookup(churchId, preparedRows) {
     const memberId = String(row?.memberId || "")
       .trim()
       .toLowerCase();
+    const normalizedNameToken = String(row?.fullName || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "");
+    const dateToken = row?.dateOfBirth ? formatDateIsoLike(row.dateOfBirth) : "";
+    const fullNameDateOfBirthKey = normalizedNameToken ? `${normalizedNameToken}|${dateToken || ""}` : "";
 
     if (email && !byEmail.has(email)) byEmail.set(email, row);
     if (phoneDigits && !byPhone.has(phoneDigits)) byPhone.set(phoneDigits, row);
     if (memberId && !byMemberId.has(memberId)) byMemberId.set(memberId, row);
+    if (fullNameDateOfBirthKey && !byFullNameDateOfBirth.has(fullNameDateOfBirthKey)) {
+      byFullNameDateOfBirth.set(fullNameDateOfBirthKey, row);
+    }
   }
 
-  return { byEmail, byPhone, byMemberId };
+  return { byEmail, byPhone, byMemberId, byFullNameDateOfBirth };
 }
 
 function prepareMemberImportRows(tableRows, mapping, duplicateMode = "skip") {
@@ -1637,8 +2962,17 @@ function prepareMemberImportRows(tableRows, mapping, duplicateMode = "skip") {
       }
     }
 
-    const dedupeBy = email ? "email" : phone ? "phone" : memberId ? "memberId" : null;
-    const dedupeValue = dedupeBy === "email" ? email : dedupeBy === "phone" ? phone : dedupeBy === "memberId" ? memberId : null;
+    const normalizedNameToken = String(fullName || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "");
+    let dedupeBy = email ? "email" : phone ? "phone" : memberId ? "memberId" : null;
+    let dedupeValue = dedupeBy === "email" ? email : dedupeBy === "phone" ? phone : dedupeBy === "memberId" ? memberId : null;
+    if ((!dedupeBy || !dedupeValue) && normalizedNameToken) {
+      dedupeBy = "fullNameDateOfBirth";
+      dedupeValue = dobParsed.value ? `${normalizedNameToken}|${dobParsed.value}` : normalizedNameToken;
+      warnings.push("No email, phone, or memberId. Using fullName/dateOfBirth for dedupe.");
+    }
     if (!dedupeBy || !dedupeValue) {
       errors.push("Row must include email, phone, or memberId for deduplication.");
     }
@@ -1649,6 +2983,8 @@ function prepareMemberImportRows(tableRows, mapping, duplicateMode = "skip") {
           ? `phone:${String(dedupeValue || "").replace(/\D+/g, "")}`
           : dedupeBy === "memberId"
             ? `memberId:${String(dedupeValue || "").toLowerCase()}`
+            : dedupeBy === "fullNameDateOfBirth"
+              ? `fullNameDateOfBirth:${String(dedupeValue || "")}`
             : "";
 
     let duplicateInFileOfLine = null;
@@ -1795,6 +3131,8 @@ function resolvePreparedMemberImportActions(preparedRows, lookup, duplicateMode 
       existing = lookup.byPhone.get(String(row.dedupeValue || "").replace(/\D+/g, "")) || null;
     } else if (row.dedupeBy === "memberId") {
       existing = lookup.byMemberId.get(String(row.dedupeValue || "").toLowerCase()) || null;
+    } else if (row.dedupeBy === "fullNameDateOfBirth") {
+      existing = lookup.byFullNameDateOfBirth.get(String(row.dedupeValue || "").toLowerCase()) || null;
     }
     row.existingMember = existing || null;
 
@@ -1830,6 +3168,7 @@ function resolvePreparedMemberImportActions(preparedRows, lookup, duplicateMode 
 function projectPreparedImportRowForResponse(row) {
   return {
     rowNumber: row?.rowNumber ?? null,
+    sheetName: row?.source?.sheetName || null,
     action: row?.action || "ERROR",
     reason: row?.reason || null,
     dedupeBy: row?.dedupeBy || null,
@@ -1929,10 +3268,10 @@ async function upsertChurchMemberProfileFromImport({
       existing?.emergencyContactRelation,
       null
     ),
-    ministryTags:
-      typeof profilePatch?.ministryTags === "undefined"
-        ? normalizeStringArray(existing?.ministryTags || [])
-        : normalizeStringArray(profilePatch?.ministryTags || []),
+    ministryTags: normalizeChurchMemberMinistryTags(
+      typeof profilePatch?.ministryTags === "undefined" ? existing?.ministryTags || [] : profilePatch?.ministryTags || [],
+      { profileType: profilePatch?.profileType }
+    ),
     joinDate: coalesceImportValue(profilePatch?.joinDate, formatDateIsoLike(existing?.joinDate), null),
     notes: coalesceImportValue(profilePatch?.notes, existing?.notes, null),
     baptismStatus: normalizeChurchMemberBaptismStatus(
@@ -2049,6 +3388,8 @@ function normalizeMemberImportExecutionError(err) {
     "sheet data",
     "no rows found",
     "no sheets found",
+    "member-like sheets",
+    "workbook sheets",
     "fullName is required",
     "row must include",
     "existing member could not be loaded",
@@ -2138,6 +3479,83 @@ async function createChurchMemberFromImportRow({
   });
 }
 
+async function provisionChurchHouseholdChildMember({
+  churchId,
+  parentMember = null,
+  childName,
+  dateOfBirth = null,
+  relationship = "CHILD",
+  actorId = null,
+} = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  const safeName = formatChurchPersonName(childName).slice(0, 160);
+  if (!UUID_REGEX.test(safeChurchId) || !safeName) return null;
+
+  const parentName = String(parentMember?.fullName || "").trim().slice(0, 120) || null;
+  const parentPhone = String(parentMember?.phone || "").trim().slice(0, 40) || null;
+  const parentMemberId = String(parentMember?.memberId || "").trim() || null;
+  const placeholderPasswordHash = await bcrypt.hash(crypto.randomUUID(), 10);
+
+  const created = await createChurchMemberFromImportRow({
+    churchId: safeChurchId,
+    actorId: actorId || null,
+    placeholderPasswordHash,
+    row: {
+      memberPatch: {
+        fullName: safeName,
+        dateOfBirth: dateOfBirth || null,
+      },
+      profilePatch: {
+        householdName: parentName,
+        householdRole: normalizeChurchHouseholdRelationship(relationship || "CHILD"),
+        emergencyContactName: parentName,
+        emergencyContactPhone: parentPhone,
+        emergencyContactRelation: "PARENT",
+        joinDate: formatDateIsoLike(new Date()),
+        notes: "Auto-created from household child profile.",
+        ministryTags: ["children"],
+      },
+    },
+  });
+  if (!created?.id) return null;
+
+  try {
+    await db.none(
+      `
+      update members
+      set
+        profile_claimed_at = null,
+        profile_claim_source = 'IMPORTED',
+        updated_at = now()
+      where id = $1 and church_id = $2
+      `,
+      [created.id, safeChurchId]
+    );
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+  }
+
+  try {
+    await ensureChurchMemberIdentifiers(safeChurchId);
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+  }
+
+  const linked = await findMemberInChurchByUuid(safeChurchId, created.id);
+  if (linked) return linked;
+  return {
+    id: created.id,
+    churchId: safeChurchId,
+    memberId: created.memberId || parentMemberId || null,
+    fullName: created.fullName || safeName,
+    phone: created.phone || null,
+    email: created.email || null,
+    role: created.role || "member",
+    dateOfBirth: created.dateOfBirth || dateOfBirth || null,
+    createdAt: created.createdAt || null,
+  };
+}
+
 async function updateChurchMemberFromImportRow({ churchId, row, actorId = null } = {}) {
   const existingMemberId = String(row?.existingMember?.id || "").trim();
   if (!UUID_REGEX.test(existingMemberId)) {
@@ -2212,7 +3630,8 @@ async function updateChurchMemberFromImportRow({ churchId, row, actorId = null }
 async function findChurchMemberByReference(churchId, memberRef) {
   const ref = String(memberRef || "").trim();
   if (!ref) return null;
-  return db.oneOrNone(
+  const normalizedNameRef = ref.replace(/\s+/g, " ").trim();
+  const primaryMatch = await db.oneOrNone(
     `
     select
       id,
@@ -2226,6 +3645,7 @@ async function findChurchMemberByReference(churchId, memberRef) {
       date_of_birth as "dateOfBirth"
     from members
     where church_id=$1
+      and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
       and (
         id::text = $2
         or member_id = $2
@@ -2236,6 +3656,649 @@ async function findChurchMemberByReference(churchId, memberRef) {
     `,
     [churchId, ref]
   );
+  if (primaryMatch) return primaryMatch;
+
+  // Allow parent/member lookup by exact full name when unique within the church.
+  // This helps child-parent linking flows where staff only know names.
+  const byNameExact = await db.any(
+    `
+    select
+      id,
+      member_id,
+      member_id as "memberId",
+      full_name,
+      full_name as "fullName",
+      phone,
+      email,
+      role,
+      date_of_birth as "dateOfBirth"
+    from members
+    where church_id=$1
+      and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+      and lower(regexp_replace(trim(coalesce(full_name, '')), '[[:space:]]+', ' ', 'g')) = lower($2)
+    limit 2
+    `,
+    [churchId, normalizedNameRef]
+  );
+  if (Array.isArray(byNameExact) && byNameExact.length === 1) return byNameExact[0];
+
+  // Fallback: allow unique partial name matches, e.g. "Mzwakhe" or "Mzwakhe Mzizi".
+  // If multiple rows match, caller should provide a more specific reference.
+  const hasAlphabeticToken = /[a-z]/i.test(normalizedNameRef);
+  if (hasAlphabeticToken && normalizedNameRef.length >= 3) {
+    const likeToken = `%${normalizedNameRef
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => part.replace(/[%_\\]/g, "\\$&"))
+      .join("%")}%`;
+    const byNamePartial = await db.any(
+      `
+      select
+        id,
+        member_id,
+        member_id as "memberId",
+        full_name,
+        full_name as "fullName",
+        phone,
+        email,
+        role,
+        date_of_birth as "dateOfBirth"
+      from members
+      where church_id=$1
+        and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        and lower(regexp_replace(trim(coalesce(full_name, '')), '[[:space:]]+', ' ', 'g')) like lower($2) escape '\\'
+      order by full_name asc nulls last, member_id asc nulls last
+      limit 2
+      `,
+      [churchId, likeToken]
+    );
+    if (Array.isArray(byNamePartial) && byNamePartial.length === 1) return byNamePartial[0];
+  }
+
+  return null;
+}
+
+function normalizeVisitorEmail(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  if (!raw) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) return null;
+  return raw;
+}
+
+function normalizeVisitorPhone(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const compact = raw.replace(/[^\d+]/g, "");
+  return compact || null;
+}
+
+function normalizeStreamAttendeeType(value) {
+  const token = String(value || "")
+    .trim()
+    .toUpperCase();
+  return token === "MEMBER" ? "MEMBER" : "VISITOR";
+}
+
+function normalizeStreamPlatform(value) {
+  const raw = String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40);
+  return raw || "OTHER";
+}
+
+function normalizeStreamLocation(value) {
+  return String(value || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .slice(0, 160);
+}
+
+function buildServiceStreamCheckinDedupeKey({
+  attendeeType = "VISITOR",
+  memberPk = null,
+  fullName = "",
+  phone = "",
+  email = "",
+  streamPlatform = "OTHER",
+  viewerLocation = "",
+} = {}) {
+  const safeType = normalizeStreamAttendeeType(attendeeType);
+  const safeMemberPk = String(memberPk || "").trim();
+  if (safeType === "MEMBER" && UUID_REGEX.test(safeMemberPk)) {
+    return `MEMBER:${safeMemberPk}`;
+  }
+
+  const safeEmail = normalizeVisitorEmail(email);
+  if (safeEmail) return `VISITOR:EMAIL:${safeEmail}`;
+
+  const safePhone = normalizeVisitorPhone(phone);
+  if (safePhone) return `VISITOR:PHONE:${safePhone}`;
+
+  const seed = [
+    String(fullName || "")
+      .trim()
+      .toLowerCase(),
+    normalizeStreamPlatform(streamPlatform),
+    normalizeStreamLocation(viewerLocation).toLowerCase(),
+  ].join("|");
+  const digest = crypto.createHash("sha1").update(seed).digest("hex").slice(0, 24);
+  return `VISITOR:HASH:${digest}`;
+}
+
+async function findOrCreateChurchVisitorMember({
+  churchId,
+  visitorName,
+  visitorPhone = null,
+  visitorEmail = null,
+  visitorDateOfBirth = null,
+  actorId = null,
+} = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  const safeName = String(visitorName || "").trim().slice(0, 160);
+  const safePhone = normalizeVisitorPhone(visitorPhone);
+  const safeEmail = normalizeVisitorEmail(visitorEmail);
+  const safeVisitorDateOfBirthInput = String(visitorDateOfBirth || "").trim();
+  const safeVisitorDateOfBirth = safeVisitorDateOfBirthInput ? parseChurchLifeDate(safeVisitorDateOfBirthInput) : null;
+  if (!UUID_REGEX.test(safeChurchId)) throw new Error("Invalid churchId.");
+  if (!safeName) throw new Error("visitorName is required.");
+  if (safeVisitorDateOfBirthInput && !safeVisitorDateOfBirth) throw new Error("visitorDateOfBirth must be YYYY-MM-DD.");
+
+  const backfillExistingMemberDateOfBirth = async (existingMember) => {
+    if (!existingMember?.id || !safeVisitorDateOfBirth) return existingMember;
+    if (formatDateIsoLike(existingMember?.dateOfBirth)) return existingMember;
+    try {
+      await db.none(
+        `
+        update members
+        set date_of_birth = $3::date, updated_at = now()
+        where church_id = $1 and id = $2::uuid and date_of_birth is null
+        `,
+        [safeChurchId, existingMember.id, safeVisitorDateOfBirth]
+      );
+      const refreshed = await findMemberInChurchByUuid(safeChurchId, existingMember.id);
+      return refreshed || { ...existingMember, dateOfBirth: safeVisitorDateOfBirth };
+    } catch (err) {
+      if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+      return existingMember;
+    }
+  };
+
+  if (safePhone) {
+    const existingByPhone = await findChurchMemberByReference(safeChurchId, safePhone);
+    if (existingByPhone) {
+      const patched = await backfillExistingMemberDateOfBirth(existingByPhone);
+      return { member: patched, created: false, matchedBy: "phone", matchedExistingMember: true };
+    }
+  }
+  if (safeEmail) {
+    const existingByEmail = await findChurchMemberByReference(safeChurchId, safeEmail);
+    if (existingByEmail) {
+      const patched = await backfillExistingMemberDateOfBirth(existingByEmail);
+      return { member: patched, created: false, matchedBy: "email", matchedExistingMember: true };
+    }
+  }
+
+  const createImportedVisitorMember = async ({ phoneValue, emailValue } = {}) => {
+    const placeholderPasswordHash = await bcrypt.hash(crypto.randomUUID(), 10);
+    const visitorNotes = [
+      "Auto-created from door visitor check-in.",
+      phoneValue ? `Phone: ${phoneValue}` : null,
+      emailValue ? `Email: ${emailValue}` : null,
+      safeVisitorDateOfBirth ? `DOB: ${safeVisitorDateOfBirth}` : null,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return createChurchMemberFromImportRow({
+      churchId: safeChurchId,
+      actorId: actorId || null,
+      placeholderPasswordHash,
+      row: {
+        memberPatch: {
+          fullName: safeName,
+          phone: phoneValue || null,
+          email: emailValue || null,
+          dateOfBirth: safeVisitorDateOfBirth || null,
+        },
+        profilePatch: {
+          joinDate: todayUtcIsoDate(),
+          ministryTags: ["visitors"],
+          notes: visitorNotes,
+        },
+      },
+    });
+  };
+
+  let created = null;
+  try {
+    created = await createImportedVisitorMember({ phoneValue: safePhone, emailValue: safeEmail });
+  } catch (err) {
+    if (err?.code !== "23505") throw err;
+    created = await createImportedVisitorMember({ phoneValue: null, emailValue: null });
+  }
+  if (!created?.id) throw new Error("Could not create visitor profile.");
+
+  try {
+    await ensureChurchMemberIdentifiers(safeChurchId);
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+  }
+
+  const resolvedMember = await findMemberInChurchByUuid(safeChurchId, created.id);
+  if (!resolvedMember) throw new Error("Could not resolve visitor profile.");
+  return { member: resolvedMember, created: true, matchedBy: null, matchedExistingMember: false };
+}
+
+async function upsertVisitorIntakeFollowupFromDoorCheckIn({
+  churchId,
+  campusId = null,
+  serviceId = null,
+  member = null,
+  visitorName = null,
+  visitorPhone = null,
+  visitorEmail = null,
+  visitorAddress = null,
+  visitorCameWith = null,
+  visitorHeardAbout = null,
+  visitorDateOfBirth = null,
+  sourceLabel = "kiosk/door visitor check-in",
+  actorId = null,
+} = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  const safeServiceId = String(serviceId || "").trim();
+  const memberPk = String(member?.id || "").trim();
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(memberPk)) return null;
+  const safeName = String(visitorName || member?.full_name || member?.fullName || "Visitor").trim().slice(0, 160);
+  const safeContact = buildVisitorContactString(visitorPhone, visitorEmail);
+  const actorMemberId = parseUuidOrNull(actorId);
+
+  const existing = await db.oneOrNone(
+    `
+    select id, details
+    from church_followups
+    where church_id = $1
+      and member_pk = $2
+      and followup_type = 'VISITOR_CALL'
+      and coalesce(service_id, '00000000-0000-0000-0000-000000000000'::uuid)
+          = coalesce($3::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+      and status in ('OPEN', 'IN_PROGRESS')
+    order by created_at desc
+    limit 1
+    `,
+    [safeChurchId, memberPk, UUID_REGEX.test(safeServiceId) ? safeServiceId : null]
+  );
+
+  const detailsText = `Captured from ${String(sourceLabel || "visitor check-in")
+    .trim()
+    .slice(0, 120)}.`;
+  if (existing?.id) {
+    const currentParsed = parseFollowupVisitorContextFromDetails(existing.details);
+    const nextDetails = buildFollowupDetailsWithVisitorContext(currentParsed.details || detailsText, {
+      visitorAddress: visitorAddress || currentParsed.visitorAddress,
+      visitorCameWith: visitorCameWith || currentParsed.visitorCameWith,
+      visitorHeardAbout: visitorHeardAbout || currentParsed.visitorHeardAbout,
+      visitorDateOfBirth: visitorDateOfBirth || currentParsed.visitorDateOfBirth,
+    });
+    await db.none(
+      `
+      update church_followups
+      set
+        visitor_name = coalesce($3, visitor_name),
+        visitor_contact = coalesce($4, visitor_contact),
+        details = $5,
+        updated_by = $6::uuid,
+        updated_at = now()
+      where id = $1 and church_id = $2
+      `,
+      [existing.id, safeChurchId, safeName || null, safeContact || null, nextDetails, actorMemberId]
+    );
+    return existing.id;
+  }
+
+  const created = await db.one(
+    `
+    insert into church_followups (
+      church_id,
+      campus_id,
+      member_pk,
+      member_id,
+      visitor_name,
+      visitor_contact,
+      service_id,
+      followup_type,
+      status,
+      priority,
+      title,
+      details,
+      created_by,
+      updated_by
+    )
+    values (
+      $1,$2,$3,$4,$5,$6,$7,'VISITOR_CALL','OPEN','MEDIUM',$8,$9,$10::uuid,$10::uuid
+    )
+    returning id
+    `,
+    [
+      safeChurchId,
+      parseUuidOrNull(campusId),
+      memberPk,
+      member?.member_id || member?.memberId || null,
+      safeName || null,
+      safeContact || null,
+      UUID_REGEX.test(safeServiceId) ? safeServiceId : null,
+      `Visitor follow-up: ${safeName || "Visitor"}`.slice(0, 200),
+      buildFollowupDetailsWithVisitorContext(detailsText, {
+        visitorAddress,
+        visitorCameWith,
+        visitorHeardAbout,
+        visitorDateOfBirth,
+      }),
+      actorMemberId,
+    ]
+  );
+  return created?.id || null;
+}
+
+async function upsertChurchAttendanceByService({
+  tx = db,
+  churchId,
+  serviceId,
+  campusId = null,
+  serviceDate,
+  totalAttendance = 0,
+  adultsCount = 0,
+  youthCount = 0,
+  childrenCount = 0,
+  firstTimeGuests = 0,
+  notes = null,
+  actorId = null,
+} = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  const safeServiceId = String(serviceId || "").trim();
+  const safeServiceDate = parseDateOnlyOrNull(serviceDate);
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(safeServiceId) || !safeServiceDate) return null;
+
+  const actorMemberId = parseUuidOrNull(actorId);
+  const values = [
+    safeChurchId,
+    safeServiceId,
+    parseUuidOrNull(campusId),
+    safeServiceDate,
+    Math.max(Number(totalAttendance || 0), 0),
+    Math.max(Number(adultsCount || 0), 0),
+    Math.max(Number(youthCount || 0), 0),
+    Math.max(Number(childrenCount || 0), 0),
+    Math.max(Number(firstTimeGuests || 0), 0),
+    typeof notes === "string" ? notes.trim().slice(0, 1000) || null : null,
+    actorMemberId,
+  ];
+
+  const updated = await tx.oneOrNone(
+    `
+    with target as (
+      select id
+      from church_attendance_records
+      where church_id = $1 and service_id = $2
+      order by updated_at desc nulls last, created_at desc nulls last, id desc
+      limit 1
+    )
+    update church_attendance_records a
+    set
+      campus_id = $3,
+      service_date = $4,
+      total_attendance = $5,
+      adults_count = $6,
+      youth_count = $7,
+      children_count = $8,
+      first_time_guests = $9,
+      notes = $10,
+      updated_by = $11,
+      updated_at = now()
+    from target t
+    where a.id = t.id
+    returning
+      a.id,
+      a.service_id as "serviceId",
+      a.campus_id as "campusId",
+      a.service_date as "serviceDate",
+      a.total_attendance as "totalAttendance",
+      a.adults_count as "adultsCount",
+      a.youth_count as "youthCount",
+      a.children_count as "childrenCount",
+      a.first_time_guests as "firstTimeGuests",
+      a.notes,
+      a.created_at as "createdAt",
+      a.updated_at as "updatedAt"
+    `,
+    values
+  );
+  if (updated) return updated;
+
+  const inserted = await tx.oneOrNone(
+    `
+    insert into church_attendance_records (
+      church_id,
+      service_id,
+      campus_id,
+      service_date,
+      total_attendance,
+      adults_count,
+      youth_count,
+      children_count,
+      first_time_guests,
+      notes,
+      created_by,
+      updated_by
+    )
+    select $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11
+    where not exists (
+      select 1
+      from church_attendance_records
+      where church_id = $1 and service_id = $2
+    )
+    returning
+      id,
+      service_id as "serviceId",
+      campus_id as "campusId",
+      service_date as "serviceDate",
+      total_attendance as "totalAttendance",
+      adults_count as "adultsCount",
+      youth_count as "youthCount",
+      children_count as "childrenCount",
+      first_time_guests as "firstTimeGuests",
+      notes,
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    `,
+    values
+  );
+  if (inserted) return inserted;
+
+  return tx.oneOrNone(
+    `
+    select
+      id,
+      service_id as "serviceId",
+      campus_id as "campusId",
+      service_date as "serviceDate",
+      total_attendance as "totalAttendance",
+      adults_count as "adultsCount",
+      youth_count as "youthCount",
+      children_count as "childrenCount",
+      first_time_guests as "firstTimeGuests",
+      notes,
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    from church_attendance_records
+    where church_id = $1 and service_id = $2
+    order by updated_at desc nulls last, created_at desc nulls last, id desc
+    limit 1
+    `,
+    [safeChurchId, safeServiceId]
+  );
+}
+
+async function syncChurchAttendanceFromCheckins({ churchId, serviceId, actorId = null, tx = db } = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  const safeServiceId = String(serviceId || "").trim();
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(safeServiceId)) return null;
+
+  const service = await findChurchServiceById(safeChurchId, safeServiceId);
+  if (!service) return null;
+  const serviceDate = formatDateIsoLike(service.serviceDate);
+  if (!serviceDate) return null;
+
+  const memberAgeBreakdown = await resolveChurchServiceMemberAgeBreakdown({
+    churchId: safeChurchId,
+    serviceId: safeServiceId,
+    serviceDate,
+    tx,
+  });
+  const memberCheckinsCount = memberAgeBreakdown.memberCheckinsCount;
+
+  let childrenCheckinsCount = 0;
+  try {
+    const childrenRow = await tx.one(
+      `
+      select count(*)::int as count
+      from church_children_checkins
+      where church_id = $1 and service_id = $2
+      `,
+      [safeChurchId, safeServiceId]
+    );
+    childrenCheckinsCount = Number(childrenRow?.count || 0);
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+  }
+
+  let firstTimeGuestsCount = 0;
+  try {
+    const firstTimeRow = await tx.one(
+      `
+      with first_seen as (
+        select
+          c.member_pk,
+          min(s.service_date)::date as first_service_date
+        from church_checkins c
+        join church_services s on s.id = c.service_id
+        join members m on m.id = c.member_pk and m.church_id = c.church_id
+        left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+        where c.church_id = $1
+          and lower(coalesce(m.role, 'member')) = 'member'
+          and ${buildVisitorMemberSql("m", "p")}
+        group by c.member_pk
+      )
+      select count(*)::int as count
+      from first_seen
+      where first_service_date = $2::date
+      `,
+      [safeChurchId, serviceDate]
+    );
+    firstTimeGuestsCount = Number(firstTimeRow?.count || 0);
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+  }
+
+  const existing = await tx.oneOrNone(
+    `
+    select
+      notes
+    from church_attendance_records
+    where church_id = $1 and service_id = $2
+    limit 1
+    `,
+    [safeChurchId, safeServiceId]
+  );
+
+  const totalAttendance = memberCheckinsCount + childrenCheckinsCount;
+  return upsertChurchAttendanceByService({
+    tx,
+    churchId: safeChurchId,
+    serviceId: safeServiceId,
+    campusId: service.campusId || null,
+    serviceDate,
+    totalAttendance,
+    adultsCount: memberAgeBreakdown.adultsCount,
+    youthCount: memberAgeBreakdown.youthCount,
+    childrenCount: childrenCheckinsCount,
+    firstTimeGuests: firstTimeGuestsCount,
+    notes: existing?.notes || null,
+    actorId,
+  });
+}
+
+async function trySyncChurchAttendanceFromCheckins(options = {}) {
+  try {
+    return await syncChurchAttendanceFromCheckins(options);
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") {
+      console.error("[church-life/attendance-sync] error", err?.message || err, err?.stack);
+    }
+    return null;
+  }
+}
+
+async function syncRecentChurchAttendanceFromCheckins({
+  churchId,
+  campusId = null,
+  actorId = null,
+  tx = db,
+  days = 90,
+  limit = 120,
+} = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  if (!UUID_REGEX.test(safeChurchId)) return 0;
+  const safeCampusId = parseUuidOrNull(campusId);
+  const safeDays = Math.min(Math.max(Number(days) || 90, 1), 365);
+  const safeLimit = Math.min(Math.max(Number(limit) || 120, 1), 300);
+  const todayIsoDate = todayChurchLifeIsoDate();
+  const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
+  const childrenExistsSql = hasChildrenCheckins
+    ? `
+      or exists (
+        select 1
+        from church_children_checkins cc
+        where cc.church_id = s.church_id and cc.service_id = s.id
+      )
+      `
+    : "";
+
+  const services = await tx.manyOrNone(
+    `
+    select s.id
+    from church_services s
+    where s.church_id = $1
+      and ($2::uuid is null or s.campus_id = $2::uuid)
+      and s.service_date >= ($3::date - ($4::int * interval '1 day'))::date
+      and (
+        exists (
+          select 1
+          from church_checkins c
+          where c.church_id = s.church_id and c.service_id = s.id
+        )
+        ${childrenExistsSql}
+      )
+    order by s.service_date desc, coalesce(s.starts_at, s.created_at) desc
+    limit $5
+    `,
+    [safeChurchId, safeCampusId, todayIsoDate, safeDays, safeLimit]
+  );
+
+  let synced = 0;
+  for (const row of services) {
+    const serviceId = String(row?.id || "").trim();
+    if (!UUID_REGEX.test(serviceId)) continue;
+    const result = await trySyncChurchAttendanceFromCheckins({
+      churchId: safeChurchId,
+      serviceId,
+      actorId,
+      tx,
+    });
+    if (result?.id) synced += 1;
+  }
+  return synced;
 }
 
 async function resolveChurchHouseholdChildMemberLink({
@@ -2280,8 +4343,8 @@ async function resolveChurchHouseholdChildMemberLink({
   };
 }
 
-async function findChurchServiceById(churchId, serviceId, campusId = null) {
-  return db.oneOrNone(
+async function findChurchServiceById(churchId, serviceId, campusId = null, { tx = db } = {}) {
+  return tx.oneOrNone(
     `
     select
       s.id,
@@ -2296,10 +4359,20 @@ async function findChurchServiceById(churchId, serviceId, campusId = null) {
       s.location,
       s.notes,
       s.published,
+      coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
+      gm.id as "linkedMeetingId",
+      gm.group_id as "linkedGroupId",
+      gm.meeting_date as "linkedMeetingDate",
+      gm.status as "linkedMeetingStatus",
+      g.name as "linkedGroupName",
+      g.code as "linkedGroupCode",
+      g.group_type as "linkedGroupType",
       s.created_at as "createdAt",
       s.updated_at as "updatedAt"
     from church_services s
     left join church_campuses cc on cc.id = s.campus_id
+    left join church_group_meetings gm on gm.service_id = s.id and gm.church_id = s.church_id
+    left join church_groups g on g.id = gm.group_id and g.church_id = s.church_id
     where s.id=$1 and s.church_id=$2
       and ($3::uuid is null or s.campus_id = $3::uuid)
     limit 1
@@ -2308,8 +4381,12 @@ async function findChurchServiceById(churchId, serviceId, campusId = null) {
   );
 }
 
-async function findLatestChurchService(churchId, campusId = null) {
-  return db.oneOrNone(
+async function findLatestChurchService(churchId, campusId = null, options = {}) {
+  const includePast = options?.includePast !== false;
+  const requirePublished = options?.requirePublished === true;
+  const includeConnectGroups = options?.includeConnectGroups === true;
+  const tx = options?.tx || db;
+  return tx.oneOrNone(
     `
     select
       s.id,
@@ -2324,16 +4401,29 @@ async function findLatestChurchService(churchId, campusId = null) {
       s.location,
       s.notes,
       s.published,
+      coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
+      gm.id as "linkedMeetingId",
+      gm.group_id as "linkedGroupId",
+      gm.meeting_date as "linkedMeetingDate",
+      gm.status as "linkedMeetingStatus",
+      g.name as "linkedGroupName",
+      g.code as "linkedGroupCode",
+      g.group_type as "linkedGroupType",
       s.created_at as "createdAt",
       s.updated_at as "updatedAt"
     from church_services s
     left join church_campuses cc on cc.id = s.campus_id
+    left join church_group_meetings gm on gm.service_id = s.id and gm.church_id = s.church_id
+    left join church_groups g on g.id = gm.group_id and g.church_id = s.church_id
     where s.church_id=$1
       and ($2::uuid is null or s.campus_id = $2::uuid)
+      and ($3::bool or s.service_date >= current_date)
+      and (not $4::bool or s.published = true)
+      and ($5::bool or coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') <> '${CHURCH_SERVICE_CONNECT_GROUP_CATEGORY}')
     order by s.service_date desc, coalesce(s.starts_at, s.created_at) desc
     limit 1
     `,
-    [churchId, campusId]
+    [churchId, campusId, includePast, requirePublished, includeConnectGroups]
   );
 }
 
@@ -2371,6 +4461,42 @@ async function findChurchEventById(churchId, eventId, { tx = db } = {}) {
   );
 }
 
+async function findPublishedChurchEventById(eventId, { tx = db } = {}) {
+  const id = String(eventId || "").trim();
+  if (!UUID_REGEX.test(id)) return null;
+  return tx.oneOrNone(
+    `
+    select
+      e.id,
+      e.church_id as "churchId",
+      e.campus_id as "campusId",
+      cc.name as "campusName",
+      cc.code as "campusCode",
+      e.title,
+      e.description,
+      e.starts_at as "startsAt",
+      e.ends_at as "endsAt",
+      e.venue,
+      e.poster_url as "posterUrl",
+      e.poster_data_url as "posterDataUrl",
+      e.capacity,
+      e.is_ticketed as "isTicketed",
+      e.price,
+      e.status,
+      e.notify_on_publish as "notifyOnPublish",
+      e.published_at as "publishedAt",
+      e.created_at as "createdAt",
+      e.updated_at as "updatedAt"
+    from church_events e
+    left join church_campuses cc on cc.id = e.campus_id
+    where e.id = $1
+      and e.status = 'PUBLISHED'
+    limit 1
+    `,
+    [id]
+  );
+}
+
 async function countChurchEventActiveRegistrations(churchId, eventId, { tx = db } = {}) {
   if (!churchId || !UUID_REGEX.test(String(eventId || "").trim())) return 0;
   const row = await tx.one(
@@ -2400,12 +4526,74 @@ async function loadPaidChurchEventTicketIntent(churchId, paymentIntentId, { tx =
       amount,
       amount_gross as "amountGross",
       m_payment_id as "mPaymentId",
+      payer_email as "payerEmail",
+      created_at as "createdAt",
       updated_at as "updatedAt"
     from payment_intents
     where id = $1 and church_id = $2
     limit 1
     `,
     [id, churchId]
+  );
+}
+
+async function findLatestPaidChurchEventTicketIntentForMember(
+  churchId,
+  eventId,
+  memberPk,
+  { memberEmail = null, memberPhone = null, tx = db } = {}
+) {
+  const safeChurchId = String(churchId || "").trim();
+  const safeEventId = String(eventId || "").trim();
+  const safeMemberPk = String(memberPk || "").trim();
+  const safeMemberEmail = normalizeExternalEventEmail(memberEmail);
+  const safeMemberPhone = normalizeExternalEventPhone(memberPhone);
+  if (!safeChurchId || !UUID_REGEX.test(safeEventId) || !UUID_REGEX.test(safeMemberPk)) return null;
+  return tx.oneOrNone(
+    `
+    select
+      id,
+      church_id as "churchId",
+      status,
+      source,
+      notes,
+      amount,
+      amount_gross as "amountGross",
+      m_payment_id as "mPaymentId",
+      payer_email as "payerEmail",
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    from payment_intents
+    where church_id = $1
+      and upper(status) = 'PAID'
+      and (
+        lower((regexp_match(coalesce(notes, ''), '"eventId"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower($2)
+        or lower(coalesce(metadata->>'eventId', '')) = lower($2)
+        or lower(coalesce(metadata->>'event_id', '')) = lower($2)
+      )
+      and (
+        lower((regexp_match(coalesce(notes, ''), '"memberPk"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower($3)
+        or (
+          $4 <> ''
+          and (
+            lower(coalesce(payer_email, '')) = $4
+            or lower((regexp_match(coalesce(notes, ''), '"payerEmail"\\s*:\\s*"([^"]+)"'))[1]) = $4
+            or lower(coalesce(metadata->>'payerEmail', '')) = $4
+          )
+        )
+        or (
+          $5 <> ''
+          and (
+            regexp_replace(coalesce(payer_phone, ''), '[^0-9]', '', 'g') = $5
+            or regexp_replace(coalesce(metadata->>'payerPhone', ''), '[^0-9]', '', 'g') = $5
+            or regexp_replace((regexp_match(coalesce(notes, ''), '"payerPhone"\\s*:\\s*"([^"]+)"'))[1], '[^0-9]', '', 'g') = $5
+          )
+        )
+      )
+    order by updated_at desc nulls last, created_at desc
+    limit 1
+    `,
+    [safeChurchId, safeEventId, safeMemberPk, safeMemberEmail, safeMemberPhone]
   );
 }
 
@@ -2446,20 +4634,51 @@ function normalizeChurchLifeEventStatus(value) {
   return "DRAFT";
 }
 
+function normalizeChurchLifeEventTimeScope(value, fallback = "UPCOMING") {
+  const key = normalizeUpperToken(value || fallback);
+  if (key === "UPCOMING" || key === "PAST" || key === "ALL") return key;
+  return fallback;
+}
+
 function normalizeChurchEventRegistrationStatus(value, fallback = "REGISTERED") {
   const key = normalizeUpperToken(value || fallback);
   if (CHURCH_EVENT_REGISTRATION_STATUSES.has(key)) return key;
   return fallback;
 }
 
-function buildChurchEventTicketNote({ eventId, memberPk, quantity = 1, unitPrice = null } = {}) {
-  return JSON.stringify({
+function normalizeChurchEventExternalRegistrationStatus(value, fallback = "REGISTERED") {
+  const key = normalizeUpperToken(value || fallback);
+  if (CHURCH_EVENT_EXTERNAL_REGISTRATION_STATUSES.has(key)) return key;
+  return fallback;
+}
+
+function buildChurchEventTicketNote({
+  eventId,
+  memberPk = null,
+  externalRegistrationId = null,
+  quantity = 1,
+  unitPrice = null,
+  payerName = null,
+  payerEmail = null,
+  payerPhone = null,
+} = {}) {
+  const note = {
     type: CHURCH_EVENT_TICKET_SOURCE,
     eventId: String(eventId || "").trim(),
-    memberPk: String(memberPk || "").trim(),
     quantity: Math.max(1, Math.min(CHURCH_EVENT_TICKET_MAX_QUANTITY, parsePositiveInt(quantity, 1) || 1)),
     unitPrice: unitPrice == null ? null : toCurrencyNumber(unitPrice),
-  });
+  };
+  const safeMemberPk = String(memberPk || "").trim();
+  const safeExternalRegistrationId = String(externalRegistrationId || "").trim();
+  if (UUID_REGEX.test(safeMemberPk)) note.memberPk = safeMemberPk;
+  if (UUID_REGEX.test(safeExternalRegistrationId)) note.externalRegistrationId = safeExternalRegistrationId;
+  const safeName = String(payerName || "").trim().slice(0, 160);
+  const safeEmail = String(payerEmail || "").trim().toLowerCase();
+  const safePhone = normalizePhoneIdentity(payerPhone || "");
+  if (safeName) note.payerName = safeName;
+  if (safeEmail) note.payerEmail = safeEmail;
+  if (safePhone) note.payerPhone = safePhone;
+  return JSON.stringify(note);
 }
 
 function parseChurchEventTicketNote(value) {
@@ -2469,24 +4688,575 @@ function parseChurchEventTicketNote(value) {
     const parsed = JSON.parse(raw);
     const source = String(parsed?.type || "").trim().toUpperCase();
     const eventId = String(parsed?.eventId || "").trim();
-    const memberPk = String(parsed?.memberPk || "").trim();
+    const memberPkRaw = String(parsed?.memberPk || "").trim();
+    const externalRegistrationIdRaw = String(parsed?.externalRegistrationId || "").trim();
     const quantity = Math.max(
       1,
       Math.min(CHURCH_EVENT_TICKET_MAX_QUANTITY, parsePositiveInt(parsed?.quantity, 1) || 1)
     );
     const unitPrice = parsed?.unitPrice == null ? null : Number(parsed.unitPrice);
     if (source !== CHURCH_EVENT_TICKET_SOURCE) return null;
-    if (!UUID_REGEX.test(eventId) || !UUID_REGEX.test(memberPk)) return null;
+    if (!UUID_REGEX.test(eventId)) return null;
+    const memberPk = UUID_REGEX.test(memberPkRaw) ? memberPkRaw : null;
+    const externalRegistrationId = UUID_REGEX.test(externalRegistrationIdRaw) ? externalRegistrationIdRaw : null;
+    if (!memberPk && !externalRegistrationId) return null;
+    const payerName = String(parsed?.payerName || "").trim().slice(0, 160) || null;
+    const payerEmailRaw = String(parsed?.payerEmail || "").trim().toLowerCase();
+    const payerPhoneRaw = normalizePhoneIdentity(parsed?.payerPhone || "");
     return {
       source,
       eventId,
       memberPk,
+      externalRegistrationId,
       quantity,
       unitPrice: Number.isFinite(unitPrice) ? toCurrencyNumber(unitPrice) : null,
+      payerName,
+      payerEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmailRaw) ? payerEmailRaw : null,
+      payerPhone: payerPhoneRaw || null,
     };
   } catch (_err) {
     return null;
   }
+}
+
+function buildPublicEventRegistrationUrl(eventId) {
+  const id = String(eventId || "").trim();
+  if (!UUID_REGEX.test(id)) return null;
+  return `${resolvePublicBaseUrl()}/event-register.html?eventId=${encodeURIComponent(id)}`;
+}
+
+function normalizeExternalEventEmail(value) {
+  const email = String(value || "").trim().toLowerCase();
+  if (!email) return "";
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
+}
+
+function normalizeExternalEventPhone(value) {
+  return normalizePhoneIdentity(value || "");
+}
+
+function normalizeEventTicketHolderName(value, fallback = "Ticket holder") {
+  const safe = String(value || "").trim();
+  if (safe) return safe.slice(0, 160);
+  return String(fallback || "Ticket holder").trim() || "Ticket holder";
+}
+
+function buildChurchEventTicketResponse({
+  kind,
+  churchId,
+  eventId,
+  registrationId,
+  memberPk = null,
+  externalRegistrationId = null,
+  status,
+  checkedInAt = null,
+  holderName,
+  holderEmail = null,
+  holderPhone = null,
+  eventRow = null,
+} = {}) {
+  const safeKind = String(kind || "").trim().toUpperCase();
+  const safeChurchId = String(churchId || "").trim();
+  const safeEventId = String(eventId || "").trim();
+  const safeRegistrationId = String(registrationId || "").trim();
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(safeEventId) || !UUID_REGEX.test(safeRegistrationId)) return null;
+
+  const token = buildEventTicketToken({
+    kind: safeKind,
+    churchId: safeChurchId,
+    eventId: safeEventId,
+    registrationId: safeRegistrationId,
+    memberPk,
+    externalRegistrationId,
+  });
+  const webTicketUrl = buildEventTicketWebUrl(token, resolvePublicBaseUrl());
+  const qrValue = webTicketUrl;
+  const ticketCode = buildEventTicketCode(token);
+  const qrImageUrl = buildEventTicketQrImageUrl(qrValue);
+  const { posterDataUrl: safePosterDataUrl, posterDataTooLarge } = sanitizeEventPosterDataUrl(eventRow?.posterDataUrl);
+  const normalizedStatus =
+    safeKind === "EXTERNAL"
+      ? normalizeChurchEventExternalRegistrationStatus(status, "REGISTERED")
+      : normalizeChurchEventRegistrationStatus(status, "REGISTERED");
+
+  return {
+    kind: safeKind,
+    token,
+    ticketCode,
+    qrValue,
+    qrImageUrl,
+    webTicketUrl,
+    registrationId: safeRegistrationId,
+    status: normalizedStatus,
+    checkedInAt: checkedInAt || null,
+    holderName: normalizeEventTicketHolderName(holderName),
+    holderEmail: normalizeExternalEventEmail(holderEmail) || null,
+    holderPhone: normalizeExternalEventPhone(holderPhone) || null,
+    event: eventRow
+      ? {
+          id: eventRow?.id || safeEventId,
+          churchId: eventRow?.churchId || safeChurchId,
+          title: eventRow?.title || "Church event",
+          startsAt: eventRow?.startsAt || null,
+          endsAt: eventRow?.endsAt || null,
+          venue: eventRow?.venue || null,
+          posterUrl: eventRow?.posterUrl || null,
+          posterDataUrl: safePosterDataUrl,
+          posterDataTooLarge,
+          isTicketed: eventRow?.isTicketed === true,
+          price: eventRow?.price == null ? null : Number(eventRow?.price || 0),
+          status: eventRow?.status ? normalizeChurchLifeEventStatus(eventRow.status) : null,
+        }
+      : null,
+  };
+}
+
+function buildChurchEventMemberTicket({ eventRow, registrationRow, memberRow }) {
+  if (!registrationRow?.id) return null;
+  return buildChurchEventTicketResponse({
+    kind: "MEMBER",
+    churchId: registrationRow?.churchId || eventRow?.churchId,
+    eventId: registrationRow?.eventId || eventRow?.id,
+    registrationId: registrationRow?.id,
+    memberPk: registrationRow?.memberPk || memberRow?.id || null,
+    status: registrationRow?.status,
+    checkedInAt: registrationRow?.checkedInAt || null,
+    holderName:
+      memberRow?.fullName ||
+      registrationRow?.memberName ||
+      registrationRow?.memberId ||
+      eventRow?.title ||
+      "Member",
+    holderEmail: memberRow?.email || registrationRow?.memberEmail || null,
+    holderPhone: memberRow?.phone || registrationRow?.memberPhone || null,
+    eventRow,
+  });
+}
+
+function buildChurchEventExternalTicket({ eventRow, registrationRow }) {
+  if (!registrationRow?.id) return null;
+  return buildChurchEventTicketResponse({
+    kind: "EXTERNAL",
+    churchId: registrationRow?.churchId || eventRow?.churchId,
+    eventId: registrationRow?.eventId || eventRow?.id,
+    registrationId: registrationRow?.id,
+    externalRegistrationId: registrationRow?.id,
+    status: registrationRow?.status,
+    checkedInAt: registrationRow?.checkedInAt || null,
+    holderName: registrationRow?.fullName || "Guest",
+    holderEmail: registrationRow?.email || null,
+    holderPhone: registrationRow?.phone || null,
+    eventRow,
+  });
+}
+
+async function loadChurchEventMemberRegistrationById(churchId, eventId, registrationId, { tx = db } = {}) {
+  return tx.oneOrNone(
+    `
+    select
+      r.id,
+      r.church_id as "churchId",
+      r.event_id as "eventId",
+      r.member_pk as "memberPk",
+      r.member_id as "memberId",
+      m.full_name as "memberName",
+      m.phone as "memberPhone",
+      m.email as "memberEmail",
+      r.status,
+      r.checked_in_at as "checkedInAt",
+      r.canceled_at as "canceledAt",
+      r.created_at as "createdAt",
+      r.updated_at as "updatedAt"
+    from church_event_registrations r
+    join members m on m.id = r.member_pk
+    where r.church_id = $1 and r.event_id = $2 and r.id = $3
+    limit 1
+    `,
+    [churchId, eventId, registrationId]
+  );
+}
+
+async function loadChurchEventExternalRegistrationById(churchId, eventId, registrationId, { tx = db } = {}) {
+  return tx.oneOrNone(
+    `
+    select
+      er.id,
+      er.church_id as "churchId",
+      er.event_id as "eventId",
+      er.full_name as "fullName",
+      er.email,
+      er.phone,
+      er.status,
+      er.source,
+      er.ticket_payment_intent_id as "ticketPaymentIntentId",
+      er.checked_in_at as "checkedInAt",
+      er.checked_in_by_member_pk as "checkedInByMemberPk",
+      er.checked_in_by_role as "checkedInByRole",
+      er.metadata,
+      er.created_at as "createdAt",
+      er.updated_at as "updatedAt"
+    from church_event_external_registrations er
+    where er.church_id = $1 and er.event_id = $2 and er.id = $3
+    limit 1
+    `,
+    [churchId, eventId, registrationId]
+  );
+}
+
+async function resolveChurchEventTicketByToken(ticketToken, { tx = db } = {}) {
+  const parsed = parseEventTicketToken(ticketToken);
+  if (!parsed) return null;
+  const eventRow = await findChurchEventById(parsed.churchId, parsed.eventId, { tx });
+  if (!eventRow) return null;
+
+  if (parsed.kind === "MEMBER") {
+    const registration = await loadChurchEventMemberRegistrationById(parsed.churchId, parsed.eventId, parsed.registrationId, { tx });
+    if (!registration) return null;
+    if (parsed.memberPk && registration.memberPk !== parsed.memberPk) return null;
+    const ticket = buildChurchEventMemberTicket({ eventRow, registrationRow: registration });
+    if (!ticket) return null;
+    return { parsed, kind: "MEMBER", event: eventRow, registration, ticket };
+  }
+
+  const externalRegistration = await loadChurchEventExternalRegistrationById(parsed.churchId, parsed.eventId, parsed.registrationId, { tx });
+  if (!externalRegistration) return null;
+  if (parsed.externalRegistrationId && externalRegistration.id !== parsed.externalRegistrationId) return null;
+  const ticket = buildChurchEventExternalTicket({ eventRow, registrationRow: externalRegistration });
+  if (!ticket) return null;
+  return { parsed, kind: "EXTERNAL", event: eventRow, registration: externalRegistration, ticket };
+}
+
+async function markChurchEventMemberRegistrationCheckedIn({
+  churchId,
+  eventId,
+  registrationId,
+  actorMemberId = null,
+  tx = db,
+} = {}) {
+  const current = await tx.oneOrNone(
+    `
+    select
+      r.id,
+      r.church_id as "churchId",
+      r.event_id as "eventId",
+      r.member_pk as "memberPk",
+      r.member_id as "memberId",
+      m.full_name as "memberName",
+      m.phone as "memberPhone",
+      m.email as "memberEmail",
+      r.status,
+      r.checked_in_at as "checkedInAt",
+      r.canceled_at as "canceledAt",
+      r.created_at as "createdAt",
+      r.updated_at as "updatedAt"
+    from church_event_registrations r
+    join members m on m.id = r.member_pk
+    where r.church_id = $1 and r.event_id = $2 and r.id = $3
+    limit 1
+    for update
+    `,
+    [churchId, eventId, registrationId]
+  );
+  if (!current?.id) throw Object.assign(new Error("Registration not found."), { statusCode: 404 });
+
+  const currentStatus = normalizeChurchEventRegistrationStatus(current?.status || "", "");
+  if (currentStatus === "CANCELLED") {
+    throw Object.assign(new Error("This registration is cancelled and cannot be checked in."), { statusCode: 409 });
+  }
+  if (currentStatus === "CHECKED_IN") {
+    return { row: current, idempotent: true };
+  }
+
+  const updated = await tx.one(
+    `
+    update church_event_registrations
+    set
+      status = 'CHECKED_IN',
+      checked_in_at = coalesce(checked_in_at, now()),
+      canceled_at = null,
+      updated_by = $4::uuid,
+      updated_at = now()
+    where church_id = $1 and event_id = $2 and id = $3
+    returning
+      id,
+      church_id as "churchId",
+      event_id as "eventId",
+      member_pk as "memberPk",
+      member_id as "memberId",
+      status,
+      checked_in_at as "checkedInAt",
+      canceled_at as "canceledAt",
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    `,
+    [churchId, eventId, registrationId, actorMemberId]
+  );
+
+  const withMember = await tx.oneOrNone(
+    `
+    select
+      r.id,
+      r.church_id as "churchId",
+      r.event_id as "eventId",
+      r.member_pk as "memberPk",
+      r.member_id as "memberId",
+      m.full_name as "memberName",
+      m.phone as "memberPhone",
+      m.email as "memberEmail",
+      r.status,
+      r.checked_in_at as "checkedInAt",
+      r.canceled_at as "canceledAt",
+      r.created_at as "createdAt",
+      r.updated_at as "updatedAt"
+    from church_event_registrations r
+    join members m on m.id = r.member_pk
+    where r.church_id = $1 and r.event_id = $2 and r.id = $3
+    limit 1
+    `,
+    [churchId, eventId, registrationId]
+  );
+  return { row: withMember || updated, idempotent: false };
+}
+
+async function markChurchEventExternalRegistrationCheckedIn({
+  churchId,
+  eventId,
+  registrationId,
+  actorMemberId = null,
+  actorRole = null,
+  tx = db,
+} = {}) {
+  const current = await tx.oneOrNone(
+    `
+    select
+      er.id,
+      er.church_id as "churchId",
+      er.event_id as "eventId",
+      er.full_name as "fullName",
+      er.email,
+      er.phone,
+      er.status,
+      er.source,
+      er.ticket_payment_intent_id as "ticketPaymentIntentId",
+      er.checked_in_at as "checkedInAt",
+      er.checked_in_by_member_pk as "checkedInByMemberPk",
+      er.checked_in_by_role as "checkedInByRole",
+      er.metadata,
+      er.created_at as "createdAt",
+      er.updated_at as "updatedAt"
+    from church_event_external_registrations er
+    where er.church_id = $1 and er.event_id = $2 and er.id = $3
+    limit 1
+    for update
+    `,
+    [churchId, eventId, registrationId]
+  );
+  if (!current?.id) throw Object.assign(new Error("External registration not found."), { statusCode: 404 });
+
+  const currentStatus = normalizeChurchEventExternalRegistrationStatus(current?.status || "", "");
+  if (currentStatus === "CANCELLED") {
+    throw Object.assign(new Error("This external registration is cancelled and cannot be checked in."), { statusCode: 409 });
+  }
+  if (currentStatus === "CHECKED_IN") {
+    return { row: current, idempotent: true };
+  }
+
+  const updated = await tx.one(
+    `
+    update church_event_external_registrations
+    set
+      status = 'CHECKED_IN',
+      checked_in_at = coalesce(checked_in_at, now()),
+      checked_in_by_member_pk = coalesce(checked_in_by_member_pk, $4::uuid),
+      checked_in_by_role = coalesce(checked_in_by_role, nullif($5, '')),
+      updated_by = $4::uuid,
+      updated_at = now()
+    where church_id = $1 and event_id = $2 and id = $3
+    returning
+      id,
+      church_id as "churchId",
+      event_id as "eventId",
+      full_name as "fullName",
+      email,
+      phone,
+      status,
+      source,
+      ticket_payment_intent_id as "ticketPaymentIntentId",
+      checked_in_at as "checkedInAt",
+      checked_in_by_member_pk as "checkedInByMemberPk",
+      checked_in_by_role as "checkedInByRole",
+      metadata,
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    `,
+    [churchId, eventId, registrationId, actorMemberId, normalizeChurchStaffRole(actorRole)]
+  );
+
+  return { row: updated, idempotent: false };
+}
+
+async function findMemberInChurchByContact(churchId, { email, phone }, { tx = db } = {}) {
+  const normalizedEmail = normalizeExternalEventEmail(email);
+  const normalizedPhone = normalizeExternalEventPhone(phone);
+  if (!normalizedEmail && !normalizedPhone) return null;
+  return tx.oneOrNone(
+    `
+    select
+      id,
+      church_id as "churchId",
+      member_id as "memberId",
+      full_name as "fullName",
+      phone,
+      email,
+      role,
+      date_of_birth as "dateOfBirth",
+      created_at as "createdAt"
+    from members
+    where church_id = $1
+      and (
+        ($2 <> '' and lower(coalesce(email, '')) = $2)
+        or ($3 <> '' and regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = $3)
+      )
+    order by
+      case when $2 <> '' and lower(coalesce(email, '')) = $2 then 0 else 1 end,
+      case when $3 <> '' and regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = $3 then 0 else 1 end,
+      created_at asc
+    limit 1
+    `,
+    [churchId, normalizedEmail, normalizedPhone]
+  );
+}
+
+async function upsertChurchEventExternalRegistration({
+  churchId,
+  eventId,
+  fullName,
+  email = null,
+  phone = null,
+  status = "REGISTERED",
+  source = CHURCH_EVENT_EXTERNAL_REGISTRATION_SOURCE,
+  ticketPaymentIntentId = null,
+  metadata = {},
+  actorId = null,
+  tx = db,
+} = {}) {
+  const normalizedStatus = CHURCH_EVENT_EXTERNAL_REGISTRATION_STATUSES.has(String(status || "").trim().toUpperCase())
+    ? String(status || "").trim().toUpperCase()
+    : "REGISTERED";
+  const safeName = String(fullName || "").trim().slice(0, 160);
+  const safeEmail = normalizeExternalEventEmail(email);
+  const safePhone = normalizeExternalEventPhone(phone);
+  if (!safeName) throw new Error("fullName is required for external registration.");
+  if (!safeEmail && !safePhone) throw new Error("email or phone is required for external registration.");
+  const safeMetadata = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata : {};
+  const actorUuid = actorId && UUID_REGEX.test(String(actorId || "").trim()) ? String(actorId).trim() : null;
+  return tx.one(
+    `
+    insert into church_event_external_registrations (
+      church_id,
+      event_id,
+      full_name,
+      email,
+      phone,
+      status,
+      source,
+      ticket_payment_intent_id,
+      checked_in_at,
+      checked_in_by_member_pk,
+      checked_in_by_role,
+      metadata,
+      created_by,
+      updated_by
+    )
+    values (
+      $1,$2,$3,nullif($4,''),nullif($5,''),$6,$7,$8,
+      case when $6 = 'CHECKED_IN' then now() else null end,
+      case when $6 = 'CHECKED_IN' then $10::uuid else null end,
+      case when $6 = 'CHECKED_IN' then $11 else null end,
+      $9::jsonb,$10,$10
+    )
+    on conflict (church_id, event_id, lower(coalesce(email, '')), coalesce(phone, ''))
+    do update set
+      full_name = excluded.full_name,
+      status = excluded.status,
+      source = excluded.source,
+      ticket_payment_intent_id = coalesce(excluded.ticket_payment_intent_id, church_event_external_registrations.ticket_payment_intent_id),
+      checked_in_at = case
+        when excluded.status = 'CHECKED_IN' then coalesce(church_event_external_registrations.checked_in_at, now())
+        when excluded.status = 'REGISTERED' then null
+        else church_event_external_registrations.checked_in_at
+      end,
+      checked_in_by_member_pk = case
+        when excluded.status = 'CHECKED_IN' then coalesce(church_event_external_registrations.checked_in_by_member_pk, excluded.checked_in_by_member_pk)
+        when excluded.status = 'REGISTERED' then null
+        else church_event_external_registrations.checked_in_by_member_pk
+      end,
+      checked_in_by_role = case
+        when excluded.status = 'CHECKED_IN' then coalesce(church_event_external_registrations.checked_in_by_role, excluded.checked_in_by_role)
+        when excluded.status = 'REGISTERED' then null
+        else church_event_external_registrations.checked_in_by_role
+      end,
+      metadata = coalesce(church_event_external_registrations.metadata, '{}'::jsonb) || excluded.metadata,
+      updated_by = excluded.updated_by,
+      updated_at = now()
+    returning
+      id,
+      church_id as "churchId",
+      event_id as "eventId",
+      full_name as "fullName",
+      email,
+      phone,
+      status,
+      source,
+      ticket_payment_intent_id as "ticketPaymentIntentId",
+      checked_in_at as "checkedInAt",
+      checked_in_by_member_pk as "checkedInByMemberPk",
+      checked_in_by_role as "checkedInByRole",
+      metadata,
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    `,
+    [
+      churchId,
+      eventId,
+      safeName,
+      safeEmail,
+      safePhone,
+      normalizedStatus,
+      String(source || CHURCH_EVENT_EXTERNAL_REGISTRATION_SOURCE).trim().slice(0, 80) || CHURCH_EVENT_EXTERNAL_REGISTRATION_SOURCE,
+      ticketPaymentIntentId && UUID_REGEX.test(String(ticketPaymentIntentId || "").trim()) ? String(ticketPaymentIntentId).trim() : null,
+      JSON.stringify(safeMetadata),
+      actorUuid,
+      normalizeChurchStaffRole(actorUuid ? "volunteer" : null) || null,
+    ]
+  );
+}
+
+async function countChurchEventExternalActiveRegistrations(churchId, eventId, { tx = db } = {}) {
+  if (!churchId || !UUID_REGEX.test(String(eventId || "").trim())) return 0;
+  const row = await tx.oneOrNone(
+    `
+    select count(*)::int as count
+    from church_event_external_registrations
+    where church_id = $1
+      and event_id = $2
+      and status = any($3::text[])
+    `,
+    [churchId, String(eventId || "").trim(), CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES]
+  );
+  return Number(row?.count || 0);
+}
+
+async function countChurchEventAllActiveRegistrations(churchId, eventId, { tx = db } = {}) {
+  const [memberCount, externalCount] = await Promise.all([
+    countChurchEventActiveRegistrations(churchId, eventId, { tx }),
+    countChurchEventExternalActiveRegistrations(churchId, eventId, { tx }),
+  ]);
+  return {
+    memberCount,
+    externalCount,
+    totalCount: Number(memberCount || 0) + Number(externalCount || 0),
+  };
 }
 
 function normalizeChurchGroupType(value) {
@@ -2517,6 +5287,136 @@ function normalizeChurchGroupAttendanceStatus(value, fallback = "PRESENT") {
   const key = normalizeUpperToken(value || safeFallback);
   if (CHURCH_GROUP_ATTENDANCE_STATUSES.has(key)) return key;
   return safeFallback;
+}
+
+function normalizeChurchServiceCategory(value, fallback = CHURCH_SERVICE_MAIN_CATEGORY) {
+  const safeFallback = CHURCH_SERVICE_CATEGORIES.has(normalizeUpperToken(fallback))
+    ? normalizeUpperToken(fallback)
+    : CHURCH_SERVICE_MAIN_CATEGORY;
+  const key = normalizeUpperToken(value || safeFallback);
+  if (CHURCH_SERVICE_CATEGORIES.has(key)) return key;
+  return safeFallback;
+}
+
+function isConnectGroupService(value) {
+  return normalizeChurchServiceCategory(value?.serviceCategory || value?.service_category || value) === CHURCH_SERVICE_CONNECT_GROUP_CATEGORY;
+}
+
+function buildConnectGroupServiceManagedError(service = null) {
+  return {
+    error: "This service is linked to a connect-group meeting. Edit from Group Meetings.",
+    code: "CONNECT_GROUP_SERVICE_EDIT_FROM_GROUP_MEETINGS",
+    action: "OPEN_GROUP_MEETING",
+    serviceId: service?.id || null,
+    serviceCategory: normalizeChurchServiceCategory(service?.serviceCategory || service?.service_category),
+    linkedGroupId: service?.linkedGroupId || null,
+    linkedGroupName: service?.linkedGroupName || null,
+    linkedMeetingId: service?.linkedMeetingId || null,
+  };
+}
+
+function buildConnectGroupCheckinBlockedError(service = null) {
+  return {
+    error: "Connect-group services are managed from Group Meetings and do not allow member/kiosk/door check-ins.",
+    code: "CONNECT_GROUP_SERVICE_CHECKIN_BLOCKED",
+    action: "OPEN_GROUP_MEETING",
+    serviceId: service?.id || null,
+    serviceCategory: normalizeChurchServiceCategory(service?.serviceCategory || service?.service_category),
+    linkedGroupId: service?.linkedGroupId || null,
+    linkedGroupName: service?.linkedGroupName || null,
+    linkedMeetingId: service?.linkedMeetingId || null,
+  };
+}
+
+function normalizeFollowupVisitorContextField(value, maxLen = 220) {
+  const safeMaxLen = Math.max(1, Number(maxLen) || 220);
+  return String(value || "").trim().slice(0, safeMaxLen) || null;
+}
+
+function parseFollowupVisitorContextFromDetails(detailsRaw) {
+  const raw = String(detailsRaw || "");
+  if (!raw) {
+    return {
+      details: null,
+      visitorAddress: null,
+      visitorCameWith: null,
+      visitorHeardAbout: null,
+      visitorDateOfBirth: null,
+    };
+  }
+  const markerIndex = raw.lastIndexOf(CHURCH_FOLLOWUP_VISITOR_CONTEXT_MARKER);
+  if (markerIndex < 0) {
+    return {
+      details: raw.trim() || null,
+      visitorAddress: null,
+      visitorCameWith: null,
+      visitorHeardAbout: null,
+      visitorDateOfBirth: null,
+    };
+  }
+  const detailText = raw.slice(0, markerIndex).trim() || null;
+  const jsonText = raw.slice(markerIndex + CHURCH_FOLLOWUP_VISITOR_CONTEXT_MARKER.length).trim();
+  if (!jsonText) {
+    return {
+      details: detailText,
+      visitorAddress: null,
+      visitorCameWith: null,
+      visitorHeardAbout: null,
+      visitorDateOfBirth: null,
+    };
+  }
+  try {
+    const payload = JSON.parse(jsonText);
+    const visitorDateOfBirth = parseChurchLifeDate(payload?.visitorDateOfBirth);
+    return {
+      details: detailText,
+      visitorAddress: normalizeFollowupVisitorContextField(payload?.visitorAddress, 240),
+      visitorCameWith: normalizeFollowupVisitorContextField(payload?.visitorCameWith, 160),
+      visitorHeardAbout: normalizeFollowupVisitorContextField(payload?.visitorHeardAbout, 220),
+      visitorDateOfBirth: visitorDateOfBirth || null,
+    };
+  } catch (_err) {
+    return {
+      details: raw.trim() || null,
+      visitorAddress: null,
+      visitorCameWith: null,
+      visitorHeardAbout: null,
+      visitorDateOfBirth: null,
+    };
+  }
+}
+
+function buildFollowupDetailsWithVisitorContext(
+  detailsInput,
+  { visitorAddress = null, visitorCameWith = null, visitorHeardAbout = null, visitorDateOfBirth = null } = {}
+) {
+  const detailText = String(detailsInput || "").trim();
+  const address = normalizeFollowupVisitorContextField(visitorAddress, 240);
+  const cameWith = normalizeFollowupVisitorContextField(visitorCameWith, 160);
+  const heardAbout = normalizeFollowupVisitorContextField(visitorHeardAbout, 220);
+  const birthDate = parseChurchLifeDate(visitorDateOfBirth);
+  if (!address && !cameWith && !heardAbout && !birthDate) {
+    return detailText.slice(0, CHURCH_FOLLOWUP_DETAILS_MAX_LEN) || null;
+  }
+
+  const contextPayload = JSON.stringify({
+    visitorAddress: address || null,
+    visitorCameWith: cameWith || null,
+    visitorHeardAbout: heardAbout || null,
+    visitorDateOfBirth: birthDate || null,
+  });
+  const suffix = `${CHURCH_FOLLOWUP_VISITOR_CONTEXT_MARKER}${contextPayload}`;
+  const availableForDetails = Math.max(0, CHURCH_FOLLOWUP_DETAILS_MAX_LEN - suffix.length - 2);
+  const safeDetails = detailText.slice(0, availableForDetails);
+  const combined = safeDetails ? `${safeDetails}\n\n${suffix}` : suffix;
+  return combined.slice(0, CHURCH_FOLLOWUP_DETAILS_MAX_LEN) || null;
+}
+
+function buildVisitorContactString(phoneValue, emailValue) {
+  const phone = normalizeVisitorPhone(phoneValue);
+  const email = normalizeVisitorEmail(emailValue);
+  if (phone && email) return `${phone} / ${email}`.slice(0, 180);
+  return (phone || email || null);
 }
 
 function normalizeChurchFollowupType(value) {
@@ -2567,6 +5467,50 @@ function normalizeStringArray(value, { maxItems = 25, maxLen = 60 } = {}) {
     if (out.length >= maxItems) break;
   }
   return out;
+}
+
+function normalizeChurchMemberProfileType(value, fallback = null) {
+  const key = normalizeUpperToken(value);
+  if (CHURCH_MEMBER_PROFILE_TYPES.has(key)) return key;
+  return fallback;
+}
+
+function resolveChurchMemberProfileTypeFromTags(tags) {
+  const list = Array.isArray(tags) ? tags : normalizeStringArray(tags || []);
+  const hasVisitor = list.some((tag) => VISITOR_PROFILE_TAG_KEYS.has(String(tag || "").trim().toLowerCase()));
+  return hasVisitor ? "VISITOR" : "MEMBER";
+}
+
+function normalizeChurchMemberMinistryTags(tags, { profileType = null, maxItems = 30, maxLen = 60 } = {}) {
+  const list = normalizeStringArray(tags || [], { maxItems, maxLen });
+  const out = [];
+  const seen = new Set();
+  for (const rawTag of list) {
+    const tag = String(rawTag || "").trim();
+    const key = tag.toLowerCase();
+    if (!key) continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+  }
+
+  const normalizedType = normalizeChurchMemberProfileType(profileType, null);
+  if (normalizedType === "VISITOR") {
+    const withoutMember = out.filter((tag) => String(tag || "").trim().toLowerCase() !== "member");
+    const visitorLabel = withoutMember.find((tag) => VISITOR_PROFILE_TAG_KEYS.has(String(tag || "").trim().toLowerCase()))
+      ? null
+      : "visitors";
+    return [...withoutMember, ...(visitorLabel ? [visitorLabel] : [])].slice(0, maxItems);
+  }
+
+  if (normalizedType === "MEMBER") {
+    const withoutVisitor = out.filter((tag) => !VISITOR_PROFILE_TAG_KEYS.has(String(tag || "").trim().toLowerCase()));
+    const hasMember = withoutVisitor.some((tag) => String(tag || "").trim().toLowerCase() === "member");
+    if (!hasMember) withoutVisitor.unshift("member");
+    return withoutVisitor.slice(0, maxItems);
+  }
+
+  return out.slice(0, maxItems);
 }
 
 function recommendedPrayerTeamForCategory(category) {
@@ -2695,6 +5639,23 @@ async function requireChurchGrowthActive(req, res, next) {
 }
 
 function normalizeChurchServiceRow(row) {
+  const serviceDate = formatDateIsoLike(row?.serviceDate);
+  const isClosed = typeof row?.isClosed === "boolean" ? row.isClosed : isChurchServiceClosed(serviceDate);
+  const published = row?.published !== false;
+  const serviceCategory = normalizeChurchServiceCategory(row?.serviceCategory || row?.service_category);
+  const linkedGroupType = row?.linkedGroupType ? normalizeChurchGroupType(row.linkedGroupType) : null;
+  const linkedGroup =
+    row?.linkedGroupId || row?.linkedGroupName || row?.linkedMeetingId
+      ? {
+          groupId: row?.linkedGroupId || null,
+          groupName: row?.linkedGroupName || null,
+          groupCode: row?.linkedGroupCode || null,
+          groupType: linkedGroupType,
+          meetingId: row?.linkedMeetingId || null,
+          meetingDate: formatDateIsoLike(row?.linkedMeetingDate),
+          meetingStatus: row?.linkedMeetingStatus ? normalizeChurchGroupMeetingStatus(row.linkedMeetingStatus) : null,
+        }
+      : null;
   return {
     id: row?.id || null,
     churchId: row?.churchId || null,
@@ -2702,12 +5663,23 @@ function normalizeChurchServiceRow(row) {
     campusName: row?.campusName || null,
     campusCode: row?.campusCode || null,
     serviceName: String(row?.serviceName || ""),
-    serviceDate: formatDateIsoLike(row?.serviceDate),
+    serviceDate,
     startsAt: row?.startsAt || null,
     endsAt: row?.endsAt || null,
     location: row?.location || null,
     notes: row?.notes || null,
-    published: row?.published !== false,
+    published,
+    serviceCategory,
+    isClosed,
+    checkInOpen: published && !isClosed,
+    linkedGroupId: linkedGroup?.groupId || null,
+    linkedGroupName: linkedGroup?.groupName || null,
+    linkedGroupCode: linkedGroup?.groupCode || null,
+    linkedGroupType: linkedGroup?.groupType || null,
+    linkedMeetingId: linkedGroup?.meetingId || null,
+    linkedMeetingDate: linkedGroup?.meetingDate || null,
+    linkedMeetingStatus: linkedGroup?.meetingStatus || null,
+    linkedGroup,
     createdAt: row?.createdAt || null,
     updatedAt: row?.updatedAt || null,
   };
@@ -2793,10 +5765,66 @@ function redactPrayerContent(row, access) {
   return out;
 }
 
+const EVENT_POSTER_DATA_URL_MAX_LENGTH = 850_000;
+const EVENT_POSTER_INPUT_MAX_LENGTH = 850_000;
+
+function sanitizeEventPosterDataUrl(value) {
+  const rawPosterDataUrl = String(value || "").trim();
+  if (!rawPosterDataUrl) {
+    return { posterDataUrl: null, posterDataTooLarge: false };
+  }
+  if (rawPosterDataUrl.length > EVENT_POSTER_DATA_URL_MAX_LENGTH) {
+    return { posterDataUrl: null, posterDataTooLarge: true };
+  }
+  return { posterDataUrl: rawPosterDataUrl, posterDataTooLarge: false };
+}
+
+function normalizeIncomingEventPosterDataUrl(value) {
+  const rawPosterDataUrl = String(value || "").trim();
+  if (!rawPosterDataUrl) {
+    return { ok: true, posterDataUrl: null };
+  }
+  if (!rawPosterDataUrl.startsWith("data:image/") || !rawPosterDataUrl.includes(";base64,")) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "posterDataUrl must be a valid base64 image data URL.",
+      code: "EVENT_POSTER_INVALID_DATA_URL",
+    };
+  }
+  if (rawPosterDataUrl.length > EVENT_POSTER_INPUT_MAX_LENGTH) {
+    return {
+      ok: false,
+      statusCode: 413,
+      error: "Poster upload is too large. Please use a smaller image or poster URL.",
+      code: "EVENT_POSTER_TOO_LARGE",
+      maxChars: EVENT_POSTER_INPUT_MAX_LENGTH,
+    };
+  }
+  return { ok: true, posterDataUrl: rawPosterDataUrl };
+}
+
 function normalizeChurchEventRow(row) {
   const capacityRaw = row?.capacity;
   const capacity = capacityRaw == null ? null : Number(capacityRaw);
-  const registrationCount = Number(row?.registrationCount || row?.registrationsCount || 0);
+  const capacityCount = Number.isFinite(capacity) && capacity > 0 ? Math.trunc(capacity) : null;
+  const registrationCountRaw = Number(row?.registrationCount ?? row?.registrationsCount ?? 0);
+  const registrationCount = Number.isFinite(registrationCountRaw) && registrationCountRaw > 0 ? Math.trunc(registrationCountRaw) : 0;
+  const externalRegistrationCountRaw = Number(row?.externalRegistrationCount ?? row?.external_registrations_count ?? 0);
+  const externalRegistrationCount =
+    Number.isFinite(externalRegistrationCountRaw) && externalRegistrationCountRaw > 0
+      ? Math.trunc(externalRegistrationCountRaw)
+      : 0;
+  const totalRegistrationsCountRaw = Number(
+    row?.totalRegistrationCount ?? row?.totalRegistrationsCount ?? registrationCount + externalRegistrationCount
+  );
+  const totalRegistrationsCount =
+    Number.isFinite(totalRegistrationsCountRaw) && totalRegistrationsCountRaw > 0
+      ? Math.trunc(totalRegistrationsCountRaw)
+      : registrationCount + externalRegistrationCount;
+  const ticketsSoldRaw = Number(row?.ticketsSoldCount ?? row?.tickets_sold_count);
+  const ticketsSoldCount = Number.isFinite(ticketsSoldRaw) && ticketsSoldRaw > 0 ? Math.trunc(ticketsSoldRaw) : registrationCount;
+  const { posterDataUrl, posterDataTooLarge } = sanitizeEventPosterDataUrl(row?.posterDataUrl);
   return {
     id: row?.id || null,
     churchId: row?.churchId || null,
@@ -2809,13 +5837,18 @@ function normalizeChurchEventRow(row) {
     endsAt: row?.endsAt || null,
     venue: row?.venue || null,
     posterUrl: row?.posterUrl || null,
-    posterDataUrl: row?.posterDataUrl || null,
+    posterDataUrl,
+    posterDataTooLarge,
     status: normalizeChurchLifeEventStatus(row?.status),
-    capacity: Number.isFinite(capacity) && capacity > 0 ? Math.trunc(capacity) : null,
+    capacity: capacityCount,
     registrationsCount: registrationCount,
-    isFull: Number.isFinite(capacity) && capacity > 0 ? registrationCount >= Math.trunc(capacity) : false,
-    availableSpots:
-      Number.isFinite(capacity) && capacity > 0 ? Math.max(Math.trunc(capacity) - registrationCount, 0) : null,
+    memberRegistrationsCount: registrationCount,
+    externalRegistrationsCount: externalRegistrationCount,
+    totalRegistrationsCount,
+    ticketsSoldCount,
+    ticketTargetCount: capacityCount,
+    isFull: capacityCount ? totalRegistrationsCount >= capacityCount : false,
+    availableSpots: capacityCount ? Math.max(capacityCount - totalRegistrationsCount, 0) : null,
     isTicketed: row?.isTicketed === true,
     price: row?.price == null ? null : Number(row?.price || 0),
     myRegistrationId: row?.myRegistrationId || null,
@@ -2824,6 +5857,7 @@ function normalizeChurchEventRow(row) {
       : null,
     myRegisteredAt: row?.myRegisteredAt || null,
     notifyOnPublish: row?.notifyOnPublish !== false,
+    publicRegistrationUrl: buildPublicEventRegistrationUrl(row?.id),
     publishedAt: row?.publishedAt || null,
     createdAt: row?.createdAt || null,
     updatedAt: row?.updatedAt || null,
@@ -2848,9 +5882,30 @@ function normalizeChurchEventRegistrationRow(row) {
   };
 }
 
+function normalizeChurchEventExternalRegistrationRow(row) {
+  const status = normalizeChurchEventExternalRegistrationStatus(row?.status, "REGISTERED");
+  return {
+    id: row?.id || null,
+    churchId: row?.churchId || null,
+    eventId: row?.eventId || null,
+    fullName: row?.fullName || null,
+    email: row?.email || null,
+    phone: row?.phone || null,
+    status,
+    source: row?.source || CHURCH_EVENT_EXTERNAL_REGISTRATION_SOURCE,
+    ticketPaymentIntentId: row?.ticketPaymentIntentId || null,
+    checkedInAt: row?.checkedInAt || null,
+    checkedInByMemberPk: row?.checkedInByMemberPk || null,
+    checkedInByRole: row?.checkedInByRole || null,
+    createdAt: row?.createdAt || null,
+    updatedAt: row?.updatedAt || null,
+  };
+}
+
 function normalizeChurchMemberProfileRow(row) {
   const tagsRaw = row?.ministryTags;
-  const tags = Array.isArray(tagsRaw) ? tagsRaw : normalizeStringArray(tagsRaw || []);
+  const tags = normalizeChurchMemberMinistryTags(tagsRaw || []);
+  const profileType = resolveChurchMemberProfileTypeFromTags(tags);
   const dateOfBirth = formatDateIsoLike(row?.dateOfBirth);
   const age = calculateAgeFromDateOfBirth(dateOfBirth);
   const ageGroup = resolveChurchMemberAgeGroup(dateOfBirth);
@@ -2882,6 +5937,7 @@ function normalizeChurchMemberProfileRow(row) {
     emergencyContactPhone: row?.emergencyContactPhone || null,
     emergencyContactRelation: row?.emergencyContactRelation || null,
     ministryTags: tags,
+    profileType,
     joinDate: formatDateIsoLike(row?.joinDate),
     consentData: row?.consentData === true,
     consentContact: row?.consentContact === true,
@@ -2898,22 +5954,25 @@ function normalizeChurchHouseholdChildRow(row) {
   const dateOfBirth = formatDateIsoLike(row?.dateOfBirth);
   const age = calculateAgeFromDateOfBirth(dateOfBirth);
   const ageGroup = resolveChurchMemberAgeGroup(dateOfBirth);
+  const ministryTags = normalizeStringArray(row?.ministryTags || [], { maxItems: 30, maxLen: 60 });
   return {
     id: row?.id || null,
     churchId: row?.churchId || null,
     parentMemberPk: row?.parentMemberPk || null,
     parentMemberId: row?.parentMemberId || null,
-    parentMemberName: row?.parentMemberName || null,
+    parentMemberName: formatChurchPersonName(row?.parentMemberName) || null,
     childMemberPk: row?.childMemberPk || null,
     childMemberId: row?.childMemberId || null,
-    childMemberName: row?.childMemberName || null,
-    childName: row?.childName || row?.childMemberName || null,
+    childMemberName: formatChurchPersonName(row?.childMemberName) || null,
+    childName: formatChurchPersonName(row?.childName || row?.childMemberName) || null,
     dateOfBirth,
     age,
     ageGroup: CHURCH_MEMBER_AGE_GROUPS.has(ageGroup) ? ageGroup : "UNKNOWN",
     gender: normalizeChurchHouseholdChildGender(row?.gender),
     relationship: normalizeChurchHouseholdRelationship(row?.relationship),
     schoolGrade: row?.schoolGrade || null,
+    profileType: normalizeChurchMemberProfileType(row?.profileType, null),
+    ministryTags,
     notes: row?.notes || null,
     active: row?.active !== false,
     createdAt: row?.createdAt || null,
@@ -2921,10 +5980,67 @@ function normalizeChurchHouseholdChildRow(row) {
   };
 }
 
+function normalizeChurchChildSignatureToken(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function formatChurchPersonName(value) {
+  const text = String(value || "")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!text) return "";
+  const formatToken = (token) => {
+    const piece = String(token || "").trim();
+    if (!piece) return "";
+    return `${piece.charAt(0).toUpperCase()}${piece.slice(1).toLowerCase()}`;
+  };
+  return text
+    .split(" ")
+    .map((word) =>
+      word
+        .split("-")
+        .map((segment) => segment.split("'").map((token) => formatToken(token)).join("'"))
+        .join("-")
+    )
+    .join(" ");
+}
+
+function isChildrenChurchEligibleHouseholdRow(row) {
+  const normalized = normalizeChurchHouseholdChildRow(row || {});
+  const ageGroup = String(normalized?.ageGroup || "UNKNOWN")
+    .trim()
+    .toUpperCase();
+  const relationship = String(normalized?.relationship || "CHILD")
+    .trim()
+    .toUpperCase();
+  const ministryTags = normalizeStringArray(normalized?.ministryTags || [], { maxItems: 30, maxLen: 60 }).map((tag) =>
+    String(tag || "")
+      .trim()
+      .toLowerCase()
+  );
+  const hasExplicitChildrenTag = ministryTags.some((tag) => HOUSEHOLD_CHILD_PROFILE_TAG_KEYS.has(tag));
+  const directChildRelationship = relationship === "CHILD" || relationship === "STEP_CHILD";
+  if (CHILDREN_CHURCH_EXCLUDED_RELATIONSHIPS.has(relationship)) return false;
+  if (ageGroup === "ADULT" || ageGroup === "SENIOR") return false;
+  if (!directChildRelationship && !hasExplicitChildrenTag) return false;
+  if (normalized?.childMemberPk && ministryTags.length) return hasExplicitChildrenTag;
+  return true;
+}
+
 function normalizeChurchHouseholdMemberCandidateRow(row) {
   const dateOfBirth = formatDateIsoLike(row?.dateOfBirth);
   const age = calculateAgeFromDateOfBirth(dateOfBirth);
   const ageGroup = resolveChurchMemberAgeGroup(dateOfBirth);
+  const ministryTags = normalizeStringArray(row?.ministryTags || [], { maxItems: 30, maxLen: 60 });
+  const profileType =
+    normalizeChurchMemberProfileType(row?.profileType, null) ||
+    normalizeChurchMemberProfileType(
+      ministryTags.some((tag) => VISITOR_PROFILE_TAG_KEYS.has(String(tag || "").trim().toLowerCase())) ? "VISITOR" : "MEMBER",
+      "MEMBER"
+    );
   return {
     memberPk: row?.memberPk || null,
     memberId: row?.memberId || null,
@@ -2939,6 +6055,8 @@ function normalizeChurchHouseholdMemberCandidateRow(row) {
     ageGroup: CHURCH_MEMBER_AGE_GROUPS.has(ageGroup) ? ageGroup : "UNKNOWN",
     householdName: row?.householdName || null,
     householdRole: row?.householdRole || null,
+    profileType,
+    ministryTags,
     addressLine1: row?.addressLine1 || null,
     addressLine2: row?.addressLine2 || null,
     suburb: row?.suburb || null,
@@ -2948,6 +6066,61 @@ function normalizeChurchHouseholdMemberCandidateRow(row) {
     country: row?.country || null,
     alreadyLinked: row?.alreadyLinked === true,
   };
+}
+
+function isChurchHouseholdChildCandidate(row) {
+  const relationship = String(row?.householdRole || row?.relationship || "")
+    .trim()
+    .toUpperCase();
+  if (relationship === "CHILD" || relationship === "STEP_CHILD") return true;
+
+  const profileType = String(row?.profileType || "")
+    .trim()
+    .toUpperCase();
+  if (profileType === "CHILD") return true;
+
+  const ministryTags = Array.isArray(row?.ministryTags)
+    ? row.ministryTags
+    : normalizeStringArray(row?.ministryTags || [], { maxItems: 30, maxLen: 60 });
+  if (
+    ministryTags.some((tag) =>
+      HOUSEHOLD_CHILD_PROFILE_TAG_KEYS.has(
+        String(tag || "")
+          .trim()
+          .toLowerCase()
+      )
+    )
+  ) {
+    return true;
+  }
+
+  const ageGroup = String(
+    row?.ageGroup || resolveChurchMemberAgeGroup(formatDateIsoLike(row?.dateOfBirth) || null) || "UNKNOWN"
+  )
+    .trim()
+    .toUpperCase();
+  return ageGroup === "CHILD" || ageGroup === "YOUTH";
+}
+
+function sortChurchHouseholdMemberCandidates(rows, { preferChildren = false } = {}) {
+  const list = Array.isArray(rows) ? rows.slice() : [];
+  return list.sort((left, right) => {
+    const leftLinked = left?.alreadyLinked === true ? 1 : 0;
+    const rightLinked = right?.alreadyLinked === true ? 1 : 0;
+    if (leftLinked !== rightLinked) return leftLinked - rightLinked;
+
+    if (preferChildren) {
+      const leftChildRank = isChurchHouseholdChildCandidate(left) ? 0 : 1;
+      const rightChildRank = isChurchHouseholdChildCandidate(right) ? 0 : 1;
+      if (leftChildRank !== rightChildRank) return leftChildRank - rightChildRank;
+    }
+
+    const leftName = String(left?.fullName || "").trim();
+    const rightName = String(right?.fullName || "").trim();
+    const byName = leftName.localeCompare(rightName, "en", { sensitivity: "base" });
+    if (byName !== 0) return byName;
+    return String(left?.memberId || "").localeCompare(String(right?.memberId || ""), "en", { sensitivity: "base" });
+  });
 }
 
 function normalizeChurchFamilyRelationshipRow(row) {
@@ -3058,7 +6231,7 @@ function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = 
     campusName: row?.campusName || null,
     campusCode: row?.campusCode || null,
     householdChildId: row?.householdChildId || null,
-    childName: row?.childName || null,
+    childName: formatChurchPersonName(row?.childName) || null,
     childMemberPk: row?.childMemberPk || null,
     childMemberId: row?.childMemberId || null,
     childDateOfBirth,
@@ -3069,7 +6242,7 @@ function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = 
     childSchoolGrade: row?.childSchoolGrade || row?.schoolGrade || null,
     parentMemberPk: row?.parentMemberPk || null,
     parentMemberId: row?.parentMemberId || null,
-    parentName: row?.parentName || row?.parentMemberName || null,
+    parentName: formatChurchPersonName(row?.parentName || row?.parentMemberName) || null,
     parentPhone: includeParentContact ? row?.parentPhone || null : null,
     parentEmail: includeParentContact ? row?.parentEmail || null : null,
     checkInMethod: normalizeChurchChildCheckinMethod(row?.checkInMethod || row?.checkinMethod || "TEACHER"),
@@ -3111,6 +6284,7 @@ function normalizeChurchGroupRow(row) {
     code: row?.code || null,
     groupType: normalizeChurchGroupType(row?.groupType),
     description: row?.description || null,
+    defaultLocation: row?.defaultLocation || row?.default_location || null,
     leaderMemberPk: row?.leaderMemberPk || null,
     leaderMemberId: row?.leaderMemberId || null,
     leaderName: row?.leaderName || null,
@@ -3141,10 +6315,17 @@ function normalizeChurchGroupMemberRow(row) {
 }
 
 function normalizeChurchGroupMeetingRow(row) {
+  const serviceCategory = normalizeChurchServiceCategory(
+    row?.serviceCategory || (row?.serviceId ? CHURCH_SERVICE_CONNECT_GROUP_CATEGORY : CHURCH_SERVICE_MAIN_CATEGORY)
+  );
   return {
     id: row?.id || null,
     churchId: row?.churchId || null,
     groupId: row?.groupId || null,
+    serviceId: row?.serviceId || null,
+    serviceCategory,
+    serviceName: row?.serviceName || null,
+    servicePublished: row?.servicePublished === true,
     meetingDate: formatDateIsoLike(row?.meetingDate),
     startsAt: row?.startsAt || null,
     endsAt: row?.endsAt || null,
@@ -3183,6 +6364,7 @@ function normalizeChurchGroupAttendanceRow(row) {
 }
 
 function normalizeChurchFollowupRow(row) {
+  const parsedDetails = parseFollowupVisitorContextFromDetails(row?.details);
   return {
     id: row?.id || null,
     churchId: row?.churchId || null,
@@ -3203,12 +6385,17 @@ function normalizeChurchFollowupRow(row) {
     status: normalizeChurchFollowupStatus(row?.status),
     priority: normalizeChurchFollowupPriority(row?.priority),
     title: row?.title || "",
-    details: row?.details || null,
+    details: parsedDetails.details,
+    visitorAddress: parsedDetails.visitorAddress,
+    visitorCameWith: parsedDetails.visitorCameWith,
+    visitorHeardAbout: parsedDetails.visitorHeardAbout,
+    visitorDateOfBirth: parsedDetails.visitorDateOfBirth,
     assignedMemberId: row?.assignedMemberId || null,
     assignedMemberName: row?.assignedMemberName || null,
     dueAt: row?.dueAt || null,
     completedAt: row?.completedAt || null,
     notes: row?.notes || null,
+    isVisitorProfile: row?.isVisitorProfile === true || !!String(row?.visitorName || "").trim(),
     taskCount: Number(row?.taskCount || 0),
     tasksDone: Number(row?.tasksDone || 0),
     createdAt: row?.createdAt || null,
@@ -3223,6 +6410,10 @@ function redactFollowupContent(followup, access) {
     out.memberEmail = null;
     out.visitorContact = null;
     out.details = null;
+    out.visitorAddress = null;
+    out.visitorCameWith = null;
+    out.visitorHeardAbout = null;
+    out.visitorDateOfBirth = null;
     out.notes = null;
   }
   return out;
@@ -3459,7 +6650,9 @@ async function findMemberInChurchByUuid(churchId, memberPk) {
       date_of_birth as "dateOfBirth",
       created_at as "createdAt"
     from members
-    where church_id=$1 and id=$2
+    where church_id=$1
+      and id=$2
+      and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
     limit 1
     `,
     [churchId, memberPk]
@@ -3477,6 +6670,7 @@ async function findChurchGroupById(churchId, groupId, { tx = db } = {}) {
       g.code,
       g.group_type as "groupType",
       g.description,
+      g.default_location as "defaultLocation",
       g.leader_member_pk as "leaderMemberPk",
       leader.member_id as "leaderMemberId",
       leader.full_name as "leaderName",
@@ -3514,15 +6708,238 @@ async function findGroupMembership(churchId, groupId, memberPk, { tx = db, requi
   );
 }
 
+function buildConnectGroupServiceName(groupName) {
+  const trimmed = String(groupName || "").trim().slice(0, 100);
+  if (!trimmed) return "Connect Group";
+  if (/connect\s*group/i.test(trimmed)) return trimmed.slice(0, 120);
+  return `${trimmed} Connect Group`.slice(0, 120);
+}
+
+async function syncConnectGroupMeetingServiceLink({ churchId, group, meeting, actorId = null, tx = db } = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  const safeGroupId = String(group?.id || "").trim();
+  const safeMeetingId = String(meeting?.id || "").trim();
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(safeGroupId) || !UUID_REGEX.test(safeMeetingId)) return null;
+  if (normalizeChurchGroupType(group?.groupType) !== "SMALL_GROUP") return null;
+
+  const meetingDate = toChurchLifeIsoDate(meeting?.meetingDate || meeting?.meeting_date);
+  if (!meetingDate) return null;
+  const startsAt = parseChurchLifeDateTimeOrNull(meeting?.startsAt ?? meeting?.starts_at);
+  const endsAt = parseChurchLifeDateTimeOrNull(meeting?.endsAt ?? meeting?.ends_at);
+  const location = String(meeting?.location || "").trim().slice(0, 180) || null;
+  const notes = String(meeting?.notes || "").trim().slice(0, 1000) || null;
+  const meetingStatus = normalizeChurchGroupMeetingStatus(meeting?.status || "SCHEDULED");
+  const published = meetingStatus !== "CANCELLED";
+  const serviceName = buildConnectGroupServiceName(group?.name);
+  const actorMemberId = parseUuidOrNull(actorId);
+
+  let serviceId = parseUuidOrNull(meeting?.serviceId || meeting?.service_id);
+  if (serviceId) {
+    const updated = await tx.oneOrNone(
+      `
+      update church_services
+      set
+        service_name = $3,
+        service_date = $4,
+        starts_at = $5,
+        ends_at = $6,
+        location = $7,
+        notes = $8,
+        published = $9,
+        service_category = $10,
+        updated_by = $11::uuid,
+        updated_at = now()
+      where id = $1
+        and church_id = $2
+      returning id
+      `,
+      [
+        serviceId,
+        safeChurchId,
+        serviceName,
+        meetingDate,
+        startsAt,
+        endsAt,
+        location,
+        notes,
+        published,
+        CHURCH_SERVICE_CONNECT_GROUP_CATEGORY,
+        actorMemberId,
+      ]
+    );
+    if (!updated?.id) serviceId = null;
+  }
+
+  if (!serviceId) {
+    const inserted = await tx.one(
+      `
+      insert into church_services (
+        church_id,
+        campus_id,
+        service_name,
+        service_date,
+        starts_at,
+        ends_at,
+        location,
+        notes,
+        published,
+        service_category,
+        created_by,
+        updated_by
+      )
+      values ($1, null, $2, $3, $4, $5, $6, $7, $8, $9, $10::uuid, $10::uuid)
+      returning id
+      `,
+      [
+        safeChurchId,
+        serviceName,
+        meetingDate,
+        startsAt,
+        endsAt,
+        location,
+        notes,
+        published,
+        CHURCH_SERVICE_CONNECT_GROUP_CATEGORY,
+        actorMemberId,
+      ]
+    );
+    serviceId = inserted?.id || null;
+  }
+
+  if (!UUID_REGEX.test(String(serviceId || ""))) return null;
+
+  await tx.none(
+    `
+    update church_group_meetings
+    set
+      service_id = $4::uuid,
+      updated_by = coalesce($5::uuid, updated_by),
+      updated_at = now()
+    where church_id = $1
+      and id = $2
+      and group_id = $3
+    `,
+    [safeChurchId, safeMeetingId, safeGroupId, serviceId, actorMemberId]
+  );
+
+  return findChurchServiceById(safeChurchId, serviceId, null, { tx });
+}
+
+async function syncConnectGroupMeetingAttendanceToService({ churchId, group, meetingId, actorId = null, tx = db } = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  const safeGroupId = String(group?.id || "").trim();
+  const safeMeetingId = String(meetingId || "").trim();
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(safeGroupId) || !UUID_REGEX.test(safeMeetingId)) return null;
+  if (normalizeChurchGroupType(group?.groupType) !== "SMALL_GROUP") return null;
+
+  const meeting = await tx.oneOrNone(
+    `
+    select
+      id,
+      church_id as "churchId",
+      group_id as "groupId",
+      service_id as "serviceId",
+      meeting_date as "meetingDate",
+      starts_at as "startsAt",
+      ends_at as "endsAt",
+      location,
+      notes,
+      status
+    from church_group_meetings
+    where church_id = $1
+      and group_id = $2
+      and id = $3
+    limit 1
+    `,
+    [safeChurchId, safeGroupId, safeMeetingId]
+  );
+  if (!meeting) return null;
+
+  const linkedService = await syncConnectGroupMeetingServiceLink({
+    churchId: safeChurchId,
+    group,
+    meeting,
+    actorId,
+    tx,
+  });
+  if (!linkedService?.id) return null;
+
+  const attendanceSummary = await tx.one(
+    `
+    select
+      count(*) filter (where upper(coalesce(status, 'PRESENT')) in ('PRESENT', 'LATE'))::int as attended_count,
+      count(*) filter (where upper(coalesce(status, 'PRESENT')) = 'PRESENT')::int as present_count,
+      count(*) filter (where upper(coalesce(status, 'PRESENT')) = 'LATE')::int as late_count
+    from church_group_attendance
+    where church_id = $1
+      and group_id = $2
+      and meeting_id = $3
+    `,
+    [safeChurchId, safeGroupId, safeMeetingId]
+  );
+
+  const ageBreakdown = await tx.one(
+    `
+    select
+      count(*) filter (where age_years is null or age_years >= 18)::int as adults_count,
+      count(*) filter (where age_years between 13 and 17)::int as youth_count,
+      count(*) filter (where age_years <= 12)::int as children_count
+    from (
+      select
+        case
+          when m.date_of_birth is null then null
+          else extract(year from age($4::date, m.date_of_birth::date))::int
+        end as age_years
+      from church_group_attendance a
+      join members m on m.id = a.member_pk and m.church_id = a.church_id
+      where a.church_id = $1
+        and a.group_id = $2
+        and a.meeting_id = $3
+        and upper(coalesce(a.status, 'PRESENT')) in ('PRESENT', 'LATE')
+    ) buckets
+    `,
+    [safeChurchId, safeGroupId, safeMeetingId, meeting.meetingDate]
+  );
+
+  const totalAttendance = Number(attendanceSummary?.attended_count || 0);
+  const adultsCount = Number(ageBreakdown?.adults_count || 0);
+  const youthCount = Number(ageBreakdown?.youth_count || 0);
+  const childrenCount = Number(ageBreakdown?.children_count || 0);
+
+  const attendanceRow = await upsertChurchAttendanceByService({
+    tx,
+    churchId: safeChurchId,
+    serviceId: linkedService.id,
+    campusId: linkedService.campusId || null,
+    serviceDate: formatDateIsoLike(meeting.meetingDate),
+    totalAttendance,
+    adultsCount,
+    youthCount,
+    childrenCount,
+    firstTimeGuests: 0,
+    notes: `Synced from connect-group meeting attendance for ${String(group?.name || "Connect Group").trim() || "Connect Group"}.`,
+    actorId,
+  });
+
+  return {
+    service: linkedService,
+    attendanceRow,
+    summary: {
+      totalAttendance,
+      presentCount: Number(attendanceSummary?.present_count || 0),
+      lateCount: Number(attendanceSummary?.late_count || 0),
+      adultsCount,
+      youthCount,
+      childrenCount,
+    },
+  };
+}
+
 function normalizePrayerAssignmentRoleToTeam(value) {
   const role = normalizeChurchLifePrayerAssignmentRole(value);
   if (!role) return null;
   if (role === "PRAYER_TEAM_LEAD") return "PRAYER_TEAM";
   return normalizeChurchLifePrayerTeam(role);
-}
-
-function isPrayerFinanceRole(role) {
-  return normalizeChurchStaffRole(role) === "finance";
 }
 
 async function listPrayerTeamsForMember(churchId, memberPk, memberRole = null) {
@@ -3576,12 +6993,14 @@ async function isPrayerTeamLead(churchId, memberPk, memberRole = null) {
 }
 
 async function resolvePrayerAccessPolicy(req, churchId) {
-  const role = normalizeChurchStaffRole(req.user?.role);
-  const blocked = isPrayerFinanceRole(role);
+  const role = resolveChurchLifeRole(req);
+  const settings = await loadAdminPortalSettingsForChurch(churchId);
+  const prayerPolicy = resolvePrayerPolicyConfig(settings);
+  const blocked = prayerPolicy.blockedRoles.has(role);
   const lead = blocked ? false : await isPrayerTeamLead(churchId, req.user?.id || null, role);
-  const canAssign = !blocked && (role === "super" || role === "admin" || role === "pastor" || lead);
+  const canAssign = !blocked && (prayerPolicy.assignRoles.has(role) || lead);
   const teams = blocked ? [] : await listPrayerTeamsForMember(churchId, req.user?.id || null, role);
-  const canReadAll = canAssign;
+  const canReadAll = !blocked && (prayerPolicy.readAllRoles.has(role) || canAssign);
   return { role, blocked, lead, canAssign, canReadAll, teams };
 }
 
@@ -3799,6 +7218,173 @@ async function notifyEventPublished({ churchId, eventRow }) {
   return sent;
 }
 
+function formatChurchEventWhenLabel(eventRow) {
+  const startsAtRaw = eventRow?.startsAt ? new Date(eventRow.startsAt) : null;
+  if (startsAtRaw && !Number.isNaN(startsAtRaw.getTime())) return startsAtRaw.toLocaleString();
+  return "TBA";
+}
+
+function formatChurchEventDateTimeLabel(value) {
+  const parsed = value ? new Date(value) : null;
+  if (!parsed || Number.isNaN(parsed.getTime())) return "TBA";
+  return parsed.toLocaleString();
+}
+
+function buildChurchEventTicketEmailContent(ticket) {
+  const safeTicket = ticket && typeof ticket === "object" ? ticket : null;
+  if (!safeTicket) return { textLines: [], html: "" };
+  const webTicketUrl = String(safeTicket.webTicketUrl || "").trim();
+  const qrImageUrl = String(safeTicket.qrImageUrl || "").trim();
+  const ticketCode = String(safeTicket.ticketCode || "").trim();
+  const holderName = String(safeTicket.holderName || "").trim();
+  const checkedInAtRaw = safeTicket.checkedInAt ? new Date(safeTicket.checkedInAt) : null;
+  const checkedInAt =
+    checkedInAtRaw && !Number.isNaN(checkedInAtRaw.getTime()) ? checkedInAtRaw.toLocaleString() : null;
+  const status = String(safeTicket.status || "REGISTERED")
+    .trim()
+    .toUpperCase();
+  if (!webTicketUrl && !ticketCode) return { textLines: [], html: "" };
+
+  const textLines = [
+    "Ticket proof:",
+    ticketCode ? `Ticket code: ${ticketCode}` : null,
+    webTicketUrl ? `Ticket link: ${webTicketUrl}` : null,
+    holderName ? `Ticket holder: ${holderName}` : null,
+    checkedInAt ? `Checked in at: ${checkedInAt}` : null,
+    "Show this ticket at the venue for check-in.",
+  ].filter(Boolean);
+
+  const html = [
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:2px dashed #8ac5dc;border-radius:14px;background:#ffffff;">',
+    '<tr><td style="padding:14px 14px 6px;">',
+    '<p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#52607a;">ChurPay Event Ticket</p>',
+    `<p style="margin:8px 0 0;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:1px;color:#08345a;">${escapeHtml(
+      ticketCode || "TICKET"
+    )}</p>`,
+    "</td></tr>",
+    '<tr><td style="padding:4px 14px 8px;">',
+    `<p style="margin:0;font-size:13px;color:#0f1a2c;"><strong>Status:</strong> ${escapeHtml(status)}</p>`,
+    holderName ? `<p style="margin:6px 0 0;font-size:13px;color:#0f1a2c;"><strong>Holder:</strong> ${escapeHtml(holderName)}</p>` : "",
+    checkedInAt ? `<p style="margin:6px 0 0;font-size:13px;color:#0f1a2c;"><strong>Checked in:</strong> ${escapeHtml(checkedInAt)}</p>` : "",
+    "</td></tr>",
+    qrImageUrl
+      ? `<tr><td align="center" style="padding:6px 14px 8px;"><img src="${escapeHtml(
+          qrImageUrl
+        )}" alt="Event ticket QR code" width="220" height="220" style="display:block;margin:0 auto;border:1px solid #d9e2f0;border-radius:12px;" /></td></tr>`
+      : "",
+    webTicketUrl
+      ? `<tr><td align="center" style="padding:6px 14px 12px;"><a href="${escapeHtml(
+          webTicketUrl
+        )}" style="display:inline-block;padding:10px 14px;border-radius:999px;background:#00a9c0;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;">Open web ticket</a></td></tr>`
+      : "",
+    '<tr><td style="padding:0 14px 14px;"><p style="margin:0;color:#52607a;font-size:13px;">Show this ticket at the venue for check-in.</p></td></tr>',
+    "</table>",
+  ]
+    .filter(Boolean)
+    .join("");
+
+  return { textLines, html };
+}
+
+async function sendChurchEventRegistrationEmail({
+  to,
+  fullName,
+  eventRow,
+  isTicketed = false,
+  reference = null,
+  amount = null,
+  ticket = null,
+} = {}) {
+  const recipient = normalizeExternalEventEmail(to);
+  if (!recipient) return { ok: false, skipped: true };
+  const eventTitle = String(eventRow?.title || "Church event").trim() || "Church event";
+  const whenLabel = formatChurchEventWhenLabel(eventRow);
+  const venue = String(eventRow?.venue || "").trim();
+  const greetingName = String(fullName || "there").trim();
+  const amountLabel = Number.isFinite(Number(amount)) ? `R ${toCurrencyNumber(amount).toFixed(2)}` : null;
+  const ticketEmail = buildChurchEventTicketEmailContent(ticket);
+  const mail = buildBrandedInfoEmail({
+    subject: isTicketed ? `Ticket confirmation: ${eventTitle}` : `Registration confirmed: ${eventTitle}`,
+    recipientName: greetingName,
+    headline: isTicketed ? "Ticket Registration Confirmed" : "Registration Confirmed",
+    intro: `You are registered for ${eventTitle}.`,
+    statusPill: isTicketed ? "TICKET CONFIRMED" : "REGISTERED",
+    details: [
+      ["When", whenLabel],
+      venue ? ["Venue", venue] : null,
+      isTicketed && amountLabel ? ["Ticket paid", amountLabel] : null,
+      reference ? ["Reference", reference] : null,
+    ].filter(Boolean),
+    notes: ["Show this ticket at the venue for check-in."],
+    extraText: ticketEmail.textLines,
+    extraHtml: ticketEmail.html,
+    actionLabel: "Open ChurPay",
+    actionUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
+    webBaseUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
+  });
+
+  try {
+    await sendEmail({
+      to: recipient,
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html,
+    });
+    return { ok: true };
+  } catch (err) {
+    console.error("[church-life/events] confirmation email failed", err?.message || err);
+    return { ok: false, error: err?.message || "email_failed" };
+  }
+}
+
+async function sendChurchEventCheckInEmail({
+  to,
+  fullName,
+  eventRow,
+  ticket = null,
+  checkedInAt = null,
+} = {}) {
+  const recipient = normalizeExternalEventEmail(to);
+  if (!recipient) return { ok: false, skipped: true };
+  const eventTitle = String(eventRow?.title || "Church event").trim() || "Church event";
+  const whenLabel = formatChurchEventWhenLabel(eventRow);
+  const venue = String(eventRow?.venue || "").trim();
+  const greetingName = String(fullName || "there").trim();
+  const checkedInLabel = formatChurchEventDateTimeLabel(checkedInAt || new Date());
+  const ticketEmail = buildChurchEventTicketEmailContent(ticket);
+  const mail = buildBrandedInfoEmail({
+    subject: `Check-in confirmed: ${eventTitle}`,
+    recipientName: greetingName,
+    headline: "Check-in Confirmed",
+    intro: `Check-in confirmed for ${eventTitle}.`,
+    statusPill: "CHECKED IN",
+    details: [
+      ["Checked in at", checkedInLabel],
+      ["Event time", whenLabel],
+      venue ? ["Venue", venue] : null,
+    ].filter(Boolean),
+    notes: [],
+    extraText: ticketEmail.textLines,
+    extraHtml: ticketEmail.html,
+    actionLabel: "Open ChurPay",
+    actionUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
+    webBaseUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
+  });
+
+  try {
+    await sendEmail({
+      to: recipient,
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html,
+    });
+    return { ok: true };
+  } catch (err) {
+    console.error("[church-life/events] checkin email failed", err?.message || err);
+    return { ok: false, error: err?.message || "email_failed" };
+  }
+}
+
 function buildFeeBreakdown(amountRaw) {
   const amount = toCurrencyNumber(amountRaw);
   const cfg = readFeeConfig();
@@ -3871,6 +7457,45 @@ function computeVolunteerLoadLevel(activeRoles) {
   return "NORMAL";
 }
 
+function normalizeVolunteerMemberTermsStatus(value, fallback = "NOT_REQUIRED") {
+  const status = normalizeUpperToken(value || fallback);
+  return VOLUNTEER_MEMBER_TERMS_STATUSES.has(status) ? status : fallback;
+}
+
+function normalizeVolunteerAlertScope(value, fallback = "ASSIGNED_ONLY") {
+  const scope = normalizeUpperToken(value || fallback);
+  return VOLUNTEER_ALERT_SCOPES.has(scope) ? scope : fallback;
+}
+
+function normalizeVolunteerAppSections(value, fallback = VOLUNTEER_DEFAULT_APP_SECTIONS) {
+  const base =
+    Array.isArray(value) || typeof value === "string"
+      ? value
+      : Array.isArray(fallback)
+      ? fallback
+      : VOLUNTEER_DEFAULT_APP_SECTIONS;
+
+  const seen = new Set();
+  const items = [];
+  const list = Array.isArray(base) ? base : String(base || "").split(/\r?\n|,/g);
+  for (const raw of list) {
+    const key = String(raw || "")
+      .trim()
+      .toLowerCase();
+    if (!VOLUNTEER_APP_SECTIONS.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    items.push(key);
+  }
+  if (!items.includes("volunteer")) items.unshift("volunteer");
+  return items.slice(0, 12);
+}
+
+function normalizeVolunteerRoleTermsVersion(rawValue, fallback = 1) {
+  const parsed = parsePositiveInt(rawValue, fallback);
+  if (!parsed || parsed < 1 || parsed > 9999) return Math.max(1, Math.min(9999, Number(fallback) || 1));
+  return parsed;
+}
+
 function normalizeResponsibilitiesTemplate(value) {
   if (Array.isArray(value)) {
     return value
@@ -3907,6 +7532,13 @@ function normalizeMinistryRow(row) {
 }
 
 function normalizeMinistryRoleRow(row) {
+  const memberTermsRequired = row?.roleTermsRequired === true || row?.memberTermsRequired === true;
+  const memberTermsText = String(row?.roleTermsText || row?.memberTermsText || "")
+    .trim()
+    .slice(0, 4000);
+  const memberTermsTitle = String(row?.roleTermsTitle || row?.memberTermsTitle || "")
+    .trim()
+    .slice(0, 180);
   return {
     id: row?.id || null,
     churchId: row?.churchId || null,
@@ -3917,6 +7549,17 @@ function normalizeMinistryRoleRow(row) {
     responsibilitiesTemplate: Array.isArray(row?.responsibilitiesTemplate)
       ? row.responsibilitiesTemplate
       : normalizeResponsibilitiesTemplate(row?.responsibilitiesTemplate),
+    appSections: normalizeVolunteerAppSections(row?.appSections || row?.volunteerAppSections),
+    alertScope: normalizeVolunteerAlertScope(row?.alertScope || row?.volunteerAlertScope),
+    alertIncludeLocation:
+      row?.alertIncludeLocation === false || row?.volunteerAlertIncludeLocation === false ? false : true,
+    memberTermsRequired,
+    memberTermsVersion: normalizeVolunteerRoleTermsVersion(
+      row?.roleTermsVersion ?? row?.memberTermsVersion ?? 1,
+      1
+    ),
+    memberTermsTitle: memberTermsTitle || null,
+    memberTermsText: memberTermsText || null,
     active: row?.active !== false,
     activeTermsCount: Number(row?.activeTermsCount || 0),
     createdAt: row?.createdAt || null,
@@ -3927,6 +7570,41 @@ function normalizeMinistryRoleRow(row) {
 function normalizeVolunteerTermRow(row) {
   const openStatuses = new Set(["ACTIVE", "REVIEW_DUE"]);
   const activeRolesCount = Number(row?.activeRolesCount || 0);
+  const memberTermsRequired = row?.roleTermsRequired === true || row?.memberTermsRequired === true;
+  const policyTermsVersion = normalizeVolunteerRoleTermsVersion(
+    row?.roleTermsVersion ?? row?.memberTermsVersion ?? 1,
+    1
+  );
+  const memberTermsStatus = normalizeVolunteerMemberTermsStatus(
+    row?.memberTermsStatus,
+    memberTermsRequired ? "PENDING" : "NOT_REQUIRED"
+  );
+  const memberTermsVersion = row?.memberTermsVersion == null ? null : Number(row.memberTermsVersion);
+  const acceptedForCurrentVersion =
+    memberTermsStatus === "ACCEPTED" &&
+    memberTermsVersion != null &&
+    memberTermsVersion === policyTermsVersion;
+  const policySections = normalizeVolunteerAppSections(row?.roleAppSections || row?.appSections || row?.volunteerAppSections);
+  const departmentPolicy = {
+    appSections: policySections,
+    alertScope: normalizeVolunteerAlertScope(row?.roleAlertScope || row?.alertScope || row?.volunteerAlertScope),
+    alertIncludeLocation:
+      row?.roleAlertIncludeLocation === false ||
+      row?.alertIncludeLocation === false ||
+      row?.volunteerAlertIncludeLocation === false
+        ? false
+        : true,
+    memberTermsRequired,
+    memberTermsVersion: policyTermsVersion,
+    memberTermsTitle:
+      String(row?.roleTermsTitle || row?.memberTermsTitle || "")
+        .trim()
+        .slice(0, 180) || null,
+    memberTermsText:
+      String(row?.roleTermsText || row?.memberTermsText || "")
+        .trim()
+        .slice(0, 4000) || null,
+  };
   return {
     id: row?.id || null,
     churchId: row?.churchId || null,
@@ -3953,6 +7631,12 @@ function normalizeVolunteerTermRow(row) {
     reviewedBy: row?.reviewedBy || null,
     reviewedByName: row?.reviewedByName || null,
     reviewedAt: row?.reviewedAt || null,
+    memberTermsStatus,
+    memberTermsVersion,
+    memberTermsAcceptedAt: row?.memberTermsAcceptedAt || null,
+    memberTermsUpdatedAt: row?.memberTermsUpdatedAt || null,
+    termsAcceptancePending: memberTermsRequired && !acceptedForCurrentVersion,
+    departmentPolicy,
     createdAt: row?.createdAt || null,
     updatedAt: row?.updatedAt || null,
     activeRolesCount,
@@ -4016,8 +7700,29 @@ function csvEscape(value) {
 
 const TX_STATUS_EXPR =
   "upper(coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else t.provider end))";
+const PI_NOTE_TYPE_TEXT_SQL =
+  "nullif((regexp_match(coalesce(pi.notes, ''), '\"type\"\\s*:\\s*\"([A-Za-z_]+)\"'))[1], '')";
+const PI_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), ${PI_NOTE_TYPE_TEXT_SQL}, 'DIRECT_APP')`;
+const PI_SOURCE_UPPER_SQL = `upper(${PI_SOURCE_TEXT_SQL})`;
+const NON_TICKET_INTENT_SQL = `${PI_SOURCE_UPPER_SQL} <> '${CHURCH_EVENT_TICKET_SOURCE}'`;
+const TX_FUND_CODE_DISPLAY_SQL =
+  `case when ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}' then 'tickets' else f.code end`;
+const TX_FUND_NAME_DISPLAY_SQL =
+  `case when ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}' then 'Tickets' else f.name end`;
+const PAYMENT_INTENTS_SOURCE_UPPER_SQL =
+  "upper(coalesce(nullif(to_jsonb(payment_intents)->>'source', ''), 'DIRECT_APP'))";
+const VISITOR_PROFILE_TAG_FILTER_SQL =
+  "exists (select 1 from jsonb_array_elements_text(coalesce(%PROFILE_ALIAS%.ministry_tags, '[]'::jsonb)) tag(value) where lower(tag.value) = any('{visitor,visitors}'::text[]))";
+const VISITOR_PROFILE_TAG_KEYS = new Set(["visitor", "visitors"]);
+const HOUSEHOLD_CHILD_PROFILE_TAG_KEYS = new Set(["child", "children", "kid", "kids", "youth", "teen", "teens"]);
+const CHURCH_MEMBER_PROFILE_TYPES = new Set(["MEMBER", "VISITOR"]);
 // "Finalized" records: PayFast/manual/simulated are PAID, while cash needs explicit staff confirmation.
 const STATEMENT_DEFAULT_STATUSES = ["PAID", "CONFIRMED"];
+
+function buildVisitorMemberSql(memberAlias = "m", profileAlias = "p") {
+  void memberAlias;
+  return VISITOR_PROFILE_TAG_FILTER_SQL.replace(/%PROFILE_ALIAS%/g, profileAlias);
+}
 
 function toBoolean(val) {
   if (typeof val === "undefined" || val === null) return undefined;
@@ -4030,6 +7735,75 @@ function toBoolean(val) {
   if (["1", "true", "yes", "on"].includes(str)) return true;
   if (["0", "false", "no", "off"].includes(str)) return false;
   return false;
+}
+
+function normalizeWhatsappProvider(value, fallback = "LOG") {
+  const normalized = String(value || "").trim().toUpperCase();
+  if (WHATSAPP_PROVIDER_CODES.has(normalized)) return normalized;
+  return fallback;
+}
+
+function normalizeWhatsappTemplateStatus(value, fallback = "PENDING") {
+  const normalized = String(value || "").trim().toUpperCase();
+  if (WHATSAPP_TEMPLATE_STATUSES.has(normalized)) return normalized;
+  return fallback;
+}
+
+function normalizeWhatsappLocale(value, fallback = "en_ZA") {
+  const normalized = String(value || "").trim();
+  if (!normalized) return fallback;
+  return normalized.slice(0, 24);
+}
+
+function normalizeWhatsappText(value, { max = 180, allowEmpty = true } = {}) {
+  const normalized = String(value || "").trim();
+  if (!normalized) return allowEmpty ? "" : null;
+  return normalized.slice(0, max);
+}
+
+function normalizeWhatsappRequiredFields(value) {
+  const list = Array.isArray(value) ? value : String(value || "").split(",");
+  const out = [];
+  for (const raw of list) {
+    const field = normalizeWhatsappText(raw, { max: 64, allowEmpty: true })
+      .replace(/\s+/g, "_")
+      .replace(/[^a-zA-Z0-9_]/g, "")
+      .toLowerCase();
+    if (!field) continue;
+    if (!out.includes(field)) out.push(field);
+  }
+  return out;
+}
+
+function mapWhatsappSettingsRow(row) {
+  return {
+    churchId: row?.churchId || null,
+    enabled: row?.enabled === true,
+    provider: normalizeWhatsappProvider(row?.provider, "LOG"),
+    senderName: row?.senderName || "",
+    fallbackToInApp: row?.fallbackToInApp !== false,
+    createdAt: row?.createdAt || null,
+    updatedAt: row?.updatedAt || null,
+    createdBy: row?.createdBy || null,
+    updatedBy: row?.updatedBy || null,
+  };
+}
+
+function mapWhatsappTemplateRow(row) {
+  return {
+    id: row?.id || null,
+    churchId: row?.churchId || null,
+    templateKey: row?.templateKey || "",
+    providerTemplateName: row?.providerTemplateName || "",
+    locale: row?.locale || "en_ZA",
+    status: normalizeWhatsappTemplateStatus(row?.status, "PENDING"),
+    active: row?.active !== false,
+    requiredFields: Array.isArray(row?.requiredFields) ? row.requiredFields : [],
+    createdAt: row?.createdAt || null,
+    updatedAt: row?.updatedAt || null,
+    createdBy: row?.createdBy || null,
+    updatedBy: row?.updatedBy || null,
+  };
 }
 
 function parseEnvBoolean(val) {
@@ -4047,6 +7821,32 @@ function parseEnvBoolean(val) {
 
 async function hasDbColumn(tableName, columnName, schema = "public") {
   if (!tableName || !columnName) return false;
+  const cacheKey = `${String(schema || "public").toLowerCase()}.${String(tableName || "").toLowerCase()}.${String(
+    columnName || ""
+  ).toLowerCase()}`;
+  if (!globalThis.__churpayDbColumnCache) {
+    globalThis.__churpayDbColumnCache = new Map();
+  }
+  const cache = globalThis.__churpayDbColumnCache;
+  const now = Date.now();
+  const cached = cache.get(cacheKey);
+  if (cached && Number(cached.expiresAt || 0) > now) {
+    return cached.value === true;
+  }
+
+  const storeInCache = (value) => {
+    cache.set(cacheKey, {
+      value: value === true,
+      expiresAt: now + 5 * 60 * 1000,
+    });
+    if (cache.size > 300) {
+      for (const [key, entry] of cache.entries()) {
+        if (Number(entry?.expiresAt || 0) <= now) cache.delete(key);
+      }
+    }
+    return value === true;
+  };
+
   try {
     const row = await db.one(
       `
@@ -4060,10 +7860,21 @@ async function hasDbColumn(tableName, columnName, schema = "public") {
       `,
       [schema, tableName, columnName]
     );
-    return row?.exists === true;
+    return storeInCache(row?.exists === true);
   } catch (_) {
-    return false;
+    return storeInCache(false);
   }
+}
+
+function isDbCapacityError(err) {
+  const code = String(err?.code || "").trim();
+  if (code === "53300" || code === "57P03") return true;
+  const message = String(err?.message || "").toLowerCase();
+  return (
+    message.includes("remaining connection slots") ||
+    message.includes("too many clients already") ||
+    message.includes("timeout exceeded when trying to connect")
+  );
 }
 
 function createInMemoryRateLimiter({ windowMs, max, keyPrefix = "" }) {
@@ -4206,6 +8017,13 @@ async function findChurchMinistryRoleById(churchId, ministryRoleId) {
       r.role_name as "roleName",
       r.default_term_months as "defaultTermMonths",
       r.responsibilities_template as "responsibilitiesTemplate",
+      r.volunteer_app_sections as "appSections",
+      r.volunteer_alert_scope as "alertScope",
+      r.volunteer_alert_include_location as "alertIncludeLocation",
+      r.member_terms_required as "roleTermsRequired",
+      r.member_terms_version as "roleTermsVersion",
+      r.member_terms_title as "roleTermsTitle",
+      r.member_terms_text as "roleTermsText",
       r.active,
       r.created_at as "createdAt",
       r.updated_at as "updatedAt"
@@ -4230,6 +8048,13 @@ async function loadChurchMinistryRoleWithStats(churchId, ministryRoleId) {
       r.role_name as "roleName",
       r.default_term_months as "defaultTermMonths",
       r.responsibilities_template as "responsibilitiesTemplate",
+      r.volunteer_app_sections as "appSections",
+      r.volunteer_alert_scope as "alertScope",
+      r.volunteer_alert_include_location as "alertIncludeLocation",
+      r.member_terms_required as "roleTermsRequired",
+      r.member_terms_version as "roleTermsVersion",
+      r.member_terms_title as "roleTermsTitle",
+      r.member_terms_text as "roleTermsText",
       r.active,
       r.created_at as "createdAt",
       r.updated_at as "updatedAt",
@@ -4307,11 +8132,22 @@ async function loadVolunteerRoleTermById(churchId, termId, conn = db) {
       t.system_rating as "systemRating",
       t.manual_review_score as "manualReviewScore",
       t.performance_notes as "performanceNotes",
+      t.member_terms_status as "memberTermsStatus",
+      t.member_terms_version as "memberTermsVersion",
+      t.member_terms_accepted_at as "memberTermsAcceptedAt",
+      t.member_terms_updated_at as "memberTermsUpdatedAt",
       t.reviewed_by as "reviewedBy",
       reviewer.full_name as "reviewedByName",
       t.reviewed_at as "reviewedAt",
       t.created_at as "createdAt",
       t.updated_at as "updatedAt",
+      role.volunteer_app_sections as "roleAppSections",
+      role.volunteer_alert_scope as "roleAlertScope",
+      role.volunteer_alert_include_location as "roleAlertIncludeLocation",
+      role.member_terms_required as "roleTermsRequired",
+      role.member_terms_version as "roleTermsVersion",
+      role.member_terms_title as "roleTermsTitle",
+      role.member_terms_text as "roleTermsText",
       coalesce(active_agg.count, 0)::int as "activeRolesCount"
     from volunteer_role_terms t
     join members m on m.id = t.member_pk and m.church_id = t.church_id
@@ -4399,6 +8235,41 @@ function normalizePhoneIdentity(value) {
   return String(value || "").replace(/[^0-9]/g, "");
 }
 
+function normalizeEmailIdentity(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase();
+}
+
+function normalizeKioskDeviceMode(value) {
+  const mode = normalizeDeviceMode(value);
+  if (!mode) return null;
+  return KIOSK_DEVICE_MODES.has(mode) ? mode : null;
+}
+
+function roleForKioskDeviceMode(mode) {
+  const normalized = normalizeKioskDeviceMode(mode);
+  if (!normalized) return null;
+  return KIOSK_DEVICE_MODE_ROLE_MAP[normalized] || null;
+}
+
+function mapKioskDeviceAccountRow(row) {
+  const accountType = normalizeAccountType(row?.accountType || row?.account_type);
+  const deviceMode = normalizeKioskDeviceMode(row?.deviceMode || row?.device_mode);
+  return {
+    id: String(row?.id || "").trim() || null,
+    memberId: String(row?.memberId || row?.member_id || "").trim() || null,
+    fullName: String(row?.fullName || row?.full_name || "").trim() || "",
+    phone: String(row?.phone || "").trim() || null,
+    email: normalizeEmailIdentity(row?.email || "") || null,
+    role: normalizeChurchStaffRole(row?.role || "member"),
+    accountType: accountType || null,
+    deviceMode: deviceMode || null,
+    createdAt: row?.createdAt || row?.created_at || null,
+    updatedAt: row?.updatedAt || row?.updated_at || null,
+  };
+}
+
 async function ensureDefaultFund(churchId) {
   const church = await db.oneOrNone("select id from churches where id=$1", [churchId]);
   if (!church) return;
@@ -4427,6 +8298,24 @@ async function ensureDefaultFund(churchId) {
     }
     throw err;
   }
+}
+
+async function resolveChurchDefaultFundId(churchId) {
+  await ensureDefaultFund(churchId);
+
+  const general = await db.oneOrNone(
+    "select id from funds where church_id=$1 and lower(code)='general' and coalesce(active, true)=true limit 1",
+    [churchId]
+  );
+  if (general?.id) return general.id;
+
+  const anyActive = await db.oneOrNone(
+    "select id from funds where church_id=$1 and coalesce(active, true)=true order by created_at asc limit 1",
+    [churchId]
+  );
+  if (anyActive?.id) return anyActive.id;
+
+  return null;
 }
 
 async function listFundsForChurch(churchId, includeInactive = false) {
@@ -4525,6 +8414,34 @@ function todayUtcIsoDate() {
   return d.toISOString().slice(0, 10);
 }
 
+function resolveChurchLifeTimezone() {
+  return String(process.env.CHURCH_LIFE_TIMEZONE || process.env.NOTIFICATION_TIMEZONE || "Africa/Johannesburg").trim() || "Africa/Johannesburg";
+}
+
+function todayChurchLifeIsoDate() {
+  const timezone = resolveChurchLifeTimezone();
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    let year = "";
+    let month = "";
+    let day = "";
+    for (const part of parts) {
+      if (part?.type === "year") year = part.value;
+      if (part?.type === "month") month = part.value;
+      if (part?.type === "day") day = part.value;
+    }
+    if (year && month && day) return `${year}-${month}-${day}`;
+  } catch (_err) {
+    // Fall back to UTC date if timezone formatting is unavailable.
+  }
+  return todayUtcIsoDate();
+}
+
 function escapeHtml(value) {
   return String(value == null ? "" : value)
     .replace(/&/g, "&amp;")
@@ -4602,8 +8519,8 @@ async function loadAdminStatementData({
     `
       select
         f.id as "fundId",
-        f.code as "fundCode",
-        f.name as "fundName",
+        ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+        ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
         coalesce(sum(t.amount),0)::numeric(12,2) as "donationTotal",
         coalesce(sum(coalesce(t.platform_fee_amount,0)),0)::numeric(12,2) as "feeTotal",
         coalesce(sum(coalesce(t.payfast_fee_amount,0)),0)::numeric(12,2) as "payfastFeeTotal",
@@ -4614,8 +8531,8 @@ async function loadAdminStatementData({
       join funds f on f.id = t.fund_id
       left join payment_intents pi on pi.id = t.payment_intent_id
       where ${where.join(" and ")}
-      group by f.id, f.code, f.name
-      order by f.name asc
+      group by f.id, ${TX_FUND_CODE_DISPLAY_SQL}, ${TX_FUND_NAME_DISPLAY_SQL}
+      order by "fundName" asc
     `,
     params
   );
@@ -4660,13 +8577,13 @@ async function loadAdminStatementData({
           coalesce(t.amount_gross, t.amount)::numeric(12,2) as "amountGross",
           pi.service_date as "serviceDate",
           t.created_at as "createdAt",
-          f.code as "fundCode",
-          f.name as "fundName",
+          ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+          ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
           coalesce(pi.payer_name, pi.member_name) as "memberName",
           coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
           coalesce(pi.payer_email, null) as "memberEmail",
           coalesce(pi.payer_type, 'member') as "payerType",
-          coalesce(pi.source, 'DIRECT_APP') as "paymentSource",
+          ${PI_SOURCE_TEXT_SQL} as "paymentSource",
           pi.on_behalf_of_member_id as "onBehalfOfMemberId",
           ob.full_name as "onBehalfOfMemberName",
           ob.phone as "onBehalfOfMemberPhone",
@@ -4816,6 +8733,8 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 100);
+  const checkoutGateway = await resolveCheckoutGateway(churchId);
+  const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
 
   const intent = await db.one(
     `
@@ -4826,7 +8745,7 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
       platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct,
       source, notes, service_date
     ) values (
-      $1, $2, $3, 'PENDING', 'payfast', 'admin_portal',
+      $1, $2, $3, 'PENDING', $12, 'admin_portal',
       $4, $4, $11::jsonb, $5,
       $6, $7, $8, 'admin',
       0, 0, 0, $2, 0, 0,
@@ -4850,6 +8769,7 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
         planCode: planConfig.code,
         churchId,
       }),
+      checkoutProvider,
     ]
   );
 
@@ -4870,38 +8790,45 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
   const billingDate = new Date().toISOString().slice(0, 10);
   let checkoutResult = null;
   try {
-    const gateway = await PaymentGatewayFactory.get(churchId);
-    checkoutResult = await gateway.createIntent({
+    checkoutResult = await createCheckoutWithGateway(
       churchId,
-      amount: intent.amount,
-      currency: intent.currency || "ZAR",
-      source: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
-      metadata: { planCode: planConfig.code, paymentIntentId: intent.id },
-      providerIntentRef: intent.m_payment_id,
-      itemName: intent.item_name,
-      returnUrl,
-      cancelUrl,
-      notifyUrl,
-      reference1: churchId,
-      reference2: planConfig.code,
-      reference3: intent.id,
-      reference4: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
-      payerName: member?.full_name || "Church admin",
-      payerEmail: member?.email || undefined,
-      subscriptionType: 1,
-      billingDate,
-      recurringAmount: intent.amount,
-      frequency: Number(planConfig.payfastFrequency || 3),
-      cycles: RECURRING_DEFAULT_CYCLES,
-      preferGlobalCredentials: true,
-      allowGlobalFallback: true,
-    });
+      {
+        amount: intent.amount,
+        currency: intent.currency || "ZAR",
+        source: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
+        metadata: { planCode: planConfig.code, paymentIntentId: intent.id },
+        providerIntentRef: intent.m_payment_id,
+        itemName: intent.item_name,
+        returnUrl,
+        cancelUrl,
+        notifyUrl,
+        reference1: churchId,
+        reference2: planConfig.code,
+        reference3: intent.id,
+        reference4: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
+        payerName: member?.full_name || "Church admin",
+        payerEmail: member?.email || undefined,
+        subscriptionType: 1,
+        billingDate,
+        recurringAmount: intent.amount,
+        frequency: Number(planConfig.payfastFrequency || 3),
+        cycles: RECURRING_DEFAULT_CYCLES,
+        preferGlobalCredentials: true,
+        allowGlobalFallback: true,
+      },
+      { gateway: checkoutGateway }
+    );
   } catch (err) {
     if (err?.code === "PAYFAST_NOT_CONNECTED") {
       const mapped = new Error(
         "PayFast checkout is not configured. Set global PAYFAST_MERCHANT_ID/PAYFAST_MERCHANT_KEY and retry."
       );
       mapped.code = "PAYFAST_SUBSCRIPTION_NOT_CONFIGURED";
+      throw mapped;
+    }
+    if (isCheckoutProviderUnavailableError(err)) {
+      const mapped = new Error(err?.message || "Selected payment provider is not available for subscription checkout.");
+      mapped.code = err?.code || "PAYMENT_PROVIDER_UNAVAILABLE";
       throw mapped;
     }
     throw err;
@@ -4952,9 +8879,34 @@ function getPayfastCallbackUrls(paymentIntentId, mPaymentId = null) {
   };
 }
 
-async function createCheckoutWithGateway(churchId, payload) {
-  const gateway = await PaymentGatewayFactory.get(churchId);
-  return gateway.createIntent({ churchId, ...payload });
+function normalizeCheckoutProvider(provider) {
+  return String(provider || "payfast")
+    .trim()
+    .toLowerCase() || "payfast";
+}
+
+function isCheckoutProviderUnavailableError(err) {
+  const code = String(err?.code || "").trim().toUpperCase();
+  return (
+    code === "PAYMENT_PROVIDER_DISABLED" ||
+    code === "PAYMENT_PROVIDER_UNSUPPORTED" ||
+    code === "PAYMENT_PROVIDER_NOT_IMPLEMENTED" ||
+    code === "PAYMENT_PROVIDER_UNAVAILABLE"
+  );
+}
+
+async function resolveCheckoutGateway(churchId, options = {}) {
+  return PaymentGatewayFactory.get(churchId, options);
+}
+
+async function createCheckoutWithGateway(churchId, payload, options = {}) {
+  const gateway = options.gateway || (await resolveCheckoutGateway(churchId, options));
+  const gatewayProvider = normalizeCheckoutProvider(gateway?.provider);
+  const result = await gateway.createIntent({ churchId, ...payload });
+  return {
+    ...result,
+    provider: normalizeCheckoutProvider(result?.provider || gatewayProvider),
+  };
 }
 
 function renderPayfastBridgePage({ title, message, deepLink, fallbackUrl }) {
@@ -5115,6 +9067,14 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
     const requestedChurchId = req.params.churchId || "me";
     const churchId = resolveChurchId(req, res, requestedChurchId);
     if (!churchId) return;
+    const isMeRoute = String(requestedChurchId || "")
+      .trim()
+      .toLowerCase() === "me";
+    const role = normalizeChurchStaffRole(req.user?.role);
+    const canViewChurchWideTransactions = isChurchStaffRole(role);
+    if (!isMeRoute && !canViewChurchWideTransactions) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
 
     const limit = Math.min(Math.max(Number(req.query.limit || 50), 1), 200);
     const offset = Math.max(Number(req.query.offset || 0), 0);
@@ -5137,6 +9097,45 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
     });
     const params = [...filterParams];
     let paramIndex = nextParamIndex;
+
+    // /churches/me/transactions is a member-facing history endpoint.
+    // Scope rows by payer identity to prevent exposing full church transaction history.
+    if (isMeRoute) {
+      const member = await loadMember(req.user.id).catch(() => null);
+      const memberEmail = String(member?.email || "")
+        .trim()
+        .toLowerCase();
+      const memberPhoneDigits = String(member?.phone || "").replace(/\D+/g, "");
+      const identityChecks = [];
+
+      if (memberEmail) {
+        params.push(memberEmail);
+        identityChecks.push(`lower(coalesce(pi.payer_email, t.payer_email, '')) = $${paramIndex}`);
+        paramIndex++;
+      }
+      if (memberPhoneDigits) {
+        params.push(memberPhoneDigits);
+        identityChecks.push(
+          `regexp_replace(coalesce(pi.payer_phone, t.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g') = $${paramIndex}`
+        );
+        paramIndex++;
+      }
+
+      if (!identityChecks.length) {
+        return res.json({
+          transactions: [],
+          meta: { limit, offset, count: 0, returned: 0 },
+        });
+      }
+
+      const identityWhere = `(${identityChecks.join(" or ")})`;
+      params.push(EXTERNAL_GIVING_SOURCE);
+      const externalSourceIdx = paramIndex;
+      paramIndex++;
+      where[0] = `((t.church_id = $1 and ${identityWhere}) or (${PI_SOURCE_TEXT_SQL} = $${externalSourceIdx} and ${identityWhere}))`;
+    }
+
+    const countParams = [...params];
 
     params.push(limit);
     const limitIdx = paramIndex;
@@ -5168,16 +9167,19 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
         coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
         coalesce(pi.payer_email, null) as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
-        coalesce(pi.source, 'DIRECT_APP') as "paymentSource",
+        ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
         ob.full_name as "onBehalfOfMemberName",
         ob.phone as "onBehalfOfMemberPhone",
         ob.email as "onBehalfOfMemberEmail",
         f.id as "fundId",
-        f.code as "fundCode",
-        f.name as "fundName"
+        ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+        ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
+        c.id as "churchId",
+        c.name as "churchName"
       from transactions t
       join funds f on f.id = t.fund_id
+      join churches c on c.id = t.church_id
       left join payment_intents pi on pi.id = t.payment_intent_id
       left join members ob on ob.id = pi.on_behalf_of_member_id
       where ${where.join(" and ")}
@@ -5194,7 +9196,7 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       left join payment_intents pi on pi.id = t.payment_intent_id
       where ${where.join(" and ")}
       `,
-      filterParams
+      countParams
     );
 
     res.json({
@@ -5469,6 +9471,8 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       }
     }
 
+    const checkoutGateway = await resolveCheckoutGateway(churchId);
+    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
     const intent = await db.one(
       `
       insert into payment_intents
@@ -5478,7 +9482,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
          item_name, m_payment_id,
          platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct,
          source, save_card_requested, provider_intent_ref, metadata)
-      values ($1,$2,$3,'PENDING','payfast',
+      values ($1,$2,$3,'PENDING',$20,
               $4,$5,
               $6,$7,$8,'member',
               $9,$10,
@@ -5512,6 +9516,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
           saveCardRequested: wantsSaveCard,
           useSavedCard: wantsUseSavedCard,
         }),
+        checkoutProvider,
       ]
     );
 
@@ -5519,29 +9524,39 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
 
     let checkoutResult = null;
     try {
-      checkoutResult = await createCheckoutWithGateway(churchId, {
-        amount: intent.amount_gross || pricing.amountGross,
-        currency: intent.currency || "ZAR",
-        source: wantsUseSavedCard ? "SAVED_CARD" : "DIRECT_APP",
-        metadata: { paymentIntentId: intent.id, fundId, wantsSaveCard, wantsUseSavedCard },
-        providerIntentRef: mPaymentId,
-        itemName,
-        returnUrl,
-        cancelUrl,
-        notifyUrl,
-        reference1: churchId,
-        reference2: fundId,
-        payerName: member.full_name || undefined,
-        payerEmail: member.email || undefined,
-        subscriptionType: wantsSaveCard || wantsUseSavedCard ? 2 : undefined,
-        token: wantsUseSavedCard ? String(member.payfast_adhoc_token || "").trim() || undefined : undefined,
-      });
+      checkoutResult = await createCheckoutWithGateway(
+        churchId,
+        {
+          amount: intent.amount_gross || pricing.amountGross,
+          currency: intent.currency || "ZAR",
+          source: wantsUseSavedCard ? "SAVED_CARD" : "DIRECT_APP",
+          metadata: { paymentIntentId: intent.id, fundId, wantsSaveCard, wantsUseSavedCard },
+          providerIntentRef: mPaymentId,
+          itemName,
+          returnUrl,
+          cancelUrl,
+          notifyUrl,
+          reference1: churchId,
+          reference2: fundId,
+          payerName: member.full_name || undefined,
+          payerEmail: member.email || undefined,
+          subscriptionType: wantsSaveCard || wantsUseSavedCard ? 2 : undefined,
+          token: wantsUseSavedCard ? String(member.payfast_adhoc_token || "").trim() || undefined : undefined,
+        },
+        { gateway: checkoutGateway }
+      );
     } catch (err) {
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         console.error("[payments] payfast credentials error", err?.message || err, err?.stack);
         return res.status(503).json({
           error: "Payments are not activated for this church. Ask your church admin to connect PayFast.",
           code: "PAYFAST_NOT_CONNECTED",
+        });
+      }
+      if (isCheckoutProviderUnavailableError(err)) {
+        return res.status(Number(err?.statusCode || 503)).json({
+          error: err?.message || "Selected payment provider is not available for checkout.",
+          code: err?.code || "PAYMENT_PROVIDER_UNAVAILABLE",
         });
       }
       throw err;
@@ -5647,6 +9662,8 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 100);
+    const checkoutGateway = await resolveCheckoutGateway(recipientChurch.id);
+    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
 
     const intent = await db.one(
       `
@@ -5662,7 +9679,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
         $1,$2,$3,'ZAR','PENDING',
         $4,$5,
         $6,$7,$8,'donor',
-        $9,'payfast',null,$10,$11,
+        $9,$20,null,$10,$11,
         $12,$13,$14,$15,$16,$17,
         $18,$10,$19::jsonb,
         now(),now()
@@ -5693,32 +9710,43 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
           fundId: fund.id,
           homeChurchId: member?.church_id || null,
         }),
+        checkoutProvider,
       ]
     );
 
     const callbacks = getPayfastCallbackUrls(intent.id, intent.mPaymentId || mPaymentId);
     let checkoutResult = null;
     try {
-      checkoutResult = await createCheckoutWithGateway(recipientChurch.id, {
-        amount: intent.amountGross || pricing.amountGross,
-        currency: "ZAR",
-        source: EXTERNAL_GIVING_SOURCE,
-        metadata: { paymentIntentId: intent.id, fundId: fund.id, homeChurchId: member?.church_id || null },
-        providerIntentRef: intent.mPaymentId || mPaymentId,
-        itemName,
-        returnUrl: callbacks.returnUrl,
-        cancelUrl: callbacks.cancelUrl,
-        notifyUrl: callbacks.notifyUrl,
-        reference1: recipientChurch.id,
-        reference2: fund.id,
-        payerName: member.full_name || undefined,
-        payerEmail: member.email || undefined,
-      });
+      checkoutResult = await createCheckoutWithGateway(
+        recipientChurch.id,
+        {
+          amount: intent.amountGross || pricing.amountGross,
+          currency: "ZAR",
+          source: EXTERNAL_GIVING_SOURCE,
+          metadata: { paymentIntentId: intent.id, fundId: fund.id, homeChurchId: member?.church_id || null },
+          providerIntentRef: intent.mPaymentId || mPaymentId,
+          itemName,
+          returnUrl: callbacks.returnUrl,
+          cancelUrl: callbacks.cancelUrl,
+          notifyUrl: callbacks.notifyUrl,
+          reference1: recipientChurch.id,
+          reference2: fund.id,
+          payerName: member.full_name || undefined,
+          payerEmail: member.email || undefined,
+        },
+        { gateway: checkoutGateway }
+      );
     } catch (err) {
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         return res.status(503).json({
           error: "Payments are not activated for this church. Ask their admin to connect PayFast.",
           code: "PAYFAST_NOT_CONNECTED",
+        });
+      }
+      if (isCheckoutProviderUnavailableError(err)) {
+        return res.status(Number(err?.statusCode || 503)).json({
+          error: err?.message || "Selected payment provider is not available for checkout.",
+          code: err?.code || "PAYMENT_PROVIDER_UNAVAILABLE",
         });
       }
       throw err;
@@ -6004,11 +10032,10 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
   try {
     const recurringCfg = readRecurringConfig();
     if (!recurringCfg.enabled) {
-      return res.status(503).json({
-        error: RECURRING_COMING_SOON_MESSAGE,
-        code: "RECURRING_COMING_SOON",
-        meta: { comingSoon: true },
-      });
+      console.warn(
+        "[recurring-givings] recurring config reported disabled; continuing recurring setup to avoid production lockout",
+        recurringCfg
+      );
     }
 
     const churchId = requireChurch(req, res);
@@ -6053,6 +10080,8 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
     const pricing = buildFeeBreakdown(amount);
     const mPaymentId = makeMpaymentId();
     const itemName = `${church.name} - ${fund.name} (Recurring)`;
+    const checkoutGateway = await resolveCheckoutGateway(churchId);
+    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
 
     const created = await db.tx(async (t) => {
       const recurring = await t.one(
@@ -6103,7 +10132,7 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
         ) values (
           $1,$2,$3,'ZAR','PENDING',
           $4,$5,$6,$7,'member',
-          $8,'payfast',null,$9,$10,
+          $8,$21,null,$9,$10,
           $11,$12,$13,$14,$15,$16,
           'RECURRING',$17,1,$18,$19,$9,$20::jsonb,
           now(),now()
@@ -6136,6 +10165,7 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
             recurringGivingId: recurring.id,
             billingDate,
           }),
+          checkoutProvider,
         ]
       );
 
@@ -6150,33 +10180,43 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
     const callbacks = getPayfastCallbackUrls(created.intent.id, created.intent.mPaymentId || mPaymentId);
     let checkoutResult = null;
     try {
-      checkoutResult = await createCheckoutWithGateway(churchId, {
-        amount: pricing.amountGross,
-        currency: "ZAR",
-        source: "RECURRING",
-        metadata: { paymentIntentId: created.intent.id, recurringGivingId: created.recurring.id, fundId },
-        providerIntentRef: created.intent.mPaymentId || mPaymentId,
-        itemName,
-        returnUrl: callbacks.returnUrl,
-        cancelUrl: callbacks.cancelUrl,
-        notifyUrl: callbacks.notifyUrl,
-        reference1: churchId,
-        reference2: fundId,
-        reference3: created.recurring.id,
-        payerName: member.full_name || undefined,
-        payerEmail: member.email || undefined,
-        subscriptionType: 1,
-        billingDate,
-        recurringAmount: pricing.amountGross,
-        frequency,
-        cycles,
-      });
+      checkoutResult = await createCheckoutWithGateway(
+        churchId,
+        {
+          amount: pricing.amountGross,
+          currency: "ZAR",
+          source: "RECURRING",
+          metadata: { paymentIntentId: created.intent.id, recurringGivingId: created.recurring.id, fundId },
+          providerIntentRef: created.intent.mPaymentId || mPaymentId,
+          itemName,
+          returnUrl: callbacks.returnUrl,
+          cancelUrl: callbacks.cancelUrl,
+          notifyUrl: callbacks.notifyUrl,
+          reference1: churchId,
+          reference2: fundId,
+          reference3: created.recurring.id,
+          payerName: member.full_name || undefined,
+          payerEmail: member.email || undefined,
+          subscriptionType: 1,
+          billingDate,
+          recurringAmount: pricing.amountGross,
+          frequency,
+          cycles,
+        },
+        { gateway: checkoutGateway }
+      );
     } catch (err) {
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         console.error("[recurring-givings] payfast credentials error", err?.message || err, err?.stack);
         return res.status(503).json({
           error: "Payments are not activated for this church. Ask your church admin to connect PayFast.",
           code: "PAYFAST_NOT_CONNECTED",
+        });
+      }
+      if (isCheckoutProviderUnavailableError(err)) {
+        return res.status(Number(err?.statusCode || 503)).json({
+          error: err?.message || "Selected payment provider is not available for checkout.",
+          code: err?.code || "PAYMENT_PROVIDER_UNAVAILABLE",
         });
       }
       throw err;
@@ -6343,12 +10383,14 @@ router.post("/payfast/initiate", requireAuth, async (req, res) => {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 100);
+    const checkoutGateway = await resolveCheckoutGateway(churchId);
+    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
 
     const intent = await db.one(
       `insert into payment_intents (
          church_id, fund_id, amount, status, member_name, member_phone, payer_name, payer_phone, payer_type, channel, provider, m_payment_id, provider_intent_ref, item_name, platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct, source, metadata
        ) values (
-         $1, $2, $3, 'PENDING', $4, $5, $6, $7, 'member', $8, 'payfast', gen_random_uuid(), null, $9, $10, $11, $12, $13, $14, $15, 'DIRECT_APP', $16::jsonb
+         $1, $2, $3, 'PENDING', $4, $5, $6, $7, 'member', $8, $17, gen_random_uuid(), null, $9, $10, $11, $12, $13, $14, $15, 'DIRECT_APP', $16::jsonb
        ) returning id, amount, church_id, fund_id, m_payment_id, item_name, amount_gross, platform_fee_amount, superadmin_cut_amount`,
       [
         churchId,
@@ -6367,6 +10409,7 @@ router.post("/payfast/initiate", requireAuth, async (req, res) => {
         pricing.superadminCutAmount,
         pricing.superadminCutPct,
         JSON.stringify({ source: "DIRECT_APP", churchId, fundId }),
+        checkoutProvider,
       ]
     );
 
@@ -6376,25 +10419,35 @@ router.post("/payfast/initiate", requireAuth, async (req, res) => {
     const notifyUrl = callbackUrls.notifyUrl || `${baseUrl}/webhooks/payfast/itn`;
     let checkoutResult = null;
     try {
-      checkoutResult = await createCheckoutWithGateway(churchId, {
-        amount: intent.amount_gross || pricing.amountGross,
-        currency: "ZAR",
-        source: "DIRECT_APP",
-        metadata: { paymentIntentId: intent.id, fundId },
-        providerIntentRef: intent.m_payment_id || intent.id,
-        itemName: intent.item_name || fund.name,
-        returnUrl,
-        cancelUrl,
-        notifyUrl,
-        reference1: churchId,
-        reference2: fundId,
-        payerName: member.full_name,
-      });
+      checkoutResult = await createCheckoutWithGateway(
+        churchId,
+        {
+          amount: intent.amount_gross || pricing.amountGross,
+          currency: "ZAR",
+          source: "DIRECT_APP",
+          metadata: { paymentIntentId: intent.id, fundId },
+          providerIntentRef: intent.m_payment_id || intent.id,
+          itemName: intent.item_name || fund.name,
+          returnUrl,
+          cancelUrl,
+          notifyUrl,
+          reference1: churchId,
+          reference2: fundId,
+          payerName: member.full_name,
+        },
+        { gateway: checkoutGateway }
+      );
     } catch (err) {
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         return res.status(503).json({
           error: "Payments are not activated for this church. Ask your church admin to connect PayFast.",
           code: "PAYFAST_NOT_CONNECTED",
+        });
+      }
+      if (isCheckoutProviderUnavailableError(err)) {
+        return res.status(Number(err?.statusCode || 503)).json({
+          error: err?.message || "Selected payment provider is not available for checkout.",
+          code: err?.code || "PAYMENT_PROVIDER_UNAVAILABLE",
         });
       }
       throw err;
@@ -6645,7 +10698,7 @@ router.get("/churches/:churchId/totals", requireAdmin, async (req, res) => {
       select
         f.code,
         f.name,
-        coalesce(sum(case when ${TX_STATUS_EXPR} = any($2) then t.amount else 0 end),0)::numeric(12,2) as total
+        coalesce(sum(case when ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL} then t.amount else 0 end),0)::numeric(12,2) as total
       from funds f
       left join transactions t on t.fund_id=f.id and t.church_id=f.church_id
       left join payment_intents pi on pi.id = t.payment_intent_id
@@ -6786,12 +10839,13 @@ router.get("/admin/portal-settings", requireStaff, async (req, res) => {
     const role = String(req.user?.role || "").toLowerCase();
     const access = await getAdminPortalAccess({ role, churchId });
     const accountantTabs = normalizeAdminPortalTabs(access.settings?.accountantTabs || []);
+    const prayerPolicy = serializePrayerPolicyForResponse(access.settings || {});
 
     return res.json({
       ok: true,
       role: access.role,
       allowedTabs: access.allowedTabs,
-      settings: { accountantTabs },
+      settings: { accountantTabs, prayerPolicy },
       churchOperations: access.churchOperations || { ...normalizeChurchOperationsSubscription(null), hasAccess: false },
     });
   } catch (err) {
@@ -6805,24 +10859,39 @@ router.patch("/admin/portal-settings", requireAdmin, async (req, res) => {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
 
-    const accountantTabs = normalizeAdminPortalTabs(req.body?.accountantTabs || []);
-    if (!accountantTabs.length) {
-      return res.status(400).json({ error: "Select at least one accountant tab." });
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+    const hasAccountantTabs = Object.prototype.hasOwnProperty.call(body, "accountantTabs");
+    const hasPrayerPolicy = Object.prototype.hasOwnProperty.call(body, "prayerPolicy");
+    if (!hasAccountantTabs && !hasPrayerPolicy) {
+      return res.status(400).json({ error: "No portal settings changes provided." });
     }
+
+    const existingSettings = await loadAdminPortalSettingsForChurch(churchId);
+    const nextSettings = { ...existingSettings };
+    if (hasAccountantTabs) {
+      const accountantTabs = normalizeAdminPortalTabs(body.accountantTabs || []);
+      if (!accountantTabs.length) {
+        return res.status(400).json({ error: "Select at least one accountant tab." });
+      }
+      nextSettings.accountantTabs = accountantTabs;
+    }
+    if (hasPrayerPolicy) {
+      const prayerPolicyOverrides = normalizePrayerPolicyOverrides(body.prayerPolicy || {});
+      if (Object.keys(prayerPolicyOverrides).length) nextSettings.prayerPolicy = prayerPolicyOverrides;
+      else delete nextSettings.prayerPolicy;
+    }
+
+    const accountantTabs = normalizeAdminPortalTabs(nextSettings?.accountantTabs || []);
+    const prayerPolicy = serializePrayerPolicyForResponse(nextSettings);
 
     try {
       await db.none(
         `
         update churches
-        set admin_portal_settings = jsonb_set(
-          coalesce(admin_portal_settings, '{}'::jsonb),
-          '{accountantTabs}',
-          $2::jsonb,
-          true
-        )
+        set admin_portal_settings = $2::jsonb
         where id = $1
         `,
-        [churchId, JSON.stringify(accountantTabs)]
+        [churchId, JSON.stringify(nextSettings)]
       );
     } catch (err) {
       if (err?.code === "42703") {
@@ -6831,12 +10900,701 @@ router.patch("/admin/portal-settings", requireAdmin, async (req, res) => {
       throw err;
     }
 
-    return res.json({ ok: true, settings: { accountantTabs } });
+    return res.json({ ok: true, settings: { accountantTabs, prayerPolicy } });
   } catch (err) {
     console.error("[admin/portal-settings] PATCH error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
+
+router.get(
+  "/admin/device-accounts",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const rows = await db.manyOrNone(
+        `
+        select
+          id,
+          member_id as "memberId",
+          full_name as "fullName",
+          phone,
+          email,
+          role,
+          account_type as "accountType",
+          device_mode as "deviceMode",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        from members
+        where church_id = $1
+          and account_type = 'DEVICE'
+          and device_mode in ('DOOR', 'KIDS', 'VISITOR')
+        order by updated_at desc, created_at desc
+        `,
+        [churchId]
+      );
+
+      return res.json({
+        ok: true,
+        accounts: rows.map((row) => mapKioskDeviceAccountRow(row)),
+      });
+    } catch (err) {
+      if (err?.code === "42703") {
+        return res.status(503).json({ error: "Device account controls are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/device-accounts] GET error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/device-accounts",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+      const fullName = String(body.fullName || "")
+        .trim()
+        .slice(0, 160);
+      const email = normalizeEmailIdentity(body.email || "");
+      const phoneRaw = String(body.phone || "")
+        .trim()
+        .slice(0, 40);
+      const phoneIdentity = normalizePhoneIdentity(phoneRaw);
+      const password = String(body.password || "");
+      const deviceMode = normalizeKioskDeviceMode(body.deviceMode);
+      const role = roleForKioskDeviceMode(deviceMode);
+
+      if (!fullName) return res.status(400).json({ error: "fullName is required." });
+      if (!deviceMode || !role) {
+        return res.status(400).json({ error: "deviceMode must be DOOR, KIDS, or VISITOR." });
+      }
+      if (!email && !phoneIdentity) {
+        return res.status(400).json({ error: "Provide at least email or phone." });
+      }
+      if (phoneRaw && !phoneIdentity) {
+        return res.status(400).json({ error: "Phone must contain at least one digit." });
+      }
+      if (password.length < 6 || password.length > 120) {
+        return res.status(400).json({ error: "Password must be 6-120 characters." });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 10);
+
+      const result = await db.tx(async (t) => {
+        const existing = await t.oneOrNone(
+          `
+          select
+            id,
+            role,
+            account_type as "accountType",
+            device_mode as "deviceMode"
+          from members
+          where church_id = $1
+            and (
+              ($2::text <> '' and lower(coalesce(email, '')) = $2)
+              or ($3::text <> '' and regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = $3)
+            )
+          order by created_at asc
+          limit 1
+          `,
+          [churchId, email, phoneIdentity]
+        );
+
+        if (existing?.id) {
+          const existingAccountType = normalizeAccountType(existing.accountType);
+          if (existingAccountType && existingAccountType !== "DEVICE") {
+            return { conflict: true };
+          }
+
+          const updated = await t.one(
+            `
+            update members
+            set
+              full_name = $3,
+              phone = $4,
+              email = $5,
+              password_hash = $6,
+              role = $7,
+              account_type = 'DEVICE',
+              device_mode = $8,
+              updated_at = now()
+            where id = $1
+              and church_id = $2
+            returning
+              id,
+              member_id as "memberId",
+              full_name as "fullName",
+              phone,
+              email,
+              role,
+              account_type as "accountType",
+              device_mode as "deviceMode",
+              created_at as "createdAt",
+              updated_at as "updatedAt"
+            `,
+            [existing.id, churchId, fullName, phoneRaw || null, email || null, passwordHash, role, deviceMode]
+          );
+          return { created: false, row: updated };
+        }
+
+        const created = await t.one(
+          `
+          insert into members (
+            full_name,
+            phone,
+            email,
+            password_hash,
+            role,
+            church_id,
+            account_type,
+            device_mode,
+            updated_at
+          )
+          values ($1,$2,$3,$4,$5,$6,'DEVICE',$7,now())
+          returning
+            id,
+            member_id as "memberId",
+            full_name as "fullName",
+            phone,
+            email,
+            role,
+            account_type as "accountType",
+            device_mode as "deviceMode",
+            created_at as "createdAt",
+            updated_at as "updatedAt"
+          `,
+          [fullName, phoneRaw || null, email || null, passwordHash, role, churchId, deviceMode]
+        );
+        return { created: true, row: created };
+      });
+
+      if (result?.conflict) {
+        return res.status(409).json({
+          error: "A personal member already uses that email/phone. Use a dedicated kiosk email/phone.",
+        });
+      }
+
+      if (result?.created) {
+        try {
+          await ensureChurchMemberIdentifiers(churchId);
+        } catch (idErr) {
+          console.warn("[admin/device-accounts] member id assignment warning", idErr?.message || idErr);
+        }
+      }
+
+      const refreshed = result?.row?.id
+        ? await db.oneOrNone(
+            `
+            select
+              id,
+              member_id as "memberId",
+              full_name as "fullName",
+              phone,
+              email,
+              role,
+              account_type as "accountType",
+              device_mode as "deviceMode",
+              created_at as "createdAt",
+              updated_at as "updatedAt"
+            from members
+            where church_id = $1 and id = $2
+            limit 1
+            `,
+            [churchId, result.row.id]
+          )
+        : null;
+
+      return res.status(result?.created ? 201 : 200).json({
+        ok: true,
+        created: !!result?.created,
+        account: mapKioskDeviceAccountRow(refreshed || result?.row),
+      });
+    } catch (err) {
+      if (err?.code === "42703") {
+        return res.status(503).json({ error: "Device account controls are not enabled yet. Run latest migrations and retry." });
+      }
+      if (err?.code === "23505") {
+        return res.status(409).json({ error: "Email or phone already exists for another member account." });
+      }
+      console.error("[admin/device-accounts] POST error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/device-accounts/:memberId/reset-password",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const memberId = String(req.params?.memberId || "").trim();
+      if (!UUID_REGEX.test(memberId)) return res.status(400).json({ error: "Invalid member id." });
+
+      const password = String(req.body?.password || "");
+      if (password.length < 6 || password.length > 120) {
+        return res.status(400).json({ error: "Password must be 6-120 characters." });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 10);
+      const updated = await db.oneOrNone(
+        `
+        update members
+        set
+          password_hash = $3,
+          updated_at = now()
+        where id = $1
+          and church_id = $2
+          and account_type = 'DEVICE'
+          and device_mode in ('DOOR', 'KIDS', 'VISITOR')
+        returning
+          id,
+          member_id as "memberId",
+          full_name as "fullName",
+          phone,
+          email,
+          role,
+          account_type as "accountType",
+          device_mode as "deviceMode",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [memberId, churchId, passwordHash]
+      );
+      if (!updated?.id) return res.status(404).json({ error: "Device account not found." });
+
+      return res.json({ ok: true, account: mapKioskDeviceAccountRow(updated) });
+    } catch (err) {
+      if (err?.code === "42703") {
+        return res.status(503).json({ error: "Device account controls are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/device-accounts] reset-password error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.delete(
+  "/admin/device-accounts/:memberId",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const memberId = String(req.params?.memberId || "").trim();
+      if (!UUID_REGEX.test(memberId)) return res.status(400).json({ error: "Invalid member id." });
+
+      const updated = await db.oneOrNone(
+        `
+        update members
+        set
+          role = 'member',
+          account_type = 'PERSONAL',
+          device_mode = null,
+          updated_at = now()
+        where id = $1
+          and church_id = $2
+          and account_type = 'DEVICE'
+          and device_mode in ('DOOR', 'KIDS', 'VISITOR')
+        returning
+          id
+        `,
+        [memberId, churchId]
+      );
+      if (!updated?.id) return res.status(404).json({ error: "Device account not found." });
+
+      return res.json({ ok: true, removed: true, memberId });
+    } catch (err) {
+      if (err?.code === "42703") {
+        return res.status(503).json({ error: "Device account controls are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/device-accounts] DELETE error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/church-life/whatsapp/settings",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const row = await db.oneOrNone(
+        `
+        select
+          church_id as "churchId",
+          enabled,
+          provider,
+          sender_name as "senderName",
+          fallback_to_in_app as "fallbackToInApp",
+          created_by as "createdBy",
+          updated_by as "updatedBy",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        from church_whatsapp_settings
+        where church_id=$1
+        limit 1
+        `,
+        [churchId]
+      );
+
+      return res.json({
+        ok: true,
+        settings: mapWhatsappSettingsRow({
+          churchId,
+          enabled: row?.enabled === true,
+          provider: row?.provider || "LOG",
+          senderName: row?.senderName || "",
+          fallbackToInApp: row?.fallbackToInApp !== false,
+          createdBy: row?.createdBy || null,
+          updatedBy: row?.updatedBy || null,
+          createdAt: row?.createdAt || null,
+          updatedAt: row?.updatedAt || null,
+        }),
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "WhatsApp controls are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/church-life/whatsapp/settings] GET error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.patch(
+  "/admin/church-life/whatsapp/settings",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+      const current = await db.oneOrNone(
+        `
+        select
+          enabled,
+          provider,
+          sender_name as "senderName",
+          fallback_to_in_app as "fallbackToInApp"
+        from church_whatsapp_settings
+        where church_id=$1
+        limit 1
+        `,
+        [churchId]
+      );
+      const enabled = Object.prototype.hasOwnProperty.call(body, "enabled")
+        ? toBoolean(body.enabled) === true
+        : current?.enabled === true;
+      const provider = Object.prototype.hasOwnProperty.call(body, "provider")
+        ? normalizeWhatsappProvider(body.provider, "LOG")
+        : normalizeWhatsappProvider(current?.provider || "LOG", "LOG");
+      const senderName = Object.prototype.hasOwnProperty.call(body, "senderName")
+        ? normalizeWhatsappText(body.senderName, { max: 120, allowEmpty: true })
+        : normalizeWhatsappText(current?.senderName, { max: 120, allowEmpty: true });
+      const fallbackToInApp = Object.prototype.hasOwnProperty.call(body, "fallbackToInApp")
+        ? toBoolean(body.fallbackToInApp) !== false
+        : current?.fallbackToInApp !== false;
+
+      const row = await db.one(
+        `
+        insert into church_whatsapp_settings (
+          church_id,
+          enabled,
+          provider,
+          sender_name,
+          fallback_to_in_app,
+          created_by,
+          updated_by,
+          created_at,
+          updated_at
+        )
+        values (
+          $1,$2,$3,$4,$5,$6,$6,now(),now()
+        )
+        on conflict (church_id) do update
+        set
+          enabled = excluded.enabled,
+          provider = excluded.provider,
+          sender_name = excluded.sender_name,
+          fallback_to_in_app = excluded.fallback_to_in_app,
+          updated_by = excluded.updated_by,
+          updated_at = now()
+        returning
+          church_id as "churchId",
+          enabled,
+          provider,
+          sender_name as "senderName",
+          fallback_to_in_app as "fallbackToInApp",
+          created_by as "createdBy",
+          updated_by as "updatedBy",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [churchId, enabled, provider, senderName || null, fallbackToInApp, req.user?.id || null]
+      );
+
+      return res.json({
+        ok: true,
+        settings: mapWhatsappSettingsRow(row),
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "WhatsApp controls are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/church-life/whatsapp/settings] PATCH error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/church-life/whatsapp/templates",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const rows = await db.manyOrNone(
+        `
+        select
+          id,
+          church_id as "churchId",
+          template_key as "templateKey",
+          provider_template_name as "providerTemplateName",
+          locale,
+          status,
+          active,
+          required_fields as "requiredFields",
+          created_by as "createdBy",
+          updated_by as "updatedBy",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        from church_whatsapp_templates
+        where church_id=$1
+        order by lower(template_key) asc, lower(locale) asc
+        `,
+        [churchId]
+      );
+
+      return res.json({
+        ok: true,
+        templates: rows.map((row) => mapWhatsappTemplateRow(row)),
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "WhatsApp templates are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/church-life/whatsapp/templates] GET error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/church-life/whatsapp/templates",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+      const templateKey = normalizeWhatsappText(body.templateKey, { max: 120, allowEmpty: false });
+      const providerTemplateName = normalizeWhatsappText(body.providerTemplateName, { max: 160, allowEmpty: false });
+      if (!templateKey) return res.status(400).json({ error: "templateKey is required." });
+      if (!providerTemplateName) return res.status(400).json({ error: "providerTemplateName is required." });
+
+      const locale = normalizeWhatsappLocale(body.locale, "en_ZA");
+      const status = normalizeWhatsappTemplateStatus(body.status, "PENDING");
+      const active = Object.prototype.hasOwnProperty.call(body, "active") ? toBoolean(body.active) !== false : true;
+      const requiredFields = normalizeWhatsappRequiredFields(body.requiredFields);
+      const actorId = req.user?.id || null;
+
+      const row = await db.one(
+        `
+        insert into church_whatsapp_templates (
+          church_id,
+          template_key,
+          provider_template_name,
+          locale,
+          status,
+          active,
+          required_fields,
+          created_by,
+          updated_by,
+          created_at,
+          updated_at
+        )
+        values (
+          $1,$2,$3,$4,$5,$6,$7::text[],$8,$8,now(),now()
+        )
+        on conflict (church_id, lower(template_key), lower(locale)) do update
+        set
+          provider_template_name = excluded.provider_template_name,
+          status = excluded.status,
+          active = excluded.active,
+          required_fields = excluded.required_fields,
+          updated_by = excluded.updated_by,
+          updated_at = now()
+        returning
+          id,
+          church_id as "churchId",
+          template_key as "templateKey",
+          provider_template_name as "providerTemplateName",
+          locale,
+          status,
+          active,
+          required_fields as "requiredFields",
+          created_by as "createdBy",
+          updated_by as "updatedBy",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [churchId, templateKey.toUpperCase(), providerTemplateName, locale, status, active, requiredFields, actorId]
+      );
+
+      return res.status(201).json({ ok: true, template: mapWhatsappTemplateRow(row) });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "WhatsApp templates are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/church-life/whatsapp/templates] POST error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.patch(
+  "/admin/church-life/whatsapp/templates/:templateId",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const templateId = String(req.params?.templateId || "").trim();
+      if (!UUID_REGEX.test(templateId)) return res.status(400).json({ error: "Invalid template id." });
+
+      const current = await db.oneOrNone(
+        `
+        select
+          id,
+          church_id as "churchId",
+          template_key as "templateKey",
+          provider_template_name as "providerTemplateName",
+          locale,
+          status,
+          active,
+          required_fields as "requiredFields"
+        from church_whatsapp_templates
+        where church_id=$1 and id=$2
+        limit 1
+        `,
+        [churchId, templateId]
+      );
+      if (!current?.id) return res.status(404).json({ error: "Template not found." });
+
+      const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+      const templateKey = Object.prototype.hasOwnProperty.call(body, "templateKey")
+        ? normalizeWhatsappText(body.templateKey, { max: 120, allowEmpty: false })
+        : current.templateKey;
+      const providerTemplateName = Object.prototype.hasOwnProperty.call(body, "providerTemplateName")
+        ? normalizeWhatsappText(body.providerTemplateName, { max: 160, allowEmpty: false })
+        : current.providerTemplateName;
+      const locale = Object.prototype.hasOwnProperty.call(body, "locale")
+        ? normalizeWhatsappLocale(body.locale, current.locale || "en_ZA")
+        : current.locale;
+      const status = Object.prototype.hasOwnProperty.call(body, "status")
+        ? normalizeWhatsappTemplateStatus(body.status, current.status || "PENDING")
+        : normalizeWhatsappTemplateStatus(current.status || "PENDING", "PENDING");
+      const active = Object.prototype.hasOwnProperty.call(body, "active") ? toBoolean(body.active) !== false : current.active !== false;
+      const requiredFields = Object.prototype.hasOwnProperty.call(body, "requiredFields")
+        ? normalizeWhatsappRequiredFields(body.requiredFields)
+        : Array.isArray(current.requiredFields)
+        ? current.requiredFields
+        : [];
+
+      if (!templateKey) return res.status(400).json({ error: "templateKey is required." });
+      if (!providerTemplateName) return res.status(400).json({ error: "providerTemplateName is required." });
+
+      const row = await db.one(
+        `
+        update church_whatsapp_templates
+        set
+          template_key = $3,
+          provider_template_name = $4,
+          locale = $5,
+          status = $6,
+          active = $7,
+          required_fields = $8::text[],
+          updated_by = $9,
+          updated_at = now()
+        where church_id = $1
+          and id = $2
+        returning
+          id,
+          church_id as "churchId",
+          template_key as "templateKey",
+          provider_template_name as "providerTemplateName",
+          locale,
+          status,
+          active,
+          required_fields as "requiredFields",
+          created_by as "createdBy",
+          updated_by as "updatedBy",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [churchId, templateId, templateKey.toUpperCase(), providerTemplateName, locale, status, active, requiredFields, req.user?.id || null]
+      );
+
+      return res.json({ ok: true, template: mapWhatsappTemplateRow(row) });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "WhatsApp templates are not enabled yet. Run latest migrations and retry." });
+      }
+      if (err?.code === "23505") {
+        return res.status(409).json({ error: "Template key + locale already exists for this church." });
+      }
+      console.error("[admin/church-life/whatsapp/templates] PATCH error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
 
 router.get("/admin/church-operations/subscription", requireStaff, async (req, res) => {
   try {
@@ -6915,6 +11673,8 @@ router.post("/admin/church-operations/subscription/request", requireAdmin, async
       } catch (err) {
         if (err?.code === "PAYFAST_SUBSCRIPTION_NOT_CONFIGURED") {
           checkoutWarning = err.message;
+        } else if (isCheckoutProviderUnavailableError(err)) {
+          checkoutWarning = err?.message || "Selected payment provider is not available for subscription checkout.";
         } else if (err?.code === "INVALID_SUBSCRIPTION_AMOUNT") {
           return res.status(400).json({ error: err.message });
         } else {
@@ -6977,75 +11737,255 @@ router.get(
       } catch (campusErr) {
         return res.status(400).json({ error: campusErr?.message || "Invalid campusId" });
       }
+      const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
+      const hasHouseholdChildLinks = await hasDbColumn("church_household_children", "child_member_pk");
 
       const periodDays = 30;
-      const churchLifeCount = async (sql, params = [churchId]) => {
+      const todayIsoDate = todayChurchLifeIsoDate();
+      const churchLifeCount = async (runner, sql, params = [churchId]) => {
         try {
-          return await db.one(sql, params);
+          return await runner.one(sql, params);
         } catch (err) {
           if (err?.code === "42P01" || err?.code === "42703") return { count: 0 };
           throw err;
         }
       };
-      const [membersRow, fundsRow, txRow, giversRow, givingRow, checkInsRow, apologiesRow, servicesRow, attendance] = await Promise.all([
-        db.one(`select count(*)::int as count from members where church_id=$1`, [churchId]),
-        db.one(`select count(*)::int as count from funds where church_id=$1 and coalesce(active, true)=true`, [churchId]),
-        db.one(
-          `select count(*)::int as count from transactions where church_id=$1 and created_at >= now() - interval '${periodDays} days'`,
+      const overviewRows = await db.tx(async (tx) => {
+        const membersRow = await tx.one(
+          hasHouseholdChildLinks
+            ? `
+              select count(*)::int as count
+              from members m
+              where m.church_id = $1
+                and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+                and not exists (
+                  select 1
+                  from church_household_children c
+                  where c.church_id = m.church_id
+                    and c.child_member_pk = m.id
+                    and coalesce(c.active, true) = true
+                )
+                and not exists (
+                  select 1
+                  from church_member_profiles cp
+                  where cp.church_id = m.church_id
+                    and cp.member_pk = m.id
+                    and lower(coalesce(cp.household_role, '')) = 'child'
+                )
+              `
+            : `
+              select count(*)::int as count
+              from members m
+              where m.church_id = $1
+                and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+                and not exists (
+                  select 1
+                  from church_member_profiles cp
+                  where cp.church_id = m.church_id
+                    and cp.member_pk = m.id
+                    and lower(coalesce(cp.household_role, '')) = 'child'
+                )
+              `,
           [churchId]
-        ),
-        db.one(
+        );
+        const fundsRow = await tx.one(`select count(*)::int as count from funds where church_id=$1 and coalesce(active, true)=true`, [churchId]);
+        const txRow = await tx.one(
+          `select count(*)::int as count
+           from transactions t
+           left join payment_intents pi on pi.id = t.payment_intent_id
+           where t.church_id=$1
+             and t.created_at >= now() - interval '${periodDays} days'
+             and ${NON_TICKET_INTENT_SQL}`,
+          [churchId]
+        );
+        const giversRow = await tx.one(
           `
           select count(distinct coalesce(nullif(payer_phone,''), nullif(member_phone,''), nullif(payer_email,''), nullif(member_name,'')))::int as count
           from payment_intents
           where church_id=$1 and created_at >= now() - interval '${periodDays} days'
+            and ${PAYMENT_INTENTS_SOURCE_UPPER_SQL} <> '${CHURCH_EVENT_TICKET_SOURCE}'
           `,
           [churchId]
-        ),
-        db.one(
+        );
+        const givingRow = await tx.one(
           `
-          select coalesce(sum(amount), 0)::numeric(12,2) as total
-          from transactions
-          where church_id=$1 and created_at >= now() - interval '${periodDays} days'
+          select coalesce(sum(t.amount), 0)::numeric(12,2) as total
+          from transactions t
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id=$1 and t.created_at >= now() - interval '${periodDays} days'
+            and ${NON_TICKET_INTENT_SQL}
           `,
           [churchId]
-        ),
-        churchLifeCount(
-          `
-          select count(*)::int as count
-          from church_checkins c
-          join church_services s on s.id = c.service_id
-          where c.church_id=$1
-            and c.checked_in_at >= now() - interval '${periodDays} days'
-            and ($2::uuid is null or s.campus_id = $2::uuid)
-          `
-          ,
+        );
+        const checkInsRow = await churchLifeCount(
+          tx,
+          hasChildrenCheckins
+            ? `
+              select coalesce(sum(source_count), 0)::int as count
+              from (
+                select count(*)::int as source_count
+                from church_checkins c
+                join church_services s on s.id = c.service_id
+                where c.church_id=$1
+                  and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+                  and c.checked_in_at >= now() - interval '${periodDays} days'
+                  and ($2::uuid is null or s.campus_id = $2::uuid)
+                union all
+                select count(*)::int as source_count
+                from church_children_checkins cc
+                join church_services s on s.id = cc.service_id
+                where cc.church_id=$1
+                  and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+                  and cc.checked_in_at >= now() - interval '${periodDays} days'
+                  and ($2::uuid is null or coalesce(cc.campus_id, s.campus_id) = $2::uuid)
+              ) counts
+              `
+            : `
+              select count(*)::int as count
+              from church_checkins c
+              join church_services s on s.id = c.service_id
+              where c.church_id=$1
+                and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+                and c.checked_in_at >= now() - interval '${periodDays} days'
+                and ($2::uuid is null or s.campus_id = $2::uuid)
+              `,
           [churchId, campusId]
-        ),
-        churchLifeCount(
+        );
+        const childrenCheckInsRow = await churchLifeCount(
+          tx,
+          hasChildrenCheckins
+            ? `
+              select count(*)::int as count
+              from church_children_checkins cc
+              join church_services s on s.id = cc.service_id
+              where cc.church_id=$1
+                and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+                and cc.checked_in_at >= now() - interval '${periodDays} days'
+                and ($2::uuid is null or coalesce(cc.campus_id, s.campus_id) = $2::uuid)
+              `
+            : `
+              select 0::int as count
+              `,
+          [churchId, campusId]
+        );
+        const childrenUniqueAttendeesRow = await churchLifeCount(
+          tx,
+          hasChildrenCheckins
+            ? `
+              select count(distinct coalesce(cc.household_child_id::text, cc.id::text))::int as count
+              from church_children_checkins cc
+              join church_services s on s.id = cc.service_id
+              where cc.church_id=$1
+                and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+                and cc.checked_in_at >= now() - interval '${periodDays} days'
+                and ($2::uuid is null or coalesce(cc.campus_id, s.campus_id) = $2::uuid)
+              `
+            : `
+              select 0::int as count
+              `,
+          [churchId, campusId]
+        );
+        const apologiesRow = await churchLifeCount(
+          tx,
           `
           select count(*)::int as count
           from church_apologies a
           join church_services s on s.id = a.service_id
           where a.church_id=$1
+            and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
             and a.created_at >= now() - interval '${periodDays} days'
             and ($2::uuid is null or s.campus_id = $2::uuid)
-          `
-          ,
+          `,
           [churchId, campusId]
-        ),
-        churchLifeCount(
+        );
+        const servicesRow = await churchLifeCount(
+          tx,
           `
           select count(*)::int as count
           from church_services
-          where church_id=$1 and service_date >= (current_date - (${periodDays} * interval '1 day'))::date
+          where church_id=$1 and service_date >= ($3::date - (${periodDays} * interval '1 day'))::date
+            and service_date < $3::date
+            and coalesce(service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
             and ($2::uuid is null or campus_id = $2::uuid)
+          `,
+          [churchId, campusId, todayIsoDate]
+        );
+        const connectGroupMeetingsRow = await churchLifeCount(
+          tx,
           `
-          ,
-          [churchId, campusId]
-        ),
-        readChurchAttendanceSummary(churchId, campusId),
-      ]);
+          select count(*)::int as count
+          from church_group_meetings gm
+          join church_groups g on g.id = gm.group_id and g.church_id = gm.church_id
+          left join church_services s on s.id = gm.service_id and s.church_id = gm.church_id
+          where gm.church_id = $1
+            and g.group_type = 'SMALL_GROUP'
+            and gm.meeting_date >= ($3::date - (${periodDays} * interval '1 day'))::date
+            and gm.meeting_date < $3::date
+            and upper(coalesce(gm.status, 'SCHEDULED')) <> 'CANCELLED'
+            and ($2::uuid is null or s.campus_id = $2::uuid)
+          `,
+          [churchId, campusId, todayIsoDate]
+        );
+        const connectGroupAttendanceRow = await churchLifeCount(
+          tx,
+          `
+          select count(*)::int as count
+          from church_group_attendance cga
+          join church_group_meetings gm on gm.id = cga.meeting_id and gm.church_id = cga.church_id
+          join church_groups g on g.id = gm.group_id and g.church_id = gm.church_id
+          left join church_services s on s.id = gm.service_id and s.church_id = gm.church_id
+          where cga.church_id = $1
+            and g.group_type = 'SMALL_GROUP'
+            and gm.meeting_date >= ($3::date - (${periodDays} * interval '1 day'))::date
+            and gm.meeting_date < $3::date
+            and upper(coalesce(gm.status, 'SCHEDULED')) <> 'CANCELLED'
+            and upper(coalesce(cga.status, 'PRESENT')) in ('PRESENT', 'LATE')
+            and ($2::uuid is null or s.campus_id = $2::uuid)
+          `,
+          [churchId, campusId, todayIsoDate]
+        );
+        await syncRecentChurchAttendanceFromCheckins({
+          churchId,
+          campusId,
+          actorId: req.user?.id || null,
+          tx,
+          days: 120,
+          limit: 180,
+        });
+        const attendance = await readChurchAttendanceSummary(churchId, campusId, { tx });
+        return {
+          membersRow,
+          fundsRow,
+          txRow,
+          giversRow,
+          givingRow,
+          checkInsRow,
+          childrenCheckInsRow,
+          childrenUniqueAttendeesRow,
+          apologiesRow,
+          servicesRow,
+          connectGroupMeetingsRow,
+          connectGroupAttendanceRow,
+          attendance,
+        };
+      });
+      const {
+        membersRow,
+        fundsRow,
+        txRow,
+        giversRow,
+        givingRow,
+        checkInsRow,
+        childrenCheckInsRow,
+        childrenUniqueAttendeesRow,
+        apologiesRow,
+        servicesRow,
+        connectGroupMeetingsRow,
+        connectGroupAttendanceRow,
+        attendance,
+      } = overviewRows;
+      const connectGroupMeetingsLast30Days = Number(connectGroupMeetingsRow?.count || 0);
+      const connectGroupAttendanceLast30Days = Number(connectGroupAttendanceRow?.count || 0);
 
       return res.json({
         ok: true,
@@ -7056,15 +11996,488 @@ router.get(
           uniqueGiversLast30Days: Number(giversRow?.count || 0),
           givingTotalLast30Days: Number(givingRow?.total || 0),
           checkInsLast30Days: Number(checkInsRow?.count || 0),
+          childrenCheckInsLast30Days: Number(childrenCheckInsRow?.count || 0),
+          childrenUniqueAttendeesLast30Days: Number(childrenUniqueAttendeesRow?.count || 0),
           apologiesLast30Days: Number(apologiesRow?.count || 0),
           servicesLast30Days: Number(servicesRow?.count || 0),
+          connectGroupMeetingsLast30Days,
+          connectGroupAttendanceLast30Days,
+        },
+        connectGroups: {
+          periodDays,
+          meetingsLast30Days: connectGroupMeetingsLast30Days,
+          attendanceLast30Days: connectGroupAttendanceLast30Days,
         },
         attendance,
         subscription: req.churchOperationsSubscription || null,
         meta: { periodDays, campusId: campusId || null },
       });
     } catch (err) {
+      if (isDbCapacityError(err)) {
+        return res.status(503).json({
+          error: "Operations overview is temporarily busy. Please retry in a few seconds.",
+          code: "DB_CAPACITY",
+        });
+      }
       console.error("[admin/operations/overview] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/pastor/overview",
+  requireChurchLifeStaff,
+  requireChurchGrowthActive,
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.overview.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const weeks = 12;
+      const urgentCategories = Array.from(CHURCH_LIFE_PRAYER_SENSITIVE_CATEGORIES);
+      const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
+      const hasStreamCheckins = await hasDbColumn("church_service_stream_checkins", "id");
+      const todayIsoDate = todayChurchLifeIsoDate();
+      const pastorWeekStartNowExpr =
+        "(((now() at time zone 'UTC')::date - extract(dow from (now() at time zone 'UTC')::date)::int)::date)";
+      const pastorWeekStartServiceExpr = "(s.service_date::date - extract(dow from s.service_date::date)::int)::date";
+      const pastorWeekStartFirstSeenExpr =
+        "(fs.first_service_date::date - extract(dow from fs.first_service_date::date)::int)::date";
+      const pastorWeekStartAnchorExpr = "(($3::date - extract(dow from $3::date)::int)::date)";
+
+      const results = await db.tx(async (tx) => {
+        const churchRow = await tx.oneOrNone(`select id, name from churches where id=$1`, [churchId]);
+        const lastServiceRow = await tx.oneOrNone(
+          `
+          select coalesce(
+            (
+              select max(service_date)::date
+              from church_services
+              where church_id = $1
+                and service_date < $2::date
+            ),
+            (
+              select max(service_date)::date
+              from church_services
+              where church_id = $1
+            )
+          ) as service_date
+          `,
+          [churchId, todayIsoDate]
+        );
+        const lastServiceDate = lastServiceRow?.service_date || null;
+        let streamServiceDate = null;
+        if (hasStreamCheckins) {
+          const streamServiceRow = await tx.oneOrNone(
+            `
+            select max(s.service_date)::date as service_date
+            from church_service_stream_checkins sc
+            join church_services s on s.id = sc.service_id
+            where sc.church_id = $1
+              and s.church_id = $1
+            `,
+            [churchId]
+          );
+          streamServiceDate = streamServiceRow?.service_date || null;
+        }
+        const streamMetricsDate = streamServiceDate || lastServiceDate || null;
+
+        const servicesTodayRow = await tx.one(
+          `select count(*)::int as count from church_services where church_id=$1 and service_date = $2::date`,
+          [churchId, todayIsoDate]
+        );
+
+        const followupsDueRow = await tx.oneOrNone(
+          `
+          select count(*)::int as count
+          from church_followup_tasks t
+          join church_followups f on f.id = t.followup_id
+          where t.church_id=$1
+            and f.church_id=$1
+            and t.due_at is not null
+            and t.due_at::date <= $2::date
+            and upper(coalesce(t.status, 'TODO')) not in ('DONE', 'CANCELLED')
+            and upper(coalesce(f.status, 'OPEN')) not in ('CLOSED', 'CANCELLED')
+          `,
+          [churchId, todayIsoDate]
+        );
+
+        const missedThreeWeeksRow = await tx.oneOrNone(
+          `
+          with activity as (
+            select c.member_pk, max(s.service_date)::date as last_service_date, count(*)::int as checkins
+            from church_checkins c
+            join church_services s on s.id = c.service_id
+            where c.church_id = $1
+            group by c.member_pk
+          )
+          select count(*)::int as count
+          from activity a
+          join members m on m.id = a.member_pk
+          where m.church_id = $1
+            and lower(coalesce(m.role, 'member')) = 'member'
+            and a.checkins > 0
+            and a.last_service_date <= ($2::date - interval '21 day')::date
+          `,
+          [churchId, todayIsoDate]
+        );
+
+        const urgentPrayerRow = await tx.oneOrNone(
+          `
+          select count(*)::int as count
+          from church_prayer_requests
+          where church_id=$1
+            and upper(coalesce(status, 'NEW')) = 'NEW'
+            and upper(coalesce(category, 'GENERAL')) = any($2::text[])
+          `,
+          [churchId, urgentCategories]
+        );
+
+        let attendanceRow = { count: 0 };
+        let firstTimeRow = { count: 0 };
+        let streamSummaryRow = { total: 0, members: 0, visitors: 0 };
+        let streamPlatformRows = [];
+        let streamLocationRows = [];
+        if (lastServiceDate) {
+          attendanceRow = await tx.oneOrNone(
+            hasChildrenCheckins
+              ? `
+                select (
+                  (
+                    select count(*)::int
+                    from church_checkins c
+                    join church_services s on s.id = c.service_id
+                    where c.church_id = $1
+                      and s.service_date = $2::date
+                  ) +
+                  coalesce((
+                    select count(*)::int
+                    from church_children_checkins cc
+                    join church_services s on s.id = cc.service_id
+                    where cc.church_id = $1
+                      and s.service_date = $2::date
+                  ), 0)
+                )::int as count
+                `
+              : `
+                select count(*)::int as count
+                from church_checkins c
+                join church_services s on s.id = c.service_id
+                where c.church_id = $1
+                  and s.service_date = $2::date
+                `,
+            [churchId, lastServiceDate]
+          );
+
+          firstTimeRow = await tx.oneOrNone(
+            `
+            with first_seen as (
+              select c.member_pk, min(s.service_date)::date as first_service_date
+              from church_checkins c
+              join church_services s on s.id = c.service_id
+              join members m on m.id = c.member_pk and m.church_id = c.church_id
+              left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+              where c.church_id = $1
+                and lower(coalesce(m.role, 'member')) = 'member'
+                and ${buildVisitorMemberSql("m", "p")}
+              group by c.member_pk
+            )
+            select count(*)::int as count
+            from first_seen fs
+            where fs.first_service_date = $2::date
+            `,
+            [churchId, lastServiceDate]
+          );
+
+        }
+
+        if (hasStreamCheckins && streamMetricsDate) {
+          streamSummaryRow = await tx.oneOrNone(
+            `
+            select
+              count(*)::int as total,
+              count(*) filter (where upper(coalesce(attendee_type, 'VISITOR')) = 'MEMBER')::int as members,
+              count(*) filter (where upper(coalesce(attendee_type, 'VISITOR')) <> 'MEMBER')::int as visitors
+            from church_service_stream_checkins sc
+            join church_services s on s.id = sc.service_id
+            where sc.church_id = $1
+              and s.service_date = $2::date
+            `,
+            [churchId, streamMetricsDate]
+          );
+          streamPlatformRows = await tx.manyOrNone(
+            `
+            select
+              upper(coalesce(nullif(sc.stream_platform, ''), 'OTHER')) as platform,
+              count(*)::int as count
+            from church_service_stream_checkins sc
+            join church_services s on s.id = sc.service_id
+            where sc.church_id = $1
+              and s.service_date = $2::date
+            group by 1
+            order by count desc, platform asc
+            limit 8
+            `,
+            [churchId, streamMetricsDate]
+          );
+          streamLocationRows = await tx.manyOrNone(
+            `
+            select
+              coalesce(nullif(sc.viewer_location, ''), 'Unknown') as location,
+              count(*)::int as count
+            from church_service_stream_checkins sc
+            join church_services s on s.id = sc.service_id
+            where sc.church_id = $1
+              and s.service_date = $2::date
+            group by 1
+            order by count desc, location asc
+            limit 8
+            `,
+            [churchId, streamMetricsDate]
+          );
+        }
+
+        const givingHealthRow = await tx.one(
+          `
+          with weekly as (
+            select
+              (((t.created_at at time zone 'UTC')::date - extract(dow from (t.created_at at time zone 'UTC')::date)::int)::date) as week_start,
+              coalesce(sum(t.amount),0)::numeric(12,2) as giving_amount
+            from transactions t
+            left join payment_intents pi on pi.id = t.payment_intent_id
+            where t.church_id = $1
+              and ${TX_STATUS_EXPR} = any($2)
+              and ${NON_TICKET_INTENT_SQL}
+              and t.created_at >= (${pastorWeekStartNowExpr} - interval '8 weeks')
+            group by 1
+          )
+          select
+            coalesce(sum(case when week_start >= (${pastorWeekStartNowExpr} - interval '4 weeks') then giving_amount else 0 end),0)::numeric(12,2) as recent,
+            coalesce(sum(case when week_start < (${pastorWeekStartNowExpr} - interval '4 weeks') then giving_amount else 0 end),0)::numeric(12,2) as prior
+          from weekly
+          `,
+          [churchId, STATEMENT_DEFAULT_STATUSES]
+        );
+
+        const trendChildrenCte = hasChildrenCheckins
+          ? `,
+          weekly_children as (
+            select
+              ${pastorWeekStartServiceExpr} as week_start,
+              count(distinct coalesce(cc.household_child_id::text, cc.id::text))::int as unique_children
+            from church_children_checkins cc
+            join church_services s on s.id = cc.service_id
+            where cc.church_id = $1
+              and s.service_date >= (select min(week_start) from series)
+              and s.service_date < $3::date
+            group by 1
+          )
+          `
+          : "";
+        const trendAttendanceExpr = hasChildrenCheckins
+          ? "coalesce(a.unique_attendees, 0)::int + coalesce(k.unique_children, 0)::int"
+          : "coalesce(a.unique_attendees, 0)::int";
+        const trendChildrenJoin = hasChildrenCheckins ? "left join weekly_children k on k.week_start = s.week_start" : "";
+        const trendRows = await tx.manyOrNone(
+          `
+          with series as (
+            select generate_series(
+              (${pastorWeekStartAnchorExpr} - (($2::int - 1) * interval '1 week'))::date,
+              ${pastorWeekStartAnchorExpr},
+              interval '1 week'
+            )::date as week_start
+          ),
+          visitor_members as (
+            select m.id as member_pk
+            from members m
+            left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+            where m.church_id = $1
+              and lower(coalesce(m.role, 'member')) = 'member'
+              and ${buildVisitorMemberSql("m", "p")}
+          ),
+          first_seen as (
+            select
+              c.member_pk,
+              min(s.service_date) as first_service_date
+            from church_checkins c
+            join church_services s on s.id = c.service_id
+            where c.church_id = $1
+            group by c.member_pk
+          ),
+          weekly_attendance as (
+            select
+              ${pastorWeekStartServiceExpr} as week_start,
+              count(distinct c.member_pk)::int as unique_attendees,
+              count(distinct case
+                when vm.member_pk is not null
+                  and ${pastorWeekStartFirstSeenExpr} = ${pastorWeekStartServiceExpr}
+                then c.member_pk
+                else null
+              end)::int as first_time_visitors,
+              count(distinct case
+                when vm.member_pk is not null
+                  and ${pastorWeekStartFirstSeenExpr} < ${pastorWeekStartServiceExpr}
+                then c.member_pk
+                else null
+              end)::int as returning_visitors
+            from church_checkins c
+            join church_services s on s.id = c.service_id
+            join first_seen fs on fs.member_pk = c.member_pk
+            left join visitor_members vm on vm.member_pk = c.member_pk
+            where c.church_id = $1
+              and s.service_date >= (select min(week_start) from series)
+              and s.service_date < $3::date
+            group by 1
+          )
+          ${trendChildrenCte}
+          select
+            s.week_start as "weekStart",
+            ${trendAttendanceExpr} as "attendance",
+            coalesce(a.first_time_visitors, 0)::int as "firstTimeVisitors",
+            coalesce(a.returning_visitors, 0)::int as "returningVisitors"
+          from series s
+          left join weekly_attendance a on a.week_start = s.week_start
+          ${trendChildrenJoin}
+          order by s.week_start asc
+          `,
+          [churchId, weeks, todayIsoDate]
+        );
+
+        const retentionRow = await tx.one(
+          `
+          with first_seen as (
+            select
+              c.member_pk,
+              min(s.service_date) as first_service_date
+            from church_checkins c
+            join church_services s on s.id = c.service_id
+            where c.church_id = $1
+            group by c.member_pk
+          ),
+          eligible as (
+            select
+              fs.member_pk,
+              fs.first_service_date
+            from first_seen fs
+            where fs.first_service_date >= (${pastorWeekStartAnchorExpr} - (($2::int - 1) * interval '1 week'))::date
+              and fs.first_service_date <= ($3::date - interval '28 days')::date
+          ),
+          retained as (
+            select e.member_pk
+            from eligible e
+            where exists (
+              select 1
+              from church_checkins c
+              join church_services s on s.id = c.service_id
+              where c.church_id = $1
+                and c.member_pk = e.member_pk
+                and s.service_date > e.first_service_date
+                and s.service_date <= (e.first_service_date + 28)
+            )
+          )
+          select
+            (select count(*) from eligible)::int as "eligibleCount",
+            (select count(*) from retained)::int as "retainedCount"
+          `,
+          [churchId, weeks, todayIsoDate]
+        );
+
+        return {
+          churchRow,
+          lastServiceDate,
+          servicesTodayRow,
+          followupsDueRow,
+          missedThreeWeeksRow,
+          urgentPrayerRow,
+          attendanceRow,
+          firstTimeRow,
+          givingHealthRow,
+          trendRows,
+          retentionRow,
+          streamMetricsDate,
+          streamSummaryRow,
+          streamPlatformRows,
+          streamLocationRows,
+        };
+      });
+
+      const recentGiving = Number(results?.givingHealthRow?.recent || 0);
+      const priorGiving = Number(results?.givingHealthRow?.prior || 0);
+      let givingHealth = "STABLE";
+      if (priorGiving <= 0 && recentGiving > 0) givingHealth = "UP";
+      if (priorGiving > 0) {
+        const delta = (recentGiving - priorGiving) / priorGiving;
+        if (delta >= 0.05) givingHealth = "UP";
+        if (delta <= -0.05) givingHealth = "DOWN";
+      }
+
+      const trendWeeks = Array.isArray(results?.trendRows) ? results.trendRows : [];
+      const returningCount = trendWeeks.reduce((sum, row) => sum + Number(row?.returningVisitors || 0), 0);
+      const firstTimeCount = trendWeeks.reduce((sum, row) => sum + Number(row?.firstTimeVisitors || 0), 0);
+      const retentionEligible = Number(results?.retentionRow?.eligibleCount || 0);
+      const retentionRetained = Number(results?.retentionRow?.retainedCount || 0);
+      const retention4w = retentionEligible > 0 ? retentionRetained / retentionEligible : 0;
+      const returningRate = returningCount + firstTimeCount > 0 ? returningCount / (returningCount + firstTimeCount) : 0;
+      const streamMembers = Number(results?.streamSummaryRow?.members || 0);
+      const streamVisitors = Number(results?.streamSummaryRow?.visitors || 0);
+      const streamTotal = Number(results?.streamSummaryRow?.total || 0);
+      const streamPlatforms = Array.isArray(results?.streamPlatformRows) ? results.streamPlatformRows : [];
+      const streamLocations = Array.isArray(results?.streamLocationRows) ? results.streamLocationRows : [];
+
+      return res.json({
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        church: {
+          id: results?.churchRow?.id || churchId,
+          name: results?.churchRow?.name || null,
+        },
+        attention: {
+          followupsDue: Number(results?.followupsDueRow?.count || 0),
+          firstTimeGuests: Number(results?.firstTimeRow?.count || 0),
+          missedThreeWeeks: Number(results?.missedThreeWeeksRow?.count || 0),
+          urgentPrayer: Number(results?.urgentPrayerRow?.count || 0),
+        },
+        snapshot: {
+          attendanceThisSunday: Number(results?.attendanceRow?.count || 0),
+          newPeopleThisSunday: Number(results?.firstTimeRow?.count || 0),
+          servicesToday: Number(results?.servicesTodayRow?.count || 0),
+          givingHealth,
+        },
+        trend: {
+          weeks: trendWeeks.map((row) => ({
+            weekStart: formatDateIsoLike(row?.weekStart),
+            attendance: Number(row?.attendance || 0),
+          })),
+          retention4w,
+          returningRate,
+          returningCount,
+          firstTimeCount,
+        },
+        streaming: {
+          serviceDate: formatDateIsoLike(results?.streamMetricsDate),
+          total: streamTotal,
+          members: streamMembers,
+          visitors: streamVisitors,
+          byPlatform: streamPlatforms.map((row) => ({
+            platform: normalizeStreamPlatform(row?.platform),
+            count: Number(row?.count || 0),
+          })),
+          byLocation: streamLocations.map((row) => ({
+            location: String(row?.location || "Unknown"),
+            count: Number(row?.count || 0),
+          })),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Pastor overview is not available yet. Run migrations and retry.",
+        });
+      }
+      console.error("[pastor/overview] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -7247,6 +12660,15 @@ router.get(
       const limitRequested = Number(req.query?.limit || 20);
       const limit = Math.min(Math.max(Number.isFinite(limitRequested) ? Math.trunc(limitRequested) : 20, 1), 104);
 
+      await syncRecentChurchAttendanceFromCheckins({
+        churchId,
+        campusId,
+        actorId: req.user?.id || null,
+        tx: db,
+        days: 120,
+        limit: 180,
+      });
+
       const rows = await db.manyOrNone(
         `
         select
@@ -7322,6 +12744,9 @@ router.post(
         if (!selectedService) {
           return res.status(400).json({ error: "serviceId is not in this church." });
         }
+        if (isConnectGroupService(selectedService)) {
+          return res.status(409).json(buildConnectGroupServiceManagedError(selectedService));
+        }
         const serviceCampusId = parseUuidOrNull(selectedService?.campusId);
         if (requestedCampusId && serviceCampusId !== requestedCampusId) {
           return res.status(400).json({ error: "serviceId does not belong to the selected campus." });
@@ -7368,63 +12793,20 @@ router.post(
 
       let row = null;
       if (selectedService?.id) {
-        row = await db.one(
-          `
-          insert into church_attendance_records (
-            church_id,
-            service_id,
-            campus_id,
-            service_date,
-            total_attendance,
-            adults_count,
-            youth_count,
-            children_count,
-            first_time_guests,
-            notes,
-            created_by,
-            updated_by
-          )
-          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
-          on conflict (church_id, service_id)
-          do update set
-            campus_id = excluded.campus_id,
-            service_date = excluded.service_date,
-            total_attendance = excluded.total_attendance,
-            adults_count = excluded.adults_count,
-            youth_count = excluded.youth_count,
-            children_count = excluded.children_count,
-            first_time_guests = excluded.first_time_guests,
-            notes = excluded.notes,
-            updated_by = excluded.updated_by,
-            updated_at = now()
-          returning
-            id,
-            service_id as "serviceId",
-            campus_id as "campusId",
-            service_date as "serviceDate",
-            total_attendance as "totalAttendance",
-            adults_count as "adultsCount",
-            youth_count as "youthCount",
-            children_count as "childrenCount",
-            first_time_guests as "firstTimeGuests",
-            notes,
-            created_at as "createdAt",
-            updated_at as "updatedAt"
-          `,
-          [
-            churchId,
-            selectedService.id,
-            finalCampusId,
-            serviceDate,
-            totalAttendance,
-            adultsCount,
-            youthCount,
-            childrenCount,
-            firstTimeGuests,
-            notes,
-            actorId,
-          ]
-        );
+        row = await upsertChurchAttendanceByService({
+          tx: db,
+          churchId,
+          serviceId: selectedService.id,
+          campusId: finalCampusId,
+          serviceDate,
+          totalAttendance,
+          adultsCount,
+          youthCount,
+          childrenCount,
+          firstTimeGuests,
+          notes,
+          actorId,
+        });
       } else {
         row = await db.oneOrNone(
           `
@@ -7590,36 +12972,40 @@ router.get(
         return res.status(400).json({ error: campusErr?.message || "Invalid campusId" });
       }
 
-      const now = new Date();
-      const utcToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-      const daysFromMonday = (utcToday.getUTCDay() + 6) % 7;
-      const currentWeekStart = new Date(utcToday);
-      currentWeekStart.setUTCDate(currentWeekStart.getUTCDate() - daysFromMonday);
+      const todayChurchIso = todayChurchLifeIsoDate();
+      const churchTodayUtc = new Date(`${todayChurchIso}T00:00:00.000Z`);
+      const daysFromSunday = churchTodayUtc.getUTCDay();
+      const currentWeekStart = new Date(churchTodayUtc);
+      currentWeekStart.setUTCDate(currentWeekStart.getUTCDate() - daysFromSunday);
       const periodStartDate = new Date(currentWeekStart);
       periodStartDate.setUTCDate(periodStartDate.getUTCDate() - (weeks - 1) * 7);
       const periodStartIso = periodStartDate.toISOString().slice(0, 10);
+      const closedBeforeIso = todayChurchIso;
 
       const [
         hasTxServiceDate,
-        hasTxOnBehalfMember,
-        hasPiOnBehalfMember,
         hasPiPayerEmail,
         hasPiPayerPhone,
         hasPiPayerName,
         hasPiMemberPhone,
+        hasChildrenCheckins,
       ] = await Promise.all([
         hasDbColumn("transactions", "service_date"),
-        hasDbColumn("transactions", "on_behalf_of_member_id"),
-        hasDbColumn("payment_intents", "on_behalf_of_member_id"),
         hasDbColumn("payment_intents", "payer_email"),
         hasDbColumn("payment_intents", "payer_phone"),
         hasDbColumn("payment_intents", "payer_name"),
         hasDbColumn("payment_intents", "member_phone"),
+        hasDbColumn("church_children_checkins", "id"),
       ]);
 
       const txServiceDateExpr = hasTxServiceDate
         ? "coalesce(t.service_date, (t.created_at at time zone 'UTC')::date)"
         : "(t.created_at at time zone 'UTC')::date";
+      const opsWeekStartServiceExpr = "(s.service_date::date - extract(dow from s.service_date::date)::int)::date";
+      const opsWeekStartFirstSeenExpr =
+        "(fs.first_service_date::date - extract(dow from fs.first_service_date::date)::int)::date";
+      const opsWeekStartTxExpr = `((${txServiceDateExpr})::date - extract(dow from (${txServiceDateExpr})::date)::int)::date`;
+      const opsWeekStartMeetingExpr = "(gm.meeting_date::date - extract(dow from gm.meeting_date::date)::int)::date";
 
       const donorKeyParts = [];
       if (hasPiPayerEmail) donorKeyParts.push("nullif(lower(pi.payer_email), '')");
@@ -7628,95 +13014,180 @@ router.get(
       if (hasPiMemberPhone) donorKeyParts.push("nullif(pi.member_phone, '')");
       donorKeyParts.push("t.reference");
       const donorKeyExpr = `coalesce(${donorKeyParts.join(", ")})`;
-
-      const atRiskMemberExpr = hasPiOnBehalfMember
-        ? "pi.on_behalf_of_member_id"
-        : hasTxOnBehalfMember
-          ? "t.on_behalf_of_member_id"
-          : null;
-
-      const atRiskRowsPromise = atRiskMemberExpr
-        ? db.manyOrNone(
-            `
-          with windows as (
+      const weeklyChildrenCte = hasChildrenCheckins
+        ? `
+          weekly_children as (
             select
-              (current_date - interval '28 days')::date as recent_start,
-              (current_date - interval '56 days')::date as previous_start
+              ${opsWeekStartServiceExpr} as week_start,
+              count(*)::int as children_checkins_count,
+              count(distinct coalesce(cc.household_child_id::text, cc.id::text))::int as unique_children
+            from church_children_checkins cc
+            join church_services s on s.id = cc.service_id
+            where cc.church_id = $1
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+              and s.service_date >= $4::date
+              and s.service_date < $5::date
+              and ($3::uuid is null or coalesce(cc.campus_id, s.campus_id) = $3::uuid)
+            group by 1
           ),
-          attendance_rollup as (
+          `
+        : "";
+      const weeklyChildrenJoin = hasChildrenCheckins ? "left join weekly_children wc on wc.week_start = s.week_start" : "";
+      const weeklyCheckInsExpr = hasChildrenCheckins
+        ? "coalesce(a.checkins_count, 0)::int + coalesce(wc.children_checkins_count, 0)::int"
+        : "coalesce(a.checkins_count, 0)::int";
+      const weeklyAttendeesExpr = hasChildrenCheckins
+        ? "coalesce(a.unique_attendees, 0)::int + coalesce(wc.unique_children, 0)::int"
+        : "coalesce(a.unique_attendees, 0)::int";
+      const weeklyChildrenCheckInsExpr = hasChildrenCheckins ? "coalesce(wc.children_checkins_count, 0)::int" : "0::int";
+      const weeklyChildrenAttendeesExpr = hasChildrenCheckins ? "coalesce(wc.unique_children, 0)::int" : "0::int";
+      const periodChildrenCtes = hasChildrenCheckins
+        ? `
+          period_child_checkins as (
             select
-              c.member_pk,
-              count(*) filter (where s.service_date >= w.recent_start)::int as recent_attendance,
-              count(*) filter (where s.service_date >= w.previous_start and s.service_date < w.recent_start)::int as previous_attendance
+              coalesce(cc.household_child_id::text, cc.id::text) as child_key,
+              s.service_date
+            from church_children_checkins cc
+            join church_services s on s.id = cc.service_id
+            where cc.church_id = $1
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+              and s.service_date >= $2::date
+              and s.service_date < $5::date
+              and ($4::uuid is null or coalesce(cc.campus_id, s.campus_id) = $4::uuid)
+          ),
+          period_child_attendees as (
+            select distinct child_key
+            from period_child_checkins
+              ),
+          `
+        : "";
+      const periodCheckInsExpr = hasChildrenCheckins
+        ? "((select count(*) from period_checkins) + coalesce((select count(*) from period_child_checkins), 0))::int"
+        : "(select count(*) from period_checkins)::int";
+      const periodAttendeesExpr = hasChildrenCheckins
+        ? "((select count(*) from period_attendees) + coalesce((select count(*) from period_child_attendees), 0))::int"
+        : "(select count(*) from period_attendees)::int";
+      const periodChildrenCheckInsExpr = hasChildrenCheckins
+        ? "(select count(*) from period_child_checkins)::int"
+        : "0::int";
+      const periodChildrenAttendeesExpr = hasChildrenCheckins
+        ? "(select count(*) from period_child_attendees)::int"
+        : "0::int";
+      const byFundAttendeesCte = hasChildrenCheckins
+        ? `
+          attendees as (
+            select (
+              (
+                select count(distinct c.member_pk)
+                from church_checkins c
+                join church_services s on s.id = c.service_id
+                where c.church_id = $1
+                  and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+                  and s.service_date >= $2::date
+                  and s.service_date < $5::date
+                  and ($4::uuid is null or s.campus_id = $4::uuid)
+              ) +
+              coalesce((
+                select count(distinct coalesce(cc.household_child_id::text, cc.id::text))
+                from church_children_checkins cc
+                join church_services s on s.id = cc.service_id
+                where cc.church_id = $1
+                  and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+                  and s.service_date >= $2::date
+                  and s.service_date < $5::date
+                  and ($4::uuid is null or coalesce(cc.campus_id, s.campus_id) = $4::uuid)
+              ), 0)
+            )::int as unique_attendees
+          ),
+          `
+        : `
+          attendees as (
+            select count(distinct c.member_pk)::int as unique_attendees
             from church_checkins c
             join church_services s on s.id = c.service_id
-            cross join windows w
             where c.church_id = $1
-              and s.service_date >= w.previous_start
-              and ($3::uuid is null or s.campus_id = $3::uuid)
-            group by c.member_pk
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+              and s.service_date >= $2::date
+              and s.service_date < $5::date
+              and ($4::uuid is null or s.campus_id = $4::uuid)
           ),
-          giving_rollup as (
-            select
-              ${atRiskMemberExpr} as member_pk,
-              coalesce(sum(case when t.created_at >= w.recent_start::timestamp then t.amount end), 0)::numeric(12,2) as recent_giving,
-              coalesce(sum(case when t.created_at >= w.previous_start::timestamp and t.created_at < w.recent_start::timestamp then t.amount end), 0)::numeric(12,2) as previous_giving
-            from transactions t
-            join payment_intents pi on pi.id = t.payment_intent_id
-            cross join windows w
-            where t.church_id = $1
-              and ${TX_STATUS_EXPR} = any($2)
-              and ${atRiskMemberExpr} is not null
-              and t.created_at >= w.previous_start::timestamp
-            group by ${atRiskMemberExpr}
-          ),
-          risky as (
-            select
-              m.id as "memberPk",
-              m.member_id as "memberId",
-              m.full_name as "fullName",
-              m.phone,
-              m.email,
-              coalesce(a.previous_attendance,0)::int as "previousAttendance",
-              coalesce(a.recent_attendance,0)::int as "recentAttendance",
-              coalesce(g.previous_giving,0)::numeric(12,2) as "previousGiving",
-              coalesce(g.recent_giving,0)::numeric(12,2) as "recentGiving"
-            from members m
-            left join attendance_rollup a on a.member_pk = m.id
-            left join giving_rollup g on g.member_pk = m.id
-            where m.church_id = $1
-          )
-          select
-            "memberPk",
-            "memberId",
-            "fullName",
-            phone,
-            email,
-            "previousAttendance",
-            "recentAttendance",
-            "previousGiving",
-            "recentGiving"
-          from risky
-          where "previousAttendance" > 0
-            and "recentAttendance" < "previousAttendance"
-            and "previousGiving" > 0
-            and "recentGiving" < "previousGiving"
-          order by ("previousAttendance" - "recentAttendance") desc, ("previousGiving" - "recentGiving") desc
-          limit 20
-          `,
-            [churchId, STATEMENT_DEFAULT_STATUSES, campusId]
-          )
-        : Promise.resolve([]);
+          `;
+      const serviceCheckInsExpr = hasChildrenCheckins
+        ? `(
+            (
+              select count(*)::int
+              from church_checkins c
+              where c.church_id = $1 and c.service_id = s.id
+            ) +
+            coalesce((
+              select count(*)::int
+              from church_children_checkins cc
+              where cc.church_id = $1 and cc.service_id = s.id
+            ), 0)
+          )::int`
+        : `(
+            select count(*)::int
+            from church_checkins c
+            where c.church_id = $1 and c.service_id = s.id
+          )`;
+      const serviceAttendanceExpr = hasChildrenCheckins
+        ? `(
+            (
+              select count(distinct c.member_pk)::int
+              from church_checkins c
+              where c.church_id = $1 and c.service_id = s.id
+            ) +
+            coalesce((
+              select count(distinct coalesce(cc.household_child_id::text, cc.id::text))::int
+              from church_children_checkins cc
+              where cc.church_id = $1 and cc.service_id = s.id
+            ), 0)
+          )::int`
+        : `(
+            select count(distinct c.member_pk)::int
+            from church_checkins c
+            where c.church_id = $1 and c.service_id = s.id
+          )`;
 
-      const [weeklyRows, overallRow, retentionRow, byFundRows, byServiceRows, byCampusRows, atRiskRows] = await Promise.all([
+      const atRiskRowsPromise = listPredictedAtRiskMembers({
+        churchId,
+        campusId,
+        limit: 20,
+        minRiskScore: 45,
+        statuses: STATEMENT_DEFAULT_STATUSES,
+      });
+
+      const [
+        weeklyRows,
+        overallRow,
+        retentionRow,
+        byFundRows,
+        byServiceRows,
+        byCampusRows,
+        atRiskRows,
+        connectGroupOverviewRow,
+        connectGroupWeeklyRows,
+        connectGroupByGroupRows,
+        connectGroupByServiceRows,
+      ] = await Promise.all([
         db.manyOrNone(
           `
-          with series as (
-            select generate_series(
-              (date_trunc('week', now()) - (($2::int - 1) * interval '1 week'))::date,
-              date_trunc('week', now())::date,
-              interval '1 week'
-            )::date as week_start
+          with service_weeks as (
+            select distinct ${opsWeekStartServiceExpr} as week_start
+            from church_services s
+            where s.church_id = $1
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+              and s.service_date >= $4::date
+              and s.service_date < $5::date
+              and ($3::uuid is null or s.campus_id = $3::uuid)
+          ),
+          visitor_members as (
+            select m.id as member_pk
+            from members m
+            left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+            where m.church_id = $1
+              and lower(coalesce(m.role, 'member')) = 'member'
+              and ${buildVisitorMemberSql("m", "p")}
           ),
           first_seen as (
             select
@@ -7725,58 +13196,70 @@ router.get(
             from church_checkins c
             join church_services s on s.id = c.service_id
             where c.church_id = $1
-              and ($4::uuid is null or s.campus_id = $4::uuid)
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+              and ($3::uuid is null or s.campus_id = $3::uuid)
             group by c.member_pk
           ),
           weekly_attendance as (
             select
-              date_trunc('week', s.service_date::timestamp)::date as week_start,
+              ${opsWeekStartServiceExpr} as week_start,
               count(*)::int as checkins_count,
               count(distinct c.member_pk)::int as unique_attendees,
               count(distinct case
-                when date_trunc('week', fs.first_service_date::timestamp)::date = date_trunc('week', s.service_date::timestamp)::date
+                when vm.member_pk is not null
+                  and ${opsWeekStartFirstSeenExpr} = ${opsWeekStartServiceExpr}
                 then c.member_pk
                 else null
               end)::int as first_time_visitors,
               count(distinct case
-                when date_trunc('week', fs.first_service_date::timestamp)::date < date_trunc('week', s.service_date::timestamp)::date
+                when vm.member_pk is not null
+                  and ${opsWeekStartFirstSeenExpr} < ${opsWeekStartServiceExpr}
                 then c.member_pk
                 else null
               end)::int as returning_visitors
             from church_checkins c
             join church_services s on s.id = c.service_id
             join first_seen fs on fs.member_pk = c.member_pk
+            left join visitor_members vm on vm.member_pk = c.member_pk
             where c.church_id = $1
-              and s.service_date >= (select min(week_start) from series)
-              and ($4::uuid is null or s.campus_id = $4::uuid)
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
+              and s.service_date >= $4::date
+              and s.service_date < $5::date
+              and ($3::uuid is null or s.campus_id = $3::uuid)
             group by 1
           ),
+          ${weeklyChildrenCte}
           weekly_giving as (
             select
-              date_trunc('week', t.created_at)::date as week_start,
+              ${opsWeekStartTxExpr} as week_start,
               coalesce(sum(t.amount),0)::numeric(12,2) as giving_amount,
               count(distinct ${donorKeyExpr})::int as donor_count
             from transactions t
             left join payment_intents pi on pi.id = t.payment_intent_id
             where t.church_id = $1
-              and ${TX_STATUS_EXPR} = any($3)
-              and t.created_at >= (select min(week_start)::timestamp from series)
+              and ${TX_STATUS_EXPR} = any($2)
+              and ${NON_TICKET_INTENT_SQL}
+              and (${txServiceDateExpr}) >= $4::date
+              and (${txServiceDateExpr}) < $5::date
             group by 1
           )
           select
             s.week_start as "weekStart",
-            coalesce(a.checkins_count, 0)::int as "checkInsCount",
-            coalesce(a.unique_attendees, 0)::int as "uniqueAttendees",
+            ${weeklyCheckInsExpr} as "checkInsCount",
+            ${weeklyAttendeesExpr} as "uniqueAttendees",
+            ${weeklyChildrenCheckInsExpr} as "childrenCheckInsCount",
+            ${weeklyChildrenAttendeesExpr} as "uniqueChildrenAttendees",
             coalesce(a.first_time_visitors, 0)::int as "firstTimeVisitors",
             coalesce(a.returning_visitors, 0)::int as "returningVisitors",
             coalesce(g.giving_amount, 0)::numeric(12,2) as "givingAmount",
             coalesce(g.donor_count, 0)::int as "donorCount"
-          from series s
+          from service_weeks s
           left join weekly_attendance a on a.week_start = s.week_start
+          ${weeklyChildrenJoin}
           left join weekly_giving g on g.week_start = s.week_start
           order by s.week_start asc
           `,
-          [churchId, weeks, STATEMENT_DEFAULT_STATUSES, campusId]
+          [churchId, STATEMENT_DEFAULT_STATUSES, campusId, periodStartIso, closedBeforeIso]
         ),
         db.one(
           `
@@ -7787,8 +13270,17 @@ router.get(
             from church_checkins c
             join church_services s on s.id = c.service_id
             where c.church_id = $1
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
               and ($4::uuid is null or s.campus_id = $4::uuid)
             group by c.member_pk
+          ),
+          visitor_members as (
+            select m.id as member_pk
+            from members m
+            left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+            where m.church_id = $1
+              and lower(coalesce(m.role, 'member')) = 'member'
+              and ${buildVisitorMemberSql("m", "p")}
           ),
           period_checkins as (
             select
@@ -7797,20 +13289,25 @@ router.get(
             from church_checkins c
             join church_services s on s.id = c.service_id
             where c.church_id = $1
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
               and s.service_date >= $2::date
+              and s.service_date < $5::date
               and ($4::uuid is null or s.campus_id = $4::uuid)
           ),
           period_attendees as (
             select distinct member_pk
             from period_checkins
           ),
+          ${periodChildrenCtes}
           period_givers as (
             select distinct ${donorKeyExpr} as donor_key
             from transactions t
             left join payment_intents pi on pi.id = t.payment_intent_id
             where t.church_id = $1
               and ${TX_STATUS_EXPR} = any($3)
-              and t.created_at >= $2::timestamp
+              and ${NON_TICKET_INTENT_SQL}
+              and (${txServiceDateExpr}) >= $2::date
+              and (${txServiceDateExpr}) < $5::date
           ),
           period_giving as (
             select coalesce(sum(t.amount),0)::numeric(12,2) as total_amount
@@ -7818,27 +13315,33 @@ router.get(
             left join payment_intents pi on pi.id = t.payment_intent_id
             where t.church_id = $1
               and ${TX_STATUS_EXPR} = any($3)
-              and t.created_at >= $2::timestamp
+              and ${NON_TICKET_INTENT_SQL}
+              and (${txServiceDateExpr}) >= $2::date
+              and (${txServiceDateExpr}) < $5::date
           )
           select
-            (select count(*) from period_checkins)::int as "checkInsCount",
-            (select count(*) from period_attendees)::int as "uniqueAttendees",
+            ${periodCheckInsExpr} as "checkInsCount",
+            ${periodAttendeesExpr} as "uniqueAttendees",
+            ${periodChildrenCheckInsExpr} as "childrenCheckInsCount",
+            ${periodChildrenAttendeesExpr} as "uniqueChildrenAttendees",
             (select count(*) from period_givers)::int as "uniqueGivers",
             coalesce((select total_amount from period_giving), 0)::numeric(12,2) as "givingTotal",
             coalesce((
               select count(*)
               from period_attendees pa
               join first_seen fs on fs.member_pk = pa.member_pk
+              join visitor_members vm on vm.member_pk = pa.member_pk
               where fs.first_service_date >= $2::date
             ), 0)::int as "firstTimeVisitors",
             coalesce((
               select count(*)
               from period_attendees pa
               join first_seen fs on fs.member_pk = pa.member_pk
+              join visitor_members vm on vm.member_pk = pa.member_pk
               where fs.first_service_date < $2::date
             ), 0)::int as "returningVisitors"
           `,
-          [churchId, periodStartIso, STATEMENT_DEFAULT_STATUSES, campusId]
+          [churchId, periodStartIso, STATEMENT_DEFAULT_STATUSES, campusId, closedBeforeIso]
         ),
         db.one(
           `
@@ -7849,6 +13352,7 @@ router.get(
             from church_checkins c
             join church_services s on s.id = c.service_id
             where c.church_id = $1
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
               and ($3::uuid is null or s.campus_id = $3::uuid)
             group by c.member_pk
           ),
@@ -7858,7 +13362,7 @@ router.get(
               fs.first_service_date
             from first_seen fs
             where fs.first_service_date >= $2::date
-              and fs.first_service_date <= (current_date - interval '28 days')::date
+              and fs.first_service_date <= ($4::date - interval '28 days')::date
           ),
           retained as (
             select e.member_pk
@@ -7869,6 +13373,7 @@ router.get(
               join church_services s on s.id = c.service_id
               where c.church_id = $1
                 and c.member_pk = e.member_pk
+                and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
                 and s.service_date > e.first_service_date
                 and s.service_date <= (e.first_service_date + 28)
                 and ($3::uuid is null or s.campus_id = $3::uuid)
@@ -7878,18 +13383,11 @@ router.get(
             (select count(*) from eligible)::int as "eligibleCount",
             (select count(*) from retained)::int as "retainedCount"
           `,
-          [churchId, periodStartIso, campusId]
+          [churchId, periodStartIso, campusId, closedBeforeIso]
         ),
         db.manyOrNone(
           `
-          with attendees as (
-            select count(distinct c.member_pk)::int as unique_attendees
-            from church_checkins c
-            join church_services s on s.id = c.service_id
-            where c.church_id = $1
-              and s.service_date >= $2::date
-              and ($4::uuid is null or s.campus_id = $4::uuid)
-          ),
+          with ${byFundAttendeesCte}
           fund_totals as (
             select
               t.fund_id as "fundId",
@@ -7901,7 +13399,9 @@ router.get(
             left join funds f on f.id = t.fund_id and f.church_id = t.church_id
             where t.church_id = $1
               and ${TX_STATUS_EXPR} = any($3)
-              and t.created_at >= $2::timestamp
+              and ${NON_TICKET_INTENT_SQL}
+              and (${txServiceDateExpr}) >= $2::date
+              and (${txServiceDateExpr}) < $5::date
             group by t.fund_id, f.code, f.name
           ),
           totals as (
@@ -7929,7 +13429,7 @@ router.get(
           order by ft."givingAmount" desc, ft."fundName" asc
           limit 24
           `,
-          [churchId, periodStartIso, STATEMENT_DEFAULT_STATUSES, campusId]
+          [churchId, periodStartIso, STATEMENT_DEFAULT_STATUSES, campusId, closedBeforeIso]
         ),
         db.manyOrNone(
           `
@@ -7940,16 +13440,8 @@ router.get(
               s.service_date as "serviceDate",
               s.campus_id as "campusId",
               coalesce(cc.name, 'Unspecified') as campus,
-              (
-                select count(*)::int
-                from church_checkins c
-                where c.church_id = $1 and c.service_id = s.id
-              ) as "checkInsCount",
-              (
-                select count(distinct c.member_pk)::int
-                from church_checkins c
-                where c.church_id = $1 and c.service_id = s.id
-              ) as "attendanceCount",
+              ${serviceCheckInsExpr} as "checkInsCount",
+              ${serviceAttendanceExpr} as "attendanceCount",
               (
                 select count(*)::int
                 from church_apologies a
@@ -7958,7 +13450,9 @@ router.get(
             from church_services s
             left join church_campuses cc on cc.id = s.campus_id
             where s.church_id = $1
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
               and s.service_date >= $2::date
+              and s.service_date < $6::date
               and ($5::uuid is null or s.campus_id = $5::uuid)
           ),
           date_attendance as (
@@ -7976,7 +13470,9 @@ router.get(
             left join payment_intents pi on pi.id = t.payment_intent_id
             where t.church_id = $1
               and ${TX_STATUS_EXPR} = any($3)
+              and ${NON_TICKET_INTENT_SQL}
               and ${txServiceDateExpr} >= $2::date
+              and ${txServiceDateExpr} < $6::date
             group by 1
           ),
           allocated as (
@@ -8012,7 +13508,7 @@ router.get(
           order by "serviceDate" desc, "serviceName" asc
           limit $4
           `,
-          [churchId, periodStartIso, STATEMENT_DEFAULT_STATUSES, serviceLimit, campusId]
+          [churchId, periodStartIso, STATEMENT_DEFAULT_STATUSES, serviceLimit, campusId, closedBeforeIso]
         ),
         db.manyOrNone(
           `
@@ -8022,15 +13518,13 @@ router.get(
               s.service_date as "serviceDate",
               s.campus_id as "campusId",
               coalesce(cc.name, 'Unspecified') as campus,
-              (
-                select count(distinct c.member_pk)::int
-                from church_checkins c
-                where c.church_id = $1 and c.service_id = s.id
-              ) as "attendanceCount"
+              ${serviceAttendanceExpr} as "attendanceCount"
             from church_services s
             left join church_campuses cc on cc.id = s.campus_id
             where s.church_id = $1
+              and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
               and s.service_date >= $2::date
+              and s.service_date < $5::date
               and ($4::uuid is null or s.campus_id = $4::uuid)
           ),
           date_attendance as (
@@ -8048,7 +13542,9 @@ router.get(
             left join payment_intents pi on pi.id = t.payment_intent_id
             where t.church_id = $1
               and ${TX_STATUS_EXPR} = any($3)
+              and ${NON_TICKET_INTENT_SQL}
               and ${txServiceDateExpr} >= $2::date
+              and ${txServiceDateExpr} < $5::date
             group by 1
           ),
           allocated as (
@@ -8078,9 +13574,171 @@ router.get(
           group by campus
           order by "attendanceCount" desc, "allocatedGivingAmount" desc, campus asc
           `,
-          [churchId, periodStartIso, STATEMENT_DEFAULT_STATUSES, campusId]
+          [churchId, periodStartIso, STATEMENT_DEFAULT_STATUSES, campusId, closedBeforeIso]
         ),
         atRiskRowsPromise,
+        db.one(
+          `
+          with meeting_rows as (
+            select gm.id
+            from church_group_meetings gm
+            join church_groups g on g.id = gm.group_id and g.church_id = gm.church_id
+            left join church_services s on s.id = gm.service_id and s.church_id = gm.church_id
+            where gm.church_id = $1
+              and g.group_type = 'SMALL_GROUP'
+              and gm.meeting_date >= $2::date
+              and gm.meeting_date < $4::date
+              and upper(coalesce(gm.status, 'SCHEDULED')) <> 'CANCELLED'
+              and ($3::uuid is null or s.campus_id = $3::uuid)
+          ),
+          attendance_rows as (
+            select upper(coalesce(cga.status, 'PRESENT')) as status
+            from church_group_attendance cga
+            join meeting_rows mr on mr.id = cga.meeting_id
+          )
+          select
+            (select count(*) from meeting_rows)::int as "meetingsCount",
+            (select count(*) from attendance_rows where status in ('PRESENT', 'LATE'))::int as "attendanceCount",
+            (select count(*) from attendance_rows where status = 'PRESENT')::int as "presentCount",
+            (select count(*) from attendance_rows where status = 'LATE')::int as "lateCount"
+          `,
+          [churchId, periodStartIso, campusId, closedBeforeIso]
+        ),
+        db.manyOrNone(
+          `
+          with meeting_rows as (
+            select
+              gm.id,
+              ${opsWeekStartMeetingExpr} as week_start
+            from church_group_meetings gm
+            join church_groups g on g.id = gm.group_id and g.church_id = gm.church_id
+            left join church_services s on s.id = gm.service_id and s.church_id = gm.church_id
+            where gm.church_id = $1
+              and g.group_type = 'SMALL_GROUP'
+              and gm.meeting_date >= $2::date
+              and gm.meeting_date < $4::date
+              and upper(coalesce(gm.status, 'SCHEDULED')) <> 'CANCELLED'
+              and ($3::uuid is null or s.campus_id = $3::uuid)
+          ),
+          meeting_totals as (
+            select
+              mr.week_start,
+              count(*)::int as meetings_count
+            from meeting_rows mr
+            group by mr.week_start
+          ),
+          attendance_totals as (
+            select
+              mr.week_start,
+              count(*) filter (where upper(coalesce(cga.status, 'PRESENT')) in ('PRESENT', 'LATE'))::int as attendance_count,
+              count(*) filter (where upper(coalesce(cga.status, 'PRESENT')) = 'PRESENT')::int as present_count,
+              count(*) filter (where upper(coalesce(cga.status, 'PRESENT')) = 'LATE')::int as late_count
+            from meeting_rows mr
+            left join church_group_attendance cga on cga.meeting_id = mr.id
+            group by mr.week_start
+          )
+          select
+            mt.week_start as "weekStart",
+            mt.meetings_count as "meetingsCount",
+            coalesce(at.attendance_count, 0)::int as "attendanceCount",
+            coalesce(at.present_count, 0)::int as "presentCount",
+            coalesce(at.late_count, 0)::int as "lateCount"
+          from meeting_totals mt
+          left join attendance_totals at on at.week_start = mt.week_start
+          order by mt.week_start asc
+          `,
+          [churchId, periodStartIso, campusId, closedBeforeIso]
+        ),
+        db.manyOrNone(
+          `
+          with meeting_rows as (
+            select
+              gm.id,
+              g.id as group_id,
+              g.name as group_name,
+              g.code as group_code
+            from church_group_meetings gm
+            join church_groups g on g.id = gm.group_id and g.church_id = gm.church_id
+            left join church_services s on s.id = gm.service_id and s.church_id = gm.church_id
+            where gm.church_id = $1
+              and g.group_type = 'SMALL_GROUP'
+              and gm.meeting_date >= $2::date
+              and gm.meeting_date < $4::date
+              and upper(coalesce(gm.status, 'SCHEDULED')) <> 'CANCELLED'
+              and ($3::uuid is null or s.campus_id = $3::uuid)
+          )
+          select
+            mr.group_id as "groupId",
+            mr.group_name as "groupName",
+            mr.group_code as "groupCode",
+            count(distinct mr.id)::int as "meetingsCount",
+            count(*) filter (
+              where cga.id is not null and upper(coalesce(cga.status, 'PRESENT')) in ('PRESENT', 'LATE')
+            )::int as "attendanceCount",
+            count(*) filter (
+              where cga.id is not null and upper(coalesce(cga.status, 'PRESENT')) = 'PRESENT'
+            )::int as "presentCount",
+            count(*) filter (
+              where cga.id is not null and upper(coalesce(cga.status, 'PRESENT')) = 'LATE'
+            )::int as "lateCount"
+          from meeting_rows mr
+          left join church_group_attendance cga on cga.meeting_id = mr.id
+          group by mr.group_id, mr.group_name, mr.group_code
+          order by "attendanceCount" desc, "meetingsCount" desc, mr.group_name asc
+          `,
+          [churchId, periodStartIso, campusId, closedBeforeIso]
+        ),
+        db.manyOrNone(
+          `
+          with meeting_rows as (
+            select
+              gm.id as meeting_id,
+              gm.service_id,
+              gm.meeting_date,
+              gm.status as meeting_status,
+              g.id as group_id,
+              g.name as group_name,
+              g.code as group_code,
+              s.service_name as service_name
+            from church_group_meetings gm
+            join church_groups g on g.id = gm.group_id and g.church_id = gm.church_id
+            left join church_services s on s.id = gm.service_id and s.church_id = gm.church_id
+            where gm.church_id = $1
+              and g.group_type = 'SMALL_GROUP'
+              and gm.meeting_date >= $2::date
+              and gm.meeting_date < $4::date
+              and upper(coalesce(gm.status, 'SCHEDULED')) <> 'CANCELLED'
+              and ($3::uuid is null or s.campus_id = $3::uuid)
+          ),
+          attendance_totals as (
+            select
+              mr.meeting_id,
+              count(*) filter (where upper(coalesce(cga.status, 'PRESENT')) in ('PRESENT', 'LATE'))::int as attendance_count,
+              count(*) filter (where upper(coalesce(cga.status, 'PRESENT')) = 'PRESENT')::int as present_count,
+              count(*) filter (where upper(coalesce(cga.status, 'PRESENT')) = 'LATE')::int as late_count
+            from meeting_rows mr
+            left join church_group_attendance cga on cga.meeting_id = mr.meeting_id
+            group by mr.meeting_id
+          )
+          select
+            mr.service_id as "serviceId",
+            coalesce(nullif(mr.service_name, ''), 'Connect Group Meeting') as "serviceName",
+            mr.meeting_id as "meetingId",
+            mr.meeting_date as "meetingDate",
+            upper(coalesce(mr.meeting_status, 'SCHEDULED')) as "meetingStatus",
+            mr.group_id as "groupId",
+            mr.group_name as "groupName",
+            mr.group_code as "groupCode",
+            coalesce(at.attendance_count, 0)::int as "attendanceCount",
+            coalesce(at.present_count, 0)::int as "presentCount",
+            coalesce(at.late_count, 0)::int as "lateCount"
+          from meeting_rows mr
+          left join attendance_totals at on at.meeting_id = mr.meeting_id
+          order by mr.meeting_date desc, mr.group_name asc
+          limit $5
+          `,
+          [churchId, periodStartIso, campusId, closedBeforeIso, serviceLimit]
+        ),
       ]);
 
       const uniqueAttendees = Number(overallRow?.uniqueAttendees || 0);
@@ -8094,6 +13752,13 @@ router.get(
       const retentionRetainedCount = Number(retentionRow?.retainedCount || 0);
       const retentionRatePct =
         retentionEligibleCount > 0 ? (retentionRetainedCount / retentionEligibleCount) * 100 : 0;
+      const atRiskCriticalCount = atRiskRows.filter((row) => String(row?.riskBand || "").toUpperCase() === "CRITICAL").length;
+      const atRiskHighCount = atRiskRows.filter((row) => String(row?.riskBand || "").toUpperCase() === "HIGH").length;
+      const atRiskMediumCount = atRiskRows.filter((row) => String(row?.riskBand || "").toUpperCase() === "MEDIUM").length;
+      const connectGroupMeetingsCount = Number(connectGroupOverviewRow?.meetingsCount || 0);
+      const connectGroupAttendanceCount = Number(connectGroupOverviewRow?.attendanceCount || 0);
+      const connectGroupPresentCount = Number(connectGroupOverviewRow?.presentCount || 0);
+      const connectGroupLateCount = Number(connectGroupOverviewRow?.lateCount || 0);
 
       return res.json({
         ok: true,
@@ -8102,6 +13767,8 @@ router.get(
           periodStart: periodStartIso,
           checkInsCount,
           uniqueAttendees,
+          childrenCheckInsCount: Number(overallRow?.childrenCheckInsCount || 0),
+          uniqueChildrenAttendees: Number(overallRow?.uniqueChildrenAttendees || 0),
           uniqueGivers,
           firstTimeVisitors: Number(overallRow?.firstTimeVisitors || 0),
           returningVisitors: Number(overallRow?.returningVisitors || 0),
@@ -8113,6 +13780,9 @@ router.get(
           retentionRetainedCount,
           retentionRatePct,
           atRiskMembersCount: atRiskRows.length,
+          atRiskCriticalCount,
+          atRiskHighCount,
+          atRiskMediumCount,
         },
         weeklyTrend: weeklyRows.map((row) => {
           const attendees = Number(row?.uniqueAttendees || 0);
@@ -8121,6 +13791,8 @@ router.get(
             weekStart: formatDateIsoLike(row?.weekStart),
             checkInsCount: Number(row?.checkInsCount || 0),
             uniqueAttendees: attendees,
+            childrenCheckInsCount: Number(row?.childrenCheckInsCount || 0),
+            uniqueChildrenAttendees: Number(row?.uniqueChildrenAttendees || 0),
             firstTimeVisitors: Number(row?.firstTimeVisitors || 0),
             returningVisitors: Number(row?.returningVisitors || 0),
             givingAmount: Number(row?.givingAmount || 0),
@@ -8161,16 +13833,66 @@ router.get(
           fullName: row?.fullName || null,
           phone: row?.phone || null,
           email: row?.email || null,
+          lastServiceDate: formatDateIsoLike(row?.lastServiceDate),
           previousAttendance: Number(row?.previousAttendance || 0),
           recentAttendance: Number(row?.recentAttendance || 0),
           previousGiving: Number(row?.previousGiving || 0),
           recentGiving: Number(row?.recentGiving || 0),
+          attendanceDropCount: Number(row?.attendanceDropCount || 0),
+          attendanceDropPct: Number(row?.attendanceDropPct || 0),
+          givingDropAmount: Number(row?.givingDropAmount || 0),
+          givingDropPct: Number(row?.givingDropPct || 0),
+          daysSinceLastService: Number(row?.daysSinceLastService || 0),
+          riskScore: Number(row?.riskScore || 0),
+          riskBand: String(row?.riskBand || "LOW").toUpperCase(),
+          campaignTrigger: String(row?.campaignTrigger || "MONITOR").toUpperCase(),
         })),
+        connectGroups: {
+          periodStart: periodStartIso,
+          periodEndExclusive: closedBeforeIso,
+          periodTotals: {
+            meetingsCount: connectGroupMeetingsCount,
+            attendanceCount: connectGroupAttendanceCount,
+            presentCount: connectGroupPresentCount,
+            lateCount: connectGroupLateCount,
+          },
+          weeklyTrend: connectGroupWeeklyRows.map((row) => ({
+            weekStart: formatDateIsoLike(row?.weekStart),
+            meetingsCount: Number(row?.meetingsCount || 0),
+            attendanceCount: Number(row?.attendanceCount || 0),
+            presentCount: Number(row?.presentCount || 0),
+            lateCount: Number(row?.lateCount || 0),
+          })),
+          byGroup: connectGroupByGroupRows.map((row) => ({
+            groupId: row?.groupId || null,
+            groupName: row?.groupName || "Connect Group",
+            groupCode: row?.groupCode || null,
+            meetingsCount: Number(row?.meetingsCount || 0),
+            attendanceCount: Number(row?.attendanceCount || 0),
+            presentCount: Number(row?.presentCount || 0),
+            lateCount: Number(row?.lateCount || 0),
+          })),
+          byService: connectGroupByServiceRows.map((row) => ({
+            serviceId: row?.serviceId || null,
+            serviceName: row?.serviceName || "Connect Group Meeting",
+            meetingId: row?.meetingId || null,
+            meetingDate: formatDateIsoLike(row?.meetingDate),
+            meetingStatus: String(row?.meetingStatus || "SCHEDULED").toUpperCase(),
+            groupId: row?.groupId || null,
+            groupName: row?.groupName || "Connect Group",
+            groupCode: row?.groupCode || null,
+            attendanceCount: Number(row?.attendanceCount || 0),
+            presentCount: Number(row?.presentCount || 0),
+            lateCount: Number(row?.lateCount || 0),
+          })),
+        },
         meta: {
           weeks,
           serviceLimit,
           campusId: campusId || null,
           statuses: STATEMENT_DEFAULT_STATUSES.slice(),
+          closedServicesOnly: true,
+          closedBeforeDate: closedBeforeIso,
           givingAllocation: "Service and campus giving is allocated by attendance share on each service_date.",
           generatedAt: new Date().toISOString(),
         },
@@ -8181,7 +13903,647 @@ router.get(
           error: "Operations insights are not available yet. Run migrations and retry.",
         });
       }
+      if (isDbCapacityError(err)) {
+        return res.status(503).json({
+          error: "Operations insights are temporarily busy. Please retry in a few seconds.",
+          code: "DB_CAPACITY",
+        });
+      }
       console.error("[admin/operations/insights] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/operations/reliability/summary",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.reliability.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const provider = normalizeReliabilityProvider(req.query?.provider || "payfast");
+      const includeGlobal = toBoolean(req.query?.includeGlobal) !== false;
+
+      const [webhookInbox, reconciliation, alerts] = await Promise.all([
+        loadChurchScopedWebhookInboxSummary(churchId, { provider }),
+        loadChurchPaymentReconciliationSummary(churchId, { provider }),
+        loadChurchWebhookAlertSummary(churchId, { provider, includeGlobal }),
+      ]);
+
+      const webhookInboxSeverity =
+        Number(webhookInbox?.deadLetter || 0) > 0
+          ? "CRITICAL"
+          : Number(webhookInbox?.failed || 0) > 0 || Number(webhookInbox?.retry || 0) > 0
+            ? "WARN"
+            : "OK";
+      const severity = mergeReliabilitySeverity(
+        webhookInboxSeverity,
+        resolveReliabilitySeverity(reconciliation),
+        resolveReliabilitySeverity(alerts)
+      );
+
+      return res.json({
+        ok: true,
+        provider,
+        severity,
+        webhookInbox,
+        reconciliation,
+        alerts,
+        meta: {
+          includeGlobal,
+          generatedAt: new Date().toISOString(),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Payment reliability monitoring is not available yet. Run migrations and retry.",
+        });
+      }
+      console.error("[admin/operations/reliability/summary] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/operations/reliability/webhook-inbox",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.reliability.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const provider = normalizeReliabilityProvider(req.query?.provider || "payfast");
+      const statusRaw = String(req.query?.status || "").trim();
+      const status = parseWebhookInboxStatusFilter(statusRaw);
+      if (statusRaw && !status && statusRaw.toUpperCase() !== "ALL") {
+        return res.status(400).json({ error: "status must be one of PENDING, PROCESSING, RETRY, PROCESSED, FAILED, DEAD_LETTER." });
+      }
+      const limit = parseChurchLifeLimit(req.query?.limit, 50, 300);
+      const [summary, rows] = await Promise.all([
+        loadChurchScopedWebhookInboxSummary(churchId, { provider }),
+        loadChurchScopedWebhookInboxRows(churchId, { provider, status, limit }),
+      ]);
+      return res.json({
+        ok: true,
+        provider,
+        status: status || "ALL",
+        summary,
+        rows,
+        meta: { limit, returned: rows.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Webhook inbox reliability monitoring is not available yet. Run migrations and retry.",
+        });
+      }
+      console.error("[admin/operations/reliability/webhook-inbox] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/operations/reliability/webhook-inbox/:id/retry",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.reliability.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const rowId = String(req.params?.id || "").trim();
+      if (!UUID_REGEX.test(rowId)) {
+        return res.status(400).json({ error: "Invalid webhook inbox row id." });
+      }
+
+      const provider = normalizeReliabilityProvider(req.body?.provider || req.query?.provider || "payfast");
+      const owned = await findChurchScopedWebhookInboxRow(churchId, rowId, { provider });
+      if (!owned) {
+        return res.status(404).json({ error: "Webhook inbox row not found." });
+      }
+
+      const force = toBoolean(req.body?.force) === true;
+      const retried = await retryWebhookInboxById(rowId, { provider, force });
+      if (retried?.retried === false && retried?.reason === "status_not_retryable") {
+        return res.status(409).json({
+          error: "Webhook row cannot be retried from its current status.",
+          row: retried?.row || null,
+        });
+      }
+
+      return res.json({
+        ok: true,
+        provider,
+        retried: retried?.retried === true,
+        row: retried?.row || null,
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Webhook inbox reliability monitoring is not available yet. Run migrations and retry.",
+        });
+      }
+      console.error("[admin/operations/reliability/webhook-inbox] retry error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/operations/reliability/reconciliation-incidents",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.reliability.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const provider = normalizeReliabilityProvider(req.query?.provider || "payfast");
+      const statusRaw = String(req.query?.status || "").trim();
+      const severityRaw = String(req.query?.severity || "").trim();
+      const status = parseReliabilityIncidentStatusFilter(statusRaw);
+      const severity = parseReliabilityIncidentSeverityFilter(severityRaw);
+      if (statusRaw && !status && statusRaw.toUpperCase() !== "ALL") {
+        return res.status(400).json({ error: "status must be OPEN, RESOLVED, or IGNORED." });
+      }
+      if (severityRaw && !severity && severityRaw.toUpperCase() !== "ALL") {
+        return res.status(400).json({ error: "severity must be INFO, WARN, or CRITICAL." });
+      }
+      const limit = parseChurchLifeLimit(req.query?.limit, 60, 300);
+
+      const [summary, incidents] = await Promise.all([
+        loadChurchPaymentReconciliationSummary(churchId, { provider }),
+        loadChurchPaymentReconciliationIncidents(churchId, { provider, status, severity, limit }),
+      ]);
+
+      return res.json({
+        ok: true,
+        provider,
+        status: status || "ALL",
+        severity: severity || "ALL",
+        summary,
+        incidents,
+        meta: { limit, returned: incidents.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Payment reconciliation incidents are not available yet. Run migrations and retry.",
+        });
+      }
+      console.error("[admin/operations/reliability/reconciliation-incidents] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/operations/reliability/reconciliation-incidents/:id/resolve",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.reliability.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const incidentId = String(req.params?.id || "").trim();
+      if (!UUID_REGEX.test(incidentId)) {
+        return res.status(400).json({ error: "Invalid incident id." });
+      }
+
+      const requestedStatus = String(req.body?.status || "RESOLVED")
+        .trim()
+        .toUpperCase();
+      if (requestedStatus !== "RESOLVED" && requestedStatus !== "IGNORED") {
+        return res.status(400).json({ error: "status must be RESOLVED or IGNORED." });
+      }
+      const note = String(req.body?.note || "")
+        .trim()
+        .slice(0, 1000);
+
+      const existing = await db.oneOrNone(
+        `
+        select
+          i.id,
+          i.status,
+          i.resolved_at as "resolvedAt",
+          i.intent_id as "intentId",
+          i.provider,
+          i.issue_code as "issueCode",
+          i.severity,
+          i.details,
+          i.first_seen_at as "firstSeenAt",
+          i.last_seen_at as "lastSeenAt",
+          i.created_at as "createdAt",
+          i.updated_at as "updatedAt"
+        from payment_reconciliation_incidents i
+        join payment_intents pi on pi.id = i.intent_id
+        where i.id = $1
+          and pi.church_id = $2
+        limit 1
+        `,
+        [incidentId, churchId]
+      );
+      if (!existing) {
+        return res.status(404).json({ error: "Incident not found." });
+      }
+      if (String(existing.status || "").toUpperCase() === requestedStatus && existing.resolvedAt) {
+        return res.json({ ok: true, idempotent: true, incident: existing });
+      }
+
+      const detailsPatch = {
+        resolutionSource: "admin_reliability_ui",
+        resolutionStatus: requestedStatus,
+        resolutionNote: note || null,
+        resolvedByMemberPk: req.user?.id || null,
+        resolvedByRole: normalizeChurchStaffRole(req.user?.role),
+        resolvedAt: new Date().toISOString(),
+      };
+      const updated = await db.one(
+        `
+        update payment_reconciliation_incidents
+        set
+          status = $2,
+          details = coalesce(details, '{}'::jsonb) || $3::jsonb,
+          resolved_at = case when $2 in ('RESOLVED','IGNORED') then coalesce(resolved_at, now()) else resolved_at end,
+          last_seen_at = now(),
+          updated_at = now()
+        where id = $1
+        returning
+          id,
+          intent_id as "intentId",
+          provider,
+          issue_code as "issueCode",
+          status,
+          severity,
+          details,
+          first_seen_at as "firstSeenAt",
+          last_seen_at as "lastSeenAt",
+          resolved_at as "resolvedAt",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [incidentId, requestedStatus, JSON.stringify(detailsPatch)]
+      );
+
+      return res.json({ ok: true, idempotent: false, incident: updated });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Payment reconciliation incidents are not available yet. Run migrations and retry.",
+        });
+      }
+      console.error("[admin/operations/reliability/reconciliation-incidents] resolve error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/operations/reliability/alerts",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.reliability.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const provider = normalizeReliabilityProvider(req.query?.provider || "payfast");
+      const includeGlobal = toBoolean(req.query?.includeGlobal) !== false;
+      const statusRaw = String(req.query?.status || "").trim();
+      const severityRaw = String(req.query?.severity || "").trim();
+      const status = parseReliabilityIncidentStatusFilter(statusRaw);
+      const severity = parseReliabilityIncidentSeverityFilter(severityRaw);
+      if (statusRaw && !status && statusRaw.toUpperCase() !== "ALL") {
+        return res.status(400).json({ error: "status must be OPEN, RESOLVED, or IGNORED." });
+      }
+      if (severityRaw && !severity && severityRaw.toUpperCase() !== "ALL") {
+        return res.status(400).json({ error: "severity must be INFO, WARN, or CRITICAL." });
+      }
+      const limit = parseChurchLifeLimit(req.query?.limit, 60, 300);
+
+      const [summary, incidents] = await Promise.all([
+        loadChurchWebhookAlertSummary(churchId, { provider, includeGlobal }),
+        loadChurchWebhookAlertIncidents(churchId, { provider, status, severity, includeGlobal, limit }),
+      ]);
+
+      return res.json({
+        ok: true,
+        provider,
+        status: status || "ALL",
+        severity: severity || "ALL",
+        summary,
+        incidents,
+        meta: { includeGlobal, limit, returned: incidents.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Webhook alert incidents are not available yet. Run migrations and retry.",
+        });
+      }
+      console.error("[admin/operations/reliability/alerts] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/operations/reliability/alerts/:id/resolve",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.reliability.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const provider = normalizeReliabilityProvider(req.body?.provider || req.query?.provider || "payfast");
+      const includeGlobal = toBoolean(req.body?.includeGlobal ?? req.query?.includeGlobal) !== false;
+      const incidentId = String(req.params?.id || "").trim();
+      if (!UUID_REGEX.test(incidentId)) {
+        return res.status(400).json({ error: "Invalid incident id." });
+      }
+
+      const requestedStatus = String(req.body?.status || "RESOLVED")
+        .trim()
+        .toUpperCase();
+      if (requestedStatus !== "RESOLVED" && requestedStatus !== "IGNORED") {
+        return res.status(400).json({ error: "status must be RESOLVED or IGNORED." });
+      }
+      const note = String(req.body?.note || "")
+        .trim()
+        .slice(0, 1000);
+
+      const existing = await db.oneOrNone(
+        `
+        select
+          id,
+          provider,
+          issue_code as "issueCode",
+          scope_key as "scopeKey",
+          church_id as "churchId",
+          status,
+          severity,
+          details,
+          first_seen_at as "firstSeenAt",
+          last_seen_at as "lastSeenAt",
+          resolved_at as "resolvedAt",
+          last_notified_at as "lastNotifiedAt",
+          notify_count as "notifyCount",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        from webhook_alert_incidents
+        where id = $1
+          and lower(coalesce(provider, 'payfast')) = $2
+          and (
+            church_id = $3::uuid
+            or ($4::boolean = true and church_id is null)
+          )
+        limit 1
+        `,
+        [incidentId, provider, churchId, includeGlobal]
+      );
+      if (!existing) {
+        return res.status(404).json({ error: "Incident not found." });
+      }
+      if (String(existing.status || "").toUpperCase() === requestedStatus && existing.resolvedAt) {
+        return res.json({ ok: true, idempotent: true, incident: existing });
+      }
+
+      const detailsPatch = {
+        resolutionSource: "admin_reliability_ui",
+        resolutionStatus: requestedStatus,
+        resolutionNote: note || null,
+        resolvedByMemberPk: req.user?.id || null,
+        resolvedByRole: normalizeChurchStaffRole(req.user?.role),
+        resolvedAt: new Date().toISOString(),
+      };
+      const updated = await db.one(
+        `
+        update webhook_alert_incidents
+        set
+          status = $2,
+          details = coalesce(details, '{}'::jsonb) || $3::jsonb,
+          resolved_at = case when $2 in ('RESOLVED','IGNORED') then coalesce(resolved_at, now()) else resolved_at end,
+          last_seen_at = now(),
+          updated_at = now()
+        where id = $1
+          and lower(coalesce(provider, 'payfast')) = $4
+        returning
+          id,
+          provider,
+          issue_code as "issueCode",
+          scope_key as "scopeKey",
+          church_id as "churchId",
+          status,
+          severity,
+          details,
+          first_seen_at as "firstSeenAt",
+          last_seen_at as "lastSeenAt",
+          resolved_at as "resolvedAt",
+          last_notified_at as "lastNotifiedAt",
+          notify_count as "notifyCount",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [incidentId, requestedStatus, JSON.stringify(detailsPatch), provider]
+      );
+
+      return res.json({ ok: true, idempotent: false, incident: updated });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Webhook alert incidents are not available yet. Run migrations and retry.",
+        });
+      }
+      console.error("[admin/operations/reliability/alerts] resolve error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/operations/reliability/notifications/summary",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.reliability.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const channelRaw = String(req.query?.channel || "").trim();
+      const channel = parseNotificationReliabilityChannelFilter(channelRaw);
+      if (channelRaw && !channel && channelRaw.toUpperCase() !== "ALL") {
+        return res.status(400).json({ error: "channel must be IN_APP or WHATSAPP." });
+      }
+
+      const [outbox, deliveryEvents, pushHealth] = await Promise.all([
+        loadChurchNotificationOutboxSummary(churchId, { channel }),
+        loadChurchNotificationDeliverySummary(churchId, { channel }),
+        loadChurchNotificationPushHealthSummary(churchId),
+      ]);
+      const configuration = resolveNotificationPushConfiguration();
+
+      const hasFailures = Number(outbox?.failed || 0) > 0 || Number(deliveryEvents?.failed || 0) > 0;
+      const hasOpenBacklog =
+        Number(outbox?.pending || 0) > 0 || Number(outbox?.retry || 0) > 0 || Number(deliveryEvents?.retry || 0) > 0;
+      const hasPushConfigIssue = configuration.provider !== "expo";
+      const hasExpoAccessTokenMissing =
+        configuration.provider === "expo" && configuration.expoAccessTokenConfigured !== true;
+      const hasZeroTokenCoverage =
+        Number(pushHealth?.activeTokens || 0) === 0 && Number(outbox?.total || 0) > 0;
+      const hasStaleTokenRisk =
+        Number(pushHealth?.activeTokens || 0) > 0 &&
+        Number(pushHealth?.staleTokens || 0) >= Number(pushHealth?.activeTokens || 0);
+
+      const alerts = [];
+      if (hasFailures) alerts.push("delivery_failures");
+      if (hasOpenBacklog) alerts.push("delivery_backlog");
+      if (hasPushConfigIssue) alerts.push("push_provider_disabled");
+      if (hasExpoAccessTokenMissing) alerts.push("expo_access_token_missing_optional");
+      if (hasZeroTokenCoverage) alerts.push("no_active_push_tokens");
+      if (hasStaleTokenRisk) alerts.push("all_push_tokens_stale");
+
+      const severity =
+        hasFailures || hasPushConfigIssue
+          ? "WARN"
+          : hasOpenBacklog || hasZeroTokenCoverage || hasStaleTokenRisk || hasExpoAccessTokenMissing
+            ? "INFO"
+            : "OK";
+
+      return res.json({
+        ok: true,
+        channel: channel || "ALL",
+        severity,
+        outbox,
+        deliveryEvents,
+        pushHealth,
+        configuration,
+        alerts,
+        meta: {
+          generatedAt: new Date().toISOString(),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Notification reliability monitoring is not available yet. Run migrations and retry.",
+        });
+      }
+      console.error("[admin/operations/reliability/notifications/summary] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/operations/reliability/notifications/outbox",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.reliability.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const channelRaw = String(req.query?.channel || "").trim();
+      const statusRaw = String(req.query?.status || "").trim();
+      const channel = parseNotificationReliabilityChannelFilter(channelRaw);
+      const status = parseNotificationOutboxStatusFilter(statusRaw);
+      if (channelRaw && !channel && channelRaw.toUpperCase() !== "ALL") {
+        return res.status(400).json({ error: "channel must be IN_APP or WHATSAPP." });
+      }
+      if (statusRaw && !status && statusRaw.toUpperCase() !== "ALL") {
+        return res.status(400).json({ error: "status must be PENDING, RETRY, SENT, or FAILED." });
+      }
+      const limit = parseChurchLifeLimit(req.query?.limit, 80, 400);
+
+      const [summary, rows] = await Promise.all([
+        loadChurchNotificationOutboxSummary(churchId, { channel }),
+        loadChurchNotificationOutboxRows(churchId, { channel, status, limit }),
+      ]);
+
+      return res.json({
+        ok: true,
+        channel: channel || "ALL",
+        status: status || "ALL",
+        summary,
+        rows,
+        meta: { limit, returned: rows.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Notification reliability monitoring is not available yet. Run migrations and retry.",
+        });
+      }
+      console.error("[admin/operations/reliability/notifications/outbox] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/operations/reliability/notifications/delivery-events",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchOperationsAccess,
+  requireChurchLifePermission("ops.reliability.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const channelRaw = String(req.query?.channel || "").trim();
+      const statusRaw = String(req.query?.status || "").trim();
+      const channel = parseNotificationReliabilityChannelFilter(channelRaw);
+      const status = parseNotificationDeliveryStatusFilter(statusRaw);
+      if (channelRaw && !channel && channelRaw.toUpperCase() !== "ALL") {
+        return res.status(400).json({ error: "channel must be IN_APP or WHATSAPP." });
+      }
+      if (statusRaw && !status && statusRaw.toUpperCase() !== "ALL") {
+        return res.status(400).json({ error: "status must be SENT, FAILED, RETRY, SKIPPED, or FALLBACK." });
+      }
+      const limit = parseChurchLifeLimit(req.query?.limit, 120, 500);
+
+      const [summary, rows] = await Promise.all([
+        loadChurchNotificationDeliverySummary(churchId, { channel }),
+        loadChurchNotificationDeliveryRows(churchId, { channel, status, limit }),
+      ]);
+
+      return res.json({
+        ok: true,
+        channel: channel || "ALL",
+        status: status || "ALL",
+        summary,
+        rows,
+        meta: { limit, returned: rows.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({
+          error: "Notification reliability monitoring is not available yet. Run migrations and retry.",
+        });
+      }
+      console.error(
+        "[admin/operations/reliability/notifications/delivery-events] list error",
+        err?.message || err,
+        err?.stack
+      );
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -8240,7 +14602,9 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
     const memberPk = String(req.user?.id || "").trim();
     const memberPkForJoin = UUID_REGEX.test(memberPk) ? memberPk : null;
     const limit = parseChurchLifeLimit(req.query?.limit, 20, 120);
-    const fromDate = parseChurchLifeDate(req.query?.from) || formatDateIsoLike(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000));
+    const todayIsoDate = todayChurchLifeIsoDate();
+    const requestedFromDate = parseChurchLifeDate(req.query?.from);
+    const fromDate = requestedFromDate && requestedFromDate > todayIsoDate ? requestedFromDate : todayIsoDate;
 
     const rows = await db.manyOrNone(
       `
@@ -8257,6 +14621,14 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
         s.location,
         s.notes,
         s.published,
+        coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
+        gm.id as "linkedMeetingId",
+        gm.group_id as "linkedGroupId",
+        gm.meeting_date as "linkedMeetingDate",
+        gm.status as "linkedMeetingStatus",
+        g.name as "linkedGroupName",
+        g.code as "linkedGroupCode",
+        g.group_type as "linkedGroupType",
         s.created_at as "createdAt",
         s.updated_at as "updatedAt",
         ci.checked_in_at as "checkedInAt",
@@ -8266,10 +14638,13 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
         ap.created_at as "apologyCreatedAt"
       from church_services s
       left join church_campuses cc on cc.id = s.campus_id
+      left join church_group_meetings gm on gm.service_id = s.id and gm.church_id = s.church_id
+      left join church_groups g on g.id = gm.group_id and g.church_id = s.church_id
       left join church_checkins ci on ci.service_id = s.id and ci.member_pk = $2
       left join church_apologies ap on ap.service_id = s.id and ap.member_pk = $2
       where s.church_id = $1
         and s.published = true
+        and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
         and s.service_date >= $3::date
         and ($5::uuid is null or s.campus_id = $5::uuid)
       order by s.service_date desc, coalesce(s.starts_at, s.created_at) desc
@@ -8320,20 +14695,48 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
     }
 
     const method = normalizeUpperToken(req.body?.method || "TAP");
-    if (!CHURCH_LIFE_CHECKIN_METHODS.has(method) || method === "USHER") {
-      return res.status(400).json({ error: "method must be TAP or QR for member check-in." });
+    if (method !== "TAP") {
+      return res.status(400).json({
+        error: "Member check-in supports TAP only. Use the service stream link for online attendance.",
+        code: "CHECKIN_METHOD_NOT_ALLOWED",
+      });
+    }
+
+    const hasLegacyVisitorPayload =
+      String(req.body?.visitorName || "").trim() ||
+      String(req.body?.visitorPhone || "").trim() ||
+      String(req.body?.visitorEmail || "").trim() ||
+      String(req.body?.visitorDateOfBirth || req.body?.dateOfBirth || req.body?.dob || "").trim() ||
+      String(req.body?.visitorAddress || req.body?.homeAddress || "").trim() ||
+      String(req.body?.visitorCameWith || req.body?.cameWith || req.body?.personTheyCameWith || "").trim() ||
+      String(req.body?.visitorHeardAbout || req.body?.heardAbout || req.body?.howTheyHeard || req.body?.howHeardAboutUs || "").trim();
+    if (hasLegacyVisitorPayload) {
+      return res.status(400).json({
+        error: "Online visitor capture moved to service stream links. Ask your church for the service stream link.",
+        code: "ONLINE_VISITOR_MOVED",
+      });
     }
 
     const service = await findChurchServiceById(churchId, serviceId);
     if (!service) return res.status(404).json({ error: "Service not found." });
     if (!service.published) return res.status(400).json({ error: "This service is not available for check-in." });
+    if (isChurchServiceClosed(service)) {
+      return res.status(409).json({ error: "This service is closed because its date has passed.", code: "SERVICE_CLOSED" });
+    }
     if (campusId && service.campusId && service.campusId !== campusId) {
       return res.status(400).json({ error: "serviceId does not belong to the selected campus." });
     }
     const finalCampusId = campusId || service.campusId || null;
 
     const member = await loadMember(req.user.id);
-    const notes = String(req.body?.notes || "").trim().slice(0, 250) || null;
+    const rawNotes = String(req.body?.notes || "").trim();
+    const checkInLocation = String(req.body?.location || "").trim().slice(0, 120) || null;
+    let notes = rawNotes || null;
+    if (checkInLocation) {
+      const locationNote = `Check-in location: ${checkInLocation}`;
+      notes = notes ? `${locationNote} | ${notes}` : locationNote;
+    }
+    notes = notes ? notes.slice(0, 250) : null;
 
     const row = await db.oneOrNone(
       `
@@ -8379,7 +14782,13 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
       return res.status(500).json({ error: "Could not resolve check-in state." });
     }
 
-    return res.status(row.idempotent ? 200 : 201).json({
+    await trySyncChurchAttendanceFromCheckins({
+      churchId,
+      serviceId,
+      actorId: req.user?.id || null,
+    });
+
+    return res.status(row.idempotent === true ? 200 : 201).json({
       ok: true,
       idempotent: row.idempotent === true,
       checkIn: {
@@ -8396,6 +14805,7 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
         serviceName: service.serviceName,
         serviceDate: formatDateIsoLike(service.serviceDate),
       },
+      onlineVisitor: null,
     });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {
@@ -8517,7 +14927,7 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
     const limit = parseChurchLifeLimit(req.query?.limit, 20, 100);
     const includePastDays = Number.isFinite(Number(req.query?.includePastDays))
       ? Math.max(0, Math.min(365, Math.trunc(Number(req.query.includePastDays))))
-      : 30;
+      : 0;
 
     let rows = [];
     try {
@@ -8540,6 +14950,8 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           e.is_ticketed as "isTicketed",
           e.price,
           coalesce(reg.count, 0)::int as "registrationCount",
+          coalesce(ext.count, 0)::int as "externalRegistrationCount",
+          (coalesce(reg.count, 0) + coalesce(ext.count, 0))::int as "totalRegistrationCount",
           my.id as "myRegistrationId",
           my.status as "myRegistrationStatus",
           my.created_at as "myRegisteredAt",
@@ -8556,6 +14968,13 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           where r.event_id = e.id
             and r.status = any($5::text[])
         ) reg on true
+        left join lateral (
+          select count(*)::int as count
+          from church_event_external_registrations er
+          where er.event_id = e.id
+            and er.church_id = e.church_id
+            and er.status = any($7::text[])
+        ) ext on true
         left join church_event_registrations my
           on my.event_id = e.id
           and my.member_pk = $6::uuid
@@ -8566,7 +14985,15 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
         order by e.starts_at asc
         limit $3
         `,
-        [churchId, includePastDays, limit, campusId, CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES, memberPkForJoin]
+        [
+          churchId,
+          includePastDays,
+          limit,
+          campusId,
+          CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES,
+          memberPkForJoin,
+          CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES,
+        ]
       );
     } catch (memberJoinErr) {
       console.error("[church-life/events] member-join fallback", memberJoinErr?.message || memberJoinErr);
@@ -8589,6 +15016,8 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           e.is_ticketed as "isTicketed",
           e.price,
           coalesce(reg.count, 0)::int as "registrationCount",
+          coalesce(ext.count, 0)::int as "externalRegistrationCount",
+          (coalesce(reg.count, 0) + coalesce(ext.count, 0))::int as "totalRegistrationCount",
           null::uuid as "myRegistrationId",
           null::text as "myRegistrationStatus",
           null::timestamptz as "myRegisteredAt",
@@ -8605,6 +15034,13 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           where r.event_id = e.id
             and r.status = any($5::text[])
         ) reg on true
+        left join lateral (
+          select count(*)::int as count
+          from church_event_external_registrations er
+          where er.event_id = e.id
+            and er.church_id = e.church_id
+            and er.status = any($6::text[])
+        ) ext on true
         where e.church_id = $1
           and e.status = 'PUBLISHED'
           and e.starts_at >= (current_date - ($2::int * interval '1 day'))
@@ -8612,7 +15048,7 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
         order by e.starts_at asc
         limit $3
         `,
-        [churchId, includePastDays, limit, campusId, CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES]
+        [churchId, includePastDays, limit, campusId, CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES, CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES]
       );
     }
 
@@ -8630,6 +15066,298 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
   }
 });
 
+router.get("/church-life/events/ticket", requireAuth, requireChurchGrowthActive, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = parseUuidOrNull(req.user?.id);
+    if (!memberPk) return res.status(403).json({ error: "Your profile is not linked for event tickets." });
+
+    const rawTicket =
+      req.query?.ticket || req.query?.ticketToken || req.query?.qr || req.query?.value || req.query?.url || "";
+    const ticketToken = extractEventTicketToken(rawTicket);
+    if (!ticketToken) return res.status(400).json({ error: "ticket is required." });
+
+    const resolved = await resolveChurchEventTicketByToken(ticketToken);
+    if (!resolved?.ticket) return res.status(404).json({ error: "Ticket not found." });
+    if (resolved.ticket?.event?.churchId !== churchId) return res.status(404).json({ error: "Ticket not found." });
+    if (resolved.kind !== "MEMBER") {
+      return res.status(403).json({ error: "This ticket is not linked to your member profile." });
+    }
+    if (String(resolved.registration?.memberPk || "").trim() !== memberPk) {
+      return res.status(403).json({ error: "This ticket is not linked to your member profile." });
+    }
+
+    const status = normalizeChurchEventRegistrationStatus(resolved.registration?.status, "REGISTERED");
+    if (status === "CANCELLED") {
+      return res.status(410).json({ error: "This ticket is cancelled." });
+    }
+
+    return res.json({
+      ok: true,
+      event: normalizeChurchEventRow(resolved.event),
+      registration: normalizeChurchEventRegistrationRow(resolved.registration),
+      ticket: resolved.ticket,
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Event tickets are not available yet. Run migrations and retry." });
+    }
+    console.error("[church-life/events] ticket resolve error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/church-life/events/:eventId/ticket", requireAuth, requireChurchGrowthActive, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const eventId = String(req.params?.eventId || "").trim();
+    if (!UUID_REGEX.test(eventId)) return res.status(400).json({ error: "Invalid eventId." });
+
+    const memberPk = parseUuidOrNull(req.user?.id);
+    if (!memberPk) return res.status(403).json({ error: "Your profile is not linked for event tickets." });
+
+    const event = await findChurchEventById(churchId, eventId);
+    if (!event) return res.status(404).json({ error: "Event not found." });
+
+    const memberProfile = await db.oneOrNone(
+      `
+      select
+        id,
+        member_id as "memberId",
+        full_name as "fullName",
+        phone,
+        email
+      from members
+      where id = $1 and church_id = $2
+      limit 1
+      `,
+      [memberPk, churchId]
+    );
+    if (!memberProfile?.id) {
+      return res.status(403).json({ error: "Your profile is not linked for event tickets." });
+    }
+
+    const loadRegistration = async () =>
+      db.oneOrNone(
+        `
+        select
+          r.id,
+          r.church_id as "churchId",
+          r.event_id as "eventId",
+          r.member_pk as "memberPk",
+          r.member_id as "memberId",
+          m.full_name as "memberName",
+          m.phone as "memberPhone",
+          m.email as "memberEmail",
+          r.status,
+          r.checked_in_at as "checkedInAt",
+          r.canceled_at as "canceledAt",
+          r.created_at as "createdAt",
+          r.updated_at as "updatedAt"
+        from church_event_registrations r
+        join members m on m.id = r.member_pk
+        where r.church_id = $1 and r.event_id = $2 and r.member_pk = $3
+        limit 1
+        `,
+        [churchId, eventId, memberPk]
+      );
+
+    let registration = await loadRegistration();
+    let autoRecovered = false;
+    if (!registration?.id) {
+      const latestPaidIntent = await findLatestPaidChurchEventTicketIntentForMember(churchId, eventId, memberPk, {
+        memberEmail: memberProfile?.email || "",
+        memberPhone: memberProfile?.phone || "",
+      });
+      if (latestPaidIntent?.id) {
+        const ticketMeta = parseChurchEventTicketNote(latestPaidIntent?.notes);
+        await db.none(
+          `
+          insert into church_event_registrations (
+            church_id, event_id, member_pk, member_id, status, checked_in_at, canceled_at, created_by, updated_by
+          )
+          values ($1,$2,$3,$4,'REGISTERED',null,null,$5,$5)
+          on conflict (event_id, member_pk)
+          do update set
+            member_id = excluded.member_id,
+            status = 'REGISTERED',
+            canceled_at = null,
+            updated_by = excluded.updated_by,
+            updated_at = now()
+          `,
+          [churchId, eventId, memberPk, memberProfile?.memberId || null, req.user?.id || null]
+        );
+        registration = await loadRegistration();
+        autoRecovered = Boolean(registration?.id);
+
+        if (autoRecovered) {
+          const recoveredTicket = buildChurchEventMemberTicket({
+            eventRow: event,
+            registrationRow: {
+              ...registration,
+              memberPk: registration?.memberPk || memberPk,
+            },
+            memberRow: {
+              id: memberProfile?.id || memberPk,
+              fullName: memberProfile?.fullName || registration?.memberName || null,
+              email: memberProfile?.email || registration?.memberEmail || null,
+              phone: memberProfile?.phone || registration?.memberPhone || null,
+            },
+          });
+          const fallbackEmail = normalizeExternalEventEmail(
+            memberProfile?.email || ticketMeta?.payerEmail || latestPaidIntent?.payerEmail || ""
+          );
+          await sendChurchEventRegistrationEmail({
+            to: fallbackEmail || null,
+            fullName: memberProfile?.fullName || registration?.memberName || null,
+            eventRow: event,
+            isTicketed: event?.isTicketed === true && Number(event?.price || 0) > 0,
+            reference: latestPaidIntent?.mPaymentId || null,
+            amount: event?.price || null,
+            ticket: recoveredTicket,
+          });
+        }
+      }
+    }
+    if (!registration?.id) return res.status(404).json({ error: "You are not registered for this event." });
+
+    const status = normalizeChurchEventRegistrationStatus(registration?.status, "REGISTERED");
+    if (status === "CANCELLED") {
+      return res.status(410).json({ error: "This ticket is cancelled." });
+    }
+
+    const ticket = buildChurchEventMemberTicket({
+      eventRow: event,
+      registrationRow: {
+        ...registration,
+        memberPk: registration?.memberPk || memberPk,
+      },
+      memberRow: {
+        id: memberProfile?.id || memberPk,
+        fullName: memberProfile?.fullName || registration?.memberName || null,
+        email: memberProfile?.email || registration?.memberEmail || null,
+        phone: memberProfile?.phone || registration?.memberPhone || null,
+      },
+    });
+    return res.json({
+      ok: true,
+      event: normalizeChurchEventRow(event),
+      registration: normalizeChurchEventRegistrationRow(registration),
+      ticket,
+      meta: autoRecovered ? { recoveredFromPaidTicket: true } : undefined,
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Event tickets are not available yet. Run migrations and retry." });
+    }
+    console.error("[church-life/events] ticket error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/church-life/events/:eventId/check-in", requireAuth, requireChurchGrowthActive, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const eventId = String(req.params?.eventId || "").trim();
+    if (!UUID_REGEX.test(eventId)) return res.status(400).json({ error: "Invalid eventId." });
+    const memberPk = parseUuidOrNull(req.user?.id);
+    if (!memberPk) return res.status(403).json({ error: "Your profile is not linked for event check-in." });
+
+    const outcome = await db.tx(async (t) => {
+      const event = await findChurchEventById(churchId, eventId, { tx: t });
+      if (!event) throw Object.assign(new Error("Event not found."), { statusCode: 404 });
+
+      const registration = await t.oneOrNone(
+        `
+        select id
+        from church_event_registrations
+        where church_id = $1 and event_id = $2 and member_pk = $3
+        limit 1
+        `,
+        [churchId, eventId, memberPk]
+      );
+      if (!registration?.id) {
+        throw Object.assign(new Error("You are not registered for this event."), { statusCode: 404 });
+      }
+
+      const marked = await markChurchEventMemberRegistrationCheckedIn({
+        churchId,
+        eventId,
+        registrationId: registration.id,
+        actorMemberId: memberPk,
+        tx: t,
+      });
+      const ticket = buildChurchEventMemberTicket({ eventRow: event, registrationRow: marked.row });
+      const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
+      return {
+        event,
+        registration: marked.row,
+        ticket,
+        idempotent: marked.idempotent === true,
+        registrationCounts,
+      };
+    });
+
+    await sendChurchEventCheckInEmail({
+      to: outcome.registration?.memberEmail,
+      fullName: outcome.registration?.memberName,
+      eventRow: outcome.event,
+      ticket: outcome.ticket,
+      checkedInAt: outcome.registration?.checkedInAt,
+    });
+
+    try {
+      await createNotification({
+        churchId,
+        memberId: memberPk,
+        type: "CHURCH_EVENT_CHECKED_IN",
+        title: "Event check-in confirmed",
+        body: `${String(outcome.event?.title || "Your event").trim() || "Your event"} check-in is confirmed.`,
+        data: {
+          churchId,
+          eventId,
+          registrationId: outcome.registration?.id || null,
+          checkedInAt: outcome.registration?.checkedInAt || null,
+          ticketCode: outcome.ticket?.ticketCode || null,
+          ticketUrl: outcome.ticket?.webTicketUrl || null,
+        },
+        sendPush: true,
+      });
+    } catch (notifyErr) {
+      console.error("[church-life/events] check-in notify failed", notifyErr?.message || notifyErr);
+    }
+
+    return res.json({
+      ok: true,
+      idempotent: outcome.idempotent,
+      event: normalizeChurchEventRow({
+        ...outcome.event,
+        registrationCount: outcome.registrationCounts?.memberCount || 0,
+        externalRegistrationCount: outcome.registrationCounts?.externalCount || 0,
+        totalRegistrationCount: outcome.registrationCounts?.totalCount || 0,
+        myRegistrationId: outcome.registration?.id || null,
+        myRegistrationStatus: outcome.registration?.status || "CHECKED_IN",
+        myRegisteredAt: outcome.registration?.createdAt || null,
+      }),
+      registration: normalizeChurchEventRegistrationRow(outcome.registration),
+      ticket: outcome.ticket,
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Event check-in is not available yet. Run migrations and retry." });
+    }
+    const statusCode = Number(err?.statusCode || err?.status || 0);
+    if (statusCode >= 400 && statusCode < 500) {
+      return res.status(statusCode).json({ error: err?.message || "Could not check in for this event." });
+    }
+    console.error("[church-life/events] check-in error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, requireChurchGrowthActive, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
@@ -8639,6 +15367,9 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
     const memberPk = String(req.user?.id || "").trim();
     if (!UUID_REGEX.test(memberPk)) return res.status(403).json({ error: "Your profile is not linked for ticket purchase." });
     const member = await loadMember(memberPk);
+    const payerEmail = normalizeExternalEventEmail(member?.email || req.user?.email || "");
+    const payerPhone = normalizeExternalEventPhone(member?.phone || req.user?.phone || "");
+    const payerName = String(member?.full_name || req.user?.full_name || req.user?.fullName || "").trim().slice(0, 160);
 
     const event = await findChurchEventById(churchId, eventId);
     if (!event) return res.status(404).json({ error: "Event not found." });
@@ -8681,10 +15412,10 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
       Math.min(CHURCH_EVENT_TICKET_MAX_QUANTITY, parsePositiveInt(req.body?.quantity, 1) || 1)
     );
 
-    const registrationCount = await countChurchEventActiveRegistrations(churchId, eventId);
+    const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId);
     if (!alreadyActive) {
       const capacity = event?.capacity == null ? null : Number(event.capacity);
-      if (Number.isFinite(capacity) && capacity > 0 && registrationCount >= capacity) {
+      if (Number.isFinite(capacity) && capacity > 0 && registrationCounts.totalCount >= capacity) {
         return res.status(409).json({ error: "This event is full." });
       }
     }
@@ -8696,7 +15427,9 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
         idempotent: true,
         event: normalizeChurchEventRow({
           ...event,
-          registrationCount,
+          registrationCount: registrationCounts.memberCount,
+          externalRegistrationCount: registrationCounts.externalCount,
+          totalRegistrationCount: registrationCounts.totalCount,
           myRegistrationId: existing?.id || null,
           myRegistrationStatus: existing?.status || "REGISTERED",
           myRegisteredAt: existing?.createdAt || null,
@@ -8716,17 +15449,24 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
     }
     const pricing = buildFeeBreakdown(amount);
     const mPaymentId = makeMpaymentId();
+    const ticketFundId = await resolveChurchDefaultFundId(churchId);
+    if (!ticketFundId) {
+      return res.status(503).json({ error: "No active fund configured for this church. Create a fund and retry." });
+    }
     const itemName = `${String(event?.title || "Event ticket").trim() || "Event ticket"}${quantity > 1 ? ` x${quantity}` : ""}`
       .normalize("NFKD")
       .replace(/[^\x20-\x7E]/g, "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 100);
+    const checkoutGateway = await resolveCheckoutGateway(churchId);
+    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
 
     const intent = await db.one(
       `
       insert into payment_intents (
         church_id,
+        fund_id,
         amount,
         currency,
         status,
@@ -8752,7 +15492,7 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
         service_date,
         metadata
       ) values (
-        $1,$2,'ZAR','PENDING',$3,$4,$5,$6,$7,'member','member_app','payfast',$8,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb
+        $1,$2,$3,'ZAR','PENDING',$4,$5,$6,$7,$8,'member','member_app',$21,$9,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20::jsonb
       )
       returning
         id,
@@ -8764,12 +15504,13 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
       `,
       [
         churchId,
+        ticketFundId,
         pricing.amount,
         member?.full_name || null,
         member?.phone || null,
         member?.full_name || null,
-        member?.phone || null,
-        member?.email || null,
+        payerPhone || member?.phone || null,
+        payerEmail || member?.email || null,
         mPaymentId,
         itemName || "Event ticket",
         pricing.platformFeeAmount,
@@ -8779,7 +15520,15 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
         pricing.superadminCutAmount,
         pricing.superadminCutPct,
         CHURCH_EVENT_TICKET_SOURCE,
-        buildChurchEventTicketNote({ eventId, memberPk, quantity, unitPrice }),
+        buildChurchEventTicketNote({
+          eventId,
+          memberPk,
+          quantity,
+          unitPrice,
+          payerName,
+          payerEmail,
+          payerPhone,
+        }),
         formatDateIsoLike(event?.startsAt) || formatDateIsoLike(new Date()),
         JSON.stringify({
           source: CHURCH_EVENT_TICKET_SOURCE,
@@ -8788,35 +15537,46 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
           quantity,
           unitPrice,
         }),
+        checkoutProvider,
       ]
     );
 
     const callbackUrls = getPayfastCallbackUrls(intent.id, intent.mPaymentId || intent.id);
     let checkoutResult = null;
     try {
-      checkoutResult = await createCheckoutWithGateway(churchId, {
-        amount: intent.amountGross || pricing.amountGross,
-        currency: "ZAR",
-        source: CHURCH_EVENT_TICKET_SOURCE,
-        metadata: { paymentIntentId: intent.id, eventId, memberPk, quantity, unitPrice },
-        providerIntentRef: intent.mPaymentId || intent.id,
-        itemName: intent.itemName || itemName || "Event ticket",
-        returnUrl: callbackUrls.returnUrl,
-        cancelUrl: callbackUrls.cancelUrl,
-        notifyUrl: callbackUrls.notifyUrl,
-        reference1: churchId,
-        reference2: eventId,
-        reference3: intent.id,
-        reference4: CHURCH_EVENT_TICKET_SOURCE,
-        payerName: member?.full_name || undefined,
-        payerEmail: member?.email || undefined,
-      });
+      checkoutResult = await createCheckoutWithGateway(
+        churchId,
+        {
+          amount: intent.amountGross || pricing.amountGross,
+          currency: "ZAR",
+          source: CHURCH_EVENT_TICKET_SOURCE,
+          metadata: { paymentIntentId: intent.id, eventId, memberPk, quantity, unitPrice },
+          providerIntentRef: intent.mPaymentId || intent.id,
+          itemName: intent.itemName || itemName || "Event ticket",
+          returnUrl: callbackUrls.returnUrl,
+          cancelUrl: callbackUrls.cancelUrl,
+          notifyUrl: callbackUrls.notifyUrl,
+          reference1: churchId,
+          reference2: eventId,
+          reference3: intent.id,
+          reference4: CHURCH_EVENT_TICKET_SOURCE,
+          payerName: payerName || member?.full_name || undefined,
+          payerEmail: payerEmail || member?.email || undefined,
+        },
+        { gateway: checkoutGateway }
+      );
     } catch (err) {
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         console.error("[church-life/events] ticket-checkout credentials error", err?.message || err, err?.stack);
         return res.status(503).json({
           error: "Ticket payments are not activated for this church. Ask your church admin to connect PayFast.",
           code: "PAYFAST_NOT_CONNECTED",
+        });
+      }
+      if (isCheckoutProviderUnavailableError(err)) {
+        return res.status(Number(err?.statusCode || 503)).json({
+          error: err?.message || "Selected payment provider is not available for ticket checkout.",
+          code: err?.code || "PAYMENT_PROVIDER_UNAVAILABLE",
         });
       }
       throw err;
@@ -8833,7 +15593,9 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
       source: CHURCH_EVENT_TICKET_SOURCE,
       event: normalizeChurchEventRow({
         ...event,
-        registrationCount,
+        registrationCount: registrationCounts.memberCount,
+        externalRegistrationCount: registrationCounts.externalCount,
+        totalRegistrationCount: registrationCounts.totalCount,
       }),
       pricing: {
         unitPrice,
@@ -8918,9 +15680,9 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
       }
 
       if (!alreadyActive) {
-        const activeCount = await countChurchEventActiveRegistrations(churchId, eventId, { tx: t });
+        const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
         const capacity = event?.capacity == null ? null : Number(event.capacity);
-        if (Number.isFinite(capacity) && capacity > 0 && activeCount >= capacity) {
+        if (Number.isFinite(capacity) && capacity > 0 && activeCounts.totalCount >= capacity) {
           throw Object.assign(new Error("This event is full."), { statusCode: 409 });
         }
       }
@@ -8952,8 +15714,34 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
         `,
         [churchId, eventId, memberPk, member?.member_id || null, req.user?.id || null]
       );
-      const registrationCount = await countChurchEventActiveRegistrations(churchId, eventId, { tx: t });
-      return { event, saved, registrationCount, idempotent: alreadyActive };
+      const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
+      return { event, saved, registrationCounts, idempotent: alreadyActive };
+    });
+
+    const ticket = buildChurchEventMemberTicket({
+      eventRow: outcome.event,
+      registrationRow: {
+        ...outcome.saved,
+        memberName: member?.full_name || null,
+        memberPhone: member?.phone || null,
+        memberEmail: member?.email || null,
+      },
+    });
+
+    let registrationEmail = normalizeExternalEventEmail(member?.email || "");
+    if (!registrationEmail && UUID_REGEX.test(ticketPaymentIntentId)) {
+      const paidIntent = await loadPaidChurchEventTicketIntent(churchId, ticketPaymentIntentId);
+      const paidMeta = parseChurchEventTicketNote(paidIntent?.notes);
+      registrationEmail = normalizeExternalEventEmail(paidMeta?.payerEmail || paidIntent?.payerEmail || "");
+    }
+
+    await sendChurchEventRegistrationEmail({
+      to: registrationEmail || null,
+      fullName: member?.full_name || null,
+      eventRow: outcome.event,
+      isTicketed: outcome.event?.isTicketed === true && Number(outcome.event?.price || 0) > 0,
+      amount: outcome.event?.price || null,
+      ticket,
     });
 
     return res.status(outcome.idempotent ? 200 : 201).json({
@@ -8961,7 +15749,9 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
       idempotent: outcome.idempotent,
       event: normalizeChurchEventRow({
         ...outcome.event,
-        registrationCount: outcome.registrationCount,
+        registrationCount: outcome.registrationCounts?.memberCount || 0,
+        externalRegistrationCount: outcome.registrationCounts?.externalCount || 0,
+        totalRegistrationCount: outcome.registrationCounts?.totalCount || 0,
         myRegistrationId: outcome.saved.id,
         myRegistrationStatus: outcome.saved.status,
         myRegisteredAt: outcome.saved.createdAt,
@@ -8972,6 +15762,7 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
         memberPhone: member?.phone || null,
         memberEmail: member?.email || null,
       }),
+      ticket,
     });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {
@@ -9050,8 +15841,8 @@ router.post("/church-life/events/:eventId/cancel", requireAuth, requireChurchGro
           [churchId, eventId, memberPk, req.user?.id || null]
         );
       }
-      const registrationCount = await countChurchEventActiveRegistrations(churchId, eventId, { tx: t });
-      return { event, saved, registrationCount, idempotent: alreadyCanceled };
+      const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
+      return { event, saved, registrationCounts, idempotent: alreadyCanceled };
     });
 
     return res.json({
@@ -9059,7 +15850,9 @@ router.post("/church-life/events/:eventId/cancel", requireAuth, requireChurchGro
       idempotent: outcome.idempotent,
       event: normalizeChurchEventRow({
         ...outcome.event,
-        registrationCount: outcome.registrationCount,
+        registrationCount: outcome.registrationCounts?.memberCount || 0,
+        externalRegistrationCount: outcome.registrationCounts?.externalCount || 0,
+        totalRegistrationCount: outcome.registrationCounts?.totalCount || 0,
         myRegistrationId: outcome.saved.id,
         myRegistrationStatus: "CANCELLED",
         myRegisteredAt: outcome.saved.createdAt,
@@ -9084,6 +15877,905 @@ router.post("/church-life/events/:eventId/cancel", requireAuth, requireChurchGro
   }
 });
 
+router.get("/public/church-life/services/:serviceId/stream-checkin-context", async (req, res) => {
+  try {
+    const serviceId = String(req.params?.serviceId || "").trim();
+    if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "Invalid serviceId." });
+
+    const service = await db.oneOrNone(
+      `
+      select
+        s.id,
+        s.church_id as "churchId",
+        s.campus_id as "campusId",
+        cc.name as "campusName",
+        cc.code as "campusCode",
+        s.service_name as "serviceName",
+        s.service_date as "serviceDate",
+        s.starts_at as "startsAt",
+        s.ends_at as "endsAt",
+        s.location,
+        s.notes,
+        s.published,
+        coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
+        s.created_at as "createdAt",
+        s.updated_at as "updatedAt",
+        ch.name as "churchName"
+      from church_services s
+      join churches ch on ch.id = s.church_id
+      left join church_campuses cc on cc.id = s.campus_id
+      where s.id = $1
+        and s.published = true
+      limit 1
+      `,
+      [serviceId]
+    );
+    if (!service) return res.status(404).json({ error: "Service not found." });
+
+    const normalizedService = normalizeChurchServiceRow(service);
+    if (isConnectGroupService(normalizedService)) {
+      return res.status(409).json(buildConnectGroupCheckinBlockedError(normalizedService));
+    }
+    const isClosed = isChurchServiceClosed(normalizedService);
+
+    return res.json({
+      ok: true,
+      church: {
+        id: service.churchId,
+        name: service.churchName || null,
+      },
+      service: {
+        ...normalizedService,
+        streamCheckInOpen: !isClosed,
+        isClosed,
+      },
+      meta: { generatedAt: new Date().toISOString() },
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Service streaming is not available yet. Run migrations and retry." });
+    }
+    console.error("[public/church-life/services] stream-checkin-context error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/public/church-life/services/:serviceId/stream-checkins", async (req, res) => {
+  try {
+    const serviceId = String(req.params?.serviceId || "").trim();
+    if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "Invalid serviceId." });
+
+    const service = await db.oneOrNone(
+      `
+      select
+        s.id,
+        s.church_id as "churchId",
+        s.campus_id as "campusId",
+        cc.name as "campusName",
+        cc.code as "campusCode",
+        s.service_name as "serviceName",
+        s.service_date as "serviceDate",
+        s.starts_at as "startsAt",
+        s.ends_at as "endsAt",
+        s.location,
+        s.notes,
+        s.published,
+        coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
+        s.created_at as "createdAt",
+        s.updated_at as "updatedAt"
+      from church_services s
+      left join church_campuses cc on cc.id = s.campus_id
+      where s.id = $1
+        and s.published = true
+      limit 1
+      `,
+      [serviceId]
+    );
+    if (!service) return res.status(404).json({ error: "Service not found." });
+
+    const normalizedService = normalizeChurchServiceRow(service);
+    if (isConnectGroupService(normalizedService)) {
+      return res.status(409).json(buildConnectGroupCheckinBlockedError(normalizedService));
+    }
+    if (isChurchServiceClosed(normalizedService)) {
+      return res.status(409).json({ error: "This service is closed because its date has passed.", code: "SERVICE_CLOSED" });
+    }
+
+    const streamTableReady = await hasDbColumn("church_service_stream_checkins", "id");
+    if (!streamTableReady) {
+      return res.status(503).json({ error: "Service streaming is not available yet. Run migrations and retry." });
+    }
+
+    const churchId = String(service.churchId || "").trim();
+    const fullName = String(req.body?.fullName || req.body?.name || "").trim().slice(0, 160);
+    const phone = normalizeVisitorPhone(req.body?.phone);
+    const email = normalizeVisitorEmail(req.body?.email);
+    const attendeeTypeInput = normalizeStreamAttendeeType(req.body?.attendeeType || req.body?.type);
+    const streamPlatform = normalizeStreamPlatform(req.body?.streamPlatform || req.body?.platform || req.body?.sourcePlatform);
+    const viewerLocation = normalizeStreamLocation(req.body?.viewerLocation || req.body?.location || req.body?.from);
+    const sourceLabel =
+      String(req.body?.sourceLabel || req.body?.source || "SERVICE_STREAM_LINK")
+        .trim()
+        .slice(0, 80) || "SERVICE_STREAM_LINK";
+    const notes = String(req.body?.notes || "").trim().slice(0, 500) || null;
+    const memberRef = String(req.body?.memberRef || req.body?.memberId || req.body?.member || "").trim();
+
+    if (!fullName) {
+      return res.status(400).json({ error: "fullName is required." });
+    }
+
+    let matchedMember = null;
+    if (attendeeTypeInput === "MEMBER") {
+      const memberHints = [];
+      if (memberRef) memberHints.push(memberRef);
+      if (email) memberHints.push(email);
+      if (phone) memberHints.push(phone);
+      for (const ref of memberHints) {
+        matchedMember = await findChurchMemberByReference(churchId, ref);
+        if (matchedMember?.id) break;
+      }
+    }
+
+    const attendeeType = matchedMember?.id ? "MEMBER" : attendeeTypeInput;
+    const resolvedType = attendeeType === "MEMBER" ? "MEMBER" : "VISITOR";
+    const resolvedFullName = String(matchedMember?.fullName || fullName || "").trim().slice(0, 160);
+    const dedupeKey = buildServiceStreamCheckinDedupeKey({
+      attendeeType: resolvedType,
+      memberPk: matchedMember?.id || null,
+      fullName: resolvedFullName,
+      phone,
+      email,
+      streamPlatform,
+      viewerLocation,
+    });
+
+    const row = await db.oneOrNone(
+      `
+      with inserted as (
+        insert into church_service_stream_checkins (
+          church_id,
+          service_id,
+          member_pk,
+          attendee_type,
+          full_name,
+          phone,
+          email,
+          stream_platform,
+          viewer_location,
+          source_label,
+          notes,
+          dedupe_key,
+          submitted_at,
+          created_at,
+          updated_at
+        )
+        values (
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now(),now(),now()
+        )
+        on conflict (church_id, service_id, dedupe_key) do nothing
+        returning
+          id,
+          church_id as "churchId",
+          service_id as "serviceId",
+          member_pk as "memberPk",
+          attendee_type as "attendeeType",
+          full_name as "fullName",
+          phone,
+          email,
+          stream_platform as "streamPlatform",
+          viewer_location as "viewerLocation",
+          source_label as "sourceLabel",
+          notes,
+          submitted_at as "submittedAt",
+          created_at as "createdAt",
+          updated_at as "updatedAt",
+          false as "idempotent"
+      )
+      select * from inserted
+      union all
+      select
+        c.id,
+        c.church_id as "churchId",
+        c.service_id as "serviceId",
+        c.member_pk as "memberPk",
+        c.attendee_type as "attendeeType",
+        c.full_name as "fullName",
+        c.phone,
+        c.email,
+        c.stream_platform as "streamPlatform",
+        c.viewer_location as "viewerLocation",
+        c.source_label as "sourceLabel",
+        c.notes,
+        c.submitted_at as "submittedAt",
+        c.created_at as "createdAt",
+        c.updated_at as "updatedAt",
+        true as "idempotent"
+      from church_service_stream_checkins c
+      where c.church_id = $1
+        and c.service_id = $2
+        and c.dedupe_key = $12
+        and not exists (select 1 from inserted)
+      limit 1
+      `,
+      [
+        churchId,
+        serviceId,
+        matchedMember?.id || null,
+        resolvedType,
+        resolvedFullName,
+        phone,
+        email,
+        streamPlatform,
+        viewerLocation || null,
+        sourceLabel,
+        notes,
+        dedupeKey,
+      ]
+    );
+    if (!row) return res.status(500).json({ error: "Could not save stream check-in." });
+
+    return res.status(row.idempotent === true ? 200 : 201).json({
+      ok: true,
+      idempotent: row.idempotent === true,
+      resolvedAttendeeType: resolvedType,
+      matchedMember: matchedMember
+        ? {
+            id: matchedMember.id,
+            memberId: matchedMember.memberId || null,
+            fullName: matchedMember.fullName || null,
+            email: matchedMember.email || null,
+            phone: matchedMember.phone || null,
+          }
+        : null,
+      streamCheckin: {
+        id: row.id,
+        attendeeType: normalizeStreamAttendeeType(row.attendeeType),
+        fullName: row.fullName || null,
+        phone: row.phone || null,
+        email: row.email || null,
+        streamPlatform: normalizeStreamPlatform(row.streamPlatform),
+        viewerLocation: row.viewerLocation || null,
+        sourceLabel: row.sourceLabel || null,
+        submittedAt: row.submittedAt || null,
+      },
+      service: {
+        id: normalizedService.id,
+        serviceName: normalizedService.serviceName,
+        serviceDate: normalizedService.serviceDate,
+      },
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Service streaming is not available yet. Run migrations and retry." });
+    }
+    console.error("[public/church-life/services] stream-checkins error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/public/church-life/events/ticket", async (req, res) => {
+  try {
+    const rawTicket =
+      req.query?.ticket || req.query?.ticketToken || req.query?.qr || req.query?.value || req.query?.url || "";
+    const ticketToken = extractEventTicketToken(rawTicket);
+    if (!ticketToken) return res.status(400).json({ error: "ticket is required." });
+
+    const resolved = await resolveChurchEventTicketByToken(ticketToken);
+    if (!resolved?.ticket) return res.status(404).json({ error: "Ticket not found." });
+
+    const status =
+      resolved.kind === "MEMBER"
+        ? normalizeChurchEventRegistrationStatus(resolved.registration?.status, "REGISTERED")
+        : normalizeChurchEventExternalRegistrationStatus(resolved.registration?.status, "REGISTERED");
+    if (status === "CANCELLED") {
+      return res.status(410).json({ error: "This ticket is cancelled." });
+    }
+
+    return res.json({
+      ok: true,
+      registrationKind: resolved.kind,
+      event: normalizeChurchEventRow(resolved.event),
+      registration:
+        resolved.kind === "MEMBER"
+          ? normalizeChurchEventRegistrationRow(resolved.registration)
+          : normalizeChurchEventExternalRegistrationRow(resolved.registration),
+      ticket: resolved.ticket,
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Public event tickets are not available yet. Run migrations and retry." });
+    }
+    console.error("[public/church-life/events] ticket resolve error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/public/church-life/events/:eventId", async (req, res) => {
+  try {
+    const eventId = String(req.params?.eventId || "").trim();
+    if (!UUID_REGEX.test(eventId)) return res.status(400).json({ error: "Invalid eventId." });
+    const event = await findPublishedChurchEventById(eventId);
+    if (!event) return res.status(404).json({ error: "Event not found." });
+
+    const counts = await countChurchEventAllActiveRegistrations(event.churchId, eventId);
+    const sold = await db.oneOrNone(
+      `
+      select
+        coalesce(
+          sum(
+            greatest(
+              1,
+              least(
+                ${CHURCH_EVENT_TICKET_MAX_QUANTITY},
+                coalesce((regexp_match(coalesce(pi.notes, ''), '"quantity"\\s*:\\s*([0-9]+)'))[1]::int, 1)
+              )
+            )
+          ),
+          0
+        )::int as count
+      from payment_intents pi
+      where pi.church_id = $1
+        and ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}'
+        and upper(pi.status) = 'PAID'
+        and lower((regexp_match(coalesce(pi.notes, ''), '"eventId"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower($2)
+      `,
+      [event.churchId, eventId]
+    );
+
+    return res.json({
+      ok: true,
+      event: normalizeChurchEventRow({
+        ...event,
+        registrationCount: counts.memberCount,
+        externalRegistrationCount: counts.externalCount,
+        totalRegistrationCount: counts.totalCount,
+        ticketsSoldCount: Number(sold?.count || 0),
+      }),
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Public event registration is not available yet. Run migrations and retry." });
+    }
+    console.error("[public/church-life/events] detail error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/public/church-life/events/:eventId/register", async (req, res) => {
+  try {
+    const eventId = String(req.params?.eventId || "").trim();
+    if (!UUID_REGEX.test(eventId)) return res.status(400).json({ error: "Invalid eventId." });
+
+    const fullName = String(req.body?.fullName || req.body?.name || "").trim().slice(0, 160);
+    const email = normalizeExternalEventEmail(req.body?.email);
+    const phone = normalizeExternalEventPhone(req.body?.phone);
+    const ticketPaymentIntentId = String(req.body?.ticketPaymentIntentId || "").trim();
+
+    if (!email && !phone) {
+      return res.status(400).json({ error: "Provide at least one contact method (email or phone)." });
+    }
+
+    const outcome = await db.tx(async (t) => {
+      const event = await findPublishedChurchEventById(eventId, { tx: t });
+      if (!event) throw Object.assign(new Error("Event not found."), { statusCode: 404 });
+      const endsAtMs = Date.parse(String(event?.endsAt || ""));
+      if (Number.isFinite(endsAtMs) && endsAtMs < Date.now()) {
+        throw Object.assign(new Error("This event has ended."), { statusCode: 400 });
+      }
+      const churchId = String(event.churchId || "").trim();
+      const isTicketedEvent = event?.isTicketed === true && Number(event?.price || 0) > 0;
+      const matchedMember = await findMemberInChurchByContact(churchId, { email, phone }, { tx: t });
+
+      if (matchedMember?.id) {
+        const existing = await t.oneOrNone(
+          `
+          select id, status
+          from church_event_registrations
+          where church_id = $1 and event_id = $2 and member_pk = $3
+          limit 1
+          for update
+          `,
+          [churchId, eventId, matchedMember.id]
+        );
+        const existingStatus = normalizeChurchEventRegistrationStatus(existing?.status || "", "");
+        const alreadyActive = CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES.includes(existingStatus);
+
+        if (!alreadyActive && isTicketedEvent) {
+          if (!UUID_REGEX.test(ticketPaymentIntentId)) {
+            throw Object.assign(
+              new Error("This event requires a paid ticket. Use Buy ticket first, then retry registration."),
+              { statusCode: 402 }
+            );
+          }
+          const ticketIntent = await loadPaidChurchEventTicketIntent(churchId, ticketPaymentIntentId, { tx: t });
+          if (!ticketIntent) {
+            throw Object.assign(new Error("Ticket payment intent was not found for this church."), { statusCode: 404 });
+          }
+          if (String(ticketIntent?.status || "").trim().toUpperCase() !== "PAID") {
+            throw Object.assign(new Error("Ticket payment is not confirmed yet. Complete payment and retry."), { statusCode: 402 });
+          }
+          if (String(ticketIntent?.source || "").trim().toUpperCase() !== CHURCH_EVENT_TICKET_SOURCE) {
+            throw Object.assign(new Error("Ticket payment intent does not belong to event checkout."), { statusCode: 400 });
+          }
+          const ticketMeta = parseChurchEventTicketNote(ticketIntent?.notes);
+          if (!ticketMeta || ticketMeta.eventId !== eventId) {
+            throw Object.assign(new Error("Ticket payment does not match this event."), { statusCode: 403 });
+          }
+          if (ticketMeta.memberPk && ticketMeta.memberPk !== matchedMember.id) {
+            throw Object.assign(new Error("Ticket payment does not match this member profile."), { statusCode: 403 });
+          }
+        }
+
+        if (!alreadyActive) {
+          const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
+          const capacity = event?.capacity == null ? null : Number(event.capacity);
+          if (Number.isFinite(capacity) && capacity > 0 && activeCounts.totalCount >= capacity) {
+            throw Object.assign(new Error("This event is full."), { statusCode: 409 });
+          }
+        }
+
+        const saved = await t.one(
+          `
+          insert into church_event_registrations (
+            church_id, event_id, member_pk, member_id, status, checked_in_at, canceled_at, created_by, updated_by
+          )
+          values ($1,$2,$3,$4,'REGISTERED',null,null,null,null)
+          on conflict (event_id, member_pk)
+          do update set
+            member_id = excluded.member_id,
+            status = 'REGISTERED',
+            canceled_at = null,
+            updated_at = now()
+          returning
+            id,
+            church_id as "churchId",
+            event_id as "eventId",
+            member_pk as "memberPk",
+            member_id as "memberId",
+            status,
+            checked_in_at as "checkedInAt",
+            canceled_at as "canceledAt",
+            created_at as "createdAt",
+            updated_at as "updatedAt"
+          `,
+          [churchId, eventId, matchedMember.id, matchedMember.memberId || null]
+        );
+        const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
+        return {
+          kind: "MEMBER",
+          event,
+          member: matchedMember,
+          registration: saved,
+          registrationCounts,
+          idempotent: alreadyActive,
+          emailTarget: normalizeExternalEventEmail(matchedMember.email || email),
+        };
+      }
+
+      const resolvedName = fullName || "Guest";
+      if (isTicketedEvent) {
+        if (!UUID_REGEX.test(ticketPaymentIntentId)) {
+          throw Object.assign(
+            new Error("This event requires a paid ticket. Use Buy ticket first, then retry registration."),
+            { statusCode: 402 }
+          );
+        }
+        const ticketIntent = await loadPaidChurchEventTicketIntent(churchId, ticketPaymentIntentId, { tx: t });
+        if (!ticketIntent) {
+          throw Object.assign(new Error("Ticket payment intent was not found for this church."), { statusCode: 404 });
+        }
+        if (String(ticketIntent?.status || "").trim().toUpperCase() !== "PAID") {
+          throw Object.assign(new Error("Ticket payment is not confirmed yet. Complete payment and retry."), { statusCode: 402 });
+        }
+        if (String(ticketIntent?.source || "").trim().toUpperCase() !== CHURCH_EVENT_TICKET_SOURCE) {
+          throw Object.assign(new Error("Ticket payment intent does not belong to event checkout."), { statusCode: 400 });
+        }
+        const ticketMeta = parseChurchEventTicketNote(ticketIntent?.notes);
+        if (!ticketMeta || ticketMeta.eventId !== eventId) {
+          throw Object.assign(new Error("Ticket payment does not match this event."), { statusCode: 403 });
+        }
+        const noteEmail = normalizeExternalEventEmail(ticketMeta?.payerEmail || "");
+        const notePhone = normalizeExternalEventPhone(ticketMeta?.payerPhone || "");
+        const contactMatches =
+          Boolean(ticketMeta?.externalRegistrationId) ||
+          (email && noteEmail && email === noteEmail) ||
+          (phone && notePhone && phone === notePhone);
+        if (!contactMatches) {
+          throw Object.assign(new Error("Ticket payment does not match this contact profile."), { statusCode: 403 });
+        }
+      }
+
+      const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
+      const capacity = event?.capacity == null ? null : Number(event.capacity);
+      if (Number.isFinite(capacity) && capacity > 0 && activeCounts.totalCount >= capacity) {
+        throw Object.assign(new Error("This event is full."), { statusCode: 409 });
+      }
+
+      const registration = await upsertChurchEventExternalRegistration({
+        churchId,
+        eventId,
+        fullName: resolvedName,
+        email,
+        phone,
+        status: "REGISTERED",
+        ticketPaymentIntentId: UUID_REGEX.test(ticketPaymentIntentId) ? ticketPaymentIntentId : null,
+        source: CHURCH_EVENT_EXTERNAL_REGISTRATION_SOURCE,
+        metadata: {
+          registeredVia: "public_api",
+        },
+        tx: t,
+      });
+      const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
+      return {
+        kind: "EXTERNAL",
+        event,
+        registration,
+        registrationCounts,
+        idempotent: false,
+        emailTarget: email,
+      };
+    });
+
+    const ticket =
+      outcome.kind === "MEMBER"
+        ? buildChurchEventMemberTicket({
+            eventRow: outcome.event,
+            registrationRow: {
+              ...outcome.registration,
+              memberName: outcome.member?.fullName || null,
+              memberPhone: outcome.member?.phone || null,
+              memberEmail: outcome.member?.email || null,
+            },
+            memberRow: outcome.member || null,
+          })
+        : buildChurchEventExternalTicket({
+            eventRow: outcome.event,
+            registrationRow: outcome.registration,
+          });
+
+    await sendChurchEventRegistrationEmail({
+      to: outcome.emailTarget,
+      fullName: outcome.kind === "MEMBER" ? outcome.member?.fullName || fullName : outcome.registration?.fullName || fullName,
+      eventRow: outcome.event,
+      isTicketed: outcome.event?.isTicketed === true && Number(outcome.event?.price || 0) > 0,
+      reference: outcome.kind === "EXTERNAL" ? outcome.registration?.ticketPaymentIntentId || null : null,
+      amount: outcome.event?.price || null,
+      ticket,
+    });
+
+    return res.status(outcome.idempotent ? 200 : 201).json({
+      ok: true,
+      registrationKind: outcome.kind,
+      event: normalizeChurchEventRow({
+        ...outcome.event,
+        registrationCount: outcome.registrationCounts?.memberCount || 0,
+        externalRegistrationCount: outcome.registrationCounts?.externalCount || 0,
+        totalRegistrationCount: outcome.registrationCounts?.totalCount || 0,
+        myRegistrationId: outcome.kind === "MEMBER" ? outcome.registration?.id || null : null,
+        myRegistrationStatus: outcome.kind === "MEMBER" ? outcome.registration?.status || "REGISTERED" : null,
+        myRegisteredAt: outcome.kind === "MEMBER" ? outcome.registration?.createdAt || null : null,
+      }),
+      registration:
+        outcome.kind === "MEMBER"
+          ? normalizeChurchEventRegistrationRow({
+              ...outcome.registration,
+              memberName: outcome.member?.fullName || null,
+              memberPhone: outcome.member?.phone || null,
+              memberEmail: outcome.member?.email || null,
+            })
+          : normalizeChurchEventExternalRegistrationRow(outcome.registration),
+      ticket,
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Public event registration is not available yet. Run migrations and retry." });
+    }
+    const statusCode = Number(err?.statusCode || err?.status || 0);
+    if (statusCode >= 400 && statusCode < 500) {
+      return res.status(statusCode).json({ error: err?.message || "Could not register for event." });
+    }
+    console.error("[public/church-life/events] register error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, res) => {
+  try {
+    const eventId = String(req.params?.eventId || "").trim();
+    if (!UUID_REGEX.test(eventId)) return res.status(400).json({ error: "Invalid eventId." });
+
+    const fullName = String(req.body?.fullName || req.body?.name || "").trim().slice(0, 160);
+    const email = normalizeExternalEventEmail(req.body?.email);
+    const phone = normalizeExternalEventPhone(req.body?.phone);
+    const quantity = Math.max(
+      1,
+      Math.min(CHURCH_EVENT_TICKET_MAX_QUANTITY, parsePositiveInt(req.body?.quantity, 1) || 1)
+    );
+    if (!fullName) return res.status(400).json({ error: "fullName is required." });
+    if (!email && !phone) {
+      return res.status(400).json({ error: "Provide at least one contact method (email or phone)." });
+    }
+
+    const checkoutData = await db.tx(async (t) => {
+      const event = await findPublishedChurchEventById(eventId, { tx: t });
+      if (!event) throw Object.assign(new Error("Event not found."), { statusCode: 404 });
+      const churchId = String(event.churchId || "").trim();
+      const endsAtMs = Date.parse(String(event?.endsAt || ""));
+      if (Number.isFinite(endsAtMs) && endsAtMs < Date.now()) {
+        throw Object.assign(new Error("This event has ended."), { statusCode: 400 });
+      }
+
+      const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
+      if (!isTicketed) {
+        throw Object.assign(new Error("This event does not require ticket payment. Use Register instead."), { statusCode: 400 });
+      }
+
+      const matchedMember = await findMemberInChurchByContact(churchId, { email, phone }, { tx: t });
+      const receiptEmail = normalizeExternalEventEmail(matchedMember?.email || email);
+      if (!receiptEmail) {
+        throw Object.assign(
+          new Error("Email is required for ticket purchases so we can send proof of purchase."),
+          { statusCode: 400 }
+        );
+      }
+      if (matchedMember?.id) {
+        const existing = await t.oneOrNone(
+          `
+          select id, status
+          from church_event_registrations
+          where church_id = $1 and event_id = $2 and member_pk = $3
+          limit 1
+          `,
+          [churchId, eventId, matchedMember.id]
+        );
+        const existingStatus = normalizeChurchEventRegistrationStatus(existing?.status || "", "");
+        if (CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES.includes(existingStatus)) {
+          return {
+            alreadyRegistered: true,
+            member: matchedMember,
+            event,
+            registrationId: existing?.id || null,
+            registrationStatus: existingStatus,
+          };
+        }
+      }
+
+      const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
+      const capacity = event?.capacity == null ? null : Number(event.capacity);
+      if (Number.isFinite(capacity) && capacity > 0 && activeCounts.totalCount >= capacity) {
+        throw Object.assign(new Error("This event is full."), { statusCode: 409 });
+      }
+
+      const unitPrice = toCurrencyNumber(Number(event?.price || 0));
+      const amount = toCurrencyNumber(unitPrice * quantity);
+      if (!(Number.isFinite(amount) && amount > 0)) {
+        throw Object.assign(new Error("Ticket amount is invalid."), { statusCode: 400 });
+      }
+
+      const pricing = buildFeeBreakdown(amount);
+      const mPaymentId = makeMpaymentId();
+      const ticketFundId = await resolveChurchDefaultFundId(churchId);
+      if (!ticketFundId) {
+        throw Object.assign(new Error("No active fund configured for this church. Create a fund and retry."), { statusCode: 503 });
+      }
+
+      let externalRegistration = null;
+      let externalRegistrationId = null;
+      if (!matchedMember?.id) {
+        externalRegistration = await upsertChurchEventExternalRegistration({
+          churchId,
+          eventId,
+          fullName,
+          email,
+          phone,
+          status: "PENDING_PAYMENT",
+          source: CHURCH_EVENT_EXTERNAL_REGISTRATION_SOURCE,
+          metadata: {
+            quantity,
+            unitPrice,
+            stage: "checkout_created",
+          },
+          tx: t,
+        });
+        externalRegistrationId = externalRegistration?.id || null;
+      }
+
+      const checkoutGateway = await resolveCheckoutGateway(churchId);
+      const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
+      const itemName = `${String(event?.title || "Event ticket").trim() || "Event ticket"}${quantity > 1 ? ` x${quantity}` : ""}`
+        .normalize("NFKD")
+        .replace(/[^\x20-\x7E]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 100);
+
+      const intent = await t.one(
+        `
+        insert into payment_intents (
+          church_id,
+          fund_id,
+          amount,
+          currency,
+          status,
+          member_name,
+          member_phone,
+          payer_name,
+          payer_phone,
+          payer_email,
+          payer_type,
+          channel,
+          provider,
+          m_payment_id,
+          provider_intent_ref,
+          item_name,
+          platform_fee_amount,
+          platform_fee_pct,
+          platform_fee_fixed,
+          amount_gross,
+          superadmin_cut_amount,
+          superadmin_cut_pct,
+          source,
+          notes,
+          service_date,
+          metadata
+        ) values (
+          $1,$2,$3,'ZAR','PENDING',$4,$5,$6,$7,$8,$9,$10,$21,$11,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$22,$23::jsonb
+        )
+        returning
+          id,
+          m_payment_id as "mPaymentId",
+          amount,
+          amount_gross as "amountGross",
+          item_name as "itemName",
+          source
+        `,
+        [
+          churchId,
+          ticketFundId,
+          pricing.amount,
+          matchedMember?.fullName || fullName,
+          matchedMember?.phone || (phone || null),
+          fullName,
+          phone || null,
+          receiptEmail || null,
+          matchedMember?.id ? "member" : "external",
+          matchedMember?.id ? "member_app" : "external_event",
+          mPaymentId,
+          itemName || "Event ticket",
+          pricing.platformFeeAmount,
+          pricing.platformFeePct,
+          pricing.platformFeeFixed,
+          pricing.amountGross,
+          pricing.superadminCutAmount,
+          pricing.superadminCutPct,
+          CHURCH_EVENT_TICKET_SOURCE,
+          buildChurchEventTicketNote({
+            eventId,
+            memberPk: matchedMember?.id || null,
+            externalRegistrationId,
+            quantity,
+            unitPrice,
+            payerName: fullName,
+            payerEmail: receiptEmail,
+            payerPhone: phone,
+          }),
+          checkoutProvider,
+          formatDateIsoLike(event?.startsAt) || formatDateIsoLike(new Date()),
+          JSON.stringify({
+            source: CHURCH_EVENT_TICKET_SOURCE,
+            eventId,
+            memberPk: matchedMember?.id || null,
+            externalRegistrationId,
+            quantity,
+            unitPrice,
+            publicCheckout: true,
+          }),
+        ]
+      );
+
+      const callbackUrls = getPayfastCallbackUrls(intent.id, intent.mPaymentId || intent.id);
+      const checkoutResult = await createCheckoutWithGateway(
+        churchId,
+        {
+          amount: intent.amountGross || pricing.amountGross,
+          currency: "ZAR",
+          source: CHURCH_EVENT_TICKET_SOURCE,
+          metadata: {
+            paymentIntentId: intent.id,
+            eventId,
+            memberPk: matchedMember?.id || null,
+            externalRegistrationId,
+            quantity,
+            unitPrice,
+          },
+          providerIntentRef: intent.mPaymentId || intent.id,
+          itemName: intent.itemName || itemName || "Event ticket",
+          returnUrl: callbackUrls.returnUrl,
+          cancelUrl: callbackUrls.cancelUrl,
+          notifyUrl: callbackUrls.notifyUrl,
+          reference1: churchId,
+          reference2: eventId,
+          reference3: intent.id,
+          reference4: CHURCH_EVENT_TICKET_SOURCE,
+          payerName: fullName || undefined,
+          payerEmail: receiptEmail || undefined,
+        },
+        { gateway: checkoutGateway }
+      );
+
+      return {
+        ok: true,
+        alreadyRegistered: false,
+        checkoutUrl: checkoutResult.checkoutUrl,
+        paymentIntentId: intent.id,
+        mPaymentId: intent.mPaymentId || null,
+        source: CHURCH_EVENT_TICKET_SOURCE,
+        event,
+        matchedMember,
+        externalRegistration,
+        pricing: {
+          unitPrice,
+          quantity,
+          ticketAmount: pricing.amount,
+          churpayFee: pricing.platformFeeAmount,
+          totalCharged: pricing.amountGross,
+        },
+      };
+    });
+
+    if (checkoutData.alreadyRegistered) {
+      return res.status(200).json({
+        ok: true,
+        alreadyRegistered: true,
+        event: normalizeChurchEventRow(checkoutData.event),
+        registration: {
+          id: checkoutData.registrationId,
+          status: checkoutData.registrationStatus,
+          memberPk: checkoutData.member?.id || null,
+          memberId: checkoutData.member?.memberId || null,
+        },
+      });
+    }
+
+    return res.status(201).json({
+      ok: true,
+      checkoutUrl: checkoutData.checkoutUrl,
+      paymentUrl: checkoutData.checkoutUrl,
+      paymentIntentId: checkoutData.paymentIntentId,
+      mPaymentId: checkoutData.mPaymentId,
+      source: checkoutData.source,
+      registrationKind: checkoutData.matchedMember?.id ? "MEMBER" : "EXTERNAL",
+      externalRegistration: checkoutData.externalRegistration
+        ? normalizeChurchEventExternalRegistrationRow(checkoutData.externalRegistration)
+        : null,
+      event: normalizeChurchEventRow(checkoutData.event),
+      pricing: checkoutData.pricing,
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Public event checkout is not available yet. Run migrations and retry." });
+    }
+    if (err?.code === "PAYFAST_NOT_CONNECTED") {
+      return res.status(503).json({
+        error: "Ticket payments are not activated for this church. Ask your church admin to connect PayFast.",
+        code: "PAYFAST_NOT_CONNECTED",
+      });
+    }
+    if (isCheckoutProviderUnavailableError(err)) {
+      return res.status(Number(err?.statusCode || 503)).json({
+        error: err?.message || "Selected payment provider is not available for ticket checkout.",
+        code: err?.code || "PAYMENT_PROVIDER_UNAVAILABLE",
+      });
+    }
+    const statusCode = Number(err?.statusCode || err?.status || 0);
+    if (statusCode >= 400 && statusCode < 500) {
+      return res.status(statusCode).json({ error: err?.message || "Could not start event ticket checkout." });
+    }
+    console.error("[public/church-life/events] ticket-checkout error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/church-life/groups", requireAuth, requireChurchGrowthActive, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
@@ -9104,6 +16796,7 @@ router.get("/church-life/groups", requireAuth, requireChurchGrowthActive, async 
         g.code,
         g.group_type as "groupType",
         g.description,
+        g.default_location as "defaultLocation",
         g.leader_member_pk as "leaderMemberPk",
         leader.member_id as "leaderMemberId",
         leader.full_name as "leaderName",
@@ -9257,12 +16950,16 @@ router.get("/church-life/groups/:groupId/meetings", requireAuth, requireChurchGr
         gm.id,
         gm.church_id as "churchId",
         gm.group_id as "groupId",
+        gm.service_id as "serviceId",
         gm.meeting_date as "meetingDate",
         gm.starts_at as "startsAt",
         gm.ends_at as "endsAt",
         gm.location,
         gm.notes,
         gm.status,
+        coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
+        s.service_name as "serviceName",
+        s.published as "servicePublished",
         gm.created_at as "createdAt",
         gm.updated_at as "updatedAt",
         coalesce(agg.total, 0)::int as "attendanceCount",
@@ -9271,8 +16968,12 @@ router.get("/church-life/groups/:groupId/meetings", requireAuth, requireChurchGr
         coalesce(agg.absent_count, 0)::int as "absentCount",
         coalesce(agg.excused_count, 0)::int as "excusedCount",
         mine.status as "myAttendanceStatus",
-        mine.updated_at as "myAttendanceMarkedAt"
+        mine.updated_at as "myAttendanceMarkedAt",
+        ci.id as "myCheckInId",
+        ci.checked_in_at as "myCheckInAt",
+        ci.method as "myCheckInMethod"
       from church_group_meetings gm
+      left join church_services s on s.id = gm.service_id and s.church_id = gm.church_id
       left join lateral (
         select
           count(*)::int as total,
@@ -9286,6 +16987,10 @@ router.get("/church-life/groups/:groupId/meetings", requireAuth, requireChurchGr
       left join church_group_attendance mine
         on mine.meeting_id = gm.id
        and mine.member_pk = $3
+      left join church_checkins ci
+        on ci.church_id = gm.church_id
+       and ci.service_id = gm.service_id
+       and ci.member_pk = $3
       where gm.church_id = $1
         and gm.group_id = $2
         and gm.meeting_date >= current_date - ($4::int * interval '1 day')
@@ -9310,6 +17015,9 @@ router.get("/church-life/groups/:groupId/meetings", requireAuth, requireChurchGr
         ...normalizeChurchGroupMeetingRow(row),
         myAttendanceStatus: row?.myAttendanceStatus ? normalizeChurchGroupAttendanceStatus(row.myAttendanceStatus) : null,
         myAttendanceMarkedAt: row?.myAttendanceMarkedAt || null,
+        myCheckInId: row?.myCheckInId || null,
+        myCheckInAt: row?.myCheckInAt || null,
+        myCheckInMethod: row?.myCheckInMethod ? normalizeUpperToken(row.myCheckInMethod) : null,
       })),
       meta: { limit, includePastDays, status, returned: rows.length },
     });
@@ -9397,11 +17105,22 @@ router.get("/church-life/volunteer-terms", requireAuth, requireChurchGrowthActiv
         t.system_rating as "systemRating",
         t.manual_review_score as "manualReviewScore",
         t.performance_notes as "performanceNotes",
+        t.member_terms_status as "memberTermsStatus",
+        t.member_terms_version as "memberTermsVersion",
+        t.member_terms_accepted_at as "memberTermsAcceptedAt",
+        t.member_terms_updated_at as "memberTermsUpdatedAt",
         t.reviewed_by as "reviewedBy",
         reviewer.full_name as "reviewedByName",
         t.reviewed_at as "reviewedAt",
         t.created_at as "createdAt",
         t.updated_at as "updatedAt",
+        role.volunteer_app_sections as "roleAppSections",
+        role.volunteer_alert_scope as "roleAlertScope",
+        role.volunteer_alert_include_location as "roleAlertIncludeLocation",
+        role.member_terms_required as "roleTermsRequired",
+        role.member_terms_version as "roleTermsVersion",
+        role.member_terms_title as "roleTermsTitle",
+        role.member_terms_text as "roleTermsText",
         coalesce(active_agg.count, 0)::int as "activeRolesCount"
       from volunteer_role_terms t
       join members m on m.id = t.member_pk and m.church_id = t.church_id
@@ -9431,13 +17150,22 @@ router.get("/church-life/volunteer-terms", requireAuth, requireChurchGrowthActiv
     );
 
     const member = await loadMember(memberPk);
+    const normalizedTerms = rows.map(normalizeVolunteerTermRow);
     const roleLabels = Array.from(
       new Set(
-        rows
+        normalizedTerms
           .map((row) => String(row?.ministryRoleName || "").trim())
           .filter(Boolean)
       )
     );
+    const appSections = Array.from(
+      new Set(
+        normalizedTerms
+          .filter((row) => ["ACTIVE", "REVIEW_DUE", "RENEWED"].includes(String(row?.status || "").toUpperCase()))
+          .flatMap((row) => (Array.isArray(row?.departmentPolicy?.appSections) ? row.departmentPolicy.appSections : []))
+      )
+    );
+    const pendingTerms = normalizedTerms.filter((row) => row?.termsAcceptancePending === true).length;
 
     return res.json({
       ok: true,
@@ -9446,8 +17174,13 @@ router.get("/church-life/volunteer-terms", requireAuth, requireChurchGrowthActiv
         memberId: member?.member_id || null,
         memberName: member?.full_name || req.user?.fullName || null,
         roleLabels,
+        volunteerPolicy: {
+          appSections,
+          pendingTerms,
+          hasPendingTerms: pendingTerms > 0,
+        },
       },
-      volunteerTerms: rows.map(normalizeVolunteerTermRow),
+      volunteerTerms: normalizedTerms,
       meta: {
         limit,
         status: status || null,
@@ -9462,6 +17195,80 @@ router.get("/church-life/volunteer-terms", requireAuth, requireChurchGrowthActiv
       return res.status(503).json({ error: "Volunteer governance is not available yet. Run migrations and retry." });
     }
     console.error("[church-life/volunteer-terms] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/church-life/volunteer-terms/:termId/accept", requireAuth, requireChurchGrowthActive, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = String(req.user?.id || "").trim();
+    if (!UUID_REGEX.test(memberPk)) {
+      return res.status(403).json({ error: "Your profile is not linked for volunteer terms." });
+    }
+
+    const termId = String(req.params?.termId || "").trim();
+    if (!UUID_REGEX.test(termId)) return res.status(400).json({ error: "Invalid termId" });
+
+    const current = await loadVolunteerRoleTermById(churchId, termId);
+    if (!current || String(current.memberPk || "") !== memberPk) {
+      return res.status(404).json({ error: "Volunteer term not found." });
+    }
+
+    const status = normalizeVolunteerTermStatus(current?.status, "ACTIVE");
+    if (!["ACTIVE", "REVIEW_DUE", "RENEWED"].includes(status)) {
+      return res.status(400).json({ error: "Volunteer term is not active." });
+    }
+
+    const policy = current?.departmentPolicy && typeof current.departmentPolicy === "object" ? current.departmentPolicy : {};
+    const termsRequired = policy.memberTermsRequired === true;
+    if (!termsRequired) {
+      return res.json({ ok: true, idempotent: true, volunteerTerm: normalizeVolunteerTermRow(current) });
+    }
+
+    const existingDecision = normalizeVolunteerMemberTermsStatus(current?.memberTermsStatus, "PENDING");
+    if (existingDecision === "ACCEPTED") {
+      return res.json({ ok: true, idempotent: true, volunteerTerm: normalizeVolunteerTermRow(current) });
+    }
+
+    const updated = await db.tx(async (t) => {
+      await t.none(
+        `
+        update volunteer_role_terms
+        set
+          member_terms_status = 'ACCEPTED',
+          member_terms_version = coalesce(member_terms_version, $4::int),
+          member_terms_accepted_at = coalesce(member_terms_accepted_at, now()),
+          member_terms_updated_at = now(),
+          updated_by = $3::uuid,
+          updated_at = now()
+        where church_id = $1 and id = $2 and member_pk = $3::uuid
+        `,
+        [churchId, termId, memberPk, normalizeVolunteerRoleTermsVersion(policy.memberTermsVersion, 1)]
+      );
+      return loadVolunteerRoleTermById(churchId, termId, t);
+    });
+
+    await writeChurchLifeAuditLog({
+      churchId,
+      actorMemberId: memberPk,
+      actorRole: req.user?.role || null,
+      action: "VOLUNTEER_TERM_UPDATED",
+      entityType: "VOLUNTEER_TERM",
+      entityId: updated?.id || null,
+      entityRef: updated?.memberId || updated?.memberPk || null,
+      before: { term: normalizeVolunteerTermRow(current) },
+      after: { term: normalizeVolunteerTermRow(updated) },
+      meta: { route: "church-life/volunteer-terms:accept" },
+    });
+
+    return res.json({ ok: true, idempotent: false, volunteerTerm: normalizeVolunteerTermRow(updated) });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Volunteer governance is not available yet. Run migrations and retry." });
+    }
+    console.error("[church-life/volunteer-terms] accept error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -9556,6 +17363,8 @@ router.get("/church-life/volunteer-schedules", requireAuth, requireChurchGrowthA
         lower(coalesce(m.role, 'member')) as "memberRole",
         a.ministry_role_id as "ministryRoleId",
         role.role_name as "ministryRoleName",
+        role.volunteer_alert_scope as "roleAlertScope",
+        role.volunteer_alert_include_location as "roleAlertIncludeLocation",
         a.status as "assignmentStatus",
         a.assigned_by as "assignedBy",
         a.responded_at as "respondedAt",
@@ -9606,6 +17415,8 @@ router.get("/church-life/volunteer-schedules", requireAuth, requireChurchGrowthA
         notes: row?.assignmentNotes || null,
         createdAt: row?.assignmentCreatedAt || null,
         updatedAt: row?.assignmentUpdatedAt || null,
+        alertScope: normalizeVolunteerAlertScope(row?.roleAlertScope, "ASSIGNED_ONLY"),
+        alertIncludeLocation: row?.roleAlertIncludeLocation === false ? false : true,
       }),
     }));
 
@@ -10248,12 +18059,16 @@ router.get(
       const churchId = requireChurch(req, res);
       if (!churchId) return;
       const limit = parseChurchLifeLimit(req.query?.limit, 60, 200);
+      const activeOnly = toBoolean(req.query?.activeOnly) === true || isKioskAccount(req.user);
+      const includeConnectGroups = !isKioskAccount(req.user) && toBoolean(req.query?.includeConnectGroups) !== false;
+      const todayIsoDate = todayChurchLifeIsoDate();
       let campusId = null;
       try {
         campusId = await resolveChurchCampusId(churchId, req.query?.campusId, { fieldName: "campusId" });
       } catch (campusErr) {
         return res.status(400).json({ error: campusErr?.message || "Invalid campusId" });
       }
+      const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
 
       const rows = await db.manyOrNone(
         `
@@ -10270,16 +18085,41 @@ router.get(
           s.location,
           s.notes,
           s.published,
+          coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
+          gm.id as "linkedMeetingId",
+          gm.group_id as "linkedGroupId",
+          gm.meeting_date as "linkedMeetingDate",
+          gm.status as "linkedMeetingStatus",
+          g.name as "linkedGroupName",
+          g.code as "linkedGroupCode",
+          g.group_type as "linkedGroupType",
           s.created_at as "createdAt",
           s.updated_at as "updatedAt",
           coalesce(ci.count, 0)::int as "checkInsCount",
+          ${hasChildrenCheckins ? 'coalesce(cci.count, 0)::int as "childrenCheckInsCount",' : '0::int as "childrenCheckInsCount",'}
+          ${
+            hasChildrenCheckins
+              ? '(coalesce(ci.count, 0) + coalesce(cci.count, 0))::int as "totalCheckInsCount",'
+              : 'coalesce(ci.count, 0)::int as "totalCheckInsCount",'
+          }
           coalesce(ap.count, 0)::int as "apologiesCount"
         from church_services s
+        left join church_group_meetings gm on gm.service_id = s.id and gm.church_id = s.church_id
+        left join church_groups g on g.id = gm.group_id and g.church_id = s.church_id
         left join lateral (
           select count(*)::int as count
           from church_checkins c
           where c.service_id = s.id
         ) ci on true
+        ${
+          hasChildrenCheckins
+            ? `left join lateral (
+          select count(*)::int as count
+          from church_children_checkins cci
+          where cci.service_id = s.id
+        ) cci on true`
+            : ""
+        }
         left join lateral (
           select count(*)::int as count
           from church_apologies a
@@ -10288,10 +18128,15 @@ router.get(
         left join church_campuses cc on cc.id = s.campus_id
         where s.church_id=$1
           and ($2::uuid is null or s.campus_id = $2)
+          and (
+            not $4::bool
+            or (s.published = true and s.service_date >= $5::date)
+          )
+          and ($6::bool or coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') <> '${CHURCH_SERVICE_CONNECT_GROUP_CATEGORY}')
         order by s.service_date desc, coalesce(s.starts_at, s.created_at) desc
         limit $3
         `,
-        [churchId, campusId, limit]
+        [churchId, campusId, limit, activeOnly, todayIsoDate, includeConnectGroups]
       );
 
       return res.json({
@@ -10299,15 +18144,60 @@ router.get(
         services: rows.map((row) => ({
           ...normalizeChurchServiceRow(row),
           checkInsCount: Number(row?.checkInsCount || 0),
+          childrenCheckInsCount: Number(row?.childrenCheckInsCount || 0),
+          totalCheckInsCount: Number(row?.totalCheckInsCount || 0),
           apologiesCount: Number(row?.apologiesCount || 0),
         })),
-        meta: { limit, campusId: campusId || null, returned: rows.length },
+        meta: { limit, campusId: campusId || null, activeOnly, includeConnectGroups, todayIsoDate, returned: rows.length },
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Church Life services are not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/services] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/church-life/services/:serviceId/stream-link",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("services.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const serviceId = String(req.params?.serviceId || "").trim();
+      if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "Invalid serviceId." });
+
+      const service = await findChurchServiceById(churchId, serviceId);
+      if (!service) return res.status(404).json({ error: "Service not found." });
+      if (isConnectGroupService(service)) {
+        return res.status(409).json(buildConnectGroupServiceManagedError(service));
+      }
+
+      const baseUrl = resolvePublicBaseUrl();
+      const path = `/stream-checkin.html?serviceId=${encodeURIComponent(serviceId)}`;
+      const link = `${baseUrl}${path}`;
+
+      return res.json({
+        ok: true,
+        service: normalizeChurchServiceRow(service),
+        stream: {
+          link,
+          path,
+          contextApiUrl: `${baseUrl}/api/public/church-life/services/${encodeURIComponent(serviceId)}/stream-checkin-context`,
+          submitApiUrl: `${baseUrl}/api/public/church-life/services/${encodeURIComponent(serviceId)}/stream-checkins`,
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church Life services are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/services] stream-link error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -10348,9 +18238,9 @@ router.post(
         `
         with inserted as (
           insert into church_services (
-            church_id, campus_id, service_name, service_date, starts_at, ends_at, location, notes, published, created_by, updated_by
+            church_id, campus_id, service_name, service_date, starts_at, ends_at, location, notes, published, service_category, created_by, updated_by
           )
-          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
           returning
             id,
             church_id,
@@ -10362,6 +18252,7 @@ router.post(
             location,
             notes,
             published,
+            service_category,
             created_at,
             updated_at
         )
@@ -10378,13 +18269,32 @@ router.post(
           i.location,
           i.notes,
           i.published,
+          coalesce(i.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
           i.created_at as "createdAt",
           i.updated_at as "updatedAt"
         from inserted i
         left join church_campuses cc on cc.id = i.campus_id
         `,
-        [churchId, campusId, serviceName, serviceDate, startsAt, endsAt, location, notes, published, req.user.id]
+        [
+          churchId,
+          campusId,
+          serviceName,
+          serviceDate,
+          startsAt,
+          endsAt,
+          location,
+          notes,
+          published,
+          CHURCH_SERVICE_MAIN_CATEGORY,
+          req.user.id,
+        ]
       );
+
+      await trySyncChurchAttendanceFromCheckins({
+        churchId,
+        serviceId: row?.id,
+        actorId: req.user?.id || null,
+      });
 
       return res.status(201).json({ ok: true, service: normalizeChurchServiceRow(row) });
     } catch (err) {
@@ -10412,6 +18322,11 @@ router.patch(
 
       const current = await db.oneOrNone("select * from church_services where id=$1 and church_id=$2", [serviceId, churchId]);
       if (!current) return res.status(404).json({ error: "Service not found" });
+      const currentServiceCategory = normalizeChurchServiceCategory(current?.service_category);
+      if (currentServiceCategory === CHURCH_SERVICE_CONNECT_GROUP_CATEGORY) {
+        const linked = await findChurchServiceById(churchId, serviceId);
+        return res.status(409).json(buildConnectGroupServiceManagedError(linked || { id: serviceId, serviceCategory: currentServiceCategory }));
+      }
 
       const serviceName = String(req.body?.serviceName ?? current.service_name ?? "")
         .trim()
@@ -10457,7 +18372,8 @@ router.patch(
             location = $8,
             notes = $9,
             published = $10,
-            updated_by = $11,
+            service_category = $11,
+            updated_by = $12,
             updated_at = now()
           where id = $1 and church_id = $2
           returning
@@ -10471,6 +18387,7 @@ router.patch(
             location,
             notes,
             published,
+            service_category,
             created_at,
             updated_at
         )
@@ -10487,13 +18404,33 @@ router.patch(
           u.location,
           u.notes,
           u.published,
+          coalesce(u.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
           u.created_at as "createdAt",
           u.updated_at as "updatedAt"
         from updated u
         left join church_campuses cc on cc.id = u.campus_id
         `,
-        [serviceId, churchId, campusId, serviceName, serviceDate, startsAt, endsAt, location, notes, published, req.user.id]
+        [
+          serviceId,
+          churchId,
+          campusId,
+          serviceName,
+          serviceDate,
+          startsAt,
+          endsAt,
+          location,
+          notes,
+          published,
+          currentServiceCategory,
+          req.user.id,
+        ]
       );
+
+      await trySyncChurchAttendanceFromCheckins({
+        churchId,
+        serviceId,
+        actorId: req.user?.id || null,
+      });
 
       return res.json({ ok: true, service: normalizeChurchServiceRow(row) });
     } catch (err) {
@@ -10501,6 +18438,103 @@ router.patch(
         return res.status(503).json({ error: "Church Life services are not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/services] update error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.delete(
+  "/admin/church-life/services/:serviceId",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("services.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const serviceId = String(req.params?.serviceId || "").trim();
+      if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "Invalid serviceId" });
+      const force = toBoolean(req.query?.force) === true || toBoolean(req.body?.force) === true;
+      const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
+
+      const service = await db.oneOrNone(
+        `
+        select
+          id,
+          church_id as "churchId",
+          campus_id as "campusId",
+          service_name as "serviceName",
+          service_date as "serviceDate",
+          coalesce(service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory"
+        from church_services
+        where id = $1 and church_id = $2
+        limit 1
+        `,
+        [serviceId, churchId]
+      );
+      if (!service) return res.status(404).json({ error: "Service not found." });
+      if (isConnectGroupService(service)) {
+        const linked = await findChurchServiceById(churchId, serviceId);
+        return res.status(409).json(buildConnectGroupServiceManagedError(linked || service));
+      }
+
+      const dependencyCounts = await db.one(
+        `
+        select
+          coalesce((select count(*)::int from church_checkins c where c.church_id = $1 and c.service_id = $2), 0)::int as "memberCheckIns",
+          ${
+            hasChildrenCheckins
+              ? 'coalesce((select count(*)::int from church_children_checkins cc where cc.church_id = $1 and cc.service_id = $2), 0)::int as "childrenCheckIns",'
+              : "0::int as \"childrenCheckIns\","
+          }
+          coalesce((select count(*)::int from church_apologies a where a.church_id = $1 and a.service_id = $2), 0)::int as "apologies",
+          coalesce((select count(*)::int from church_attendance_records r where r.church_id = $1 and r.service_id = $2), 0)::int as "attendanceRows"
+        `,
+        [churchId, serviceId]
+      );
+
+      const usage = {
+        memberCheckIns: Number(dependencyCounts?.memberCheckIns || 0),
+        childrenCheckIns: Number(dependencyCounts?.childrenCheckIns || 0),
+        apologies: Number(dependencyCounts?.apologies || 0),
+        attendanceRows: Number(dependencyCounts?.attendanceRows || 0),
+      };
+      const dependentRows =
+        usage.memberCheckIns + usage.childrenCheckIns + usage.apologies + usage.attendanceRows;
+      if (dependentRows > 0 && !force) {
+        return res.status(409).json({
+          error: "Service has related attendance/check-in data. Re-run with ?force=1 to delete it.",
+          code: "SERVICE_HAS_ACTIVITY",
+          usage,
+        });
+      }
+
+      await db.tx(async (t) => {
+        await t.none("delete from church_attendance_records where church_id = $1 and service_id = $2", [churchId, serviceId]);
+        await t.none("delete from church_apologies where church_id = $1 and service_id = $2", [churchId, serviceId]);
+        if (hasChildrenCheckins) {
+          await t.none("delete from church_children_checkins where church_id = $1 and service_id = $2", [churchId, serviceId]);
+        }
+        await t.none("delete from church_checkins where church_id = $1 and service_id = $2", [churchId, serviceId]);
+        await t.none("delete from church_services where id = $1 and church_id = $2", [serviceId, churchId]);
+      });
+
+      return res.json({
+        ok: true,
+        deleted: {
+          serviceId,
+          serviceName: service.serviceName || null,
+          serviceDate: formatDateIsoLike(service.serviceDate),
+          force,
+          usage,
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church Life services are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/services] delete error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -10518,9 +18552,42 @@ router.post(
       if (!churchId) return;
 
       const serviceId = String(req.body?.serviceId || "").trim();
+      const checkInSubjectToken = normalizeUpperToken(req.body?.checkInSubject || req.body?.subject || "");
+      const visitorMode =
+        checkInSubjectToken === "VISITOR" ||
+        toBoolean(req.body?.visitorMode) === true ||
+        toBoolean(req.body?.allowVisitorCreate) === true;
       const memberRef = String(req.body?.memberId || req.body?.memberRef || "").trim();
+      const visitorName = String(req.body?.visitorName || req.body?.fullName || "").trim().slice(0, 160);
+      const visitorPhone = String(req.body?.visitorPhone || req.body?.phone || "").trim().slice(0, 40);
+      const visitorEmail = String(req.body?.visitorEmail || req.body?.email || "").trim().slice(0, 160);
+      const visitorAddress = normalizeFollowupVisitorContextField(req.body?.visitorAddress || req.body?.homeAddress, 240);
+      const visitorCameWith = normalizeFollowupVisitorContextField(
+        req.body?.visitorCameWith || req.body?.cameWith || req.body?.personTheyCameWith,
+        160
+      );
+      const visitorHeardAbout = normalizeFollowupVisitorContextField(
+        req.body?.visitorHeardAbout || req.body?.heardAbout || req.body?.howTheyHeard || req.body?.howHeardAboutUs,
+        220
+      );
+      const visitorDateOfBirthInput = String(req.body?.visitorDateOfBirth || req.body?.dateOfBirth || req.body?.dob || "").trim();
+      const visitorDateOfBirth = visitorDateOfBirthInput ? parseChurchLifeDate(visitorDateOfBirthInput) : null;
+      if (visitorDateOfBirthInput && !visitorDateOfBirth) {
+        return res.status(400).json({ error: "visitorDateOfBirth must be YYYY-MM-DD." });
+      }
       if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "serviceId is required." });
-      if (!memberRef) return res.status(400).json({ error: "memberId is required (member UUID or member_id)." });
+      if (!memberRef && !visitorMode) {
+        return res.status(400).json({ error: "memberId/memberRef is required for member check-in." });
+      }
+      if (visitorMode && !visitorName) {
+        return res.status(400).json({ error: "visitorName is required for visitor check-in." });
+      }
+      if (!visitorMode && !memberRef && visitorName) {
+        return res.status(400).json({
+          error: "Visitor check-in requires checkInSubject='VISITOR'.",
+          code: "VISITOR_SUBJECT_REQUIRED",
+        });
+      }
       let campusId = null;
       try {
         campusId = await resolveChurchCampusId(churchId, req.body?.campusId, { fieldName: "campusId" });
@@ -10528,15 +18595,39 @@ router.post(
         return res.status(400).json({ error: campusErr?.message || "Invalid campusId" });
       }
 
-      const service = await findChurchServiceById(churchId, serviceId);
-      if (!service) return res.status(404).json({ error: "Service not found." });
+    const service = await findChurchServiceById(churchId, serviceId);
+    if (!service) return res.status(404).json({ error: "Service not found." });
+    if (!service.published) return res.status(400).json({ error: "This service is not available for check-in." });
+    if (isChurchServiceClosed(service)) {
+      return res.status(409).json({ error: "This service is closed because its date has passed.", code: "SERVICE_CLOSED" });
+    }
       if (campusId && service.campusId && service.campusId !== campusId) {
         return res.status(400).json({ error: "serviceId does not belong to the selected campus." });
       }
       const finalCampusId = campusId || service.campusId || null;
 
-      const member = await findChurchMemberByReference(churchId, memberRef);
-      if (!member) return res.status(404).json({ error: "Member not found for this church." });
+      let member = null;
+      let visitorProfile = null;
+      if (memberRef) {
+        member = await findChurchMemberByReference(churchId, memberRef);
+        if (!member) return res.status(404).json({ error: "Member not found for this church." });
+      } else if (visitorMode) {
+        const created = await findOrCreateChurchVisitorMember({
+          churchId,
+          visitorName,
+          visitorPhone,
+          visitorEmail,
+          visitorDateOfBirth,
+          actorId: req.user?.id || null,
+        });
+        member = created?.member || null;
+        visitorProfile = created || null;
+        if (!member) {
+          return res.status(500).json({ error: "Could not create visitor profile for check-in." });
+        }
+      } else {
+        return res.status(400).json({ error: "memberId/memberRef is required for member check-in." });
+      }
       const notes = String(req.body?.notes || "").trim().slice(0, 250) || null;
       const row = await db.oneOrNone(
         `
@@ -10582,6 +18673,40 @@ router.post(
         return res.status(500).json({ error: "Could not resolve check-in state." });
       }
 
+      await trySyncChurchAttendanceFromCheckins({
+        churchId,
+        serviceId,
+        actorId: req.user?.id || null,
+      });
+
+      const visitorCreatedNow = visitorProfile?.created === true;
+      const visitorMatchedExistingMember = visitorProfile?.matchedExistingMember === true;
+      const resolvedCheckInSubject = visitorCreatedNow ? "VISITOR" : "MEMBER";
+
+      if (visitorMode && !memberRef && !row.idempotent) {
+        try {
+          await upsertVisitorIntakeFollowupFromDoorCheckIn({
+            churchId,
+            campusId: finalCampusId,
+            serviceId,
+            member,
+            visitorName,
+            visitorPhone,
+            visitorEmail,
+            visitorAddress,
+            visitorCameWith,
+            visitorHeardAbout,
+            visitorDateOfBirth,
+            actorId: req.user?.id || null,
+          });
+        } catch (followupErr) {
+          console.error(
+            "[admin/church-life/check-ins/usher] visitor follow-up upsert failed",
+            followupErr?.message || followupErr
+          );
+        }
+      }
+
       return res.status(row.idempotent ? 200 : 201).json({
         ok: true,
         idempotent: row.idempotent === true,
@@ -10591,7 +18716,7 @@ router.post(
             campusName: service?.campusName || null,
             campusCode: service?.campusCode || null,
           }),
-          memberName: member.full_name || null,
+          memberName: member.full_name || member.fullName || null,
           memberRole: member.role || null,
         },
         service: {
@@ -10599,12 +18724,214 @@ router.post(
           serviceName: service.serviceName,
           serviceDate: formatDateIsoLike(service.serviceDate),
         },
+        checkInSubject: resolvedCheckInSubject,
+        visitor:
+          visitorCreatedNow && !memberRef
+            ? {
+                created: visitorProfile.created === true,
+                matchedBy: visitorProfile.matchedBy || null,
+                name: member?.full_name || member?.fullName || visitorName || null,
+                phone: member?.phone || null,
+                email: member?.email || null,
+                address: visitorAddress || null,
+                cameWith: visitorCameWith || null,
+                heardAbout: visitorHeardAbout || null,
+                dateOfBirth: formatDateIsoLike(member?.dateOfBirth) || visitorDateOfBirth || null,
+              }
+            : null,
+        matchedMember:
+          visitorMatchedExistingMember && !memberRef
+            ? {
+                matchedBy: visitorProfile?.matchedBy || null,
+                id: member?.id || null,
+                memberId: member?.member_id || member?.memberId || null,
+                name: member?.full_name || member?.fullName || null,
+                role: normalizeChurchStaffRole(member?.role || "member"),
+              }
+            : null,
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Church Life check-ins are not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/check-ins/usher] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/church-life/check-ins/register-member",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifeAnyPermission(["checkins.usher.write", "children.checkins.write"]),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const fullName = String(req.body?.fullName || "").trim().slice(0, 160);
+      const phoneRaw = String(req.body?.phone || "").trim();
+      const emailRaw = String(req.body?.email || "").trim();
+      const dateOfBirthInput = String(req.body?.dateOfBirth || req.body?.dob || "").trim();
+      const addressLine1 = String(req.body?.addressLine1 || "").trim().slice(0, 180) || null;
+      const suburb = String(req.body?.suburb || "").trim().slice(0, 120) || null;
+      const city = String(req.body?.city || req.body?.town || "").trim().slice(0, 120) || null;
+      const province = String(req.body?.province || req.body?.state || "").trim().slice(0, 120) || null;
+      const postalCode = String(req.body?.postalCode || "").trim().slice(0, 40) || null;
+      const country = String(req.body?.country || "").trim().slice(0, 120) || null;
+
+      const phone = phoneRaw ? normalizeImportPhone(phoneRaw) : null;
+      const email = emailRaw ? normalizeImportEmail(emailRaw) : null;
+      const dateOfBirth = dateOfBirthInput ? parseChurchLifeDate(dateOfBirthInput) : null;
+
+      if (!fullName) return res.status(400).json({ error: "fullName is required." });
+      if (!phone && !email) return res.status(400).json({ error: "phone or email is required." });
+      if (phoneRaw && !phone) return res.status(400).json({ error: "phone must be a valid phone number." });
+      if (emailRaw && !email) return res.status(400).json({ error: "email must be a valid email address." });
+      if (!dateOfBirth) return res.status(400).json({ error: "dateOfBirth must be YYYY-MM-DD." });
+
+      const existingMember = await db.oneOrNone(
+        `
+        select
+          id,
+          member_id as "memberId",
+          full_name as "fullName",
+          phone,
+          email,
+          role,
+          date_of_birth as "dateOfBirth"
+        from members
+        where church_id = $1
+          and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+          and (
+            ($2 <> '' and phone = $2)
+            or ($3 <> '' and lower(coalesce(email, '')) = lower($3))
+          )
+        order by created_at asc
+        limit 1
+        `,
+        [churchId, phone || "", email || ""]
+      );
+
+      const actorId = req.user?.id || null;
+      if (existingMember) {
+        const role = normalizeChurchStaffRole(existingMember?.role || "member");
+        if (role !== "member") {
+          return res.status(409).json({
+            error: "This phone/email belongs to a staff account and cannot be re-registered here.",
+          });
+        }
+
+        await db.tx(async (t) => {
+          await t.none(
+            `
+            update members
+            set
+              full_name = coalesce(nullif($3, ''), full_name),
+              phone = coalesce(nullif($4, ''), phone),
+              email = coalesce(nullif($5, ''), email),
+              date_of_birth = coalesce(date_of_birth, $6::date),
+              updated_at = now()
+            where church_id = $1 and id = $2
+            `,
+            [churchId, existingMember.id, fullName, phone || "", email || "", dateOfBirth]
+          );
+
+          await upsertChurchMemberProfileFromImport({
+            tx: t,
+            churchId,
+            memberPk: existingMember.id,
+            memberId: existingMember.memberId || null,
+            actorId,
+            profilePatch: {
+              ministryTags: ["member"],
+              profileType: "MEMBER",
+              joinDate: todayUtcIsoDate(),
+              addressLine1,
+              suburb,
+              city,
+              province,
+              postalCode,
+              country,
+            },
+          });
+        });
+
+        const refreshed = await findMemberInChurchByUuid(churchId, existingMember.id);
+        return res.status(200).json({
+          ok: true,
+          existing: true,
+          member: refreshed || existingMember,
+          activation: {
+            requiresPasswordSetup: true,
+            requiresEmailVerification: !!(email || existingMember?.email),
+          },
+        });
+      }
+
+      const placeholderPasswordHash = await bcrypt.hash(crypto.randomUUID(), 10);
+      const created = await createChurchMemberFromImportRow({
+        churchId,
+        actorId,
+        placeholderPasswordHash,
+        row: {
+          memberPatch: {
+            fullName,
+            phone: phone || null,
+            email: email || null,
+            dateOfBirth,
+          },
+          profilePatch: {
+            ministryTags: ["member"],
+            profileType: "MEMBER",
+            joinDate: todayUtcIsoDate(),
+            addressLine1,
+            suburb,
+            city,
+            province,
+            postalCode,
+            country,
+            notes: "Captured from kiosk registration desk.",
+          },
+        },
+      });
+      if (!created?.id) {
+        return res.status(500).json({ error: "Could not create member profile." });
+      }
+
+      try {
+        await ensureChurchMemberIdentifiers(churchId);
+      } catch (idErr) {
+        if (idErr?.code !== "42P01" && idErr?.code !== "42703") throw idErr;
+      }
+
+      const member = await findMemberInChurchByUuid(churchId, created.id);
+      return res.status(201).json({
+        ok: true,
+        existing: false,
+        member: member || created,
+        activation: {
+          requiresPasswordSetup: true,
+          requiresEmailVerification: !!email,
+        },
+      });
+    } catch (err) {
+      if (err?.code === "23505") {
+        const details = `${String(err?.constraint || "")} ${String(err?.detail || "")}`.toLowerCase();
+        if (details.includes("email")) {
+          return res.status(409).json({ error: "Another account already uses this email." });
+        }
+        if (details.includes("phone")) {
+          return res.status(409).json({ error: "Another account already uses this phone number." });
+        }
+        return res.status(409).json({ error: "Member already exists." });
+      }
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church CRM registration is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/check-ins/register-member] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -10629,6 +18956,7 @@ router.get(
       } catch (campusErr) {
         return res.status(400).json({ error: campusErr?.message || "Invalid campusId" });
       }
+      const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
       let service = null;
 
       if (requestedServiceId) {
@@ -10638,7 +18966,7 @@ router.get(
         service = await findChurchServiceById(churchId, requestedServiceId, campusId);
         if (!service) return res.status(404).json({ error: "Service not found." });
       } else {
-        service = await findLatestChurchService(churchId, campusId);
+        service = await findLatestChurchService(churchId, campusId, { includePast: false, requirePublished: true });
       }
 
       if (!service) {
@@ -10646,12 +18974,28 @@ router.get(
           ok: true,
           service: null,
           rows: [],
-          summary: { total: 0, tapCount: 0, qrCount: 0, usherCount: 0, lastCheckInAt: null },
+          summary: {
+            total: 0,
+            memberTotal: 0,
+            childrenCheckIns: 0,
+            childrenCheckedOut: 0,
+            totalWithChildren: 0,
+            tapCount: 0,
+            qrCount: 0,
+            usherCount: 0,
+            onlineCount: 0,
+            lastCheckInAt: null,
+            lastMemberCheckInAt: null,
+            lastChildCheckInAt: null,
+          },
           meta: { limit, returned: 0, campusId: campusId || null, generatedAt: new Date().toISOString() },
         });
       }
+      if (isConnectGroupService(service)) {
+        return res.status(409).json(buildConnectGroupCheckinBlockedError(service));
+      }
 
-      const [rows, summary] = await Promise.all([
+      const [rows, summary, childrenSummary] = await Promise.all([
         db.manyOrNone(
           `
           select
@@ -10686,15 +19030,43 @@ router.get(
             count(*) filter (where method='TAP')::int as "tapCount",
             count(*) filter (where method='QR')::int as "qrCount",
             count(*) filter (where method='USHER')::int as "usherCount",
+            count(*) filter (where method='ONLINE')::int as "onlineCount",
             max(checked_in_at) as "lastCheckInAt"
           from church_checkins
           where church_id=$1 and service_id=$2
           `,
           [churchId, service.id]
         ),
+        hasChildrenCheckins
+          ? db.one(
+              `
+              select
+                count(*)::int as "checkedInCount",
+                count(*) filter (where checked_out_at is not null)::int as "checkedOutCount",
+                max(checked_in_at) as "lastChildCheckInAt"
+              from church_children_checkins
+              where church_id=$1 and service_id=$2
+              `,
+              [churchId, service.id]
+            )
+          : Promise.resolve({
+              checkedInCount: 0,
+              checkedOutCount: 0,
+              lastChildCheckInAt: null,
+            }),
       ]);
       const access = getChurchLifeAccess(req);
       const canReadContact = hasChurchLifePermission(access, "checkins.contact.read");
+      const memberTotal = Number(summary?.total || 0);
+      const childrenCheckIns = Number(childrenSummary?.checkedInCount || 0);
+      const memberLastCheckInAt = summary?.lastCheckInAt || null;
+      const childLastCheckInAt = childrenSummary?.lastChildCheckInAt || null;
+      const memberLastTs = memberLastCheckInAt ? new Date(memberLastCheckInAt).getTime() : NaN;
+      const childLastTs = childLastCheckInAt ? new Date(childLastCheckInAt).getTime() : NaN;
+      let lastCheckInAt = memberLastCheckInAt || childLastCheckInAt || null;
+      if (Number.isFinite(memberLastTs) && Number.isFinite(childLastTs)) {
+        lastCheckInAt = childLastTs > memberLastTs ? childLastCheckInAt : memberLastCheckInAt;
+      }
 
       return res.json({
         ok: true,
@@ -10705,11 +19077,18 @@ router.get(
           memberEmail: canReadContact ? row?.memberEmail || null : null,
         })),
         summary: {
-          total: Number(summary?.total || 0),
+          total: memberTotal,
+          memberTotal,
+          childrenCheckIns,
+          childrenCheckedOut: Number(childrenSummary?.checkedOutCount || 0),
+          totalWithChildren: memberTotal + childrenCheckIns,
           tapCount: Number(summary?.tapCount || 0),
           qrCount: Number(summary?.qrCount || 0),
           usherCount: Number(summary?.usherCount || 0),
-          lastCheckInAt: summary?.lastCheckInAt || null,
+          onlineCount: Number(summary?.onlineCount || 0),
+          lastCheckInAt,
+          lastMemberCheckInAt: memberLastCheckInAt,
+          lastChildCheckInAt: childLastCheckInAt,
         },
         meta: { limit, returned: rows.length, campusId: campusId || null, generatedAt: new Date().toISOString() },
       });
@@ -10739,6 +19118,9 @@ router.post(
 
       const service = await findChurchServiceById(churchId, serviceId);
       if (!service) return res.status(404).json({ error: "Service not found." });
+      if (isConnectGroupService(service)) {
+        return res.status(409).json(buildConnectGroupCheckinBlockedError(service));
+      }
       const serviceDate = formatDateIsoLike(service.serviceDate);
       const serviceCampusId = service.campusId || null;
       const previousAttendance = await db.oneOrNone(
@@ -10769,28 +19151,58 @@ router.post(
           count(*)::int as total,
           count(*) filter (where method='TAP')::int as "tapCount",
           count(*) filter (where method='QR')::int as "qrCount",
-          count(*) filter (where method='USHER')::int as "usherCount"
+          count(*) filter (where method='USHER')::int as "usherCount",
+          count(*) filter (where method='ONLINE')::int as "onlineCount"
         from church_checkins
         where church_id=$1 and service_id=$2
         `,
         [churchId, serviceId]
       );
+      let childrenCheckinsCount = 0;
+      try {
+        const childrenCheckinsRow = await db.one(
+          `
+          select count(*)::int as total
+          from church_children_checkins
+          where church_id=$1 and service_id=$2
+          `,
+          [churchId, serviceId]
+        );
+        childrenCheckinsCount = Number(childrenCheckinsRow?.total || 0);
+      } catch (err) {
+        if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+      }
 
-      const totalAttendance = Number(checkinSummary?.total || 0);
+      const memberCheckinsTotal = Number(checkinSummary?.total || 0);
+      const totalAttendance = memberCheckinsTotal + childrenCheckinsCount;
+      const derivedMemberBreakdown = await resolveChurchServiceMemberAgeBreakdown({
+        churchId,
+        serviceId,
+        serviceDate,
+        tx: db,
+      });
       const actorId = parseUuidOrNull(req.user?.id);
+      const adultsInputRaw = String(req.body?.adultsCount ?? "").trim();
       const adultsParsed = parseNonNegativeWholeNumber(req.body?.adultsCount, "adultsCount");
       if (adultsParsed.error) return res.status(400).json({ error: adultsParsed.error });
+      const youthInputRaw = String(req.body?.youthCount ?? "").trim();
       const youthParsed = parseNonNegativeWholeNumber(req.body?.youthCount, "youthCount");
       if (youthParsed.error) return res.status(400).json({ error: youthParsed.error });
+      const childrenInputRaw = String(req.body?.childrenCount ?? "").trim();
       const childrenParsed = parseNonNegativeWholeNumber(req.body?.childrenCount, "childrenCount");
       if (childrenParsed.error) return res.status(400).json({ error: childrenParsed.error });
       const guestsParsed = parseNonNegativeWholeNumber(req.body?.firstTimeGuests, "firstTimeGuests");
       if (guestsParsed.error) return res.status(400).json({ error: guestsParsed.error });
 
-      const adultsCount = adultsParsed.value;
-      const youthCount = youthParsed.value;
-      const childrenCount = childrenParsed.value;
+      const adultsCount = adultsInputRaw ? adultsParsed.value : Number(derivedMemberBreakdown?.adultsCount || 0);
+      const youthCount = youthInputRaw ? youthParsed.value : Number(derivedMemberBreakdown?.youthCount || 0);
+      const childrenCount = childrenInputRaw ? childrenParsed.value : childrenCheckinsCount;
       const firstTimeGuests = guestsParsed.value;
+      if (adultsCount + youthCount > memberCheckinsTotal) {
+        return res.status(400).json({
+          error: "adultsCount + youthCount cannot exceed member check-ins for this service.",
+        });
+      }
       if (adultsCount + youthCount + childrenCount > totalAttendance) {
         return res.status(400).json({
           error: "adultsCount + youthCount + childrenCount cannot exceed total check-ins.",
@@ -10801,63 +19213,20 @@ router.post(
       const autoNote = `Auto-marked from ${totalAttendance} check-ins for ${service.serviceName}.`;
       const notes = notesSuffix ? `${autoNote} ${notesSuffix}`.slice(0, 1000) : autoNote;
 
-      const row = await db.one(
-        `
-        insert into church_attendance_records (
-          church_id,
-          service_id,
-          campus_id,
-          service_date,
-          total_attendance,
-          adults_count,
-          youth_count,
-          children_count,
-          first_time_guests,
-          notes,
-          created_by,
-          updated_by
-        )
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
-        on conflict (church_id, service_id)
-        do update set
-          campus_id = excluded.campus_id,
-          service_date = excluded.service_date,
-          total_attendance = excluded.total_attendance,
-          adults_count = excluded.adults_count,
-          youth_count = excluded.youth_count,
-          children_count = excluded.children_count,
-          first_time_guests = excluded.first_time_guests,
-          notes = excluded.notes,
-          updated_by = excluded.updated_by,
-          updated_at = now()
-        returning
-          id,
-          service_id as "serviceId",
-          campus_id as "campusId",
-          service_date as "serviceDate",
-          total_attendance as "totalAttendance",
-          adults_count as "adultsCount",
-          youth_count as "youthCount",
-          children_count as "childrenCount",
-          first_time_guests as "firstTimeGuests",
-          notes,
-          created_at as "createdAt",
-          updated_at as "updatedAt"
-        `,
-        [
-          churchId,
-          service.id,
-          serviceCampusId,
-          serviceDate,
-          totalAttendance,
-          adultsCount,
-          youthCount,
-          childrenCount,
-          firstTimeGuests,
-          notes,
-          actorId,
-        ]
-      );
+      const row = await upsertChurchAttendanceByService({
+        tx: db,
+        churchId,
+        serviceId: service.id,
+        campusId: serviceCampusId,
+        serviceDate,
+        totalAttendance,
+        adultsCount,
+        youthCount,
+        childrenCount,
+        firstTimeGuests,
+        notes,
+        actorId,
+      });
 
       const summary = await readChurchAttendanceSummary(churchId, serviceCampusId);
       await writeChurchLifeAuditLog({
@@ -10875,9 +19244,12 @@ router.post(
           serviceName: service.serviceName || null,
           serviceDate,
           totalCheckins: totalAttendance,
+          memberCheckins: memberCheckinsTotal,
+          childrenCheckins: childrenCheckinsCount,
           tapCount: Number(checkinSummary?.tapCount || 0),
           qrCount: Number(checkinSummary?.qrCount || 0),
           usherCount: Number(checkinSummary?.usherCount || 0),
+          onlineCount: Number(checkinSummary?.onlineCount || 0),
         },
       });
       return res.status(201).json({
@@ -10892,9 +19264,12 @@ router.post(
         service: normalizeChurchServiceRow(service),
         checkInSummary: {
           total: totalAttendance,
+          memberCheckins: memberCheckinsTotal,
+          childrenCheckins: childrenCheckinsCount,
           tapCount: Number(checkinSummary?.tapCount || 0),
           qrCount: Number(checkinSummary?.qrCount || 0),
           usherCount: Number(checkinSummary?.usherCount || 0),
+          onlineCount: Number(checkinSummary?.onlineCount || 0),
         },
         summary,
       });
@@ -10928,6 +19303,9 @@ router.post(
       if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "serviceId is required." });
       const service = await findChurchServiceById(churchId, serviceId);
       if (!service) return res.status(404).json({ error: "Service not found." });
+      if (isConnectGroupService(service)) {
+        return res.status(409).json(buildConnectGroupCheckinBlockedError(service));
+      }
 
       const csvText = String(req.body?.csvText || "").trim();
       if (!csvText) return res.status(400).json({ error: "csvText is required." });
@@ -11009,6 +19387,13 @@ router.post(
           lineNumber: row.lineNumber,
         });
       }
+      if (imported.length > 0) {
+        await trySyncChurchAttendanceFromCheckins({
+          churchId,
+          serviceId,
+          actorId: req.user?.id || null,
+        });
+      }
       await writeChurchLifeAuditLog({
         churchId,
         actorMemberId: req.user?.id || null,
@@ -11062,7 +19447,7 @@ router.get(
       const churchId = requireChurch(req, res);
       if (!churchId) return;
       const serviceId = String(req.query?.serviceId || "").trim();
-      const limit = parseChurchLifeLimit(req.query?.limit, 80, 300);
+      const limit = parseChurchLifeLimit(req.query?.limit, 150, 1000);
 
       const where = ["a.church_id=$1"];
       const params = [churchId];
@@ -11469,13 +19854,18 @@ router.get(
   requireChurchLifeStaff,
   requireAdminPortalTabsAny("operations"),
   requireChurchGrowthActive,
-  requireChurchLifePermission("events.read"),
+  requireChurchLifeAnyPermission(["events.read", "checkins.usher.write"]),
   async (req, res) => {
     try {
       const churchId = requireChurch(req, res);
       if (!churchId) return;
 
-      const status = normalizeChurchLifeEventStatus(req.query?.status || "PUBLISHED");
+      const access = getChurchLifeAccess(req);
+      const canReadEvents = hasChurchLifePermission(access, "events.read");
+      const requestedStatus = normalizeChurchLifeEventStatus(req.query?.status || "PUBLISHED");
+      const requestedTimeScope = normalizeChurchLifeEventTimeScope(req.query?.timeScope || "UPCOMING");
+      const status = canReadEvents ? requestedStatus : "PUBLISHED";
+      const timeScope = canReadEvents ? requestedTimeScope : "UPCOMING";
       const limit = parseChurchLifeLimit(req.query?.limit, 40, 150);
       let campusId = null;
       try {
@@ -11503,6 +19893,9 @@ router.get(
           e.is_ticketed as "isTicketed",
           e.price,
           coalesce(reg.count, 0)::int as "registrationCount",
+          coalesce(ext.count, 0)::int as "externalRegistrationCount",
+          (coalesce(reg.count, 0) + coalesce(ext.count, 0))::int as "totalRegistrationCount",
+          coalesce(sales.count, 0)::int as "ticketsSoldCount",
           e.status,
           e.notify_on_publish as "notifyOnPublish",
           e.published_at as "publishedAt",
@@ -11516,18 +19909,61 @@ router.get(
           where r.event_id = e.id
             and r.status = any($5::text[])
         ) reg on true
+        left join lateral (
+          select count(*)::int as count
+          from church_event_external_registrations er
+          where er.event_id = e.id
+            and er.church_id = e.church_id
+            and er.status = any($6::text[])
+        ) ext on true
+        left join lateral (
+          select
+            coalesce(
+              sum(
+                greatest(
+                  1,
+                  least(
+                    ${CHURCH_EVENT_TICKET_MAX_QUANTITY},
+                    coalesce((regexp_match(coalesce(pi.notes, ''), '"quantity"\\s*:\\s*([0-9]+)'))[1]::int, 1)
+                  )
+                )
+              ),
+              0
+            )::int as count
+          from payment_intents pi
+          where pi.church_id = e.church_id
+            and ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}'
+            and upper(pi.status) = 'PAID'
+            and lower((regexp_match(coalesce(pi.notes, ''), '"eventId"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower(e.id::text)
+        ) sales on true
         where e.church_id=$1 and e.status=$2
           and ($3::uuid is null or e.campus_id = $3)
-        order by e.starts_at asc
+          and (
+            $7::text = 'ALL'
+            or ($7::text = 'UPCOMING' and coalesce(e.ends_at, e.starts_at)::date >= current_date)
+            or ($7::text = 'PAST' and coalesce(e.ends_at, e.starts_at)::date < current_date)
+          )
+        order by
+          case when $7::text = 'PAST' then coalesce(e.ends_at, e.starts_at) end desc nulls last,
+          case when $7::text <> 'PAST' then e.starts_at end asc nulls last,
+          e.created_at desc
         limit $4
         `,
-        [churchId, status, campusId, limit, CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES]
+        [
+          churchId,
+          status,
+          campusId,
+          limit,
+          CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES,
+          CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES,
+          timeScope,
+        ]
       );
 
       return res.json({
         ok: true,
         events: rows.map(normalizeChurchEventRow),
-        meta: { status, limit, campusId: campusId || null, returned: rows.length },
+        meta: { status, timeScope, limit, campusId: campusId || null, returned: rows.length },
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -11556,8 +19992,15 @@ router.post(
       const endsAt = parseChurchLifeDateTimeOrNull(req.body?.endsAt);
       const venue = String(req.body?.venue || "").trim().slice(0, 220) || null;
       const posterUrl = String(req.body?.posterUrl || "").trim().slice(0, 800) || null;
-      const posterDataUrl = String(req.body?.posterDataUrl || "").trim();
-      const posterData = posterDataUrl ? posterDataUrl.slice(0, 2_500_000) : null;
+      const posterInput = normalizeIncomingEventPosterDataUrl(req.body?.posterDataUrl);
+      if (!posterInput.ok) {
+        return res.status(posterInput.statusCode).json({
+          error: posterInput.error,
+          code: posterInput.code,
+          maxChars: posterInput.maxChars || undefined,
+        });
+      }
+      const posterData = posterInput.posterDataUrl;
       const status = normalizeChurchLifeEventStatus(req.body?.status || "DRAFT");
       const notifyOnPublish = toBoolean(req.body?.notifyOnPublish) !== false;
       const rawCapacity = req.body?.capacity;
@@ -11649,6 +20092,9 @@ router.post(
           i.is_ticketed as "isTicketed",
           i.price,
           0::int as "registrationCount",
+          0::int as "externalRegistrationCount",
+          0::int as "totalRegistrationCount",
+          0::int as "ticketsSoldCount",
           i.status,
           i.notify_on_publish as "notifyOnPublish",
           i.published_at as "publishedAt",
@@ -11730,9 +20176,22 @@ router.patch(
         String(typeof req.body?.posterUrl === "undefined" ? current.poster_url || "" : req.body?.posterUrl || "")
           .trim()
           .slice(0, 800) || null;
-      const posterDataRaw =
-        String(typeof req.body?.posterDataUrl === "undefined" ? current.poster_data_url || "" : req.body?.posterDataUrl || "").trim();
-      const posterData = posterDataRaw ? posterDataRaw.slice(0, 2_500_000) : null;
+      const hasPosterDataOverride = Object.prototype.hasOwnProperty.call(req.body || {}, "posterDataUrl");
+      const posterData = (() => {
+        if (!hasPosterDataOverride) {
+          const currentValue = String(current.poster_data_url || "").trim();
+          return currentValue || null;
+        }
+        const posterInput = normalizeIncomingEventPosterDataUrl(req.body?.posterDataUrl);
+        if (!posterInput.ok) {
+          throw Object.assign(new Error(posterInput.error), {
+            statusCode: posterInput.statusCode,
+            code: posterInput.code,
+            maxChars: posterInput.maxChars || null,
+          });
+        }
+        return posterInput.posterDataUrl;
+      })();
       const status = normalizeChurchLifeEventStatus(req.body?.status || current.status || "DRAFT");
       const notifyOnPublish =
         typeof req.body?.notifyOnPublish === "undefined"
@@ -11847,6 +20306,9 @@ router.patch(
           u.is_ticketed as "isTicketed",
           u.price,
           coalesce(reg.count, 0)::int as "registrationCount",
+          coalesce(ext.count, 0)::int as "externalRegistrationCount",
+          (coalesce(reg.count, 0) + coalesce(ext.count, 0))::int as "totalRegistrationCount",
+          coalesce(sales.count, 0)::int as "ticketsSoldCount",
           u.status,
           u.notify_on_publish as "notifyOnPublish",
           u.published_at as "publishedAt",
@@ -11860,6 +20322,33 @@ router.patch(
           where r.event_id = u.id
             and r.status = any($17::text[])
         ) reg on true
+        left join lateral (
+          select count(*)::int as count
+          from church_event_external_registrations er
+          where er.event_id = u.id
+            and er.church_id = u.church_id
+            and er.status = any($18::text[])
+        ) ext on true
+        left join lateral (
+          select
+            coalesce(
+              sum(
+                greatest(
+                  1,
+                  least(
+                    ${CHURCH_EVENT_TICKET_MAX_QUANTITY},
+                    coalesce((regexp_match(coalesce(pi.notes, ''), '"quantity"\\s*:\\s*([0-9]+)'))[1]::int, 1)
+                  )
+                )
+              ),
+              0
+            )::int as count
+          from payment_intents pi
+          where pi.church_id = u.church_id
+            and ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}'
+            and upper(pi.status) = 'PAID'
+            and lower((regexp_match(coalesce(pi.notes, ''), '"eventId"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower(u.id::text)
+        ) sales on true
         `,
         [
           eventId,
@@ -11879,6 +20368,7 @@ router.patch(
           notifyOnPublish,
           req.user.id,
           CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES,
+          CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES,
         ]
       );
 
@@ -11893,6 +20383,14 @@ router.patch(
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Church Life events are not available yet. Run migrations and retry." });
+      }
+      const statusCode = Number(err?.statusCode || err?.status || 0);
+      if (statusCode >= 400 && statusCode < 500) {
+        return res.status(statusCode).json({
+          error: err?.message || "Invalid event poster.",
+          code: err?.code || undefined,
+          maxChars: Number.isFinite(Number(err?.maxChars)) ? Number(err.maxChars) : undefined,
+        });
       }
       console.error("[admin/church-life/events] patch error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
@@ -11967,17 +20465,44 @@ router.get(
         `,
         [churchId, eventId]
       );
+      const externalSummary = await db.oneOrNone(
+        `
+        select
+          count(*)::int as total,
+          count(*) filter (where status = 'REGISTERED')::int as "registeredCount",
+          count(*) filter (where status = 'CHECKED_IN')::int as "checkedInCount",
+          count(*) filter (where status = 'PENDING_PAYMENT')::int as "pendingPaymentCount",
+          count(*) filter (where status = 'CANCELLED')::int as "canceledCount"
+        from church_event_external_registrations
+        where church_id = $1 and event_id = $2
+        `,
+        [churchId, eventId]
+      );
       const activeCount = Number(summary?.registeredCount || 0) + Number(summary?.checkedInCount || 0);
+      const externalActiveCount =
+        Number(externalSummary?.registeredCount || 0) +
+        Number(externalSummary?.checkedInCount || 0) +
+        Number(externalSummary?.pendingPaymentCount || 0);
 
       return res.json({
         ok: true,
-        event: normalizeChurchEventRow({ ...event, registrationCount: activeCount }),
+        event: normalizeChurchEventRow({
+          ...event,
+          registrationCount: activeCount,
+          externalRegistrationCount: externalActiveCount,
+          totalRegistrationCount: activeCount + externalActiveCount,
+        }),
         registrations: rows.map(normalizeChurchEventRegistrationRow),
         summary: {
           total: Number(summary?.total || 0),
           registeredCount: Number(summary?.registeredCount || 0),
           checkedInCount: Number(summary?.checkedInCount || 0),
           canceledCount: Number(summary?.canceledCount || 0),
+          externalTotal: Number(externalSummary?.total || 0),
+          externalRegisteredCount: Number(externalSummary?.registeredCount || 0),
+          externalCheckedInCount: Number(externalSummary?.checkedInCount || 0),
+          externalPendingPaymentCount: Number(externalSummary?.pendingPaymentCount || 0),
+          externalCanceledCount: Number(externalSummary?.canceledCount || 0),
         },
         meta: { status: statusFilter || null, limit, returned: rows.length },
       });
@@ -12108,9 +20633,9 @@ router.patch(
           CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES.includes(nextStatus) &&
           !CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES.includes(currentStatus)
         ) {
-          const activeCount = await countChurchEventActiveRegistrations(churchId, eventId, { tx: t });
+          const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
           const capacity = event?.capacity == null ? null : Number(event.capacity);
-          if (Number.isFinite(capacity) && capacity > 0 && activeCount >= capacity) {
+          if (Number.isFinite(capacity) && capacity > 0 && activeCounts.totalCount >= capacity) {
             throw Object.assign(new Error("This event is full."), { statusCode: 409 });
           }
         }
@@ -12192,6 +20717,186 @@ router.patch(
 );
 
 router.post(
+  "/admin/church-life/events/:eventId/check-in",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifeAnyPermission(["events.write", "checkins.usher.write"]),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const eventId = String(req.params?.eventId || "").trim();
+      if (!UUID_REGEX.test(eventId)) return res.status(400).json({ error: "Invalid eventId." });
+
+      const actorMemberId = parseUuidOrNull(req.user?.id);
+      const actorRole = normalizeChurchStaffRole(req.user?.role) || null;
+      const registrationId = parseUuidOrNull(req.body?.registrationId);
+      const registrationKindRaw = normalizeUpperToken(req.body?.registrationKind || "");
+      const registrationKind =
+        registrationKindRaw === "MEMBER" || registrationKindRaw === "EXTERNAL" ? registrationKindRaw : null;
+      const ticketToken = extractEventTicketToken(
+        req.body?.ticketToken || req.body?.ticket || req.body?.ticketUrl || req.body?.ticketValue || req.body?.qrValue || ""
+      );
+
+      if (!ticketToken && !registrationId) {
+        return res.status(400).json({ error: "Provide ticketToken or registrationId." });
+      }
+
+      const outcome = await db.tx(async (t) => {
+        const event = await findChurchEventById(churchId, eventId, { tx: t });
+        if (!event) throw Object.assign(new Error("Event not found."), { statusCode: 404 });
+
+        let kind = "";
+        let registrationRow = null;
+        let ticket = null;
+        let idempotent = false;
+
+        if (ticketToken) {
+          const resolved = await resolveChurchEventTicketByToken(ticketToken, { tx: t });
+          if (!resolved?.ticket) throw Object.assign(new Error("Ticket not found."), { statusCode: 404 });
+          if (resolved.ticket?.event?.churchId !== churchId || resolved.ticket?.event?.id !== eventId) {
+            throw Object.assign(new Error("Ticket does not belong to this church event."), { statusCode: 403 });
+          }
+          if (resolved.kind === "MEMBER") {
+            const marked = await markChurchEventMemberRegistrationCheckedIn({
+              churchId,
+              eventId,
+              registrationId: resolved.registration?.id,
+              actorMemberId,
+              tx: t,
+            });
+            kind = "MEMBER";
+            registrationRow = marked.row;
+            idempotent = marked.idempotent;
+            ticket = buildChurchEventMemberTicket({ eventRow: event, registrationRow });
+          } else {
+            const marked = await markChurchEventExternalRegistrationCheckedIn({
+              churchId,
+              eventId,
+              registrationId: resolved.registration?.id,
+              actorMemberId,
+              actorRole,
+              tx: t,
+            });
+            kind = "EXTERNAL";
+            registrationRow = marked.row;
+            idempotent = marked.idempotent;
+            ticket = buildChurchEventExternalTicket({ eventRow: event, registrationRow });
+          }
+        } else if (registrationId && (registrationKind === "MEMBER" || !registrationKind)) {
+          const marked = await markChurchEventMemberRegistrationCheckedIn({
+            churchId,
+            eventId,
+            registrationId,
+            actorMemberId,
+            tx: t,
+          });
+          kind = "MEMBER";
+          registrationRow = marked.row;
+          idempotent = marked.idempotent;
+          ticket = buildChurchEventMemberTicket({ eventRow: event, registrationRow });
+        } else if (registrationId && registrationKind === "EXTERNAL") {
+          const marked = await markChurchEventExternalRegistrationCheckedIn({
+            churchId,
+            eventId,
+            registrationId,
+            actorMemberId,
+            actorRole,
+            tx: t,
+          });
+          kind = "EXTERNAL";
+          registrationRow = marked.row;
+          idempotent = marked.idempotent;
+          ticket = buildChurchEventExternalTicket({ eventRow: event, registrationRow });
+        }
+
+        if (!kind || !registrationRow) {
+          throw Object.assign(new Error("Registration not found."), { statusCode: 404 });
+        }
+
+        const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
+        return {
+          kind,
+          event,
+          registration: registrationRow,
+          ticket,
+          idempotent,
+          registrationCounts,
+        };
+      });
+
+      const holderEmail =
+        outcome.kind === "MEMBER"
+          ? normalizeExternalEventEmail(outcome.registration?.memberEmail || "")
+          : normalizeExternalEventEmail(outcome.registration?.email || "");
+      const holderName =
+        outcome.kind === "MEMBER"
+          ? outcome.registration?.memberName || outcome.registration?.memberId || "Member"
+          : outcome.registration?.fullName || "Guest";
+
+      await sendChurchEventCheckInEmail({
+        to: holderEmail,
+        fullName: holderName,
+        eventRow: outcome.event,
+        ticket: outcome.ticket,
+        checkedInAt: outcome.registration?.checkedInAt || null,
+      });
+
+      if (outcome.kind === "MEMBER" && outcome.registration?.memberPk) {
+        try {
+          await createNotification({
+            churchId,
+            memberId: outcome.registration.memberPk,
+            type: "CHURCH_EVENT_CHECKED_IN",
+            title: "Event check-in confirmed",
+            body: `${String(outcome.event?.title || "Your event").trim() || "Your event"} check-in is confirmed.`,
+            data: {
+              churchId,
+              eventId,
+              registrationId: outcome.registration?.id || null,
+              checkedInAt: outcome.registration?.checkedInAt || null,
+              ticketCode: outcome.ticket?.ticketCode || null,
+              ticketUrl: outcome.ticket?.webTicketUrl || null,
+            },
+            sendPush: true,
+          });
+        } catch (notifyErr) {
+          console.error("[admin/church-life/events] check-in notify failed", notifyErr?.message || notifyErr);
+        }
+      }
+
+      return res.json({
+        ok: true,
+        idempotent: outcome.idempotent,
+        registrationKind: outcome.kind,
+        event: normalizeChurchEventRow({
+          ...outcome.event,
+          registrationCount: outcome.registrationCounts?.memberCount || 0,
+          externalRegistrationCount: outcome.registrationCounts?.externalCount || 0,
+          totalRegistrationCount: outcome.registrationCounts?.totalCount || 0,
+        }),
+        registration:
+          outcome.kind === "MEMBER"
+            ? normalizeChurchEventRegistrationRow(outcome.registration)
+            : normalizeChurchEventExternalRegistrationRow(outcome.registration),
+        ticket: outcome.ticket,
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Event check-in is not available yet. Run migrations and retry." });
+      }
+      const statusCode = Number(err?.statusCode || err?.status || 0);
+      if (statusCode >= 400 && statusCode < 500) {
+        return res.status(statusCode).json({ error: err?.message || "Could not check in ticket." });
+      }
+      console.error("[admin/church-life/events] check-in error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
   [
     "/admin/church-life/member-profiles/import/preview",
     "/admin/church-life/import/members/upload",
@@ -12226,7 +20931,7 @@ router.post(
         });
       }
 
-      const { mapping, recommendedMapping } = normalizeMemberImportMapping(req.body?.mapping, parsed.headers);
+      const { mapping, recommendedMapping } = normalizeMemberImportMapping(req.body?.mapping, parsed.headers, parsed.rows);
       const preparedRows = prepareMemberImportRows(parsed.rows, mapping, duplicateMode);
       const lookup = await loadMemberImportExistingLookup(churchId, preparedRows);
       resolvePreparedMemberImportActions(preparedRows, lookup, duplicateMode);
@@ -12240,6 +20945,9 @@ router.post(
           name: fileName || null,
           mimeType: mimeType || null,
           fileType: parsed.fileType,
+          headerRow: Number(parsed.headerRowIndex || 0) + 1,
+          sheetNames: Array.isArray(parsed.sheetNames) ? parsed.sheetNames : [],
+          sheetCount: Array.isArray(parsed.sheetNames) ? parsed.sheetNames.length : 0,
           rowCount: parsed.rows.length,
           headerCount: parsed.headers.length,
         },
@@ -12299,7 +21007,7 @@ router.post(
         });
       }
 
-      const { mapping, recommendedMapping } = normalizeMemberImportMapping(req.body?.mapping, parsed.headers);
+      const { mapping, recommendedMapping } = normalizeMemberImportMapping(req.body?.mapping, parsed.headers, parsed.rows);
       const preparedRows = prepareMemberImportRows(parsed.rows, mapping, duplicateMode);
       const lookup = await loadMemberImportExistingLookup(churchId, preparedRows);
       resolvePreparedMemberImportActions(preparedRows, lookup, duplicateMode);
@@ -12378,6 +21086,9 @@ router.post(
           name: fileName || null,
           mimeType: mimeType || null,
           fileType: parsed.fileType,
+          headerRow: Number(parsed.headerRowIndex || 0) + 1,
+          sheetNames: Array.isArray(parsed.sheetNames) ? parsed.sheetNames : [],
+          sheetCount: Array.isArray(parsed.sheetNames) ? parsed.sheetNames.length : 0,
           rowCount: parsed.rows.length,
           headerCount: parsed.headers.length,
         },
@@ -12440,6 +21151,18 @@ router.get(
       const tag = String(req.query?.tag || "").trim().toLowerCase();
       const limit = parseChurchLifeLimit(req.query?.limit, 80, 300);
       const offset = parseChurchLifeOffset(req.query?.offset);
+      const hasHouseholdChildLinks = await hasDbColumn("church_household_children", "child_member_pk");
+      const excludeLinkedChildrenSql = hasHouseholdChildLinks
+        ? `
+          and not exists (
+            select 1
+            from church_household_children c
+            where c.church_id = m.church_id
+              and c.child_member_pk = m.id
+              and coalesce(c.active, true) = true
+          )
+          `
+        : "";
 
       const rows = await db.manyOrNone(
         `
@@ -12480,6 +21203,9 @@ router.get(
         left join church_member_profiles p
           on p.church_id = m.church_id and p.member_pk = m.id
         where m.church_id = $1
+          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          ${excludeLinkedChildrenSql}
+          and lower(coalesce(p.household_role, '')) <> 'child'
           and (
             $2 = ''
             or m.member_id ilike $3
@@ -12495,7 +21221,7 @@ router.get(
               where lower(tag_item.value) = $4
             )
           )
-        order by m.created_at asc, m.id asc
+        order by m.created_at desc, m.id desc
         limit $5 offset $6
         `,
         [churchId, search, searchLike, tag, limit, offset]
@@ -12566,6 +21292,7 @@ router.put(
       const churchId = requireChurch(req, res);
       if (!churchId) return;
       const access = getChurchLifeAccess(req);
+      const actorMemberId = parseUuidOrNull(req.user?.id);
 
       const memberPk = String(req.params?.memberPk || "").trim();
       if (!UUID_REGEX.test(memberPk)) return res.status(400).json({ error: "Invalid memberPk" });
@@ -12621,13 +21348,67 @@ router.put(
       const emergencyContactNameInput = req.body?.emergencyContactName;
       const emergencyContactPhoneInput = req.body?.emergencyContactPhone;
       const emergencyContactRelationInput = req.body?.emergencyContactRelation;
+      const profileTypeInput = req.body?.profileType;
       const ministryTagsInput = req.body?.ministryTags;
       const joinDateInput = req.body?.joinDate;
       const consentDataInput = req.body?.consentData;
       const consentContactInput = req.body?.consentContact;
       const notesInput = req.body?.notes;
       const baptismStatusInput = req.body?.baptismStatus;
+      const fullNameInput = req.body?.fullName;
+      const phoneInput = req.body?.phone;
+      const emailInput = req.body?.email;
       const normalizeProfileText = (value, maxLen) => String(value || "").trim().slice(0, maxLen) || null;
+      const normalizeCoreMemberText = (value, maxLen) => String(value ?? "").trim().slice(0, maxLen) || null;
+      const parseOptionalMemberPhone = (value) => {
+        if (value === null || String(value).trim() === "") return null;
+        const normalized = normalizeImportPhone(value);
+        return normalized ? normalized.slice(0, 40) : null;
+      };
+      const parseOptionalMemberEmail = (value) => {
+        if (value === null || String(value).trim() === "") return null;
+        return normalizeImportEmail(value);
+      };
+
+      const currentFullName = normalizeCoreMemberText(member?.fullName, 160);
+      const currentPhone = normalizeCoreMemberText(member?.phone, 40);
+      const currentEmail = normalizeCoreMemberText(member?.email, 320);
+      const fullName =
+        typeof fullNameInput === "undefined"
+          ? currentFullName
+          : normalizeCoreMemberText(fullNameInput, 160);
+      if (!fullName) return res.status(400).json({ error: "fullName is required." });
+
+      let phone = currentPhone;
+      if (typeof phoneInput !== "undefined") {
+        phone = parseOptionalMemberPhone(phoneInput);
+        if (phoneInput !== null && String(phoneInput).trim() !== "" && !phone) {
+          return res.status(400).json({ error: "phone must be a valid phone number." });
+        }
+      }
+
+      let email = currentEmail;
+      if (typeof emailInput !== "undefined") {
+        email = parseOptionalMemberEmail(emailInput);
+        if (emailInput !== null && String(emailInput).trim() !== "" && !email) {
+          return res.status(400).json({ error: "email must be a valid email address." });
+        }
+      }
+      const memberCoreChanged = fullName !== currentFullName || phone !== currentPhone || email !== currentEmail;
+      if (memberCoreChanged) {
+        await db.none(
+          `
+          update members
+          set
+            full_name = $3,
+            phone = $4,
+            email = $5,
+            updated_at = now()
+          where church_id = $1 and id = $2
+          `,
+          [churchId, memberPk, fullName, phone, email]
+        );
+      }
 
       const householdName =
         typeof householdNameInput === "undefined"
@@ -12680,10 +21461,11 @@ router.put(
         typeof emergencyContactRelationInput === "undefined"
           ? existing?.emergencyContactRelation || null
           : normalizeProfileText(emergencyContactRelationInput, 60);
-      const ministryTags =
-        typeof ministryTagsInput === "undefined"
-          ? normalizeStringArray(existing?.ministryTags || [])
-          : normalizeStringArray(ministryTagsInput, { maxItems: 30, maxLen: 60 });
+      const requestedProfileType = normalizeChurchMemberProfileType(profileTypeInput, null);
+      const ministryTags = normalizeChurchMemberMinistryTags(
+        typeof ministryTagsInput === "undefined" ? existing?.ministryTags || [] : ministryTagsInput,
+        { maxItems: 30, maxLen: 60, profileType: requestedProfileType }
+      );
       const joinDate = (() => {
         if (typeof joinDateInput === "undefined") {
           const existingJoinDate = formatDateIsoLike(existing?.joinDate);
@@ -12840,7 +21622,7 @@ router.put(
       const afterSnapshot = buildChurchMemberProfileAuditSnapshot(row);
       await writeChurchLifeAuditLog({
         churchId,
-        actorMemberId: req.user?.id || null,
+        actorMemberId,
         actorRole: req.user?.role || null,
         action: existing ? "PROFILE_UPDATED" : "PROFILE_CREATED",
         entityType: "MEMBER_PROFILE",
@@ -12851,9 +21633,31 @@ router.put(
         meta: {
           memberPk,
           memberId: member.memberId || null,
-          memberName: member.fullName || null,
+          memberName: fullName || null,
         },
       });
+      if (memberCoreChanged) {
+        await writeChurchLifeAuditLog({
+          churchId,
+          actorMemberId,
+          actorRole: req.user?.role || null,
+          action: "MEMBER_UPDATED",
+          entityType: "MEMBER",
+          entityId: memberPk,
+          entityRef: member.memberId || null,
+          before: {
+            fullName: currentFullName || null,
+            phone: currentPhone || null,
+            email: currentEmail || null,
+          },
+          after: {
+            fullName: fullName || null,
+            phone: phone || null,
+            email: email || null,
+          },
+          meta: { route: "admin/church-life/member-profiles:save-core-member-fields" },
+        });
+      }
 
       const reloaded = await db.oneOrNone(
         `
@@ -12893,7 +21697,9 @@ router.put(
         from members m
         left join church_member_profiles p
           on p.church_id = m.church_id and p.member_pk = m.id
-        where m.church_id = $1 and m.id = $2
+        where m.church_id = $1
+          and m.id = $2
+          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
         limit 1
         `,
         [churchId, memberPk]
@@ -12923,9 +21729,9 @@ router.put(
           })
         : normalizeChurchMemberProfileRow({
             ...row,
-            fullName: member.fullName,
-            phone: member.phone,
-            email: member.email,
+            fullName: fullName || member.fullName,
+            phone: phone || member.phone,
+            email: email || member.email,
             role: member.role,
             dateOfBirth: member.dateOfBirth,
             memberCreatedAt: member.createdAt,
@@ -12937,10 +21743,164 @@ router.put(
         profile: redactChurchMemberProfile(profileRow, access),
       });
     } catch (err) {
+      if (err?.code === "23505") {
+        const details = `${String(err?.constraint || "")} ${String(err?.detail || "")}`.toLowerCase();
+        if (details.includes("email")) {
+          return res.status(409).json({ error: "Another member already uses this email." });
+        }
+        if (details.includes("phone")) {
+          return res.status(409).json({ error: "Another member already uses this phone number." });
+        }
+        return res.status(409).json({ error: "Member identity already exists." });
+      }
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Church CRM member profiles are not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/member-profiles] save error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.delete(
+  "/admin/church-life/member-profiles/:memberPk",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations", "members"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("profiles.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const memberPk = String(req.params?.memberPk || "").trim();
+      if (!UUID_REGEX.test(memberPk)) return res.status(400).json({ error: "Invalid memberPk" });
+
+      const actorMemberId = parseUuidOrNull(req.user?.id);
+      if (actorMemberId && actorMemberId === memberPk) {
+        return res.status(400).json({ error: "You cannot remove your own account." });
+      }
+
+      const member = await findMemberInChurchByUuid(churchId, memberPk);
+      if (!member) return res.status(404).json({ error: "Member not found in this church." });
+      const targetRole = String(member?.role || "member").trim().toLowerCase();
+      if (targetRole === "admin") {
+        return res.status(400).json({ error: "Admin accounts cannot be removed from CRM. Change role first." });
+      }
+
+      const ignoreMissingTableError = (err) => err?.code === "42P01" || err?.code === "42703";
+      await db.tx(async (t) => {
+        await t.none(
+          `
+          delete from church_member_profiles
+          where church_id = $1 and member_pk = $2
+          `,
+          [churchId, memberPk]
+        );
+        try {
+          await t.none(
+            `
+            update church_group_members
+            set
+              active = false,
+              updated_by = $3::uuid,
+              updated_at = now()
+            where church_id = $1
+              and member_pk = $2
+              and active = true
+            `,
+            [churchId, memberPk, actorMemberId]
+          );
+        } catch (err) {
+          if (!ignoreMissingTableError(err)) throw err;
+        }
+        try {
+          await t.none(
+            `
+            update church_followups
+            set
+              assigned_member_id = null,
+              updated_by = $3::uuid,
+              updated_at = now()
+            where church_id = $1
+              and assigned_member_id = $2
+            `,
+            [churchId, memberPk, actorMemberId]
+          );
+        } catch (err) {
+          if (!ignoreMissingTableError(err)) throw err;
+        }
+        try {
+          await t.none(
+            `
+            update church_followup_tasks
+            set
+              assigned_member_id = null,
+              updated_by = $3::uuid,
+              updated_at = now()
+            where church_id = $1
+              and assigned_member_id = $2
+            `,
+            [churchId, memberPk, actorMemberId]
+          );
+        } catch (err) {
+          if (!ignoreMissingTableError(err)) throw err;
+        }
+        await t.none(
+          `
+          update members
+          set
+            church_id = null,
+            member_id = null,
+            role = 'member',
+            phone = null,
+            email = null,
+            updated_at = now()
+          where church_id = $1 and id = $2
+          `,
+          [churchId, memberPk]
+        );
+      });
+
+      await writeChurchLifeAuditLog({
+        churchId,
+        actorMemberId,
+        actorRole: req.user?.role || null,
+        action: "MEMBER_REMOVED",
+        entityType: "MEMBER",
+        entityId: memberPk,
+        entityRef: member.memberId || null,
+        before: {
+          churchId,
+          memberId: member.memberId || null,
+          fullName: member.fullName || null,
+          phone: member.phone || null,
+          email: member.email || null,
+          role: member.role || null,
+        },
+        after: {
+          churchId: null,
+          memberId: null,
+          role: "member",
+          phone: null,
+          email: null,
+        },
+        meta: { route: "admin/church-life/member-profiles:delete" },
+      });
+
+      return res.json({
+        ok: true,
+        removed: {
+          memberPk,
+          memberId: member.memberId || null,
+          fullName: member.fullName || null,
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church CRM member profiles are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/member-profiles] delete error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -13207,6 +22167,141 @@ async function syncChurchHouseholdAddressByDirection({
   return { updated: false, copiedFields: [] };
 }
 
+function normalizeChurchProfileEmergencyContactText(value, maxLen) {
+  return String(value || "")
+    .trim()
+    .slice(0, maxLen) || null;
+}
+
+async function syncChurchHouseholdEmergencyContactFromParent({
+  churchId,
+  parentMemberPk,
+  childMemberPk,
+  actorId = null,
+  overwrite = false,
+} = {}) {
+  if (!UUID_REGEX.test(String(parentMemberPk || "")) || !UUID_REGEX.test(String(childMemberPk || ""))) {
+    return { updated: false, copiedFields: [], reason: "invalid_member_reference" };
+  }
+  if (String(parentMemberPk) === String(childMemberPk)) {
+    return { updated: false, copiedFields: [], reason: "same_member" };
+  }
+
+  const [parentMember, childMember, existing] = await Promise.all([
+    findMemberInChurchByUuid(churchId, parentMemberPk),
+    findMemberInChurchByUuid(churchId, childMemberPk),
+    db.oneOrNone(
+      `
+      select
+        emergency_contact_name as "emergencyContactName",
+        emergency_contact_phone as "emergencyContactPhone",
+        emergency_contact_relation as "emergencyContactRelation"
+      from church_member_profiles
+      where church_id = $1 and member_pk = $2
+      limit 1
+      `,
+      [churchId, childMemberPk]
+    ),
+  ]);
+  if (!parentMember) return { updated: false, copiedFields: [], reason: "parent_member_not_found" };
+  if (!childMember) return { updated: false, copiedFields: [], reason: "child_member_not_found" };
+
+  const sourceName = normalizeChurchProfileEmergencyContactText(parentMember?.fullName, 140);
+  const sourcePhone = normalizeChurchProfileEmergencyContactText(parentMember?.phone, 40);
+  const sourceRelation = "PARENT";
+  if (!sourceName && !sourcePhone) {
+    return { updated: false, copiedFields: [], reason: "parent_contact_missing" };
+  }
+
+  const currentName = normalizeChurchProfileEmergencyContactText(existing?.emergencyContactName, 140);
+  const currentPhone = normalizeChurchProfileEmergencyContactText(existing?.emergencyContactPhone, 40);
+  const currentRelation = normalizeChurchProfileEmergencyContactText(existing?.emergencyContactRelation, 60);
+
+  const nextName = overwrite ? sourceName : currentName || sourceName;
+  const nextPhone = overwrite ? sourcePhone : currentPhone || sourcePhone;
+  const nextRelation = overwrite ? sourceRelation : currentRelation || sourceRelation;
+
+  const copiedFields = [];
+  if (currentName !== nextName) copiedFields.push("emergencyContactName");
+  if (currentPhone !== nextPhone) copiedFields.push("emergencyContactPhone");
+  if (currentRelation !== nextRelation) copiedFields.push("emergencyContactRelation");
+  if (!copiedFields.length) {
+    return { updated: false, copiedFields: [], reason: "no_changes" };
+  }
+
+  await db.none(
+    `
+    insert into church_member_profiles (
+      church_id,
+      member_pk,
+      member_id,
+      emergency_contact_name,
+      emergency_contact_phone,
+      emergency_contact_relation,
+      created_by,
+      updated_by
+    )
+    values (
+      $1,$2,$3,$4,$5,$6,$7,$7
+    )
+    on conflict (church_id, member_pk)
+    do update set
+      member_id = excluded.member_id,
+      emergency_contact_name = excluded.emergency_contact_name,
+      emergency_contact_phone = excluded.emergency_contact_phone,
+      emergency_contact_relation = excluded.emergency_contact_relation,
+      updated_by = excluded.updated_by,
+      updated_at = now()
+    `,
+    [churchId, childMemberPk, childMember.memberId || null, nextName, nextPhone, nextRelation, actorId || null]
+  );
+
+  return {
+    updated: true,
+    copiedFields,
+    emergencyContact: {
+      emergencyContactName: nextName,
+      emergencyContactPhone: nextPhone,
+      emergencyContactRelation: nextRelation,
+    },
+  };
+}
+
+async function syncChurchHouseholdChildNameToLinkedMember({
+  churchId,
+  childMemberPk,
+  relationship,
+  childName,
+} = {}) {
+  const normalizedChildMemberPk = String(childMemberPk || "").trim();
+  const normalizedName = String(childName || "").trim().slice(0, 160);
+  if (!UUID_REGEX.test(normalizedChildMemberPk) || !normalizedName) {
+    return { updated: false, reason: "missing_child_link_or_name" };
+  }
+
+  const normalizedRelationship = normalizeChurchHouseholdRelationship(relationship, "CHILD");
+  if (normalizedRelationship !== "CHILD") {
+    return { updated: false, reason: "relationship_not_child" };
+  }
+
+  const updated = await db.oneOrNone(
+    `
+    update members
+    set
+      full_name = $3,
+      updated_at = now()
+    where church_id = $1
+      and id = $2
+      and lower(coalesce(role, 'member')) = 'member'
+      and coalesce(nullif(trim(full_name), ''), '') <> $3
+    returning id
+    `,
+    [churchId, normalizedChildMemberPk, normalizedName]
+  );
+
+  return { updated: !!updated, reason: updated ? "updated" : "no_changes" };
+}
+
 async function listChurchHouseholdMemberCandidates({
   churchId,
   parentMemberPk,
@@ -13228,6 +22323,7 @@ async function listChurchHouseholdMemberCandidates({
       m.date_of_birth as "dateOfBirth",
       p.household_name as "householdName",
       p.household_role as "householdRole",
+      p.ministry_tags as "ministryTags",
       p.address_line1 as "addressLine1",
       p.address_line2 as "addressLine2",
       p.suburb,
@@ -13248,6 +22344,7 @@ async function listChurchHouseholdMemberCandidates({
       on p.church_id = m.church_id
      and p.member_pk = m.id
     where m.church_id = $1
+      and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
       and m.id <> $2
       and (
         $3::text is null
@@ -13459,7 +22556,10 @@ async function listChurchFamilyRelationships({
       p.postal_code as "relatedPostalCode",
       p.country as "relatedCountry"
     from church_family_relationships r
-    join members rel on rel.id = r.related_member_pk and rel.church_id = r.church_id
+    join members rel
+      on rel.id = r.related_member_pk
+     and rel.church_id = r.church_id
+     and coalesce(rel.account_type, 'PERSONAL') <> 'DEVICE'
     left join church_member_profiles p
       on p.church_id = r.church_id
      and p.member_pk = r.related_member_pk
@@ -13518,6 +22618,7 @@ async function listChurchFamilyCandidates({
       on p.church_id = m.church_id
      and p.member_pk = m.id
     where m.church_id = $1
+      and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
       and m.id <> $2
       and (
         $3::text is null
@@ -13579,7 +22680,10 @@ async function findChurchFamilyRelationshipById({
       p.postal_code as "relatedPostalCode",
       p.country as "relatedCountry"
     from church_family_relationships r
-    join members rel on rel.id = r.related_member_pk and rel.church_id = r.church_id
+    join members rel
+      on rel.id = r.related_member_pk
+     and rel.church_id = r.church_id
+     and coalesce(rel.account_type, 'PERSONAL') <> 'DEVICE'
     left join church_member_profiles p
       on p.church_id = r.church_id
      and p.member_pk = r.related_member_pk
@@ -13592,6 +22696,67 @@ async function findChurchFamilyRelationshipById({
   );
 }
 
+async function getChurchHouseholdChildSchemaCapabilities() {
+  const [hasChildMemberPk, hasSchoolGrade, hasNotes, hasProfileType, hasMinistryTags] = await Promise.all([
+    hasDbColumn("church_household_children", "child_member_pk"),
+    hasDbColumn("church_household_children", "school_grade"),
+    hasDbColumn("church_household_children", "notes"),
+    hasDbColumn("church_member_profiles", "profile_type"),
+    hasDbColumn("church_member_profiles", "ministry_tags"),
+  ]);
+
+  return {
+    hasChildMemberPk,
+    hasSchoolGrade,
+    hasNotes,
+    hasProfileType,
+    hasMinistryTags,
+  };
+}
+
+function buildChurchHouseholdChildQueryFragments(schema = {}, options = {}) {
+  const includeParentContact = options?.includeParentContact === true;
+  const childNameAlias = String(options?.childNameAlias || "childName");
+  const dateOfBirthAlias = String(options?.dateOfBirthAlias || "dateOfBirth");
+  const parentNameAlias = String(options?.parentNameAlias || "parentMemberName");
+  const hasChildMemberPk = schema?.hasChildMemberPk === true;
+  const hasProfileJoin = hasChildMemberPk && (schema?.hasProfileType === true || schema?.hasMinistryTags === true);
+  const childNameExpr = hasChildMemberPk ? `coalesce(nullif(trim(c.child_name), ''), cm.full_name)` : `nullif(trim(c.child_name), '')`;
+  const dateOfBirthExpr = hasChildMemberPk ? `coalesce(c.date_of_birth, cm.date_of_birth)` : `c.date_of_birth`;
+
+  return {
+    childNameExpr,
+    dateOfBirthExpr,
+    selectSql: `
+      c.id,
+      c.church_id as "churchId",
+      c.parent_member_pk as "parentMemberPk",
+      p.member_id as "parentMemberId",
+      p.full_name as "${parentNameAlias}",
+      ${includeParentContact ? `p.phone as "parentPhone", p.email as "parentEmail",` : ""}
+      ${hasChildMemberPk ? `c.child_member_pk as "childMemberPk",` : `null::uuid as "childMemberPk",`}
+      ${hasChildMemberPk ? `cm.member_id as "childMemberId",` : `null::text as "childMemberId",`}
+      ${hasChildMemberPk ? `cm.full_name as "childMemberName",` : `null::text as "childMemberName",`}
+      ${schema?.hasProfileType === true ? `cp.profile_type as "profileType",` : `null::text as "profileType",`}
+      ${schema?.hasMinistryTags === true ? `cp.ministry_tags as "ministryTags",` : `'[]'::jsonb as "ministryTags",`}
+      ${childNameExpr} as "${childNameAlias}",
+      ${dateOfBirthExpr} as "${dateOfBirthAlias}",
+      c.gender,
+      c.relationship,
+      ${schema?.hasSchoolGrade === true ? `c.school_grade as "schoolGrade",` : `null::text as "schoolGrade",`}
+      ${schema?.hasNotes === true ? `c.notes,` : `null::text as notes,`}
+      c.active,
+      c.created_at as "createdAt",
+      c.updated_at as "updatedAt"
+    `,
+    joinsSql: `
+      join members p on p.id = c.parent_member_pk and p.church_id = c.church_id
+      ${hasChildMemberPk ? `left join members cm on cm.id = c.child_member_pk and cm.church_id = c.church_id` : ""}
+      ${hasProfileJoin ? `left join church_member_profiles cp on cp.member_pk = c.child_member_pk and cp.church_id = c.church_id` : ""}
+    `,
+  };
+}
+
 async function listChurchHouseholdChildren({
   churchId,
   parentMemberPk,
@@ -13599,66 +22764,149 @@ async function listChurchHouseholdChildren({
   limit = 120,
 } = {}) {
   const safeLimit = parseChurchLifeLimit(limit, 120, 500);
+  const schema = await getChurchHouseholdChildSchemaCapabilities();
+  const fragments = buildChurchHouseholdChildQueryFragments(schema);
   return db.manyOrNone(
     `
     select
-      c.id,
-      c.church_id as "churchId",
-      c.parent_member_pk as "parentMemberPk",
-      p.member_id as "parentMemberId",
-      p.full_name as "parentMemberName",
-      c.child_member_pk as "childMemberPk",
-      cm.member_id as "childMemberId",
-      cm.full_name as "childMemberName",
-      coalesce(nullif(trim(c.child_name), ''), cm.full_name) as "childName",
-      coalesce(c.date_of_birth, cm.date_of_birth) as "dateOfBirth",
-      c.gender,
-      c.relationship,
-      c.school_grade as "schoolGrade",
-      c.notes,
-      c.active,
-      c.created_at as "createdAt",
-      c.updated_at as "updatedAt"
+      ${fragments.selectSql}
     from church_household_children c
-    join members p on p.id = c.parent_member_pk and p.church_id = c.church_id
-    left join members cm on cm.id = c.child_member_pk and cm.church_id = c.church_id
+    ${fragments.joinsSql}
     where c.church_id = $1
       and c.parent_member_pk = $2
       and ($3::boolean = true or c.active = true)
-    order by c.active desc, coalesce(c.date_of_birth, cm.date_of_birth) desc nulls last, c.created_at asc
+    order by c.active desc, ${fragments.dateOfBirthExpr} desc nulls last, c.created_at asc
     limit $4
     `,
     [churchId, parentMemberPk, includeInactive, safeLimit]
   );
 }
 
-async function findChurchHouseholdChildById(churchId, childId) {
+async function listAllChurchHouseholdChildren({
+  churchId,
+  limit = 120,
+} = {}) {
+  const safeLimit = parseChurchLifeLimit(limit, 120, 500);
+  const schema = await getChurchHouseholdChildSchemaCapabilities();
+  const fragments = buildChurchHouseholdChildQueryFragments(schema, { includeParentContact: true });
+  return db.manyOrNone(
+    `
+    select
+      ${fragments.selectSql}
+    from church_household_children c
+    ${fragments.joinsSql}
+    where c.church_id = $1
+      and c.active = true
+    order by c.updated_at desc, c.created_at desc
+    limit $2
+    `,
+    [churchId, safeLimit]
+  );
+}
+
+async function findChurchHouseholdChildDuplicate({
+  churchId,
+  parentMemberPk,
+  childMemberPk = null,
+  childName = "",
+  dateOfBirth = null,
+  schoolGrade = null,
+} = {}) {
+  const linkedChildPk = UUID_REGEX.test(String(childMemberPk || "").trim()) ? String(childMemberPk || "").trim() : null;
+  const normalizedName = normalizeChurchChildSignatureToken(childName);
+  const normalizedDob = formatDateIsoLike(dateOfBirth) || null;
+  const normalizedGrade = normalizeChurchChildSignatureToken(schoolGrade);
+  if (!churchId || !parentMemberPk) return null;
+  if (!linkedChildPk && !normalizedName) return null;
+  const schema = await getChurchHouseholdChildSchemaCapabilities();
+  const fragments = buildChurchHouseholdChildQueryFragments(schema);
+  const childMemberPkMatchSql = schema?.hasChildMemberPk === true ? "($3::uuid is not null and c.child_member_pk = $3::uuid)" : "false";
+  const childNameDuplicateExpr = schema?.hasChildMemberPk === true ? "coalesce(c.child_name, cm.full_name, '')" : "coalesce(c.child_name, '')";
+  const dateOfBirthDuplicateExpr = fragments.dateOfBirthExpr;
+  const schoolGradeDuplicateExpr =
+    schema?.hasSchoolGrade === true ? "coalesce(c.school_grade, '')" : "''";
+
   return db.oneOrNone(
     `
     select
-      c.id,
-      c.church_id as "churchId",
-      c.parent_member_pk as "parentMemberPk",
-      p.member_id as "parentMemberId",
-      p.full_name as "parentName",
-      p.phone as "parentPhone",
-      p.email as "parentEmail",
-      c.child_member_pk as "childMemberPk",
-      cm.member_id as "childMemberId",
-      coalesce(nullif(trim(c.child_name), ''), cm.full_name) as "childName",
-      coalesce(c.date_of_birth, cm.date_of_birth) as "childDateOfBirth",
+      ${fragments.selectSql}
+    from church_household_children c
+    ${fragments.joinsSql}
+    where c.church_id = $1
+      and c.parent_member_pk = $2
+      and (
+        ${childMemberPkMatchSql}
+        or (
+          $3::uuid is null
+          and lower(trim(${childNameDuplicateExpr})) = $4
+          and ${dateOfBirthDuplicateExpr} is not distinct from $5::date
+          and lower(trim(${schoolGradeDuplicateExpr})) = $6
+        )
+      )
+    order by c.active desc, c.updated_at desc, c.created_at desc
+    limit 1
+    `,
+    [churchId, parentMemberPk, linkedChildPk, normalizedName, normalizedDob, normalizedGrade]
+  );
+}
+
+async function findChurchHouseholdChildById(churchId, childId) {
+  const schema = await getChurchHouseholdChildSchemaCapabilities();
+  const fragments = buildChurchHouseholdChildQueryFragments(schema, {
+    includeParentContact: true,
+    parentNameAlias: "parentName",
+    childNameAlias: "childName",
+    dateOfBirthAlias: "childDateOfBirth",
+  });
+  return db.oneOrNone(
+    `
+    select
+      ${fragments.selectSql},
       c.gender as "childGender",
       c.relationship as "childRelationship",
-      c.school_grade as "childSchoolGrade",
+      ${schema?.hasSchoolGrade === true ? `c.school_grade as "childSchoolGrade",` : `null::text as "childSchoolGrade",`}
       c.active
     from church_household_children c
-    join members p on p.id = c.parent_member_pk and p.church_id = c.church_id
-    left join members cm on cm.id = c.child_member_pk and cm.church_id = c.church_id
+    ${fragments.joinsSql}
     where c.church_id=$1 and c.id=$2
     limit 1
     `,
     [churchId, childId]
   );
+}
+
+async function findOpenWalkInChildCheckInDuplicate({
+  churchId,
+  serviceId,
+  childName,
+  parentName = null,
+  parentPhone = null,
+  parentEmail = null,
+} = {}) {
+  const normalizedChildName = normalizeChurchChildSignatureToken(childName);
+  if (!churchId || !serviceId || !normalizedChildName) return null;
+  const normalizedParentName = normalizeChurchChildSignatureToken(parentName);
+  const normalizedParentPhone = normalizePhoneIdentity(parentPhone || "");
+  const normalizedParentEmail = normalizeEmailIdentity(parentEmail || "");
+  const existing = await db.oneOrNone(
+    `
+    select id
+    from church_children_checkins
+    where church_id = $1
+      and service_id = $2
+      and household_child_id is null
+      and checked_out_at is null
+      and lower(trim(coalesce(child_name, ''))) = $3
+      and lower(trim(coalesce(parent_name, ''))) = $4
+      and regexp_replace(trim(coalesce(parent_phone, '')), '[^0-9]+', '', 'g') = $5
+      and lower(trim(coalesce(parent_email, ''))) = $6
+    order by checked_in_at desc
+    limit 1
+    `,
+    [churchId, serviceId, normalizedChildName, normalizedParentName, normalizedParentPhone, normalizedParentEmail]
+  );
+  if (!existing?.id) return null;
+  return findChurchChildCheckInRecord(churchId, existing.id);
 }
 
 async function listChurchChildCheckIns({
@@ -13867,12 +23115,10 @@ router.post(
       if (childLinkResolution?.error) {
         return res.status(Number(childLinkResolution.status || 400)).json({ error: childLinkResolution.error });
       }
-      const childMemberPk = childLinkResolution.childMemberPk || null;
-      const linkedChild = childLinkResolution.linkedChild || null;
+      let childMemberPk = childLinkResolution.childMemberPk || null;
+      let linkedChild = childLinkResolution.linkedChild || null;
 
-      const childName = String(req.body?.childName || "")
-        .trim()
-        .slice(0, 160);
+      const childName = formatChurchPersonName(req.body?.childName).slice(0, 160);
       const dateOfBirthInput = req.body?.dateOfBirth;
       let dateOfBirth = null;
       if (typeof dateOfBirthInput !== "undefined" && dateOfBirthInput !== null && dateOfBirthInput !== "") {
@@ -13893,9 +23139,25 @@ router.post(
       const shareAddressInput = req.body?.shareAddress;
       const shareAddress = typeof shareAddressInput === "undefined" ? true : toBoolean(shareAddressInput) !== false;
       const overwriteAddress = toBoolean(req.body?.overwriteAddress) === true;
+      const overwriteEmergencyContact = toBoolean(req.body?.overwriteEmergencyContact) === true;
       const resolvedName = childName || linkedChild?.fullName || "";
       if (!resolvedName) {
         return res.status(400).json({ error: "childName is required unless childMemberPk is provided." });
+      }
+
+      if (!childMemberPk) {
+        const createdChildMember = await provisionChurchHouseholdChildMember({
+          churchId,
+          parentMember: parent,
+          childName: resolvedName,
+          dateOfBirth,
+          relationship,
+          actorId: req.user?.id || null,
+        });
+        if (createdChildMember?.id) {
+          childMemberPk = createdChildMember.id;
+          linkedChild = createdChildMember;
+        }
       }
 
       let addressCompatibility = null;
@@ -13911,6 +23173,25 @@ router.post(
             code: "HOUSEHOLD_ADDRESS_MISMATCH",
           });
         }
+      }
+
+      const existingChild = await findChurchHouseholdChildDuplicate({
+        churchId,
+        parentMemberPk: memberPk,
+        childMemberPk,
+        childName: resolvedName,
+        dateOfBirth,
+        schoolGrade,
+      });
+      if (existingChild?.id) {
+        return res.status(409).json({
+          error:
+            existingChild.active === false
+              ? "This child already exists in this household and is currently inactive."
+              : "This child already exists in this household.",
+          code: "HOUSEHOLD_CHILD_ALREADY_EXISTS",
+          child: normalizeChurchHouseholdChildRow(existingChild),
+        });
       }
 
       const row = await db.one(
@@ -13997,9 +23278,19 @@ router.post(
           churchId,
           parentMemberPk: memberPk,
           childMemberPk: linkedChild.id,
-          direction: addressCompatibility?.syncDirection || null,
+          direction: "parent_to_child",
           actorId: req.user?.id || null,
           overwrite: overwriteAddress,
+        });
+      }
+      let emergencyContactSync = { updated: false, copiedFields: [] };
+      if (linkedChild?.id) {
+        emergencyContactSync = await syncChurchHouseholdEmergencyContactFromParent({
+          churchId,
+          parentMemberPk: memberPk,
+          childMemberPk: linkedChild.id,
+          actorId: req.user?.id || null,
+          overwrite: overwriteEmergencyContact,
         });
       }
 
@@ -14009,6 +23300,10 @@ router.post(
         addressSync: {
           updated: addressSync?.updated === true,
           copiedFields: Array.isArray(addressSync?.copiedFields) ? addressSync.copiedFields : [],
+        },
+        emergencyContactSync: {
+          updated: emergencyContactSync?.updated === true,
+          copiedFields: Array.isArray(emergencyContactSync?.copiedFields) ? emergencyContactSync.copiedFields : [],
         },
       });
     } catch (err) {
@@ -14090,12 +23385,11 @@ router.patch(
           linkedChild = childLinkResolution.linkedChild || null;
         }
       }
+      const childLinkChanged = String(childMemberPk || "") !== String(current.childMemberPk || "");
 
-      const childName = String(
+      const childName = formatChurchPersonName(
         typeof req.body?.childName === "undefined" ? current.childName || "" : req.body?.childName || ""
-      )
-        .trim()
-        .slice(0, 160);
+      ).slice(0, 160);
       const dateOfBirthInput =
         typeof req.body?.dateOfBirth === "undefined" ? formatDateIsoLike(current.dateOfBirth) : req.body?.dateOfBirth;
       let dateOfBirth = null;
@@ -14127,7 +23421,8 @@ router.patch(
       }
 
       let addressCompatibility = null;
-      if (childMemberPk) {
+      const requiresHouseholdAddressCheck = childLinkChanged || shareAddress;
+      if (childMemberPk && requiresHouseholdAddressCheck) {
         addressCompatibility = await resolveChurchHouseholdAddressCompatibility({
           churchId,
           parentMemberPk: memberPk,
@@ -14160,6 +23455,13 @@ router.patch(
         `,
         [childId, churchId, memberPk, childMemberPk, childName || null, dateOfBirth, gender, relationship, schoolGrade, notes, active, req.user?.id || null]
       );
+
+      const childNameSync = await syncChurchHouseholdChildNameToLinkedMember({
+        churchId,
+        childMemberPk,
+        relationship,
+        childName,
+      });
 
       const withNames = await db.one(
         `
@@ -14205,6 +23507,10 @@ router.patch(
       return res.json({
         ok: true,
         child: normalizeChurchHouseholdChildRow(withNames),
+        childNameSync: {
+          updated: childNameSync?.updated === true,
+          reason: childNameSync?.reason || null,
+        },
         addressSync: {
           updated: addressSync?.updated === true,
           copiedFields: Array.isArray(addressSync?.copiedFields) ? addressSync.copiedFields : [],
@@ -14299,13 +23605,29 @@ router.get("/church-life/household/member-candidates", requireAuth, requireChurc
     const churchId = requireChurch(req, res);
     if (!churchId) return;
 
-    const parentMemberPk = String(req.user?.id || "").trim();
-    if (!UUID_REGEX.test(parentMemberPk)) {
+    const requesterMemberPk = String(req.user?.id || "").trim();
+    if (!UUID_REGEX.test(requesterMemberPk)) {
       return res.status(401).json({ error: "Unauthorized" });
+    }
+    const requestedParentMemberPk = String(req.query?.parentMemberPk || "").trim();
+    let parentMemberPk = requesterMemberPk;
+    if (requestedParentMemberPk && requestedParentMemberPk !== requesterMemberPk) {
+      if (!UUID_REGEX.test(requestedParentMemberPk)) {
+        return res.status(400).json({ error: "parentMemberPk must be a valid UUID." });
+      }
+      const access = getChurchLifeAccess(req);
+      if (!hasChurchLifePermission(access, "profiles.read")) {
+        return res.status(403).json({ error: "Forbidden", code: CHURCH_LIFE_PERMISSION_DENIED_CODE });
+      }
+      const parentMember = await findMemberInChurchByUuid(churchId, requestedParentMemberPk);
+      if (!parentMember) return res.status(404).json({ error: "parentMemberPk is not in this church." });
+      parentMemberPk = requestedParentMemberPk;
     }
 
     const search = String(req.query?.search || req.query?.q || "").trim();
     const allowEmpty = toBoolean(req.query?.allowEmpty) === true;
+    const includeAll = toBoolean(req.query?.includeAll) === true;
+    const preferChildren = toBoolean(req.query?.preferChildren) !== false;
     if (!search && !allowEmpty) {
       return res.status(400).json({ error: "search is required." });
     }
@@ -14323,15 +23645,26 @@ router.get("/church-life/household/member-candidates", requireAuth, requireChurc
     const compatibleRows = rows.filter((row) =>
       isChurchHouseholdAddressCompatible(parentAddress, toChurchProfileAddressObject(row || {}))
     );
+    let filteredRows = includeAll ? rows : compatibleRows;
+    let fallbackApplied = false;
+    if (!filteredRows.length && !includeAll && rows.length) {
+      filteredRows = rows;
+      fallbackApplied = true;
+    }
+    const rankedRows = sortChurchHouseholdMemberCandidates(filteredRows, { preferChildren });
 
     return res.json({
       ok: true,
-      members: compatibleRows.map(normalizeChurchHouseholdMemberCandidateRow),
+      members: rankedRows.map(normalizeChurchHouseholdMemberCandidateRow),
       meta: {
         search: search || null,
         limit,
-        returned: compatibleRows.length,
-        sameAddressOnly: true,
+        returned: rankedRows.length,
+        sameAddressOnly: !includeAll,
+        includeAll,
+        preferChildren,
+        fallbackApplied,
+        parentMemberPk,
       },
     });
   } catch (err) {
@@ -14583,6 +23916,8 @@ router.post("/church-life/household/children", requireAuth, requireChurchGrowthA
     if (!churchId) return;
 
     const parentMemberPk = String(req.user.id || "").trim();
+    const parentMember = await findMemberInChurchByUuid(churchId, parentMemberPk);
+    if (!parentMember) return res.status(403).json({ error: "Your profile is not linked for household child management." });
     const childLinkResolution = await resolveChurchHouseholdChildMemberLink({
       churchId,
       parentMemberPk,
@@ -14592,12 +23927,10 @@ router.post("/church-life/household/children", requireAuth, requireChurchGrowthA
     if (childLinkResolution?.error) {
       return res.status(Number(childLinkResolution.status || 400)).json({ error: childLinkResolution.error });
     }
-    const childMemberPk = childLinkResolution.childMemberPk || null;
-    const linkedChild = childLinkResolution.linkedChild || null;
+    let childMemberPk = childLinkResolution.childMemberPk || null;
+    let linkedChild = childLinkResolution.linkedChild || null;
 
-    const childName = String(req.body?.childName || "")
-      .trim()
-      .slice(0, 160);
+    const childName = formatChurchPersonName(req.body?.childName).slice(0, 160);
     const dateOfBirthInput = req.body?.dateOfBirth;
     let dateOfBirth = null;
     if (typeof dateOfBirthInput !== "undefined" && dateOfBirthInput !== null && dateOfBirthInput !== "") {
@@ -14618,9 +23951,25 @@ router.post("/church-life/household/children", requireAuth, requireChurchGrowthA
     const shareAddressInput = req.body?.shareAddress;
     const shareAddress = typeof shareAddressInput === "undefined" ? true : toBoolean(shareAddressInput) !== false;
     const overwriteAddress = toBoolean(req.body?.overwriteAddress) === true;
+    const overwriteEmergencyContact = toBoolean(req.body?.overwriteEmergencyContact) === true;
     const resolvedName = childName || linkedChild?.fullName || "";
     if (!resolvedName) {
       return res.status(400).json({ error: "childName is required unless childMemberPk is provided." });
+    }
+
+    if (!childMemberPk) {
+      const createdChildMember = await provisionChurchHouseholdChildMember({
+        churchId,
+        parentMember,
+        childName: resolvedName,
+        dateOfBirth,
+        relationship,
+        actorId: req.user?.id || null,
+      });
+      if (createdChildMember?.id) {
+        childMemberPk = createdChildMember.id;
+        linkedChild = createdChildMember;
+      }
     }
 
     let addressCompatibility = null;
@@ -14636,6 +23985,25 @@ router.post("/church-life/household/children", requireAuth, requireChurchGrowthA
           code: "HOUSEHOLD_ADDRESS_MISMATCH",
         });
       }
+    }
+
+    const existingChild = await findChurchHouseholdChildDuplicate({
+      churchId,
+      parentMemberPk,
+      childMemberPk,
+      childName: resolvedName,
+      dateOfBirth,
+      schoolGrade,
+    });
+    if (existingChild?.id) {
+      return res.status(409).json({
+        error:
+          existingChild.active === false
+            ? "This child already exists in your household and is currently inactive."
+            : "This child already exists in your household.",
+        code: "HOUSEHOLD_CHILD_ALREADY_EXISTS",
+        child: normalizeChurchHouseholdChildRow(existingChild),
+      });
     }
 
     const row = await db.one(
@@ -14710,9 +24078,19 @@ router.post("/church-life/household/children", requireAuth, requireChurchGrowthA
         churchId,
         parentMemberPk,
         childMemberPk: linkedChild.id,
-        direction: addressCompatibility?.syncDirection || null,
+        direction: "parent_to_child",
         actorId: req.user?.id || null,
         overwrite: overwriteAddress,
+      });
+    }
+    let emergencyContactSync = { updated: false, copiedFields: [] };
+    if (linkedChild?.id) {
+      emergencyContactSync = await syncChurchHouseholdEmergencyContactFromParent({
+        churchId,
+        parentMemberPk,
+        childMemberPk: linkedChild.id,
+        actorId: req.user?.id || null,
+        overwrite: overwriteEmergencyContact,
       });
     }
 
@@ -14722,6 +24100,10 @@ router.post("/church-life/household/children", requireAuth, requireChurchGrowthA
       addressSync: {
         updated: addressSync?.updated === true,
         copiedFields: Array.isArray(addressSync?.copiedFields) ? addressSync.copiedFields : [],
+      },
+      emergencyContactSync: {
+        updated: emergencyContactSync?.updated === true,
+        copiedFields: Array.isArray(emergencyContactSync?.copiedFields) ? emergencyContactSync.copiedFields : [],
       },
     });
   } catch (err) {
@@ -14787,12 +24169,11 @@ router.patch("/church-life/household/children/:childId", requireAuth, requireChu
         linkedChild = childLinkResolution.linkedChild || null;
       }
     }
+    const childLinkChanged = String(childMemberPk || "") !== String(current.childMemberPk || "");
 
-    const childName = String(
+    const childName = formatChurchPersonName(
       typeof req.body?.childName === "undefined" ? current.childName || "" : req.body?.childName || ""
-    )
-      .trim()
-      .slice(0, 160);
+    ).slice(0, 160);
     const dateOfBirthInput =
       typeof req.body?.dateOfBirth === "undefined" ? formatDateIsoLike(current.dateOfBirth) : req.body?.dateOfBirth;
     let dateOfBirth = null;
@@ -14823,7 +24204,8 @@ router.patch("/church-life/household/children/:childId", requireAuth, requireChu
     }
 
     let addressCompatibility = null;
-    if (childMemberPk) {
+    const requiresHouseholdAddressCheck = childLinkChanged || shareAddress;
+    if (childMemberPk && requiresHouseholdAddressCheck) {
       addressCompatibility = await resolveChurchHouseholdAddressCompatibility({
         churchId,
         parentMemberPk,
@@ -14856,6 +24238,13 @@ router.patch("/church-life/household/children/:childId", requireAuth, requireChu
       `,
       [childId, churchId, parentMemberPk, childMemberPk, childName || null, dateOfBirth, gender, relationship, schoolGrade, notes, active, req.user.id]
     );
+
+    const childNameSync = await syncChurchHouseholdChildNameToLinkedMember({
+      churchId,
+      childMemberPk,
+      relationship,
+      childName,
+    });
 
     const withNames = await db.one(
       `
@@ -14901,6 +24290,10 @@ router.patch("/church-life/household/children/:childId", requireAuth, requireChu
     return res.json({
       ok: true,
       child: normalizeChurchHouseholdChildRow(withNames),
+      childNameSync: {
+        updated: childNameSync?.updated === true,
+        reason: childNameSync?.reason || null,
+      },
       addressSync: {
         updated: addressSync?.updated === true,
         copiedFields: Array.isArray(addressSync?.copiedFields) ? addressSync.copiedFields : [],
@@ -14950,7 +24343,7 @@ router.delete("/church-life/household/children/:childId", requireAuth, requireCh
 });
 
 router.get(
-  "/admin/church-life/children-household",
+  ["/admin/church-life/children-household", "/admin/church-life/household/children"],
   requireChurchLifeStaff,
   requireAdminPortalTabsAny("operations"),
   requireChurchGrowthActive,
@@ -14961,30 +24354,348 @@ router.get(
       if (!churchId) return;
 
       const parentRef = String(req.query?.parentRef || req.query?.memberRef || req.query?.memberId || "").trim();
-      if (!parentRef) return res.status(400).json({ error: "parentRef is required." });
+      const limit = parseChurchLifeLimit(req.query?.limit, 120, 600);
+      const includeAll = toBoolean(req.query?.includeAll) === true || !parentRef;
+      const source = ["HOUSEHOLD", "WALK_IN"].includes(String(req.query?.source || "").trim().toUpperCase())
+        ? String(req.query?.source || "").trim().toUpperCase()
+        : "ALL";
+      let parent = null;
+      let children = [];
 
-      const parent = await findChurchMemberByReference(churchId, parentRef);
-      if (!parent) return res.status(404).json({ error: "Parent member not found in this church." });
+      if (includeAll) {
+        const [householdRows, walkInRows, recentHouseholdRows] = await Promise.all([
+          listAllChurchHouseholdChildren({ churchId, limit }),
+          db.manyOrNone(
+            `
+            select
+              ('walkin:' || md5(
+                lower(trim(coalesce(cc.child_name, ''))) || '|' ||
+                lower(trim(coalesce(cc.parent_name, ''))) || '|' ||
+                lower(trim(coalesce(cc.parent_phone, ''))) || '|' ||
+                lower(trim(coalesce(cc.parent_email, '')))
+              )) as "selectionKey",
+              nullif(trim(cc.child_name), '') as "childName",
+              nullif(trim(cc.parent_name), '') as "parentMemberName",
+              nullif(trim(cc.parent_phone), '') as "parentPhone",
+              nullif(trim(cc.parent_email), '') as "parentEmail",
+              max(cc.checked_in_at) as "lastSeenAt"
+            from church_children_checkins cc
+            where cc.church_id = $1
+              and cc.household_child_id is null
+              and nullif(trim(cc.child_name), '') is not null
+            group by 1, 2, 3, 4, 5
+            order by max(cc.checked_in_at) desc
+            limit $2
+            `,
+            [churchId, limit]
+          ),
+          db.manyOrNone(
+            `
+            select
+              cc.household_child_id as "householdChildId",
+              nullif(trim(cc.child_name), '') as "childName",
+              nullif(trim(cc.parent_name), '') as "parentMemberName",
+              nullif(trim(cc.parent_phone), '') as "parentPhone",
+              nullif(trim(cc.parent_email), '') as "parentEmail",
+              max(cc.checked_in_at) as "lastSeenAt",
+              ('recent:' || md5(
+                coalesce(cc.household_child_id::text, '') || '|' ||
+                lower(trim(coalesce(cc.child_name, ''))) || '|' ||
+                lower(trim(coalesce(cc.parent_name, ''))) || '|' ||
+                lower(trim(coalesce(cc.parent_phone, ''))) || '|' ||
+                lower(trim(coalesce(cc.parent_email, '')))
+              )) as "selectionKey"
+            from church_children_checkins cc
+            where cc.church_id = $1
+              and cc.household_child_id is not null
+              and nullif(trim(cc.child_name), '') is not null
+              and cc.checked_in_at >= now() - interval '120 days'
+            group by 1, 2, 3, 4, 5, 7
+            order by max(cc.checked_in_at) desc
+            limit $2
+            `,
+            [churchId, limit]
+          ),
+        ]);
 
-      const limit = parseChurchLifeLimit(req.query?.limit, 80, 200);
-      const rows = await listChurchHouseholdChildren({
-        churchId,
-        parentMemberPk: parent.id,
-        includeInactive: false,
-        limit,
-      });
+        const uniqueTextList = (valuesRaw) => {
+          const values = Array.isArray(valuesRaw) ? valuesRaw : [];
+          const seen = new Set();
+          const out = [];
+          values.forEach((value) => {
+            const text = String(value || "").trim();
+            if (!text) return;
+            const key = text.toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            out.push(text);
+          });
+          return out;
+        };
+        const joinUniqueText = (valuesRaw, separator = " / ") => {
+          const list = uniqueTextList(valuesRaw);
+          return list.length ? list.join(separator) : null;
+        };
+        const walkInChildren = walkInRows.map((row) => ({
+          id: null,
+          churchId,
+          parentMemberPk: null,
+          parentMemberId: null,
+          parentMemberName: row?.parentMemberName || null,
+          childMemberPk: null,
+          childMemberId: null,
+          childMemberName: null,
+          childName: row?.childName || null,
+          dateOfBirth: null,
+          age: null,
+          ageGroup: "UNKNOWN",
+          gender: "UNKNOWN",
+          relationship: "OTHER",
+          schoolGrade: null,
+          notes: null,
+          active: true,
+          createdAt: row?.lastSeenAt || null,
+          updatedAt: row?.lastSeenAt || null,
+          source: "WALK_IN",
+          selectionKey: row?.selectionKey || null,
+          parentPhone: row?.parentPhone || null,
+          parentEmail: row?.parentEmail || null,
+          lastSeenAt: row?.lastSeenAt || null,
+        }));
+        const eligibleHouseholdRows = householdRows.filter((row) => isChildrenChurchEligibleHouseholdRow(row));
+        const normalizeSignatureToken = (value) =>
+          String(value || "")
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, " ");
+        const buildChildParentSignature = (childName, parentPhone, parentEmail, parentName) => {
+          const childToken = normalizeSignatureToken(childName);
+          if (!childToken) return "";
+          const phoneToken = normalizePhoneIdentity(parentPhone);
+          const emailToken = normalizeEmailIdentity(parentEmail);
+          const guardianToken = normalizeSignatureToken(parentName);
+          const parentToken = phoneToken || emailToken || guardianToken;
+          return parentToken ? `${childToken}|${parentToken}` : "";
+        };
+        const householdChildGroupMap = new Map();
+        eligibleHouseholdRows.forEach((row) => {
+          const normalized = normalizeChurchHouseholdChildRow(row);
+          const childMemberPk = String(normalized?.childMemberPk || "").trim();
+          const childNameToken = normalizeSignatureToken(normalized?.childName || "");
+          const dobToken = String(normalized?.dateOfBirth || "").trim();
+          const gradeToken = normalizeSignatureToken(normalized?.schoolGrade || "");
+          const key = childMemberPk ? `member:${childMemberPk}` : `name:${childNameToken}|dob:${dobToken}|grade:${gradeToken}`;
+          if (!key || key === "name:|dob:|grade:") return;
+
+          const existing = householdChildGroupMap.get(key);
+          const rowStamp = String(row?.updatedAt || row?.createdAt || "").trim() || null;
+          if (!existing) {
+            householdChildGroupMap.set(key, {
+              primaryRow: row,
+              lastSeenAt: rowStamp,
+              parentMemberPks: [row?.parentMemberPk || null],
+              parentMemberIds: [row?.parentMemberId || null],
+              parentNames: [row?.parentMemberName || null],
+              parentPhones: [row?.parentPhone || null],
+              parentEmails: [row?.parentEmail || null],
+              householdChildIds: [row?.id || null],
+            });
+            return;
+          }
+
+          const existingPrimaryTs = Date.parse(String(existing?.primaryRow?.updatedAt || existing?.primaryRow?.createdAt || ""));
+          const nextPrimaryTs = Date.parse(String(row?.updatedAt || row?.createdAt || ""));
+          if (Number.isFinite(nextPrimaryTs) && (!Number.isFinite(existingPrimaryTs) || nextPrimaryTs > existingPrimaryTs)) {
+            existing.primaryRow = row;
+          }
+          const existingLastTs = Date.parse(String(existing?.lastSeenAt || ""));
+          const nextLastTs = Date.parse(String(rowStamp || ""));
+          if (Number.isFinite(nextLastTs) && (!Number.isFinite(existingLastTs) || nextLastTs > existingLastTs)) {
+            existing.lastSeenAt = rowStamp;
+          }
+          existing.parentMemberPks.push(row?.parentMemberPk || null);
+          existing.parentMemberIds.push(row?.parentMemberId || null);
+          existing.parentNames.push(row?.parentMemberName || null);
+          existing.parentPhones.push(row?.parentPhone || null);
+          existing.parentEmails.push(row?.parentEmail || null);
+          existing.householdChildIds.push(row?.id || null);
+        });
+        const householdChildren = Array.from(householdChildGroupMap.values())
+          .map((grouped) => {
+            const primary = grouped?.primaryRow || null;
+            if (!primary) return null;
+            const normalized = normalizeChurchHouseholdChildRow(primary);
+            const selectionKey = String(primary?.id || normalized?.id || "").trim();
+            if (!selectionKey) return null;
+            const parentMemberPks = uniqueTextList(grouped?.parentMemberPks || []);
+            const parentMemberIds = uniqueTextList(grouped?.parentMemberIds || []);
+            const parentNames = uniqueTextList(grouped?.parentNames || []);
+            const parentPhones = uniqueTextList(grouped?.parentPhones || []);
+            const parentEmails = uniqueTextList(grouped?.parentEmails || []);
+            const householdChildIds = uniqueTextList(grouped?.householdChildIds || []);
+            return {
+              ...normalized,
+              id: selectionKey,
+              parentMemberPk: String(primary?.parentMemberPk || normalized?.parentMemberPk || "").trim() || null,
+              parentMemberPks,
+              parentMemberId: joinUniqueText(parentMemberIds),
+              parentMemberIds,
+              parentMemberName: joinUniqueText(parentNames),
+              parentMemberNames: parentNames,
+              parentPhone: joinUniqueText(parentPhones),
+              parentPhones,
+              parentEmail: joinUniqueText(parentEmails),
+              parentEmails,
+              householdChildIds,
+              source: "HOUSEHOLD",
+              selectionKey,
+              lastSeenAt: grouped?.lastSeenAt || normalized?.updatedAt || normalized?.createdAt || null,
+            };
+          })
+          .filter(Boolean);
+        const ineligibleHouseholdChildIdSet = new Set(
+          householdRows
+            .filter((row) => !isChildrenChurchEligibleHouseholdRow(row))
+            .map((row) => String(row?.id || "").trim())
+            .filter(Boolean)
+        );
+        const householdChildIdSet = new Set(
+          householdChildren
+            .map((row) => String(row?.id || "").trim())
+            .filter(Boolean)
+        );
+        const recentHouseholdFallbackRows = recentHouseholdRows
+          .map((row) => {
+            const householdChildId = String(row?.householdChildId || "").trim();
+            if (householdChildId && ineligibleHouseholdChildIdSet.has(householdChildId)) return null;
+            if (!householdChildId || householdChildIdSet.has(householdChildId)) return null;
+            const selectionKey = String(row?.selectionKey || "").trim();
+            const childName = String(row?.childName || "").trim();
+            if (!selectionKey || !childName) return null;
+            return {
+              id: null,
+              churchId,
+              parentMemberPk: null,
+              parentMemberId: null,
+              parentMemberName: row?.parentMemberName || null,
+              childMemberPk: null,
+              childMemberId: null,
+              childMemberName: null,
+              childName,
+              dateOfBirth: null,
+              age: null,
+              ageGroup: "UNKNOWN",
+              gender: "UNKNOWN",
+              relationship: "OTHER",
+              schoolGrade: null,
+              notes: null,
+              active: true,
+              createdAt: row?.lastSeenAt || null,
+              updatedAt: row?.lastSeenAt || null,
+              source: "WALK_IN",
+              selectionKey,
+              parentPhone: row?.parentPhone || null,
+              parentEmail: row?.parentEmail || null,
+              lastSeenAt: row?.lastSeenAt || null,
+            };
+          })
+          .filter(Boolean);
+        const linkedChildSignatures = new Set(
+          eligibleHouseholdRows
+            .map((row) =>
+              buildChildParentSignature(
+                row?.childName,
+                row?.parentPhone,
+                row?.parentEmail,
+                row?.parentMemberName || row?.parentName || row?.parentMemberId
+              )
+            )
+            .filter(Boolean)
+        );
+        const fallbackWalkInRows = [...walkInChildren, ...recentHouseholdFallbackRows];
+        const seenFallbackSignatures = new Set();
+        const seenFallbackSelectionKeys = new Set();
+        const dedupedWalkInChildren = fallbackWalkInRows.filter((row) => {
+          const selectionKey = String(row?.selectionKey || "").trim();
+          if (!selectionKey || seenFallbackSelectionKeys.has(selectionKey)) return false;
+          seenFallbackSelectionKeys.add(selectionKey);
+          const signature = buildChildParentSignature(
+            row?.childName,
+            row?.parentPhone,
+            row?.parentEmail,
+            row?.parentMemberName || row?.parentName
+          );
+          if (!signature) return true;
+          if (linkedChildSignatures.has(signature)) return false;
+          if (seenFallbackSignatures.has(signature)) return false;
+          seenFallbackSignatures.add(signature);
+          return true;
+        });
+        const merged = [...householdChildren, ...dedupedWalkInChildren]
+          .filter((row) => row && row.childName && row.selectionKey)
+          .sort((a, b) => String(b?.lastSeenAt || b?.updatedAt || "").localeCompare(String(a?.lastSeenAt || a?.updatedAt || "")));
+        const seen = new Set();
+        children = merged.filter((row) => {
+          const key = String(row.selectionKey || "").trim();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      } else {
+        parent = await findChurchMemberByReference(churchId, parentRef);
+        if (!parent) return res.status(404).json({ error: "Parent member not found in this church." });
+
+        const rows = await listChurchHouseholdChildren({
+          churchId,
+          parentMemberPk: parent.id,
+          includeInactive: false,
+          limit,
+        });
+        children = rows
+          .filter((row) => isChildrenChurchEligibleHouseholdRow(row))
+          .map((row) => ({
+          ...normalizeChurchHouseholdChildRow(row),
+          source: "HOUSEHOLD",
+          selectionKey: String(row?.id || ""),
+          parentMemberPks: [String(parent?.id || "").trim()].filter(Boolean),
+          parentMemberIds: [String(parent?.member_id || "").trim()].filter(Boolean),
+          parentMemberNames: [String(parent?.full_name || "").trim()].filter(Boolean),
+          parentPhone: parent?.phone || null,
+          parentPhones: [String(parent?.phone || "").trim()].filter(Boolean),
+          parentEmail: parent?.email || null,
+          parentEmails: [String(parent?.email || "").trim()].filter(Boolean),
+          householdChildIds: [String(row?.id || "").trim()].filter(Boolean),
+          lastSeenAt: row?.updatedAt || row?.createdAt || null,
+        }));
+      }
+
+      const filteredChildren = source === "ALL"
+        ? children
+        : children.filter((row) => String(row?.source || "").trim().toUpperCase() === source);
+      const limitedChildren = filteredChildren.slice(0, limit);
 
       return res.json({
         ok: true,
-        parent: {
-          memberPk: parent.id,
-          memberId: parent.member_id || null,
-          fullName: parent.full_name || null,
-          phone: parent.phone || null,
-          email: parent.email || null,
+        parent: parent
+          ? {
+              memberPk: parent.id,
+              memberId: parent.member_id || null,
+              fullName: parent.full_name || null,
+              phone: parent.phone || null,
+              email: parent.email || null,
+            }
+          : null,
+        children: limitedChildren,
+        meta: {
+          limit,
+          returned: limitedChildren.length,
+          includeAll,
+          source,
+          sourceBreakdown: {
+            household: limitedChildren.filter((row) => String(row?.source || "").toUpperCase() === "HOUSEHOLD").length,
+            walkIn: limitedChildren.filter((row) => String(row?.source || "").toUpperCase() === "WALK_IN").length,
+          },
         },
-        children: rows.map(normalizeChurchHouseholdChildRow),
-        meta: { limit, returned: rows.length },
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -14993,6 +24704,91 @@ router.get(
           .json({ error: "Children's Church household profiles are not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/children-household] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.patch(
+  [
+    "/admin/church-life/children-household/walk-ins/:selectionKey",
+    "/admin/church-life/household/children/walk-ins/:selectionKey",
+  ],
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("profiles.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const selectionKey = String(req.params?.selectionKey || "")
+        .trim()
+        .toLowerCase();
+      if (!/^walkin:[a-f0-9]{32}$/.test(selectionKey)) {
+        return res.status(400).json({ error: "Invalid walk-in selection key." });
+      }
+
+      const childName = formatChurchPersonName(req.body?.childName).slice(0, 160);
+      const parentName =
+        formatChurchPersonName(req.body?.parentName).slice(0, 160) || null;
+      const parentPhone =
+        String(req.body?.parentPhone || "")
+          .trim()
+          .slice(0, 40) || null;
+      const parentEmailRaw =
+        String(req.body?.parentEmail || "")
+          .trim()
+          .slice(0, 160) || null;
+      const parentEmail = parentEmailRaw ? normalizeEmailIdentity(parentEmailRaw) : null;
+
+      if (!childName) return res.status(400).json({ error: "childName is required." });
+
+      const updatedRows = await db.manyOrNone(
+        `
+        update church_children_checkins
+        set
+          child_name = $3,
+          parent_name = $4,
+          parent_phone = $5,
+          parent_email = $6,
+          updated_at = now()
+        where church_id = $1
+          and household_child_id is null
+          and ('walkin:' || md5(
+            lower(trim(coalesce(child_name, ''))) || '|' ||
+            lower(trim(coalesce(parent_name, ''))) || '|' ||
+            lower(trim(coalesce(parent_phone, ''))) || '|' ||
+            lower(trim(coalesce(parent_email, '')))
+          )) = $2
+        returning id
+        `,
+        [churchId, selectionKey, childName, parentName, parentPhone, parentEmail]
+      );
+
+      if (!updatedRows.length) {
+        return res.status(404).json({ error: "Walk-in child record not found or already linked." });
+      }
+
+      return res.json({
+        ok: true,
+        updatedCount: updatedRows.length,
+        child: {
+          source: "WALK_IN",
+          childName,
+          parentName,
+          parentPhone,
+          parentEmail,
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res
+          .status(503)
+          .json({ error: "Children's Church household profiles are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/children-household] walk-in patch error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -15011,12 +24807,13 @@ router.post(
 
       const serviceId = String(req.body?.serviceId || "").trim();
       const requestedHouseholdChildId = String(req.body?.householdChildId || "").trim();
-      const walkInChildName = String(req.body?.childName || "")
-        .trim()
-        .slice(0, 160);
-      const walkInParentName = String(req.body?.parentName || "")
-        .trim()
-        .slice(0, 160);
+      const requestedHouseholdChildIdsRaw = Array.isArray(req.body?.householdChildIds) ? req.body.householdChildIds : [];
+      const requestedHouseholdChildIds = requestedHouseholdChildIdsRaw
+        .map((value) => String(value || "").trim())
+        .filter((value, index, list) => UUID_REGEX.test(value) && list.indexOf(value) === index)
+        .slice(0, 20);
+      const walkInChildName = formatChurchPersonName(req.body?.childName).slice(0, 160);
+      const walkInParentName = formatChurchPersonName(req.body?.parentName).slice(0, 160);
       const walkInParentPhone = String(req.body?.parentPhone || "")
         .trim()
         .slice(0, 40);
@@ -15036,14 +24833,24 @@ router.post(
 
       if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "serviceId is required." });
 
-      const hasHouseholdChildId = UUID_REGEX.test(requestedHouseholdChildId);
-      if (!hasHouseholdChildId && !walkInChildName) {
+      const householdChildCandidates = [
+        requestedHouseholdChildId,
+        ...requestedHouseholdChildIds,
+      ].filter((value, index, list) => UUID_REGEX.test(value) && list.indexOf(value) === index);
+      const hasHouseholdChildCandidate = householdChildCandidates.length > 0;
+      if (!hasHouseholdChildCandidate && !walkInChildName) {
         return res.status(400).json({ error: "householdChildId or childName is required." });
       }
 
       const service = await findChurchServiceById(churchId, serviceId, campusId);
       if (!service) return res.status(404).json({ error: "Service not found." });
+      if (isConnectGroupService(service)) {
+        return res.status(409).json(buildConnectGroupCheckinBlockedError(service));
+      }
       if (!service.published) return res.status(400).json({ error: "This service is not available for children check-in." });
+      if (isChurchServiceClosed(service)) {
+        return res.status(409).json({ error: "This service is closed because its date has passed.", code: "SERVICE_CLOSED" });
+      }
       const finalCampusId = campusId || service.campusId || null;
 
       let child = null;
@@ -15055,16 +24862,21 @@ router.post(
       let parentEmail = null;
       let childName = walkInChildName || null;
 
-      if (hasHouseholdChildId) {
-        householdChildId = requestedHouseholdChildId;
-        child = await findChurchHouseholdChildById(churchId, householdChildId);
+      if (hasHouseholdChildCandidate) {
+        for (const candidateId of householdChildCandidates) {
+          const candidateChild = await findChurchHouseholdChildById(churchId, candidateId);
+          if (!candidateChild || candidateChild.active === false) continue;
+          householdChildId = candidateId;
+          child = candidateChild;
+          break;
+        }
         if (!child || child.active === false) return res.status(404).json({ error: "Child profile not found or inactive." });
 
         parentMemberPk = child.parentMemberPk;
         parentMemberId = child.parentMemberId || null;
-        parentName = child.parentName || null;
-        parentPhone = child.parentPhone || null;
-        parentEmail = child.parentEmail || null;
+        parentName = child.parentName || walkInParentName || null;
+        parentPhone = child.parentPhone || walkInParentPhone || null;
+        parentEmail = child.parentEmail || walkInParentEmail || null;
         childName = child.childName || child.childMemberId || walkInChildName || "Child";
       } else {
         parentName = walkInParentName || null;
@@ -15092,6 +24904,22 @@ router.post(
             error: "This child is already checked in for the selected service.",
             code: "CHILD_ALREADY_CHECKED_IN",
             checkIn: current ? normalizeChurchChildCheckInRow(current, { includeParentContact: true }) : null,
+          });
+        }
+      } else {
+        const existingWalkIn = await findOpenWalkInChildCheckInDuplicate({
+          churchId,
+          serviceId,
+          childName,
+          parentName,
+          parentPhone,
+          parentEmail,
+        });
+        if (existingWalkIn?.id) {
+          return res.status(409).json({
+            error: "This walk-in child is already checked in for the selected service.",
+            code: "WALK_IN_CHILD_ALREADY_CHECKED_IN",
+            checkIn: normalizeChurchChildCheckInRow(existingWalkIn, { includeParentContact: true }),
           });
         }
       }
@@ -15139,6 +24967,11 @@ router.post(
       );
 
       const saved = await findChurchChildCheckInRecord(churchId, insertRow.id);
+      await trySyncChurchAttendanceFromCheckins({
+        churchId,
+        serviceId,
+        actorId: req.user?.id || null,
+      });
 
       return res.status(201).json({
         ok: true,
@@ -15187,8 +25020,11 @@ router.get(
         if (!UUID_REGEX.test(requestedServiceId)) return res.status(400).json({ error: "serviceId must be a UUID." });
         service = await findChurchServiceById(churchId, requestedServiceId, campusId);
         if (!service) return res.status(404).json({ error: "Service not found." });
+        if (isConnectGroupService(service)) {
+          return res.status(409).json(buildConnectGroupCheckinBlockedError(service));
+        }
       } else {
-        service = await findLatestChurchService(churchId, campusId);
+        service = await findLatestChurchService(churchId, campusId, { includePast: false, requirePublished: true });
       }
 
       if (!service) {
@@ -15338,6 +25174,9 @@ router.get(["/church-life/children-check-ins", "/church-life/children/check-ins"
       if (!UUID_REGEX.test(requestedServiceId)) return res.status(400).json({ error: "serviceId must be a UUID." });
       service = await findChurchServiceById(churchId, requestedServiceId, campusId);
       if (!service) return res.status(404).json({ error: "Service not found." });
+      if (isConnectGroupService(service)) {
+        return res.status(409).json(buildConnectGroupCheckinBlockedError(service));
+      }
     }
 
     const rows = await listChurchChildCheckIns({
@@ -15455,6 +25294,7 @@ router.get(
           g.code,
           g.group_type as "groupType",
           g.description,
+          g.default_location as "defaultLocation",
           g.leader_member_pk as "leaderMemberPk",
           leader.member_id as "leaderMemberId",
           leader.full_name as "leaderName",
@@ -15507,6 +25347,7 @@ router.post(
       const code = String(req.body?.code || "").trim().slice(0, 40) || null;
       const groupType = normalizeChurchGroupType(req.body?.groupType);
       const description = String(req.body?.description || "").trim().slice(0, 2000) || null;
+      const defaultLocation = String(req.body?.defaultLocation || "").trim().slice(0, 250) || null;
       const active = toBoolean(req.body?.active) !== false;
       const leaderMemberPk = String(req.body?.leaderMemberPk || "").trim();
       let leader = null;
@@ -15518,9 +25359,9 @@ router.post(
       const row = await db.one(
         `
         insert into church_groups (
-          church_id, name, code, group_type, description, leader_member_pk, active, created_by, updated_by
+          church_id, name, code, group_type, description, default_location, leader_member_pk, active, created_by, updated_by
         )
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$8)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
         returning
           id,
           church_id as "churchId",
@@ -15528,12 +25369,13 @@ router.post(
           code,
           group_type as "groupType",
           description,
+          default_location as "defaultLocation",
           leader_member_pk as "leaderMemberPk",
           active,
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
-        [churchId, name, code, groupType, description, leader?.id || null, active, req.user?.id || null]
+        [churchId, name, code, groupType, description, defaultLocation, leader?.id || null, active, req.user?.id || null]
       );
 
       return res.status(201).json({
@@ -15578,6 +25420,7 @@ router.patch(
           code,
           group_type as "groupType",
           description,
+          default_location as "defaultLocation",
           leader_member_pk as "leaderMemberPk",
           active
         from church_groups
@@ -15600,6 +25443,10 @@ router.patch(
         String(typeof req.body?.description === "undefined" ? current.description || "" : req.body?.description || "")
           .trim()
           .slice(0, 2000) || null;
+      const defaultLocation =
+        String(typeof req.body?.defaultLocation === "undefined" ? current.defaultLocation || "" : req.body?.defaultLocation || "")
+          .trim()
+          .slice(0, 250) || null;
       const active = typeof req.body?.active === "undefined" ? current.active !== false : toBoolean(req.body?.active) !== false;
 
       let leaderMemberPk = current.leaderMemberPk || null;
@@ -15622,9 +25469,10 @@ router.patch(
           code = $4,
           group_type = $5,
           description = $6,
-          leader_member_pk = $7,
-          active = $8,
-          updated_by = $9,
+          default_location = $7,
+          leader_member_pk = $8,
+          active = $9,
+          updated_by = $10,
           updated_at = now()
         where id = $1 and church_id = $2
         returning
@@ -15634,12 +25482,13 @@ router.patch(
           code,
           group_type as "groupType",
           description,
+          default_location as "defaultLocation",
           leader_member_pk as "leaderMemberPk",
           active,
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
-        [groupId, churchId, name, code, groupType, description, leaderMemberPk, active, req.user?.id || null]
+        [groupId, churchId, name, code, groupType, description, defaultLocation, leaderMemberPk, active, req.user?.id || null]
       );
 
       const leaderNameRow = leaderMemberPk
@@ -15853,12 +25702,16 @@ router.get(
           gm.id,
           gm.church_id as "churchId",
           gm.group_id as "groupId",
+          gm.service_id as "serviceId",
           gm.meeting_date as "meetingDate",
           gm.starts_at as "startsAt",
           gm.ends_at as "endsAt",
           gm.location,
           gm.notes,
           gm.status,
+          coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
+          s.service_name as "serviceName",
+          s.published as "servicePublished",
           gm.created_at as "createdAt",
           gm.updated_at as "updatedAt",
           coalesce(agg.total, 0)::int as "attendanceCount",
@@ -15867,6 +25720,7 @@ router.get(
           coalesce(agg.absent_count, 0)::int as "absentCount",
           coalesce(agg.excused_count, 0)::int as "excusedCount"
         from church_group_meetings gm
+        left join church_services s on s.id = gm.service_id and s.church_id = gm.church_id
         left join lateral (
           select
             count(*)::int as total,
@@ -15933,35 +25787,76 @@ router.post(
         return res.status(400).json({ error: "endsAt cannot be before startsAt." });
       }
       const status = normalizeChurchGroupMeetingStatus(req.body?.status || "SCHEDULED");
-      const location = String(req.body?.location || "").trim().slice(0, 250) || null;
+      const hasLocationInput = Object.prototype.hasOwnProperty.call(req.body || {}, "location");
+      const requestedLocation = String(req.body?.location || "").trim().slice(0, 250) || null;
+      const location = hasLocationInput
+        ? requestedLocation
+        : String(group?.defaultLocation || "").trim().slice(0, 250) || null;
       const notes = String(req.body?.notes || "").trim().slice(0, 2000) || null;
 
-      const row = await db.one(
-        `
-        insert into church_group_meetings (
-          church_id, group_id, meeting_date, starts_at, ends_at, location, notes, status, created_by, updated_by
-        )
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
-        returning
-          id,
-          church_id as "churchId",
-          group_id as "groupId",
-          meeting_date as "meetingDate",
-          starts_at as "startsAt",
-          ends_at as "endsAt",
-          location,
-          notes,
-          status,
-          created_at as "createdAt",
-          updated_at as "updatedAt"
-        `,
-        [churchId, groupId, meetingDate, startsAt, endsAt, location, notes, status, req.user?.id || null]
-      );
+      const actorId = req.user?.id || null;
+      const { meetingRow, linkedService, linkedAttendance, groupRow } = await db.tx(async (t) => {
+        let groupForSync = group;
+        if (hasLocationInput) {
+          await t.none(
+            `
+            update church_groups
+            set
+              default_location = $3,
+              updated_by = coalesce($4::uuid, updated_by),
+              updated_at = now()
+            where church_id = $1
+              and id = $2
+            `,
+            [churchId, groupId, location, actorId]
+          );
+          groupForSync = (await findChurchGroupById(churchId, groupId, { tx: t })) || { ...group, defaultLocation: location };
+        }
+
+        const insertedMeeting = await t.one(
+          `
+          insert into church_group_meetings (
+            church_id, group_id, meeting_date, starts_at, ends_at, location, notes, status, created_by, updated_by
+          )
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
+          returning
+            id,
+            church_id as "churchId",
+            group_id as "groupId",
+            service_id as "serviceId",
+            meeting_date as "meetingDate",
+            starts_at as "startsAt",
+            ends_at as "endsAt",
+            location,
+            notes,
+            status,
+            created_at as "createdAt",
+            updated_at as "updatedAt"
+          `,
+          [churchId, groupId, meetingDate, startsAt, endsAt, location, notes, status, actorId]
+        );
+        const service = await syncConnectGroupMeetingServiceLink({
+          churchId,
+          group: groupForSync,
+          meeting: insertedMeeting,
+          actorId,
+          tx: t,
+        });
+        const meetingRow = {
+          ...insertedMeeting,
+          serviceId: service?.id || insertedMeeting?.serviceId || null,
+          serviceCategory: service?.serviceCategory || null,
+          serviceName: service?.serviceName || null,
+          servicePublished: service?.published === true,
+        };
+        return { meetingRow, linkedService: service, groupRow: groupForSync };
+      });
 
       return res.status(201).json({
         ok: true,
-        group: normalizeChurchGroupRow(group),
-        meeting: normalizeChurchGroupMeetingRow(row),
+        group: normalizeChurchGroupRow(groupRow || group),
+        meeting: normalizeChurchGroupMeetingRow(meetingRow),
+        linkedService: linkedService ? normalizeChurchServiceRow(linkedService) : null,
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -16030,48 +25925,99 @@ router.patch(
         typeof req.body?.status === "undefined"
           ? normalizeChurchGroupMeetingStatus(current.status)
           : normalizeChurchGroupMeetingStatus(req.body?.status);
-      const location =
-        String(typeof req.body?.location === "undefined" ? current.location || "" : req.body?.location || "")
-          .trim()
-          .slice(0, 250) || null;
+      const hasLocationInput = Object.prototype.hasOwnProperty.call(req.body || {}, "location");
+      const location = String(typeof req.body?.location === "undefined" ? current.location || "" : req.body?.location || "")
+        .trim()
+        .slice(0, 250) || null;
       const notes =
         String(typeof req.body?.notes === "undefined" ? current.notes || "" : req.body?.notes || "")
           .trim()
           .slice(0, 2000) || null;
 
-      const row = await db.one(
-        `
-        update church_group_meetings
-        set
-          meeting_date = $4,
-          starts_at = $5,
-          ends_at = $6,
-          location = $7,
-          notes = $8,
-          status = $9,
-          updated_by = $10,
-          updated_at = now()
-        where church_id=$1 and group_id=$2 and id=$3
-        returning
-          id,
-          church_id as "churchId",
-          group_id as "groupId",
-          meeting_date as "meetingDate",
-          starts_at as "startsAt",
-          ends_at as "endsAt",
-          location,
-          notes,
-          status,
-          created_at as "createdAt",
-          updated_at as "updatedAt"
-        `,
-        [churchId, groupId, meetingId, meetingDate, startsAt, endsAt, location, notes, status, req.user?.id || null]
-      );
+      const actorId = req.user?.id || null;
+      const { meetingRow, linkedService, linkedAttendance, groupRow } = await db.tx(async (t) => {
+        let groupForSync = group;
+        if (hasLocationInput) {
+          await t.none(
+            `
+            update church_groups
+            set
+              default_location = $3,
+              updated_by = coalesce($4::uuid, updated_by),
+              updated_at = now()
+            where church_id = $1
+              and id = $2
+            `,
+            [churchId, groupId, location, actorId]
+          );
+          groupForSync = (await findChurchGroupById(churchId, groupId, { tx: t })) || { ...group, defaultLocation: location };
+        }
+
+        const updatedMeeting = await t.one(
+          `
+          update church_group_meetings
+          set
+            meeting_date = $4,
+            starts_at = $5,
+            ends_at = $6,
+            location = $7,
+            notes = $8,
+            status = $9,
+            updated_by = $10,
+            updated_at = now()
+          where church_id=$1 and group_id=$2 and id=$3
+          returning
+            id,
+            church_id as "churchId",
+            group_id as "groupId",
+            service_id as "serviceId",
+            meeting_date as "meetingDate",
+            starts_at as "startsAt",
+            ends_at as "endsAt",
+            location,
+            notes,
+            status,
+            created_at as "createdAt",
+            updated_at as "updatedAt"
+          `,
+          [churchId, groupId, meetingId, meetingDate, startsAt, endsAt, location, notes, status, actorId]
+        );
+
+        const service = await syncConnectGroupMeetingServiceLink({
+          churchId,
+          group: groupForSync,
+          meeting: updatedMeeting,
+          actorId,
+          tx: t,
+        });
+        const meetingRow = {
+          ...updatedMeeting,
+          serviceId: service?.id || updatedMeeting?.serviceId || null,
+          serviceCategory: service?.serviceCategory || null,
+          serviceName: service?.serviceName || null,
+          servicePublished: service?.published === true,
+        };
+        const attendanceSync = await syncConnectGroupMeetingAttendanceToService({
+          churchId,
+          group: groupForSync,
+          meetingId: updatedMeeting.id,
+          actorId,
+          tx: t,
+        });
+        return {
+          meetingRow,
+          linkedService: attendanceSync?.service || service,
+          linkedAttendance: attendanceSync?.attendanceRow || null,
+          groupRow: groupForSync,
+        };
+      });
 
       return res.json({
         ok: true,
-        group: normalizeChurchGroupRow(group),
-        meeting: normalizeChurchGroupMeetingRow(row),
+        group: normalizeChurchGroupRow(groupRow || group),
+        meeting: normalizeChurchGroupMeetingRow(meetingRow),
+        linkedService: linkedService ? normalizeChurchServiceRow(linkedService) : null,
+        linkedAttendance: linkedAttendance ? normalizeAttendanceRow(linkedAttendance) : null,
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -16103,19 +26049,24 @@ router.get(
       const meeting = await db.oneOrNone(
         `
         select
-          id,
-          church_id as "churchId",
-          group_id as "groupId",
-          meeting_date as "meetingDate",
-          starts_at as "startsAt",
-          ends_at as "endsAt",
-          location,
-          notes,
-          status,
-          created_at as "createdAt",
-          updated_at as "updatedAt"
-        from church_group_meetings
-        where church_id=$1 and group_id=$2 and id=$3
+          gm.id,
+          gm.church_id as "churchId",
+          gm.group_id as "groupId",
+          gm.service_id as "serviceId",
+          gm.meeting_date as "meetingDate",
+          gm.starts_at as "startsAt",
+          gm.ends_at as "endsAt",
+          gm.location,
+          gm.notes,
+          gm.status,
+          coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
+          s.service_name as "serviceName",
+          s.published as "servicePublished",
+          gm.created_at as "createdAt",
+          gm.updated_at as "updatedAt"
+        from church_group_meetings gm
+        left join church_services s on s.id = gm.service_id and s.church_id = gm.church_id
+        where gm.church_id=$1 and gm.group_id=$2 and gm.id=$3
         limit 1
         `,
         [churchId, groupId, meetingId]
@@ -16309,6 +26260,13 @@ router.put(
         `,
         [churchId, groupId, meetingId]
       );
+      const connectSync = await syncConnectGroupMeetingAttendanceToService({
+        churchId,
+        group,
+        meetingId,
+        actorId: req.user?.id || null,
+        tx: db,
+      });
 
       return res.json({
         ok: true,
@@ -16322,6 +26280,8 @@ router.put(
           absent: Number(summaryRow?.absent || 0),
           excused: Number(summaryRow?.excused || 0),
         },
+        linkedService: connectSync?.service ? normalizeChurchServiceRow(connectSync.service) : null,
+        linkedAttendance: connectSync?.attendanceRow ? normalizeAttendanceRow(connectSync.attendanceRow) : null,
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -16402,6 +26362,7 @@ router.get(
           m.full_name as "personName",
           m.phone as "memberPhone",
           m.email as "memberEmail",
+          (${buildVisitorMemberSql("m", "mp")} or nullif(btrim(coalesce(f.visitor_name, '')), '') is not null)::boolean as "isVisitorProfile",
           f.visitor_name as "visitorName",
           f.visitor_contact as "visitorContact",
           f.service_id as "serviceId",
@@ -16423,6 +26384,7 @@ router.get(
           coalesce(task_agg.done, 0)::int as "tasksDone"
         from church_followups f
         left join members m on m.id = f.member_pk
+        left join church_member_profiles mp on mp.member_pk = m.id and mp.church_id = m.church_id
         left join members am on am.id = f.assigned_member_id
         left join church_services s on s.id = f.service_id
         left join church_campuses cc on cc.id = f.campus_id
@@ -16475,7 +26437,27 @@ router.post(
       const status = normalizeChurchFollowupStatus(req.body?.status || "OPEN");
       const priority = normalizeChurchFollowupPriority(req.body?.priority || "MEDIUM");
       const title = String(req.body?.title || "").trim().slice(0, 200);
-      const details = String(req.body?.details || "").trim().slice(0, 5000) || null;
+      const detailsInput = String(req.body?.details || "").trim().slice(0, CHURCH_FOLLOWUP_DETAILS_MAX_LEN) || null;
+      const visitorAddress = normalizeFollowupVisitorContextField(req.body?.visitorAddress || req.body?.homeAddress, 240);
+      const visitorCameWith = normalizeFollowupVisitorContextField(
+        req.body?.visitorCameWith || req.body?.cameWith || req.body?.personTheyCameWith,
+        160
+      );
+      const visitorHeardAbout = normalizeFollowupVisitorContextField(
+        req.body?.visitorHeardAbout || req.body?.heardAbout || req.body?.howTheyHeard || req.body?.howHeardAboutUs,
+        220
+      );
+      const visitorDateOfBirthInput = String(req.body?.visitorDateOfBirth || req.body?.dateOfBirth || req.body?.dob || "").trim();
+      const visitorDateOfBirth = visitorDateOfBirthInput ? parseChurchLifeDate(visitorDateOfBirthInput) : null;
+      if (visitorDateOfBirthInput && !visitorDateOfBirth) {
+        return res.status(400).json({ error: "visitorDateOfBirth must be YYYY-MM-DD." });
+      }
+      const details = buildFollowupDetailsWithVisitorContext(detailsInput, {
+        visitorAddress,
+        visitorCameWith,
+        visitorHeardAbout,
+        visitorDateOfBirth,
+      });
       const notes = String(req.body?.notes || "").trim().slice(0, 1000) || null;
       const dueAt = parseChurchLifeDateTimeOrNull(req.body?.dueAt);
       if (req.body?.dueAt && !dueAt) return res.status(400).json({ error: "dueAt is invalid." });
@@ -16492,6 +26474,12 @@ router.post(
       if (memberRef) {
         member = await findChurchMemberByReference(churchId, memberRef);
         if (!member) return res.status(400).json({ error: "memberRef is not in this church." });
+      }
+      if (!member && visitorContact) {
+        const matchedFromContact = await findChurchMemberByReference(churchId, visitorContact);
+        if (matchedFromContact) {
+          member = matchedFromContact;
+        }
       }
 
       if (!member && !visitorName) {
@@ -16522,6 +26510,7 @@ router.post(
         if (!assigned) return res.status(400).json({ error: "assignedMemberId is not in this church." });
         assignedMemberId = assigned.id;
       }
+      const actorMemberId = parseUuidOrNull(req.user?.id);
 
       const row = await db.one(
         `
@@ -16545,7 +26534,7 @@ router.post(
           updated_by
         )
         values (
-          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::uuid,$16::uuid
         )
         returning
           id,
@@ -16584,7 +26573,7 @@ router.post(
           assignedMemberId,
           dueAt,
           notes,
-          req.user?.id || null,
+          actorMemberId,
         ]
       );
 
@@ -16727,10 +26716,51 @@ router.patch(
         .trim()
         .slice(0, 200);
       if (!title) return res.status(400).json({ error: "title is required." });
-      const details =
-        String(typeof req.body?.details === "undefined" ? current.details || "" : req.body?.details || "")
+      const currentDetails = parseFollowupVisitorContextFromDetails(current.details);
+      const detailsInput =
+        String(typeof req.body?.details === "undefined" ? currentDetails.details || "" : req.body?.details || "")
           .trim()
-          .slice(0, 5000) || null;
+          .slice(0, CHURCH_FOLLOWUP_DETAILS_MAX_LEN) || null;
+      const visitorAddress = normalizeFollowupVisitorContextField(
+        typeof req.body?.visitorAddress === "undefined" && typeof req.body?.homeAddress === "undefined"
+          ? currentDetails.visitorAddress || ""
+          : req.body?.visitorAddress || req.body?.homeAddress,
+        240
+      );
+      const visitorCameWith = normalizeFollowupVisitorContextField(
+        typeof req.body?.visitorCameWith === "undefined" &&
+          typeof req.body?.cameWith === "undefined" &&
+          typeof req.body?.personTheyCameWith === "undefined"
+          ? currentDetails.visitorCameWith || ""
+          : req.body?.visitorCameWith || req.body?.cameWith || req.body?.personTheyCameWith,
+        160
+      );
+      const visitorHeardAbout = normalizeFollowupVisitorContextField(
+        typeof req.body?.visitorHeardAbout === "undefined" &&
+          typeof req.body?.heardAbout === "undefined" &&
+          typeof req.body?.howTheyHeard === "undefined" &&
+          typeof req.body?.howHeardAboutUs === "undefined"
+          ? currentDetails.visitorHeardAbout || ""
+          : req.body?.visitorHeardAbout || req.body?.heardAbout || req.body?.howTheyHeard || req.body?.howHeardAboutUs,
+        220
+      );
+      const visitorDateOfBirthInput = String(
+        typeof req.body?.visitorDateOfBirth === "undefined" &&
+          typeof req.body?.dateOfBirth === "undefined" &&
+          typeof req.body?.dob === "undefined"
+          ? currentDetails.visitorDateOfBirth || ""
+          : req.body?.visitorDateOfBirth || req.body?.dateOfBirth || req.body?.dob || ""
+      ).trim();
+      const visitorDateOfBirth = visitorDateOfBirthInput ? parseChurchLifeDate(visitorDateOfBirthInput) : null;
+      if (visitorDateOfBirthInput && !visitorDateOfBirth) {
+        return res.status(400).json({ error: "visitorDateOfBirth must be YYYY-MM-DD." });
+      }
+      const details = buildFollowupDetailsWithVisitorContext(detailsInput, {
+        visitorAddress,
+        visitorCameWith,
+        visitorHeardAbout,
+        visitorDateOfBirth,
+      });
       const notes =
         String(typeof req.body?.notes === "undefined" ? current.notes || "" : req.body?.notes || "")
           .trim()
@@ -16793,6 +26823,7 @@ router.patch(
           return res.status(400).json({ error: "serviceId does not belong to the selected campus." });
         }
       }
+      const actorMemberId = parseUuidOrNull(req.user?.id);
 
       const row = await db.one(
         `
@@ -16814,11 +26845,11 @@ router.patch(
             else null
           end,
           closed_by = case
-            when $8 in ('CLOSED', 'CANCELLED') then $15
-            else null
+            when $8 in ('CLOSED', 'CANCELLED') then $15::uuid
+            else null::uuid
           end,
           notes = $14,
-          updated_by = $15,
+          updated_by = $15::uuid,
           updated_at = now()
         where id=$1 and church_id=$2
         returning id
@@ -16838,7 +26869,7 @@ router.patch(
           assignedMemberId,
           dueAt,
           notes,
-          req.user?.id || null,
+          actorMemberId,
         ]
       );
 
@@ -16992,6 +27023,7 @@ router.post(
         if (!assigned) return res.status(400).json({ error: "assignedMemberId is not in this church." });
         assignedMemberId = assigned.id;
       }
+      const actorMemberId = parseUuidOrNull(req.user?.id);
 
       const row = await db.one(
         `
@@ -16999,7 +27031,7 @@ router.post(
           church_id, followup_id, title, description, status, assigned_member_id, due_at, completed_at, created_by, updated_by
         )
         values (
-          $1,$2,$3,$4,$5,$6,$7,case when $5='DONE' then now() else null end,$8,$8
+          $1,$2,$3,$4,$5,$6,$7,case when $5='DONE' then now() else null end,$8::uuid,$8::uuid
         )
         returning
           id,
@@ -17014,7 +27046,7 @@ router.post(
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
-        [churchId, followupId, title, description, status, assignedMemberId, dueAt, req.user?.id || null]
+        [churchId, followupId, title, description, status, assignedMemberId, dueAt, actorMemberId]
       );
 
       const withNames = await db.one(
@@ -17107,6 +27139,7 @@ router.patch(
           assignedMemberId = assigned.id;
         }
       }
+      const actorMemberId = parseUuidOrNull(req.user?.id);
 
       const row = await db.one(
         `
@@ -17122,10 +27155,10 @@ router.patch(
             else null
           end,
           completed_by = case
-            when $6 = 'DONE' then $9
-            else null
+            when $6 = 'DONE' then $9::uuid
+            else null::uuid
           end,
-          updated_by = $9,
+          updated_by = $9::uuid,
           updated_at = now()
         where id=$1 and church_id=$2 and followup_id=$3
         returning
@@ -17141,7 +27174,7 @@ router.patch(
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
-        [taskId, churchId, followupId, title, description, status, assignedMemberId, dueAt, req.user?.id || null]
+        [taskId, churchId, followupId, title, description, status, assignedMemberId, dueAt, actorMemberId]
       );
 
       const withNames = await db.one(
@@ -18258,9 +28291,10 @@ router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("d
 
     const rows = await db.manyOrNone(
       `
-      select f.code, f.name, coalesce(sum(t.amount),0)::numeric(12,2) as total
+      select f.code, f.name, coalesce(sum(case when ${NON_TICKET_INTENT_SQL} then t.amount else 0 end),0)::numeric(12,2) as total
       from funds f
       left join transactions t on t.fund_id=f.id and t.church_id=f.church_id
+      left join payment_intents pi on pi.id = t.payment_intent_id
       where f.church_id=$1
       group by f.code, f.name
       order by f.name asc
@@ -18275,6 +28309,103 @@ router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("d
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
+router.get(
+  "/admin/dashboard/payment-alerts",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "operations"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const role = normalizeChurchStaffRole(req.user?.role);
+      const access = { role, permissions: getChurchLifePermissionSet(role) };
+      if (!hasChurchLifePermission(access, "ops.reliability.read")) {
+        return res.json({
+          ok: true,
+          enabled: false,
+          severity: "OK",
+          summary: {
+            webhookInbox: {
+              total: 0,
+              pending: 0,
+              processing: 0,
+              retry: 0,
+              processed: 0,
+              failed: 0,
+              deadLetter: 0,
+            },
+            reconciliation: {
+              total: 0,
+              open: 0,
+              resolved: 0,
+              ignored: 0,
+              openWarn: 0,
+              openCritical: 0,
+            },
+            alerts: {
+              total: 0,
+              open: 0,
+              resolved: 0,
+              ignored: 0,
+              openWarn: 0,
+              openCritical: 0,
+            },
+          },
+          meta: {
+            role,
+            provider: "payfast",
+            includeGlobal: true,
+            generatedAt: new Date().toISOString(),
+          },
+        });
+      }
+
+      const provider = normalizeReliabilityProvider(req.query?.provider || "payfast");
+      const includeGlobal = toBoolean(req.query?.includeGlobal) !== false;
+      const [webhookInbox, reconciliation, alerts] = await Promise.all([
+        loadChurchScopedWebhookInboxSummary(churchId, { provider }),
+        loadChurchPaymentReconciliationSummary(churchId, { provider }),
+        loadChurchWebhookAlertSummary(churchId, { provider, includeGlobal }),
+      ]);
+
+      const webhookInboxSeverity =
+        Number(webhookInbox?.deadLetter || 0) > 0
+          ? "CRITICAL"
+          : Number(webhookInbox?.failed || 0) > 0 || Number(webhookInbox?.retry || 0) > 0
+            ? "WARN"
+            : "OK";
+      const severity = mergeReliabilitySeverity(
+        webhookInboxSeverity,
+        resolveReliabilitySeverity(reconciliation),
+        resolveReliabilitySeverity(alerts)
+      );
+
+      return res.json({
+        ok: true,
+        enabled: true,
+        severity,
+        summary: { webhookInbox, reconciliation, alerts },
+        meta: {
+          provider,
+          includeGlobal,
+          generatedAt: new Date().toISOString(),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.json({
+          ok: true,
+          enabled: false,
+          unavailable: true,
+          error: "Payment reliability monitoring is not available yet.",
+        });
+      }
+      console.error("[admin/dashboard/payment-alerts] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
 
 router.get(
   "/admin/donors",
@@ -18397,6 +28528,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
         left join payment_intents pi on pi.id = t.payment_intent_id
         where t.church_id = $1
           and ${TX_STATUS_EXPR} = any($3)
+          and ${NON_TICKET_INTENT_SQL}
           and t.created_at >= (select min(week_start)::timestamp from series)
         group by 1
       )
@@ -18439,6 +28571,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
       cross join bounds b
       where t.church_id = $1
         and ${TX_STATUS_EXPR} = any($2)
+        and ${NON_TICKET_INTENT_SQL}
       `,
       [churchId, STATEMENT_DEFAULT_STATUSES]
     );
@@ -18592,14 +28725,14 @@ router.get(
         coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
         coalesce(pi.payer_email, null) as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
-        coalesce(pi.source, 'DIRECT_APP') as "paymentSource",
+        ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
         ob.full_name as "onBehalfOfMemberName",
         ob.phone as "onBehalfOfMemberPhone",
         ob.email as "onBehalfOfMemberEmail",
         f.id as "fundId",
-        f.code as "fundCode",
-        f.name as "fundName"
+        ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+        ${TX_FUND_NAME_DISPLAY_SQL} as "fundName"
       from transactions t
       join funds f on f.id = t.fund_id
       left join payment_intents pi on pi.id = t.payment_intent_id
@@ -18681,13 +28814,13 @@ router.get(
         coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
         coalesce(pi.payer_email, null) as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
-        coalesce(pi.source, 'DIRECT_APP') as "paymentSource",
+        ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
         ob.full_name as "onBehalfOfMemberName",
         ob.phone as "onBehalfOfMemberPhone",
         ob.email as "onBehalfOfMemberEmail",
-        f.code as "fundCode",
-        f.name as "fundName"
+        ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+        ${TX_FUND_NAME_DISPLAY_SQL} as "fundName"
       from transactions t
       join funds f on f.id = t.fund_id
       left join payment_intents pi on pi.id = t.payment_intent_id
@@ -18929,6 +29062,11 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
     const summary = data.summary || {};
     const byFund = data.breakdown?.byFund || [];
     const byMethod = data.breakdown?.byMethod || [];
+    const ticketFund = byFund.find((row) => {
+      const fundCode = String(row?.fundCode || "").trim().toLowerCase();
+      const fundName = String(row?.fundName || "").trim().toLowerCase();
+      return fundCode === "tickets" || fundName === "tickets";
+    }) || null;
 
     const assetBase = normalizeBaseUrl() || "https://api.churpay.com";
     const logoUrl = `${assetBase}/assets/brand/churpay-logo.svg`;
@@ -18952,7 +29090,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(title)}</title>
   <style>
-    :root { --bg: #ffffff; --text: #0f172a; --muted: #475569; --line: #e2e8f0; --brand: #0ea5b7; }
+    :root { --bg: #ffffff; --text: #0f172a; --muted: #475569; --line: #dbe4f0; --brand: #0ea5b7; --soft: #f8fbfd; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); }
     .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 40px; }
@@ -18965,10 +29103,10 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
     .meta .label { font-size: 12px; color: var(--muted); }
     .meta .value { font-size: 14px; font-weight: 700; margin-top: 4px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
-    .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+    .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: #fff; }
     .card h2 { margin: 0 0 10px; font-size: 14px; }
     .stats { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+    .stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--soft); }
     .stat .k { font-size: 12px; color: var(--muted); }
     .stat .v { margin-top: 6px; font-size: 16px; font-weight: 800; }
     table { width: 100%; border-collapse: collapse; }
@@ -18985,9 +29123,13 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
     .section h3 { margin: 0 0 10px; font-size: 14px; }
     .muted { color: var(--muted); }
     .footer { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); display:flex; justify-content: space-between; gap: 10px; }
+    .print-note { margin-top: 12px; font-size: 11px; color: var(--muted); }
     @media print {
+      @page { size: A4; margin: 12mm; }
+      body { background: #fff; }
       .wrap { max-width: none; padding: 0; }
       .card { break-inside: avoid; }
+      .section { break-inside: avoid; }
       .table-scroll { overflow: visible !important; }
       .table-scroll table { min-width: 0 !important; }
       a { color: inherit; text-decoration: none; }
@@ -19026,6 +29168,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
         <p class="muted" style="margin:10px 0 0;font-size:11px;">
           ${escapeHtml(data.meta?.defaultStatuses ? ("Finalized statuses: " + data.meta.defaultStatuses.join(", ")) : (allStatuses ? "All statuses included." : "Status filter applied."))}
         </p>
+        <p class="print-note">Use the browser print dialog to print this statement or save it as PDF.</p>
       </div>
 
       <div class="card">
@@ -19052,6 +29195,22 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
         </div>
       </div>
     </section>
+
+    ${ticketFund ? `
+    <section class="section">
+      <h3>Ticket breakdown</h3>
+      <div class="card">
+        <div class="stats">
+          <div class="stat"><div class="k">Ticket sales</div><div class="v">${escapeHtml(formatMoneyZar(ticketFund.donationTotal))}</div></div>
+          <div class="stat"><div class="k">Processing fee (Churpay)</div><div class="v">${escapeHtml(formatMoneyZar(ticketFund.feeTotal))}</div></div>
+          <div class="stat"><div class="k">PayFast fee</div><div class="v">${escapeHtml(formatMoneyZar(ticketFund.payfastFeeTotal))}</div></div>
+          <div class="stat"><div class="k">Net received</div><div class="v">${escapeHtml(formatMoneyZar(ticketFund.netReceivedTotal))}</div></div>
+          <div class="stat"><div class="k">Total charged</div><div class="v">${escapeHtml(formatMoneyZar(ticketFund.totalCharged))}</div></div>
+          <div class="stat"><div class="k">Ticket payments</div><div class="v">${escapeHtml(String(ticketFund.transactionCount || 0))}</div></div>
+        </div>
+        <p class="print-note">${escapeHtml(String(ticketFund.transactionCount || 0))} ticket payment(s) are included in this statement range.</p>
+      </div>
+    </section>` : ""}
 
     <section class="section">
       <h3>By method</h3>
@@ -19173,7 +29332,7 @@ router.patch("/admin/members/:memberId/role", requireAdmin, async (req, res) => 
     }
 
     const existing = await db.oneOrNone(
-      `select id, role from members where id=$1 and church_id=$2`,
+      `select id, role from members where id=$1 and church_id=$2 and coalesce(account_type, 'PERSONAL') <> 'DEVICE'`,
       [memberId, churchId]
     );
     if (!existing) return res.status(404).json({ error: "Member not found" });
@@ -19224,6 +29383,494 @@ router.patch("/admin/members/:memberId/role", requireAdmin, async (req, res) => 
   }
 });
 
+router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTabsAny("members"), async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+
+    const memberPk = String(req.params.memberPk || "").trim();
+    if (!memberPk || !UUID_REGEX.test(memberPk)) {
+      return res.status(400).json({ error: "Valid memberPk is required" });
+    }
+
+    const access = getChurchLifeAccess(req);
+    const isMissingDataError = (err) => err?.code === "42P01" || err?.code === "42703";
+    const memberRow = await db.oneOrNone(
+      `
+      select
+        m.id as "memberPk",
+        m.church_id as "churchId",
+        m.member_id as "memberId",
+        m.full_name as "fullName",
+        m.phone,
+        m.email,
+        m.role,
+        m.date_of_birth as "dateOfBirth",
+        m.created_at as "createdAt",
+        m.updated_at as "updatedAt"
+      from members m
+      where m.church_id = $1
+        and m.id = $2
+        and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+      limit 1
+      `,
+      [churchId, memberPk]
+    );
+    if (!memberRow) return res.status(404).json({ error: "Member not found" });
+
+    const churchOperations = await loadChurchOperationsSubscription(churchId);
+    const churchLifeEnabled = normalizeChurchStaffRole(req.user?.role) === "super" ? true : !!churchOperations?.hasAccess;
+    const canReadProfiles = churchLifeEnabled && hasChurchLifePermission(access, "profiles.read");
+    const canReadFollowups = churchLifeEnabled && hasChurchLifePermission(access, "followups.read");
+    const canReadAttendance = churchLifeEnabled && hasChurchLifePermission(access, "ops.attendance.read");
+    const canReadVolunteers = churchLifeEnabled && hasChurchLifePermission(access, "volunteers.read");
+    const canManageVolunteerTerms = churchLifeEnabled && hasChurchLifePermission(access, "volunteers.write");
+    const canEditMemberRole = isAdminRole(normalizeChurchStaffRole(req.user?.role));
+
+    const member = {
+      memberPk: memberRow.memberPk,
+      churchId: memberRow.churchId,
+      memberId: memberRow.memberId || null,
+      fullName: memberRow.fullName || null,
+      phone: memberRow.phone || null,
+      email: memberRow.email || null,
+      role: String(memberRow.role || "member")
+        .trim()
+        .toLowerCase(),
+      dateOfBirth: formatDateIsoLike(memberRow.dateOfBirth),
+      createdAt: memberRow.createdAt || null,
+      updatedAt: memberRow.updatedAt || null,
+    };
+
+    const availability = {
+      profile: true,
+      family: true,
+      followups: true,
+      attendance: true,
+      giving: true,
+      roles: true,
+    };
+
+    let profile = null;
+    let children = [];
+    let relationships = [];
+    let followups = [];
+    let attendance = [];
+    let volunteerTerms = [];
+    let givingSummary = {
+      totalAmount: 0,
+      transactionCount: 0,
+      lastGiftAt: null,
+    };
+    let givingTransactions = [];
+
+    if (canReadProfiles) {
+      try {
+        const profileRow = await db.oneOrNone(
+          `
+          select
+            m.church_id as "churchId",
+            m.id as "memberPk",
+            m.member_id as "memberId",
+            m.full_name as "fullName",
+            m.phone,
+            m.email,
+            m.role,
+            m.date_of_birth as "dateOfBirth",
+            m.created_at as "memberCreatedAt",
+            p.household_name as "householdName",
+            p.household_role as "householdRole",
+            p.address_line1 as "addressLine1",
+            p.address_line2 as "addressLine2",
+            p.suburb,
+            p.city,
+            p.province,
+            p.postal_code as "postalCode",
+            p.country,
+            p.alternate_phone as "alternatePhone",
+            p.whatsapp_number as "whatsappNumber",
+            p.occupation,
+            p.emergency_contact_name as "emergencyContactName",
+            p.emergency_contact_phone as "emergencyContactPhone",
+            p.emergency_contact_relation as "emergencyContactRelation",
+            p.ministry_tags as "ministryTags",
+            p.join_date as "joinDate",
+            p.consent_data as "consentData",
+            p.consent_contact as "consentContact",
+            p.consent_updated_at as "consentUpdatedAt",
+            p.baptism_status as "baptismStatus",
+            p.notes,
+            p.updated_at as "updatedAt"
+          from members m
+          left join church_member_profiles p
+            on p.church_id = m.church_id
+           and p.member_pk = m.id
+          where m.church_id = $1
+            and m.id = $2
+            and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          limit 1
+          `,
+          [churchId, memberPk]
+        );
+        if (profileRow) {
+          profile = redactChurchMemberProfile(normalizeChurchMemberProfileRow(profileRow), access);
+        }
+      } catch (err) {
+        if (!isMissingDataError(err)) throw err;
+        availability.profile = false;
+      }
+
+      try {
+        children = (await listChurchHouseholdChildren({
+          churchId,
+          parentMemberPk: memberPk,
+          includeInactive: true,
+          limit: 60,
+        })).map(normalizeChurchHouseholdChildRow);
+        if (profile) {
+          profile.childrenCount = children.filter((row) => row?.active !== false).length;
+        }
+      } catch (err) {
+        if (!isMissingDataError(err)) throw err;
+        availability.family = false;
+      }
+
+      try {
+        relationships = (await listChurchFamilyRelationships({
+          churchId,
+          memberPk,
+          includeInactive: false,
+          limit: 40,
+        })).map(normalizeChurchFamilyRelationshipRow);
+      } catch (err) {
+        if (!isMissingDataError(err)) throw err;
+        availability.family = false;
+      }
+    }
+
+    if (canReadFollowups) {
+      try {
+        const rows = await db.manyOrNone(
+          `
+          select
+            f.id,
+            f.church_id as "churchId",
+            f.campus_id as "campusId",
+            cc.name as "campusName",
+            cc.code as "campusCode",
+            f.member_pk as "memberPk",
+            f.member_id as "memberId",
+            m.full_name as "personName",
+            m.phone as "memberPhone",
+            m.email as "memberEmail",
+            false::boolean as "isVisitorProfile",
+            f.visitor_name as "visitorName",
+            f.visitor_contact as "visitorContact",
+            f.service_id as "serviceId",
+            s.service_name as "serviceName",
+            s.service_date as "serviceDate",
+            f.followup_type as "followupType",
+            f.status,
+            f.priority,
+            f.title,
+            f.details,
+            f.assigned_member_id as "assignedMemberId",
+            am.full_name as "assignedMemberName",
+            f.due_at as "dueAt",
+            f.completed_at as "completedAt",
+            f.notes,
+            f.created_at as "createdAt",
+            f.updated_at as "updatedAt",
+            coalesce(task_agg.total, 0)::int as "taskCount",
+            coalesce(task_agg.done, 0)::int as "tasksDone"
+          from church_followups f
+          left join members m on m.id = f.member_pk
+          left join members am on am.id = f.assigned_member_id
+          left join church_services s on s.id = f.service_id
+          left join church_campuses cc on cc.id = f.campus_id
+          left join lateral (
+            select
+              count(*)::int as total,
+              count(*) filter (where status='DONE')::int as done
+            from church_followup_tasks ft
+            where ft.followup_id = f.id
+          ) task_agg on true
+          where f.church_id = $1
+            and f.member_pk = $2
+          order by coalesce(f.due_at, f.created_at) asc, f.created_at desc
+          limit 12
+          `,
+          [churchId, memberPk]
+        );
+        followups = rows.map((row) => redactFollowupContent(normalizeChurchFollowupRow(row), access));
+      } catch (err) {
+        if (!isMissingDataError(err)) throw err;
+        availability.followups = false;
+      }
+    }
+
+    if (canReadAttendance) {
+      try {
+        const rows = await db.manyOrNone(
+          `
+          select
+            s.id as "serviceId",
+            s.service_name as "serviceName",
+            s.service_date as "serviceDate",
+            s.starts_at as "serviceStartsAt",
+            s.campus_id as "campusId",
+            cc.name as "campusName",
+            cc.code as "campusCode",
+            ci.checked_in_at as "checkedInAt",
+            ci.method as "checkInMethod",
+            ap.status as "apologyStatus",
+            ap.created_at as "apologyCreatedAt"
+          from church_services s
+          left join church_campuses cc on cc.id = s.campus_id
+          left join church_checkins ci
+            on ci.church_id = s.church_id
+           and ci.service_id = s.id
+           and ci.member_pk = $2
+          left join church_apologies ap
+            on ap.church_id = s.church_id
+           and ap.service_id = s.id
+           and ap.member_pk = $2
+          where s.church_id = $1
+            and (ci.id is not null or ap.id is not null)
+          order by s.service_date desc, coalesce(ci.checked_in_at, ap.created_at, s.created_at) desc
+          limit 12
+          `,
+          [churchId, memberPk]
+        );
+        attendance = rows.map((row) => ({
+          serviceId: row?.serviceId || null,
+          serviceName: row?.serviceName || null,
+          serviceDate: formatDateIsoLike(row?.serviceDate),
+          serviceStartsAt: row?.serviceStartsAt || null,
+          campusId: row?.campusId || null,
+          campusName: row?.campusName || null,
+          campusCode: row?.campusCode || null,
+          checkedInAt: row?.checkedInAt || null,
+          checkInMethod: row?.checkInMethod ? normalizeUpperToken(row.checkInMethod) : null,
+          apologyStatus: row?.apologyStatus ? normalizeUpperToken(row.apologyStatus) : null,
+          apologyCreatedAt: row?.apologyCreatedAt || null,
+        }));
+      } catch (err) {
+        if (!isMissingDataError(err)) throw err;
+        availability.attendance = false;
+      }
+    }
+
+    try {
+      const memberPhoneIdentity = normalizePhoneIdentity(member.phone || "");
+      const memberEmailIdentity = normalizeEmailIdentity(member.email || "");
+      const memberIdIdentity = String(member.memberId || "").trim();
+      const givingMatchSql = `
+        (
+          pi.on_behalf_of_member_id = $2::uuid
+          or ($3::text <> '' and coalesce(pi.member_id, '') = $3::text)
+          or ($4::text <> '' and regexp_replace(coalesce(pi.member_phone, pi.payer_phone, ''), '[^0-9]+', '', 'g') = $4::text)
+          or ($5::text <> '' and lower(coalesce(pi.payer_email, '')) = $5::text)
+        )
+      `;
+
+      const summaryRow = await db.one(
+        `
+        select
+          coalesce(sum(t.amount), 0)::numeric(12,2) as "totalAmount",
+          count(*)::int as "transactionCount",
+          max(t.created_at) as "lastGiftAt"
+        from transactions t
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where t.church_id = $1
+          and ${TX_STATUS_EXPR} = any($6)
+          and ${NON_TICKET_INTENT_SQL}
+          and ${givingMatchSql}
+        `,
+        [churchId, memberPk, memberIdIdentity, memberPhoneIdentity, memberEmailIdentity, STATEMENT_DEFAULT_STATUSES]
+      );
+      givingSummary = {
+        totalAmount: Number(summaryRow?.totalAmount || 0),
+        transactionCount: Number(summaryRow?.transactionCount || 0),
+        lastGiftAt: summaryRow?.lastGiftAt || null,
+      };
+
+      const rows = await db.manyOrNone(
+        `
+        select
+          t.id,
+          t.reference,
+          t.amount,
+          coalesce(t.platform_fee_amount,0)::numeric(12,2) as "platformFeeAmount",
+          coalesce(t.church_net_amount, t.amount)::numeric(12,2) as "churchNetAmount",
+          t.channel,
+          t.provider,
+          ${TX_STATUS_EXPR} as status,
+          t.created_at as "createdAt",
+          f.id as "fundId",
+          ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+          ${TX_FUND_NAME_DISPLAY_SQL} as "fundName"
+        from transactions t
+        join funds f on f.id = t.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where t.church_id = $1
+          and ${TX_STATUS_EXPR} = any($6)
+          and ${NON_TICKET_INTENT_SQL}
+          and ${givingMatchSql}
+        order by t.created_at desc
+        limit 12
+        `,
+        [churchId, memberPk, memberIdIdentity, memberPhoneIdentity, memberEmailIdentity, STATEMENT_DEFAULT_STATUSES]
+      );
+      givingTransactions = rows.map((row) => ({
+        id: row?.id || null,
+        reference: row?.reference || null,
+        amount: Number(row?.amount || 0),
+        platformFeeAmount: Number(row?.platformFeeAmount || 0),
+        churchNetAmount: Number(row?.churchNetAmount || 0),
+        channel: row?.channel || null,
+        provider: row?.provider || null,
+        status: row?.status ? normalizeUpperToken(row.status) : null,
+        createdAt: row?.createdAt || null,
+        fundId: row?.fundId || null,
+        fundCode: row?.fundCode || null,
+        fundName: row?.fundName || null,
+      }));
+    } catch (err) {
+      if (!isMissingDataError(err)) throw err;
+      availability.giving = false;
+    }
+
+    if (canReadVolunteers) {
+      try {
+        const rows = await db.manyOrNone(
+          `
+          select
+            t.id,
+            t.church_id as "churchId",
+            t.member_pk as "memberPk",
+            t.member_id as "memberId",
+            m.full_name as "memberName",
+            lower(coalesce(m.role, 'member')) as "memberRole",
+            t.ministry_id as "ministryId",
+            ministry.name as "ministryName",
+            t.ministry_role_id as "ministryRoleId",
+            role.role_name as "ministryRoleName",
+            t.start_date as "startDate",
+            t.end_date as "endDate",
+            t.term_length_months as "termLengthMonths",
+            t.status,
+            t.end_reason as "endReason",
+            t.attendance_rate as "attendanceRate",
+            t.reliability_rate as "reliabilityRate",
+            t.training_completed as "trainingCompleted",
+            t.system_rating as "systemRating",
+            t.manual_review_score as "manualReviewScore",
+            t.performance_notes as "performanceNotes",
+            t.member_terms_status as "memberTermsStatus",
+            t.member_terms_version as "memberTermsVersion",
+            t.member_terms_accepted_at as "memberTermsAcceptedAt",
+            t.member_terms_updated_at as "memberTermsUpdatedAt",
+            t.reviewed_by as "reviewedBy",
+            reviewer.full_name as "reviewedByName",
+            t.reviewed_at as "reviewedAt",
+            t.created_at as "createdAt",
+            t.updated_at as "updatedAt",
+            role.volunteer_app_sections as "roleAppSections",
+            role.volunteer_alert_scope as "roleAlertScope",
+            role.volunteer_alert_include_location as "roleAlertIncludeLocation",
+            role.member_terms_required as "roleTermsRequired",
+            role.member_terms_version as "roleTermsVersion",
+            role.member_terms_title as "roleTermsTitle",
+            role.member_terms_text as "roleTermsText",
+            coalesce(active_agg.count, 0)::int as "activeRolesCount"
+          from volunteer_role_terms t
+          join members m on m.id = t.member_pk and m.church_id = t.church_id
+          join church_ministries ministry on ministry.id = t.ministry_id and ministry.church_id = t.church_id
+          join church_ministry_roles role on role.id = t.ministry_role_id and role.church_id = t.church_id
+          left join members reviewer on reviewer.id = t.reviewed_by and reviewer.church_id = t.church_id
+          left join lateral (
+            select count(*)::int as count
+            from volunteer_role_terms active_terms
+            where active_terms.church_id = t.church_id
+              and active_terms.member_pk = t.member_pk
+              and active_terms.status in ('ACTIVE', 'REVIEW_DUE')
+          ) active_agg on true
+          where t.church_id = $1
+            and t.member_pk = $2::uuid
+          order by
+            case t.status
+              when 'REVIEW_DUE' then 0
+              when 'ACTIVE' then 1
+              when 'RENEWED' then 2
+              else 3
+            end asc,
+            coalesce(t.end_date, (current_date + 3650)) asc,
+            t.created_at desc
+          limit 10
+          `,
+          [churchId, memberPk]
+        );
+        volunteerTerms = rows.map(normalizeVolunteerTermRow);
+      } catch (err) {
+        if (!isMissingDataError(err)) throw err;
+        availability.roles = false;
+      }
+    }
+
+    return res.json({
+      ok: true,
+      record: {
+        member,
+        profile,
+        family: {
+          children,
+          relationships,
+        },
+        followups,
+        attendance,
+        giving: {
+          summary: givingSummary,
+          transactions: givingTransactions,
+        },
+        roles: {
+          churchRole: member.role,
+          profileType: profile?.profileType || null,
+          ministryTags: Array.isArray(profile?.ministryTags) ? profile.ministryTags : [],
+          volunteerTerms,
+          activeVolunteerTerms: volunteerTerms.filter((row) =>
+            ["ACTIVE", "REVIEW_DUE", "RENEWED"].includes(String(row?.status || "").toUpperCase())
+          ).length,
+        },
+        meta: {
+          churchLifeEnabled,
+          churchLifeStatus: {
+            hasAccess: churchLifeEnabled,
+            status: churchOperations?.status || null,
+            planCode: churchOperations?.planCode || null,
+            trialEndsAt: churchOperations?.trialEndsAt || null,
+            graceEndsAt: churchOperations?.graceEndsAt || null,
+          },
+          permissions: {
+            canReadProfiles,
+            canReadConsent: churchLifeEnabled && hasChurchLifePermission(access, "profiles.consent.read"),
+            canReadNotes: churchLifeEnabled && hasChurchLifePermission(access, "profiles.notes.read"),
+            canReadFollowups,
+            canReadAttendance,
+            canReadVolunteers,
+            canManageVolunteerTerms,
+            canEditMemberRole,
+          },
+          availability,
+        },
+      },
+    });
+  } catch (err) {
+    console.error("[admin/people/record] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"), async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -19234,7 +29881,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
     const role = typeof req.query.role === "string" ? req.query.role.trim().toLowerCase() : "";
     const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
 
-    const where = ["m.church_id = $1"];
+    const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'"];
     const params = [churchId];
     let idx = 2;
 
@@ -19817,6 +30464,13 @@ router.get(
           r.role_name as "roleName",
           r.default_term_months as "defaultTermMonths",
           r.responsibilities_template as "responsibilitiesTemplate",
+          r.volunteer_app_sections as "appSections",
+          r.volunteer_alert_scope as "alertScope",
+          r.volunteer_alert_include_location as "alertIncludeLocation",
+          r.member_terms_required as "roleTermsRequired",
+          r.member_terms_version as "roleTermsVersion",
+          r.member_terms_title as "roleTermsTitle",
+          r.member_terms_text as "roleTermsText",
           r.active,
           r.created_at as "createdAt",
           r.updated_at as "updatedAt",
@@ -19880,14 +30534,43 @@ router.post(
         return res.status(400).json({ error: "defaultTermMonths must be between 1 and 120." });
       }
       const responsibilitiesTemplate = normalizeResponsibilitiesTemplate(req.body?.responsibilitiesTemplate);
+      const appSections = normalizeVolunteerAppSections(req.body?.appSections);
+      const alertScope = normalizeVolunteerAlertScope(req.body?.alertScope, "ASSIGNED_ONLY");
+      const alertIncludeLocation = toBoolean(req.body?.alertIncludeLocation) !== false;
+      const memberTermsRequired = toBoolean(req.body?.memberTermsRequired) === true;
+      const memberTermsVersion = normalizeVolunteerRoleTermsVersion(req.body?.memberTermsVersion, 1);
+      const memberTermsTitle = String(req.body?.memberTermsTitle || "")
+        .trim()
+        .slice(0, 180) || null;
+      const memberTermsText = String(req.body?.memberTermsText || "")
+        .trim()
+        .slice(0, 4000) || null;
+      if (memberTermsRequired && !memberTermsText) {
+        return res.status(400).json({ error: "memberTermsText is required when memberTermsRequired is true." });
+      }
       const active = toBoolean(req.body?.active) !== false;
+      const actorMemberId = parseUuidOrNull(req.user?.id);
 
       const inserted = await db.one(
         `
         insert into church_ministry_roles (
-          church_id, ministry_id, role_name, default_term_months, responsibilities_template, active, created_by, updated_by
+          church_id,
+          ministry_id,
+          role_name,
+          default_term_months,
+          responsibilities_template,
+          volunteer_app_sections,
+          volunteer_alert_scope,
+          volunteer_alert_include_location,
+          member_terms_required,
+          member_terms_version,
+          member_terms_title,
+          member_terms_text,
+          active,
+          created_by,
+          updated_by
         )
-        values ($1,$2,$3,$4,$5::jsonb,$6,$7,$7)
+        values ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14::uuid,$14::uuid)
         returning id
         `,
         [
@@ -19896,15 +30579,22 @@ router.post(
           roleName,
           defaultTermMonths,
           JSON.stringify(responsibilitiesTemplate),
+          JSON.stringify(appSections),
+          alertScope,
+          alertIncludeLocation,
+          memberTermsRequired,
+          memberTermsVersion,
+          memberTermsTitle,
+          memberTermsText,
           active,
-          req.user?.id || null,
+          actorMemberId,
         ]
       );
 
       const ministryRole = await loadChurchMinistryRoleWithStats(churchId, inserted.id);
       await writeChurchLifeAuditLog({
         churchId,
-        actorMemberId: req.user?.id || null,
+        actorMemberId,
         actorRole: req.user?.role || null,
         action: "MINISTRY_ROLE_CREATED",
         entityType: "MINISTRY_ROLE",
@@ -19972,37 +30662,137 @@ router.patch(
         typeof req.body?.responsibilitiesTemplate === "undefined"
           ? normalizeResponsibilitiesTemplate(current.responsibilitiesTemplate)
           : normalizeResponsibilitiesTemplate(req.body?.responsibilitiesTemplate);
+      const appSections =
+        typeof req.body?.appSections === "undefined"
+          ? normalizeVolunteerAppSections(current.appSections || current.volunteerAppSections)
+          : normalizeVolunteerAppSections(req.body?.appSections);
+      const alertScope =
+        typeof req.body?.alertScope === "undefined"
+          ? normalizeVolunteerAlertScope(current.alertScope || current.volunteerAlertScope, "ASSIGNED_ONLY")
+          : normalizeVolunteerAlertScope(req.body?.alertScope, "ASSIGNED_ONLY");
+      const alertIncludeLocation =
+        typeof req.body?.alertIncludeLocation === "undefined"
+          ? !(current.alertIncludeLocation === false || current.volunteerAlertIncludeLocation === false)
+          : toBoolean(req.body?.alertIncludeLocation) !== false;
+      const memberTermsRequired =
+        typeof req.body?.memberTermsRequired === "undefined"
+          ? current.memberTermsRequired === true || current.roleTermsRequired === true
+          : toBoolean(req.body?.memberTermsRequired) === true;
+      const memberTermsVersion =
+        typeof req.body?.memberTermsVersion === "undefined"
+          ? normalizeVolunteerRoleTermsVersion(current.roleTermsVersion ?? current.memberTermsVersion ?? 1, 1)
+          : normalizeVolunteerRoleTermsVersion(req.body?.memberTermsVersion, 1);
+      const memberTermsTitle = String(
+        typeof req.body?.memberTermsTitle === "undefined"
+          ? current.roleTermsTitle || current.memberTermsTitle || ""
+          : req.body?.memberTermsTitle || ""
+      )
+        .trim()
+        .slice(0, 180) || null;
+      const memberTermsText = String(
+        typeof req.body?.memberTermsText === "undefined"
+          ? current.roleTermsText || current.memberTermsText || ""
+          : req.body?.memberTermsText || ""
+      )
+        .trim()
+        .slice(0, 4000) || null;
+      if (memberTermsRequired && !memberTermsText) {
+        return res.status(400).json({ error: "memberTermsText is required when memberTermsRequired is true." });
+      }
       const active = typeof req.body?.active === "undefined" ? current.active !== false : toBoolean(req.body?.active) !== false;
+      const actorMemberId = parseUuidOrNull(req.user?.id);
 
-      await db.none(
-        `
-        update church_ministry_roles
-        set
-          ministry_id = $3,
-          role_name = $4,
-          default_term_months = $5,
-          responsibilities_template = $6::jsonb,
-          active = $7,
-          updated_by = $8,
-          updated_at = now()
-        where church_id = $1 and id = $2
-        `,
-        [
-          churchId,
-          ministryRoleId,
-          ministryId,
-          roleName,
-          defaultTermMonths,
-          JSON.stringify(responsibilitiesTemplate),
-          active,
-          req.user?.id || null,
-        ]
-      );
+      await db.tx(async (t) => {
+        await t.none(
+          `
+          update church_ministry_roles
+          set
+            ministry_id = $3,
+            role_name = $4,
+            default_term_months = $5,
+            responsibilities_template = $6::jsonb,
+            volunteer_app_sections = $7::jsonb,
+            volunteer_alert_scope = $8,
+            volunteer_alert_include_location = $9,
+            member_terms_required = $10,
+            member_terms_version = $11,
+            member_terms_title = $12,
+            member_terms_text = $13,
+            active = $14,
+            updated_by = $15::uuid,
+            updated_at = now()
+          where church_id = $1 and id = $2
+          `,
+          [
+            churchId,
+            ministryRoleId,
+            ministryId,
+            roleName,
+            defaultTermMonths,
+            JSON.stringify(responsibilitiesTemplate),
+            JSON.stringify(appSections),
+            alertScope,
+            alertIncludeLocation,
+            memberTermsRequired,
+            memberTermsVersion,
+            memberTermsTitle,
+            memberTermsText,
+            active,
+            actorMemberId,
+          ]
+        );
+
+        if (memberTermsRequired) {
+          await t.none(
+            `
+            update volunteer_role_terms
+            set
+              member_terms_status = case
+                when upper(coalesce(member_terms_status, '')) = 'ACCEPTED'
+                  and coalesce(member_terms_version, 0) = $3::int
+                  then 'ACCEPTED'
+                else 'PENDING'
+              end,
+              member_terms_version = $3::int,
+              member_terms_accepted_at = case
+                when upper(coalesce(member_terms_status, '')) = 'ACCEPTED'
+                  and coalesce(member_terms_version, 0) = $3::int
+                  then member_terms_accepted_at
+                else null
+              end,
+              member_terms_updated_at = now(),
+              updated_by = $4::uuid,
+              updated_at = now()
+            where church_id = $1
+              and ministry_role_id = $2
+              and status in ('ACTIVE', 'REVIEW_DUE', 'RENEWED')
+            `,
+            [churchId, ministryRoleId, memberTermsVersion, actorMemberId]
+          );
+        } else {
+          await t.none(
+            `
+            update volunteer_role_terms
+            set
+              member_terms_status = 'NOT_REQUIRED',
+              member_terms_version = null,
+              member_terms_accepted_at = null,
+              member_terms_updated_at = now(),
+              updated_by = $3::uuid,
+              updated_at = now()
+            where church_id = $1
+              and ministry_role_id = $2
+              and status in ('ACTIVE', 'REVIEW_DUE', 'RENEWED')
+            `,
+            [churchId, ministryRoleId, actorMemberId]
+          );
+        }
+      });
 
       const ministryRole = await loadChurchMinistryRoleWithStats(churchId, ministryRoleId);
       await writeChurchLifeAuditLog({
         churchId,
-        actorMemberId: req.user?.id || null,
+        actorMemberId,
         actorRole: req.user?.role || null,
         action: "MINISTRY_ROLE_UPDATED",
         entityType: "MINISTRY_ROLE",
@@ -20249,11 +31039,22 @@ router.get(
           t.system_rating as "systemRating",
           t.manual_review_score as "manualReviewScore",
           t.performance_notes as "performanceNotes",
+          t.member_terms_status as "memberTermsStatus",
+          t.member_terms_version as "memberTermsVersion",
+          t.member_terms_accepted_at as "memberTermsAcceptedAt",
+          t.member_terms_updated_at as "memberTermsUpdatedAt",
           t.reviewed_by as "reviewedBy",
           reviewer.full_name as "reviewedByName",
           t.reviewed_at as "reviewedAt",
           t.created_at as "createdAt",
           t.updated_at as "updatedAt",
+          role.volunteer_app_sections as "roleAppSections",
+          role.volunteer_alert_scope as "roleAlertScope",
+          role.volunteer_alert_include_location as "roleAlertIncludeLocation",
+          role.member_terms_required as "roleTermsRequired",
+          role.member_terms_version as "roleTermsVersion",
+          role.member_terms_title as "roleTermsTitle",
+          role.member_terms_text as "roleTermsText",
           coalesce(active_agg.count, 0)::int as "activeRolesCount"
         from volunteer_role_terms t
         join members m on m.id = t.member_pk and m.church_id = t.church_id
@@ -20346,11 +31147,22 @@ router.get(
           t.system_rating as "systemRating",
           t.manual_review_score as "manualReviewScore",
           t.performance_notes as "performanceNotes",
+          t.member_terms_status as "memberTermsStatus",
+          t.member_terms_version as "memberTermsVersion",
+          t.member_terms_accepted_at as "memberTermsAcceptedAt",
+          t.member_terms_updated_at as "memberTermsUpdatedAt",
           t.reviewed_by as "reviewedBy",
           reviewer.full_name as "reviewedByName",
           t.reviewed_at as "reviewedAt",
           t.created_at as "createdAt",
           t.updated_at as "updatedAt",
+          role.volunteer_app_sections as "roleAppSections",
+          role.volunteer_alert_scope as "roleAlertScope",
+          role.volunteer_alert_include_location as "roleAlertIncludeLocation",
+          role.member_terms_required as "roleTermsRequired",
+          role.member_terms_version as "roleTermsVersion",
+          role.member_terms_title as "roleTermsTitle",
+          role.member_terms_text as "roleTermsText",
           coalesce(active_agg.count, 0)::int as "activeRolesCount"
         from volunteer_role_terms t
         join members m on m.id = t.member_pk and m.church_id = t.church_id
@@ -20400,6 +31212,7 @@ router.post(
     try {
       const churchId = requireChurch(req, res);
       if (!churchId) return;
+      const actorMemberId = parseUuidOrNull(req.user?.id);
       const memberPk = String(req.body?.memberPk || "").trim();
       const ministryRoleId = String(req.body?.ministryRoleId || "").trim();
       if (!UUID_REGEX.test(memberPk)) return res.status(400).json({ error: "memberPk is required." });
@@ -20410,6 +31223,13 @@ router.post(
 
       const ministryRole = await findChurchMinistryRoleById(churchId, ministryRoleId);
       if (!ministryRole) return res.status(400).json({ error: "ministryRoleId is not in this church." });
+      const roleRequiresTerms = ministryRole?.memberTermsRequired === true || ministryRole?.roleTermsRequired === true;
+      const roleTermsVersion = normalizeVolunteerRoleTermsVersion(
+        ministryRole?.roleTermsVersion ?? ministryRole?.memberTermsVersion ?? 1,
+        1
+      );
+      const memberTermsStatus = roleRequiresTerms ? "PENDING" : "NOT_REQUIRED";
+      const memberTermsVersion = roleRequiresTerms ? roleTermsVersion : null;
 
       const startDate = parseChurchLifeDate(req.body?.startDate) || new Date().toISOString().slice(0, 10);
       const termLengthMonthsRaw =
@@ -20494,11 +31314,11 @@ router.post(
               status = 'ENDED',
               end_reason = 'PROMOTED',
               end_date = coalesce(end_date, current_date),
-              updated_by = $3,
+              updated_by = $3::uuid,
               updated_at = now()
             where church_id = $1 and id = $2
             `,
-            [churchId, promoteFromTermId, req.user?.id || null]
+            [churchId, promoteFromTermId, actorMemberId]
           );
         }
 
@@ -20521,13 +31341,16 @@ router.post(
             system_rating,
             manual_review_score,
             performance_notes,
+            member_terms_status,
+            member_terms_version,
+            member_terms_updated_at,
             reviewed_by,
             reviewed_at,
             created_by,
             updated_by
           )
           values (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$19
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,now(),$19,$20,$21::uuid,$21::uuid
           )
           returning id
           `,
@@ -20548,9 +31371,11 @@ router.post(
             systemRating,
             manualReviewScore,
             performanceNotes,
+            memberTermsStatus,
+            memberTermsVersion,
             reviewedByMemberId,
             reviewedAt,
-            req.user?.id || null,
+            actorMemberId,
           ]
         );
 
@@ -20561,7 +31386,7 @@ router.post(
 
       await writeChurchLifeAuditLog({
         churchId,
-        actorMemberId: req.user?.id || null,
+        actorMemberId,
         actorRole: req.user?.role || null,
         action: "VOLUNTEER_TERM_CREATED",
         entityType: "VOLUNTEER_TERM",
@@ -20575,7 +31400,7 @@ router.post(
       if (result?.promotedFromBefore && result?.promotedFromAfter) {
         await writeChurchLifeAuditLog({
           churchId,
-          actorMemberId: req.user?.id || null,
+          actorMemberId,
           actorRole: req.user?.role || null,
           action: "VOLUNTEER_TERM_ENDED",
           entityType: "VOLUNTEER_TERM",

@@ -2,6 +2,22 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+def appGoogleServicesFile = file("$projectDir/google-services.json")
+def rootGoogleServicesFile = file("$rootDir/google-services.json")
+if (!appGoogleServicesFile.exists() && rootGoogleServicesFile.exists()) {
+    copy {
+        from rootGoogleServicesFile
+        into projectDir
+        rename { "google-services.json" }
+    }
+    appGoogleServicesFile = file("$projectDir/google-services.json")
+}
+if (appGoogleServicesFile.exists()) {
+    apply plugin: "com.google.gms.google-services"
+} else {
+    println("[push] google-services.json missing in android/app. Expo token registration may fail on Android until this file is added.")
+}
+
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 
 /**
@@ -93,7 +109,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Bump to avoid "downgrade not allowed" when installing over an older build.
-        versionCode 10015
+        versionCode 10046
         versionName "1.0.5"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""

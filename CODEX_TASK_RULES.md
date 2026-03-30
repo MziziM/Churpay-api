@@ -119,6 +119,46 @@ Do not introduce:
 
 Admin, Super Admin, and App must feel like one platform.
 
+### Frontend execution rules
+When the task is frontend-heavy:
+- use the native app as the primary style and interaction reference
+- keep one clear job per section or workspace surface
+- avoid duplicate local nav bars or workspace strips when the portal already provides navigation
+- do not use generic dashboard clutter as filler
+- prefer real operational signals over synthetic health/readiness scoring
+- keep copy church-facing and product-ready, not technical
+- major create/edit flows should use the portal full-form standard
+- confirm/prompt/message flows should stay small
+- no gradient-led surfaces unless the existing design system already requires them
+
+For public or branded pages:
+- make the brand a hero-level signal
+- use one dominant visual idea in the first viewport
+- keep hero content restrained
+- avoid floating promo chips, detached overlays, and card piles in the hero
+
+### Preview-first requirement
+For major UI work, the default execution order is:
+1. create a preview
+2. get approval on the preview direction
+3. implement the approved version
+4. deploy after verification
+
+Use preview-first by default for:
+- new workspace layouts
+- major Home changes
+- major Church Life changes
+- modal redesigns
+- large form redesigns
+- public-facing event or landing surfaces
+
+Accepted preview formats:
+- screenshot or image mockup
+- dummy coded screen with fake data
+- static preview in the existing portal shell
+
+Do not skip directly to a broad UI implementation when the user is still exploring layout or visual direction.
+
 ---
 
 ## Mockup Translation Rule

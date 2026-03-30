@@ -1,6 +1,5 @@
 import express from "express";
-import { PaymentGatewayFactory } from "./payments/index.js";
-import { applyPaymentEvent } from "./payments/apply-payment-event.js";
+import { enqueueWebhookInbox, processWebhookInboxById } from "./payments/webhook-inbox.js";
 
 const router = express.Router();
 const BUILD = "v2026-02-24-payment-gateway";
@@ -19,6 +18,17 @@ function toRawBody(input) {
   return "";
 }
 
+function parseBool(value, fallback = false) {
+  if (typeof value === "undefined" || value === null || value === "") return fallback;
+  return ["1", "true", "yes", "on"].includes(String(value).trim().toLowerCase());
+}
+
+function parseItnParams(rawBody) {
+  const raw = toRawBody(rawBody);
+  if (!raw) return {};
+  return Object.fromEntries(new URLSearchParams(raw));
+}
+
 // Debug helpers to confirm route mounts.
 router.get("/build", (_req, res) => {
   res.json({ ok: true, build: BUILD });
@@ -35,14 +45,27 @@ router.get("/payfast/subscription", (_req, res) => {
 export async function handlePayfastItn(req, res) {
   try {
     const rawBody = toRawBody(req.rawBody) || toRawBody(req.body);
-    const gateway = PaymentGatewayFactory.getByProvider("payfast");
-    const normalizedEvent = await gateway.handleWebhook({
+    const params = parseItnParams(rawBody);
+    const signature = String(params?.signature || "").trim();
+    if (!signature) {
+      return res.status(400).send("missing signature");
+    }
+
+    const queued = await enqueueWebhookInbox({
+      provider: "payfast",
+      endpoint: req.originalUrl || req.path || "/webhooks/payfast/itn",
       headers: req.headers,
       rawBody,
       query: req.query || {},
       body: req.body,
     });
-    await applyPaymentEvent(normalizedEvent);
+
+    const processInline = parseBool(process.env.WEBHOOK_INBOX_PROCESS_INLINE, true);
+    if (processInline && queued?.row?.id) {
+      // Best-effort low-latency processing; periodic job loop handles retries.
+      await processWebhookInboxById(queued.row.id, { provider: "payfast" });
+    }
+
     return res.status(200).send("OK");
   } catch (err) {
     const statusCode = Number(err?.statusCode || 500);

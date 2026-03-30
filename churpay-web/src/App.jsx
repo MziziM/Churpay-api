@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, NavLink, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Link, Route, Routes, useLocation, useParams } from "react-router-dom";
+import MemberPortalPage from "./MemberPortalPage";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://api.churpay.com";
 const APP_LINK = (import.meta.env.VITE_APP_LINK || "").trim();
@@ -17,6 +18,126 @@ const JOB_EMPLOYMENT_TYPE_LABELS = {
 const COOKIE_CONSENT_STORAGE_KEY = "churpay.cookie-consent.v1";
 const COOKIE_CONSENT_ACCEPTED = "accepted";
 const COOKIE_CONSENT_ESSENTIAL_ONLY = "essential_only";
+const GA_MEASUREMENT_ID = String(import.meta.env.VITE_GA_MEASUREMENT_ID || "G-6G183QD42S").trim();
+const INSTALL_PROMPT_STORAGE_KEY = "churpay.install.dismissed-until.v1";
+const INSTALL_PROMPT_DISMISS_MS = 30 * 24 * 60 * 60 * 1000;
+const DEFAULT_BOOK_DEMO_TIME_SLOTS = Object.freeze([
+  "08:00",
+  "08:30",
+  "09:00",
+  "09:30",
+  "10:00",
+  "10:30",
+  "11:00",
+  "11:30",
+  "12:00",
+  "12:30",
+  "13:00",
+  "13:30",
+  "14:00",
+  "14:30",
+  "15:00",
+  "15:30",
+  "16:00",
+  "16:30",
+  "17:00",
+  "17:30",
+]);
+const ONBOARDING_GROWTH_PLAN_OPTIONS = Object.freeze([
+  {
+    code: "GROWTH_MONTHLY",
+    title: "Growth Monthly",
+    price: "R499 / month",
+    note: "Flexible monthly billing after trial.",
+  },
+  {
+    code: "GROWTH_ANNUAL",
+    title: "Growth Annual",
+    price: "R4,990 / year",
+    note: "Save R998 compared to monthly billing.",
+  },
+]);
+const LANDING_NAV_SECTIONS = {
+  giving: [
+    { id: "features", label: "Features" },
+    { id: "download", label: "Download" },
+    { id: "churches", label: "For Churches" },
+  ],
+  growth: [
+    { id: "features", label: "Features" },
+    { id: "pricing", label: "Pricing" },
+    { id: "security", label: "Security" },
+  ],
+};
+const HEADER_SCROLL_OFFSET = 84;
+
+function isLandingRoutePath(pathname) {
+  const path = String(pathname || "").trim();
+  return path === "/" || path === "/growth";
+}
+
+function getShellProductForPath(pathname) {
+  const path = String(pathname || "").trim();
+  if (
+    path === "/" ||
+    path === "/app" ||
+    path.startsWith("/app/") ||
+    path === "/members" ||
+    path === "/about" ||
+    path.startsWith("/g/") ||
+    path.startsWith("/l/")
+  ) {
+    return "giving";
+  }
+  return "growth";
+}
+
+function getLandingNavSections(productId) {
+  return LANDING_NAV_SECTIONS[productId] || LANDING_NAV_SECTIONS.growth;
+}
+
+function getPageTitleForPath(pathname) {
+  const path = String(pathname || "").trim();
+  if (path === "/" || path === "/app" || path.startsWith("/app/")) return "Churpay | Giving App";
+  if (path === "/growth" || path === "/pricing" || path === "/security") return "Churpay | Church Operating System";
+  return "Churpay";
+}
+
+function getInstallPromptDismissedUntil() {
+  try {
+    const raw = Number(window.localStorage.getItem(INSTALL_PROMPT_STORAGE_KEY) || 0);
+    return Number.isFinite(raw) ? raw : 0;
+  } catch (_err) {
+    return 0;
+  }
+}
+
+function isInstallPromptDismissed() {
+  return getInstallPromptDismissedUntil() > Date.now();
+}
+
+function persistInstallPromptDismissal() {
+  try {
+    window.localStorage.setItem(INSTALL_PROMPT_STORAGE_KEY, String(Date.now() + INSTALL_PROMPT_DISMISS_MS));
+  } catch (_err) {
+    // Best-effort persistence only.
+  }
+}
+
+function isStandaloneDisplayMode() {
+  if (typeof window === "undefined") return false;
+  const standaloneMedia = typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches;
+  const iosStandalone = window.navigator?.standalone === true;
+  return !!standaloneMedia || !!iosStandalone;
+}
+
+function isIosSafariBrowser() {
+  if (typeof window === "undefined") return false;
+  const ua = String(window.navigator?.userAgent || "");
+  const isIos = /iphone|ipad|ipod/i.test(ua);
+  const isSafari = /safari/i.test(ua) && !/crios|fxios|edgios|opr\//i.test(ua);
+  return isIos && isSafari;
+}
 
 function parseJsonSafe(raw) {
   if (!raw) return null;
@@ -25,6 +146,14 @@ function parseJsonSafe(raw) {
   } catch (_err) {
     return null;
   }
+}
+
+function todayIsoDate() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function looksLikeHtml(raw) {
@@ -157,18 +286,116 @@ function formatJobDate(value) {
   return d.toLocaleDateString();
 }
 
-function useAnalyticsPlaceholders() {
-  useEffect(() => {
-    const applyConsent = () => {
-      if (getStoredCookieConsent() !== COOKIE_CONSENT_ACCEPTED) return;
-      // Placeholder: Google Analytics snippet entry point.
-      if (window.__CHURPAY_GA_INIT__) return;
-      window.__CHURPAY_GA_INIT__ = true;
+let googleAnalyticsScriptPromise = null;
+
+function loadGoogleAnalyticsScript(measurementId) {
+  if (typeof window === "undefined") return Promise.resolve();
+  const id = String(measurementId || "").trim();
+  if (!id) return Promise.resolve();
+  if (googleAnalyticsScriptPromise) return googleAnalyticsScriptPromise;
+
+  googleAnalyticsScriptPromise = new Promise((resolve, reject) => {
+    const src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) {
+      if (
+        existing.dataset.loaded === "true" ||
+        typeof window.gtag === "function" ||
+        Array.isArray(window.dataLayer)
+      ) {
+        return resolve();
+      }
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => reject(new Error("Failed to load Google Analytics script.")), { once: true });
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = src;
+    script.dataset.churpayGa = id;
+    script.onload = () => {
+      script.dataset.loaded = "true";
+      resolve();
     };
+    script.onerror = () => {
+      googleAnalyticsScriptPromise = null;
+      reject(new Error("Failed to load Google Analytics script."));
+    };
+    document.head.appendChild(script);
+  });
+
+  return googleAnalyticsScriptPromise;
+}
+
+function useAnalyticsIntegrations() {
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!GA_MEASUREMENT_ID) return () => {};
+    let cancelled = false;
+
+    const applyConsent = async () => {
+      const consentAccepted = getStoredCookieConsent() === COOKIE_CONSENT_ACCEPTED;
+
+      try {
+        await loadGoogleAnalyticsScript(GA_MEASUREMENT_ID);
+      } catch (_err) {
+        return;
+      }
+      if (cancelled || typeof window === "undefined") return;
+
+      window.dataLayer = window.dataLayer || [];
+      if (typeof window.gtag !== "function") {
+        window.gtag = (...args) => {
+          window.dataLayer.push(args);
+        };
+      }
+
+      window.gtag("consent", "update", {
+        analytics_storage: consentAccepted ? "granted" : "denied",
+        ad_storage: "denied",
+        ad_user_data: "denied",
+        ad_personalization: "denied",
+      });
+
+      if (!consentAccepted) return;
+
+      if (!window.__CHURPAY_GA_BOOTED__) {
+        window.gtag("js", new Date());
+        window.__CHURPAY_GA_BOOTED__ = true;
+      }
+
+      window.__CHURPAY_GA_CONFIGURED_IDS__ = window.__CHURPAY_GA_CONFIGURED_IDS__ || {};
+      if (!window.__CHURPAY_GA_CONFIGURED_IDS__[GA_MEASUREMENT_ID]) {
+        window.gtag("config", GA_MEASUREMENT_ID, {
+          send_page_view: false,
+          anonymize_ip: true,
+        });
+        window.__CHURPAY_GA_CONFIGURED_IDS__[GA_MEASUREMENT_ID] = true;
+      }
+    };
+
     applyConsent();
     window.addEventListener("churpay-cookie-consent", applyConsent);
-    return () => window.removeEventListener("churpay-cookie-consent", applyConsent);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("churpay-cookie-consent", applyConsent);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!GA_MEASUREMENT_ID) return;
+    if (getStoredCookieConsent() !== COOKIE_CONSENT_ACCEPTED) return;
+    if (typeof window === "undefined" || typeof window.gtag !== "function") return;
+
+    const pagePath = `${location.pathname}${location.search}${location.hash}`;
+    window.gtag("event", "page_view", {
+      page_title: document.title || "Churpay",
+      page_location: window.location.href,
+      page_path: pagePath,
+    });
+  }, [location.pathname, location.search, location.hash]);
 
   useEffect(() => {
     const applyConsent = () => {
@@ -199,16 +426,228 @@ function ExternalCta({ href, className, children }) {
   );
 }
 
+const HOME_SCREENSHOT_FALLBACK = "/assets/screenshots/admin-dashboard.png";
+
+function ScreenshotImage({
+  src,
+  alt,
+  fallbackSrc = HOME_SCREENSHOT_FALLBACK,
+  className,
+  loading = "lazy",
+  decoding = "async",
+}) {
+  const [resolvedSrc, setResolvedSrc] = useState(src || fallbackSrc);
+
+  useEffect(() => {
+    setResolvedSrc(src || fallbackSrc);
+  }, [src, fallbackSrc]);
+
+  return (
+    <img
+      src={resolvedSrc || fallbackSrc}
+      alt={alt}
+      className={className}
+      loading={loading}
+      decoding={decoding}
+      onError={() => {
+        if (resolvedSrc !== fallbackSrc) setResolvedSrc(fallbackSrc);
+      }}
+    />
+  );
+}
+
+function InstallChurpayPrompt({ stacked }) {
+  const location = useLocation();
+  const [deferredPromptEvent, setDeferredPromptEvent] = useState(null);
+  const [dismissed, setDismissed] = useState(() => isInstallPromptDismissed());
+  const [standaloneMode, setStandaloneMode] = useState(() => isStandaloneDisplayMode());
+  const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const iosSafari = useMemo(() => isIosSafariBrowser(), []);
+  const eligibleRoute =
+    location.pathname === "/" || location.pathname.startsWith("/g/") || location.pathname.startsWith("/app/member");
+  const isMemberRoute = location.pathname.startsWith("/app/member");
+  const showInstallBanner = eligibleRoute && !dismissed && !standaloneMode && (Boolean(deferredPromptEvent) || iosSafari);
+
+  useEffect(() => {
+    const onBeforeInstallPrompt = (event) => {
+      event.preventDefault();
+      setDeferredPromptEvent(event);
+    };
+    const onAppInstalled = () => {
+      setDeferredPromptEvent(null);
+      setStandaloneMode(true);
+      setIosGuideOpen(false);
+    };
+    const onDisplayModeChange = () => setStandaloneMode(isStandaloneDisplayMode());
+    const media = typeof window.matchMedia === "function" ? window.matchMedia("(display-mode: standalone)") : null;
+
+    window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+    window.addEventListener("appinstalled", onAppInstalled);
+    if (media) {
+      if (typeof media.addEventListener === "function") media.addEventListener("change", onDisplayModeChange);
+      else if (typeof media.addListener === "function") media.addListener(onDisplayModeChange);
+    }
+
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", onAppInstalled);
+      if (media) {
+        if (typeof media.removeEventListener === "function") media.removeEventListener("change", onDisplayModeChange);
+        else if (typeof media.removeListener === "function") media.removeListener(onDisplayModeChange);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!eligibleRoute) setIosGuideOpen(false);
+  }, [eligibleRoute]);
+
+  const onDismiss = () => {
+    persistInstallPromptDismissal();
+    setDismissed(true);
+    setIosGuideOpen(false);
+  };
+
+  async function onInstallClick() {
+    if (deferredPromptEvent) {
+      deferredPromptEvent.prompt();
+      await deferredPromptEvent.userChoice.catch(() => null);
+      setDeferredPromptEvent(null);
+      return;
+    }
+    if (iosSafari) setIosGuideOpen(true);
+  }
+
+  if (!showInstallBanner) return null;
+
+  return (
+    <>
+      <aside className={`install-cta${stacked ? " install-cta--stacked" : ""}`} role="region" aria-label="Install Churpay">
+        <div className="install-cta__copy">
+          <h4>{isMemberRoute ? "Install Churpay Member App" : "Install Churpay"}</h4>
+          <p>
+            {isMemberRoute
+              ? "Add this to your home screen for app-level access to Give, Church Life and Alerts."
+              : "Add Churpay to your home screen for faster giving access."}
+          </p>
+        </div>
+        <div className="install-cta__actions">
+          <button type="button" className="btn btn-primary" onClick={onInstallClick}>
+            Install Churpay
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onDismiss}>
+            Not now
+          </button>
+        </div>
+      </aside>
+
+      {iosGuideOpen ? (
+        <div className="install-ios-guide" role="dialog" aria-modal="true" aria-label="Install Churpay on iPhone">
+          <div className="install-ios-guide__panel">
+            <h4>Add Churpay to Home Screen</h4>
+            <ol>
+              <li>Tap the Share icon in Safari.</li>
+              <li>Select Add to Home Screen.</li>
+              <li>Tap Add to finish install.</li>
+            </ol>
+            <div className="install-ios-guide__actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setIosGuideOpen(false)}>
+                Close
+              </button>
+              <button type="button" className="btn btn-primary" onClick={onDismiss}>
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function Layout({ children }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cookieConsent, setCookieConsent] = useState(() => getStoredCookieConsent());
+  const [activeHomeSection, setActiveHomeSection] = useState("features");
+  const isAppRoute = location.pathname === "/app" || location.pathname.startsWith("/app/");
+  const isMemberAppRoute = location.pathname.startsWith("/app/member");
+  const isHomeRoute = isLandingRoutePath(location.pathname);
+  const activeShellProduct = getShellProductForPath(location.pathname);
+  const landingNavSections = useMemo(() => getLandingNavSections(activeShellProduct), [activeShellProduct]);
+  const landingNavSectionIds = useMemo(() => landingNavSections.map((item) => item.id), [landingNavSections]);
+  const homeNavBasePath = activeShellProduct === "growth" ? "/growth" : "/";
+  const shellPrimaryCta = activeShellProduct === "giving"
+    ? { to: "/app/member?mode=register", label: "Create Account" }
+    : { to: "/onboarding", label: "Start Trial" };
 
   useEffect(() => {
     setMobileMenuOpen(false);
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.title = getPageTitleForPath(location.pathname);
   }, [location.pathname]);
 
+  useEffect(() => {
+    const hash = String(location.hash || "").replace(/^#/, "").trim();
+    if (!hash) return;
+
+    const timer = window.setTimeout(() => {
+      const target = document.getElementById(hash);
+      if (!target) return;
+      const top = target.getBoundingClientRect().top + window.scrollY - HEADER_SCROLL_OFFSET;
+      window.scrollTo({ top: Math.max(top, 0), behavior: "smooth" });
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    if (!isHomeRoute) {
+      setActiveHomeSection("");
+      return;
+    }
+    const hash = String(location.hash || "").replace(/^#/, "").trim();
+    if (landingNavSectionIds.includes(hash)) {
+      setActiveHomeSection(hash);
+      return;
+    }
+    setActiveHomeSection(landingNavSectionIds[0] || "");
+  }, [isHomeRoute, landingNavSectionIds, location.hash]);
+
+  useEffect(() => {
+    if (!isHomeRoute) return;
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
+    const sections = landingNavSectionIds
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    if (!sections.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (!visible.length) return;
+        const next = visible[0]?.target?.id;
+        if (next && landingNavSectionIds.includes(next)) setActiveHomeSection(next);
+      },
+      {
+        root: null,
+        rootMargin: "-32% 0px -52% 0px",
+        threshold: [0.08, 0.2, 0.35],
+      }
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [isHomeRoute, landingNavSectionIds]);
+
   const showCookieBanner = !cookieConsent;
+  const closeMobileMenu = () => setMobileMenuOpen(false);
+  const getHomeNavClassName = (sectionId) => (isHomeRoute && activeHomeSection === sectionId ? "active" : "");
   const onAcceptCookies = () => {
     persistCookieConsent(COOKIE_CONSENT_ACCEPTED);
     setCookieConsent(COOKIE_CONSENT_ACCEPTED);
@@ -219,6 +658,15 @@ function Layout({ children }) {
     setCookieConsent(COOKIE_CONSENT_ESSENTIAL_ONLY);
     window.dispatchEvent(new Event("churpay-cookie-consent"));
   };
+
+  if (isMemberAppRoute) {
+    return (
+      <div className="site-shell app-shell">
+        <main className="app-shell-main">{children}</main>
+        <InstallChurpayPrompt stacked={false} />
+      </div>
+    );
+  }
 
   return (
     <div className="site-shell">
@@ -241,15 +689,28 @@ function Layout({ children }) {
           </button>
           <div id="topNavPanel" className={`top-nav-panel${mobileMenuOpen ? " is-open" : ""}`}>
             <nav className="nav-links">
-              <NavLink to="/churches">For Churches</NavLink>
-              <NavLink to="/members">For Members</NavLink>
-              <NavLink to="/pricing">Pricing</NavLink>
-              <NavLink to="/about">About</NavLink>
-              <NavLink to="/contact">Contact</NavLink>
+              {landingNavSections.map((section) => (
+                <Link
+                  key={section.id}
+                  to={`${homeNavBasePath}#${section.id}`}
+                  className={getHomeNavClassName(section.id)}
+                  onClick={() => {
+                    setActiveHomeSection(section.id);
+                    closeMobileMenu();
+                  }}
+                >
+                  {section.label}
+                </Link>
+              ))}
+              {activeShellProduct === "giving" ? (
+                <Link to="/growth" onClick={closeMobileMenu}>ChurPay Growth</Link>
+              ) : (
+                <Link to="/" onClick={closeMobileMenu}>ChurPay</Link>
+              )}
+              <a href="https://api.churpay.com/admin/" onClick={closeMobileMenu}>Login</a>
             </nav>
             <div className="nav-cta-group">
-              <a href="https://api.churpay.com/admin/" className="btn btn-ghost">Admin</a>
-              <Link to="/book-demo" className="btn btn-primary">Book demo</Link>
+              <Link to={shellPrimaryCta.to} className="btn btn-primary" onClick={closeMobileMenu}>{shellPrimaryCta.label}</Link>
             </div>
           </div>
         </div>
@@ -258,47 +719,23 @@ function Layout({ children }) {
       <main>{children}</main>
 
       <footer className="site-footer">
-        <div className="footer-main">
+        <div className="footer-minimal">
           <div className="footer-brand">
             <img src="/assets/churpay-logo.svg" alt="Churpay" className="footer-logo" />
-            <p>Modern giving infrastructure for churches in South Africa.</p>
-            <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="footer-contact-link">
-              WhatsApp support: {WHATSAPP_NUMBER_DISPLAY}
-            </a>
+            <p>Giving for members. Operations for churches.</p>
           </div>
-          <div className="footer-columns">
-            <section className="footer-column" aria-label="Platform links">
-              <h4>Platform</h4>
-              <Link to="/churches">For Churches</Link>
-              <Link to="/members">For Members</Link>
-              <Link to="/jobs">Jobs</Link>
-              <Link to="/pricing">Pricing</Link>
-            </section>
-            <section className="footer-column" aria-label="Company links">
-              <h4>Company</h4>
-              <Link to="/about">About</Link>
-              <Link to="/security">Security</Link>
-              <Link to="/contact">Contact</Link>
-              <Link to="/status">Status</Link>
-            </section>
-            <section className="footer-column" aria-label="Legal and access links">
-              <h4>Legal & Access</h4>
-              <Link to="/legal/terms">Terms</Link>
-              <Link to="/legal/privacy">Privacy</Link>
-              <Link to="/delete-account">Delete account</Link>
-              <a href="https://api.churpay.com/admin/">Admin portal</a>
-              <ExternalCta href={APP_LINK} className="footer-download-link">App download</ExternalCta>
-            </section>
-          </div>
-        </div>
-        <div className="footer-bottom">
-          <p>© {new Date().getFullYear()} Churpay. All rights reserved.</p>
-          <div className="footer-bottom-links">
-            <a href="https://api.churpay.com/super/">Super Admin</a>
-            <Link to="/jobs">Open roles</Link>
-          </div>
+          <nav className="footer-links" aria-label="Footer">
+            <Link to="/legal/privacy">Privacy</Link>
+            <Link to="/legal/terms">Terms</Link>
+            <Link to="/security">Security</Link>
+            <a href="mailto:support@churpay.com">Support</a>
+            <a href="https://api.churpay.com/admin/">Church login</a>
+          </nav>
+          <p className="footer-copy">© {new Date().getFullYear()} Churpay</p>
         </div>
       </footer>
+
+      <InstallChurpayPrompt stacked={showCookieBanner} />
 
       {showCookieBanner ? (
         <aside className="cookie-banner" role="region" aria-label="Cookie consent">
@@ -323,231 +760,917 @@ function Layout({ children }) {
   );
 }
 
-function Hero() {
-  return (
-    <section className="hero section">
-      <div className="hero-copy">
-        <span className="eyebrow">Built for South African churches</span>
-        <h1>Fast, transparent church giving with fintech-grade trust.</h1>
-        <p>
-          Churpay helps churches onboard quickly, generate fund QR codes, and track every payment in real time.
-          Members give in seconds with clear processing fee breakdown before checkout.
-        </p>
-        <div className="hero-cta">
-          <Link className="btn btn-primary" to="/book-demo">Book demo</Link>
-          <Link className="btn btn-ghost" to="/members">How giving works</Link>
-        </div>
-      </div>
-      <div className="hero-card card">
-        <h3>What churches get</h3>
-        <ul>
-          <li>Church onboarding with join code</li>
-          <li>Fund setup (Tithe, Offering, Building)</li>
-          <li>Secure PayFast checkout flow</li>
-          <li>Admin dashboard and CSV exports</li>
-          <li>Super admin reporting across churches</li>
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-function FeatureBlocks() {
-  return (
-    <section className="section grid-3">
-      <article className="card">
-        <h3>Church onboarding</h3>
-        <p>Launch your giving stack fast: church profile, join code, fund setup, and admin controls.</p>
-      </article>
-      <article className="card">
-        <h3>Member-first giving</h3>
-        <p>Members see amount, processing fee, and total charged before they confirm payment.</p>
-      </article>
-      <article className="card">
-        <h3>Operations visibility</h3>
-        <p>Track transactions, provider status, and exports from admin and super admin dashboards.</p>
-      </article>
-    </section>
-  );
-}
-
-function TrustSection() {
-  return (
-    <section className="section trust">
-      <div className="card">
-        <h2>Trusted payment infrastructure</h2>
-        <p>
-          Checkout is powered by PayFast with signed callbacks, audited transaction records, and role-based access
-          control across admin surfaces.
-        </p>
-        <div className="chip-row">
-          <span className="chip">PayFast live flow</span>
-          <span className="chip">JWT auth</span>
-          <span className="chip">Rate-limited APIs</span>
-          <span className="chip">PostgreSQL audit trail</span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function AppPreviewSection() {
-  function renderDeviceScreen(deviceKey) {
-    if (deviceKey === "ios") {
-      return (
-        <div className="app-screen ios-ui">
-          <div className="app-status-row">
-            <span>09:41</span>
-            <span>5G • 100%</span>
-          </div>
-          <div className="app-screen-header">
-            <strong>Give</strong>
-            <span>The Great Commission Church of Christ</span>
-          </div>
-          <div className="screen-card-list">
-            <div className="fund-row active">
-              <span className="fund-dot"></span>
-              <div>
-                <strong>General Offering</strong>
-                <span>Transparent checkout</span>
-              </div>
-              <em>Selected</em>
-            </div>
-            <div className="fund-row">
-              <span className="fund-dot"></span>
-              <div>
-                <strong>Tithes</strong>
-                <span>Recurring giving coming soon</span>
-              </div>
-              <em>R200</em>
-            </div>
-          </div>
-          <div className="checkout-card">
-            <h4>Checkout summary</h4>
-            <div className="fee-line"><span>Amount</span><strong>R 200.00</strong></div>
-            <div className="fee-line"><span>Processing fee</span><strong>R 4.00</strong></div>
-            <div className="fee-line total"><span>Total charged</span><strong>R 204.00</strong></div>
-            <button type="button">Continue to PayFast</button>
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div className="app-screen android-ui">
-        <div className="app-status-row">
-          <span>09:43</span>
-          <span>LTE • 98%</span>
-        </div>
-        <div className="success-card">
-          <span className="success-badge">PAYMENT COMPLETE</span>
-          <p>Reference</p>
-          <strong>CP-5470B78CA750F3BE</strong>
-          <div className="success-meta">
-            <span>Gross charged: R 204.00</span>
-            <span>Fund: General</span>
-          </div>
-        </div>
-        <div className="history-card">
-          <h4>Recent history</h4>
-          <div className="history-row"><span>Cash (Recorded)</span><strong>R 100.00</strong></div>
-          <div className="history-row"><span>PayFast (Paid)</span><strong>R 204.00</strong></div>
-          <div className="history-row"><span>Prepared cash</span><strong>R 50.00</strong></div>
-        </div>
-      </div>
-    );
-  }
-
-  const previewDevices = useMemo(
-    () => [
-      {
-        key: "ios",
-        title: "iPhone experience",
-        kicker: "iOS giving flow",
-        frameClass: "phone-iphone",
-        notes: [
-          "Clear fee transparency before checkout.",
-          "Fast navigation from fund to secure confirmation.",
-          "Consistent church and giving history context.",
-        ],
-      },
-      {
-        key: "android",
-        title: "Android experience",
-        kicker: "Android giving flow",
-        frameClass: "phone-android",
-        notes: [
-          "Large, readable controls for one-hand use.",
-          "Strong contrast on forms and transaction summaries.",
-          "Consistent giving flow optimized for mid-range devices.",
-        ],
-      },
+const HOME_SOLUTION_PILLARS = [
+  {
+    title: "Secure Digital Giving",
+    summary: "Keep giving, transaction records, and finance visibility inside one secure workflow instead of stitching payment tools together.",
+    bullets: [
+      "QR code giving",
+      "Online donations",
+      "Instant transaction records",
+      "Automated fee calculation",
+      "Real-time dashboards",
     ],
-    []
-  );
-  const [activePreview, setActivePreview] = useState(previewDevices[0].key);
-  const activeDevice = previewDevices.find((device) => device.key === activePreview) || previewDevices[0];
+    image: "/assets/screenshots/admin-dashboard.png",
+    imageAlt: "Churpay giving and transactions dashboard",
+  },
+  {
+    title: "Church Life & Attendance",
+    summary: "Run services, check-ins, guest capture, and follow-up workflows from one operational layer built for weekly church rhythms.",
+    bullets: [
+      "Service check-ins",
+      "Visitor tracking",
+      "Follow-up workflows",
+      "Attendance trends",
+      "Retention visibility",
+    ],
+    image: "/assets/screenshots/attendance-tracker.png",
+    imageAlt: "Churpay attendance tracker",
+  },
+  {
+    title: "Member & Volunteer Management",
+    summary: "Unify member profiles, pastoral context, and ministry coordination so church teams work from the same record system.",
+    bullets: [
+      "Member profiles",
+      "Role-based access control",
+      "Small groups and events",
+      "Volunteer scheduling",
+      "Ministry team coordination",
+    ],
+    image: "/assets/screenshots/member-profiles-crm.png",
+    imageAlt: "Churpay CRM member profile",
+  },
+];
 
+const HOME_SECURITY_POINTS = [
+  "Payments processed by PayFast",
+  "Encrypted data in transit",
+  "Strict role-based permissions",
+  "Full audit logs",
+  "Subscription access controls",
+  "Secure webhook validation",
+];
+
+const HOME_MONEY_FLOW_STEPS = [
+  "Member gives via ChurPay",
+  "PayFast processes securely",
+  "Funds settle to your church bank",
+  "Dashboard updates instantly",
+];
+
+const HOME_MODULE_RAIL = [
+  {
+    name: "Overview",
+    eyebrow: "Control center",
+    copy: "Leadership gets one live control view for giving totals, donor activity, and transactions.",
+    signals: ["Month total: R120,512", "Total transactions: 110", "Active donors: 6"],
+    meta: ["Today total: R248", "7-day total: R258", "Month trend tracked live"],
+    image: "/assets/screenshots/growth-overview.png",
+    fallbackImage: "/assets/screenshots/admin-dashboard.png",
+    imageAlt: "ChurPay overview dashboard",
+  },
+  {
+    name: "Digital Growth",
+    eyebrow: "Growth report",
+    copy: "Weekly trend views combine giving, donor growth, and recurring activity in one executive report.",
+    signals: ["Giving growth: +100.0%", "This month donors: 9", "Recurring capability: Enabled"],
+    meta: ["12-week trend window", "Refresh report on demand", "Month-to-month comparison"],
+    image: "/assets/screenshots/digital-growth-report.png",
+    fallbackImage: "/assets/screenshots/admin-dashboard.png",
+    imageAlt: "ChurPay digital growth report",
+  },
+  {
+    name: "Attendance Tracker",
+    eyebrow: "Church life",
+    copy: "Track service attendance with adults, youth, children, and first-time guest breakdowns.",
+    signals: ["Latest service: 175 attendees", "Average (last 8): 88", "2 services tracked"],
+    meta: ["Capture service date and notes", "Auto totals from segments", "Attendance history table"],
+    image: "/assets/screenshots/attendance-tracker.png",
+    fallbackImage: "/assets/screenshots/attendance-tracker.png",
+    imageAlt: "ChurPay attendance tracker",
+  },
+  {
+    name: "Growth Insights",
+    eyebrow: "Analytics",
+    copy: "Participation and giving movement highlights donor health and first-time behavior quickly.",
+    signals: ["Donor participation: 300.0%", "Giving/attendee: R 40,207.33", "First-time visitors: 3"],
+    meta: ["12-week participation table", "Trend refresh action", "Cohort retention metrics"],
+    image: "/assets/screenshots/growth-insights.png",
+    fallbackImage: "/assets/screenshots/admin-dashboard.png",
+    imageAlt: "ChurPay growth insights",
+  },
+  {
+    name: "Services & Check-ins",
+    eyebrow: "Operations",
+    copy: "Create services, publish schedules, and monitor check-ins and apologies across campuses.",
+    signals: ["Service publishing controls", "Campus scope support", "Check-ins linked to services"],
+    meta: ["Create service workflow", "Status and action controls", "Service history records"],
+    image: "/assets/screenshots/services-checkins.png",
+    fallbackImage: "/assets/screenshots/attendance-tracker.png",
+    imageAlt: "ChurPay services and check-ins",
+  },
+  {
+    name: "Children's Church",
+    eyebrow: "Family operations",
+    copy: "Run child check-ins, guardian details, pickup flow, and list status from one screen.",
+    signals: ["Check-ins and pickups tabs", "Guardian details capture", "Service-scoped child lists"],
+    meta: ["Parent lookup", "Walk-in child profile", "Check-in method controls"],
+    image: "/assets/screenshots/childrens-church.png",
+    fallbackImage: "/assets/screenshots/attendance-tracker.png",
+    imageAlt: "ChurPay children's church check-ins",
+  },
+  {
+    name: "Prayer Inbox",
+    eyebrow: "Pastoral care",
+    copy: "Route prayer requests by care stage and team ownership with tracked assignment actions.",
+    signals: ["Care stage filters", "Team assignment actions", "Reopen and route controls"],
+    meta: ["Need type filtering", "Assigned carer workflow", "Care team governance"],
+    image: "/assets/screenshots/prayer-inbox.png",
+    fallbackImage: "/assets/screenshots/member-profiles-crm.png",
+    imageAlt: "ChurPay prayer inbox",
+  },
+  {
+    name: "Church Events",
+    eyebrow: "Event operations",
+    copy: "Publish events with schedule, venue, ticket settings, poster links, and notifications.",
+    signals: ["Ticketed event support", "Poster upload / URL", "Notify-on-publish toggle"],
+    meta: ["Event status control", "Campus assignment", "Description and ticket pricing"],
+    image: "/assets/screenshots/church-events.png",
+    fallbackImage: "/assets/screenshots/statements-reconciliation.png",
+    imageAlt: "ChurPay church events",
+  },
+  {
+    name: "Volunteers & Rotas",
+    eyebrow: "Team governance",
+    copy: "Manage ministries, roles, and volunteer schedules with clear active status tracking.",
+    signals: ["Ministries: 6", "Roles: 3", "Schedules: 2"],
+    meta: ["Create ministry flow", "Campus and status controls", "Volunteer governance table"],
+    image: "/assets/screenshots/volunteers-rotas.png",
+    fallbackImage: "/assets/screenshots/member-profiles-crm.png",
+    imageAlt: "ChurPay volunteers and rotas",
+  },
+  {
+    name: "CRM & Follow-up",
+    eyebrow: "Member workflow",
+    copy: "Search member profiles, follow-up queues, and import mapping from one CRM workspace.",
+    signals: ["17 profiles visible", "Baptism status filter", "CSV/Excel import preview"],
+    meta: ["Household-linked profiles", "Follow-up tabs", "Member import mapping"],
+    image: "/assets/screenshots/member-profiles-crm.png",
+    fallbackImage: "/assets/screenshots/member-profiles-crm.png",
+    imageAlt: "ChurPay CRM member profiles",
+  },
+  {
+    name: "Statements",
+    eyebrow: "Finance and audit",
+    copy: "Generate monthly statements with fund and method reconciliation, then export PDF or CSV.",
+    signals: ["Net received: R 120,569.01", "Transactions: 19", "Download CSV and PDFs"],
+    meta: ["By-fund breakdown", "By-method breakdown", "Date window control"],
+    image: "/assets/screenshots/statements-reconciliation.png",
+    fallbackImage: "/assets/screenshots/statements-reconciliation.png",
+    imageAlt: "ChurPay statements and reconciliation",
+  },
+  {
+    name: "Funds",
+    eyebrow: "Finance setup",
+    copy: "Create and manage giving funds with status controls and operational actions.",
+    signals: ["Fund code support", "Active/inactive controls", "Create and rename actions"],
+    meta: ["Fund governance table", "Created timestamps", "Finance-ready naming"],
+    image: "/assets/screenshots/funds.png",
+    fallbackImage: "/assets/screenshots/statements-reconciliation.png",
+    imageAlt: "ChurPay funds management",
+  },
+  {
+    name: "QR Codes",
+    eyebrow: "Giving capture",
+    copy: "Generate donation QR codes with payload copy, deep links, and PNG download options.",
+    signals: ["Fund-based QR generation", "Copy payload / web link", "Download PNG for service screens"],
+    meta: ["QR payload view", "App deep link", "Web giving link"],
+    image: "/assets/screenshots/qr-codes.png",
+    fallbackImage: "/assets/screenshots/statements-reconciliation.png",
+    imageAlt: "ChurPay QR code generation",
+  },
+];
+
+const GROWTH_MODULE_SPOTLIGHT = HOME_MODULE_RAIL.filter((module) =>
+  [
+    "Overview",
+    "Attendance Tracker",
+    "CRM & Follow-up",
+    "Statements",
+    "Church Events",
+    "Volunteers & Rotas",
+  ].includes(module.name)
+);
+
+const HOME_FAQS = [
+  {
+    question: "Is our money safe?",
+    answer: "Payments are processed by PayFast. ChurPay records transaction metadata and provides a full audit trail for church administrators.",
+  },
+  {
+    question: "Who controls the church account?",
+    answer: "Your church controls admin users and permissions through role-based access, so finance and ministry leaders only see what they are authorized to access.",
+  },
+  {
+    question: "Can multiple leaders access ChurPay?",
+    answer: "Yes. You can grant access across finance, pastoral, and volunteer teams with scoped permissions and action logs.",
+  },
+  {
+    question: "What happens if we cancel?",
+    answer: "You can cancel your subscription and retain exportable records for reconciliation and governance workflows.",
+  },
+  {
+    question: "Do members need to download an app?",
+    answer: "Members currently use the ChurPay PWA in testing, and native mobile apps are coming after the testing phase.",
+  },
+  {
+    question: "How quickly can we get started?",
+    answer: "Most churches can complete setup within days, including account onboarding, access controls, and first giving collections.",
+  },
+];
+
+const HOME_PRODUCT_MODES = {
+  giving: {
+    id: "giving",
+    kicker: "Giving App",
+    micro: "For members, guests, and fast mobile giving",
+    title: "Make church giving feel instant on any phone.",
+    lead:
+      "ChurPay is the giving app for members and guests: QR giving, recurring donations, saved giving history, and fast fund selection without admin friction.",
+    primaryCta: {
+      to: "/app",
+      label: "Open ChurPay",
+    },
+    secondaryCta: {
+      to: "/app/member?mode=register",
+      label: "Create Giving Account",
+    },
+    trustTags: ["QR Giving", "Recurring", "iOS + Android", "Installable PWA"],
+    statusCardLabel: "Giving App Activity",
+    statusBadge: "Live",
+    statusMetrics: [
+      { label: "Sunday Total", value: "R 8.4k" },
+      { label: "Recurring", value: "24" },
+      { label: "Funds", value: "6" },
+    ],
+    screenshot: "/images/churpay/churpay-app-02-sign-in.png",
+    screenshotAlt: "ChurPay sign in screen shown in iPhone mockup",
+  },
+  growth: {
+    id: "growth",
+    kicker: "Church Operating System",
+    trustTags: ["Giving", "People", "Operations", "Growth"],
+    statusBadge: "Live",
+    statusMetrics: [
+      { label: "Giving", value: "R 120k" },
+      { label: "Attendance", value: "175" },
+      { label: "Follow-ups", value: "12" },
+    ],
+    screenshot: "/assets/screenshots/growth-overview.png",
+    screenshotAlt: "ChurPay Growth operating system dashboard preview",
+  },
+};
+
+const CHURPAY_MARKETING_VIDEO_SRC = "/images/churpay/churpay-ad.mp4";
+
+const CHURPAY_MARKETING_SCREENS = [
+  {
+    id: "splash",
+    flowLabel: "Open ChurPay",
+    title: "Splash",
+    copy: "Members instantly recognize the app and brand before continuing to give.",
+    image: "/images/churpay/churpay-app-01-splash.png",
+    alt: "ChurPay splash screen in iPhone mockup showing logo and continue button",
+  },
+  {
+    id: "sign-in",
+    flowLabel: "Sign in",
+    title: "Sign in",
+    copy: "One secure sign in with phone, email, password, and Google.",
+    image: "/images/churpay/churpay-app-02-sign-in.png",
+    alt: "ChurPay sign in iPhone screen with email or phone and password fields",
+  },
+  {
+    id: "funds",
+    flowLabel: "Choose a fund",
+    title: "Choose fund",
+    copy: "Members choose the right fund inside their church profile in seconds.",
+    image: "/images/churpay/churpay-app-03-funds.png",
+    alt: "ChurPay giving home iPhone screen with church name and fund selection cards",
+  },
+  {
+    id: "amount",
+    flowLabel: "Enter an amount",
+    title: "Enter amount",
+    copy: "Quick amount chips and simple entry keep giving fast and focused.",
+    image: "/images/churpay/churpay-app-04-amount.png",
+    alt: "ChurPay amount entry iPhone screen with selected fund and quick amount chips",
+  },
+  {
+    id: "confirm",
+    flowLabel: "Confirm payment",
+    title: "Confirm payment",
+    copy: "Before checkout, members review totals and choose PayFast or recurring options.",
+    image: "/images/churpay/churpay-app-05-confirm.png",
+    alt: "ChurPay confirm payment iPhone screen with fund, donation total, and PayFast actions",
+  },
+  {
+    id: "cash-saved",
+    flowLabel: "Record cash",
+    title: "Record cash",
+    copy: "Cash collections still become digital records for finance and receipts.",
+    image: "/images/churpay/churpay-app-06-cash-saved.png",
+    alt: "ChurPay cash saved iPhone screen showing recorded cash receipt details",
+  },
+];
+
+const CHURPAY_HOW_IT_WORKS = [
+  {
+    title: "Sign in",
+    copy: "Members enter once and continue securely.",
+  },
+  {
+    title: "Choose a fund",
+    copy: "Select exactly where the donation should go.",
+  },
+  {
+    title: "Enter an amount",
+    copy: "Quick amounts or custom values in one tap.",
+  },
+  {
+    title: "Confirm payment",
+    copy: "Review and pay through trusted checkout.",
+  },
+  {
+    title: "Record cash",
+    copy: "Capture in-person giving with clean records.",
+  },
+];
+
+const GIVING_TRUST_POINTS = [
+  "Fast mobile giving for members and guests",
+  "Recurring gifts, fund selection, and giving history",
+  "PayFast checkout with receipts and church records",
+];
+
+const GIVING_FAQS = [
+  {
+    question: "Do members need to download an app?",
+    answer: "Members can use ChurPay as an installable web app today, and the site clearly shows iOS and Android availability.",
+  },
+  {
+    question: "Can guests give without a long setup?",
+    answer: "Yes. ChurPay is designed for quick member and guest giving with simple fund selection and fast checkout.",
+  },
+  {
+    question: "How does payment security work?",
+    answer: "Payments are processed securely by PayFast while ChurPay records the transaction details your church needs.",
+  },
+  {
+    question: "Can churches use QR codes and recurring giving?",
+    answer: "Yes. ChurPay supports QR-led giving flows and recurring donations from the same member experience.",
+  },
+];
+
+const GROWTH_HERO_OPERATIONAL_SIGNALS = [
+  {
+    label: "Weekly ops",
+    value: "Finance, people, services",
+  },
+  {
+    label: "Leadership",
+    value: "Pastoral + finance + ministry",
+  },
+  {
+    label: "Onboarding",
+    value: "14-day guided trial",
+  },
+];
+
+const GROWTH_SHOWCASE_LAPTOPS = HOME_MODULE_RAIL.filter((item) =>
+  ["Overview", "Attendance Tracker", "Growth Insights", "Services & Check-ins"].includes(item.name)
+);
+
+function PhoneMockup({ src, alt, className = "", loading = "lazy", decoding = "async" }) {
   return (
-    <section className="section app-preview-section" id="app-download">
-      <div className="app-preview-copy">
-        <span className="eyebrow">Mobile experience</span>
-        <h2>Premium mobile giving across iPhone and Android</h2>
-        <p>
-          Churpay is designed for real church moments: fast fund selection, clear processing fees, and trustworthy
-          checkout feedback. The same polished flow works across iPhone and Android.
-        </p>
-        <div className="hero-cta">
-          <ExternalCta className="btn btn-primary" href={IOS_APP_LINK}>Download for iPhone</ExternalCta>
-          <ExternalCta className="btn btn-ghost" href={ANDROID_APP_LINK}>Download for Android</ExternalCta>
-        </div>
-      </div>
-
-      <div className="preview-stage">
-        <div className="preview-switch" role="tablist" aria-label="Choose device preview">
-          {previewDevices.map((device) => (
-            <button
-              key={device.key}
-              type="button"
-              role="tab"
-              aria-selected={activePreview === device.key}
-              className={`preview-switch-btn${activePreview === device.key ? " is-active" : ""}`}
-              onClick={() => setActivePreview(device.key)}
-            >
-              {device.key === "ios" ? "iPhone" : "Android"}
-            </button>
-          ))}
-        </div>
-
-        <article className="device-card spotlight-card">
-          <header className="device-card-head">
-            <h3>{activeDevice.title}</h3>
-            <span>{activeDevice.kicker}</span>
-          </header>
-          <div className={`device-frame ${activeDevice.frameClass}`}>
-            {activeDevice.frameClass === "phone-iphone" ? <div className="device-notch"></div> : <div className="device-camera"></div>}
-            {renderDeviceScreen(activeDevice.key)}
-          </div>
-        </article>
-
-        <div className="preview-notes" aria-live="polite">
-          {activeDevice.notes.map((note) => (
-            <p key={note} className="preview-note">{note}</p>
-          ))}
-        </div>
-      </div>
-    </section>
+    <figure className={`home-v3-phone-mockup ${className}`.trim()}>
+      <img src={src} alt={alt} loading={loading} decoding={decoding} width="2295" height="2869" />
+    </figure>
   );
 }
 
 function HomePage() {
+  const givingMode = HOME_PRODUCT_MODES.giving;
+  const heroScreen = CHURPAY_MARKETING_SCREENS.find((screen) => screen.id === "splash") || CHURPAY_MARKETING_SCREENS[0];
+  const heroPosterScreen = CHURPAY_MARKETING_SCREENS.find((screen) => screen.id === "sign-in") || CHURPAY_MARKETING_SCREENS[0];
+  const heroSignals = [
+    { label: "Sign in", value: "Secure member access" },
+    { label: "Choose fund", value: "Fast, guided giving" },
+    { label: "PayFast", value: "Trusted checkout" },
+  ];
+
   return (
-    <>
-      <Hero />
-      <AppPreviewSection />
-      <FeatureBlocks />
-      <TrustSection />
-    </>
+    <div className="home-v3 home-v3-giving">
+      <section className="section home-v3-hero home-v3-hero--giving home-scroll-anchor" id="top">
+        <span id="download" className="home-v3-anchor-point" aria-hidden="true" />
+
+        <div className="home-v3-hero-copy home-v3-hero-copy--plain home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+          <span className="home-v3-kicker">{givingMode.kicker}</span>
+          <p className="home-v3-micro">{givingMode.micro}</p>
+          <h1>{givingMode.title}</h1>
+          <p className="home-v3-lead">{givingMode.lead}</p>
+          <div className="home-v3-hero-actions">
+            <Link className="btn btn-primary" to={givingMode.primaryCta.to}>{givingMode.primaryCta.label}</Link>
+            <Link className="btn btn-ghost" to={givingMode.secondaryCta.to}>{givingMode.secondaryCta.label}</Link>
+            <Link className="btn btn-ghost" to="/growth">See ChurPay Growth</Link>
+          </div>
+          <div className="home-v3-trust-grid">
+            {givingMode.trustTags.map((tag) => (
+              <span key={tag}>{tag}</span>
+            ))}
+          </div>
+          <p className="home-v3-proof-quote">ChurPay is the clean, mobile-first giving layer. Churches only need to explain one job: open the app and give.</p>
+        </div>
+
+        <div className="home-v3-hero-media home-v3-reveal" style={{ "--home-v3-delay": "95ms" }}>
+          <div className="home-v3-hero-showcase" aria-label="ChurPay iPhone mockup preview">
+            <div className="home-v3-hero-phone-stage">
+              <PhoneMockup src={heroScreen.image} alt={heroScreen.alt} loading="eager" className="home-v3-phone-mockup--hero" />
+            </div>
+            <div className="home-v3-hero-signal-cloud" aria-hidden="true">
+              {heroSignals.map((signal) => (
+                <div key={signal.label} className="home-v3-hero-signal-chip">
+                  <strong>{signal.label}</strong>
+                  <span>{signal.value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section home-v3-action-stage home-scroll-anchor" id="features">
+        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+          <span className="home-v3-section-index">01</span>
+          <h2>See ChurPay in Action</h2>
+          <p>A simple, secure giving experience for members and churches.</p>
+        </div>
+
+        <article className="home-v3-action-video-banner home-v3-reveal" style={{ "--home-v3-delay": "80ms" }}>
+          <figure className="home-v3-action-video-shell">
+            <video
+              className="home-v3-action-video"
+              controls
+              muted
+              playsInline
+              preload="metadata"
+              poster={heroPosterScreen.image}
+            >
+              <source src={CHURPAY_MARKETING_VIDEO_SRC} type="video/mp4" />
+              Your browser does not support the ChurPay marketing video.
+            </video>
+          </figure>
+          <p className="home-v3-action-video-note">
+            Marketing walkthrough: from login to giving confirmation and recorded cash.
+          </p>
+        </article>
+
+        <div className="home-v3-action-grid" aria-label="ChurPay product screens">
+          {CHURPAY_MARKETING_SCREENS.map((screen, index) => (
+            <figure
+              key={screen.image}
+              className={`home-v3-action-card home-v3-action-card--${index + 1} home-v3-reveal`}
+              style={{ "--home-v3-delay": `${index * 70 + 110}ms` }}
+            >
+              <PhoneMockup src={screen.image} alt={screen.alt} className="home-v3-action-shot" />
+              <figcaption className="home-v3-action-copy">
+                <span>Flow</span>
+                <strong>{screen.flowLabel}</strong>
+                <p>{screen.copy}</p>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+
+        <div className="home-v3-how-strip home-v3-reveal" style={{ "--home-v3-delay": "140ms" }}>
+          {CHURPAY_HOW_IT_WORKS.map((step, index) => (
+            <article key={step.title}>
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              <strong>{step.title}</strong>
+              <p>{step.copy}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="section home-v3-bridge-section home-scroll-anchor" id="churches">
+        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+          <span className="home-v3-section-index">02</span>
+          <h2>Clear for members. Useful for churches.</h2>
+          <p>ChurPay stays focused on giving, while ChurPay Growth handles the heavier operating-system work when you need it.</p>
+        </div>
+        <div className="home-v3-bridge-layout">
+          <article className="home-v3-bridge-card home-v3-reveal" style={{ "--home-v3-delay": "90ms" }}>
+            <h3>Why churches start with ChurPay</h3>
+            <ul className="home-v3-bridge-list">
+              {GIVING_TRUST_POINTS.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </article>
+          <article className="home-v3-bridge-card home-v3-bridge-card--accent home-v3-reveal" style={{ "--home-v3-delay": "120ms" }}>
+            <span className="home-v3-section-index">Need more than giving?</span>
+            <h3>Move to ChurPay Growth for finance, people, attendance, volunteers, and reporting.</h3>
+            <p>Keep the giving app clean for members and use Growth when your church team needs the full operating system.</p>
+            <div className="home-v3-hero-actions">
+              <Link className="btn btn-primary" to="/growth">View ChurPay Growth</Link>
+              <Link className="btn btn-ghost" to="/onboarding">Start Growth Trial</Link>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section className="section home-v3-faq">
+        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+          <span className="home-v3-section-index">03</span>
+          <h2>Frequently asked questions</h2>
+        </div>
+        <div className="home-v3-faq-list">
+          {GIVING_FAQS.map((faq, index) => (
+            <details key={faq.question} className="home-v3-faq-item" open={index === 0}>
+              <summary>{faq.question}</summary>
+              <p>{faq.answer}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="home-v3-final">
+        <div className="section home-v3-final-inner">
+          <h2>Ready to launch ChurPay for your church?</h2>
+          <div className="home-v3-final-actions">
+            <Link to="/app" className="btn btn-primary">Open ChurPay</Link>
+            <Link to="/app/member?mode=register" className="btn btn-ghost">Create Giving Account</Link>
+          </div>
+          <p>One clear giving app for members, guests, and church collections.</p>
+        </div>
+      </section>
+
+      <aside className="home-v3-mobile-cta" aria-label="Open ChurPay">
+        <Link className="btn btn-primary" to="/app">Open ChurPay</Link>
+      </aside>
+    </div>
+  );
+}
+
+function GrowthLandingPage() {
+  const growthMode = HOME_PRODUCT_MODES.growth;
+  const [activeModuleName, setActiveModuleName] = useState(GROWTH_MODULE_SPOTLIGHT[0]?.name || "");
+  const activeModule = GROWTH_MODULE_SPOTLIGHT.find((item) => item.name === activeModuleName) || GROWTH_MODULE_SPOTLIGHT[0];
+
+  return (
+    <div className="home-v3 home-v3-growth">
+      <section className="section home-v3-growth-hero home-scroll-anchor" id="top">
+        <div className="home-v3-growth-copy home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+          <span className="home-v3-kicker">{growthMode.kicker}</span>
+          <p className="home-v3-micro">Built for leaders who need one clear operating system.</p>
+          <h1>Run the church from one connected workspace.</h1>
+          <p className="home-v3-lead">
+            ChurPay Growth gives finance, pastoral, and ministry teams one live system for giving, attendance, member follow-up,
+            volunteers, events, and reporting.
+          </p>
+          <div className="home-v3-hero-actions">
+            <Link className="btn btn-primary" to="/onboarding">Start 14-Day Growth Trial</Link>
+            <Link className="btn btn-ghost" to="/book-demo">Book a Demo</Link>
+            <Link className="btn btn-ghost" to="/">See ChurPay App</Link>
+          </div>
+          <div className="home-v3-trust-grid">
+            {growthMode.trustTags.concat(["Guided onboarding"]).map((tag) => (
+              <span key={tag}>{tag}</span>
+            ))}
+          </div>
+          <p className="home-v3-proof-quote home-v3-proof-quote--minimal">
+            Members give in ChurPay. Leaders operate in ChurPay Growth. The jobs stay separate and clear.
+          </p>
+        </div>
+
+        <div className="home-v3-growth-media home-v3-reveal" style={{ "--home-v3-delay": "90ms" }}>
+          <article className="home-v3-growth-command">
+            <header className="home-v3-growth-command-head">
+              <div>
+                <p>Leadership command center</p>
+                <h2>One view across the church.</h2>
+              </div>
+              <strong>{growthMode.statusBadge}</strong>
+            </header>
+            <div className="home-v3-growth-command-grid">
+              {growthMode.statusMetrics.map((metric) => (
+                <div key={metric.label} className="home-v3-growth-command-metric">
+                  <span>{metric.label}</span>
+                  <strong>{metric.value}</strong>
+                </div>
+              ))}
+            </div>
+            <figure className="home-v3-growth-dashboard home-v3-laptop-shell">
+              <div className="home-v3-laptop-screen">
+                <ScreenshotImage
+                  src={growthMode.screenshot}
+                  alt={growthMode.screenshotAlt}
+                  className="home-v3-growth-dashboard-image"
+                  loading="eager"
+                  decoding="async"
+                />
+              </div>
+            </figure>
+            <div className="home-v3-growth-signal-grid">
+              {GROWTH_HERO_OPERATIONAL_SIGNALS.map((signal) => (
+                <article key={signal.label}>
+                  <span>{signal.label}</span>
+                  <strong>{signal.value}</strong>
+                </article>
+              ))}
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section className="section home-v3-product-ux home-scroll-anchor" id="features">
+        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+          <span className="home-v3-section-index">01</span>
+          <h2>See the control center the way leaders actually use it.</h2>
+          <p>Overview, attendance, insights, and service operations stay connected inside one church workspace.</p>
+        </div>
+        <div className="home-v3-laptop-grid">
+          {GROWTH_SHOWCASE_LAPTOPS.map((module, index) => (
+            <article
+              key={module.name}
+              className="home-v3-laptop-card home-v3-reveal"
+              style={{ "--home-v3-delay": `${index * 70 + 90}ms` }}
+            >
+              <figure className="home-v3-laptop-shell">
+                <div className="home-v3-laptop-screen">
+                  <ScreenshotImage
+                    src={module.image}
+                    fallbackSrc={module.fallbackImage}
+                    alt={module.imageAlt}
+                    className="home-v3-laptop-image"
+                  />
+                </div>
+              </figure>
+              <div className="home-v3-laptop-copy">
+                <span>{module.eyebrow}</span>
+                <h3>{module.name}</h3>
+                <p>{module.copy}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="section home-v3-product-ux">
+        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+          <span className="home-v3-section-index">02</span>
+          <h2>Everything leaders need in one system.</h2>
+          <p>Three clear operating layers cover giving, church life, and member coordination without separate tools.</p>
+        </div>
+        <div className="home-v3-product-grid">
+          {HOME_SOLUTION_PILLARS.map((item, index) => (
+            <article key={item.title} className="home-v3-product-card home-v3-reveal" style={{ "--home-v3-delay": `${index * 70 + 90}ms` }}>
+              <h3>{item.title}</h3>
+              <p>{item.summary}</p>
+              <ul className="home-v3-bridge-list">
+                {item.bullets.slice(0, 3).map((bullet) => (
+                  <li key={bullet}>{bullet}</li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="section home-v3-module-lab">
+        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+          <span className="home-v3-section-index">03</span>
+          <h2>See the operational detail, not just the promise.</h2>
+          <p>Focus on the core Growth workflows instead of scanning a long product list.</p>
+        </div>
+        <div className="home-v3-module-rail home-v3-reveal" style={{ "--home-v3-delay": "90ms" }}>
+          {GROWTH_MODULE_SPOTLIGHT.map((module) => {
+            const isActive = module.name === activeModule.name;
+            return (
+              <button
+                key={module.name}
+                type="button"
+                className={`home-v3-module-pill${isActive ? " is-active" : ""}`}
+                onClick={() => setActiveModuleName(module.name)}
+              >
+                {module.name}
+              </button>
+            );
+          })}
+        </div>
+        <article className="home-v3-module-board home-v3-reveal" style={{ "--home-v3-delay": "115ms" }}>
+          <div className="home-v3-module-copy">
+            <p className="home-v3-module-eyebrow">{activeModule.eyebrow}</p>
+            <h3>{activeModule.name}</h3>
+            <p>{activeModule.copy}</p>
+            <ul className="home-v3-module-signals">
+              {activeModule.signals.map((signal) => (
+                <li key={signal}>{signal}</li>
+              ))}
+            </ul>
+          </div>
+          <figure className="home-v3-module-snapshot">
+            <ScreenshotImage
+              src={activeModule.image}
+              fallbackSrc={activeModule.fallbackImage}
+              alt={activeModule.imageAlt}
+            />
+            <figcaption>
+              {activeModule.meta.map((item) => (
+                <span key={item}>{item}</span>
+              ))}
+            </figcaption>
+          </figure>
+        </article>
+      </section>
+
+      <section className="home-v3-security home-scroll-anchor" id="security">
+        <div className="section home-v3-security-wrap">
+          <div className="home-v3-section-head home-v3-section-head--light home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+            <span className="home-v3-section-index">04</span>
+            <h2>Security, payments, and governance stay connected.</h2>
+            <p>Growth only works when permissions, audit history, and money movement stay inside the same system.</p>
+          </div>
+          <div className="home-v3-security-layout">
+            <ul className="home-v3-security-list home-v3-reveal" style={{ "--home-v3-delay": "90ms" }}>
+              {HOME_SECURITY_POINTS.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+            <ol className="home-v3-money-rail home-v3-reveal" style={{ "--home-v3-delay": "120ms" }}>
+              {HOME_MONEY_FLOW_STEPS.map((step, index) => (
+                <li key={step}>
+                  <span>{String(index + 1).padStart(2, "0")}</span>
+                  <p>{step}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section className="section home-v3-pricing home-scroll-anchor" id="pricing">
+        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+          <span className="home-v3-section-index">05</span>
+          <h2>Simple pricing for church growth operations.</h2>
+          <p>Start with a Growth trial, then move to one predictable plan.</p>
+        </div>
+        <div className="home-v3-pricing-grid">
+          <article className="home-v3-pricing-tile">
+            <h3>Platform Fees</h3>
+            <p>R2.50 + 0.75% per transaction</p>
+          </article>
+          <article className="home-v3-pricing-tile home-v3-pricing-tile--featured">
+            <h3>Growth Subscription</h3>
+            <p>14-day growth trial</p>
+            <span>Then choose R499/month or R4,990/year</span>
+          </article>
+          <article className="home-v3-pricing-tile">
+            <h3>PayFast Fees</h3>
+            <p>Processed separately by PayFast.</p>
+          </article>
+        </div>
+        <div className="home-v3-pricing-actions">
+          <Link to="/onboarding" className="btn btn-primary">Start 14-Day Growth Trial</Link>
+          <p>No long-term contracts.</p>
+        </div>
+      </section>
+
+      <section className="section home-v3-faq">
+        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
+          <span className="home-v3-section-index">06</span>
+          <h2>Frequently asked questions</h2>
+        </div>
+        <div className="home-v3-faq-list">
+          {HOME_FAQS.map((faq, index) => (
+            <details key={faq.question} className="home-v3-faq-item" open={index === 0}>
+              <summary>{faq.question}</summary>
+              <p>{faq.answer}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="home-v3-final">
+        <div className="section home-v3-final-inner">
+          <h2>Ready to run your church on one operating system?</h2>
+          <div className="home-v3-final-actions">
+            <Link to="/onboarding" className="btn btn-primary">Start 14-Day Growth Trial</Link>
+            <Link to="/book-demo" className="btn btn-ghost">Book a Demo</Link>
+          </div>
+          <p>One platform. Clear governance. Real growth visibility.</p>
+        </div>
+      </section>
+
+      <aside className="home-v3-mobile-cta" aria-label="Start 14-day growth trial">
+        <Link className="btn btn-primary" to="/onboarding">Start 14-Day Growth Trial</Link>
+      </aside>
+    </div>
+  );
+}
+
+function AppHubPage() {
+  return (
+    <section className="section page">
+      <h1>ChurPay Products</h1>
+      <p className="lead">Choose between ChurPay for giving and ChurPay Growth for church operations.</p>
+      <div className="grid-2">
+        <article className="card">
+          <h3>ChurPay</h3>
+          <p>Giving app for members and guests to donate, manage recurring plans, and view giving history on iOS and Android.</p>
+          <div className="member-portal__actions">
+            <Link to="/app/member" className="btn btn-primary">Open ChurPay</Link>
+            <Link to="/app/member?tab=churchLife" className="btn btn-ghost">Open Church Life</Link>
+            <Link to="/app/member?mode=register" className="btn btn-ghost">Create Giving Account</Link>
+          </div>
+        </article>
+        <article className="card">
+          <h3>ChurPay Growth</h3>
+          <p>Church operating system for leaders managing finance, people, attendance, reports, onboarding, and settings.</p>
+          <a href="https://api.churpay.com/admin/" className="btn btn-primary">Open ChurPay Growth</a>
+        </article>
+      </div>
+      <div className="home-v3-app-marketing home-v3-app-marketing--embedded">
+        <div className="home-v3-section-head">
+          <span className="home-v3-section-index">ChurPay App</span>
+          <h2>Available on iOS and Android.</h2>
+          <p>Use this page to market the real ChurPay mobile journey with the promo video and live product screens.</p>
+        </div>
+        <div className="home-v3-app-marketing-layout">
+          <article className="home-v3-app-video-card">
+            <div className="home-v3-app-video-copy">
+              <p className="home-v3-app-video-kicker">Mobile giving marketing</p>
+              <h3>Show members exactly how giving works.</h3>
+              <p>
+                From splash to sign in, fund selection, amount entry, PayFast checkout, and cash receipts, ChurPay is built for clear mobile giving.
+              </p>
+              <div className="home-v3-app-platforms" aria-label="Supported platforms">
+                <span>iOS</span>
+                <span>Android</span>
+              </div>
+              <div className="store-buttons home-v3-store-buttons">
+                <ExternalCta href={IOS_APP_LINK} className="store-btn">
+                  <span className="store-icon" aria-hidden="true">iOS</span>
+                  <span>
+                    <strong>Download on the</strong>
+                    <small>App Store</small>
+                  </span>
+                </ExternalCta>
+                <ExternalCta href={ANDROID_APP_LINK} className="store-btn">
+                  <span className="store-icon" aria-hidden="true">▶</span>
+                  <span>
+                    <strong>Get it on</strong>
+                    <small>Google Play</small>
+                  </span>
+                </ExternalCta>
+              </div>
+            </div>
+            <figure className="home-v3-app-video-shell">
+              <video
+                className="home-v3-app-video"
+                controls
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                poster="/images/churpay/churpay-app-03-funds.png"
+              >
+                <source src={CHURPAY_MARKETING_VIDEO_SRC} type="video/mp4" />
+                Your browser does not support the ChurPay marketing video.
+              </video>
+            </figure>
+          </article>
+          <div className="home-v3-app-screen-grid">
+            {CHURPAY_MARKETING_SCREENS.map((screen) => (
+              <figure key={screen.image} className="home-v3-app-screen-card">
+                <div className="home-v3-app-screen-frame">
+                  <img src={screen.image} alt={screen.alt} loading="lazy" decoding="async" />
+                </div>
+                <figcaption>
+                  <strong>{screen.title}</strong>
+                  <span>{screen.copy}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </div>
+      <p className="form-hint" style={{ marginTop: "12px" }}>
+        Tip: install this app to your home screen for full-screen access.
+      </p>
+    </section>
   );
 }
 
@@ -609,55 +1732,14 @@ function ChurchOnboardingPage() {
   const [adminEmailConfirm, setAdminEmailConfirm] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [adminPasswordConfirm, setAdminPasswordConfirm] = useState("");
-  const [bankAccounts, setBankAccounts] = useState([
-    {
-      bankName: "",
-      accountName: "",
-      accountNumber: "",
-      branchCode: "",
-      accountType: "",
-      isPrimary: true,
-    },
-  ]);
+  const [subscriptionPlanCode, setSubscriptionPlanCode] = useState("GROWTH_MONTHLY");
+  const [activatePayments, setActivatePayments] = useState(false);
+  const [payfastMerchantId, setPayfastMerchantId] = useState("");
+  const [payfastMerchantKey, setPayfastMerchantKey] = useState("");
+  const [payfastPassphrase, setPayfastPassphrase] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptCookies, setAcceptCookies] = useState(false);
   const [payfastFeesDoc, setPayfastFeesDoc] = useState(null);
-
-  function updateBankAccount(index, patch) {
-    setBankAccounts((prev) =>
-      prev.map((row, idx) => (idx === index ? { ...row, ...patch } : row))
-    );
-  }
-
-  function setPrimaryBankAccount(index) {
-    setBankAccounts((prev) =>
-      prev.map((row, idx) => ({ ...row, isPrimary: idx === index }))
-    );
-  }
-
-  function addBankAccount() {
-    setBankAccounts((prev) => ([
-      ...prev,
-      {
-        bankName: "",
-        accountName: "",
-        accountNumber: "",
-        branchCode: "",
-        accountType: "",
-        isPrimary: false,
-      },
-    ]));
-  }
-
-  function removeBankAccount(index) {
-    setBankAccounts((prev) => {
-      if (prev.length <= 1) return prev;
-      const next = prev.filter((_row, idx) => idx !== index);
-      const hasPrimary = next.some((row) => row.isPrimary);
-      if (!hasPrimary && next.length) next[0] = { ...next[0], isPrimary: true };
-      return next;
-    });
-  }
 
   useEffect(() => {
     let alive = true;
@@ -725,18 +1807,11 @@ function ChurchOnboardingPage() {
     const normalizedAdminPhone = adminPhone.trim();
     const normalizedAdminEmail = adminEmail.trim().toLowerCase();
     const normalizedAdminEmailConfirm = adminEmailConfirm.trim().toLowerCase();
+    const normalizedSubscriptionPlanCode = subscriptionPlanCode === "GROWTH_ANNUAL" ? "GROWTH_ANNUAL" : "GROWTH_MONTHLY";
+    const normalizedPayfastMerchantId = payfastMerchantId.trim();
+    const normalizedPayfastMerchantKey = payfastMerchantKey.trim();
+    const normalizedPayfastPassphrase = payfastPassphrase.trim();
     const cipcDocument = form.get("cipcDocument");
-    const bankConfirmationDocument = form.get("bankConfirmationDocument");
-    const normalizedBankAccounts = bankAccounts
-      .map((row) => ({
-        bankName: String(row.bankName || "").trim(),
-        accountName: String(row.accountName || "").trim(),
-        accountNumber: String(row.accountNumber || "").replace(/\s+/g, "").trim(),
-        branchCode: String(row.branchCode || "").trim(),
-        accountType: String(row.accountType || "").trim(),
-        isPrimary: !!row.isPrimary,
-      }))
-      .filter((row) => row.bankName || row.accountName || row.accountNumber || row.branchCode || row.accountType);
 
     if (!normalizedChurchName || !normalizedAdminFullName || !normalizedAdminPhone || !normalizedAdminEmail) {
       setStatus({ type: "error", message: "Complete all required onboarding fields.", requestId: "" });
@@ -758,6 +1833,14 @@ function ChurchOnboardingPage() {
       setStatus({ type: "error", message: "Admin password confirmation does not match.", requestId: "" });
       return;
     }
+    if (activatePayments && (!normalizedPayfastMerchantId || !normalizedPayfastMerchantKey)) {
+      setStatus({
+        type: "error",
+        message: "PayFast merchant ID and merchant key are required when activation is enabled.",
+        requestId: "",
+      });
+      return;
+    }
     if (!acceptTerms) {
       setStatus({ type: "error", message: "You must accept the Terms and Conditions to submit onboarding.", requestId: "" });
       return;
@@ -767,30 +1850,8 @@ function ChurchOnboardingPage() {
       return;
     }
 
-    if (!normalizedBankAccounts.length) {
-      setStatus({ type: "error", message: "Add at least one bank account for payouts and verification.", requestId: "" });
-      return;
-    }
-    if (normalizedBankAccounts.length > 5) {
-      setStatus({ type: "error", message: "A maximum of 5 bank accounts is supported.", requestId: "" });
-      return;
-    }
-
-    for (const acct of normalizedBankAccounts) {
-      if (!acct.bankName || !acct.accountName || !acct.accountNumber) {
-        setStatus({ type: "error", message: "Each bank account must include bank name, account name, and account number.", requestId: "" });
-        return;
-      }
-    }
-    const primaryCount = normalizedBankAccounts.reduce((acc, row) => acc + (row.isPrimary ? 1 : 0), 0);
-    if (primaryCount > 1) {
-      setStatus({ type: "error", message: "Choose only one primary bank account.", requestId: "" });
-      return;
-    }
-    if (primaryCount === 0) normalizedBankAccounts[0].isPrimary = true;
-
-    if (!(cipcDocument instanceof File) || !cipcDocument.size || !(bankConfirmationDocument instanceof File) || !bankConfirmationDocument.size) {
-      setStatus({ type: "error", message: "Upload both CIPC and bank confirmation documents.", requestId: "" });
+    if (!(cipcDocument instanceof File) || !cipcDocument.size) {
+      setStatus({ type: "error", message: "Upload your CIPC document.", requestId: "" });
       return;
     }
 
@@ -800,10 +1861,7 @@ function ChurchOnboardingPage() {
     setTrackError("");
 
     try {
-      const [cipcPayload, bankPayload] = await Promise.all([
-        fileToPayload(cipcDocument, { label: "CIPC document" }),
-        fileToPayload(bankConfirmationDocument, { label: "Bank confirmation letter" }),
-      ]);
+      const cipcPayload = await fileToPayload(cipcDocument, { label: "CIPC document" });
 
       const payload = {
         churchName: normalizedChurchName,
@@ -814,11 +1872,14 @@ function ChurchOnboardingPage() {
         adminEmailConfirm: normalizedAdminEmailConfirm,
         adminPassword,
         adminPasswordConfirm,
+        subscriptionPlanCode: normalizedSubscriptionPlanCode,
         acceptTerms: true,
         acceptCookies: true,
-        bankAccounts: normalizedBankAccounts,
+        activatePayments,
+        payfastMerchantId: normalizedPayfastMerchantId,
+        payfastMerchantKey: normalizedPayfastMerchantKey,
+        payfastPassphrase: normalizedPayfastPassphrase,
         cipcDocument: cipcPayload,
-        bankConfirmationDocument: bankPayload,
       };
 
       const response = await fetch(`${API_BASE}/api/public/church-onboarding`, {
@@ -878,18 +1939,13 @@ function ChurchOnboardingPage() {
       setAdminEmailConfirm("");
       setAdminPassword("");
       setAdminPasswordConfirm("");
+      setSubscriptionPlanCode("GROWTH_MONTHLY");
+      setActivatePayments(false);
+      setPayfastMerchantId("");
+      setPayfastMerchantKey("");
+      setPayfastPassphrase("");
       setAcceptTerms(false);
       setAcceptCookies(false);
-      setBankAccounts([
-        {
-          bankName: "",
-          accountName: "",
-          accountNumber: "",
-          branchCode: "",
-          accountType: "",
-          isPrimary: true,
-        },
-      ]);
     } catch (err) {
       setStatus({
         type: "error",
@@ -1149,93 +2205,87 @@ function ChurchOnboardingPage() {
               onChange={(event) => setAdminPasswordConfirm(event.target.value)}
             />
           </label>
-          <fieldset className="bank-accounts">
-            <legend>Bank account details</legend>
-            <p className="form-hint">Add one or more church bank accounts and mark one as primary.</p>
-            {bankAccounts.map((acct, index) => (
-              <div className="bank-account" key={`${index}`}>
-                <div className="bank-account-head">
-                  <strong>Account {index + 1}</strong>
-                  {bankAccounts.length > 1 ? (
-                    <button type="button" className="btn btn-ghost btn-small" onClick={() => removeBankAccount(index)}>
-                      Remove
-                    </button>
-                  ) : null}
-                </div>
-                <div className="bank-account-grid">
-                  <label>
-                    Bank name
-                    <input
-                      type="text"
-                      value={acct.bankName}
-                      onChange={(event) => updateBankAccount(index, { bankName: event.target.value })}
-                      required
-                      placeholder="e.g. Capitec"
-                    />
-                  </label>
-                  <label>
-                    Account name
-                    <input
-                      type="text"
-                      value={acct.accountName}
-                      onChange={(event) => updateBankAccount(index, { accountName: event.target.value })}
-                      required
-                      placeholder="Account holder name"
-                    />
-                  </label>
-                  <label>
-                    Account number
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={acct.accountNumber}
-                      onChange={(event) => updateBankAccount(index, { accountNumber: event.target.value })}
-                      required
-                      placeholder="Digits only"
-                    />
-                  </label>
-                  <label>
-                    Branch code (optional)
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={acct.branchCode}
-                      onChange={(event) => updateBankAccount(index, { branchCode: event.target.value })}
-                      placeholder="e.g. 470010"
-                    />
-                  </label>
-                  <label>
-                    Account type (optional)
-                    <input
-                      type="text"
-                      value={acct.accountType}
-                      onChange={(event) => updateBankAccount(index, { accountType: event.target.value })}
-                      placeholder="Cheque / Savings"
-                    />
-                  </label>
-                  <label className="bank-account-primary">
-                    Primary account
+          <div className="inline-callout">
+            <h4>Choose your Growth plan after trial</h4>
+            <p className="form-hint">Start with a free 14-day trial, then continue on monthly or annual billing.</p>
+            <div className="onboarding-plan-grid">
+              {ONBOARDING_GROWTH_PLAN_OPTIONS.map((plan) => {
+                const checked = subscriptionPlanCode === plan.code;
+                return (
+                  <label key={plan.code} className={`onboarding-plan-option${checked ? " active" : ""}`}>
                     <input
                       type="radio"
-                      name="primaryBankAccount"
-                      checked={!!acct.isPrimary}
-                      onChange={() => setPrimaryBankAccount(index)}
+                      name="subscriptionPlanCode"
+                      value={plan.code}
+                      checked={checked}
+                      onChange={() => setSubscriptionPlanCode(plan.code)}
                     />
+                    <span className="onboarding-plan-title">{plan.title}</span>
+                    <strong className="onboarding-plan-price">{plan.price}</strong>
+                    <span className="onboarding-plan-note">{plan.note}</span>
                   </label>
-                </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="inline-callout">
+            <h4>Activate payments (Powered by PayFast)</h4>
+            <p className="form-hint">
+              Create your merchant account first:{" "}
+              <a href="https://payfast.io/za/sign-up" target="_blank" rel="noreferrer">PayFast sign up</a>.
+            </p>
+            <label className="terms-check">
+              <input
+                type="checkbox"
+                checked={activatePayments}
+                onChange={(event) => setActivatePayments(!!event.target.checked)}
+              />
+              <span>
+                Enable church-level PayFast activation during onboarding.
+              </span>
+            </label>
+            {activatePayments ? (
+              <div className="form-grid">
+                <label>
+                  PayFast merchant ID
+                  <input
+                    type="text"
+                    required
+                    value={payfastMerchantId}
+                    onChange={(event) => setPayfastMerchantId(event.target.value)}
+                    placeholder="Provided in your PayFast dashboard"
+                  />
+                </label>
+                <label>
+                  PayFast merchant key
+                  <input
+                    type="password"
+                    required
+                    autoComplete="new-password"
+                    value={payfastMerchantKey}
+                    onChange={(event) => setPayfastMerchantKey(event.target.value)}
+                    placeholder="Provided in your PayFast dashboard"
+                  />
+                </label>
+                <label>
+                  PayFast passphrase (optional)
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={payfastPassphrase}
+                    onChange={(event) => setPayfastPassphrase(event.target.value)}
+                    placeholder="Only if configured on PayFast"
+                  />
+                </label>
               </div>
-            ))}
-            <button type="button" className="btn btn-ghost" onClick={addBankAccount}>
-              Add another bank account
-            </button>
-          </fieldset>
+            ) : null}
+            <p className="form-hint">
+              Donor funds still settle directly into your church PayFast account. Churpay remains non-custodial.
+            </p>
+          </div>
           <label>
             CIPC document (PDF/JPG/PNG/WEBP)
             <input name="cipcDocument" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required />
-          </label>
-          <label>
-            Bank confirmation letter (PDF/JPG/PNG/WEBP)
-            <input name="bankConfirmationDocument" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required />
           </label>
 
           <div className="inline-callout notice">
@@ -1358,9 +2408,22 @@ function ChurchOnboardingPage() {
               <div className="status-list">
                 <p><strong>Church:</strong> {trackedRequest.churchName}</p>
                 <p><strong>Admin:</strong> {trackedRequest.adminFullName}</p>
+                <p>
+                  <strong>Selected Growth plan:</strong>{" "}
+                  {trackedRequest.subscriptionPlanLabel ||
+                    (trackedRequest.subscriptionPlanCode === "GROWTH_ANNUAL" ? "Growth Annual (R4,990/year)" : "Growth Monthly (R499/month)")}
+                </p>
                 <p><strong>Admin email verified:</strong> {trackedRequest.adminEmailVerified ? "Yes" : "Pending"}</p>
+                <p>
+                  <strong>PayFast activation:</strong>{" "}
+                  {trackedRequest.payfastConnectRequested
+                    ? `Requested (${trackedRequest.payfastConnectStatus || "pending"})`
+                    : "Not requested"}
+                </p>
+                {trackedRequest.payfastConnectError ? (
+                  <p><strong>PayFast note:</strong> {trackedRequest.payfastConnectError}</p>
+                ) : null}
                 <p><strong>CIPC document:</strong> {trackedRequest.cipcFilename || "Missing"}</p>
-                <p><strong>Bank confirmation:</strong> {trackedRequest.bankConfirmationFilename || "Missing"}</p>
                 {trackedRequest.adminEmailVerificationSentAt ? (
                   <p><strong>Verification sent:</strong> {new Date(trackedRequest.adminEmailVerificationSentAt).toLocaleString()}</p>
                 ) : null}
@@ -1815,12 +2878,96 @@ function AboutPage() {
 function BookDemoPage() {
   const [status, setStatus] = useState({ type: "", message: "" });
   const [submitting, setSubmitting] = useState(false);
+  const [availabilityLoading, setAvailabilityLoading] = useState(true);
+  const [availabilityError, setAvailabilityError] = useState("");
+  const [supportedTimeSlots, setSupportedTimeSlots] = useState(() => [...DEFAULT_BOOK_DEMO_TIME_SLOTS]);
+  const [unavailableSlots, setUnavailableSlots] = useState([]);
+  const [unavailableDates, setUnavailableDates] = useState([]);
+  const [fullyUnavailableDates, setFullyUnavailableDates] = useState([]);
+  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedTime, setSelectedTime] = useState("");
+  const minDate = useMemo(() => todayIsoDate(), []);
   const timezone = useMemo(() => {
     try {
       return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     } catch (_err) {
       return "";
     }
+  }, []);
+  const fullyUnavailableDateSet = useMemo(() => new Set(fullyUnavailableDates), [fullyUnavailableDates]);
+  const selectedDateUnavailableTimes = useMemo(() => {
+    if (!selectedDate) return [];
+    const set = new Set();
+    for (const slot of unavailableSlots) {
+      if (String(slot?.date || "") !== selectedDate) continue;
+      const time = String(slot?.time || "").slice(0, 5);
+      if (/^\d{2}:\d{2}$/.test(time)) set.add(time);
+    }
+    return [...set].sort();
+  }, [selectedDate, unavailableSlots]);
+  const selectedDateUnavailableTimeSet = useMemo(
+    () => new Set(selectedDateUnavailableTimes),
+    [selectedDateUnavailableTimes]
+  );
+  const isSelectedDateFullyUnavailable = !!selectedDate && fullyUnavailableDateSet.has(selectedDate);
+  const unavailableDatePreview = useMemo(() => {
+    if (!unavailableDates.length) return "";
+    const sample = unavailableDates.slice(0, 6).join(", ");
+    const remaining = unavailableDates.length - 6;
+    return remaining > 0 ? `${sample} +${remaining} more` : sample;
+  }, [unavailableDates]);
+
+  async function refreshAvailability(isAlive = () => true) {
+    if (!isAlive()) return;
+    setAvailabilityLoading(true);
+    setAvailabilityError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/public/book-demo/availability?days=60`, { cache: "no-store" });
+      const raw = await response.text();
+      const json = parseJsonSafe(raw);
+      if (!response.ok) throw new Error(json?.error || `Could not load booking availability (HTTP ${response.status})`);
+
+      const slots = Array.isArray(json?.unavailableSlots)
+        ? json.unavailableSlots
+            .map((slot) => ({
+              date: String(slot?.date || ""),
+              time: String(slot?.time || "").slice(0, 5),
+              status: String(slot?.status || "").toUpperCase(),
+            }))
+            .filter((slot) => /^\d{4}-\d{2}-\d{2}$/.test(slot.date) && /^\d{2}:\d{2}$/.test(slot.time))
+        : [];
+      const dates = Array.isArray(json?.unavailableDates)
+        ? [...new Set(json.unavailableDates.map((date) => String(date || "")).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)))].sort()
+        : [...new Set(slots.map((slot) => slot.date))].sort();
+      const fullDates = Array.isArray(json?.fullyUnavailableDates)
+        ? [...new Set(json.fullyUnavailableDates.map((date) => String(date || "")).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)))].sort()
+        : [];
+      const slotOptions = Array.isArray(json?.supportedTimeSlots)
+        ? json.supportedTimeSlots
+            .map((time) => String(time || "").slice(0, 5))
+            .filter((time) => /^\d{2}:\d{2}$/.test(time))
+        : [];
+
+      if (!isAlive()) return;
+      setUnavailableSlots(slots);
+      setUnavailableDates(dates);
+      setFullyUnavailableDates(fullDates);
+      setSupportedTimeSlots(slotOptions.length ? [...new Set(slotOptions)] : [...DEFAULT_BOOK_DEMO_TIME_SLOTS]);
+    } catch (err) {
+      if (!isAlive()) return;
+      setAvailabilityError(err?.message || "Could not load booking availability");
+    } finally {
+      if (!isAlive()) return;
+      setAvailabilityLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let alive = true;
+    refreshAvailability(() => alive);
+    return () => {
+      alive = false;
+    };
   }, []);
 
   async function onSubmit(event) {
@@ -1832,8 +2979,8 @@ function BookDemoPage() {
       churchName: String(form.get("churchName") || "").trim(),
       email: String(form.get("email") || "").trim(),
       phone: String(form.get("phone") || "").trim(),
-      preferredDate: String(form.get("preferredDate") || "").trim(),
-      preferredTime: String(form.get("preferredTime") || "").trim(),
+      preferredDate: String(selectedDate || "").trim(),
+      preferredTime: String(selectedTime || "").trim(),
       meetingType: String(form.get("meetingType") || "").trim(),
       notes: String(form.get("notes") || "").trim(),
       timezone,
@@ -1841,6 +2988,11 @@ function BookDemoPage() {
 
     if (!payload.fullName || !payload.churchName || !payload.email || !payload.preferredDate || !payload.preferredTime) {
       setStatus({ type: "error", message: "Please complete name, church, email, and your preferred date/time." });
+      return;
+    }
+    if (isSelectedDateFullyUnavailable || selectedDateUnavailableTimeSet.has(payload.preferredTime)) {
+      setStatus({ type: "error", message: "Selected slot is unavailable. Please choose another date or time." });
+      await refreshAvailability();
       return;
     }
 
@@ -1856,12 +3008,20 @@ function BookDemoPage() {
       const raw = await response.text();
       const json = parseJsonSafe(raw);
       if (!response.ok) {
+        if (json?.code === "DEMO_SLOT_UNAVAILABLE") {
+          setStatus({ type: "error", message: "That slot was just booked. Please choose another date or time." });
+          await refreshAvailability();
+          return;
+        }
         throw new Error(json?.error || `Could not submit booking (HTTP ${response.status})`);
       }
 
       setStatus({ type: "success", message: "Booking request received. We will contact you to confirm the meeting." });
       // Don't access SyntheticEvent fields after awaits; hold DOM element ref.
       if (formEl && typeof formEl.reset === "function") formEl.reset();
+      setSelectedDate("");
+      setSelectedTime("");
+      await refreshAvailability();
     } catch (err) {
       setStatus({ type: "error", message: err.message || "Booking request failed. Use WhatsApp below." });
     } finally {
@@ -1893,11 +3053,59 @@ function BookDemoPage() {
           </label>
           <label>
             Preferred date
-            <input name="preferredDate" type="date" required />
+            <input
+              name="preferredDate"
+              type="date"
+              required
+              min={minDate}
+              value={selectedDate}
+              onChange={(event) => {
+                const nextDate = String(event.target.value || "");
+                setSelectedDate(nextDate);
+                if (!nextDate) {
+                  setSelectedTime("");
+                  return;
+                }
+                if (fullyUnavailableDateSet.has(nextDate)) {
+                  setSelectedTime("");
+                  return;
+                }
+                const nextDateUnavailableTimes = new Set(
+                  unavailableSlots
+                    .filter((slot) => String(slot?.date || "") === nextDate)
+                    .map((slot) => String(slot?.time || "").slice(0, 5))
+                );
+                if (nextDateUnavailableTimes.has(selectedTime)) {
+                  setSelectedTime("");
+                }
+              }}
+            />
           </label>
           <label>
             Preferred time
-            <input name="preferredTime" type="time" required />
+            <select
+              name="preferredTime"
+              required
+              value={selectedTime}
+              disabled={!selectedDate || isSelectedDateFullyUnavailable || availabilityLoading}
+              onChange={(event) => setSelectedTime(String(event.target.value || ""))}
+            >
+              <option value="">
+                {!selectedDate
+                  ? "Select date first"
+                  : isSelectedDateFullyUnavailable
+                    ? "Selected date unavailable"
+                    : "Select available time"}
+              </option>
+              {supportedTimeSlots.map((time) => {
+                const unavailable = !!selectedDate && selectedDateUnavailableTimeSet.has(time);
+                return (
+                  <option key={time} value={time} disabled={unavailable}>
+                    {unavailable ? `${time} (Unavailable)` : time}
+                  </option>
+                );
+              })}
+            </select>
           </label>
           <label>
             Meeting type
@@ -1915,6 +3123,16 @@ function BookDemoPage() {
             {submitting ? "Submitting..." : "Request booking"}
           </button>
           {status.message ? <p className={`form-status ${status.type}`}>{status.message}</p> : null}
+          {availabilityLoading ? <p className="form-hint">Checking unavailable demo slots...</p> : null}
+          {availabilityError ? <p className="form-hint">{availabilityError}</p> : null}
+          {unavailableDatePreview ? (
+            <p className="form-hint">Unavailable days (booked or confirmed): {unavailableDatePreview}</p>
+          ) : null}
+          {selectedDate ? (
+            <p className="form-hint">
+              Unavailable times for {selectedDate}: {selectedDateUnavailableTimes.length ? selectedDateUnavailableTimes.join(", ") : "none"}
+            </p>
+          ) : null}
           {timezone ? <p className="form-hint">Your timezone: {timezone}</p> : null}
         </form>
 
@@ -2008,7 +3226,7 @@ function ContactPage() {
         </form>
         <article className="card">
           <h3>Direct channels</h3>
-          <p>Email: <a href="mailto:hello@churpay.com">hello@churpay.com</a></p>
+          <p>Email: <a href="mailto:support@churpay.com">support@churpay.com</a></p>
           <p>WhatsApp: <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer">{WHATSAPP_NUMBER_DISPLAY}</a></p>
           <p>Admin portal: <a href="https://api.churpay.com/admin/">api.churpay.com/admin</a></p>
           <p>Super portal: <a href="https://api.churpay.com/super/">api.churpay.com/super</a></p>
@@ -2154,6 +3372,22 @@ function StatusPage() {
   );
 }
 
+function LegacyApiRedirectPage() {
+  const location = useLocation();
+
+  useEffect(() => {
+    const target = new URL(`${location.pathname}${location.search}${location.hash}`, API_BASE).toString();
+    window.location.replace(target);
+  }, [location.hash, location.pathname, location.search]);
+
+  return (
+    <section className="section page">
+      <h1>Opening secure page...</h1>
+      <p className="lead">Redirecting to the secure Churpay flow.</p>
+    </section>
+  );
+}
+
 function NotFoundPage() {
   return (
     <section className="section page">
@@ -2165,12 +3399,17 @@ function NotFoundPage() {
 }
 
 export default function App() {
-  useAnalyticsPlaceholders();
+  useAnalyticsIntegrations();
 
   return (
     <Layout>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/growth" element={<GrowthLandingPage />} />
+        <Route path="/g/:joinCode" element={<LegacyApiRedirectPage />} />
+        <Route path="/l/:token" element={<LegacyApiRedirectPage />} />
+        <Route path="/app" element={<AppHubPage />} />
+        <Route path="/app/member" element={<MemberPortalPage apiBase={API_BASE} />} />
         <Route path="/churches" element={<ChurchesPage />} />
         <Route path="/members" element={<MembersPage />} />
         <Route path="/jobs" element={<JobsPage />} />
@@ -2208,7 +3447,7 @@ export default function App() {
                   <p>Churpay processes personal and transaction data only for giving operations, reconciliation, support, and compliance.</p>
                   <p>Data is protected using role-based access, encrypted transport, and operational controls.</p>
                   <p>Website cookie preferences can be managed from the cookie consent banner.</p>
-                  <p>For privacy requests, contact hello@churpay.com.</p>
+                  <p>For privacy requests, contact support@churpay.com.</p>
                 </>
               )}
             />

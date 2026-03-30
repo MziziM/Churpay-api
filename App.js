@@ -2,7 +2,11 @@ import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } 
 import { View, Text, StyleSheet, ActivityIndicator, Linking, Image, Pressable, Alert, ScrollView, RefreshControl, Share, Modal, useWindowDimensions, AppState, Switch, Platform, TextInput } from "react-native";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import * as AuthSession from "expo-auth-session";
+import * as WebBrowser from "expo-web-browser";
+import Constants from "expo-constants";
 import QRCode from "react-native-qrcode-svg";
+import Svg, { Circle, Line, Polyline, Text as SvgText } from "react-native-svg";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
@@ -21,8 +25,9 @@ import {
   loadSessionToken,
   setSessionToken,
   registerMember,
-  loginMember,
+  login,
   loginAdmin,
+  authenticateGoogleMember,
   verifyAdminTwoFactor,
   joinChurch,
   searchChurchesPublic,
@@ -42,13 +47,46 @@ import {
   createChurchLifeCheckIn,
   createChurchLifeApology,
   listChurchLifeEvents,
+  createChurchLifeEventTicketCheckout,
+  listChurchLifeGroups,
+  listChurchLifeGroupMeetings,
+  listChurchLifeVolunteerTerms,
+  acceptChurchLifeVolunteerTerm,
+  listChurchLifeVolunteerSchedules,
+  registerChurchLifeEvent,
+  getChurchLifeEventTicket,
+  resolveChurchLifeEventTicket,
+  checkInChurchLifeEvent,
+  cancelChurchLifeEventRegistration,
   createChurchLifePrayerRequest,
   listChurchLifePrayerRequests,
+  listChurchLifeFamilyRelationships,
+  listChurchLifeFamilyCandidates,
+  createChurchLifeFamilyRelationship,
+  deleteChurchLifeFamilyRelationship,
+  listChurchLifeHouseholdChildren,
+  listChurchLifeHouseholdMemberCandidates,
+  createChurchLifeHouseholdChild,
+  updateChurchLifeHouseholdChild,
+  deleteChurchLifeHouseholdChild,
   listChurchLifeChildrenCheckIns,
   pickupChurchLifeChildCheckIn,
   listAdminChurchLifeServices,
+  getAdminOperationsOverview,
+  getAdminOperationsInsights,
+  getPastorOverview,
+  listAdminChurchLifeFollowups,
+  listAdminChurchLifePrayerRequests,
+  listAdminChurchLifeBroadcasts,
+  listAdminChurchLifeBroadcastSegments,
+  createAdminChurchLifeBroadcast,
+  getAdminChurchLifeVolunteerTermAttention,
+  listAdminChurchLifeSchedules,
   createAdminChurchLifeUsherCheckIn,
+  registerAdminChurchLifeMember,
   listAdminChurchLifeLiveCheckIns,
+  listAdminChurchLifeEvents,
+  checkInAdminChurchLifeEvent,
   getAdminChurchLifeChildrenHousehold,
   createAdminChurchLifeChildCheckIn,
   listAdminChurchLifeChildrenCheckIns,
@@ -75,10 +113,13 @@ import {
   confirmPasswordReset,
   registerPushToken,
   unregisterPushToken,
+  getMyPushTokens,
   listNotifications,
   getUnreadNotificationCount,
   markNotificationRead,
   markAllNotificationsRead,
+  getWhatsAppConsent,
+  updateWhatsAppConsent,
   getNotificationsEnabled,
   setNotificationsEnabled as apiSetNotificationsEnabled,
   confirmAdminCashGiving,
@@ -87,12 +128,382 @@ import {
 
 const Stack = createNativeStackNavigator();
 const AuthContext = React.createContext(null);
+const loadExpoCameraModule = () => {
+  try {
+    return require("expo-camera");
+  } catch (_err) {
+    return null;
+  }
+};
+const expoCameraModule = loadExpoCameraModule();
+const ExpoCameraView = expoCameraModule?.CameraView || expoCameraModule?.Camera || expoCameraModule?.default || null;
+const requestExpoCameraPermissionsAsync =
+  expoCameraModule?.requestCameraPermissionsAsync ||
+  expoCameraModule?.Camera?.requestCameraPermissionsAsync ||
+  expoCameraModule?.default?.requestCameraPermissionsAsync;
+const getExpoCameraPermissionsAsync =
+  expoCameraModule?.getCameraPermissionsAsync ||
+  expoCameraModule?.Camera?.getCameraPermissionsAsync ||
+  expoCameraModule?.default?.getCameraPermissionsAsync;
+const EXPO_CAMERA_FACING_BACK = expoCameraModule?.CameraType?.back || expoCameraModule?.Type?.back || "back";
+WebBrowser.maybeCompleteAuthSession();
+
+const GOOGLE_OPENID_DISCOVERY = {
+  authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
+  tokenEndpoint: "https://oauth2.googleapis.com/token",
+  revocationEndpoint: "https://oauth2.googleapis.com/revoke",
+};
+const GOOGLE_WEB_CLIENT_ID_FALLBACK = "99229433507-632fugul4he1a7ughn9gaj0glmm7v7id.apps.googleusercontent.com";
+
+const getGoogleAuthClientIds = () => {
+  const extra = Constants?.expoConfig?.extra || Constants?.manifest?.extra || {};
+  const googleAuth = extra?.googleAuth || {};
+  return {
+    iosClientId: String(googleAuth?.iosClientId || "").trim(),
+    androidClientId: String(googleAuth?.androidClientId || "").trim(),
+    webClientId: String(googleAuth?.webClientId || extra?.googleWebClientId || GOOGLE_WEB_CLIENT_ID_FALLBACK).trim(),
+  };
+};
+
+const googleNativeSchemeFromClientId = (clientId) => {
+  const normalized = String(clientId || "").trim().replace(/\.apps\.googleusercontent\.com$/i, "");
+  if (!normalized) return "";
+  return `com.googleusercontent.apps.${normalized}`;
+};
+
+const isExpoGoRuntime = () => {
+  const ownership = String(Constants?.appOwnership || "").toLowerCase();
+  const executionEnvironment = String(Constants?.executionEnvironment || "").toLowerCase();
+  return ownership === "expo" || executionEnvironment === "storeclient";
+};
+
+const hasExpoStyleRedirectRuntime = () => {
+  try {
+    const defaultRedirect = String(AuthSession.makeRedirectUri() || "").trim().toLowerCase();
+    if (!defaultRedirect) return false;
+    return defaultRedirect.startsWith("exp://") || defaultRedirect.includes("u.expo.dev");
+  } catch (_err) {
+    return false;
+  }
+};
+
+const getGoogleProxyProjectName = () => {
+  const owner = String(Constants?.expoConfig?.owner || Constants?.manifest?.owner || "").trim();
+  const slug = String(Constants?.expoConfig?.slug || Constants?.manifest?.slug || "").trim();
+  if (!owner || !slug) return "";
+  return `@${owner}/${slug}`;
+};
+
+const getGoogleExpoProxyRedirectUri = (projectName) => {
+  const normalized = String(projectName || "").trim();
+  if (!normalized) return "";
+  return `https://auth.expo.io/${normalized}`;
+};
+
+const getGoogleExpoProxyStartUrl = ({ projectName, authUrl, returnUrl }) => {
+  const normalizedProject = String(projectName || "").trim();
+  const normalizedAuthUrl = String(authUrl || "").trim();
+  const normalizedReturnUrl = String(returnUrl || "").trim();
+  if (!normalizedProject || !normalizedAuthUrl || !normalizedReturnUrl) return "";
+  const qs = new URLSearchParams({
+    authUrl: normalizedAuthUrl,
+    returnUrl: normalizedReturnUrl,
+  });
+  return `https://auth.expo.io/${normalizedProject}/start?${qs.toString()}`;
+};
+
+const resolveGoogleAuthRuntimeConfig = () => {
+  const ids = getGoogleAuthClientIds();
+  const usingExpoGo = isExpoGoRuntime();
+  const usingExpoStyleRedirect = hasExpoStyleRedirectRuntime();
+  const proxyProjectName = getGoogleProxyProjectName();
+  const proxyRedirectUri = getGoogleExpoProxyRedirectUri(proxyProjectName);
+
+  if (usingExpoGo) {
+    if (!ids.webClientId) {
+      return {
+        enabled: false,
+        setupMessage:
+          "Google sign-in in Expo Go requires extra.googleAuth.webClientId in app.json.",
+      };
+    }
+    if (!proxyRedirectUri) {
+      return {
+        enabled: false,
+        setupMessage:
+          "Google sign-in in Expo Go requires Expo owner/slug in app config so proxy redirect URI can be generated.",
+      };
+    }
+    return {
+      enabled: true,
+      clientId: ids.webClientId,
+      useProxy: true,
+      redirectUri: proxyRedirectUri,
+      proxyRedirectUri,
+    };
+  }
+
+  if (Platform.OS === "ios") {
+    // Prefer Expo proxy on native so OAuth callback is stable across OTA/runtime changes.
+    // Falls back to native redirect only when proxy config is unavailable.
+    if (ids.webClientId && proxyRedirectUri) {
+      return {
+        enabled: true,
+        clientId: ids.webClientId,
+        useProxy: true,
+        redirectUri: proxyRedirectUri,
+        proxyRedirectUri,
+      };
+    }
+    if (!ids.iosClientId) {
+      return {
+        enabled: false,
+        setupMessage:
+          "Google sign-in is not configured for iOS. Add extra.googleAuth.iosClientId (or webClientId + proxy redirect) in app.json.",
+      };
+    }
+    const nativeScheme = googleNativeSchemeFromClientId(ids.iosClientId);
+    return {
+      enabled: true,
+      clientId: ids.iosClientId,
+      useProxy: false,
+      redirectUri: AuthSession.makeRedirectUri({
+        native: `${nativeScheme}:/oauthredirect`,
+      }),
+    };
+  }
+
+  if (Platform.OS === "android") {
+    // Prefer Expo proxy on native so OAuth callback is stable across OTA/runtime changes.
+    // Falls back to native redirect only when proxy config is unavailable.
+    if (ids.webClientId && proxyRedirectUri) {
+      return {
+        enabled: true,
+        clientId: ids.webClientId,
+        useProxy: true,
+        redirectUri: proxyRedirectUri,
+        proxyRedirectUri,
+      };
+    }
+    if (!ids.androidClientId) {
+      return {
+        enabled: false,
+        setupMessage:
+          "Google sign-in is not configured for Android. Add extra.googleAuth.androidClientId (or webClientId + proxy redirect) in app.json.",
+      };
+    }
+    const nativeScheme = googleNativeSchemeFromClientId(ids.androidClientId);
+    return {
+      enabled: true,
+      clientId: ids.androidClientId,
+      useProxy: false,
+      redirectUri: AuthSession.makeRedirectUri({
+        native: `${nativeScheme}:/oauthredirect`,
+      }),
+    };
+  }
+
+  if (usingExpoStyleRedirect) {
+    if (!ids.webClientId || !proxyRedirectUri) {
+      return {
+        enabled: false,
+        setupMessage:
+          "Google sign-in could not resolve redirect configuration for this runtime. Ensure Expo owner/slug and web client ID are set.",
+      };
+    }
+    return {
+      enabled: true,
+      clientId: ids.webClientId,
+      useProxy: true,
+      redirectUri: proxyRedirectUri,
+      proxyRedirectUri,
+    };
+  }
+
+  if (!ids.webClientId) {
+    return {
+      enabled: false,
+      setupMessage: "Google sign-in is not configured for web. Add extra.googleAuth.webClientId in app.json.",
+    };
+  }
+
+  return {
+    enabled: true,
+    clientId: ids.webClientId,
+    useProxy: false,
+    redirectUri: AuthSession.makeRedirectUri({
+      path: "oauth/google",
+    }),
+  };
+};
+
+const GOOGLE_AUTH_ENABLED = resolveGoogleAuthRuntimeConfig().enabled;
+
+async function requestGoogleIdentityToken() {
+  const config = resolveGoogleAuthRuntimeConfig();
+  if (!config.enabled || !config.clientId) {
+    throw new Error(config.setupMessage || "Google sign-in is not configured for this app build.");
+  }
+
+  const request = new AuthSession.AuthRequest({
+    clientId: config.clientId,
+    redirectUri: config.redirectUri,
+    scopes: ["openid", "profile", "email"],
+    responseType: AuthSession.ResponseType.IdToken,
+    usePKCE: false,
+    extraParams: {
+      nonce: `churpay-${Date.now()}`,
+      prompt: "select_account",
+    },
+  });
+
+  let result = null;
+  if (config.useProxy) {
+    const authUrl = await request.makeAuthUrlAsync(GOOGLE_OPENID_DISCOVERY);
+    const projectName = getGoogleProxyProjectName();
+    const returnUrl = AuthSession.makeRedirectUri({
+      path: "oauth/google",
+      scheme: "churpaydemo",
+    });
+    const startUrl = getGoogleExpoProxyStartUrl({
+      projectName,
+      authUrl,
+      returnUrl,
+    });
+    if (!startUrl) {
+      throw new Error(
+        "Google sign-in proxy is not configured. Ensure Expo owner/slug and redirect settings are correct."
+      );
+    }
+    const browserResult = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl, {
+      showInRecents: true,
+    });
+    if (browserResult?.type !== "success") {
+      result = { type: browserResult?.type || "dismiss" };
+    } else {
+      result = request.parseReturnUrl(browserResult.url);
+    }
+  } else {
+    result = await request.promptAsync(GOOGLE_OPENID_DISCOVERY, {
+      showInRecents: true,
+    });
+  }
+
+  if (result?.type !== "success") {
+    if (result?.type === "cancel" || result?.type === "dismiss") {
+      throw new Error("Google sign-in cancelled");
+    }
+    const oauthError = String(result?.params?.error || result?.errorCode || "").trim();
+    const oauthDescription = String(result?.params?.error_description || "").trim();
+    if (oauthError === "invalid_request") {
+      if (config.useProxy) {
+        const expectedRedirect = String(config.proxyRedirectUri || config.redirectUri || "").trim();
+        throw new Error(
+          `Google OAuth redirect is not authorized. Add ${expectedRedirect} to Authorized redirect URIs on Google web client ${config.clientId}.`
+        );
+      }
+      throw new Error("Google sign-in request is invalid for this app build. Confirm platform OAuth client IDs and rebuild.");
+    }
+    throw new Error(oauthDescription || "Google sign-in failed. Please try again.");
+  }
+
+  const idToken = String(result?.params?.id_token || "").trim();
+  if (!idToken) {
+    throw new Error("Google sign-in did not return a credential.");
+  }
+  return idToken;
+}
 
 const money = (n) => `R ${Number(n || 0).toFixed(2)}`;
 const PLATFORM_FEE_FIXED = 2.5;
 const PLATFORM_FEE_PCT = 0.0075;
 const PROFILE_CACHE_KEY = "churpay.profile.cache.v1";
+const GOOGLE_SIGNUP_COMPLETION_PENDING_KEY = "churpay.google_signup.completion_pending.v1";
 const CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS = 2500;
+const PASTOR_CENTER_DATA_STALE_MS = 120000;
+const KIOSK_PIN_STORAGE_PREFIX = "churpay.kiosk.pin.v1";
+const KIOSK_PIN_LENGTH = 4;
+const KIOSK_IDLE_LOCK_MS = 15 * 60 * 1000;
+const NOTIFICATION_PERMISSION_PROMPTED_KEY = "churpay.notifications.prompted.v1";
+const ANDROID_NOTIFICATION_CHANNEL_PRIMARY_ID = "churpay-alerts-v3";
+const ANDROID_NOTIFICATION_CHANNEL_FALLBACK_ID = "default";
+const ANDROID_NOTIFICATION_CHANNEL_IDS = [
+  ANDROID_NOTIFICATION_CHANNEL_FALLBACK_ID,
+  ANDROID_NOTIFICATION_CHANNEL_PRIMARY_ID,
+];
+const EXPO_PROJECT_ID_FALLBACK = "e25fac1d-73b0-46c9-af0c-4c2b654f55fe";
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PASTOR_BROADCAST_SEGMENT_FALLBACK = [
+  { key: "ALL_MEMBERS", label: "All members", requiresTag: false },
+  { key: "FIRST_TIME_VISITORS", label: "First-time visitors (30d)", requiresTag: false },
+  { key: "MISSED_3_WEEKS", label: "Missed 3 weeks", requiresTag: false },
+  { key: "AT_RISK_PREDICTED_HIGH", label: "At-risk predicted", requiresTag: false },
+  { key: "NEW_MEMBERS_30D", label: "New members (30d)", requiresTag: false },
+  { key: "CHILDREN", label: "Children", requiresTag: false },
+  { key: "YOUTH", label: "Youth", requiresTag: false },
+  { key: "ADULTS", label: "Adults", requiresTag: false },
+  { key: "SENIORS", label: "Seniors", requiresTag: false },
+  { key: "WOMEN", label: "Women", requiresTag: false },
+  { key: "TAG", label: "Custom tag", requiresTag: true },
+];
+const normalizePastorBroadcastSegments = (segments) => {
+  const rows = Array.isArray(segments) ? segments : [];
+  const normalized = rows
+    .map((row) => {
+      const key = String(row?.key || "").trim().toUpperCase();
+      if (!key) return null;
+      return {
+        key,
+        label: String(row?.label || key).trim() || key,
+        requiresTag: row?.requiresTag === true || key === "TAG",
+      };
+    })
+    .filter(Boolean);
+  return normalized.length ? normalized : PASTOR_BROADCAST_SEGMENT_FALLBACK;
+};
+const APP_EVENT_DEEP_LINK_HOSTS = new Set(["api.churpay.com", "churpay.com", "www.churpay.com"]);
+const extractEventTicketTokenFromValue = (value) => {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const looksLikeAbsoluteUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw);
+  const looksLikeRelativeUrl = raw.startsWith("/") || raw.startsWith("?");
+  if (looksLikeAbsoluteUrl) {
+    try {
+      const parsed = new URL(raw);
+      const fromQuery = String(parsed.searchParams.get("ticket") || "").trim();
+      if (fromQuery) return fromQuery;
+      return raw;
+    } catch (_err) {
+      // Ignore parse errors.
+    }
+  }
+  if (looksLikeRelativeUrl) {
+    try {
+      const parsedRelative = new URL(raw, "https://api.churpay.com");
+      const fromRelative = String(parsedRelative.searchParams.get("ticket") || "").trim();
+      if (fromRelative) return fromRelative;
+      return raw;
+    } catch (_err) {
+      // Ignore parse errors.
+    }
+  }
+  if (!/\s/.test(raw)) return raw;
+  try {
+    const parsed = new URL(raw);
+    const fromQuery = String(parsed.searchParams.get("ticket") || "").trim();
+    if (fromQuery) return fromQuery;
+  } catch (_err) {
+    // Ignore parse errors.
+  }
+  try {
+    const parsedRelative = new URL(raw, "https://api.churpay.com");
+    const fromRelative = String(parsedRelative.searchParams.get("ticket") || "").trim();
+    if (fromRelative) return fromRelative;
+  } catch (_err) {
+    // Ignore parse errors.
+  }
+  return raw;
+};
 const normalizeStaffRole = (role) => {
   const key = String(role || "")
     .trim()
@@ -103,21 +514,183 @@ const isAdminRole = (role) => {
   const key = normalizeStaffRole(role);
   return key === "admin" || key === "super";
 };
-const isStaffRole = (role) => {
+const hasPrivilegedChurchAccessRole = (role) => {
   const key = normalizeStaffRole(role);
-  return ["admin", "super", "finance", "pastor", "volunteer", "usher", "teacher"].includes(key);
+  return key === "admin" || key === "super" || key === "finance" || key === "pastor";
 };
-const isStaffMemberCheckInRole = (role) => {
+const shouldPreservePrivilegedSessionProfile = (authProfile, refreshedProfile) =>
+  hasPrivilegedChurchAccessRole(authProfile?.role) && !hasPrivilegedChurchAccessRole(refreshedProfile?.role);
+const isPastorLeadershipRole = (role) => {
   const key = normalizeStaffRole(role);
-  return ["admin", "super", "pastor", "volunteer", "usher"].includes(key);
+  return key === "admin" || key === "super" || key === "pastor";
 };
-const isStaffChildrenCheckInRole = (role) => {
-  const key = normalizeStaffRole(role);
-  return ["admin", "super", "pastor", "volunteer", "usher", "teacher"].includes(key);
+const normalizeAccountType = (value) => {
+  const key = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (!key) return "";
+  if (key === "DEVICE" || key === "PERSONAL") return key;
+  return "";
 };
-const resolveStaffHomeRoute = (role, churchId) => {
-  if (!churchId) return isAdminRole(role) ? "AdminChurch" : "JoinChurch";
+const normalizeDeviceMode = (value) => {
+  const key = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (!key) return "";
+  if (["DOOR", "KIDS", "VISITOR"].includes(key)) return key;
+  return "";
+};
+const isKioskMode = (profile) => {
+  if (!profile) return false;
+  if (profile?.capabilities?.kioskMode) return true;
+  return normalizeAccountType(profile?.accountType || profile?.account_type) === "DEVICE";
+};
+const isCameraPermissionGranted = (permission) =>
+  permission?.granted === true || String(permission?.status || "").trim().toLowerCase() === "granted";
+const kioskPinStorageKeyForProfile = (profile) => {
+  const profileId = String(profile?.id || "").trim();
+  if (!profileId) return "";
+  return `${KIOSK_PIN_STORAGE_PREFIX}:${profileId}`;
+};
+const hashKioskPin = (pin) => {
+  let hash = 2166136261;
+  const value = String(pin || "");
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return String(hash >>> 0);
+};
+const maskKioskIdentity = (label, index, fallback = "Member") => {
+  const safeIndex = Number.isFinite(Number(index)) ? Number(index) + 1 : 1;
+  const prefix = String(fallback || "Member").trim() || "Member";
+  const normalized = String(label || "").trim();
+  if (!normalized) return `${prefix} #${safeIndex}`;
+  return `${prefix} #${safeIndex}`;
+};
+const hasPastorDashboardAccess = (profile) => {
+  if (!profile) return false;
+  if (profile?.capabilities?.pastorDashboardRead) return true;
+  return normalizeStaffRole(profile?.role) === "pastor";
+};
+const normalizeProfileOrganizationAliases = (value) => {
+  if (!value || typeof value !== "object") return value || null;
+  const organizationId =
+    value.organizationId || value.organization_id || value.churchId || value.church_id || null;
+  const churchId = value.churchId || value.church_id || organizationId || null;
+  const organizationName = value.organizationName || value.organization_name || value.churchName || value.church_name || null;
+  const churchName = value.churchName || value.church_name || organizationName || null;
+  return {
+    ...value,
+    churchId,
+    church_id: value.church_id || churchId || null,
+    organizationId: organizationId || null,
+    organization_id: value.organization_id || organizationId || null,
+    churchName,
+    church_name: value.church_name || churchName || null,
+    organizationName: organizationName || null,
+    organization_name: value.organization_name || organizationName || null,
+  };
+};
+const isStaffRole = (role, profile) => {
   const key = normalizeStaffRole(role);
+  if (!key) return false;
+  if (["volunteer", "usher", "teacher"].includes(key)) return isKioskMode(profile);
+  return ["admin", "super", "finance", "pastor"].includes(key);
+};
+const isStaffMemberCheckInRole = (role, profile) => {
+  const key = normalizeStaffRole(role);
+  if (!key) return false;
+  if (["volunteer", "usher"].includes(key)) return isKioskMode(profile);
+  return ["admin", "super", "pastor"].includes(key);
+};
+const isStaffChildrenCheckInRole = (role, profile) => {
+  const key = normalizeStaffRole(role);
+  if (!key) return false;
+  if (["usher", "teacher"].includes(key)) return isKioskMode(profile);
+  return ["admin", "super", "pastor"].includes(key);
+};
+const CHURCH_LIFE_ROLE_LABELS = {
+  admin: "Admin",
+  super: "Super Admin",
+  pastor: "Pastor",
+  finance: "Finance",
+  volunteer: "Volunteer",
+  usher: "Usher",
+  teacher: "Teacher",
+  prayer_team_lead: "Prayer Team Lead",
+  prayer_team: "Prayer Team",
+  care_team: "Care Team",
+  pastoral: "Pastoral Team",
+};
+const CHURCH_LIFE_HIDDEN_ROLE_KEYS = new Set(["member"]);
+const normalizeChurchLifeRoleToken = (role) =>
+  String(role || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+const toChurchLifeRoleLabel = (role) => {
+  const key = normalizeChurchLifeRoleToken(role);
+  if (!key) return "";
+  if (CHURCH_LIFE_ROLE_LABELS[key]) return CHURCH_LIFE_ROLE_LABELS[key];
+  return key
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
+    .join(" ");
+};
+const normalizeChurchLifeRoleList = (value) => {
+  if (!value) return [];
+  if (Array.isArray(value)) {
+    return value
+      .flatMap((item) => {
+        if (!item) return [];
+        if (typeof item === "string") return item;
+        if (typeof item === "object") return item.role || item.name || item.code || "";
+        return "";
+      })
+      .map((item) => String(item || "").trim())
+      .filter(Boolean);
+  }
+  return String(value || "")
+    .split(/[\n\r,;|]+/g)
+    .map((item) => String(item || "").trim())
+    .filter(Boolean);
+};
+const collectChurchLifeRoles = (row) => {
+  const raw = [
+    ...normalizeChurchLifeRoleList(row?.memberRoles),
+    ...normalizeChurchLifeRoleList(row?.roles),
+    ...normalizeChurchLifeRoleList(row?.role),
+    ...normalizeChurchLifeRoleList(row?.memberRole),
+  ];
+  const seen = new Set();
+  const labels = [];
+  for (const role of raw) {
+    const key = normalizeChurchLifeRoleToken(role);
+    if (!key || CHURCH_LIFE_HIDDEN_ROLE_KEYS.has(key) || seen.has(key)) continue;
+    const label = toChurchLifeRoleLabel(key);
+    if (!label) continue;
+    seen.add(key);
+    labels.push(label);
+  }
+  return labels;
+};
+const formatChurchLifeMemberLabel = (row, fallback = "Member") => {
+  const base =
+    String(row?.memberName || row?.fullName || row?.displayName || row?.memberId || fallback || "Member").trim() || "Member";
+  const roleLabels = collectChurchLifeRoles(row);
+  return roleLabels.length ? `${base} (${roleLabels.join(", ")})` : base;
+};
+const hasChurchMembership = (profile) => !!(profile?.organizationId || profile?.churchId);
+const resolveMemberHomeRoute = (profile) => (hasChurchMembership(profile) ? "ChurchLife" : "JoinChurch");
+const resolveStaffHomeRoute = (profile) => {
+  if (!hasChurchMembership(profile)) return isAdminRole(profile?.role) ? "AdminChurch" : "JoinChurch";
+  const key = normalizeStaffRole(profile?.role);
+  if (key === "pastor") return "PastorCenter";
+  if (["volunteer", "usher", "teacher"].includes(key)) {
+    return isKioskMode(profile) ? "AdminCheckIns" : resolveMemberHomeRoute(profile);
+  }
   if (key !== "admin" && key !== "super") return "AdminCheckIns";
   return "AdminFunds";
 };
@@ -184,6 +757,244 @@ const firstNameFromFullName = (raw) => {
   if (!normalized) return "";
   return normalized.split(/\s+/)[0] || "";
 };
+const splitNameParts = (raw) => {
+  const normalized = String(raw || "").trim();
+  if (!normalized) return { firstName: "", lastName: "" };
+  const tokens = normalized.split(/\s+/).filter(Boolean);
+  if (!tokens.length) return { firstName: "", lastName: "" };
+  if (tokens.length === 1) return { firstName: tokens[0], lastName: "" };
+  return {
+    firstName: tokens[0],
+    lastName: tokens.slice(1).join(" "),
+  };
+};
+const combineNameParts = (firstName, lastName) => {
+  const first = String(firstName || "").trim();
+  const last = String(lastName || "").trim();
+  return [first, last].filter(Boolean).join(" ").trim();
+};
+const BAPTISM_STATUS_OPTIONS = [
+  { value: "YES", label: "Yes" },
+  { value: "NO", label: "Not yet" },
+  { value: "UNKNOWN", label: "Not sure" },
+];
+const PROFILE_WORKSPACE_OPTIONS = [
+  { value: "details", label: "Member details" },
+  { value: "communications", label: "Alerts & consent" },
+  { value: "security", label: "Security & app" },
+];
+const PROFILE_WORKSPACE_HELPERS = {
+  details: "Personal, address, contact and church-life details live here.",
+  communications: "Push alerts, WhatsApp consent and privacy settings live here.",
+  security: "Biometric unlock, church access and build info live here.",
+};
+const normalizeBaptismStatus = (value, fallback = "UNKNOWN") => {
+  const normalizedFallback = ["YES", "NO", "UNKNOWN"].includes(String(fallback || "").trim().toUpperCase())
+    ? String(fallback || "").trim().toUpperCase()
+    : "UNKNOWN";
+  const key = String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "");
+  if (!key) return normalizedFallback;
+  if (["YES", "Y", "TRUE", "1", "BAPTISED", "BAPTIZED"].includes(key)) return "YES";
+  if (["NO", "N", "FALSE", "0", "NOTBAPTISED", "NOTBAPTIZED"].includes(key)) return "NO";
+  if (["UNKNOWN", "UNK", "PENDING", "NA", "N/A"].includes(key)) return "UNKNOWN";
+  return normalizedFallback;
+};
+const GOOGLE_SIGNUP_REQUIRED_PROFILE_KEYS = [
+  "phone",
+  "dateOfBirth",
+  "addressLine1",
+  "suburb",
+  "city",
+  "province",
+  "postalCode",
+  "country",
+  "occupation",
+  "emergencyContactName",
+  "emergencyContactPhone",
+  "emergencyContactRelation",
+  "legalConsent",
+];
+const GOOGLE_SIGNUP_REQUIRED_PROFILE_LABELS = {
+  phone: "Mobile number",
+  dateOfBirth: "Date of birth",
+  addressLine1: "Address line 1",
+  suburb: "Suburb",
+  city: "City",
+  province: "Province",
+  postalCode: "Postal code",
+  country: "Country",
+  occupation: "Occupation",
+  emergencyContactName: "Emergency contact name",
+  emergencyContactPhone: "Emergency contact phone",
+  emergencyContactRelation: "Emergency contact relationship",
+  legalConsent: "Terms and Privacy consent",
+};
+const getMissingRequiredProfileKeys = (profile) => {
+  const current = profile || {};
+  const missing = [];
+  const hasValue = (value) => String(value || "").trim().length > 0;
+  for (const key of GOOGLE_SIGNUP_REQUIRED_PROFILE_KEYS) {
+    if (key === "legalConsent") {
+      if (current?.legalAcceptanceRequired === true) missing.push(key);
+      continue;
+    }
+    if (key === "dateOfBirth") {
+      if (!normalizeBirthDateInput(current?.dateOfBirth || "")) missing.push(key);
+      continue;
+    }
+    if (!hasValue(current?.[key])) missing.push(key);
+  }
+  return missing;
+};
+const formatPersonName = (value) => {
+  const text = String(value || "")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!text) return "";
+  const formatToken = (token) => {
+    const piece = String(token || "").trim();
+    if (!piece) return "";
+    return `${piece.charAt(0).toUpperCase()}${piece.slice(1).toLowerCase()}`;
+  };
+  return text
+    .split(" ")
+    .map((word) =>
+      word
+        .split("-")
+        .map((segment) => segment.split("'").map((token) => formatToken(token)).join("'"))
+        .join("-")
+    )
+    .join(" ");
+};
+const formatParentDisplayName = (row, fallback = "No parent linked") => {
+  const values = [];
+  const pushValue = (value) => {
+    const token = formatPersonName(value);
+    if (!token) return;
+    values.push(token);
+  };
+  if (Array.isArray(row?.parentMemberNames)) {
+    row.parentMemberNames.forEach((value) => pushValue(value));
+  }
+  pushValue(row?.parentMemberName);
+  pushValue(row?.parentName);
+  const seen = new Set();
+  const uniqueValues = values.filter((value) => {
+    const key = value.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (uniqueValues.length) return uniqueValues.join(" & ");
+  const parentRef = String(row?.parentMemberId || "").trim();
+  if (parentRef) return parentRef;
+  return fallback;
+};
+const KIDS_ROSTER_CHILD_TAG_KEYS = new Set([
+  "child",
+  "children",
+  "childrenschurch",
+  "children'schurch",
+  "childrens church",
+  "children's church",
+  "kid",
+  "kids",
+  "kidschurch",
+  "kids church",
+  "juniorchurch",
+  "junior church",
+]);
+const KIDS_ROSTER_YOUTH_TAG_KEYS = new Set([
+  "youth",
+  "youthchurch",
+  "youth church",
+  "teen",
+  "teens",
+  "teenager",
+  "teenagers",
+  "youngadult",
+  "young adult",
+  "youngadults",
+  "young adults",
+]);
+const normalizeKidsRosterToken = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+const normalizeKidsRosterKey = (value) =>
+  normalizeKidsRosterToken(value)
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "");
+const normalizeKidsRosterEmail = (value) => normalizeKidsRosterToken(value);
+const normalizeKidsRosterPhone = (value) =>
+  String(value || "")
+    .replace(/[^0-9+]/g, "")
+    .trim();
+const normalizeKidsRosterTags = (value) => {
+  const rawValues = Array.isArray(value)
+    ? value
+    : String(value || "")
+        .split(/[;,]/)
+        .map((token) => token.trim())
+        .filter(Boolean);
+  const seen = new Set();
+  return rawValues
+    .map((token) => normalizeKidsRosterKey(token))
+    .filter((token) => {
+      if (!token || seen.has(token)) return false;
+      seen.add(token);
+      return true;
+    });
+};
+const resolveKidsRosterSource = (row) => {
+  const explicit = String(row?.source || "")
+    .trim()
+    .toUpperCase();
+  if (explicit === "HOUSEHOLD" || explicit === "WALK_IN") return explicit;
+  const selectionKey = String(row?.selectionKey || row?.id || "")
+    .trim()
+    .toLowerCase();
+  if (selectionKey.startsWith("walkin:") || selectionKey.startsWith("recent:")) return "WALK_IN";
+  const hasLinkedRefs = [row?.parentMemberPk, row?.childMemberPk, row?.parentMemberId, row?.childMemberId].some(
+    (value) => String(value || "").trim().length > 0
+  );
+  return hasLinkedRefs ? "HOUSEHOLD" : "WALK_IN";
+};
+const buildKidsRosterSignature = (row) => {
+  const childToken = normalizeKidsRosterToken(row?.childName || row?.childMemberName || row?.childMemberId || "");
+  if (!childToken) return "";
+  const parentToken =
+    normalizeKidsRosterPhone(row?.parentPhone) ||
+    normalizeKidsRosterEmail(row?.parentEmail) ||
+    normalizeKidsRosterToken(row?.parentMemberId || row?.parentMemberPk || row?.parentMemberName || row?.parentName || "");
+  if (!parentToken) return "";
+  return `${childToken}|${parentToken}`;
+};
+const isChildrenChurchRosterProfile = (row) => {
+  if (resolveKidsRosterSource(row) !== "HOUSEHOLD") return false;
+  const ageGroup = String(row?.childAgeGroup || row?.ageGroup || "")
+    .trim()
+    .toUpperCase();
+  const relationship = String(row?.relationship || row?.householdRole || "")
+    .trim()
+    .toUpperCase();
+  const profileType = String(row?.profileType || "")
+    .trim()
+    .toUpperCase();
+  const tags = normalizeKidsRosterTags(row?.ministryTags);
+  const hasChildrenTag = tags.some((tag) => KIDS_ROSTER_CHILD_TAG_KEYS.has(tag));
+  const hasYouthTag = tags.some((tag) => KIDS_ROSTER_YOUTH_TAG_KEYS.has(tag));
+  const directChildRelationship = !relationship || relationship === "CHILD" || relationship === "STEP_CHILD";
+  if (ageGroup === "ADULT" || ageGroup === "SENIOR") return false;
+  if (hasYouthTag && !hasChildrenTag) return false;
+  if (ageGroup === "YOUTH" && profileType !== "CHILD" && !hasChildrenTag) return false;
+  if (!directChildRelationship && profileType !== "CHILD" && !hasChildrenTag) return false;
+  return true;
+};
 const RECURRING_FREQUENCY_OPTIONS = [
   { code: "weekly", label: "Weekly" },
   { code: "biweekly", label: "2 weeks" },
@@ -208,14 +1019,28 @@ const isRecurringStatusActive = (status) => {
 const CHURCH_LIFE_ACTIONS = [
   { key: "checkin", label: "Check In" },
   { key: "children", label: "Children Pickup" },
+  { key: "family", label: "Family Tree" },
+  { key: "household", label: "Household" },
   { key: "prayer", label: "Prayer Request" },
   { key: "events", label: "Events" },
+  { key: "groups", label: "Groups" },
+  { key: "volunteer", label: "Volunteer" },
   { key: "apologies", label: "Apologies" },
 ];
-const CHURCH_LIFE_CHECKIN_METHODS = [
-  { value: "TAP", label: "One tap" },
-  { value: "QR", label: "QR check-in" },
-];
+const CHURCH_LIFE_MEMBER_ACTIONS = new Set(["checkin", "events", "prayer", "groups", "volunteer", "apologies", "family"]);
+const CHURCH_LIFE_KIOSK_ACTIONS = Object.freeze({
+  DOOR: new Set(["checkin", "events", "apologies"]),
+  KIDS: new Set(["children"]),
+  VISITOR: new Set(["events", "prayer"]),
+});
+const CHURCH_LIFE_ACTION_LABELS = Object.freeze(
+  CHURCH_LIFE_ACTIONS.reduce((acc, item) => {
+    acc[String(item?.key || "").trim().toLowerCase()] = String(item?.label || "").trim() || String(item?.key || "");
+    return acc;
+  }, {})
+);
+const CHURCH_LIFE_VOLUNTEER_MANAGED_ACTIONS = new Set(["checkin", "children", "prayer", "volunteer", "apologies"]);
+const CHURCH_LIFE_VOLUNTEER_DEFAULT_APP_SECTIONS = ["volunteer", "checkin", "apologies", "prayer", "children"];
 const CHURCH_LIFE_APOLOGY_REASONS = ["Travel", "Sick", "Work", "Family", "Other"];
 const CHURCH_LIFE_PRAYER_CATEGORIES = [
   "GENERAL",
@@ -228,7 +1053,43 @@ const CHURCH_LIFE_PRAYER_CATEGORIES = [
   "THANKSGIVING",
   "OTHER",
 ];
+const CHURCH_LIFE_PRAYER_URGENT_CATEGORIES = new Set(["MENTAL_HEALTH", "ADDICTION", "GRIEF", "HEALTH"]);
 const CHURCH_LIFE_PRAYER_VISIBILITIES = ["RESTRICTED", "TEAM_ONLY", "CHURCH"];
+const CHURCH_FAMILY_RELATIONSHIP_OPTIONS = [
+  { value: "SPOUSE", label: "Spouse" },
+  { value: "PARENT", label: "Parent" },
+  { value: "CHILD", label: "Child" },
+  { value: "SIBLING", label: "Sibling" },
+  { value: "MOTHER", label: "Mother" },
+  { value: "FATHER", label: "Father" },
+  { value: "GUARDIAN", label: "Guardian" },
+  { value: "OTHER", label: "Other" },
+];
+const volunteerAppSectionLabel = (value) => {
+  const key = String(value || "")
+    .trim()
+    .toLowerCase();
+  return CHURCH_LIFE_ACTION_LABELS[key] || formatTokenLabel(key || "volunteer");
+};
+const volunteerAlertScopeLabel = (value) => {
+  const key = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (key === "MINISTRY_ONLY") return "Ministry-wide";
+  return "Assigned only";
+};
+const CHURCH_FAMILY_RELATIONSHIP_LANES = [
+  { key: "spouse", label: "Spouse", icon: "❤️", types: new Set(["SPOUSE"]) },
+  { key: "parents", label: "Parents", icon: "🧓", types: new Set(["MOTHER", "FATHER", "PARENT", "STEP_PARENT", "GUARDIAN"]) },
+  { key: "children", label: "Children", icon: "🧒", types: new Set(["CHILD", "STEP_CHILD"]) },
+  { key: "siblings", label: "Siblings", icon: "👫", types: new Set(["SIBLING", "BROTHER", "SISTER"]) },
+  {
+    key: "extended",
+    label: "Extended Family",
+    icon: "🌳",
+    types: new Set(["GRANDPARENT", "GRANDCHILD", "AUNT_UNCLE", "NIECE_NEPHEW", "COUSIN", "IN_LAW", "OTHER"]),
+  },
+];
 const formatDateTimeLabel = (value) => {
   if (!value) return "-";
   const dt = new Date(value);
@@ -286,14 +1147,12 @@ async function loadNotificationModules() {
   if (notificationModulesPromise) return notificationModulesPromise;
   notificationModulesPromise = (async () => {
     try {
-      // Metro bundler will fail if we import missing native modules. Use eval-require to keep the app bootable
-      // even before the module is installed. Once installed, this resolves normally.
-      // eslint-disable-next-line no-eval
-      const req = eval("require");
-      const Notifications = req("expo-notifications");
+      const notificationsModule = await import("expo-notifications");
+      const Notifications = notificationsModule?.default || notificationsModule;
       let Constants = null;
       try {
-        Constants = req("expo-constants");
+        const constantsModule = await import("expo-constants");
+        Constants = constantsModule?.default || constantsModule;
       } catch (_err) {
         // Optional. We'll register a push token without projectId if this isn't present.
       }
@@ -303,6 +1162,142 @@ async function loadNotificationModules() {
     }
   })();
   return notificationModulesPromise;
+}
+
+async function readNotificationPermissionPrompted() {
+  try {
+    const raw = await AsyncStorage.getItem(NOTIFICATION_PERMISSION_PROMPTED_KEY);
+    return raw === "1";
+  } catch (_err) {
+    return false;
+  }
+}
+
+async function writeNotificationPermissionPrompted(value) {
+  try {
+    await AsyncStorage.setItem(NOTIFICATION_PERMISSION_PROMPTED_KEY, value ? "1" : "0");
+  } catch (_err) {
+    // Best-effort cache only.
+  }
+}
+
+function normalizeNotificationPermissionStatus(permission) {
+  const raw =
+    permission?.status ??
+    permission?.ios?.status ??
+    permission?.android?.status ??
+    "";
+  return String(raw || "")
+    .trim()
+    .toLowerCase();
+}
+
+function isNotificationPermissionGranted(permission) {
+  if (permission?.granted === true) return true;
+  const status = normalizeNotificationPermissionStatus(permission);
+  return status === "granted" || status === "authorized" || status === "provisional" || status === "ephemeral";
+}
+
+function isAndroidRuntimeNotificationPermissionRequired() {
+  if (Platform.OS !== "android") return false;
+  const version = Number(Platform.Version || 0);
+  if (!Number.isFinite(version) || version <= 0) return false;
+  return version >= 33;
+}
+
+function resolveNotificationDeviceId(Constants) {
+  return (
+    String(Constants?.installationId || Constants?.sessionId || Constants?.deviceId || "")
+      .trim() || undefined
+  );
+}
+
+async function ensureAndroidNotificationChannel(Notifications) {
+  if (Platform.OS !== "android" || !Notifications?.setNotificationChannelAsync) return;
+  try {
+    const importance = Notifications?.AndroidImportance?.MAX ?? 4;
+    for (const channelId of dedupeNonEmptyStrings(ANDROID_NOTIFICATION_CHANNEL_IDS)) {
+      await Notifications.setNotificationChannelAsync(channelId, {
+        name: channelId === ANDROID_NOTIFICATION_CHANNEL_FALLBACK_ID ? "Default" : "ChurPay Alerts",
+        importance,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: "#0ea5a3",
+        lockscreenVisibility: Notifications?.AndroidNotificationVisibility?.PUBLIC,
+        showBadge: true,
+      });
+    }
+  } catch (_err) {
+    // Non-fatal on older Expo SDK/platform combinations.
+  }
+}
+
+async function openNotificationSystemSettings() {
+  try {
+    await Linking.openSettings();
+    return true;
+  } catch (_err) {
+    return false;
+  }
+}
+
+function dedupeNonEmptyStrings(values = []) {
+  const out = [];
+  const seen = new Set();
+  for (const value of values) {
+    const token = String(value || "").trim();
+    if (!token || seen.has(token)) continue;
+    seen.add(token);
+    out.push(token);
+  }
+  return out;
+}
+
+function resolveExpoProjectIdCandidates(Constants) {
+  const expoConfigProjectId =
+    Constants?.expoConfig?.extra?.eas?.projectId || Constants?.expoConfig?.extra?.expoClient?.projectId || "";
+  const easConfigProjectId = Constants?.easConfig?.projectId || "";
+  return dedupeNonEmptyStrings([expoConfigProjectId, easConfigProjectId, EXPO_PROJECT_ID_FALLBACK]);
+}
+
+async function requestExpoPushToken(Notifications, Constants) {
+  if (!Notifications?.getExpoPushTokenAsync) return "";
+  const projectIds = resolveExpoProjectIdCandidates(Constants);
+  let lastError = null;
+
+  for (const projectId of projectIds) {
+    try {
+      const withProjectId = await Notifications.getExpoPushTokenAsync({ projectId });
+      const token = String(withProjectId?.data || "").trim();
+      if (token) return token;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  try {
+    const fallback = await Notifications.getExpoPushTokenAsync({});
+    return String(fallback?.data || "").trim();
+  } catch (err) {
+    lastError = err;
+  }
+
+  if (lastError) throw lastError;
+  return "";
+}
+
+function describePushRegistrationError(err) {
+  const message = String(err?.message || err || "").trim();
+  if (!message) return "Could not register this device for push notifications.";
+  if (/firebaseapp is not initialized|firebase/i.test(message)) {
+    return "Push is not fully configured in this app build. Install the latest app build and try again.";
+  }
+  if (/network|timed out|timeout/i.test(message)) {
+    return "Network issue while registering push. We will retry automatically.";
+  }
+  if (/permission/i.test(message)) {
+    return "Notification permission is required for push alerts.";
+  }
+  return message;
 }
 
 function nextSundayIso() {
@@ -702,12 +1697,67 @@ const AdminTabBar = ({ navigation, activeTab }) => {
   );
 };
 
+const MemberTabBar = ({ navigation, activeTab, profile }) => {
+  const { palette, spacing, typography, radius } = useTheme();
+  const showPastorTab = hasPastorDashboardAccess(profile);
+  const tabs = [
+    { key: "ChurchLife", label: "Home" },
+    { key: "Give", label: "Giving" },
+    ...(showPastorTab ? [{ key: "PastorCenter", label: "Pastor" }] : []),
+    { key: "Profile", label: "Profile" },
+  ];
+
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        gap: spacing.xs,
+        padding: spacing.xs,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: palette.border,
+        backgroundColor: palette.card,
+      }}
+    >
+      {tabs.map((tab) => {
+        const active = tab.key === activeTab;
+        return (
+          <Pressable
+            key={tab.key}
+            onPress={() => {
+              if (!active) navigation.navigate(tab.key);
+            }}
+            style={({ pressed }) => ({
+              flex: 1,
+              alignItems: "center",
+              paddingVertical: spacing.sm,
+              borderRadius: radius.md,
+              backgroundColor: active ? palette.primary : palette.card,
+              opacity: pressed ? 0.88 : 1,
+            })}
+          >
+            <Text
+              style={{
+                color: active ? palette.onPrimary : palette.text,
+                fontWeight: "700",
+                fontSize: typography.small,
+              }}
+            >
+              {tab.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
+
 function BootScreen() {
   const { palette } = useTheme();
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16 }}>
       <BrandLogo width={196} height={98} />
-      <Text style={{ color: palette.muted, fontSize: 16, fontWeight: "600" }}>Giving made easy.</Text>
+      <Text style={{ color: palette.muted, fontSize: 16, fontWeight: "600" }}>Home, giving, and church life in one place.</Text>
       <ActivityIndicator color={palette.primary} />
     </View>
   );
@@ -715,21 +1765,36 @@ function BootScreen() {
 
 function AuthProvider({ children }) {
   const [token, setTokenState] = useState(null);
-  const [profile, setProfile] = useState(null);
+  const [profile, setProfileState] = useState(null);
   const [booting, setBooting] = useState(true);
-  const [notificationsEnabled, setNotificationsEnabledState] = useState(true);
+  const [notificationsEnabled, setNotificationsEnabledState] = useState(false);
   const [notificationsSettingsLoading, setNotificationsSettingsLoading] = useState(true);
+  const [pushRegistrationTick, setPushRegistrationTick] = useState(0);
   const pushTokenRef = useRef(null);
+  const pushDeviceIdRef = useRef(null);
+  const pushRegistrationRetryRef = useRef(null);
+  const [pushRegistrationStatus, setPushRegistrationStatus] = useState("idle");
+  const [pushRegistrationMessage, setPushRegistrationMessage] = useState("");
+  const [pushActiveTokenCount, setPushActiveTokenCount] = useState(0);
+  const [pushLastSeenAt, setPushLastSeenAt] = useState(null);
+  const [pushDiagnosticsLoading, setPushDiagnosticsLoading] = useState(false);
 
   const loadCachedProfile = useCallback(async () => {
     try {
       const raw = await AsyncStorage.getItem(PROFILE_CACHE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === "object" ? parsed : null;
+      return parsed && typeof parsed === "object" ? normalizeProfileOrganizationAliases(parsed) : null;
     } catch (_err) {
       return null;
     }
+  }, []);
+
+  const setProfile = useCallback((nextProfile) => {
+    setProfileState((prevProfile) => {
+      const resolved = typeof nextProfile === "function" ? nextProfile(prevProfile) : nextProfile;
+      return normalizeProfileOrganizationAliases(resolved);
+    });
   }, []);
 
   const saveCachedProfile = useCallback(async (nextProfile) => {
@@ -738,7 +1803,8 @@ function AuthProvider({ children }) {
         await AsyncStorage.removeItem(PROFILE_CACHE_KEY);
         return;
       }
-      await AsyncStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(nextProfile));
+      const normalized = normalizeProfileOrganizationAliases(nextProfile);
+      await AsyncStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(normalized));
     } catch (_err) {
       // Non-fatal. Profile cache is best-effort.
     }
@@ -751,26 +1817,69 @@ function AuthProvider({ children }) {
 
   useEffect(() => {
     let cancelled = false;
+    const loadingGuard = setTimeout(() => {
+      if (!cancelled) {
+        // Fail-open on loading state so the Profile toggle never gets stuck disabled.
+        setNotificationsSettingsLoading(false);
+      }
+    }, 2000);
+
     (async () => {
       try {
         const enabled = await getNotificationsEnabled();
         if (!cancelled) setNotificationsEnabledState(!!enabled);
       } catch (_err) {
-        if (!cancelled) setNotificationsEnabledState(true);
+        if (!cancelled) setNotificationsEnabledState(false);
       } finally {
         if (!cancelled) setNotificationsSettingsLoading(false);
+        clearTimeout(loadingGuard);
       }
     })();
     return () => {
       cancelled = true;
+      clearTimeout(loadingGuard);
     };
   }, []);
+
+  const applyPushTokenSnapshot = useCallback((snapshot) => {
+    const countCandidate = Number(snapshot?.meta?.activeTokenCount ?? snapshot?.activeTokenCount ?? 0);
+    const activeCount = Number.isFinite(countCandidate) && countCandidate >= 0 ? countCandidate : 0;
+    const tokens = Array.isArray(snapshot?.tokens) ? snapshot.tokens : [];
+    const newestLastSeen = tokens[0]?.lastSeenAt || snapshot?.lastSeenAt || null;
+    setPushActiveTokenCount(activeCount);
+    setPushLastSeenAt(newestLastSeen || null);
+    return activeCount;
+  }, []);
+
+  const refreshPushTokenState = useCallback(async () => {
+    if (!token) {
+      setPushActiveTokenCount(0);
+      setPushLastSeenAt(null);
+      return { ok: false, reason: "not_authenticated" };
+    }
+    setPushDiagnosticsLoading(true);
+    try {
+      const snapshot = await getMyPushTokens();
+      const activeCount = applyPushTokenSnapshot(snapshot);
+      if (notificationsEnabled && activeCount > 0) {
+        setPushRegistrationStatus("registered");
+        setPushRegistrationMessage("");
+      }
+      return snapshot;
+    } catch (err) {
+      setPushRegistrationStatus("error");
+      setPushRegistrationMessage(describePushRegistrationError(err));
+      throw err;
+    } finally {
+      setPushDiagnosticsLoading(false);
+    }
+  }, [applyPushTokenSnapshot, notificationsEnabled, token]);
 
   const refreshProfile = useCallback(async () => {
     // token state can lag immediately after setSession(); rely on cached token too.
     if (!token && !getToken()) return null;
     const res = await getProfile();
-    const next = res?.member || res?.profile || res || null;
+    const next = normalizeProfileOrganizationAliases(res?.member || res?.profile || res || null);
     if (next) {
       setProfile(next);
       await saveCachedProfile(next);
@@ -797,7 +1906,7 @@ function AuthProvider({ children }) {
 
               try {
                 const profileRes = await withTimeout(getProfile(), 4000);
-                const next = profileRes?.member || profileRes?.profile || profileRes || null;
+                const next = normalizeProfileOrganizationAliases(profileRes?.member || profileRes?.profile || profileRes || null);
                 if (next && !cancelled) {
                   setProfile(next);
                   await saveCachedProfile(next);
@@ -834,65 +1943,157 @@ function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") setPushRegistrationTick((value) => value + 1);
+    });
+    return () => {
+      subscription?.remove?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!token || notificationsSettingsLoading || !notificationsEnabled) return undefined;
+    const interval = setInterval(() => {
+      setPushRegistrationTick((value) => value + 1);
+    }, 2 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [token, notificationsEnabled, notificationsSettingsLoading]);
+
+  useEffect(() => {
     let cancelled = false;
 
     (async () => {
+      if (pushRegistrationRetryRef.current) {
+        clearTimeout(pushRegistrationRetryRef.current);
+        pushRegistrationRetryRef.current = null;
+      }
       if (!token || notificationsSettingsLoading) return;
+      setPushRegistrationMessage("");
       if (!notificationsEnabled) {
+        setPushRegistrationStatus("disabled");
         const existingToken = pushTokenRef.current;
+        const existingDeviceId = pushDeviceIdRef.current;
         pushTokenRef.current = null;
-        if (existingToken) {
-          await safe(unregisterPushToken({ token: existingToken }));
+        pushDeviceIdRef.current = null;
+        if (existingToken || existingDeviceId) {
+          await safe(
+            unregisterPushToken({
+              token: existingToken || undefined,
+              deviceId: existingDeviceId || undefined,
+            })
+          );
         }
+        setPushActiveTokenCount(0);
+        setPushLastSeenAt(null);
         return;
       }
 
+      setPushRegistrationStatus("checking");
       const mods = await loadNotificationModules();
       if (!mods) {
         console.log("[push] expo-notifications not installed; skipping push registration");
+        setPushRegistrationStatus("unsupported");
+        setPushRegistrationMessage("This build does not include push notification support.");
         return;
       }
 
       const { Notifications, Constants } = mods;
+      await ensureAndroidNotificationChannel(Notifications);
 
       // Foreground behavior: show alerts. Keep this lightweight and non-blocking.
       try {
         Notifications.setNotificationHandler({
           handleNotification: async () => ({
             shouldShowAlert: true,
-            shouldPlaySound: false,
+            shouldPlaySound: true,
             shouldSetBadge: false,
           }),
         });
       } catch (_err) {}
 
       try {
-        const perms = await Notifications.getPermissionsAsync();
-        let status = perms?.status;
-        if (status !== "granted") {
-          const requested = await Notifications.requestPermissionsAsync();
-          status = requested?.status;
+        let permissionState = await Notifications.getPermissionsAsync();
+        let granted = isNotificationPermissionGranted(permissionState);
+        const runtimePermissionRequired = isAndroidRuntimeNotificationPermissionRequired();
+        let notificationsBlockedAtOs = false;
+        const canAskAgain = permissionState?.canAskAgain !== false;
+        if (!granted) {
+          const prompted = await readNotificationPermissionPrompted();
+          const status = normalizeNotificationPermissionStatus(permissionState);
+          if (canAskAgain && (!prompted || status === "undetermined")) {
+            await writeNotificationPermissionPrompted(true);
+            permissionState = await Notifications.requestPermissionsAsync();
+            granted = isNotificationPermissionGranted(permissionState);
+          }
         }
-        if (status !== "granted") return;
+        if (!granted && runtimePermissionRequired) {
+          notificationsBlockedAtOs = true;
+          setPushRegistrationStatus("blocked");
+          setPushRegistrationMessage("Enable notifications in device settings to receive push alerts.");
+        }
+        if (!granted && Platform.OS === "android" && !runtimePermissionRequired) {
+          console.log("[push] continuing registration on Android without runtime notification permission requirement");
+        }
 
-        const projectId = Constants?.expoConfig?.extra?.eas?.projectId || Constants?.easConfig?.projectId || null;
-        const tokenRes = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : {});
-        const expoPushToken = tokenRes?.data ? String(tokenRes.data) : "";
-        if (!expoPushToken) return;
+        setPushRegistrationStatus("registering");
+        const expoPushToken = await requestExpoPushToken(Notifications, Constants);
+        if (!expoPushToken) {
+          setPushRegistrationStatus("error");
+          setPushRegistrationMessage("Push token could not be created on this device.");
+          return;
+        }
 
         if (cancelled) return;
         pushTokenRef.current = expoPushToken;
+        const deviceId = resolveNotificationDeviceId(Constants);
+        pushDeviceIdRef.current = deviceId || null;
 
-        await safe(registerPushToken({ token: expoPushToken, platform: Platform.OS }));
+        const registerSnapshot = await registerPushToken({ token: expoPushToken, platform: Platform.OS, deviceId });
+        applyPushTokenSnapshot(registerSnapshot);
+        if (notificationsBlockedAtOs) {
+          setPushRegistrationStatus("blocked");
+          setPushRegistrationMessage("Notifications are blocked in device settings. Turn them on to receive phone alerts.");
+        } else {
+          setPushRegistrationStatus("registered");
+          setPushRegistrationMessage("");
+        }
+        console.log("[push] register ok", { platform: Platform.OS, hasToken: true, hasDeviceId: !!deviceId });
       } catch (err) {
-        console.log("[push] registration failed", err?.message || err);
+        const normalizedError = describePushRegistrationError(err);
+        console.log("[push] registration failed", normalizedError);
+        if (!cancelled) {
+          setPushRegistrationStatus("error");
+          setPushRegistrationMessage(normalizedError);
+        }
+        if (!cancelled) {
+          pushRegistrationRetryRef.current = setTimeout(() => {
+            setPushRegistrationTick((value) => value + 1);
+          }, 15 * 1000);
+        }
       }
     })();
 
     return () => {
       cancelled = true;
+      if (pushRegistrationRetryRef.current) {
+        clearTimeout(pushRegistrationRetryRef.current);
+        pushRegistrationRetryRef.current = null;
+      }
     };
-  }, [token, notificationsEnabled, notificationsSettingsLoading]);
+  }, [token, notificationsEnabled, notificationsSettingsLoading, pushRegistrationTick, applyPushTokenSnapshot]);
+
+  useEffect(() => {
+    if (token) return;
+    setPushRegistrationStatus("idle");
+    setPushRegistrationMessage("");
+    setPushActiveTokenCount(0);
+    setPushLastSeenAt(null);
+  }, [token]);
+
+  useEffect(() => {
+    if (!token || notificationsSettingsLoading || !notificationsEnabled) return;
+    void safe(refreshPushTokenState());
+  }, [notificationsEnabled, notificationsSettingsLoading, refreshPushTokenState, token]);
 
   const setSession = useCallback(
     async (data) => {
@@ -900,17 +2101,21 @@ function AuthProvider({ children }) {
         await setSessionToken(data.token);
         setTokenState(data.token);
         // Optimistic profile from auth response, then hydrate from /auth/me so churchName is present.
+        const authProfile = normalizeProfileOrganizationAliases(data?.member || data?.profile || null);
         if (data?.member) {
-          setProfile(data.member);
-          await saveCachedProfile(data.member);
+          const memberProfile = normalizeProfileOrganizationAliases(data.member);
+          setProfile(memberProfile);
+          await saveCachedProfile(memberProfile);
         } else if (data?.profile) {
-          setProfile(data.profile);
-          await saveCachedProfile(data.profile);
+          const authProfile = normalizeProfileOrganizationAliases(data.profile);
+          setProfile(authProfile);
+          await saveCachedProfile(authProfile);
         }
 
         // Non-blocking "best effort" refresh; keep app usable even if offline.
         const fresh = await safe(getProfile());
-        const next = fresh?.member || fresh?.profile || fresh || null;
+        const refreshedProfile = normalizeProfileOrganizationAliases(fresh?.member || fresh?.profile || fresh || null);
+        const next = shouldPreservePrivilegedSessionProfile(authProfile, refreshedProfile) ? authProfile : refreshedProfile;
         if (next) {
           setProfile(next);
           await saveCachedProfile(next);
@@ -927,9 +2132,11 @@ function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     const pushToken = pushTokenRef.current;
+    const pushDeviceId = pushDeviceIdRef.current;
     pushTokenRef.current = null;
-    if (pushToken) {
-      await safe(unregisterPushToken({ token: pushToken }));
+    pushDeviceIdRef.current = null;
+    if (pushToken || pushDeviceId) {
+      await safe(unregisterPushToken({ token: pushToken || undefined, deviceId: pushDeviceId || undefined }));
     }
     await apiLogout();
     await setSessionToken(null);
@@ -940,18 +2147,120 @@ function AuthProvider({ children }) {
 
   const updateNotificationsEnabled = useCallback(async (enabled) => {
     const next = !!enabled;
+
+    if (next) {
+      const mods = await loadNotificationModules();
+      if (!mods?.Notifications) {
+        console.log("[push] expo-notifications not installed; cannot enable notifications");
+        await apiSetNotificationsEnabled(true);
+        setNotificationsEnabledState(true);
+        setPushRegistrationStatus("unsupported");
+        setPushRegistrationMessage("Push notifications are unavailable in this app runtime. Install the latest app build and try again.");
+        return true;
+      }
+
+      const { Notifications, Constants } = mods;
+      await ensureAndroidNotificationChannel(Notifications);
+      await apiSetNotificationsEnabled(true);
+      setNotificationsEnabledState(true);
+
+      let permissionState = await Notifications.getPermissionsAsync();
+      const runtimePermissionRequired = isAndroidRuntimeNotificationPermissionRequired();
+      let notificationsBlockedAtOs = false;
+      if (!isNotificationPermissionGranted(permissionState)) {
+        await writeNotificationPermissionPrompted(true);
+        permissionState = await Notifications.requestPermissionsAsync().catch(() => permissionState);
+      }
+      if (!isNotificationPermissionGranted(permissionState) && runtimePermissionRequired) {
+        // Keep the app-level switch enabled so we can auto-retry registration when the user
+        // enables OS notifications from device settings.
+        setPushRegistrationStatus("blocked");
+        setPushRegistrationMessage("Enable notifications in device settings to receive push alerts.");
+        setPushRegistrationTick((value) => value + 1);
+        notificationsBlockedAtOs = true;
+
+        const canAskAgain = permissionState?.canAskAgain !== false;
+        Alert.alert(
+          "Allow notifications",
+          canAskAgain
+            ? "ChurPay still needs notification permission. Allow notifications when prompted, or open settings."
+            : "Notifications are blocked for ChurPay on this device. Open settings, enable notifications, then return to the app.",
+          [
+            { text: "Not now", style: "cancel" },
+            {
+              text: "Open settings",
+              onPress: () => {
+                void openNotificationSystemSettings();
+              },
+            },
+          ]
+        );
+      }
+      if (!isNotificationPermissionGranted(permissionState) && Platform.OS === "android" && !runtimePermissionRequired) {
+        console.log("[push] enabling notifications on Android without runtime permission requirement");
+      }
+
+      let tokenRegistered = false;
+      try {
+        const expoPushToken = await requestExpoPushToken(Notifications, Constants);
+        if (expoPushToken) {
+          const deviceId = resolveNotificationDeviceId(Constants);
+          const registerSnapshot = await registerPushToken({ token: expoPushToken, platform: Platform.OS, deviceId });
+          applyPushTokenSnapshot(registerSnapshot);
+          pushTokenRef.current = expoPushToken;
+          pushDeviceIdRef.current = deviceId || null;
+          if (notificationsBlockedAtOs) {
+            setPushRegistrationStatus("blocked");
+            setPushRegistrationMessage("Notifications are blocked in device settings. Turn them on to receive phone alerts.");
+          } else {
+            setPushRegistrationStatus("registered");
+            setPushRegistrationMessage("");
+          }
+          tokenRegistered = true;
+        }
+      } catch (err) {
+        const normalizedError = describePushRegistrationError(err);
+        console.log("[push] token registration pending", normalizedError);
+        setPushRegistrationStatus("error");
+        setPushRegistrationMessage(normalizedError);
+      }
+
+      if (!tokenRegistered) {
+        // Keep notifications enabled and retry registration in the background.
+        setPushRegistrationTick((value) => value + 1);
+      } else {
+        await safe(refreshPushTokenState());
+      }
+      return true;
+    }
+
     await apiSetNotificationsEnabled(next);
     setNotificationsEnabledState(next);
+    setPushRegistrationStatus("disabled");
+    setPushRegistrationMessage("");
+    setPushActiveTokenCount(0);
+    setPushLastSeenAt(null);
 
     if (!next) {
       const pushToken = pushTokenRef.current;
+      const pushDeviceId = pushDeviceIdRef.current;
       pushTokenRef.current = null;
-      if (pushToken) {
-        await safe(unregisterPushToken({ token: pushToken }));
+      pushDeviceIdRef.current = null;
+      if (pushToken || pushDeviceId) {
+        await safe(unregisterPushToken({ token: pushToken || undefined, deviceId: pushDeviceId || undefined }));
       }
+    } else {
+      setPushRegistrationTick((value) => value + 1);
     }
     return next;
-  }, []);
+  }, [applyPushTokenSnapshot, refreshPushTokenState]);
+
+  const retryPushRegistration = useCallback(() => {
+    if (!token) return;
+    setPushRegistrationMessage("");
+    setPushRegistrationStatus("checking");
+    setPushRegistrationTick((value) => value + 1);
+  }, [token]);
 
   const value = useMemo(
     () => ({
@@ -965,6 +2274,13 @@ function AuthProvider({ children }) {
       notificationsEnabled,
       notificationsSettingsLoading,
       updateNotificationsEnabled,
+      retryPushRegistration,
+      refreshPushTokenState,
+      pushRegistrationStatus,
+      pushRegistrationMessage,
+      pushActiveTokenCount,
+      pushLastSeenAt,
+      pushDiagnosticsLoading,
     }),
     [
       token,
@@ -976,6 +2292,13 @@ function AuthProvider({ children }) {
       notificationsEnabled,
       notificationsSettingsLoading,
       updateNotificationsEnabled,
+      retryPushRegistration,
+      refreshPushTokenState,
+      pushRegistrationStatus,
+      pushRegistrationMessage,
+      pushActiveTokenCount,
+      pushLastSeenAt,
+      pushDiagnosticsLoading,
     ]
   );
 
@@ -990,10 +2313,10 @@ function WelcomeScreen({ navigation }) {
   const heroLogoHeight = heroLogoWidth / 2;
 
   const continueFlow = () => {
-    if (token && isStaffRole(profile?.role)) {
-      return navigation.replace(resolveStaffHomeRoute(profile?.role, profile?.churchId));
+    if (token && isStaffRole(profile?.role, profile)) {
+      return navigation.replace(resolveStaffHomeRoute(profile));
     }
-    if (token && profile?.churchId) return navigation.replace("Give");
+    if (token && hasChurchMembership(profile)) return navigation.replace(resolveMemberHomeRoute(profile));
     if (token) return navigation.replace("JoinChurch");
     return navigation.navigate("Login");
   };
@@ -1014,7 +2337,7 @@ function WelcomeScreen({ navigation }) {
     >
       <View style={styles.hero}>
         <BrandLogo width={heroLogoWidth} height={heroLogoHeight} style={styles.heroLogo} />
-        <Text style={[styles.heroTagline, { color: palette.muted }]}>Giving made easy.</Text>
+        <Text style={[styles.heroTagline, { color: palette.muted }]}>Home, giving, and church life in one place.</Text>
       </View>
     </Screen>
   );
@@ -1023,56 +2346,150 @@ function WelcomeScreen({ navigation }) {
 function LoginScreen({ navigation, route }) {
   const { spacing, palette, typography } = useTheme();
   const { setSession } = useContext(AuthContext);
-  const [authMode, setAuthMode] = useState("member");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [biometricReady, setBiometricReady] = useState(false);
+  const [biometricUnlocking, setBiometricUnlocking] = useState(false);
   const [error, setError] = useState("");
   const [adminTwoFactor, setAdminTwoFactor] = useState(null);
   const [adminOtp, setAdminOtp] = useState("");
   const [adminOtpLoading, setAdminOtpLoading] = useState(false);
   const [adminOtpError, setAdminOtpError] = useState("");
-  const isAdminAuth = authMode === "admin";
 
   useEffect(() => {
-    const mode = route?.params?.mode;
-    if (mode === "member" || mode === "admin") {
-      setAuthMode(mode);
-    }
-  }, [route?.params?.mode]);
+    const nextIdentifier = String(route?.params?.identifier || "").trim();
+    if (nextIdentifier) setIdentifier(nextIdentifier);
+  }, [route?.params?.identifier]);
 
   useEffect(() => {
-    // If user switches away from admin mode, close OTP prompt.
-    if (!isAdminAuth && adminTwoFactor) {
-      setAdminTwoFactor(null);
-      setAdminOtp("");
-      setAdminOtpError("");
+    const notice = String(route?.params?.googleNotice || "").trim();
+    if (!notice) return;
+    setError(notice);
+  }, [route?.params?.googleNotice]);
+
+  const completeSignIn = useCallback(
+    async (
+      data,
+      {
+        enforceProfileCompletion = false,
+        completionSource = null,
+        respectPendingCompletionMarker = true,
+      } = {}
+    ) => {
+      const nextMember = normalizeProfileOrganizationAliases(data?.member || data?.profile || null);
+      let shouldEnforceCompletion = !!enforceProfileCompletion;
+      if (!shouldEnforceCompletion && respectPendingCompletionMarker) {
+        try {
+          const marker = String((await AsyncStorage.getItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY)) || "").trim();
+          const currentMemberId = String(nextMember?.id || "").trim();
+          shouldEnforceCompletion =
+            !!marker && (marker === "pending" || !currentMemberId || marker === currentMemberId);
+        } catch (_err) {
+          shouldEnforceCompletion = false;
+        }
+      }
+
+      await setSession(data);
+      if (isStaffRole(nextMember?.role, nextMember)) {
+        navigation.replace(resolveStaffHomeRoute(nextMember));
+        return;
+      }
+
+      const hasChurch = !!(nextMember?.organizationId || nextMember?.churchId);
+      if (!hasChurch) {
+        navigation.replace("JoinChurch", {
+          mode: "join",
+          ...(shouldEnforceCompletion
+            ? {
+                requireProfileCompletion: true,
+                profileCompletionSource: completionSource || "google_signin",
+              }
+            : {}),
+        });
+        return;
+      }
+
+      if (shouldEnforceCompletion) {
+        const missingRequired = getMissingRequiredProfileKeys(nextMember);
+        if (missingRequired.length) {
+          navigation.replace("Profile", {
+            requireCompletion: true,
+            completionSource: completionSource || "google_signin",
+            missingKeys: missingRequired,
+          });
+          return;
+        }
+      }
+
+      navigation.replace(resolveMemberHomeRoute(nextMember));
+    },
+    [navigation, setSession]
+  );
+
+  const refreshBiometricAvailability = useCallback(async () => {
+    const enabled = await getBiometricEnabled().catch(() => false);
+    if (!enabled) {
+      setBiometricReady(false);
+      return;
     }
-  }, [isAdminAuth, adminTwoFactor]);
+    const capability = await canUseBiometrics();
+    setBiometricReady(!!capability?.ok);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const enabled = await getBiometricEnabled().catch(() => false);
+        if (!enabled) {
+          if (!cancelled) setBiometricReady(false);
+          return;
+        }
+        const capability = await canUseBiometrics();
+        if (!cancelled) setBiometricReady(!!capability?.ok);
+      } catch (_err) {
+        if (!cancelled) setBiometricReady(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener("focus", () => {
+      void refreshBiometricAvailability();
+    });
+    return unsubscribe;
+  }, [navigation, refreshBiometricAvailability]);
 
   const onSubmit = async () => {
     try {
       setLoading(true);
       setError("");
-      const data = isAdminAuth
-        ? await loginAdmin({ identifier, password })
-        : await loginMember({ identifier, password });
+      let data = null;
+      try {
+        data = await loginAdmin({ identifier, password });
+      } catch (adminErr) {
+        const shouldFallbackToMemberLogin =
+          Number(adminErr?.status || 0) === 403 &&
+          /admin login required/i.test(String(adminErr?.message || adminErr?.data?.error || ""));
+        if (!shouldFallbackToMemberLogin) throw adminErr;
+        data = await login({ identifier, password });
+      }
 
-      if (isAdminAuth && data?.requiresTwoFactor && data?.twoFactor?.challengeId) {
+      if (data?.requiresTwoFactor && data?.twoFactor?.challengeId) {
         setAdminTwoFactor(data.twoFactor);
         setAdminOtp("");
         setAdminOtpError("");
         return;
       }
 
-      await setSession(data);
-      if (isStaffRole(data?.member?.role)) {
-        navigation.replace(resolveStaffHomeRoute(data?.member?.role, data?.member?.churchId));
-      } else {
-        navigation.replace(data?.member?.churchId ? "Give" : "JoinChurch");
-      }
+      await completeSignIn(data);
     } catch (e) {
-      if (!isAdminAuth && e?.code === "EMAIL_VERIFICATION_REQUIRED") {
+      if (e?.code === "EMAIL_VERIFICATION_REQUIRED") {
         navigation.replace("VerifyEmail", {
           identifier,
           email: e?.email || e?.data?.email,
@@ -1086,8 +2503,55 @@ function LoginScreen({ navigation, route }) {
     }
   };
 
+  const onGoogleSubmit = async () => {
+    try {
+      setGoogleLoading(true);
+      setError("");
+      const idToken = await requestGoogleIdentityToken();
+      const data = await authenticateGoogleMember({ mode: "login", idToken });
+      await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY).catch(() => {});
+      await completeSignIn(data, {
+        enforceProfileCompletion: false,
+        completionSource: "google_signin",
+        respectPendingCompletionMarker: false,
+      });
+    } catch (e) {
+      const message = e?.message || "Google sign-in failed";
+      if (String(message).toLowerCase().includes("cancelled")) return;
+      if (String(e?.code || "").toUpperCase() === "ACCOUNT_NOT_FOUND") {
+        navigation.navigate("Register", {
+          googleBootstrap: true,
+          email: e?.email || e?.data?.email || "",
+        });
+        setError("No account found for this Google email. Use Sign up with Google first.");
+        return;
+      }
+      setError(message);
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const onBiometricUnlock = async () => {
+    try {
+      setBiometricUnlocking(true);
+      setError("");
+      const token = await loadSessionToken();
+      if (!token) {
+        throw new Error("No saved biometric session found. Sign in once with password, then enable biometric unlock in Profile.");
+      }
+      const me = await getProfile();
+      const member = normalizeProfileOrganizationAliases(me?.member || me?.profile || me || null);
+      await completeSignIn({ token, member });
+    } catch (e) {
+      setError(e?.message || "Biometric unlock failed");
+    } finally {
+      setBiometricUnlocking(false);
+    }
+  };
+
   const onForgotPassword = () => {
-    navigation.navigate("PasswordReset", { identifier, mode: authMode });
+    navigation.navigate("PasswordReset", { identifier });
   };
 
   const closeAdminOtp = () => {
@@ -1107,13 +2571,7 @@ function LoginScreen({ navigation, route }) {
         setAdminOtp("");
         return;
       }
-      // If 2FA is disabled (or already verified), fall back to normal login completion.
-      await setSession(data);
-      if (isStaffRole(data?.member?.role)) {
-        navigation.replace(resolveStaffHomeRoute(data?.member?.role, data?.member?.churchId));
-      } else {
-        navigation.replace(data?.member?.churchId ? "Give" : "JoinChurch");
-      }
+      await completeSignIn(data);
     } catch (e) {
       setAdminOtpError(e?.message || "Failed to resend code");
     } finally {
@@ -1133,8 +2591,7 @@ function LoginScreen({ navigation, route }) {
       setAdminOtpError("");
       const data = await verifyAdminTwoFactor({ challengeId, code });
       closeAdminOtp();
-      await setSession(data);
-      navigation.replace(resolveStaffHomeRoute(data?.member?.role, data?.member?.churchId));
+      await completeSignIn(data);
     } catch (e) {
       setAdminOtpError(e?.message || "Could not verify code");
     } finally {
@@ -1142,10 +2599,8 @@ function LoginScreen({ navigation, route }) {
     }
   };
 
-  const modeHintTitle = isAdminAuth ? "Admin mode" : "Member mode";
-  const modeHintText = isAdminAuth
-    ? "You can switch back to member sign in at any time."
-    : "Give quickly with your church and fund preferences.";
+  const modeHintTitle = "One sign in";
+  const modeHintText = "Use the same login for members and church team. If required, we’ll prompt for a code.";
 
   return (
     <Screen
@@ -1163,8 +2618,33 @@ function LoginScreen({ navigation, route }) {
             <Text style={{ color: palette.text, fontWeight: "700" }}>{modeHintTitle}</Text>
             <Text style={{ color: palette.muted, fontSize: typography.small }}>{modeHintText}</Text>
           </View>
-          <PrimaryButton label={loading ? "Signing in..." : "Sign In"} onPress={onSubmit} disabled={!identifier || !password || loading} />
-          {!isAdminAuth ? <LinkButton label="Create an account" onPress={() => navigation.navigate("Register")} /> : null}
+          <PrimaryButton
+            label={loading ? "Signing in..." : "Sign In"}
+            onPress={onSubmit}
+            disabled={!identifier || !password || loading || googleLoading || biometricUnlocking}
+          />
+          {biometricReady ? (
+            <>
+              <PrimaryButton
+                label={biometricUnlocking ? "Unlocking..." : "Unlock with biometrics"}
+                variant="secondary"
+                onPress={onBiometricUnlock}
+                disabled={loading || googleLoading || biometricUnlocking}
+              />
+              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                Face ID, Touch ID, or fingerprint can unlock your saved session here.
+              </Text>
+            </>
+          ) : null}
+          {GOOGLE_AUTH_ENABLED ? (
+            <PrimaryButton
+              label={googleLoading ? "Signing in with Google..." : "Continue with Google"}
+              variant="secondary"
+              onPress={onGoogleSubmit}
+              disabled={loading || googleLoading || biometricUnlocking}
+            />
+          ) : null}
+          <LinkButton label="Create an account" onPress={() => navigation.navigate("Register")} />
         </View>
       }
     >
@@ -1172,47 +2652,13 @@ function LoginScreen({ navigation, route }) {
         <BrandHeader />
         <SectionTitle
           title="Welcome back"
-          subtitle={isAdminAuth ? "Admin sign in with phone or email." : "Member sign in with phone or email."}
+          subtitle="Sign in with phone or email."
           align="center"
         />
       </View>
       <Card style={{ gap: spacing.md }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignSelf: "center",
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: palette.border,
-            padding: spacing.xs,
-            backgroundColor: palette.focus,
-          }}
-        >
-          <Pressable
-            onPress={() => setAuthMode("member")}
-            style={{
-              paddingVertical: spacing.xs,
-              paddingHorizontal: spacing.md + spacing.xs,
-              borderRadius: 999,
-              backgroundColor: authMode === "member" ? palette.primary : "transparent",
-            }}
-          >
-            <Text style={{ color: authMode === "member" ? palette.onPrimary : palette.text, fontWeight: "700" }}>Member</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setAuthMode("admin")}
-            style={{
-              paddingVertical: spacing.xs,
-              paddingHorizontal: spacing.md + spacing.xs,
-              borderRadius: 999,
-              backgroundColor: authMode === "admin" ? palette.primary : "transparent",
-            }}
-          >
-            <Text style={{ color: authMode === "admin" ? palette.onPrimary : palette.text, fontWeight: "700" }}>Admin</Text>
-          </Pressable>
-        </View>
         <TextField
-          label={isAdminAuth ? "Admin phone or email" : "Phone or email"}
+          label="Phone or email"
           value={identifier}
           onChangeText={setIdentifier}
           placeholder="0712345678 or you@example.com"
@@ -1233,7 +2679,7 @@ function LoginScreen({ navigation, route }) {
         >
           <Card style={{ gap: spacing.md }}>
             <View style={{ gap: 6 }}>
-              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Enter admin code</Text>
+              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Enter verification code</Text>
               <Text style={{ color: palette.muted }}>
                 We sent a 6-digit sign-in code to your email{adminTwoFactor?.emailMasked ? ` (${adminTwoFactor.emailMasked})` : ""}.
               </Text>
@@ -1264,7 +2710,6 @@ function LoginScreen({ navigation, route }) {
 
 function PasswordResetScreen({ navigation, route }) {
   const { palette, spacing } = useTheme();
-  const mode = route?.params?.mode === "admin" ? "admin" : "member";
 
   const [step, setStep] = useState("request"); // request -> confirm
   const [identifier, setIdentifier] = useState(String(route?.params?.identifier || "").trim());
@@ -1304,7 +2749,7 @@ function PasswordResetScreen({ navigation, route }) {
       Alert.alert("Password updated", "You can now sign in with your new password.", [
         {
           text: "OK",
-          onPress: () => navigation.replace("Login", { mode }),
+          onPress: () => navigation.replace("Login"),
         },
       ]);
     } catch (e) {
@@ -1333,7 +2778,7 @@ function PasswordResetScreen({ navigation, route }) {
               disabled={!identifier || !code || !newPassword || !newPasswordConfirm || loading}
             />
           )}
-          <LinkButton label="Back to sign in" onPress={() => navigation.replace("Login", { mode })} />
+          <LinkButton label="Back to sign in" onPress={() => navigation.replace("Login")} />
         </View>
       }
     >
@@ -1395,27 +2840,57 @@ function PasswordResetScreen({ navigation, route }) {
       ) : null}
 
       <ErrorBanner message={error} />
+
     </Screen>
   );
 }
 
-function RegisterScreen({ navigation }) {
+function RegisterScreen({ navigation, route }) {
   const { spacing, palette, typography } = useTheme();
   const { setSession, setProfile, refreshProfile } = useContext(AuthContext);
-  const [fullName, setFullName] = useState("");
+  const [registrationMode, setRegistrationMode] = useState("existing");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [confirmEmail, setConfirmEmail] = useState("");
   const [password, setPassword] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  const [addressLine1, setAddressLine1] = useState("");
+  const [addressLine2, setAddressLine2] = useState("");
+  const [suburb, setSuburb] = useState("");
+  const [city, setCity] = useState("");
+  const [province, setProvince] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+  const [country, setCountry] = useState("");
+  const [alternatePhone, setAlternatePhone] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [occupation, setOccupation] = useState("");
+  const [baptismStatus, setBaptismStatus] = useState("UNKNOWN");
+  const [emergencyContactName, setEmergencyContactName] = useState("");
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
+  const [emergencyContactRelation, setEmergencyContactRelation] = useState("");
   const [churchQuery, setChurchQuery] = useState("");
   const [churchMatches, setChurchMatches] = useState([]);
   const [churchSearching, setChurchSearching] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptCookies, setAcceptCookies] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const bootstrap = route?.params?.googleBootstrap === true;
+    const prefillEmail = String(route?.params?.email || "").trim();
+    if (bootstrap && prefillEmail) {
+      setEmail(prefillEmail);
+      setConfirmEmail(prefillEmail);
+    }
+    if (bootstrap) {
+      setError("Complete Sign up with Google to create a new account.");
+    }
+  }, [route?.params?.email, route?.params?.googleBootstrap]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1442,55 +2917,201 @@ function RegisterScreen({ navigation }) {
     };
   }, [churchQuery]);
 
-  const onSubmit = async () => {
+  const isExistingProfileMode = registrationMode === "existing";
+  const normalizedEmailInput = String(email || "").trim().toLowerCase();
+  const normalizedConfirmEmailInput = String(confirmEmail || "").trim().toLowerCase();
+  const hasManualCoreFields =
+    String(phone || "").trim().length > 0 &&
+    normalizedEmailInput.length > 0 &&
+    normalizedConfirmEmailInput.length > 0 &&
+    normalizedEmailInput === normalizedConfirmEmailInput &&
+    String(password || "").trim().length > 0 &&
+    String(joinCode || "").trim().length > 0;
+  const hasManualFullProfileFields =
+    isExistingProfileMode ||
+    (String(firstName || "").trim().length > 0 &&
+      String(lastName || "").trim().length > 0 &&
+      !!normalizeBirthDateInput(birthDate) &&
+      String(addressLine1 || "").trim().length > 0 &&
+      String(suburb || "").trim().length > 0 &&
+      String(city || "").trim().length > 0 &&
+      String(province || "").trim().length > 0 &&
+      String(postalCode || "").trim().length > 0 &&
+      String(country || "").trim().length > 0 &&
+      String(occupation || "").trim().length > 0 &&
+      String(emergencyContactName || "").trim().length > 0 &&
+      String(emergencyContactPhone || "").trim().length > 0 &&
+      String(emergencyContactRelation || "").trim().length > 0);
+  const termsStepUnlocked = hasManualCoreFields && hasManualFullProfileFields;
+
+  const buildRegisterPayload = ({ requireManualCredentials = true } = {}) => {
+    const optionalValue = (value) => {
+      const normalized = String(value || "").trim();
+      return normalized || undefined;
+    };
+    const requiredValue = (value) => String(value || "").trim();
     const normalizedEmail = String(email || "").trim().toLowerCase();
     const normalizedConfirmEmail = String(confirmEmail || "").trim().toLowerCase();
     const requestedJoinCode = String(joinCode || "").trim().toUpperCase();
     const normalizedBirthDate = normalizeBirthDateInput(birthDate);
-    if (!normalizedEmail) {
-      setError("Email is required");
-      return;
+    const normalizedPhone = requiredValue(phone);
+    const requiredFirstName = requiredValue(firstName);
+    const requiredLastName = requiredValue(lastName);
+    const fullName = combineNameParts(requiredFirstName, requiredLastName);
+    const requiredAddressLine1 = requiredValue(addressLine1);
+    const requiredSuburb = requiredValue(suburb);
+    const requiredCity = requiredValue(city);
+    const requiredProvince = requiredValue(province);
+    const requiredPostalCode = requiredValue(postalCode);
+    const requiredCountry = requiredValue(country);
+    const requiredOccupation = requiredValue(occupation);
+    const requiredEmergencyContactName = requiredValue(emergencyContactName);
+    const requiredEmergencyContactPhone = requiredValue(emergencyContactPhone);
+    const requiredEmergencyContactRelation = requiredValue(emergencyContactRelation);
+    const normalizedBaptismStatus = normalizeBaptismStatus(baptismStatus, "UNKNOWN");
+    const normalizedWhatsappNumber = requiredValue(whatsappNumber) || normalizedPhone;
+    const isGoogleFlow = !requireManualCredentials;
+
+    if (requireManualCredentials) {
+      if (!normalizedEmail) {
+        setError("Email is required");
+        return null;
+      }
+      if (!normalizedConfirmEmail || normalizedEmail !== normalizedConfirmEmail) {
+        setError("Email addresses do not match");
+        return null;
+      }
+      if (!String(password || "").trim()) {
+        setError("Password is required");
+        return null;
+      }
     }
-    if (!normalizedBirthDate) {
-      setError("Date of birth is required (DD-MM-YYYY)");
-      return;
+
+    if (!normalizedPhone && !isGoogleFlow) {
+      setError("Mobile number is required.");
+      return null;
     }
-    if (normalizedEmail !== normalizedConfirmEmail) {
-      setError("Email addresses do not match");
-      return;
-    }
-    if (!requestedJoinCode) {
+    if (!requestedJoinCode && !isGoogleFlow) {
       setError("Join code is required");
-      return;
+      return null;
     }
-    if (!acceptTerms) {
-      setError("Please accept the Terms and Conditions to create an account.");
-      return;
+    const requireFullProfileFields = !isExistingProfileMode && requireManualCredentials;
+    if (!isExistingProfileMode) {
+      if (requireManualCredentials && !requiredFirstName) {
+        setError("Name is required");
+        return null;
+      }
+      if (requireManualCredentials && !requiredLastName) {
+        setError("Surname is required");
+        return null;
+      }
+      if (requireManualCredentials && !normalizedBirthDate) {
+        setError("Date of birth is required (DD-MM-YYYY)");
+        return null;
+      }
+      if (requireFullProfileFields) {
+        if (!requiredAddressLine1) {
+          setError("Address line 1 is required");
+          return null;
+        }
+        if (!requiredSuburb) {
+          setError("Suburb is required");
+          return null;
+        }
+        if (!requiredCity) {
+          setError("City is required");
+          return null;
+        }
+        if (!requiredProvince) {
+          setError("Province is required");
+          return null;
+        }
+        if (!requiredPostalCode) {
+          setError("Postal code is required");
+          return null;
+        }
+        if (!requiredCountry) {
+          setError("Country is required");
+          return null;
+        }
+        if (!requiredOccupation) {
+          setError("Occupation is required");
+          return null;
+        }
+        if (!requiredEmergencyContactName) {
+          setError("Emergency contact name is required");
+          return null;
+        }
+        if (!requiredEmergencyContactPhone) {
+          setError("Emergency contact phone is required");
+          return null;
+        }
+        if (!requiredEmergencyContactRelation) {
+          setError("Emergency contact relationship is required");
+          return null;
+        }
+      }
     }
-    if (!acceptCookies) {
-      setError("Please accept cookie consent to create an account.");
-      return;
+
+    if (requireManualCredentials) {
+      if (!acceptTerms || !acceptCookies) {
+        setError("Final step: accept Terms and Privacy at the end of the form.");
+        return null;
+      }
     }
+
+    return {
+      normalizedEmail,
+      normalizedConfirmEmail,
+      normalizedBirthDate,
+      requestedJoinCode,
+      payload: {
+        fullName: optionalValue(fullName),
+        dateOfBirth: normalizedBirthDate || undefined,
+        phone: normalizedPhone || undefined,
+        joinCode: requestedJoinCode || undefined,
+        acceptTerms: acceptTerms ? true : undefined,
+        acceptCookies: acceptCookies ? true : undefined,
+        addressLine1: requireFullProfileFields ? requiredAddressLine1 : optionalValue(addressLine1),
+        addressLine2: optionalValue(addressLine2),
+        suburb: requireFullProfileFields ? requiredSuburb : optionalValue(suburb),
+        city: requireFullProfileFields ? requiredCity : optionalValue(city),
+        province: requireFullProfileFields ? requiredProvince : optionalValue(province),
+        postalCode: requireFullProfileFields ? requiredPostalCode : optionalValue(postalCode),
+        country: requireFullProfileFields ? requiredCountry : optionalValue(country),
+        alternatePhone: optionalValue(alternatePhone),
+        whatsappNumber: optionalValue(normalizedWhatsappNumber),
+        occupation: requireFullProfileFields ? requiredOccupation : optionalValue(occupation),
+        baptismStatus: !isExistingProfileMode ? normalizedBaptismStatus : undefined,
+        emergencyContactName: requireFullProfileFields ? requiredEmergencyContactName : optionalValue(emergencyContactName),
+        emergencyContactPhone: requireFullProfileFields ? requiredEmergencyContactPhone : optionalValue(emergencyContactPhone),
+        emergencyContactRelation: requireFullProfileFields
+          ? requiredEmergencyContactRelation
+          : optionalValue(emergencyContactRelation),
+      },
+    };
+  };
+
+  const onSubmit = async () => {
+    const registerInput = buildRegisterPayload({ requireManualCredentials: true });
+    if (!registerInput) return;
+
+    const { normalizedEmail, normalizedConfirmEmail, requestedJoinCode, payload } = registerInput;
 
     try {
       setLoading(true);
       setError("");
       const data = await registerMember({
-        fullName,
-        dateOfBirth: normalizedBirthDate,
-        phone,
+        ...payload,
         email: normalizedEmail,
         emailConfirm: normalizedConfirmEmail,
         password,
-        joinCode: requestedJoinCode,
-        acceptTerms: true,
-        acceptCookies: true,
       });
 
       // Member registration requires email verification before issuing a JWT.
       if (data?.verificationRequired && !data?.token) {
         navigation.replace("VerifyEmail", {
-          identifier: phone || normalizedEmail,
+          identifier: payload.phone || normalizedEmail,
           email: normalizedEmail,
           joinCode: requestedJoinCode || null,
         });
@@ -1504,9 +3125,9 @@ function RegisterScreen({ navigation }) {
           if (res?.token) await setSession(res);
           else if (res?.member) setProfile(res.member);
           await refreshProfile();
-          navigation.replace("Give");
+          navigation.replace("ChurchLife");
           return;
-        } catch (e) {
+        } catch (_e) {
           // Account exists; let them finish joining on the join screen with the code prefilled.
           navigation.replace("JoinChurch", { joinCode: requestedJoinCode, mode: "join" });
           return;
@@ -1520,40 +3141,162 @@ function RegisterScreen({ navigation }) {
     }
   };
 
+  const onGoogleRegister = async () => {
+    const registerInput = buildRegisterPayload({ requireManualCredentials: false });
+    if (!registerInput) return;
+
+    const { payload } = registerInput;
+    try {
+      setGoogleLoading(true);
+      setError("");
+      const idToken = await requestGoogleIdentityToken();
+      const data = await authenticateGoogleMember({
+        mode: "register",
+        idToken,
+        ...payload,
+      });
+      const nextProfile = normalizeProfileOrganizationAliases(data?.member || data?.profile || null);
+      if (data?.existingAccount === true) {
+        await setSession(null);
+        navigation.replace("Login", {
+          identifier: String(nextProfile?.email || email || "").trim(),
+          googleNotice: "This Google account already exists. Use Sign in with Google.",
+        });
+        return;
+      }
+      const hasChurch = !!(nextProfile?.organizationId || nextProfile?.churchId);
+      const missingRequired = getMissingRequiredProfileKeys(nextProfile);
+      if (missingRequired.length) {
+        await AsyncStorage.setItem(
+          GOOGLE_SIGNUP_COMPLETION_PENDING_KEY,
+          String(nextProfile?.id || "pending")
+        );
+      } else {
+        await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY);
+      }
+      await setSession(data);
+      if (!hasChurch) {
+        navigation.replace("JoinChurch", {
+          mode: "join",
+          requireProfileCompletion: true,
+          profileCompletionSource: "google_signup",
+        });
+        return;
+      }
+      if (missingRequired.length) {
+        navigation.replace("Profile", {
+          requireCompletion: true,
+          completionSource: "google_signup",
+          missingKeys: missingRequired,
+        });
+        return;
+      }
+      navigation.replace(resolveMemberHomeRoute(nextProfile));
+    } catch (e) {
+      const message = e?.message || "Google sign-up failed";
+      if (String(message).toLowerCase().includes("cancelled")) return;
+      if (String(e?.code || "").toUpperCase() === "ACCOUNT_EXISTS") {
+        navigation.replace("Login", {
+          identifier: String(email || "").trim(),
+          googleNotice: "This Google account already exists. Use Sign in with Google.",
+        });
+        return;
+      }
+      setError(message);
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   return (
     <Screen
       footer={
-        <PrimaryButton
-          label={loading ? "Creating..." : "Create account"}
-          onPress={onSubmit}
-          disabled={
-            !fullName ||
-            !normalizeBirthDateInput(birthDate) ||
-            !phone ||
-            !email ||
-            !confirmEmail ||
-            !password ||
-            !String(joinCode || "").trim() ||
-            !acceptTerms ||
-            !acceptCookies ||
-            loading
-          }
-        />
+        <View style={{ gap: spacing.sm }}>
+          <PrimaryButton
+            label={loading ? "Creating..." : "Create account"}
+            onPress={onSubmit}
+            disabled={
+              !phone ||
+              !email ||
+              !confirmEmail ||
+              !password ||
+              !String(joinCode || "").trim() ||
+              (!isExistingProfileMode &&
+                (!String(firstName || "").trim() ||
+                  !String(lastName || "").trim() ||
+                  !normalizeBirthDateInput(birthDate) ||
+                  !String(addressLine1 || "").trim() ||
+                  !String(suburb || "").trim() ||
+                  !String(city || "").trim() ||
+                  !String(province || "").trim() ||
+                  !String(postalCode || "").trim() ||
+                  !String(country || "").trim() ||
+                  !String(occupation || "").trim() ||
+                  !String(emergencyContactName || "").trim() ||
+                  !String(emergencyContactPhone || "").trim() ||
+                  !String(emergencyContactRelation || "").trim())) ||
+              !acceptTerms ||
+              !acceptCookies ||
+              loading ||
+              googleLoading
+            }
+          />
+          {GOOGLE_AUTH_ENABLED ? (
+            <PrimaryButton
+              label={googleLoading ? "Creating with Google..." : "Sign up with Google"}
+              variant="secondary"
+              onPress={onGoogleRegister}
+              disabled={
+                loading ||
+                googleLoading
+              }
+            />
+          ) : null}
+        </View>
       }
     >
       <BrandHeader />
       <SectionTitle title="Create account" subtitle="We’ll keep your details safe." />
+      <ErrorBanner message={error} />
       <Card style={{ gap: spacing.md }}>
-        <TextField label="Full name" value={fullName} onChangeText={setFullName} placeholder="e.g. Thandi Dlamini" />
-        <TextField
-          label="Date of birth (required)"
-          value={birthDate}
-          onChangeText={setBirthDate}
-          placeholder="DD-MM-YYYY"
-          keyboardType="numbers-and-punctuation"
-          helper="Use day-month-year, e.g. 27-05-1994"
+        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>How do you want to register?</Text>
+        <ChoicePillRow
+          options={[
+            { value: "existing", label: "I already gave details" },
+            { value: "full", label: "Full new registration" },
+          ]}
+          value={registrationMode}
+          onChange={(next) => setRegistrationMode(String(next || "existing"))}
         />
-        <TextField label="Mobile number" value={phone} onChangeText={setPhone} placeholder="e.g. 0712345678" keyboardType="phone-pad" />
+        <Text style={{ color: palette.muted }}>
+          {isExistingProfileMode
+            ? "Use this if your church already captured your details. You only set password, then verify email."
+            : "Use full registration when your details are not yet in church CRM."}
+        </Text>
+      </Card>
+      <Card style={{ gap: spacing.md }}>
+        {!isExistingProfileMode ? (
+          <>
+            <TextField label="Name" value={firstName} onChangeText={setFirstName} placeholder="e.g. Thandi" />
+            <TextField label="Surname" value={lastName} onChangeText={setLastName} placeholder="e.g. Dlamini" />
+            <TextField
+              label="Date of birth"
+              value={birthDate}
+              onChangeText={setBirthDate}
+              placeholder="DD-MM-YYYY"
+              keyboardType="numbers-and-punctuation"
+              helper="Required for manual sign-up. Optional when using Google."
+            />
+          </>
+        ) : null}
+        <TextField
+          label="Mobile number"
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="e.g. 0712345678"
+          keyboardType="phone-pad"
+          helper="Required for manual sign-up. Optional when using Google."
+        />
         <TextField label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />
         <TextField
           label="Confirm email"
@@ -1566,8 +3309,12 @@ function RegisterScreen({ navigation }) {
       </Card>
 
       <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Join your church (required)</Text>
-        <Text style={{ color: palette.muted }}>Paste the join code, or search your church name and pick the code.</Text>
+        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
+          Join your church
+        </Text>
+        <Text style={{ color: palette.muted }}>
+          Manual sign-up requires a join code. Google sign-up can skip this and link church later.
+        </Text>
 
         <TextField
           label="Join code"
@@ -1612,10 +3359,94 @@ function RegisterScreen({ navigation }) {
         ) : null}
       </Card>
 
+      <Card style={{ gap: spacing.md }}>
+        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
+          {isExistingProfileMode ? "Profile details (optional)" : "Profile details (required)"}
+        </Text>
+        <Text style={{ color: palette.muted }}>
+          {isExistingProfileMode
+            ? "If church staff already captured your details, you can leave this section blank."
+            : "Complete these details now so your church CRM is fully populated from day one."}
+        </Text>
+        <TextField
+          label={`Address line 1${isExistingProfileMode ? "" : " (required)"}`}
+          value={addressLine1}
+          onChangeText={setAddressLine1}
+          placeholder="Street and number"
+        />
+        <TextField label="Address line 2" value={addressLine2} onChangeText={setAddressLine2} placeholder="Apartment, unit, building" />
+        <TextField label={`Suburb${isExistingProfileMode ? "" : " (required)"}`} value={suburb} onChangeText={setSuburb} placeholder="e.g. Morningside" />
+        <TextField label={`City${isExistingProfileMode ? "" : " (required)"}`} value={city} onChangeText={setCity} placeholder="e.g. Johannesburg" />
+        <TextField label={`Province${isExistingProfileMode ? "" : " (required)"}`} value={province} onChangeText={setProvince} placeholder="e.g. Gauteng" />
+        <TextField
+          label={`Postal code${isExistingProfileMode ? "" : " (required)"}`}
+          value={postalCode}
+          onChangeText={setPostalCode}
+          placeholder="e.g. 2000"
+          keyboardType="numbers-and-punctuation"
+        />
+        <TextField label={`Country${isExistingProfileMode ? "" : " (required)"}`} value={country} onChangeText={setCountry} placeholder="e.g. South Africa" />
+        <TextField
+          label={`Emergency contact name${isExistingProfileMode ? "" : " (required)"}`}
+          value={emergencyContactName}
+          onChangeText={setEmergencyContactName}
+          placeholder="e.g. Nomusa Dlamini"
+        />
+        <TextField
+          label={`Emergency contact phone${isExistingProfileMode ? "" : " (required)"}`}
+          value={emergencyContactPhone}
+          onChangeText={setEmergencyContactPhone}
+          placeholder="e.g. 0712345678"
+          keyboardType="phone-pad"
+        />
+        <TextField
+          label={`Emergency contact relationship${isExistingProfileMode ? "" : " (required)"}`}
+          value={emergencyContactRelation}
+          onChangeText={setEmergencyContactRelation}
+          placeholder="e.g. Sister"
+        />
+        <TextField
+          label="WhatsApp number"
+          value={whatsappNumber}
+          onChangeText={setWhatsappNumber}
+          placeholder="Defaults to mobile number if empty"
+          keyboardType="phone-pad"
+        />
+        <TextField
+          label="Alternate phone"
+          value={alternatePhone}
+          onChangeText={setAlternatePhone}
+          placeholder="Optional"
+          keyboardType="phone-pad"
+        />
+        <TextField label={`Occupation${isExistingProfileMode ? "" : " (required)"}`} value={occupation} onChangeText={setOccupation} placeholder="e.g. Teacher" />
+        {!isExistingProfileMode ? (
+          <View style={{ gap: spacing.xs }}>
+            <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>Have you been baptized?</Text>
+            <ChoicePillRow
+              options={BAPTISM_STATUS_OPTIONS}
+              value={baptismStatus}
+              onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
+            />
+            <Text style={{ color: palette.muted }}>
+              This helps your church keep discipleship records up to date in CRM.
+            </Text>
+          </View>
+        ) : null}
+      </Card>
+
       <Card style={{ gap: spacing.sm }}>
         <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Terms & Conditions</Text>
         <Text style={{ color: palette.muted }}>
           To create an account, you must agree to the Terms, Privacy, and cookie consent.
+        </Text>
+        {!termsStepUnlocked ? (
+          <Text style={{ color: palette.muted }}>
+            For manual sign-up, complete required details above first, then accept terms as the final step.
+          </Text>
+        ) : null}
+        <Text style={{ color: palette.muted }}>
+          Google sign-up can continue first; you will still confirm consent in final profile completion.
         </Text>
         <Pressable
           onPress={() => Linking.openURL("https://churpay.com/legal/terms")}
@@ -1648,7 +3479,6 @@ function RegisterScreen({ navigation }) {
           <Switch value={acceptCookies} onValueChange={(value) => setAcceptCookies(!!value)} />
         </View>
       </Card>
-      <ErrorBanner message={error} />
     </Screen>
   );
 }
@@ -1692,7 +3522,7 @@ function VerifyEmailScreen({ navigation, route }) {
           if (res?.token) await setSession(res);
           else if (res?.member) setProfile(res.member);
           await refreshProfile();
-          navigation.replace("Give");
+          navigation.replace("ChurchLife");
           return;
         } catch (_e) {
           navigation.replace("JoinChurch", { joinCode: requestedJoinCode, mode: "join" });
@@ -1700,8 +3530,8 @@ function VerifyEmailScreen({ navigation, route }) {
         }
       }
 
-      // If they already belong to a church, go to giving. Otherwise ask them to join.
-      const next = (data?.member?.churchId || data?.profile?.churchId) ? "Give" : "JoinChurch";
+      // If they already belong to a church, go home. Otherwise ask them to join.
+      const next = resolveMemberHomeRoute(normalizeProfileOrganizationAliases(data?.member || data?.profile || null));
       navigation.replace(next, { mode: "join" });
     } catch (e) {
       setError(e?.message || "Verification failed");
@@ -1764,6 +3594,7 @@ function VerifyEmailScreen({ navigation, route }) {
       </Card>
 
       <ErrorBanner message={error} />
+
     </Screen>
   );
 }
@@ -1778,6 +3609,7 @@ function JoinChurchScreen({ navigation, route }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const isSwitchMode = route?.params?.mode === "switch";
+  const requireProfileCompletion = route?.params?.requireProfileCompletion === true;
 
   useEffect(() => {
     const prefill = route?.params?.joinCode;
@@ -1811,9 +3643,31 @@ function JoinChurchScreen({ navigation, route }) {
 
   useEffect(() => {
     if (!token) navigation.replace("Welcome");
-    if (isStaffRole(profile?.role)) navigation.replace(resolveStaffHomeRoute(profile?.role, profile?.churchId));
-    if (profile?.churchId && !isSwitchMode) navigation.replace("Give");
-  }, [isSwitchMode, profile?.churchId, profile?.role, navigation, token]);
+    if (isStaffRole(profile?.role, profile)) navigation.replace(resolveStaffHomeRoute(profile));
+    if ((profile?.organizationId || profile?.churchId) && !isSwitchMode) {
+      if (requireProfileCompletion) {
+        const missingRequired = getMissingRequiredProfileKeys(profile);
+        if (missingRequired.length) {
+          navigation.replace("Profile", {
+            requireCompletion: true,
+            completionSource: route?.params?.profileCompletionSource || "google_signup",
+            missingKeys: missingRequired,
+          });
+          return;
+        }
+      }
+      navigation.replace(resolveMemberHomeRoute(nextProfile));
+    }
+  }, [
+    isSwitchMode,
+    navigation,
+    profile,
+    profile?.organizationId || profile?.churchId,
+    profile?.role,
+    requireProfileCompletion,
+    route?.params?.profileCompletionSource,
+    token,
+  ]);
 
   const onSubmit = async () => {
     const requestedJoinCode = String(joinCode || "").trim().toUpperCase();
@@ -1827,13 +3681,23 @@ function JoinChurchScreen({ navigation, route }) {
       const res = await joinChurch(requestedJoinCode);
       if (res?.token) await setSession(res);
       else if (res?.member) setProfile(res.member);
-      await refreshProfile();
-      const nextRole = res?.member?.role || profile?.role;
-      const nextChurchId = res?.member?.churchId || profile?.churchId || null;
-      if (isStaffRole(nextRole)) {
-        navigation.replace(resolveStaffHomeRoute(nextRole, nextChurchId));
+      const refreshed = await refreshProfile();
+      const nextProfile = normalizeProfileOrganizationAliases(refreshed || res?.member || profile);
+      if (isStaffRole(nextProfile?.role, nextProfile)) {
+        navigation.replace(resolveStaffHomeRoute(nextProfile));
+      } else if (requireProfileCompletion) {
+        const missingRequired = getMissingRequiredProfileKeys(nextProfile);
+        if (missingRequired.length) {
+          navigation.replace("Profile", {
+            requireCompletion: true,
+            completionSource: route?.params?.profileCompletionSource || "google_signup",
+            missingKeys: missingRequired,
+          });
+        } else {
+          navigation.replace(resolveMemberHomeRoute(nextProfile));
+        }
       } else {
-        navigation.replace("Give");
+        navigation.replace(resolveMemberHomeRoute(nextProfile));
       }
     } catch (e) {
       const message = e?.message || "Could not join church";
@@ -1910,6 +3774,8 @@ function JoinChurchScreen({ navigation, route }) {
 function GiveScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
   const { profile, token, refreshProfile } = useContext(AuthContext);
+  const showMemberTabs = !isKioskMode(profile);
+  const memberHomeRoute = resolveMemberHomeRoute(profile);
   const [funds, setFunds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
@@ -1956,18 +3822,14 @@ function GiveScreen({ navigation, route }) {
       navigation.replace("Welcome");
       return;
     }
-    if (isStaffRole(profile?.role)) {
-      navigation.replace(resolveStaffHomeRoute(profile?.role, profile?.churchId));
-      return;
-    }
 
-    if (!profile?.churchId) {
+    if (!(profile?.organizationId || profile?.churchId)) {
       // Hydrate once from /auth/me before forcing a re-join flow.
       const hydrated = await safe(refreshProfile());
       const hydratedChurchId =
-        hydrated?.churchId ||
-        hydrated?.member?.churchId ||
-        hydrated?.profile?.churchId ||
+        hydrated?.organizationId || hydrated?.churchId ||
+        hydrated?.member?.organizationId || hydrated?.member?.churchId ||
+        hydrated?.profile?.organizationId || hydrated?.profile?.churchId ||
         null;
       if (!hydratedChurchId) {
         navigation.replace("JoinChurch");
@@ -1987,7 +3849,7 @@ function GiveScreen({ navigation, route }) {
     } finally {
       setLoading(false);
     }
-  }, [navigation, profile?.churchId, profile?.role, refreshProfile, token]);
+  }, [navigation, profile?.organizationId || profile?.churchId, refreshProfile, token]);
 
   useEffect(() => {
     loadFunds();
@@ -2040,11 +3902,14 @@ function GiveScreen({ navigation, route }) {
   }, [profile?.fullName]);
 
   return (
-    <Screen footer={<PrimaryButton label="Continue" onPress={onContinue} disabled={loading || !selected || !Number(amount)} />}>
+    <Screen
+      footer={<PrimaryButton label="Continue" onPress={onContinue} disabled={loading || !selected || !Number(amount)} />}
+      bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Give" profile={profile} /> : null}
+    >
       <BrandHeader />
       <TopHeroHeader
         tone="member"
-        badge="Member Giving"
+        badge="Giving"
         title={welcomeTitle}
         subtitle="Choose a fund and set your amount."
         churchName={profile?.churchName}
@@ -2054,7 +3919,7 @@ function GiveScreen({ navigation, route }) {
             highlight: !!unreadCount,
             onPress: () => navigation.navigate("Notifications"),
           },
-          { label: "Church Life", onPress: () => navigation.navigate("ChurchLife") },
+          { label: "Home", onPress: () => navigation.navigate(memberHomeRoute) },
           { label: "Recurring", onPress: () => navigation.navigate("RecurringGivings") },
           { label: "History", onPress: () => navigation.navigate("MemberTransactions") },
           { label: "Other church", onPress: () => navigation.navigate("ExternalGiving") },
@@ -2167,6 +4032,7 @@ function GiveScreen({ navigation, route }) {
 function ExternalGivingScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
   const { profile, token } = useContext(AuthContext);
+  const memberHomeRoute = resolveMemberHomeRoute(profile);
   const [funds, setFunds] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -2248,10 +4114,6 @@ function ExternalGivingScreen({ navigation, route }) {
       navigation.replace("Welcome");
       return;
     }
-    if (isStaffRole(profile?.role)) {
-      navigation.replace(resolveStaffHomeRoute(profile?.role, profile?.churchId));
-      return;
-    }
 
     const requestedJoinCode = String(
       typeof joinCodeOverride === "string" ? joinCodeOverride : loadedJoinCode
@@ -2294,7 +4156,7 @@ function ExternalGivingScreen({ navigation, route }) {
         contextFunds[0] ||
         null;
       setSelected(nextSelected);
-      if (profile?.churchId && String(church.id) === String(profile.churchId)) {
+      if ((profile?.organizationId || profile?.churchId) && String(church.id) === String((profile.organizationId || profile.churchId))) {
         setError("This join code belongs to your own church. Use My church for regular giving.");
       }
     } catch (e) {
@@ -2305,7 +4167,7 @@ function ExternalGivingScreen({ navigation, route }) {
     } finally {
       setLoading(false);
     }
-  }, [loadedJoinCode, navigation, profile?.churchId, profile?.role, route?.params?.amount, routeFundCode, token]);
+  }, [loadedJoinCode, navigation, profile?.organizationId || profile?.churchId, route?.params?.amount, routeFundCode, token]);
 
   useEffect(() => {
     refreshUnreadCount();
@@ -2329,13 +4191,13 @@ function ExternalGivingScreen({ navigation, route }) {
 
   const isExternalChurch = Boolean(
     externalContext?.church?.id &&
-    (!profile?.churchId || String(externalContext.church.id) !== String(profile.churchId))
+    (!(profile?.organizationId || profile?.churchId) || String(externalContext.church.id) !== String((profile.organizationId || profile.churchId)))
   );
 
   const isOwnChurchTarget = Boolean(
     externalContext?.church?.id &&
-    profile?.churchId &&
-    String(externalContext.church.id) === String(profile.churchId)
+    (profile?.organizationId || profile?.churchId) &&
+    String(externalContext.church.id) === String((profile.organizationId || profile.churchId))
   );
 
   const onContinue = () => {
@@ -2381,8 +4243,8 @@ function ExternalGivingScreen({ navigation, route }) {
             highlight: !!unreadCount,
             onPress: () => navigation.navigate("Notifications"),
           },
-          { label: "My church", onPress: () => navigation.navigate("Give") },
-          { label: "Church Life", onPress: () => navigation.navigate("ChurchLife") },
+          { label: "Home", onPress: () => navigation.navigate(memberHomeRoute) },
+          { label: "Giving", onPress: () => navigation.navigate("Give") },
           { label: "History", onPress: () => navigation.navigate("MemberTransactions") },
           { label: "Profile", onPress: () => navigation.navigate("Profile") },
         ]}
@@ -2408,7 +4270,7 @@ function ExternalGivingScreen({ navigation, route }) {
             disabled={loading || !String(externalJoinCode || "").trim()}
           />
           <PrimaryButton
-            label="My church"
+            label="Own church giving"
             variant="ghost"
             onPress={() => navigation.navigate("Give")}
             disabled={loading}
@@ -2524,22 +4386,47 @@ function ExternalGivingScreen({ navigation, route }) {
   );
 }
 
-function ChurchLifeScreen({ navigation }) {
+function ChurchLifeScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
+  const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const { token, profile } = useContext(AuthContext);
+  const kioskMode = isKioskMode(profile);
+  const kioskDeviceMode = normalizeDeviceMode(
+    profile?.capabilities?.deviceMode || profile?.deviceMode || profile?.device_mode || ""
+  );
+  const showMemberTabs = !kioskMode;
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [activeAction, setActiveAction] = useState("checkin");
+  const [activeWorkspace, setActiveWorkspace] = useState("week");
   const [status, setStatus] = useState({ active: false, memberId: null, subscription: null });
   const [services, setServices] = useState([]);
   const [events, setEvents] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [groupMeetings, setGroupMeetings] = useState([]);
+  const [volunteerTerms, setVolunteerTerms] = useState([]);
+  const [volunteerMemberPolicy, setVolunteerMemberPolicy] = useState({ appSections: [], pendingTerms: 0, hasPendingTerms: false });
+  const [volunteerSchedules, setVolunteerSchedules] = useState([]);
   const [prayerRequests, setPrayerRequests] = useState([]);
   const [childrenCheckIns, setChildrenCheckIns] = useState([]);
+  const [householdChildren, setHouseholdChildren] = useState([]);
+  const [householdCandidates, setHouseholdCandidates] = useState([]);
+  const [householdSearch, setHouseholdSearch] = useState("");
+  const [householdRelationship, setHouseholdRelationship] = useState("CHILD");
+  const [householdSearching, setHouseholdSearching] = useState(false);
+  const [editingHouseholdChildId, setEditingHouseholdChildId] = useState("");
+  const [editingHouseholdChildName, setEditingHouseholdChildName] = useState("");
+  const householdCandidatesPrefetchedRef = useRef(false);
+  const [familyRelationships, setFamilyRelationships] = useState([]);
+  const [familyCandidates, setFamilyCandidates] = useState([]);
+  const [familySearch, setFamilySearch] = useState("");
+  const [familyRelationshipType, setFamilyRelationshipType] = useState("SPOUSE");
+  const [familySearching, setFamilySearching] = useState(false);
   const [selectedServiceId, setSelectedServiceId] = useState("");
-  const [checkInMethod, setCheckInMethod] = useState("TAP");
+  const [selectedGroupId, setSelectedGroupId] = useState("");
   const [checkInNotes, setCheckInNotes] = useState("");
   const recentCheckInSubmissionsRef = useRef(new Map());
   const [apologyReason, setApologyReason] = useState("");
@@ -2548,11 +4435,422 @@ function ChurchLifeScreen({ navigation }) {
   const [prayerVisibility, setPrayerVisibility] = useState("RESTRICTED");
   const [prayerSubject, setPrayerSubject] = useState("");
   const [prayerMessage, setPrayerMessage] = useState("");
+  const [eventPosterPreview, setEventPosterPreview] = useState({ uri: "", title: "" });
+  const [eventTicketModalOpen, setEventTicketModalOpen] = useState(false);
+  const [eventTicketLoading, setEventTicketLoading] = useState(false);
+  const [eventTicketSubmitting, setEventTicketSubmitting] = useState(false);
+  const [eventTicketData, setEventTicketData] = useState(null);
+  const [eventTicketEventId, setEventTicketEventId] = useState("");
+  const [acceptingVolunteerTermId, setAcceptingVolunteerTermId] = useState("");
+  const pendingVolunteerTermsPromptedRef = useRef(false);
+  const handledCheckInDeepLinkRef = useRef("");
+  const handledEventDeepLinkRef = useRef("");
+  const handledEventTicketDeepLinkRef = useRef("");
 
   const selectedService = useMemo(() => {
     if (!services.length) return null;
     return services.find((service) => String(service?.id || "") === String(selectedServiceId || "")) || services[0] || null;
   }, [services, selectedServiceId]);
+
+  const selectedGroup = useMemo(() => {
+    if (!groups.length) return null;
+    return groups.find((group) => String(group?.id || "") === String(selectedGroupId || "")) || groups[0] || null;
+  }, [groups, selectedGroupId]);
+
+  const resolveChurchLifeWorkspaceKey = useCallback((actionKey) => {
+    const key = String(actionKey || "")
+      .trim()
+      .toLowerCase();
+    if (["checkin", "apologies", "events"].includes(key)) return "week";
+    if (["family", "children", "household"].includes(key)) return "family";
+    return "community";
+  }, []);
+
+  const volunteerRoleLabels = useMemo(() => {
+    const seen = new Set();
+    const labels = [];
+    (volunteerTerms || []).forEach((term) => {
+      const roleName = String(term?.ministryRoleName || "").trim();
+      if (!roleName) return;
+      const key = roleName.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      labels.push(roleName);
+    });
+    return labels;
+  }, [volunteerTerms]);
+
+  const memberVolunteerRoleSummary = useMemo(() => {
+    const name = String(profile?.fullName || "Member").trim() || "Member";
+    if (!volunteerRoleLabels.length) return name;
+    return `${name} (${volunteerRoleLabels.join(", ")})`;
+  }, [profile?.fullName, volunteerRoleLabels]);
+
+  const activeVolunteerTerms = useMemo(
+    () =>
+      (volunteerTerms || []).filter((term) => {
+        const statusKey = String(term?.status || "").trim().toUpperCase();
+        return statusKey === "ACTIVE" || statusKey === "REVIEW_DUE" || statusKey === "RENEWED";
+      }),
+    [volunteerTerms]
+  );
+
+  const pendingVolunteerTerms = useMemo(
+    () =>
+      activeVolunteerTerms.filter((term) => {
+        if (term?.termsAcceptancePending === true) return true;
+        const status = String(term?.memberTermsStatus || "").trim().toUpperCase();
+        return status === "PENDING" || status === "DECLINED";
+      }),
+    [activeVolunteerTerms]
+  );
+
+  const volunteerAllowedManagedActions = useMemo(() => {
+    const allowed = new Set();
+    const addIfManaged = (value) => {
+      const key = String(value || "")
+        .trim()
+        .toLowerCase();
+      if (!CHURCH_LIFE_VOLUNTEER_MANAGED_ACTIONS.has(key)) return;
+      allowed.add(key);
+    };
+
+    (activeVolunteerTerms || []).forEach((term) => {
+      const policySections = Array.isArray(term?.departmentPolicy?.appSections) ? term.departmentPolicy.appSections : [];
+      policySections.forEach(addIfManaged);
+    });
+
+    const memberPolicySections = Array.isArray(volunteerMemberPolicy?.appSections) ? volunteerMemberPolicy.appSections : [];
+    memberPolicySections.forEach(addIfManaged);
+
+    if (!allowed.size && activeVolunteerTerms.length) {
+      CHURCH_LIFE_VOLUNTEER_DEFAULT_APP_SECTIONS.forEach(addIfManaged);
+    }
+    if (activeVolunteerTerms.length) allowed.add("volunteer");
+    return allowed;
+  }, [activeVolunteerTerms, volunteerMemberPolicy?.appSections]);
+
+  const hasPendingVolunteerTerms =
+    pendingVolunteerTerms.length > 0 ||
+    (volunteerMemberPolicy?.hasPendingTerms === true && Number(volunteerMemberPolicy?.pendingTerms || 0) > 0);
+
+  const visibleChurchLifeActions = useMemo(() => {
+    const baseActions = CHURCH_LIFE_ACTIONS.filter((action) => {
+      const key = String(action?.key || "").trim().toLowerCase();
+      if (!CHURCH_LIFE_VOLUNTEER_MANAGED_ACTIONS.has(key)) return true;
+      if (!activeVolunteerTerms.length) return true;
+      if (hasPendingVolunteerTerms && key !== "volunteer") return false;
+      return volunteerAllowedManagedActions.has(key);
+    });
+
+    if (!kioskMode) {
+      const hasHouseholdChildren = householdChildren.length > 0;
+      const hasChildrenAccess = childrenCheckIns.length > 0 || hasHouseholdChildren;
+      return baseActions.filter((action) => {
+        const key = String(action?.key || "").trim().toLowerCase();
+        if (CHURCH_LIFE_MEMBER_ACTIONS.has(key)) return true;
+        if (key === "children") return hasChildrenAccess;
+        if (key === "household") return hasHouseholdChildren;
+        return false;
+      });
+    }
+
+    if (kioskDeviceMode && CHURCH_LIFE_KIOSK_ACTIONS[kioskDeviceMode]) {
+      const allowed = CHURCH_LIFE_KIOSK_ACTIONS[kioskDeviceMode];
+      return baseActions.filter((action) => allowed.has(String(action?.key || "").trim().toLowerCase()));
+    }
+
+    return baseActions;
+  }, [
+    activeVolunteerTerms,
+    childrenCheckIns.length,
+    hasPendingVolunteerTerms,
+    householdChildren.length,
+    kioskDeviceMode,
+    kioskMode,
+    volunteerAllowedManagedActions,
+  ]);
+
+  const mergeChurchLifeEvent = useCallback((eventPayload) => {
+    const eventId = String(eventPayload?.id || "").trim();
+    if (!eventId) return;
+    setEvents((prev) =>
+      (prev || []).map((row) =>
+        String(row?.id || "").trim() === eventId
+          ? { ...row, ...eventPayload }
+          : row
+      )
+    );
+  }, []);
+
+  const closeEventTicketModal = useCallback(() => {
+    setEventTicketModalOpen(false);
+    setEventTicketLoading(false);
+    setEventTicketSubmitting(false);
+    setEventTicketData(null);
+    setEventTicketEventId("");
+  }, []);
+
+  const openMemberEventTicketModal = useCallback(
+    async ({ eventId, ticketValue } = {}) => {
+      const resolvedEventId = String(eventId || "").trim();
+      const ticketToken = extractEventTicketTokenFromValue(ticketValue);
+      if (!resolvedEventId && !ticketToken) {
+        throw new Error("Event ticket reference is missing.");
+      }
+      setEventTicketModalOpen(true);
+      setEventTicketLoading(true);
+      setEventTicketSubmitting(false);
+      setEventTicketData(null);
+      setEventTicketEventId(resolvedEventId);
+      try {
+        const response = resolvedEventId
+          ? await getChurchLifeEventTicket(resolvedEventId)
+          : await resolveChurchLifeEventTicket(ticketToken);
+        const finalEventId = String(response?.event?.id || resolvedEventId || "").trim();
+        setEventTicketData(response || null);
+        setEventTicketEventId(finalEventId);
+        mergeChurchLifeEvent(response?.event);
+      } catch (err) {
+        setEventTicketData({
+          error: err?.message || "Could not load event ticket.",
+        });
+      } finally {
+        setEventTicketLoading(false);
+      }
+    },
+    [mergeChurchLifeEvent]
+  );
+
+  const familySummary = useMemo(() => {
+    const activeRelationships = (familyRelationships || []).filter((row) => row?.active !== false);
+    const byType = {};
+    activeRelationships.forEach((row) => {
+      const type = String(row?.relationshipType || "OTHER").trim().toUpperCase() || "OTHER";
+      byType[type] = (byType[type] || 0) + 1;
+    });
+    const spouse = Number(byType.SPOUSE || 0);
+    const children = Number(byType.CHILD || 0) + Number(byType.STEP_CHILD || 0);
+    const parents =
+      Number(byType.PARENT || 0) + Number(byType.MOTHER || 0) + Number(byType.FATHER || 0) + Number(byType.STEP_PARENT || 0);
+    const siblings = Number(byType.SIBLING || 0) + Number(byType.BROTHER || 0) + Number(byType.SISTER || 0);
+    return {
+      total: activeRelationships.length,
+      spouse,
+      children,
+      parents,
+      siblings,
+      byType,
+    };
+  }, [familyRelationships]);
+
+  const familyLaneGroups = useMemo(() => {
+    const activeRelationships = (familyRelationships || [])
+      .filter((row) => row?.active !== false)
+      .sort((a, b) =>
+        String(a?.relatedMember?.fullName || a?.relatedMember?.memberId || "")
+          .toLowerCase()
+          .localeCompare(String(b?.relatedMember?.fullName || b?.relatedMember?.memberId || "").toLowerCase())
+      );
+    return CHURCH_FAMILY_RELATIONSHIP_LANES.map((lane) => {
+      const rows = activeRelationships.filter((row) => lane.types.has(String(row?.relationshipType || "OTHER").toUpperCase()));
+      return { ...lane, rows };
+    }).filter((lane) => lane.rows.length > 0);
+  }, [familyRelationships]);
+
+  const visibleChurchLifeActionKeys = useMemo(
+    () => new Set(visibleChurchLifeActions.map((action) => String(action?.key || "").trim().toLowerCase()).filter(Boolean)),
+    [visibleChurchLifeActions]
+  );
+  const activeServiceStatus = selectedService?.memberStatus || null;
+  const homeWorkspaceCards = useMemo(() => {
+    const nextServiceLabel = String(selectedService?.serviceName || "next service").trim() || "next service";
+    const volunteerSummary = volunteerRoleLabels.length
+      ? `Serving in ${volunteerRoleLabels.slice(0, 2).join(", ")}${volunteerRoleLabels.length > 2 ? " +" : ""}`
+      : groups.length
+      ? `${groups.length} group${groups.length === 1 ? "" : "s"} connected`
+      : prayerRequests.length
+      ? `${prayerRequests.length} recent prayer request${prayerRequests.length === 1 ? "" : "s"}`
+      : "Prayer, groups, and serving stay together here.";
+    const definitions = [
+      {
+        key: "week",
+        label: "This week",
+        description: "Check in, send apologies, and stay ready for what is next.",
+        summary: activeServiceStatus?.checkedInAt
+          ? `Checked in for ${nextServiceLabel}`
+          : activeServiceStatus?.apologyStatus
+          ? `Apology saved for ${nextServiceLabel}`
+          : selectedService
+          ? `Next: ${nextServiceLabel}`
+          : events.length
+          ? `${events.length} upcoming event${events.length === 1 ? "" : "s"}`
+          : "Your next service and event tools live here.",
+        actionKeys: ["checkin", "apologies", "events"],
+      },
+      {
+        key: "family",
+        label: "Family & kids",
+        description: "Keep family links, children pickup, and household details together.",
+        summary: childrenCheckIns.length
+          ? `${childrenCheckIns.length} child${childrenCheckIns.length === 1 ? "" : "ren"} ready for pickup`
+          : householdChildren.length
+          ? `${householdChildren.length} child profile${householdChildren.length === 1 ? "" : "s"} linked`
+          : familySummary.total
+          ? `${familySummary.total} family connection${familySummary.total === 1 ? "" : "s"} linked`
+          : "Build your family tree and household details here.",
+        actionKeys: ["family", "children", "household"],
+      },
+      {
+        key: "community",
+        label: "Community",
+        description: "Prayer, serving, and groups stay in one calmer space.",
+        summary: hasPendingVolunteerTerms ? "Volunteer terms need attention." : volunteerSummary,
+        actionKeys: ["volunteer", "groups", "prayer"],
+      },
+    ];
+    return definitions
+      .map((workspace) => {
+        const actionKeys = workspace.actionKeys.filter((key) => visibleChurchLifeActionKeys.has(key));
+        if (!actionKeys.length) return null;
+        return {
+          ...workspace,
+          actionKeys,
+          defaultAction: actionKeys.includes(activeAction) ? activeAction : actionKeys[0],
+          selected: activeWorkspace === workspace.key,
+        };
+      })
+      .filter(Boolean);
+  }, [
+    activeAction,
+    activeServiceStatus?.apologyStatus,
+    activeServiceStatus?.checkedInAt,
+    activeWorkspace,
+    childrenCheckIns.length,
+    events.length,
+    familySummary.total,
+    groups.length,
+    hasPendingVolunteerTerms,
+    householdChildren.length,
+    prayerRequests.length,
+    selectedService?.serviceName,
+    visibleChurchLifeActionKeys,
+    volunteerRoleLabels,
+  ]);
+  const activeWorkspaceActions = useMemo(
+    () => visibleChurchLifeActions.filter((action) => resolveChurchLifeWorkspaceKey(action?.key) === activeWorkspace),
+    [activeWorkspace, resolveChurchLifeWorkspaceKey, visibleChurchLifeActions]
+  );
+  const activeWorkspaceLabel = homeWorkspaceCards.find((workspace) => workspace.key === activeWorkspace)?.label || "Home";
+
+  const memberHomeShortcuts = useMemo(() => {
+    const nextServiceLabel = String(selectedService?.serviceName || "next service").trim() || "next service";
+    const items = [];
+    if (visibleChurchLifeActionKeys.has("checkin")) {
+      const statusLabel = String(activeServiceStatus || "")
+        .trim()
+        .replace(/_/g, " ")
+        .toLowerCase();
+      items.push({
+        key: "checkin",
+        label: "Check in",
+        meta: statusLabel ? `Status: ${statusLabel}` : `Next: ${nextServiceLabel}`,
+        onPress: () => setActiveAction("checkin"),
+        highlight: activeAction === "checkin",
+      });
+    }
+    if (visibleChurchLifeActionKeys.has("apologies")) {
+      items.push({
+        key: "apologies",
+        label: "Send apology",
+        meta: selectedService ? `Can't make ${nextServiceLabel}?` : "Let the church know early.",
+        onPress: () => setActiveAction("apologies"),
+        highlight: activeAction === "apologies",
+      });
+    }
+    if (visibleChurchLifeActionKeys.has("events")) {
+      items.push({
+        key: "events",
+        label: "Events",
+        meta: events.length ? `${events.length} upcoming event${events.length === 1 ? "" : "s"}` : "See what's coming next.",
+        onPress: () => setActiveAction("events"),
+        highlight: activeAction === "events",
+      });
+    }
+    if (visibleChurchLifeActionKeys.has("children")) {
+      const openChildren = Number(childrenCheckIns.length || 0);
+      const householdCount = Number(householdChildren.length || 0);
+      items.push({
+        key: "children",
+        label: "Children",
+        meta: openChildren
+          ? `${openChildren} child${openChildren === 1 ? "" : "ren"} ready for pickup`
+          : `${householdCount} child profile${householdCount === 1 ? "" : "s"} linked`,
+        onPress: () => setActiveAction("children"),
+        highlight: activeAction === "children",
+      });
+    }
+    if (visibleChurchLifeActionKeys.has("family")) {
+      items.push({
+        key: "family",
+        label: "Family",
+        meta: familySummary.total ? `${familySummary.total} linked family connection${familySummary.total === 1 ? "" : "s"}` : "Set up your family tree.",
+        onPress: () => setActiveAction("family"),
+        highlight: activeAction === "family",
+      });
+    }
+    items.push({
+      key: "giving",
+      label: "Giving",
+      meta: "Open funds and continue giving.",
+      onPress: () => navigation.navigate("Give"),
+      highlight: false,
+    });
+    return items.slice(0, 6);
+  }, [
+    activeAction,
+    activeServiceStatus,
+    childrenCheckIns.length,
+    events.length,
+    familySummary.total,
+    householdChildren.length,
+    navigation,
+    selectedService,
+    visibleChurchLifeActionKeys,
+  ]);
+
+  const shouldIgnoreChurchLifeModuleError = useCallback((err) => {
+    const statusCode = Number(err?.status || 0);
+    return statusCode === 403 || statusCode === 404 || statusCode === 429 || statusCode === 503 || statusCode >= 500;
+  }, []);
+
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayVolunteerSchedules = useMemo(
+    () => (volunteerSchedules || []).filter((row) => String(row?.scheduleDate || "") === todayIso),
+    [todayIso, volunteerSchedules]
+  );
+  const upcomingVolunteerSchedules = useMemo(
+    () =>
+      (volunteerSchedules || [])
+        .filter((row) => String(row?.scheduleDate || "") > todayIso)
+        .sort((a, b) => String(a?.scheduleDate || "").localeCompare(String(b?.scheduleDate || ""))),
+    [todayIso, volunteerSchedules]
+  );
+  const volunteerLocationSummary = useMemo(() => {
+    const sourceRows = todayVolunteerSchedules.length ? todayVolunteerSchedules : upcomingVolunteerSchedules.slice(0, 4);
+    const seen = new Set();
+    const out = [];
+    sourceRows.forEach((row) => {
+      const location = [row?.serviceName, row?.campusName].filter(Boolean).join(" · ");
+      const ministry = String(row?.ministryName || "").trim();
+      const label = [ministry, location].filter(Boolean).join(" · ");
+      const key = label.toLowerCase();
+      if (!label || seen.has(key)) return;
+      seen.add(key);
+      out.push(label);
+    });
+    return out;
+  }, [todayVolunteerSchedules, upcomingVolunteerSchedules]);
 
   useEffect(() => {
     if (!services.length) {
@@ -2564,13 +4862,166 @@ function ChurchLifeScreen({ navigation }) {
     }
   }, [services, selectedServiceId]);
 
+  useEffect(() => {
+    if (!groups.length) {
+      if (selectedGroupId) setSelectedGroupId("");
+      return;
+    }
+    if (!selectedGroupId || !groups.some((group) => String(group?.id || "") === String(selectedGroupId))) {
+      setSelectedGroupId(String(groups[0]?.id || ""));
+    }
+  }, [groups, selectedGroupId]);
+
+  useEffect(() => {
+    if (!visibleChurchLifeActions.length) return;
+    const hasCurrent = visibleChurchLifeActions.some((action) => String(action?.key || "") === String(activeAction || ""));
+    if (!hasCurrent) {
+      setActiveAction(String(visibleChurchLifeActions[0]?.key || "checkin"));
+    }
+  }, [activeAction, visibleChurchLifeActions]);
+
+  useEffect(() => {
+    const requestedAction = String(route?.params?.openAction || "").trim().toLowerCase();
+    const deepLinkServiceId = String(route?.params?.serviceId || "").trim();
+    const wantsCheckIn = requestedAction === "checkin" || !!deepLinkServiceId;
+    if (!wantsCheckIn) return;
+    if (deepLinkServiceId && !services.length) return;
+
+    const marker = `${requestedAction || "checkin"}:${deepLinkServiceId || "-"}`;
+    if (handledCheckInDeepLinkRef.current === marker) return;
+    handledCheckInDeepLinkRef.current = marker;
+
+    const hasCheckInAction = visibleChurchLifeActions.some(
+      (action) => String(action?.key || "").trim().toLowerCase() === "checkin"
+    );
+    if (hasCheckInAction) {
+      setActiveAction("checkin");
+      if (deepLinkServiceId && services.some((service) => String(service?.id || "").trim() === deepLinkServiceId)) {
+        setSelectedServiceId(deepLinkServiceId);
+      }
+      setFeedback("Opened from shared check-in link.");
+    } else {
+      setFeedback("This account does not currently have Check In access.");
+    }
+
+    if (typeof navigation?.setParams === "function") {
+      navigation.setParams({ openAction: undefined, serviceId: undefined, source: undefined });
+    }
+  }, [navigation, route?.params?.openAction, route?.params?.serviceId, services, visibleChurchLifeActions]);
+
+  useEffect(() => {
+    if (!homeWorkspaceCards.length) return;
+    if (!homeWorkspaceCards.some((workspace) => workspace.key === activeWorkspace)) {
+      setActiveWorkspace(String(homeWorkspaceCards[0]?.key || "week"));
+    }
+  }, [activeWorkspace, homeWorkspaceCards]);
+
+  useEffect(() => {
+    const nextWorkspace = resolveChurchLifeWorkspaceKey(activeAction);
+    if (!homeWorkspaceCards.some((workspace) => workspace.key === nextWorkspace)) return;
+    if (nextWorkspace !== activeWorkspace) {
+      setActiveWorkspace(nextWorkspace);
+    }
+  }, [activeAction, activeWorkspace, homeWorkspaceCards, resolveChurchLifeWorkspaceKey]);
+
+  useEffect(() => {
+    const requestedAction = String(route?.params?.openAction || "").trim().toLowerCase();
+    const deepLinkEventId = String(route?.params?.eventId || "").trim();
+    const wantsEvents = requestedAction === "events" || !!deepLinkEventId;
+    if (!wantsEvents) return;
+
+    const marker = `${requestedAction || "events"}:${deepLinkEventId || "-"}`;
+    if (handledEventDeepLinkRef.current === marker) return;
+    handledEventDeepLinkRef.current = marker;
+
+    const hasEventsAction = visibleChurchLifeActions.some(
+      (action) => String(action?.key || "").trim().toLowerCase() === "events"
+    );
+    if (hasEventsAction) {
+      setActiveAction("events");
+      const linkedEvent = (events || []).find((row) => String(row?.id || "").trim() === deepLinkEventId);
+      const linkedEventTitle = String(linkedEvent?.title || "").trim();
+      setFeedback(linkedEventTitle ? `Opened from shared event link: ${linkedEventTitle}.` : "Opened from shared event link.");
+    } else {
+      setFeedback("This account does not currently have Events access.");
+    }
+
+    if (typeof navigation?.setParams === "function") {
+      navigation.setParams({ openAction: undefined, eventId: undefined, source: undefined });
+    }
+  }, [events, navigation, route?.params?.eventId, route?.params?.openAction, visibleChurchLifeActions]);
+
+  useEffect(() => {
+    const ticketToken = extractEventTicketTokenFromValue(route?.params?.ticket || route?.params?.ticketToken || "");
+    if (!ticketToken) return;
+    if (handledEventTicketDeepLinkRef.current === ticketToken) return;
+    handledEventTicketDeepLinkRef.current = ticketToken;
+
+    const hasEventsAction = visibleChurchLifeActions.some(
+      (action) => String(action?.key || "").trim().toLowerCase() === "events"
+    );
+    if (!hasEventsAction) {
+      setFeedback("This account does not currently have Events access.");
+      return;
+    }
+
+    setActiveAction("events");
+    setFeedback("Opened from shared ticket link.");
+    openMemberEventTicketModal({ ticketValue: ticketToken }).catch((err) => {
+      setError(err?.message || "Could not open ticket.");
+    });
+
+    if (typeof navigation?.setParams === "function") {
+      navigation.setParams({ ticket: undefined, ticketToken: undefined, source: undefined });
+    }
+  }, [navigation, openMemberEventTicketModal, route?.params?.ticket, route?.params?.ticketToken, visibleChurchLifeActions]);
+
+  useEffect(() => {
+    if (!activeVolunteerTerms.length || !hasPendingVolunteerTerms) {
+      pendingVolunteerTermsPromptedRef.current = false;
+      return;
+    }
+    if (pendingVolunteerTermsPromptedRef.current) return;
+    pendingVolunteerTermsPromptedRef.current = true;
+    if (activeAction !== "volunteer") {
+      setActiveAction("volunteer");
+    }
+    setFeedback("Accept your department terms to unlock volunteer actions.");
+  }, [activeAction, activeVolunteerTerms.length, hasPendingVolunteerTerms]);
+
+  useEffect(() => {
+    if (activeAction !== "household" || !status?.active) return;
+    if (householdCandidatesPrefetchedRef.current) return;
+    householdCandidatesPrefetchedRef.current = true;
+    setHouseholdSearching(true);
+    listChurchLifeHouseholdMemberCandidates({
+      allowEmpty: true,
+      includeAll: true,
+      preferChildren: true,
+      limit: 30,
+    })
+      .then((res) => {
+        const rows = Array.isArray(res?.members) ? res.members : [];
+        setHouseholdCandidates(rows);
+      })
+      .catch(() => {})
+      .finally(() => {
+        setHouseholdSearching(false);
+      });
+  }, [activeAction, status?.active]);
+
+  useEffect(() => {
+    if (!editingHouseholdChildId) return;
+    const stillExists = householdChildren.some((child) => String(child?.id || "").trim() === editingHouseholdChildId);
+    if (!stillExists) {
+      setEditingHouseholdChildId("");
+      setEditingHouseholdChildName("");
+    }
+  }, [editingHouseholdChildId, householdChildren]);
+
   const loadChurchLife = useCallback(async ({ silent = false } = {}) => {
     if (!token) {
       navigation.replace("Welcome");
-      return;
-    }
-    if (isStaffRole(profile?.role)) {
-      navigation.replace(resolveStaffHomeRoute(profile?.role, profile?.churchId));
       return;
     }
 
@@ -2584,34 +5035,107 @@ function ChurchLifeScreen({ navigation }) {
       if (!statusRes?.active) {
         setServices([]);
         setEvents([]);
+        setGroups([]);
+        setGroupMeetings([]);
+        setVolunteerTerms([]);
+        setVolunteerMemberPolicy({ appSections: [], pendingTerms: 0, hasPendingTerms: false });
+        setVolunteerSchedules([]);
         setPrayerRequests([]);
         setChildrenCheckIns([]);
+        setHouseholdChildren([]);
+        setHouseholdCandidates([]);
+        householdCandidatesPrefetchedRef.current = false;
+        setEditingHouseholdChildId("");
+        setEditingHouseholdChildName("");
+        setFamilyRelationships([]);
+        setFamilyCandidates([]);
         return;
       }
 
-      const [servicesRes, eventsRes, prayersRes, childrenRes] = await Promise.all([
-        listChurchLifeServices({ limit: 80 }),
-        listChurchLifeEvents({ limit: 50, includePastDays: 30 }),
-        listChurchLifePrayerRequests({ limit: 40 }),
+      const [servicesRes, eventsRes, groupsRes, volunteerTermsRes, volunteerSchedulesRes, prayersRes, childrenRes, householdRes, familyRes] =
+        await Promise.all([
+        listChurchLifeServices({ limit: 80 }).catch((err) => {
+          if (shouldIgnoreChurchLifeModuleError(err)) {
+            return { services: [], unavailable: true };
+          }
+          throw err;
+        }),
+        listChurchLifeEvents({ limit: 50, includePastDays: 0 }).catch((err) => {
+          if (shouldIgnoreChurchLifeModuleError(err)) {
+            return { events: [], unavailable: true };
+          }
+          throw err;
+        }),
+        listChurchLifeGroups({ limit: 80 }).catch((err) => {
+          if (shouldIgnoreChurchLifeModuleError(err)) {
+            return { groups: [], unavailable: true };
+          }
+          throw err;
+        }),
+        listChurchLifeVolunteerTerms({ limit: 80 }).catch((err) => {
+          if (shouldIgnoreChurchLifeModuleError(err)) {
+            return { volunteerTerms: [], unavailable: true };
+          }
+          throw err;
+        }),
+        listChurchLifeVolunteerSchedules({ limit: 80, includePastDays: 14 }).catch((err) => {
+          if (shouldIgnoreChurchLifeModuleError(err)) {
+            return { schedules: [], unavailable: true };
+          }
+          throw err;
+        }),
+        listChurchLifePrayerRequests({ limit: 40 }).catch((err) => {
+          if (shouldIgnoreChurchLifeModuleError(err)) {
+            return { prayerRequests: [], unavailable: true };
+          }
+          throw err;
+        }),
         listChurchLifeChildrenCheckIns({ status: "open", limit: 120 }).catch((err) => {
-          const statusCode = Number(err?.status || 0);
-          if (statusCode === 404 || statusCode === 503) {
+          if (shouldIgnoreChurchLifeModuleError(err)) {
             return { checkIns: [], unavailable: true };
+          }
+          throw err;
+        }),
+        listChurchLifeHouseholdChildren({ includeInactive: false, limit: 120 }).catch((err) => {
+          if (shouldIgnoreChurchLifeModuleError(err)) {
+            return { children: [], unavailable: true };
+          }
+          throw err;
+        }),
+        listChurchLifeFamilyRelationships({ includeInactive: false, limit: 200 }).catch((err) => {
+          if (shouldIgnoreChurchLifeModuleError(err)) {
+            return { relationships: [], unavailable: true };
           }
           throw err;
         }),
       ]);
       setServices(Array.isArray(servicesRes?.services) ? servicesRes.services : []);
       setEvents(Array.isArray(eventsRes?.events) ? eventsRes.events : []);
+      setGroups(Array.isArray(groupsRes?.groups) ? groupsRes.groups : []);
+      setVolunteerTerms(Array.isArray(volunteerTermsRes?.volunteerTerms) ? volunteerTermsRes.volunteerTerms : []);
+      const policyFromApi = volunteerTermsRes?.member?.volunteerPolicy;
+      const policySections = Array.isArray(policyFromApi?.appSections)
+        ? policyFromApi.appSections
+            .map((item) => String(item || "").trim().toLowerCase())
+            .filter((item) => item)
+        : [];
+      setVolunteerMemberPolicy({
+        appSections: Array.from(new Set(policySections)),
+        pendingTerms: Number(policyFromApi?.pendingTerms || 0),
+        hasPendingTerms: policyFromApi?.hasPendingTerms === true,
+      });
+      setVolunteerSchedules(Array.isArray(volunteerSchedulesRes?.schedules) ? volunteerSchedulesRes.schedules : []);
       setPrayerRequests(Array.isArray(prayersRes?.prayerRequests) ? prayersRes.prayerRequests : []);
       setChildrenCheckIns(Array.isArray(childrenRes?.checkIns) ? childrenRes.checkIns : []);
+      setHouseholdChildren(Array.isArray(householdRes?.children) ? householdRes.children : []);
+      setFamilyRelationships(Array.isArray(familyRes?.relationships) ? familyRes.relationships : []);
     } catch (err) {
-      setError(err?.message || "Could not load Church Life.");
+      setError(err?.message || "Could not load Home.");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [navigation, profile?.churchId, profile?.role, token]);
+  }, [navigation, profile?.organizationId || profile?.churchId, shouldIgnoreChurchLifeModuleError, token]);
 
   useEffect(() => {
     loadChurchLife();
@@ -2621,15 +5145,55 @@ function ChurchLifeScreen({ navigation }) {
     return unsubscribe;
   }, [navigation, loadChurchLife]);
 
+  useEffect(() => {
+    const groupId = String(selectedGroup?.id || "").trim();
+    if (!status?.active || activeAction !== "groups" || !groupId) {
+      setGroupMeetings([]);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const meetingsRes = await listChurchLifeGroupMeetings(groupId, { limit: 40, includePastDays: 180 });
+        if (cancelled) return;
+        setGroupMeetings(Array.isArray(meetingsRes?.meetings) ? meetingsRes.meetings : []);
+      } catch (err) {
+        if (cancelled) return;
+        setGroupMeetings([]);
+        setError(err?.message || "Could not load group meetings.");
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAction, selectedGroup?.id, status?.active]);
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await loadChurchLife({ silent: true });
   }, [loadChurchLife]);
 
+  const submitVolunteerTermsAcceptance = async (term) => {
+    const termId = String(term?.id || "").trim();
+    if (!termId) throw new Error("Volunteer term reference is missing.");
+    setAcceptingVolunteerTermId(termId);
+    setError("");
+    try {
+      await acceptChurchLifeVolunteerTerm(termId);
+      setFeedback("Department terms accepted.");
+      await loadChurchLife({ silent: true });
+    } finally {
+      setAcceptingVolunteerTermId("");
+    }
+  };
+
   const submitCheckIn = async () => {
     const serviceId = String(selectedService?.id || "").trim();
     if (!serviceId) throw new Error("Select a service first.");
-    const throttleKey = `${serviceId}:${String(checkInMethod || "TAP").toUpperCase()}`;
+    const checkInMethod = "TAP";
+    const throttleKey = serviceId;
     const now = Date.now();
     const previous = Number(recentCheckInSubmissionsRef.current.get(throttleKey) || 0);
     if (previous && now - previous < CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS) {
@@ -2691,6 +5255,173 @@ function ChurchLifeScreen({ navigation }) {
     await loadChurchLife({ silent: true });
   };
 
+  const searchFamilyMembers = async () => {
+    const query = String(familySearch || "").trim();
+    if (!query) throw new Error("Enter a member ID, phone, email, or name.");
+    setFamilySearching(true);
+    try {
+      const res = await listChurchLifeFamilyCandidates({ search: query, limit: 30 });
+      const rows = Array.isArray(res?.members) ? res.members : [];
+      setFamilyCandidates(rows);
+      setFeedback(rows.length ? `Found ${rows.length} family match candidate(s).` : "No CRM members matched your search.");
+    } finally {
+      setFamilySearching(false);
+    }
+  };
+
+  const submitFamilyRelationshipAdd = async (memberRow) => {
+    const memberPk = String(memberRow?.memberPk || "").trim();
+    if (!memberPk) throw new Error("Selected member is missing an ID.");
+    const relationshipType = String(familyRelationshipType || "OTHER").trim().toUpperCase() || "OTHER";
+    const response = await createChurchLifeFamilyRelationship({
+      relatedMemberPk: memberPk,
+      relationshipType,
+    });
+    const memberName = String(memberRow?.fullName || memberRow?.memberId || "Member").trim() || "Member";
+    const relationshipLabel = formatTokenLabel(response?.relationship?.relationshipType || relationshipType);
+    setFeedback(`${memberName} added as ${relationshipLabel.toLowerCase()} in your family tree.`);
+    await loadChurchLife({ silent: true });
+    if (String(familySearch || "").trim()) {
+      const refreshed = await listChurchLifeFamilyCandidates({ search: String(familySearch || "").trim(), limit: 30 });
+      setFamilyCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
+    }
+  };
+
+  const submitFamilyRelationshipRemove = async (relationshipRow) => {
+    const relationshipId = String(relationshipRow?.id || "").trim();
+    if (!relationshipId) throw new Error("Relationship is missing an ID.");
+    await deleteChurchLifeFamilyRelationship(relationshipId);
+    const memberName = String(relationshipRow?.relatedMember?.fullName || relationshipRow?.relatedMember?.memberId || "Member").trim() || "Member";
+    setFeedback(`${memberName} removed from your family tree.`);
+    await loadChurchLife({ silent: true });
+    if (String(familySearch || "").trim()) {
+      const refreshed = await listChurchLifeFamilyCandidates({ search: String(familySearch || "").trim(), limit: 30 });
+      setFamilyCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
+    }
+  };
+
+  const searchHouseholdMembers = async ({ allowEmpty = false, silent = false } = {}) => {
+    const query = String(householdSearch || "").trim();
+    if (!query && !allowEmpty) throw new Error("Enter a member ID, phone, email, or name.");
+    setHouseholdSearching(true);
+    try {
+      const res = await listChurchLifeHouseholdMemberCandidates({
+        search: query,
+        allowEmpty: allowEmpty || !query,
+        includeAll: true,
+        preferChildren: true,
+        limit: 30,
+      });
+      const rows = Array.isArray(res?.members) ? res.members : [];
+      setHouseholdCandidates(rows);
+      if (!silent) {
+        if (query) {
+          setFeedback(rows.length ? `Found ${rows.length} CRM member(s).` : "No CRM members matched your search.");
+        } else {
+          setFeedback(rows.length ? `Loaded ${rows.length} CRM member(s).` : "No household candidates are available yet.");
+        }
+      }
+    } finally {
+      setHouseholdSearching(false);
+    }
+  };
+
+  const submitHouseholdMemberAdd = async (memberRow) => {
+    const memberPk = String(memberRow?.memberPk || "").trim();
+    if (!memberPk) throw new Error("Selected member is missing an ID.");
+    const relationship = String(householdRelationship || "CHILD").trim().toUpperCase() || "CHILD";
+    const response = await createChurchLifeHouseholdChild({
+      childMemberPk: memberPk,
+      relationship,
+      shareAddress: true,
+    });
+    const memberName = String(memberRow?.fullName || memberRow?.memberId || "Member").trim() || "Member";
+    const copiedFields = Array.isArray(response?.addressSync?.copiedFields) ? response.addressSync.copiedFields : [];
+    const copiedAddress = response?.addressSync?.updated === true;
+    const copiedAddressText = copiedAddress
+      ? ` Address updated from CRM (${copiedFields.map((field) => field.replace(/([A-Z])/g, " $1").toLowerCase()).join(", ")}).`
+      : "";
+    setFeedback(`${memberName} added to your household.${copiedAddressText}`);
+    await loadChurchLife({ silent: true });
+    const refreshed = await listChurchLifeHouseholdMemberCandidates({
+      search: String(householdSearch || "").trim(),
+      allowEmpty: !String(householdSearch || "").trim(),
+      includeAll: true,
+      preferChildren: true,
+      limit: 30,
+    });
+    setHouseholdCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
+  };
+
+  const startHouseholdChildEdit = (child) => {
+    const childId = String(child?.id || "").trim();
+    if (!childId) throw new Error("Child profile is missing an id.");
+    const label = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim();
+    setEditingHouseholdChildId(childId);
+    setEditingHouseholdChildName(label);
+  };
+
+  const cancelHouseholdChildEdit = () => {
+    setEditingHouseholdChildId("");
+    setEditingHouseholdChildName("");
+  };
+
+  const submitHouseholdChildEdit = async (child) => {
+    const childId = String(child?.id || editingHouseholdChildId || "").trim();
+    if (!childId) throw new Error("Child profile is missing an id.");
+    const childName = String(editingHouseholdChildName || "").trim();
+    if (!childName) throw new Error("Child name is required.");
+    const response = await updateChurchLifeHouseholdChild(childId, { childName });
+    const savedName =
+      String(response?.child?.childName || response?.child?.childMemberName || childName).trim() || "Child";
+    setFeedback(`${savedName} profile updated.`);
+    setEditingHouseholdChildId("");
+    setEditingHouseholdChildName("");
+    await loadChurchLife({ silent: true });
+  };
+
+  const submitHouseholdChildRemove = async (child) => {
+    const childId = String(child?.id || "").trim();
+    if (!childId) throw new Error("Child profile is missing an id.");
+    await deleteChurchLifeHouseholdChild(childId);
+    const childLabel =
+      String(child?.childName || child?.childMemberName || child?.childMemberId || "Household member").trim() ||
+      "Household member";
+    if (editingHouseholdChildId === childId) {
+      cancelHouseholdChildEdit();
+    }
+    setFeedback(`${childLabel} removed from household.`);
+    await loadChurchLife({ silent: true });
+    const refreshed = await listChurchLifeHouseholdMemberCandidates({
+      search: String(householdSearch || "").trim(),
+      allowEmpty: !String(householdSearch || "").trim(),
+      includeAll: true,
+      preferChildren: true,
+      limit: 30,
+    });
+    setHouseholdCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
+  };
+
+  const confirmHouseholdChildRemove = (child) => {
+    const childLabel =
+      String(child?.childName || child?.childMemberName || child?.childMemberId || "this household member").trim() ||
+      "this household member";
+    Alert.alert(
+      "Remove household member?",
+      `This will remove ${childLabel} from your household list.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => {
+            performAction(() => submitHouseholdChildRemove(child));
+          },
+        },
+      ]
+    );
+  };
+
   const submitChildPickup = async (checkInId, childName) => {
     const id = String(checkInId || "").trim();
     if (!id) throw new Error("Child check-in record is missing.");
@@ -2698,6 +5429,85 @@ function ChurchLifeScreen({ navigation }) {
     const label = String(childName || "Child").trim() || "Child";
     setFeedback(`${label} marked as collected.`);
     await loadChurchLife({ silent: true });
+  };
+
+  const submitEventRegistration = async (eventRow) => {
+    const eventId = String(eventRow?.id || "").trim();
+    if (!eventId) throw new Error("Event is missing id.");
+    const isTicketed = eventRow?.isTicketed === true && Number(eventRow?.price || 0) > 0;
+    if (isTicketed) {
+      const checkout = await createChurchLifeEventTicketCheckout(eventId, { quantity: 1 });
+      const checkoutUrl = checkout?.checkoutUrl || checkout?.paymentUrl;
+      if (!checkoutUrl) throw new Error("Ticket checkout link is missing.");
+      const title = String(eventRow?.title || checkout?.event?.title || "event").trim() || "event";
+      const paymentIntentId = checkout?.paymentIntentId || checkout?.id || null;
+      const mPaymentId = checkout?.mPaymentId || checkout?.m_payment_id || null;
+      navigation.navigate("Pending", {
+        intent: {
+          ...checkout,
+          purpose: "EVENT_TICKET",
+          receiptKind: "EVENT_TICKET",
+          source: checkout?.source || "EVENT_TICKET",
+          eventId,
+          eventTitle: title,
+          paymentIntentId,
+          mPaymentId,
+          recipientChurchName: profile?.churchName || null,
+        },
+      });
+      await Linking.openURL(checkoutUrl);
+      setFeedback(`Opening ticket checkout for ${title}.`);
+      return;
+    }
+    const response = await registerChurchLifeEvent(eventId);
+    const title = String(response?.event?.title || eventRow?.title || "event").trim() || "event";
+    const reused = response?.idempotent === true;
+    setFeedback(reused ? `You are already registered for ${title}.` : `Registered for ${title}.`);
+    await loadChurchLife({ silent: true });
+    await openMemberEventTicketModal({ eventId });
+  };
+
+  const submitEventRegistrationCancel = async (eventRow) => {
+    const eventId = String(eventRow?.id || "").trim();
+    if (!eventId) throw new Error("Event is missing id.");
+    const response = await cancelChurchLifeEventRegistration(eventId);
+    const title = String(response?.event?.title || eventRow?.title || "event").trim() || "event";
+    const reused = response?.idempotent === true;
+    setFeedback(reused ? `Registration was already cancelled for ${title}.` : `Cancelled registration for ${title}.`);
+    await loadChurchLife({ silent: true });
+  };
+
+  const submitMemberEventTicketCheckIn = async () => {
+    const eventId = String(eventTicketEventId || eventTicketData?.event?.id || "").trim();
+    if (!eventId) throw new Error("Event ticket is missing an event id.");
+    setEventTicketSubmitting(true);
+    try {
+      const response = await checkInChurchLifeEvent(eventId);
+      setEventTicketData(response || null);
+      setEventTicketEventId(String(response?.event?.id || eventId));
+      mergeChurchLifeEvent(response?.event);
+      const eventTitle = String(response?.event?.title || eventTicketData?.event?.title || "event").trim() || "event";
+      setFeedback(
+        response?.idempotent
+          ? `You are already checked in for ${eventTitle}.`
+          : `Check-in confirmed for ${eventTitle}.`
+      );
+    } finally {
+      setEventTicketSubmitting(false);
+    }
+  };
+
+  const openEventPosterPreview = (eventRow) => {
+    const uri = String(eventRow?.posterUrl || eventRow?.posterDataUrl || "").trim();
+    if (!uri) return;
+    setEventPosterPreview({
+      uri,
+      title: String(eventRow?.title || "Event poster").trim() || "Event poster",
+    });
+  };
+
+  const closeEventPosterPreview = () => {
+    setEventPosterPreview({ uri: "", title: "" });
   };
 
   const performAction = async (fn) => {
@@ -2713,23 +5523,56 @@ function ChurchLifeScreen({ navigation }) {
     }
   };
 
-  const activeServiceStatus = selectedService?.memberStatus || null;
+  const canOpenStaffDesk = isStaffMemberCheckInRole(profile?.role, profile) || isStaffChildrenCheckInRole(profile?.role, profile);
+  const formatTokenLabel = (value) =>
+    String(value || "")
+      .trim()
+      .replace(/_/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (char) => char.toUpperCase());
+  const formatHouseholdAddress = (row) => {
+    const parts = [
+      row?.addressLine1,
+      row?.addressLine2,
+      row?.suburb,
+      row?.city,
+      row?.province,
+      row?.postalCode,
+      row?.country,
+    ]
+      .map((item) => String(item || "").trim())
+      .filter(Boolean);
+    return parts.length ? parts.join(", ") : "";
+  };
+  const activeEventTicket = eventTicketData?.ticket || null;
+  const activeEventTicketEvent = eventTicketData?.event || activeEventTicket?.event || null;
+  const activeEventTicketRegistration = eventTicketData?.registration || null;
+  const activeEventTicketStatus = String(activeEventTicket?.status || activeEventTicketRegistration?.status || "")
+    .trim()
+    .toUpperCase();
+  const eventTicketCheckedIn = activeEventTicketStatus === "CHECKED_IN";
+  const eventTicketHolderName = String(activeEventTicket?.holderName || activeEventTicketRegistration?.memberName || "").trim();
+  const eventTicketHolderEmail = String(activeEventTicket?.holderEmail || activeEventTicketRegistration?.memberEmail || "").trim();
+  const eventTicketHolderPhone = String(activeEventTicket?.holderPhone || activeEventTicketRegistration?.memberPhone || "").trim();
+  const eventTicketIsMember = String(activeEventTicket?.kind || "").trim().toUpperCase() === "MEMBER";
 
   return (
     <Screen
-      footer={<PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.navigate("Give")} />}
+      footer={<PrimaryButton label="Open giving" variant="ghost" onPress={() => navigation.navigate("Give")} />}
       contentContainerStyle={{ paddingBottom: spacing.xl }}
       footerContainerStyle={{ paddingTop: spacing.sm }}
+      bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="ChurchLife" profile={profile} /> : null}
     >
       <BrandHeader />
       <TopHeroHeader
         tone="member"
-        badge="Church Life"
-        title="Church Life"
-        subtitle="Check in, prayer requests, events and apologies."
+        badge="ChurPay Home"
+        title="Home"
+        subtitle="Check in, send apologies, manage family, and stay close to church life."
         churchName={profile?.churchName}
         actions={[
-          { label: "Give", onPress: () => navigation.navigate("Give") },
+          ...(canOpenStaffDesk ? [{ label: "Check-ins desk", onPress: () => navigation.navigate("AdminCheckIns") }] : []),
+          { label: "Giving", onPress: () => navigation.navigate("Give") },
           { label: "History", onPress: () => navigation.navigate("MemberTransactions") },
           { label: "Alerts", onPress: () => navigation.navigate("Notifications") },
           { label: "Profile", onPress: () => navigation.navigate("Profile") },
@@ -2739,13 +5582,14 @@ function ChurchLifeScreen({ navigation }) {
       <Card style={{ gap: spacing.sm }} padding={spacing.lg}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
           <View style={{ flex: 1, gap: spacing.xs }}>
-            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>ChurPay Growth</Text>
+            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Your church hub</Text>
             <Text style={{ color: palette.muted }}>
-              {status?.active ? "Church Life features are unlocked for your church." : churchLifeAccessMessage(status)}
+              {status?.active ? "Your church home is ready with check-in, family, events, and prayer tools." : churchLifeAccessMessage(status)}
             </Text>
             {status?.memberId ? (
               <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>Member ID: {status.memberId}</Text>
             ) : null}
+            <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>{memberVolunteerRoleSummary}</Text>
           </View>
           <StatusChip label={status?.active ? "ACTIVE" : "LOCKED"} active={!!status?.active} />
         </View>
@@ -2779,17 +5623,105 @@ function ChurchLifeScreen({ navigation }) {
 
       {!loading && status?.active ? (
         <>
-          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <View style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Choose action</Text>
-              <Text style={{ color: palette.muted }}>Keep it simple: one place for church life.</Text>
-            </View>
-            <ChoicePillRow
-              options={CHURCH_LIFE_ACTIONS.map((item) => ({ value: item.key, label: item.label }))}
-              value={activeAction}
-              onChange={(next) => setActiveAction(String(next))}
-            />
-          </Card>
+          {memberHomeShortcuts.length ? (
+            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+              <View style={{ gap: spacing.xs }}>
+                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Quick actions</Text>
+                <Text style={{ color: palette.muted }}>Start with the things most members do every week.</Text>
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                {memberHomeShortcuts.map((shortcut) => (
+                  <Pressable
+                    key={shortcut.key}
+                    onPress={shortcut.onPress}
+                    style={({ pressed }) => ({
+                      flexBasis: "48%",
+                      flexGrow: 1,
+                      minHeight: 92,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: shortcut.highlight ? palette.primary : palette.border,
+                      backgroundColor: shortcut.highlight ? palette.focus : palette.card,
+                      paddingVertical: spacing.md,
+                      paddingHorizontal: spacing.md,
+                      gap: spacing.xs,
+                      opacity: pressed ? 0.88 : 1,
+                    })}
+                  >
+                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{shortcut.label}</Text>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{shortcut.meta}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </Card>
+          ) : null}
+
+          {homeWorkspaceCards.length ? (
+            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+              <View style={{ gap: spacing.xs }}>
+                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Choose a space</Text>
+                <Text style={{ color: palette.muted }}>Open one focused part of church life at a time instead of everything at once.</Text>
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                {homeWorkspaceCards.map((workspace) => (
+                  <Pressable
+                    key={workspace.key}
+                    onPress={() => {
+                      setActiveWorkspace(workspace.key);
+                      if (workspace.defaultAction) setActiveAction(String(workspace.defaultAction));
+                    }}
+                    style={({ pressed }) => ({
+                      flexBasis: homeWorkspaceCards.length === 1 ? "100%" : "48%",
+                      flexGrow: 1,
+                      minHeight: 130,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: workspace.selected ? palette.primary : palette.border,
+                      backgroundColor: workspace.selected ? palette.focus : palette.card,
+                      paddingVertical: spacing.md,
+                      paddingHorizontal: spacing.md,
+                      gap: spacing.sm,
+                      opacity: pressed ? 0.88 : 1,
+                    })}
+                  >
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                      <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{workspace.label}</Text>
+                      <StatusChip
+                        label={`${workspace.actionKeys.length} tool${workspace.actionKeys.length === 1 ? "" : "s"}`}
+                        active={workspace.selected}
+                      />
+                    </View>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{workspace.description}</Text>
+                    <Text style={{ color: workspace.selected ? palette.primary : palette.text, fontWeight: "700", fontSize: typography.small }}>
+                      {workspace.summary}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {activeWorkspaceActions.length ? (
+                <View style={{ gap: spacing.xs }}>
+                  <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>{`${activeWorkspaceLabel} tools`}</Text>
+                  <ChoicePillRow
+                    options={activeWorkspaceActions.map((item) => ({ value: item.key, label: item.label }))}
+                    value={activeAction}
+                    onChange={(next) => setActiveAction(String(next))}
+                  />
+                </View>
+              ) : null}
+            </Card>
+          ) : null}
+
+          {hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
+            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.md}>
+              <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>
+                Volunteer terms pending
+              </Text>
+              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                Open Volunteer and accept department terms before serving workflows continue.
+              </Text>
+              <PrimaryButton label="Open volunteer" onPress={() => setActiveAction("volunteer")} disabled={busy} />
+            </Card>
+          ) : null}
 
           {activeAction === "events" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
@@ -2797,27 +5729,133 @@ function ChurchLifeScreen({ navigation }) {
               {events.length ? (
                 <View style={{ gap: spacing.md }}>
                   {events.map((event) => {
-                    const posterUri = String(event?.posterDataUrl || event?.posterUrl || "").trim();
+                    const posterUri = String(event?.posterUrl || event?.posterDataUrl || "").trim();
+                    const registrationStatus = String(event?.myRegistrationStatus || "")
+                      .trim()
+                      .toUpperCase();
+                    const isRegistered = registrationStatus === "REGISTERED";
+                    const isCheckedIn = registrationStatus === "CHECKED_IN";
+                    const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
+                    const capacityRaw = Number(event?.capacity || 0);
+                    const hasCapacity = Number.isFinite(capacityRaw) && capacityRaw > 0;
+                    const registrationsCount = Math.max(0, Number(event?.registrationsCount || 0));
+                    const availableSpots = hasCapacity
+                      ? Math.max(
+                          Number.isFinite(Number(event?.availableSpots))
+                            ? Number(event?.availableSpots)
+                            : capacityRaw - registrationsCount,
+                          0
+                        )
+                      : null;
+                    const isFull = hasCapacity ? event?.isFull === true || availableSpots <= 0 : false;
+                    const canRegister = !isRegistered && !isCheckedIn && !isFull;
                     return (
                       <Card key={String(event?.id)} style={{ gap: spacing.sm }} padding={spacing.md}>
                         {posterUri ? (
-                          <Image
-                            source={{ uri: posterUri }}
+                          <Pressable
+                            onPress={() => openEventPosterPreview(event)}
                             style={{
-                              width: "100%",
-                              height: 180,
                               borderRadius: radius.md,
                               borderWidth: 1,
                               borderColor: palette.border,
                               backgroundColor: palette.card,
+                              overflow: "hidden",
+                              width: "100%",
                             }}
-                            resizeMode="cover"
-                          />
+                          >
+                            <Image
+                              source={{ uri: posterUri }}
+                              style={{
+                                width: "100%",
+                                height: 240,
+                                backgroundColor: palette.card,
+                              }}
+                              resizeMode="contain"
+                            />
+                          </Pressable>
                         ) : null}
                         <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "800" }}>{event?.title || "Event"}</Text>
                         <Body>{formatDateTimeLabel(event?.startsAt)}</Body>
                         {event?.venue ? <Body>{event.venue}</Body> : null}
+                        {event?.isTicketed && Number.isFinite(Number(event?.price))
+                          ? <Body>Ticket: {money(event?.price)}</Body>
+                          : null}
+                        {isTicketed ? (
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            Ticketed event. Tap Buy ticket to pay with PayFast.
+                          </Text>
+                        ) : null}
+                        {hasCapacity ? (
+                          <Body>
+                            Seats: {registrationsCount}/{Math.trunc(capacityRaw)}{isFull ? " (Full)" : ""}
+                          </Body>
+                        ) : (
+                          <Body>Registrations: {registrationsCount}</Body>
+                        )}
+                        {registrationStatus ? (
+                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                            Your status: {registrationStatus.replace(/_/g, " ")}
+                          </Text>
+                        ) : null}
                         {event?.description ? <Text style={{ color: palette.muted }}>{event.description}</Text> : null}
+                        {posterUri ? (
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>Tap poster to view full image</Text>
+                        ) : null}
+                        {(isRegistered || isCheckedIn) ? (
+                          <View style={{ gap: spacing.xs }}>
+                            <PrimaryButton
+                              label={busy || eventTicketLoading ? "Loading..." : "View ticket"}
+                              variant="secondary"
+                              onPress={() =>
+                                performAction(() =>
+                                  openMemberEventTicketModal({
+                                    eventId: event?.id,
+                                  })
+                                )
+                              }
+                              disabled={busy || eventTicketLoading}
+                            />
+                            {isRegistered ? (
+                              <PrimaryButton
+                                label={busy ? "Saving..." : "Cancel registration"}
+                                variant="ghost"
+                                onPress={() => performAction(() => submitEventRegistrationCancel(event))}
+                                disabled={busy}
+                              />
+                            ) : (
+                              <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>
+                                Checked in. Ticket remains available for venue proof.
+                              </Text>
+                            )}
+                          </View>
+                        ) : (
+                          <View style={{ gap: spacing.xs }}>
+                            <PrimaryButton
+                              label={busy ? "Saving..." : isTicketed ? "Buy ticket" : "Register"}
+                              onPress={() => performAction(() => submitEventRegistration(event))}
+                              disabled={busy || !canRegister}
+                            />
+                            {isTicketed ? (
+                              <PrimaryButton
+                                label={busy || eventTicketLoading ? "Loading..." : "View ticket"}
+                                variant="secondary"
+                                onPress={() =>
+                                  performAction(() =>
+                                    openMemberEventTicketModal({
+                                      eventId: event?.id,
+                                    })
+                                  )
+                                }
+                                disabled={busy || eventTicketLoading}
+                              />
+                            ) : null}
+                          </View>
+                        )}
+                        {!canRegister && !isRegistered && !isCheckedIn && isFull ? (
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            This event is currently full.
+                          </Text>
+                        ) : null}
                       </Card>
                     );
                   })}
@@ -2825,6 +5863,255 @@ function ChurchLifeScreen({ navigation }) {
               ) : (
                 <EmptyStateCard icon="📅" title="No events right now" subtitle="Your church will post events here." />
               )}
+            </Card>
+          ) : null}
+
+          {activeAction === "groups" ? (
+            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+              <SectionTitle title="My groups" subtitle="Track your group role and meeting attendance." />
+              {groups.length ? (
+                <View style={{ gap: spacing.md }}>
+                  <ChoicePillRow
+                    options={groups.map((group) => ({ value: group.id, label: group.name || "Group" }))}
+                    value={selectedGroup?.id || ""}
+                    onChange={setSelectedGroupId}
+                    mapLabel={(option) => option.label}
+                  />
+
+                  {selectedGroup ? (
+                    <Card
+                      style={{
+                        gap: spacing.xs,
+                        borderWidth: 1,
+                        borderColor: palette.border,
+                        backgroundColor: palette.focus,
+                      }}
+                      padding={spacing.md}
+                    >
+                      <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
+                        {selectedGroup?.name || "Group"}
+                      </Text>
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        {formatTokenLabel(selectedGroup?.groupType || "SMALL_GROUP")}
+                        {selectedGroup?.membership?.role ? ` • Role: ${formatTokenLabel(selectedGroup.membership.role)}` : ""}
+                      </Text>
+                      {selectedGroup?.leaderName ? (
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          Leader: {selectedGroup.leaderName}
+                        </Text>
+                      ) : null}
+                      {selectedGroup?.nextMeeting?.meetingDate ? (
+                        <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>
+                          Next meeting: {formatDateLabel(selectedGroup.nextMeeting.meetingDate)}
+                        </Text>
+                      ) : null}
+                      {selectedGroup?.myAttendance?.markedCount ? (
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          Attendance: {selectedGroup.myAttendance.presentCount}/{selectedGroup.myAttendance.markedCount}
+                          {typeof selectedGroup?.myAttendance?.attendanceRate === "number"
+                            ? ` (${selectedGroup.myAttendance.attendanceRate.toFixed(0)}%)`
+                            : ""}
+                        </Text>
+                      ) : (
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          Attendance will appear after your first marked meeting.
+                        </Text>
+                      )}
+                    </Card>
+                  ) : null}
+
+                  {groupMeetings.length ? (
+                    <View style={{ gap: spacing.sm }}>
+                      {groupMeetings.slice(0, 8).map((meeting) => (
+                        <Card key={String(meeting?.id || `${meeting?.meetingDate || ""}-${meeting?.status || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                            <Text style={{ color: palette.text, fontWeight: "700" }}>
+                              {formatDateLabel(meeting?.meetingDate || meeting?.startsAt)}
+                            </Text>
+                            <StatusChip label={formatTokenLabel(meeting?.status || "SCHEDULED")} active={String(meeting?.status || "") !== "CANCELLED"} />
+                          </View>
+                          {meeting?.startsAt ? (
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                              Starts: {formatDateTimeLabel(meeting.startsAt)}
+                            </Text>
+                          ) : null}
+                          {meeting?.location ? (
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>{meeting.location}</Text>
+                          ) : null}
+                          {meeting?.myAttendanceStatus ? (
+                            <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                              Your status: {formatTokenLabel(meeting.myAttendanceStatus)}
+                            </Text>
+                          ) : null}
+                        </Card>
+                      ))}
+                    </View>
+                  ) : (
+                    <EmptyStateCard icon="👥" title="No group meetings yet" subtitle="Your leader will publish upcoming meetings here." />
+                  )}
+                </View>
+              ) : (
+                <EmptyStateCard icon="👥" title="No group assignment yet" subtitle="Ask your church admin to assign you to a group." />
+              )}
+            </Card>
+          ) : null}
+
+          {activeAction === "volunteer" ? (
+            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+              <SectionTitle title="Volunteer ministry" subtitle="See your current roles and rota assignments." />
+
+              {hasPendingVolunteerTerms ? (
+                <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.md}>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
+                    Terms acceptance required
+                  </Text>
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                    Accept your department terms to unlock volunteer actions for your assignment.
+                  </Text>
+                </Card>
+              ) : null}
+
+              {volunteerTerms.length ? (
+                <View style={{ gap: spacing.sm }}>
+                  {volunteerTerms.map((term) => {
+                    const ministryName = String(term?.ministryName || "Ministry").trim() || "Ministry";
+                    const roleName = String(term?.ministryRoleName || "Role").trim() || "Role";
+                    const statusText = String(term?.status || "ACTIVE")
+                      .trim()
+                      .toUpperCase();
+                    const endDateLabel = term?.endDate ? formatDateLabel(term.endDate) : "Open-ended";
+                    const policySections = Array.isArray(term?.departmentPolicy?.appSections) ? term.departmentPolicy.appSections : [];
+                    const policySectionsLabel = policySections.length
+                      ? policySections.map((section) => volunteerAppSectionLabel(section)).join(", ")
+                      : "Volunteer";
+                    const alertScopeLabel = volunteerAlertScopeLabel(term?.departmentPolicy?.alertScope);
+                    const alertLocationLabel = term?.departmentPolicy?.alertIncludeLocation === false ? "no location" : "with location";
+                    return (
+                      <Card
+                        key={String(term?.id || `${ministryName}-${roleName}-${term?.startDate || ""}`)}
+                        style={{ gap: spacing.xs }}
+                        padding={spacing.md}
+                      >
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
+                            {`${ministryName} (${roleName})`}
+                          </Text>
+                          <StatusChip label={statusText} active={statusText === "ACTIVE" || statusText === "REVIEW_DUE"} />
+                        </View>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {`Term: ${formatDateLabel(term?.startDate)} → ${endDateLabel}`}
+                        </Text>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {`Load: ${String(term?.loadLevel || "NORMAL")} · Active roles: ${Number(term?.activeRolesCount || 0)}`}
+                        </Text>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {`App access: ${policySectionsLabel}`}
+                        </Text>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {`Alerts: ${alertScopeLabel} (${alertLocationLabel})`}
+                        </Text>
+                        {term?.termsAcceptancePending ? (
+                          <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.background }} padding={spacing.sm}>
+                            <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>
+                              {String(term?.departmentPolicy?.memberTermsTitle || "Department terms")}
+                            </Text>
+                            {term?.departmentPolicy?.memberTermsText ? (
+                              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                                {String(term.departmentPolicy.memberTermsText)}
+                              </Text>
+                            ) : null}
+                            <PrimaryButton
+                              label={
+                                acceptingVolunteerTermId === String(term?.id || "") && busy
+                                  ? "Accepting..."
+                                  : "Accept department terms"
+                              }
+                              onPress={() => performAction(() => submitVolunteerTermsAcceptance(term))}
+                              disabled={busy || acceptingVolunteerTermId === String(term?.id || "")}
+                            />
+                          </Card>
+                        ) : term?.memberTermsStatus === "ACCEPTED" ? (
+                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                            {`Terms accepted${term?.memberTermsAcceptedAt ? ` · ${formatDateLabel(term.memberTermsAcceptedAt)}` : ""}`}
+                          </Text>
+                        ) : null}
+                      </Card>
+                    );
+                  })}
+                </View>
+              ) : (
+                <EmptyStateCard
+                  icon="🤝"
+                  title="No volunteer roles yet"
+                  subtitle="Your pastor/admin will assign ministry roles here."
+                />
+              )}
+
+              {volunteerLocationSummary.length ? (
+                <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+                  <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Where you are serving</Text>
+                  {volunteerLocationSummary.map((item) => (
+                    <Text key={item} style={{ color: palette.muted, fontSize: typography.small }}>
+                      {`• ${item}`}
+                    </Text>
+                  ))}
+                </Card>
+              ) : null}
+
+              <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Today&apos;s rota</Text>
+                {todayVolunteerSchedules.length ? (
+                  <View style={{ gap: spacing.sm }}>
+                    {todayVolunteerSchedules.map((row) => (
+                      <Card key={String(row?.id || "")} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                          <Text style={{ color: palette.text, fontWeight: "700" }}>
+                            {String(row?.title || row?.ministryName || "Schedule")}
+                          </Text>
+                          <StatusChip
+                            label={String(row?.assignment?.status || "ASSIGNED").replaceAll("_", " ")}
+                            active={String(row?.assignment?.status || "").toUpperCase() !== "DECLINED"}
+                          />
+                        </View>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {`${formatDateLabel(row?.scheduleDate)} · ${String(row?.ministryName || "Ministry")}`}
+                        </Text>
+                        {row?.assignment?.alertIncludeLocation !== false && (row?.serviceName || row?.campusName) ? (
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            {`Serving at: ${[row?.serviceName, row?.campusName].filter(Boolean).join(" · ")}`}
+                          </Text>
+                        ) : null}
+                        {row?.assignment?.ministryRoleName ? (
+                          <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>
+                            {`Role: ${row.assignment.ministryRoleName}`}
+                          </Text>
+                        ) : null}
+                      </Card>
+                    ))}
+                  </View>
+                ) : upcomingVolunteerSchedules.length ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                      No rota assignment for today. Upcoming:
+                    </Text>
+                    {upcomingVolunteerSchedules.slice(0, 3).map((row) => (
+                      <Card key={String(row?.id || "")} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                        <Text style={{ color: palette.text, fontWeight: "700" }}>{String(row?.title || row?.ministryName || "Schedule")}</Text>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {`${formatDateLabel(row?.scheduleDate)} · ${String(row?.ministryName || "Ministry")}`}
+                        </Text>
+                        {row?.assignment?.alertIncludeLocation !== false && (row?.serviceName || row?.campusName) ? (
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            {`Serving at: ${[row?.serviceName, row?.campusName].filter(Boolean).join(" · ")}`}
+                          </Text>
+                        ) : null}
+                      </Card>
+                    ))}
+                  </View>
+                ) : (
+                  <Body muted>No rota assignments yet.</Body>
+                )}
+              </Card>
             </Card>
           ) : null}
 
@@ -2860,6 +6147,11 @@ function ChurchLifeScreen({ navigation }) {
                     {activeServiceStatus?.checkedInAt ? (
                       <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>
                         Checked in: {formatDateTimeLabel(activeServiceStatus.checkedInAt)}
+                      </Text>
+                    ) : null}
+                    {activeServiceStatus?.checkInMethod ? (
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        Mode: {formatTokenLabel(activeServiceStatus.checkInMethod)}
                       </Text>
                     ) : null}
                     {activeServiceStatus?.apologyStatus ? (
@@ -2921,26 +6213,338 @@ function ChurchLifeScreen({ navigation }) {
             </Card>
           ) : null}
 
+          {activeAction === "family" ? (
+            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+              <SectionTitle
+                title="Family Tree"
+                subtitle="Build your real family network from church CRM profiles, even when relatives live at different addresses."
+              />
+
+              <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                  <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Current family network</Text>
+                  <StatusChip
+                    label={`${familySummary.total} link${familySummary.total === 1 ? "" : "s"}`}
+                    active={familySummary.total > 0}
+                  />
+                </View>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+                  <StatusChip label={`Spouse ${familySummary.spouse}`} active={familySummary.spouse > 0} />
+                  <StatusChip label={`Children ${familySummary.children}`} active={familySummary.children > 0} />
+                  <StatusChip label={`Parents ${familySummary.parents}`} active={familySummary.parents > 0} />
+                  <StatusChip label={`Siblings ${familySummary.siblings}`} active={familySummary.siblings > 0} />
+                </View>
+
+                {familyRelationships.length ? (
+                  <View style={{ gap: spacing.sm }}>
+                    {familyLaneGroups.map((lane) => (
+                      <Card key={lane.key} style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.sm}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>
+                            {`${lane.icon} ${lane.label}`}
+                          </Text>
+                          <StatusChip
+                            label={`${lane.rows.length} ${lane.rows.length === 1 ? "member" : "members"}`}
+                            active
+                          />
+                        </View>
+                        <View style={{ gap: spacing.xs }}>
+                          {lane.rows.map((relationship) => {
+                            const related = relationship?.relatedMember || {};
+                            const relatedName = String(related?.fullName || related?.memberId || "").trim() || "Family member";
+                            const relatedRole = String(related?.role || "").trim();
+                            const relatedRoleLabel = relatedRole ? formatTokenLabel(relatedRole) : "";
+                            const displayName = relatedRoleLabel ? `${relatedName} (${relatedRoleLabel})` : relatedName;
+                            const relationshipLabel = formatTokenLabel(relationship?.relationshipType || "OTHER");
+                            const contactLine = [related?.phone, related?.email].filter(Boolean).join(" • ");
+                            const profileLine = [related?.memberId, related?.householdName, related?.householdRole].filter(Boolean).join(" • ");
+                            return (
+                              <Card
+                                key={String(relationship?.id || `${relatedName}-${relationship?.relationshipType || "OTHER"}`)}
+                                style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }}
+                                padding={spacing.sm}
+                              >
+                                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                                  <Text style={{ color: palette.text, fontWeight: "700", flex: 1 }}>{displayName}</Text>
+                                  <StatusChip
+                                    label={relationship?.active === false ? "INACTIVE" : "ACTIVE"}
+                                    active={relationship?.active !== false}
+                                  />
+                                </View>
+                                <Text style={{ color: palette.muted, fontSize: typography.small }}>{relationshipLabel}</Text>
+                                {profileLine ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{profileLine}</Text> : null}
+                                {contactLine ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{contactLine}</Text> : null}
+                                <PrimaryButton
+                                  label={busy ? "Updating..." : "Remove from tree"}
+                                  variant="secondary"
+                                  onPress={() => performAction(() => submitFamilyRelationshipRemove(relationship))}
+                                  disabled={busy || !relationship?.id}
+                                />
+                              </Card>
+                            );
+                          })}
+                        </View>
+                      </Card>
+                    ))}
+                  </View>
+                ) : (
+                  <Body muted>No family members linked yet.</Body>
+                )}
+              </Card>
+
+              <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Add member from CRM</Text>
+                <Body muted>Only members in your church can be linked. Use exact member ID or phone for faster match.</Body>
+                <TextField
+                  label="Member search"
+                  value={familySearch}
+                  onChangeText={setFamilySearch}
+                  placeholder="Member ID, phone, email, or name"
+                  autoCapitalize="none"
+                />
+                <ChoicePillRow
+                  options={CHURCH_FAMILY_RELATIONSHIP_OPTIONS}
+                  value={familyRelationshipType}
+                  onChange={(next) => setFamilyRelationshipType(String(next || "OTHER"))}
+                />
+                <PrimaryButton
+                  label={familySearching ? "Searching..." : "Search CRM"}
+                  variant="secondary"
+                  onPress={() => {
+                    setError("");
+                    setFeedback("");
+                    searchFamilyMembers().catch((err) => setError(err?.message || "Could not search family candidates."));
+                  }}
+                  disabled={familySearching || busy || !String(familySearch || "").trim()}
+                />
+
+                {familyCandidates.length ? (
+                  <View style={{ gap: spacing.sm }}>
+                    {familyCandidates.map((member) => {
+                      const memberPk = String(member?.memberPk || "").trim();
+                      const memberLabel = String(member?.fullName || member?.memberId || "").trim() || "Member";
+                      const roleLabel = formatTokenLabel(member?.role || "member");
+                      const addressLabel = formatHouseholdAddress(member);
+                      const existingTypes = Array.isArray(member?.existingRelationshipTypes)
+                        ? member.existingRelationshipTypes.map((type) => formatTokenLabel(type)).join(", ")
+                        : "";
+                      return (
+                        <Card key={memberPk || memberLabel} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                            <Text style={{ color: palette.text, fontWeight: "700", flex: 1 }}>{memberLabel}</Text>
+                            <StatusChip
+                              label={member?.alreadyRelated ? "ALREADY RELATED" : "AVAILABLE"}
+                              active={!member?.alreadyRelated}
+                            />
+                          </View>
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            {`${roleLabel}${member?.memberId ? ` • ${member.memberId}` : ""}`}
+                          </Text>
+                          {(member?.phone || member?.email) ? (
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                              {[member?.phone, member?.email].filter(Boolean).join(" • ")}
+                            </Text>
+                          ) : null}
+                          {existingTypes ? (
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>{`Existing: ${existingTypes}`}</Text>
+                          ) : null}
+                          {addressLabel ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{addressLabel}</Text> : null}
+                          <PrimaryButton
+                            label={busy ? "Saving..." : "Add to family tree"}
+                            onPress={() => performAction(() => submitFamilyRelationshipAdd(member))}
+                            disabled={busy || !memberPk || member?.alreadyRelated === true}
+                          />
+                        </Card>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <Body muted>Search CRM to find church members and build your family tree.</Body>
+                )}
+              </Card>
+            </Card>
+          ) : null}
+
+          {activeAction === "household" ? (
+            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+              <SectionTitle
+                title="Household from CRM"
+                subtitle="Household is for members who live at the same address. Use Family Tree for relatives living elsewhere."
+              />
+
+              <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Current household members</Text>
+                {householdChildren.length ? (
+                  <View style={{ gap: spacing.sm }}>
+                    {householdChildren.map((child) => {
+                      const childId = String(child?.id || "").trim();
+                      const isEditingChild = childId && childId === editingHouseholdChildId;
+                      const childLabel =
+                        String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || "Household member";
+                      const relationshipLabel = formatTokenLabel(child?.relationship || "CHILD");
+                      return (
+                        <Card key={String(child?.id || `${childLabel}-${child?.createdAt || ""}`)} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                            <Text style={{ color: palette.text, fontWeight: "700" }}>{childLabel}</Text>
+                            <StatusChip label={child?.active === false ? "INACTIVE" : "ACTIVE"} active={child?.active !== false} />
+                          </View>
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            {`${relationshipLabel}${child?.childMemberId ? ` • ${child.childMemberId}` : ""}`}
+                          </Text>
+                          {child?.ageGroup ? (
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                              {`Age group: ${formatTokenLabel(child.ageGroup)}`}
+                            </Text>
+                          ) : null}
+                          {isEditingChild ? (
+                            <View style={{ gap: spacing.xs }}>
+                              <TextField
+                                label="Child name"
+                                value={editingHouseholdChildName}
+                                onChangeText={setEditingHouseholdChildName}
+                                placeholder="Child name"
+                                autoCapitalize="words"
+                              />
+                              <View style={{ flexDirection: "row", gap: spacing.xs }}>
+                                <PrimaryButton
+                                  label={busy ? "Saving..." : "Save name"}
+                                  onPress={() => performAction(() => submitHouseholdChildEdit(child))}
+                                  disabled={busy || !String(editingHouseholdChildName || "").trim()}
+                                  style={{ flex: 1 }}
+                                />
+                                <PrimaryButton
+                                  label="Cancel"
+                                  variant="ghost"
+                                  onPress={cancelHouseholdChildEdit}
+                                  disabled={busy}
+                                  style={{ flex: 1 }}
+                                />
+                              </View>
+                              <PrimaryButton
+                                label="Remove from household"
+                                variant="ghost"
+                                onPress={() => confirmHouseholdChildRemove(child)}
+                                disabled={busy || !childId}
+                              />
+                            </View>
+                          ) : (
+                            <View style={{ flexDirection: "row", gap: spacing.xs }}>
+                              <PrimaryButton
+                                label="Edit name"
+                                variant="secondary"
+                                onPress={() => {
+                                  setError("");
+                                  setFeedback("");
+                                  startHouseholdChildEdit(child);
+                                }}
+                                disabled={busy || !childId}
+                                style={{ flex: 1 }}
+                              />
+                              <PrimaryButton
+                                label="Remove"
+                                variant="ghost"
+                                onPress={() => confirmHouseholdChildRemove(child)}
+                                disabled={busy || !childId}
+                                style={{ flex: 1 }}
+                              />
+                            </View>
+                          )}
+                        </Card>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <Body muted>No household members added yet.</Body>
+                )}
+              </Card>
+
+              <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Add from CRM</Text>
+                <Body muted>Children are prioritized. Search by name, phone, email, or member ID if needed.</Body>
+                <TextField
+                  label="Member search"
+                  value={householdSearch}
+                  onChangeText={setHouseholdSearch}
+                  placeholder="Member ID, phone, email, or name"
+                  autoCapitalize="none"
+                />
+                <ChoicePillRow
+                  options={[
+                    { value: "CHILD", label: "Child" },
+                    { value: "SPOUSE", label: "Spouse" },
+                    { value: "SIBLING", label: "Sibling" },
+                    { value: "PARENT", label: "Parent" },
+                    { value: "OTHER", label: "Other" },
+                  ]}
+                  value={householdRelationship}
+                  onChange={(next) => setHouseholdRelationship(String(next || "CHILD"))}
+                />
+                <PrimaryButton
+                  label={householdSearching ? "Loading..." : String(householdSearch || "").trim() ? "Search CRM" : "Load CRM list"}
+                  variant="secondary"
+                  onPress={() => {
+                    setError("");
+                    setFeedback("");
+                    searchHouseholdMembers({ allowEmpty: true }).catch((err) =>
+                      setError(err?.message || "Could not load CRM members.")
+                    );
+                  }}
+                  disabled={householdSearching || busy}
+                />
+
+                {householdCandidates.length ? (
+                  <View style={{ gap: spacing.sm }}>
+                    {householdCandidates.map((member) => {
+                      const memberPk = String(member?.memberPk || "").trim();
+                      const memberLabel = String(member?.fullName || member?.memberId || "").trim() || "Member";
+                      const roleLabel = formatTokenLabel(member?.role || "member");
+                      const addressLabel = formatHouseholdAddress(member);
+                      return (
+                        <Card key={memberPk || memberLabel} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                            <Text style={{ color: palette.text, fontWeight: "700", flex: 1 }}>{memberLabel}</Text>
+                            <StatusChip
+                              label={member?.alreadyLinked ? "ALREADY LINKED" : "AVAILABLE"}
+                              active={!member?.alreadyLinked}
+                            />
+                          </View>
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            {`${roleLabel}${member?.memberId ? ` • ${member.memberId}` : ""}`}
+                          </Text>
+                          {(member?.phone || member?.email) ? (
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                              {[member?.phone, member?.email].filter(Boolean).join(" • ")}
+                            </Text>
+                          ) : null}
+                          {addressLabel ? (
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>{addressLabel}</Text>
+                          ) : null}
+                          <PrimaryButton
+                            label={busy ? "Saving..." : "Add to household"}
+                            onPress={() => performAction(() => submitHouseholdMemberAdd(member))}
+                            disabled={busy || !memberPk || member?.alreadyLinked === true}
+                          />
+                        </Card>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <Body muted>Use search or load CRM list to choose children you can add to your household.</Body>
+                )}
+              </Card>
+            </Card>
+          ) : null}
+
           {activeAction === "checkin" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Check in" subtitle="Use one tap or QR mode for this service." />
-              <ChoicePillRow
-                options={CHURCH_LIFE_CHECKIN_METHODS}
-                value={checkInMethod}
-                onChange={(next) => setCheckInMethod(String(next))}
-                mapLabel={(option) => option.label}
-              />
+              <SectionTitle title="Check in" subtitle="Track in-person attendance quickly." />
               <TextField
                 label="Notes (optional)"
                 value={checkInNotes}
                 onChangeText={setCheckInNotes}
                 placeholder="Optional check-in note"
               />
-              <PrimaryButton
-                label={busy ? "Checking in..." : "Check in now"}
-                onPress={() => performAction(submitCheckIn)}
-                disabled={busy || !selectedService}
-              />
+              <PrimaryButton label={busy ? "Checking in..." : "Check in now"} onPress={() => performAction(submitCheckIn)} disabled={busy || !selectedService} />
             </Card>
           ) : null}
 
@@ -3078,6 +6682,229 @@ function ChurchLifeScreen({ navigation }) {
           ) : null}
         </>
       ) : null}
+
+      <Modal
+        visible={eventTicketModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={closeEventTicketModal}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0,0,0,0.75)",
+            justifyContent: "center",
+            padding: spacing.lg,
+          }}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeEventTicketModal} />
+          <Card
+            style={{
+              gap: spacing.sm,
+              width: "100%",
+              maxWidth: Math.min(viewportWidth - spacing.lg * 2, 560),
+              alignSelf: "center",
+              borderWidth: 1,
+              borderColor: palette.border,
+            }}
+            padding={spacing.md}
+          >
+            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>Event ticket</Text>
+            {eventTicketLoading ? (
+              <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: spacing.xl, gap: spacing.sm }}>
+                <ActivityIndicator color={palette.primary} />
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>Loading ticket...</Text>
+              </View>
+            ) : eventTicketData?.error ? (
+              <View style={{ gap: spacing.sm }}>
+                <ErrorBanner message={eventTicketData.error} />
+                <PrimaryButton
+                  label="Close"
+                  variant="secondary"
+                  onPress={closeEventTicketModal}
+                />
+              </View>
+            ) : activeEventTicket ? (
+              <View style={{ gap: spacing.sm }}>
+                <View style={{ gap: spacing.xs }}>
+                  <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
+                    {activeEventTicketEvent?.title || "Church event"}
+                  </Text>
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                    {formatDateTimeLabel(activeEventTicketEvent?.startsAt)}
+                  </Text>
+                  {activeEventTicketEvent?.venue ? (
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{activeEventTicketEvent.venue}</Text>
+                  ) : null}
+                </View>
+
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                  <StatusChip
+                    label={activeEventTicketStatus ? activeEventTicketStatus.replace(/_/g, " ") : "REGISTERED"}
+                    active={eventTicketCheckedIn || activeEventTicketStatus === "REGISTERED"}
+                  />
+                  {eventTicketIsMember ? <Text style={{ color: palette.muted, fontSize: typography.small }}>Member ticket</Text> : null}
+                </View>
+
+                {activeEventTicket?.qrValue ? (
+                  <View style={{ alignItems: "center", gap: spacing.xs }}>
+                    <View
+                      style={{
+                        padding: spacing.md,
+                        borderRadius: radius.md,
+                        borderWidth: 1,
+                        borderColor: palette.border,
+                        backgroundColor: "#ffffff",
+                      }}
+                    >
+                      <QRCode value={activeEventTicket.qrValue} size={180} />
+                    </View>
+                    <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
+                      Show this QR at the venue for scan check-in.
+                    </Text>
+                  </View>
+                ) : activeEventTicket?.qrImageUrl ? (
+                  <View style={{ alignItems: "center", gap: spacing.xs }}>
+                    <Image
+                      source={{ uri: activeEventTicket.qrImageUrl }}
+                      style={{
+                        width: 180,
+                        height: 180,
+                        borderRadius: radius.md,
+                        borderWidth: 1,
+                        borderColor: palette.border,
+                        backgroundColor: "#ffffff",
+                      }}
+                      resizeMode="contain"
+                    />
+                    <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
+                      Show this QR at the venue for scan check-in.
+                    </Text>
+                  </View>
+                ) : null}
+
+                {activeEventTicket?.ticketCode ? (
+                  <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }} padding={spacing.sm}>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>Ticket code</Text>
+                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
+                      {activeEventTicket.ticketCode}
+                    </Text>
+                    {eventTicketHolderName ? (
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>Holder: {eventTicketHolderName}</Text>
+                    ) : null}
+                    {eventTicketHolderEmail ? (
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventTicketHolderEmail}</Text>
+                    ) : null}
+                    {!eventTicketHolderEmail && eventTicketHolderPhone ? (
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventTicketHolderPhone}</Text>
+                    ) : null}
+                    {activeEventTicket?.checkedInAt ? (
+                      <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                        Checked in: {formatDateTimeLabel(activeEventTicket.checkedInAt)}
+                      </Text>
+                    ) : null}
+                  </Card>
+                ) : null}
+
+                {!eventTicketCheckedIn ? (
+                  <PrimaryButton
+                    label={eventTicketSubmitting ? "Checking in..." : "Check in now"}
+                    onPress={() => {
+                      setError("");
+                      setFeedback("");
+                      submitMemberEventTicketCheckIn().catch((err) => {
+                        setError(err?.message || "Could not check in event ticket.");
+                      });
+                    }}
+                    disabled={eventTicketSubmitting || eventTicketLoading}
+                  />
+                ) : (
+                  <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>
+                    Check-in already confirmed. Keep this ticket as your proof.
+                  </Text>
+                )}
+                <PrimaryButton
+                  label={eventTicketLoading ? "Refreshing..." : "Refresh ticket"}
+                  variant="ghost"
+                  onPress={() =>
+                    openMemberEventTicketModal({
+                      eventId: eventTicketEventId || activeEventTicketEvent?.id,
+                      ticketValue: activeEventTicket?.token || activeEventTicket?.webTicketUrl || activeEventTicket?.qrValue,
+                    }).catch((err) => {
+                      setError(err?.message || "Could not refresh ticket.");
+                    })
+                  }
+                  disabled={eventTicketSubmitting || eventTicketLoading}
+                />
+                <PrimaryButton
+                  label="Close"
+                  variant="secondary"
+                  onPress={closeEventTicketModal}
+                  disabled={eventTicketSubmitting}
+                />
+              </View>
+            ) : (
+              <View style={{ gap: spacing.sm }}>
+                <Text style={{ color: palette.muted }}>No ticket data yet.</Text>
+                <PrimaryButton label="Close" variant="secondary" onPress={closeEventTicketModal} />
+              </View>
+            )}
+          </Card>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={!!eventPosterPreview.uri}
+        transparent
+        animationType="fade"
+        onRequestClose={closeEventPosterPreview}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0,0,0,0.75)",
+            justifyContent: "center",
+            padding: spacing.lg,
+          }}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeEventPosterPreview} />
+          <Card
+            style={{
+              gap: spacing.sm,
+              width: "100%",
+              maxWidth: Math.min(viewportWidth - spacing.lg * 2, 520),
+              alignSelf: "center",
+              borderWidth: 1,
+              borderColor: palette.border,
+            }}
+            padding={spacing.md}
+          >
+            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
+              {eventPosterPreview.title || "Event poster"}
+            </Text>
+            <View
+              style={{
+                width: "100%",
+                height: Math.max(280, Math.min(viewportHeight * 0.65, 560)),
+                borderRadius: radius.md,
+                borderWidth: 1,
+                borderColor: palette.border,
+                backgroundColor: palette.card,
+                overflow: "hidden",
+              }}
+            >
+              {eventPosterPreview.uri ? (
+                <Image
+                  source={{ uri: eventPosterPreview.uri }}
+                  style={{ width: "100%", height: "100%" }}
+                  resizeMode="contain"
+                />
+              ) : null}
+            </View>
+            <PrimaryButton label="Close" variant="secondary" onPress={closeEventPosterPreview} />
+          </Card>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -3093,8 +6920,11 @@ function ConfirmScreen({ navigation, route }) {
   const externalGiving = route.params?.externalGiving || null;
   const isExternalGiving = Boolean(
     externalGiving?.joinCode &&
-    externalGiving?.churchId &&
-    (!profile?.churchId || String(externalGiving.churchId) !== String(profile.churchId))
+    (externalGiving?.organizationId || externalGiving?.churchId) &&
+    (
+      !(profile?.organizationId || profile?.churchId) ||
+      String((externalGiving?.organizationId || externalGiving?.churchId)) !== String((profile?.organizationId || profile?.churchId))
+    )
   );
   const recipientChurchName = isExternalGiving ? externalGiving?.churchName || "Recipient church" : profile?.churchName;
   const pricing = useMemo(() => estimateCheckoutPricing(Number(amount || 0)), [amount]);
@@ -3642,12 +7472,19 @@ function PendingScreen({ navigation, route }) {
       setStatus(nextStatus);
 
       if (nextStatus === "PAID") {
+        const intentKind = String(intent?.receiptKind || intent?.purpose || intent?.source || "").trim().toUpperCase();
+        const isEventTicket = intentKind === "EVENT_TICKET";
+        const eventId = String(intent?.eventId || "").trim();
+        if (isEventTicket && eventId) {
+          await registerChurchLifeEvent(eventId, { ticketPaymentIntentId: paymentIntentId });
+        }
         navigation.replace("Success", {
           intent: {
             ...intent,
             ...latest,
             paymentIntentId,
             mPaymentId: latest?.m_payment_id || fallbackRef,
+            receiptKind: isEventTicket ? "EVENT_TICKET" : intent?.receiptKind || null,
           },
         });
         return;
@@ -3683,7 +7520,7 @@ function PendingScreen({ navigation, route }) {
       footer={
         <View style={{ gap: spacing.sm }}>
           <PrimaryButton label={checking ? "Checking..." : "Refresh status"} onPress={checkStatus} disabled={checking || !paymentIntentId} />
-          <PrimaryButton label="Back to start" variant="ghost" onPress={() => navigation.popToTop()} />
+          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
         </View>
       }
     >
@@ -3743,11 +7580,13 @@ function SuccessScreen({ navigation, route }) {
   const recipientChurchName = intent?.recipientChurchName || intent?.church?.name || profile?.churchName;
   const isPaid = String(intent?.status || "").toUpperCase() === "PAID";
   const paymentRef = intent?.mPaymentId || intent?.m_payment_id || null;
+  const isEventTicket = String(intent?.receiptKind || intent?.purpose || intent?.source || "").trim().toUpperCase() === "EVENT_TICKET";
+  const eventTitle = String(intent?.eventTitle || intent?.event?.title || "").trim() || "Event";
   const onShareReceipt = async () => {
     const message = [
-      "Churpay receipt",
+      isEventTicket ? "Churpay event ticket receipt" : "Churpay receipt",
       `Amount: ${money(intent?.amount || 0)}`,
-      intent?.fundName ? `Fund: ${intent.fundName}` : null,
+      isEventTicket ? `Event: ${eventTitle}` : intent?.fundName ? `Fund: ${intent.fundName}` : null,
       paymentRef ? `Reference: ${paymentRef}` : null,
       recipientChurchName ? `Church: ${recipientChurchName}` : null,
     ]
@@ -3760,12 +7599,12 @@ function SuccessScreen({ navigation, route }) {
     <Screen
       footer={
         <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label="Back home" onPress={() => navigation.popToTop()} />
+          <PrimaryButton label="Back home" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
           <PrimaryButton
             label="View transactions"
             variant="ghost"
             onPress={() => {
-              if (isStaffRole(profile?.role)) {
+              if (isStaffRole(profile?.role, profile)) {
                 navigation.navigate("AdminTransactions");
               } else {
                 navigation.navigate("MemberTransactions");
@@ -3777,7 +7616,11 @@ function SuccessScreen({ navigation, route }) {
       }
     >
       <BrandHeader />
-      <SectionTitle title="Thank you for giving" subtitle="Your generosity makes a difference." churchName={recipientChurchName} />
+      <SectionTitle
+        title={isEventTicket ? "Ticket payment complete" : "Thank you for giving"}
+        subtitle={isEventTicket ? "Your ticket purchase was confirmed." : "Your generosity makes a difference."}
+        churchName={recipientChurchName}
+      />
       <Card style={{ alignItems: "center", gap: spacing.md }}>
         <View
           style={{
@@ -3793,7 +7636,10 @@ function SuccessScreen({ navigation, route }) {
         >
           <Text style={{ color: palette.primary, fontSize: 48 }}>❤</Text>
         </View>
-        <Body muted>{isPaid ? "Payment confirmed" : "Payment created"}</Body>
+        <Body muted>
+          {isPaid ? (isEventTicket ? "Ticket and registration confirmed" : "Payment confirmed") : "Payment created"}
+        </Body>
+        {isEventTicket ? <Text style={{ color: palette.text, fontWeight: "700" }}>{eventTitle}</Text> : null}
         {paymentRef ? (
           <View
             style={{
@@ -3849,7 +7695,7 @@ function CashReceiptScreen({ navigation, route }) {
     <Screen
       footer={
         <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label="Back home" onPress={() => navigation.popToTop()} />
+          <PrimaryButton label="Back home" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
           <PrimaryButton label="View transactions" variant="ghost" onPress={() => navigation.navigate("MemberTransactions")} />
           <PrimaryButton label="Share receipt" variant="secondary" onPress={onShareReceipt} />
         </View>
@@ -3935,7 +7781,7 @@ function MemberTransactionsScreen({ navigation }) {
       navigation.replace("Welcome");
       return;
     }
-    if (!profile?.churchId) {
+    if (!(profile?.organizationId || profile?.churchId)) {
       navigation.replace("JoinChurch");
       return;
     }
@@ -3955,7 +7801,7 @@ function MemberTransactionsScreen({ navigation }) {
     } finally {
       setLoading(false);
     }
-  }, [logout, navigation, profile?.churchId, token]);
+  }, [logout, navigation, profile?.organizationId || profile?.churchId, token]);
 
   useEffect(() => {
     load();
@@ -3967,7 +7813,7 @@ function MemberTransactionsScreen({ navigation }) {
         <View style={{ gap: spacing.sm }}>
           <PrimaryButton label={loading ? "Refreshing..." : "Refresh"} onPress={load} disabled={loading} />
           <PrimaryButton label="Recurring plans" variant="secondary" onPress={() => navigation.navigate("RecurringGivings")} />
-          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.popToTop()} />
+          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
         </View>
       }
     >
@@ -4003,6 +7849,11 @@ function MemberTransactionsScreen({ navigation }) {
                 <Text style={{ color: palette.muted, fontSize: typography.small }}>
                   {when ? String(when).slice(0, 10) : "-"} • Ref: {t.reference}
                 </Text>
+                {String(t.paymentSource || "").toUpperCase() === "EXTERNAL_GIVE" && t.churchName ? (
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                    Given to: {t.churchName}
+                  </Text>
+                ) : null}
                 {persona.onBehalf ? (
                   <Text style={{ color: palette.muted, fontSize: typography.small }}>
                     Paid for {persona.beneficiaryLabel} • Payer: {persona.payerLabel}
@@ -4040,7 +7891,7 @@ function RecurringGivingsScreen({ navigation }) {
       navigation.replace("Welcome");
       return;
     }
-    if (!profile?.churchId) {
+    if (!(profile?.organizationId || profile?.churchId)) {
       navigation.replace("JoinChurch");
       return;
     }
@@ -4060,7 +7911,7 @@ function RecurringGivingsScreen({ navigation }) {
     } finally {
       setLoading(false);
     }
-  }, [logout, navigation, profile?.churchId, token]);
+  }, [logout, navigation, profile?.organizationId || profile?.churchId, token]);
 
   useEffect(() => {
     load();
@@ -4095,7 +7946,7 @@ function RecurringGivingsScreen({ navigation }) {
       footer={
         <View style={{ gap: spacing.sm }}>
           <PrimaryButton label={loading ? "Refreshing..." : "Refresh"} onPress={load} disabled={loading || !!cancelingId} />
-          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.popToTop()} />
+          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
         </View>
       }
     >
@@ -4171,7 +8022,7 @@ function RecurringGivingsScreen({ navigation }) {
 
 function NotificationsScreen({ navigation }) {
   const { spacing, palette, typography, radius } = useTheme();
-  const { token, logout, notificationsEnabled, notificationsSettingsLoading } = useContext(AuthContext);
+  const { token, logout, profile, notificationsEnabled, notificationsSettingsLoading, pushActiveTokenCount } = useContext(AuthContext);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [items, setItems] = useState([]);
@@ -4185,13 +8036,6 @@ function NotificationsScreen({ navigation }) {
     }
     if (!token) {
       navigation.replace("Welcome");
-      return;
-    }
-    if (!notificationsEnabled) {
-      setError("");
-      setUnreadCount(0);
-      setItems([]);
-      setLoading(false);
       return;
     }
     try {
@@ -4259,20 +8103,17 @@ function NotificationsScreen({ navigation }) {
     <Screen
       footer={
         <View style={{ gap: spacing.sm }}>
+          <PrimaryButton label={loading ? "Refreshing..." : "Refresh"} onPress={load} disabled={loading} variant="secondary" />
+          <PrimaryButton
+            label={unreadCount ? `Mark all read (${unreadCount})` : "Mark all read"}
+            onPress={onMarkAllRead}
+            disabled={loading || !unreadCount}
+            variant="secondary"
+          />
           {!notificationsEnabled ? (
-            <PrimaryButton label="Notification settings" onPress={() => navigation.navigate("Profile")} variant="secondary" />
-          ) : (
-            <>
-              <PrimaryButton label={loading ? "Refreshing..." : "Refresh"} onPress={load} disabled={loading} variant="secondary" />
-              <PrimaryButton
-                label={unreadCount ? `Mark all read (${unreadCount})` : "Mark all read"}
-                onPress={onMarkAllRead}
-                disabled={loading || !unreadCount}
-                variant="secondary"
-              />
-            </>
-          )}
-          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.popToTop()} />
+            <PrimaryButton label="Enable push alerts" onPress={() => navigation.navigate("Profile")} variant="secondary" />
+          ) : null}
+          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
         </View>
       }
     >
@@ -4321,16 +8162,32 @@ function NotificationsScreen({ navigation }) {
       ) : null}
 
       {!loading && !notificationsEnabled ? (
-        <EmptyStateCard
-          icon="🔕"
-          title="Alerts are turned off"
-          subtitle="Enable notifications in Profile when you want updates about giving and account activity."
-          actionLabel="Open settings"
-          onAction={() => navigation.navigate("Profile")}
-        />
+        <Card style={{ gap: spacing.xs }}>
+          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Push alerts are off</Text>
+          <Text style={{ color: palette.muted }}>
+            In-app alerts still work. Enable push in Profile if you want phone notifications.
+          </Text>
+        </Card>
       ) : null}
 
-      {!loading && notificationsEnabled && !items?.length ? <EmptyStateCard icon="🔔" title="No alerts yet" subtitle="When something happens, you’ll see it here." actionLabel="Refresh" onAction={load} /> : null}
+      {!loading && notificationsEnabled && Number(pushActiveTokenCount || 0) === 0 ? (
+        <Card style={{ gap: spacing.xs }}>
+          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Push setup pending</Text>
+          <Text style={{ color: palette.muted }}>
+            Alerts are enabled but this device is not registered yet. Open Profile and tap Retry push setup.
+          </Text>
+        </Card>
+      ) : null}
+
+      {!loading && !items?.length ? (
+        <EmptyStateCard
+          icon="🔔"
+          title="No alerts yet"
+          subtitle="When something happens, you’ll see it here."
+          actionLabel="Refresh"
+          onAction={load}
+        />
+      ) : null}
 
       <ErrorBanner message={error} />
 
@@ -4341,19 +8198,50 @@ function NotificationsScreen({ navigation }) {
         onRequestClose={() => setOpenedNotification(null)}
       >
         <View style={styles.modalBackdrop}>
-          <Card style={{ width: "100%", maxWidth: 520, gap: spacing.md }}>
-            <View style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
-                {openedNotification?.title || "Alert"}
+          <Card padding={0} style={{ width: "100%", maxWidth: 760, maxHeight: "94%", flex: 1, overflow: "hidden" }}>
+            <View
+              style={{
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.md,
+                borderBottomWidth: 1,
+                borderBottomColor: palette.border,
+                gap: spacing.sm,
+              }}
+            >
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.md }}>
+                <View style={{ flex: 1, gap: spacing.xs }}>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h1 }}>
+                    {openedNotification?.title || "Alert"}
+                  </Text>
+                  {openedNotification?.createdAt ? (
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                      {new Date(openedNotification.createdAt).toLocaleString()}
+                    </Text>
+                  ) : null}
+                </View>
+                <Pressable onPress={() => setOpenedNotification(null)} style={{ paddingVertical: 6, paddingHorizontal: spacing.sm }}>
+                  <Text style={{ color: palette.primary, fontWeight: "800" }}>Close</Text>
+                </Pressable>
+              </View>
+              <Text style={{ color: palette.muted }}>
+                Read the full message below without leaving the alerts screen.
               </Text>
-              {openedNotification?.createdAt ? (
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                  {new Date(openedNotification.createdAt).toLocaleString()}
-                </Text>
-              ) : null}
             </View>
-            <Text style={{ color: palette.text, lineHeight: 22 }}>{openedNotification?.body || " "}</Text>
-            <PrimaryButton label="Close" onPress={() => setOpenedNotification(null)} />
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
+              <Text style={{ color: palette.text, lineHeight: 28, fontSize: typography.body }}>
+                {openedNotification?.body || " "}
+              </Text>
+            </ScrollView>
+            <View
+              style={{
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.md,
+                borderTopWidth: 1,
+                borderTopColor: palette.border,
+              }}
+            >
+              <PrimaryButton label="Close message" onPress={() => setOpenedNotification(null)} />
+            </View>
           </Card>
         </View>
       </Modal>
@@ -4361,38 +8249,137 @@ function NotificationsScreen({ navigation }) {
   );
 }
 
-function ProfileScreen({ navigation }) {
+function ProfileScreen({ navigation, route }) {
   const { spacing, palette, typography } = useTheme();
   const {
     profile,
     refreshProfile,
     setProfile,
     logout,
+    token,
     notificationsEnabled,
     notificationsSettingsLoading,
     updateNotificationsEnabled,
+    retryPushRegistration,
+    refreshPushTokenState,
+    pushRegistrationStatus,
+    pushRegistrationMessage,
+    pushActiveTokenCount,
+    pushLastSeenAt,
+    pushDiagnosticsLoading,
   } = useContext(AuthContext);
-  const [fullName, setFullName] = useState(profile?.fullName || "");
+  const initialNameParts = useMemo(() => splitNameParts(profile?.fullName || ""), [profile?.fullName]);
+  const [firstName, setFirstName] = useState(initialNameParts.firstName);
+  const [lastName, setLastName] = useState(initialNameParts.lastName);
   const [phone, setPhone] = useState(profile?.phone || "");
   const [email, setEmail] = useState(profile?.email || "");
   const [dateOfBirth, setDateOfBirth] = useState(profile?.dateOfBirth || "");
+  const [addressLine1, setAddressLine1] = useState(profile?.addressLine1 || "");
+  const [addressLine2, setAddressLine2] = useState(profile?.addressLine2 || "");
+  const [suburb, setSuburb] = useState(profile?.suburb || "");
+  const [city, setCity] = useState(profile?.city || "");
+  const [province, setProvince] = useState(profile?.province || "");
+  const [postalCode, setPostalCode] = useState(profile?.postalCode || "");
+  const [country, setCountry] = useState(profile?.country || "");
+  const [alternatePhone, setAlternatePhone] = useState(profile?.alternatePhone || "");
+  const [whatsappNumber, setWhatsappNumber] = useState(profile?.whatsappNumber || "");
+  const [occupation, setOccupation] = useState(profile?.occupation || "");
+  const [baptismStatus, setBaptismStatus] = useState(normalizeBaptismStatus(profile?.baptismStatus, "UNKNOWN"));
+  const [emergencyContactName, setEmergencyContactName] = useState(profile?.emergencyContactName || "");
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState(profile?.emergencyContactPhone || "");
+  const [emergencyContactRelation, setEmergencyContactRelation] = useState(profile?.emergencyContactRelation || "");
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricEnabled, setBiometricEnabledState] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(true);
   const [notificationsSaving, setNotificationsSaving] = useState(false);
+  const [pushStatusRefreshing, setPushStatusRefreshing] = useState(false);
+  const [whatsAppConsentLoading, setWhatsAppConsentLoading] = useState(true);
+  const [whatsAppConsentSaving, setWhatsAppConsentSaving] = useState(false);
+  const [whatsAppConsentUnavailable, setWhatsAppConsentUnavailable] = useState(false);
+  const [whatsAppConsent, setWhatsAppConsent] = useState({
+    whatsappOptIn: false,
+    consentContact: false,
+    consentData: false,
+    consentUpdatedAt: null,
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const isAdmin = isStaffRole(profile?.role);
+  const [completionAcceptTerms, setCompletionAcceptTerms] = useState(profile?.termsAcceptedAt ? true : false);
+  const [completionAcceptCookies, setCompletionAcceptCookies] = useState(profile?.cookieConsentAt ? true : false);
+  const [profileWorkspace, setProfileWorkspace] = useState("details");
+  const requireCompletion = route?.params?.requireCompletion === true;
+  const isStaff = isStaffRole(profile?.role, profile);
+  const isChurchAdmin = isAdminRole(profile?.role);
+  const canOpenStaffDesk = isStaffMemberCheckInRole(profile?.role, profile) || isStaffChildrenCheckInRole(profile?.role, profile);
+  const canOpenMemberHome = !!(profile?.organizationId || profile?.churchId);
+  const memberHomeRoute = resolveMemberHomeRoute(profile);
+  const showMemberTabs = !requireCompletion && !isKioskMode(profile);
+  const completionMissingKeys = useMemo(
+    () =>
+      getMissingRequiredProfileKeys({
+        phone,
+        dateOfBirth,
+        addressLine1,
+        suburb,
+        city,
+        province,
+        postalCode,
+        country,
+        occupation,
+        emergencyContactName,
+        emergencyContactPhone,
+        emergencyContactRelation,
+        legalAcceptanceRequired: !(completionAcceptTerms && completionAcceptCookies),
+      }),
+    [
+      addressLine1,
+      city,
+      country,
+      dateOfBirth,
+      emergencyContactName,
+      emergencyContactPhone,
+      emergencyContactRelation,
+      occupation,
+      phone,
+      postalCode,
+      province,
+      suburb,
+      completionAcceptTerms,
+      completionAcceptCookies,
+    ]
+  );
+  const completionMissingLabels = useMemo(
+    () => completionMissingKeys.map((key) => GOOGLE_SIGNUP_REQUIRED_PROFILE_LABELS[key] || key),
+    [completionMissingKeys]
+  );
 
   useEffect(() => {
     if (!profile) navigation.replace("Welcome");
   }, [navigation, profile]);
 
   useEffect(() => {
-    setFullName(profile?.fullName || "");
+    const nextParts = splitNameParts(profile?.fullName || "");
+    setFirstName(nextParts.firstName);
+    setLastName(nextParts.lastName);
     setPhone(profile?.phone || "");
     setEmail(profile?.email || "");
     setDateOfBirth(profile?.dateOfBirth || "");
+    setAddressLine1(profile?.addressLine1 || "");
+    setAddressLine2(profile?.addressLine2 || "");
+    setSuburb(profile?.suburb || "");
+    setCity(profile?.city || "");
+    setProvince(profile?.province || "");
+    setPostalCode(profile?.postalCode || "");
+    setCountry(profile?.country || "");
+    setAlternatePhone(profile?.alternatePhone || "");
+    setWhatsappNumber(profile?.whatsappNumber || "");
+    setOccupation(profile?.occupation || "");
+    setBaptismStatus(normalizeBaptismStatus(profile?.baptismStatus, "UNKNOWN"));
+    setEmergencyContactName(profile?.emergencyContactName || "");
+    setEmergencyContactPhone(profile?.emergencyContactPhone || "");
+    setEmergencyContactRelation(profile?.emergencyContactRelation || "");
+    setCompletionAcceptTerms(profile?.termsAcceptedAt ? true : false);
+    setCompletionAcceptCookies(profile?.cookieConsentAt ? true : false);
   }, [profile]);
 
   useEffect(() => {
@@ -4414,6 +8401,45 @@ function ProfileScreen({ navigation }) {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      if (!token) return;
+      try {
+        setWhatsAppConsentLoading(true);
+        setWhatsAppConsentUnavailable(false);
+        const res = await getWhatsAppConsent();
+        if (cancelled) return;
+        if (res?.ok && res?.consent) {
+          setWhatsAppConsent({
+            whatsappOptIn: res.consent.whatsappOptIn === true,
+            consentContact: res.consent.consentContact === true,
+            consentData: res.consent.consentData === true,
+            consentUpdatedAt: res.consent.consentUpdatedAt || null,
+          });
+          return;
+        }
+        if (res?.unavailable) {
+          setWhatsAppConsentUnavailable(true);
+          return;
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setError(e?.message || "Could not load WhatsApp consent");
+        }
+      } finally {
+        if (!cancelled) {
+          setWhatsAppConsentLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, profile?.id]);
 
   const onToggleBiometrics = async (nextValue) => {
     try {
@@ -4445,7 +8471,7 @@ function ProfileScreen({ navigation }) {
       Alert.alert(
         "Notifications",
         next
-          ? "Alerts enabled. You’ll receive in-app updates and push notifications."
+          ? "Alerts enabled. If you do not receive push notifications, use Retry push setup below."
           : "Alerts disabled. You can re-enable them anytime from Profile."
       );
     } catch (e) {
@@ -4455,15 +8481,109 @@ function ProfileScreen({ navigation }) {
     }
   };
 
+  const onRetryPushSetup = async () => {
+    try {
+      setError("");
+      retryPushRegistration?.();
+      setPushStatusRefreshing(true);
+      await safe(new Promise((resolve) => setTimeout(resolve, 800)));
+      await safe(refreshPushTokenState?.());
+      Alert.alert("Push setup", "Retry started. If needed, open device settings and allow notifications.");
+    } catch (e) {
+      setError(e?.message || "Could not retry push setup");
+    } finally {
+      setPushStatusRefreshing(false);
+    }
+  };
+
+  const onRefreshPushStatus = async () => {
+    try {
+      setError("");
+      setPushStatusRefreshing(true);
+      await refreshPushTokenState?.();
+    } catch (e) {
+      setError(e?.message || "Could not refresh push status");
+    } finally {
+      setPushStatusRefreshing(false);
+    }
+  };
+
+  const onSaveWhatsAppConsent = async () => {
+    try {
+      setError("");
+      setWhatsAppConsentSaving(true);
+      const res = await updateWhatsAppConsent({
+        whatsappOptIn: whatsAppConsent.whatsappOptIn === true,
+        consentContact: whatsAppConsent.consentContact === true,
+        consentData: whatsAppConsent.consentData === true,
+        consentSource: "member_app",
+      });
+      if (res?.ok && res?.consent) {
+        setWhatsAppConsent({
+          whatsappOptIn: res.consent.whatsappOptIn === true,
+          consentContact: res.consent.consentContact === true,
+          consentData: res.consent.consentData === true,
+          consentUpdatedAt: res.consent.consentUpdatedAt || null,
+        });
+        setProfile((current) =>
+          current
+            ? {
+                ...current,
+                consentContact: res.consent.consentContact === true,
+                consentData: res.consent.consentData === true,
+                consentUpdatedAt: res.consent.profileConsentUpdatedAt || res.consent.consentUpdatedAt || null,
+              }
+            : current
+        );
+        setWhatsAppConsentUnavailable(false);
+        Alert.alert("WhatsApp consent updated");
+        return;
+      }
+      if (res?.unavailable) {
+        setWhatsAppConsentUnavailable(true);
+        throw new Error(res?.error || "WhatsApp consent service is unavailable right now.");
+      }
+      throw new Error("Could not update WhatsApp consent");
+    } catch (e) {
+      setError(e?.message || "Could not update WhatsApp consent");
+    } finally {
+      setWhatsAppConsentSaving(false);
+    }
+  };
+
   const onSave = async () => {
     try {
       setLoading(true);
       setError("");
       const updates = {};
 
-      const nextFullName = String(fullName || "").trim();
+      const currentNameParts = splitNameParts(profile?.fullName || "");
+      const nextFirstName = String(firstName || "").trim();
+      const nextLastName = String(lastName || "").trim();
+      const fullNameChanged =
+        nextFirstName !== currentNameParts.firstName || nextLastName !== currentNameParts.lastName;
+      if (fullNameChanged) {
+        if (!nextFirstName) throw new Error("Name is required.");
+        if (!nextLastName) throw new Error("Surname is required.");
+      }
+      const nextFullName = combineNameParts(nextFirstName, nextLastName);
       const nextPhone = String(phone || "").trim();
       const nextEmail = String(email || "").trim();
+
+      const nextAddressLine1 = String(addressLine1 || "").trim();
+      const nextAddressLine2 = String(addressLine2 || "").trim();
+      const nextSuburb = String(suburb || "").trim();
+      const nextCity = String(city || "").trim();
+      const nextProvince = String(province || "").trim();
+      const nextPostalCode = String(postalCode || "").trim();
+      const nextCountry = String(country || "").trim();
+      const nextAlternatePhone = String(alternatePhone || "").trim();
+      const nextWhatsappNumber = String(whatsappNumber || "").trim();
+      const nextOccupation = String(occupation || "").trim();
+      const nextBaptismStatus = normalizeBaptismStatus(baptismStatus, "UNKNOWN");
+      const nextEmergencyContactName = String(emergencyContactName || "").trim();
+      const nextEmergencyContactPhone = String(emergencyContactPhone || "").trim();
+      const nextEmergencyContactRelation = String(emergencyContactRelation || "").trim();
 
       if (nextFullName !== String(profile?.fullName || "").trim()) updates.fullName = nextFullName;
       if (nextPhone !== String(profile?.phone || "").trim()) updates.phone = nextPhone;
@@ -4482,14 +8602,102 @@ function ProfileScreen({ navigation }) {
         if (normalizedDob !== currentDobNormalized) updates.dateOfBirth = normalizedDob;
       }
 
+      if (requireCompletion) {
+        if (!nextFirstName) throw new Error("Name is required.");
+        if (!nextLastName) throw new Error("Surname is required.");
+        const completionMissing = getMissingRequiredProfileKeys({
+          phone: nextPhone,
+          dateOfBirth: dobRaw,
+          addressLine1: nextAddressLine1,
+          suburb: nextSuburb,
+          city: nextCity,
+          province: nextProvince,
+          postalCode: nextPostalCode,
+          country: nextCountry,
+          occupation: nextOccupation,
+          emergencyContactName: nextEmergencyContactName,
+          emergencyContactPhone: nextEmergencyContactPhone,
+          emergencyContactRelation: nextEmergencyContactRelation,
+        });
+        if (completionMissing.length) {
+          const fieldLabel = GOOGLE_SIGNUP_REQUIRED_PROFILE_LABELS[completionMissing[0]] || completionMissing[0];
+          throw new Error(`${fieldLabel} is required.`);
+        }
+        if (!completionAcceptTerms) {
+          throw new Error("Accept Terms and Conditions to continue.");
+        }
+        if (!completionAcceptCookies) {
+          throw new Error("Accept Privacy and cookie consent to continue.");
+        }
+      }
+
+      const profileFieldUpdates = [
+        ["addressLine1", nextAddressLine1, String(profile?.addressLine1 || "").trim()],
+        ["addressLine2", nextAddressLine2, String(profile?.addressLine2 || "").trim()],
+        ["suburb", nextSuburb, String(profile?.suburb || "").trim()],
+        ["city", nextCity, String(profile?.city || "").trim()],
+        ["province", nextProvince, String(profile?.province || "").trim()],
+        ["postalCode", nextPostalCode, String(profile?.postalCode || "").trim()],
+        ["country", nextCountry, String(profile?.country || "").trim()],
+        ["alternatePhone", nextAlternatePhone, String(profile?.alternatePhone || "").trim()],
+        ["whatsappNumber", nextWhatsappNumber, String(profile?.whatsappNumber || "").trim()],
+        ["occupation", nextOccupation, String(profile?.occupation || "").trim()],
+        ["emergencyContactName", nextEmergencyContactName, String(profile?.emergencyContactName || "").trim()],
+        ["emergencyContactPhone", nextEmergencyContactPhone, String(profile?.emergencyContactPhone || "").trim()],
+        ["emergencyContactRelation", nextEmergencyContactRelation, String(profile?.emergencyContactRelation || "").trim()],
+      ];
+      for (const [field, nextValue, currentValue] of profileFieldUpdates) {
+        if (nextValue !== currentValue) updates[field] = nextValue || null;
+      }
+      if (nextBaptismStatus !== normalizeBaptismStatus(profile?.baptismStatus, "UNKNOWN")) {
+        updates.baptismStatus = nextBaptismStatus;
+      }
+      if (requireCompletion && completionAcceptTerms) updates.acceptTerms = true;
+      if (requireCompletion && completionAcceptCookies) updates.acceptCookies = true;
+
       if (!Object.keys(updates).length) {
+        if (requireCompletion) {
+          const completionMissingNoChange = getMissingRequiredProfileKeys({
+            phone: nextPhone,
+            dateOfBirth: dobRaw,
+            addressLine1: nextAddressLine1,
+            suburb: nextSuburb,
+            city: nextCity,
+            province: nextProvince,
+            postalCode: nextPostalCode,
+            country: nextCountry,
+            occupation: nextOccupation,
+            emergencyContactName: nextEmergencyContactName,
+            emergencyContactPhone: nextEmergencyContactPhone,
+            emergencyContactRelation: nextEmergencyContactRelation,
+            legalAcceptanceRequired: !(completionAcceptTerms && completionAcceptCookies),
+          });
+          if (!completionMissingNoChange.length) {
+            await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY).catch(() => {});
+            Alert.alert("Profile completed", "Your account setup is complete.");
+            navigation.replace(memberHomeRoute);
+            return;
+          }
+          throw new Error("Complete all required fields before continuing.");
+        }
         Alert.alert("No changes", "Nothing to update.");
         return;
       }
 
       const res = await updateProfile(updates);
-      if (res?.member) setProfile(res.member);
-      await refreshProfile();
+      if (res?.member || res?.profile) setProfile(res.member || res.profile);
+      const refreshedProfile = await refreshProfile();
+      if (requireCompletion) {
+        const missingAfterSave = getMissingRequiredProfileKeys(refreshedProfile || res?.member || res?.profile || {});
+        if (missingAfterSave.length) {
+          const fieldLabel = GOOGLE_SIGNUP_REQUIRED_PROFILE_LABELS[missingAfterSave[0]] || missingAfterSave[0];
+          throw new Error(`${fieldLabel} is still missing.`);
+        }
+        await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY).catch(() => {});
+        Alert.alert("Profile completed", "Your account setup is complete.");
+        navigation.replace(memberHomeRoute);
+        return;
+      }
       Alert.alert("Profile updated");
     } catch (e) {
       setError(e?.message || "Could not update profile");
@@ -4503,55 +8711,269 @@ function ProfileScreen({ navigation }) {
     navigation.reset({ index: 0, routes: [{ name: "Welcome" }] });
   };
 
+  const pushStatusSummary = useMemo(() => {
+    if (notificationsSettingsLoading) return "Checking your notification setting...";
+    if (!notificationsEnabled) return "Notifications are disabled.";
+    if (pushRegistrationStatus === "registered" && Number(pushActiveTokenCount || 0) > 0) {
+      return `Notifications are enabled. This device has ${Number(pushActiveTokenCount || 0)} active push token${Number(pushActiveTokenCount || 0) === 1 ? "" : "s"}.`;
+    }
+    if (pushRegistrationStatus === "registering" || pushRegistrationStatus === "checking") {
+      return "Setting up push notifications for this device...";
+    }
+    if (pushRegistrationStatus === "blocked") {
+      return "Notifications are enabled in ChurPay, but blocked in device settings.";
+    }
+    if (pushRegistrationStatus === "unsupported") {
+      return "This build does not include push notification support.";
+    }
+    if (pushRegistrationStatus === "error") {
+      return pushRegistrationMessage || "Push setup is pending. Retry push setup below.";
+    }
+    return "Push setup is pending. Retry push setup below.";
+  }, [
+    notificationsEnabled,
+    notificationsSettingsLoading,
+    pushActiveTokenCount,
+    pushRegistrationMessage,
+    pushRegistrationStatus,
+  ]);
+
+  const pushLastSeenLabel = useMemo(() => {
+    if (!pushLastSeenAt) return "";
+    const timestamp = new Date(pushLastSeenAt);
+    if (Number.isNaN(timestamp.getTime())) return "";
+    return timestamp.toLocaleString();
+  }, [pushLastSeenAt]);
+
+  const needsPushRetry =
+    !!notificationsEnabled &&
+    !notificationsSettingsLoading &&
+    (pushRegistrationStatus !== "registered" || Number(pushActiveTokenCount || 0) === 0);
+
   return (
     <Screen
       footer={
         <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label={loading ? "Saving..." : "Save changes"} onPress={onSave} disabled={loading} />
-          {isAdmin ? (
+          <PrimaryButton
+            label={loading ? "Saving..." : requireCompletion ? "Complete profile" : "Save changes"}
+            onPress={onSave}
+            disabled={loading}
+          />
+          {!requireCompletion && isChurchAdmin ? (
             <View style={{ gap: spacing.xs }}>
               <PrimaryButton label="Church settings" variant="secondary" onPress={() => navigation.navigate("AdminChurch")} />
             </View>
           ) : null}
+          {!requireCompletion && canOpenStaffDesk ? (
+            <PrimaryButton label="Check-ins desk" variant="secondary" onPress={() => navigation.navigate("AdminCheckIns")} />
+          ) : null}
+          {!requireCompletion && canOpenMemberHome ? (
+            <PrimaryButton label="Home" variant="ghost" onPress={() => navigation.navigate(memberHomeRoute)} />
+          ) : null}
           <PrimaryButton label="Log out" variant="ghost" onPress={onLogout} />
         </View>
       }
+      bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} /> : null}
     >
       <BrandHeader />
       <TopHeroHeader
-        tone={isAdmin ? "admin" : "member"}
-        badge={isAdmin ? "Admin Workspace" : "Member Account"}
-        title="Your profile"
-        subtitle="Manage your details and church."
+        tone={isChurchAdmin ? "admin" : "member"}
+        badge={isChurchAdmin ? "Admin Workspace" : isStaff ? "Volunteer Workspace" : "Member Account"}
+        title={requireCompletion ? "Complete your profile" : "Your profile"}
+        subtitle={
+          requireCompletion
+            ? "Please finish required details so your account setup is complete."
+            : "Manage your details and church."
+        }
         churchName={profile?.churchName}
         actions={
-          isAdmin
+          requireCompletion
+            ? []
+            : isChurchAdmin
             ? [
                 { label: "Church settings", onPress: () => navigation.navigate("AdminChurch") },
                 { label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") },
+                ...(canOpenMemberHome ? [{ label: "Home", onPress: () => navigation.navigate(memberHomeRoute) }] : []),
               ]
+            : isStaff
+              ? [
+                  ...(canOpenStaffDesk ? [{ label: "Check-ins desk", onPress: () => navigation.navigate("AdminCheckIns") }] : []),
+                  ...(canOpenMemberHome ? [{ label: "Home", onPress: () => navigation.navigate(memberHomeRoute) }] : []),
+                  { label: "Giving", onPress: () => navigation.navigate("Give") },
+                ]
             : [
                 { label: "History", onPress: () => navigation.navigate("MemberTransactions") },
                 {
-                  label: profile?.churchId ? "Switch church" : "Join church",
-                  onPress: () => navigation.navigate("JoinChurch", { mode: profile?.churchId ? "switch" : "join" }),
+                  label: profile?.organizationId || profile?.churchId ? "Switch church" : "Join church",
+                  onPress: () => navigation.navigate("JoinChurch", { mode: profile?.organizationId || profile?.churchId ? "switch" : "join" }),
                 },
               ]
         }
       />
-      {isAdmin ? <AdminTabBar navigation={navigation} activeTab="profile" /> : null}
+      {isChurchAdmin ? <AdminTabBar navigation={navigation} activeTab="profile" /> : null}
+      <ErrorBanner message={error} />
+      <Card style={{ gap: spacing.sm }}>
+        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Profile sections</Text>
+        <Body muted>Switch sections instead of scrolling through one long profile page.</Body>
+        <ChoicePillRow
+          options={PROFILE_WORKSPACE_OPTIONS}
+          value={profileWorkspace}
+          onChange={(next) => setProfileWorkspace(String(next || "details"))}
+        />
+        <Body muted>{PROFILE_WORKSPACE_HELPERS[profileWorkspace] || PROFILE_WORKSPACE_HELPERS.details}</Body>
+      </Card>
+      {profileWorkspace === "details" ? (
+        <>
+      {requireCompletion ? (
+        <Card style={{ gap: spacing.sm }}>
+          <Body muted>Required for account setup</Body>
+          {completionMissingLabels.length ? (
+            <>
+              <Body>Complete these fields to continue:</Body>
+              <Body muted>{completionMissingLabels.join(", ")}</Body>
+            </>
+          ) : (
+            <Body muted>All required fields captured. Save to continue.</Body>
+          )}
+        </Card>
+      ) : null}
       <Card style={{ gap: spacing.md }}>
-        <TextField label="Full name" value={fullName} onChangeText={setFullName} />
+        <TextField label="Name" value={firstName} onChangeText={setFirstName} />
+        <TextField label="Surname" value={lastName} onChangeText={setLastName} />
         <TextField
           label="Date of birth"
           value={dateOfBirth}
           onChangeText={setDateOfBirth}
           placeholder="YYYY-MM-DD (or DD-MM-YYYY)"
         />
-        <Body muted>We use this to wish you a happy birthday message. Leave blank if you prefer.</Body>
+        <Body muted>
+          {requireCompletion
+            ? "Date of birth is required to complete account setup."
+            : "We use this to wish you a happy birthday message. Leave blank if you prefer."}
+        </Body>
         <TextField label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
         <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
       </Card>
+      <Card style={{ gap: spacing.md }}>
+        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Address details</Text>
+        <TextField
+          label={`Address line 1${requireCompletion ? " (required)" : ""}`}
+          value={addressLine1}
+          onChangeText={setAddressLine1}
+          placeholder="Street and number"
+        />
+        <TextField label="Address line 2" value={addressLine2} onChangeText={setAddressLine2} placeholder="Apartment, unit, building" />
+        <TextField
+          label={`Suburb${requireCompletion ? " (required)" : ""}`}
+          value={suburb}
+          onChangeText={setSuburb}
+          placeholder="e.g. Morningside"
+        />
+        <TextField label={`City${requireCompletion ? " (required)" : ""}`} value={city} onChangeText={setCity} placeholder="e.g. Johannesburg" />
+        <TextField
+          label={`Province${requireCompletion ? " (required)" : ""}`}
+          value={province}
+          onChangeText={setProvince}
+          placeholder="e.g. Gauteng"
+        />
+        <TextField
+          label={`Postal code${requireCompletion ? " (required)" : ""}`}
+          value={postalCode}
+          onChangeText={setPostalCode}
+          keyboardType="numbers-and-punctuation"
+          placeholder="e.g. 2000"
+        />
+        <TextField
+          label={`Country${requireCompletion ? " (required)" : ""}`}
+          value={country}
+          onChangeText={setCountry}
+          placeholder="e.g. South Africa"
+        />
+      </Card>
+      <Card style={{ gap: spacing.md }}>
+        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Contact and care details</Text>
+        <TextField label="WhatsApp number" value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="phone-pad" />
+        <TextField label="Alternate phone" value={alternatePhone} onChangeText={setAlternatePhone} keyboardType="phone-pad" />
+        <TextField
+          label={`Occupation${requireCompletion ? " (required)" : ""}`}
+          value={occupation}
+          onChangeText={setOccupation}
+          placeholder="e.g. Teacher"
+        />
+        <TextField
+          label={`Emergency contact name${requireCompletion ? " (required)" : ""}`}
+          value={emergencyContactName}
+          onChangeText={setEmergencyContactName}
+          placeholder="e.g. Nomusa Dlamini"
+        />
+        <TextField
+          label={`Emergency contact phone${requireCompletion ? " (required)" : ""}`}
+          value={emergencyContactPhone}
+          onChangeText={setEmergencyContactPhone}
+          placeholder="e.g. 0712345678"
+          keyboardType="phone-pad"
+        />
+        <TextField
+          label={`Emergency contact relationship${requireCompletion ? " (required)" : ""}`}
+          value={emergencyContactRelation}
+          onChangeText={setEmergencyContactRelation}
+          placeholder="e.g. Sister"
+        />
+      </Card>
+      <Card style={{ gap: spacing.md }}>
+        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Church life</Text>
+        <View style={{ gap: spacing.xs }}>
+          <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>Have you been baptized?</Text>
+          <ChoicePillRow
+            options={BAPTISM_STATUS_OPTIONS}
+            value={baptismStatus}
+            onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
+          />
+          <Body muted>This answer is stored on your church CRM profile.</Body>
+        </View>
+      </Card>
+        </>
+      ) : null}
+      {profileWorkspace === "communications" ? (
+        <>
+      {requireCompletion ? (
+        <Card style={{ gap: spacing.sm }}>
+          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Terms & Privacy</Text>
+          <Text style={{ color: palette.muted }}>
+            Final step: confirm consent after completing all required profile details.
+          </Text>
+          <Pressable
+            onPress={() => Linking.openURL("https://churpay.com/legal/terms")}
+            style={({ pressed }) => ({
+              paddingVertical: spacing.sm,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Text style={{ color: palette.primary, fontWeight: "800" }}>View Terms and Conditions</Text>
+          </Pressable>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
+            <Text style={{ color: palette.text, flex: 1 }}>
+              I agree to the Terms and Conditions
+            </Text>
+            <Switch value={completionAcceptTerms} onValueChange={(value) => setCompletionAcceptTerms(!!value)} />
+          </View>
+          <Pressable
+            onPress={() => Linking.openURL("https://churpay.com/legal/privacy")}
+            style={({ pressed }) => ({
+              paddingVertical: spacing.sm,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Text style={{ color: palette.primary, fontWeight: "800" }}>View Privacy Policy</Text>
+          </Pressable>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
+            <Text style={{ color: palette.text, flex: 1 }}>
+              I agree to cookie consent and the Privacy Policy
+            </Text>
+            <Switch value={completionAcceptCookies} onValueChange={(value) => setCompletionAcceptCookies(!!value)} />
+          </View>
+        </Card>
+      ) : null}
       <Card style={{ gap: spacing.sm, marginTop: spacing.md }}>
         <Body muted>Notifications</Body>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
@@ -4561,27 +8983,108 @@ function ProfileScreen({ navigation }) {
           </View>
           <Switch
             value={!!notificationsEnabled}
-            disabled={notificationsSaving || notificationsSettingsLoading}
+            disabled={notificationsSaving}
             onValueChange={onToggleNotifications}
             trackColor={{ false: "#334155", true: palette.primary }}
             thumbColor={notificationsEnabled ? "#ffffff" : "#cbd5e1"}
           />
         </View>
-        <Body muted>
-          {notificationsSettingsLoading
-            ? "Checking your notification setting..."
-            : notificationsEnabled
-              ? "Notifications are enabled."
-              : "Notifications are disabled."}
-        </Body>
+        <Body muted>{pushStatusSummary}</Body>
+        {pushLastSeenLabel ? <Body muted>Last token heartbeat: {pushLastSeenLabel}</Body> : null}
+        {pushRegistrationMessage && pushRegistrationStatus === "error" ? <Body muted>{pushRegistrationMessage}</Body> : null}
+        {needsPushRetry ? (
+          <PrimaryButton
+            label={pushStatusRefreshing || pushDiagnosticsLoading ? "Retrying push setup..." : "Retry push setup"}
+            onPress={onRetryPushSetup}
+            disabled={pushStatusRefreshing || pushDiagnosticsLoading || notificationsSaving}
+            variant="secondary"
+          />
+        ) : null}
+        <PrimaryButton
+          label={pushStatusRefreshing || pushDiagnosticsLoading ? "Refreshing push status..." : "Refresh push status"}
+          onPress={onRefreshPushStatus}
+          disabled={pushStatusRefreshing || pushDiagnosticsLoading || notificationsSaving}
+          variant="ghost"
+        />
+        {pushRegistrationStatus === "blocked" ? (
+          <PrimaryButton
+            label="Open device settings"
+            onPress={() => {
+              void openNotificationSystemSettings();
+            }}
+            variant="ghost"
+          />
+        ) : null}
       </Card>
+      <Card style={{ gap: spacing.sm, marginTop: spacing.md }}>
+        <Body muted>WhatsApp messaging consent</Body>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <View style={{ flex: 1, paddingRight: spacing.md }}>
+            <Body>WhatsApp updates</Body>
+            <Body muted>Allow church updates via WhatsApp.</Body>
+          </View>
+          <Switch
+            value={!!whatsAppConsent.whatsappOptIn}
+            disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
+            onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, whatsappOptIn: !!nextValue }))}
+            trackColor={{ false: "#334155", true: palette.primary }}
+            thumbColor={whatsAppConsent.whatsappOptIn ? "#ffffff" : "#cbd5e1"}
+          />
+        </View>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <View style={{ flex: 1, paddingRight: spacing.md }}>
+            <Body>Contact consent</Body>
+            <Body muted>Allow church contact for care/follow-up.</Body>
+          </View>
+          <Switch
+            value={!!whatsAppConsent.consentContact}
+            disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
+            onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentContact: !!nextValue }))}
+            trackColor={{ false: "#334155", true: palette.primary }}
+            thumbColor={whatsAppConsent.consentContact ? "#ffffff" : "#cbd5e1"}
+          />
+        </View>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <View style={{ flex: 1, paddingRight: spacing.md }}>
+            <Body>Data consent</Body>
+            <Body muted>Allow processing for personalized church communication.</Body>
+          </View>
+          <Switch
+            value={!!whatsAppConsent.consentData}
+            disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
+            onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentData: !!nextValue }))}
+            trackColor={{ false: "#334155", true: palette.primary }}
+            thumbColor={whatsAppConsent.consentData ? "#ffffff" : "#cbd5e1"}
+          />
+        </View>
+        <PrimaryButton
+          label={whatsAppConsentSaving ? "Saving consent..." : "Save WhatsApp consent"}
+          onPress={onSaveWhatsAppConsent}
+          disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
+          variant="secondary"
+        />
+        <Body muted>
+          {whatsAppConsentLoading
+            ? "Checking WhatsApp consent..."
+            : whatsAppConsentUnavailable
+              ? "WhatsApp consent settings are currently unavailable."
+              : whatsAppConsent.whatsappOptIn && whatsAppConsent.consentContact && whatsAppConsent.consentData
+                ? "WhatsApp delivery is enabled for your member profile."
+                : "Enable all three consent toggles to receive WhatsApp church updates."}
+        </Body>
+        <Body muted>Your contact and data consent choices are synced to your church CRM profile.</Body>
+      </Card>
+        </>
+      ) : null}
+      {profileWorkspace === "security" ? (
+        <>
       <Card style={{ gap: spacing.sm, marginTop: spacing.md }}>
         <Body muted>Security</Body>
         {biometricSupported ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <View style={{ flex: 1, paddingRight: spacing.md }}>
               <Body>Biometric unlock</Body>
-              <Body muted>Use Face ID / Touch ID / fingerprint to unlock your saved session.</Body>
+              <Body muted>Use Face ID / Touch ID / fingerprint to unlock your saved session on launch or from sign-in.</Body>
             </View>
             <Switch
               value={biometricEnabled}
@@ -4598,13 +9101,15 @@ function ProfileScreen({ navigation }) {
       <Card style={{ gap: spacing.sm, marginTop: spacing.md }}>
         <Body muted>Church</Body>
         <Body>{profile?.churchName || "Not joined"}</Body>
-        {isAdmin ? (
+        {isChurchAdmin ? (
           <PrimaryButton label="Church settings" variant="ghost" onPress={() => navigation.navigate("AdminChurch")} />
+        ) : canOpenStaffDesk ? (
+          <PrimaryButton label="Check-ins desk" variant="ghost" onPress={() => navigation.navigate("AdminCheckIns")} />
         ) : (
           <PrimaryButton
-            label={profile?.churchId ? "Switch church" : "Join a church"}
+            label={profile?.organizationId || profile?.churchId ? "Switch church" : "Join a church"}
             variant="ghost"
-            onPress={() => navigation.navigate("JoinChurch", { mode: profile?.churchId ? "switch" : "join" })}
+            onPress={() => navigation.navigate("JoinChurch", { mode: profile?.organizationId || profile?.churchId ? "switch" : "join" })}
           />
         )}
       </Card>
@@ -4617,7 +9122,1546 @@ function ProfileScreen({ navigation }) {
           {`Embedded: ${Updates.isEmbeddedLaunch ? "yes" : "no"}`}
         </Body>
       </Card>
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+function PastorCenterScreen({ navigation }) {
+  const { spacing, palette, typography, radius } = useTheme();
+  const { width: viewportWidth } = useWindowDimensions();
+  const { profile } = useContext(AuthContext);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [pastorOverview, setPastorOverview] = useState({
+    attention: {},
+    snapshot: {},
+    trend: { weeks: [] },
+    generatedAt: null,
+    church: null,
+    unavailable: false,
+  });
+  const [insights, setInsights] = useState({ overview: {}, weeklyTrend: [], unavailable: false });
+  const [services, setServices] = useState([]);
+  const [followups, setFollowups] = useState([]);
+  const [prayerRequests, setPrayerRequests] = useState([]);
+  const [broadcasts, setBroadcasts] = useState([]);
+  const [broadcastSegments, setBroadcastSegments] = useState(PASTOR_BROADCAST_SEGMENT_FALLBACK);
+  const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
+  const [announcementSending, setAnnouncementSending] = useState(false);
+  const [announcementError, setAnnouncementError] = useState("");
+  const [announcementTitle, setAnnouncementTitle] = useState("");
+  const [announcementBody, setAnnouncementBody] = useState("");
+  const [announcementSegmentKey, setAnnouncementSegmentKey] = useState("ALL_MEMBERS");
+  const [announcementSegmentTag, setAnnouncementSegmentTag] = useState("");
+  const [volunteerAttention, setVolunteerAttention] = useState({ summary: {}, overloadMembers: [], unavailable: false });
+  const [schedules, setSchedules] = useState([]);
+  const [drillIn, setDrillIn] = useState({ visible: false, title: "", subtitle: "", items: [] });
+  const [activeTab, setActiveTab] = useState("overview");
+  const [privacyMode, setPrivacyMode] = useState(false);
+  const [followupFilter, setFollowupFilter] = useState("");
+  const [prayerFilter, setPrayerFilter] = useState("");
+  const showMemberTabs = !isKioskMode(profile);
+  const isWideLayout = viewportWidth >= 900;
+  const pastorTabs = useMemo(
+    () => [
+      { value: "overview", label: "Overview" },
+      { value: "insights", label: "Insights" },
+      { value: "services", label: "Services" },
+      { value: "followups", label: "Follow-ups" },
+      { value: "prayer", label: "Prayer" },
+      { value: "broadcasts", label: "Broadcasts" },
+      { value: "volunteers", label: "Volunteers" },
+      { value: "schedules", label: "Schedules" },
+    ],
+    []
+  );
+
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const pastorDataLoadedAtRef = useRef({
+    overview: 0,
+    insights: 0,
+    services: 0,
+    followups: 0,
+    prayer: 0,
+    broadcasts: 0,
+    volunteers: 0,
+    schedules: 0,
+  });
+  const pastorDataInFlightRef = useRef({});
+
+  const safeRead = useCallback(async (reader, fallback) => {
+    try {
+      return await reader();
+    } catch (err) {
+      const statusCode = Number(err?.status || 0);
+      if (statusCode === 403 || statusCode === 404 || statusCode === 429 || statusCode === 503) {
+        return { ...fallback, unavailable: true };
+      }
+      throw err;
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem("churpay.pastor.privacyMode")
+      .then((value) => {
+        if (cancelled) return;
+        setPrivacyMode(value === "1");
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const togglePrivacyMode = useCallback(async () => {
+    const next = !privacyMode;
+    setPrivacyMode(next);
+    try {
+      await AsyncStorage.setItem("churpay.pastor.privacyMode", next ? "1" : "0");
+    } catch (_) {
+      // Ignore storage failures.
+    }
+  }, [privacyMode]);
+
+  const resolvePastorLoadScope = useCallback((tabName) => {
+    const tab = String(tabName || "overview").trim().toLowerCase();
+    if (tab === "overview" || tab === "insights") return ["overview", "insights"];
+    if (tab === "services") return ["overview", "services"];
+    if (tab === "followups") return ["overview", "followups"];
+    if (tab === "prayer") return ["overview", "prayer"];
+    if (tab === "broadcasts") return ["overview", "broadcasts"];
+    if (tab === "volunteers") return ["overview", "volunteers"];
+    if (tab === "schedules") return ["overview", "schedules"];
+    return ["overview"];
+  }, []);
+
+  const loadPastorDataset = useCallback(
+    async (key, { force = false } = {}) => {
+      const datasetKey = String(key || "").trim().toLowerCase();
+      if (!datasetKey) return;
+
+      const now = Date.now();
+      const loadedAt = Number(pastorDataLoadedAtRef.current[datasetKey] || 0);
+      if (!force && loadedAt > 0 && now - loadedAt < PASTOR_CENTER_DATA_STALE_MS) {
+        return;
+      }
+
+      const active = pastorDataInFlightRef.current[datasetKey];
+      if (active) {
+        await active;
+        return;
+      }
+
+      const request = (async () => {
+        if (datasetKey === "overview") {
+          const pastorOverviewRes = await safeRead(() => getPastorOverview(), {
+            attention: {},
+            snapshot: {},
+            trend: { weeks: [] },
+            generatedAt: null,
+            church: null,
+          });
+          setPastorOverview({
+            attention: pastorOverviewRes?.attention || {},
+            snapshot: pastorOverviewRes?.snapshot || {},
+            trend: pastorOverviewRes?.trend || { weeks: [] },
+            generatedAt: pastorOverviewRes?.generatedAt || null,
+            church: pastorOverviewRes?.church || null,
+            unavailable: pastorOverviewRes?.unavailable === true,
+          });
+          pastorDataLoadedAtRef.current.overview = Date.now();
+          return;
+        }
+
+        if (datasetKey === "insights") {
+          const insightsRes = await safeRead(() => getAdminOperationsInsights({ weeks: 8, serviceLimit: 20 }), {
+            overview: {},
+            weeklyTrend: [],
+          });
+          setInsights(insightsRes || { overview: {}, weeklyTrend: [], unavailable: false });
+          pastorDataLoadedAtRef.current.insights = Date.now();
+          return;
+        }
+
+        if (datasetKey === "services") {
+          const servicesRes = await safeRead(() => listAdminChurchLifeServices({ limit: 40 }), { services: [] });
+          setServices(Array.isArray(servicesRes?.services) ? servicesRes.services : []);
+          pastorDataLoadedAtRef.current.services = Date.now();
+          return;
+        }
+
+        if (datasetKey === "followups") {
+          const followupsRes = await safeRead(() => listAdminChurchLifeFollowups({ limit: 80 }), { followups: [] });
+          setFollowups(Array.isArray(followupsRes?.followups) ? followupsRes.followups : []);
+          pastorDataLoadedAtRef.current.followups = Date.now();
+          return;
+        }
+
+        if (datasetKey === "prayer") {
+          const prayersRes = await safeRead(() => listAdminChurchLifePrayerRequests({ limit: 80 }), { prayerRequests: [] });
+          setPrayerRequests(Array.isArray(prayersRes?.prayerRequests) ? prayersRes.prayerRequests : []);
+          pastorDataLoadedAtRef.current.prayer = Date.now();
+          return;
+        }
+
+        if (datasetKey === "broadcasts") {
+          const [broadcastsRes, segmentsRes] = await Promise.all([
+            safeRead(() => listAdminChurchLifeBroadcasts({ limit: 20 }), { broadcasts: [] }),
+            safeRead(() => listAdminChurchLifeBroadcastSegments(), { segments: PASTOR_BROADCAST_SEGMENT_FALLBACK }),
+          ]);
+          setBroadcasts(Array.isArray(broadcastsRes?.broadcasts) ? broadcastsRes.broadcasts : []);
+          setBroadcastSegments(normalizePastorBroadcastSegments(segmentsRes?.segments));
+          pastorDataLoadedAtRef.current.broadcasts = Date.now();
+          return;
+        }
+
+        if (datasetKey === "volunteers") {
+          const volunteerRes = await safeRead(() => getAdminChurchLifeVolunteerTermAttention({ days: 30 }), {
+            summary: {},
+            overloadMembers: [],
+          });
+          setVolunteerAttention(volunteerRes || { summary: {}, overloadMembers: [], unavailable: false });
+          pastorDataLoadedAtRef.current.volunteers = Date.now();
+          return;
+        }
+
+        if (datasetKey === "schedules") {
+          const schedulesRes = await safeRead(() => listAdminChurchLifeSchedules({ limit: 40, fromDate: todayIso }), {
+            schedules: [],
+          });
+          setSchedules(Array.isArray(schedulesRes?.schedules) ? schedulesRes.schedules : []);
+          pastorDataLoadedAtRef.current.schedules = Date.now();
+        }
+      })();
+
+      pastorDataInFlightRef.current[datasetKey] = request;
+      try {
+        await request;
+      } finally {
+        if (pastorDataInFlightRef.current[datasetKey] === request) {
+          delete pastorDataInFlightRef.current[datasetKey];
+        }
+      }
+    },
+    [safeRead, todayIso]
+  );
+
+  const loadCenter = useCallback(
+    async ({ silent = false, force = false, tabOverride } = {}) => {
+      if (!isPastorLeadershipRole(profile?.role)) return;
+      const scope = resolvePastorLoadScope(tabOverride || activeTab);
+      try {
+        if (!silent) setLoading(true);
+        setError("");
+        await Promise.all(scope.map((key) => loadPastorDataset(key, { force })));
+      } catch (e) {
+        setError(e?.message || "Could not load Pastor Center");
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [activeTab, loadPastorDataset, profile?.role, resolvePastorLoadScope]
+  );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadCenter({ silent: true, force: true });
+    setRefreshing(false);
+  }, [loadCenter]);
+
+  useEffect(() => {
+    if (!profile) {
+      navigation.replace("Welcome");
+      return;
+    }
+    if (!isPastorLeadershipRole(profile?.role)) {
+      navigation.replace(resolveStaffHomeRoute(profile));
+      return;
+    }
+    loadCenter({ tabOverride: activeTab });
+    const unsubscribe = navigation.addListener("focus", () => {
+      loadCenter({ silent: true, tabOverride: activeTab });
+    });
+    return unsubscribe;
+  }, [activeTab, loadCenter, navigation, profile]);
+
+  const weeklySnapshot = useMemo(() => {
+    const rows = Array.isArray(insights?.weeklyTrend) ? insights.weeklyTrend : [];
+    const sorted = [...rows].sort((a, b) => String(a?.weekStart || "").localeCompare(String(b?.weekStart || "")));
+    const currentWeek = sorted.length ? sorted[sorted.length - 1] : null;
+    const previousWeek = sorted.length > 1 ? sorted[sorted.length - 2] : null;
+    return { currentWeek, previousWeek };
+  }, [insights?.weeklyTrend]);
+
+  const upcomingServices = useMemo(() => {
+    const rows = Array.isArray(services) ? services : [];
+    const upcoming = rows
+      .filter((row) => String(row?.serviceDate || "") >= todayIso)
+      .sort((a, b) => String(a?.serviceDate || "").localeCompare(String(b?.serviceDate || "")));
+    const source = upcoming.length ? upcoming : [...rows].sort((a, b) => String(b?.serviceDate || "").localeCompare(String(a?.serviceDate || "")));
+    return source.slice(0, 4);
+  }, [services, todayIso]);
+
+  const followupSummary = useMemo(() => {
+    const rows = Array.isArray(followups) ? followups : [];
+    let openCount = 0;
+    let urgentCount = 0;
+    let assignedToMe = 0;
+    for (const row of rows) {
+      const status = String(row?.status || "").trim().toUpperCase();
+      const priority = String(row?.priority || "").trim().toUpperCase();
+      if (!["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"].includes(status)) openCount += 1;
+      if (priority === "URGENT" || priority === "HIGH") urgentCount += 1;
+      if (String(row?.assignedMemberId || "") === String(profile?.id || "")) assignedToMe += 1;
+    }
+    return { openCount, urgentCount, assignedToMe };
+  }, [followups, profile?.id]);
+
+  const prayerSummary = useMemo(() => {
+    const rows = Array.isArray(prayerRequests) ? prayerRequests : [];
+    let newCount = 0;
+    let inProgressCount = 0;
+    let closedCount = 0;
+    let assignedToMeCount = 0;
+    for (const row of rows) {
+      const status = String(row?.status || "").trim().toUpperCase();
+      if (status === "NEW") newCount += 1;
+      if (status === "IN_PROGRESS" || status === "ASSIGNED") inProgressCount += 1;
+      if (status === "CLOSED") closedCount += 1;
+      if (String(row?.assignedToUserId || "") === String(profile?.id || "")) assignedToMeCount += 1;
+    }
+    return { newCount, inProgressCount, closedCount, assignedToMeCount };
+  }, [prayerRequests, profile?.id]);
+
+  const todayScheduleSummary = useMemo(() => {
+    const rows = (Array.isArray(schedules) ? schedules : []).filter((row) => String(row?.scheduleDate || "") === todayIso);
+    return rows.reduce(
+      (acc, row) => {
+        acc.todaySchedules += 1;
+        acc.assignments += Number(row?.assignmentCount || 0);
+        acc.served += Number(row?.servedCount || 0);
+        acc.noShow += Number(row?.noShowCount || 0);
+        return acc;
+      },
+      { todaySchedules: 0, assignments: 0, served: 0, noShow: 0 }
+    );
+  }, [schedules, todayIso]);
+
+  const attention = pastorOverview?.attention || {};
+  const snapshot = pastorOverview?.snapshot || {};
+  const trend = pastorOverview?.trend || { weeks: [] };
+  const trendWeeks = Array.isArray(trend?.weeks) ? trend.weeks : [];
+
+  const lastUpdatedLabel = useMemo(() => {
+    const generatedAt = pastorOverview?.generatedAt;
+    if (!generatedAt) return "Last updated: --";
+    const diffMs = Date.now() - new Date(generatedAt).getTime();
+    const minutes = Math.max(0, Math.round(diffMs / 60000));
+    if (minutes < 1) return "Last updated: just now";
+    return `Last updated: ${minutes} min ago`;
+  }, [pastorOverview?.generatedAt]);
+
+  const headerSubtitle = useMemo(() => {
+    const parts = [];
+    if (profile?.churchName) parts.push(profile.churchName);
+    if (lastUpdatedLabel) parts.push(lastUpdatedLabel);
+    return parts.join(" · ");
+  }, [lastUpdatedLabel, profile?.churchName]);
+
+  const openFollowupsDue = useCallback(() => {
+    setFollowupFilter("due");
+    setPrayerFilter("");
+    setActiveTab("followups");
+  }, []);
+
+  const openFirstTimeGuests = useCallback(() => {
+    setFollowupFilter("first_time");
+    setPrayerFilter("");
+    setActiveTab("followups");
+  }, []);
+
+  const openMissedThreeWeeks = useCallback(() => {
+    setFollowupFilter("");
+    setPrayerFilter("");
+    setActiveTab("insights");
+  }, []);
+
+  const openUrgentPrayer = useCallback(() => {
+    setPrayerFilter("urgent");
+    setFollowupFilter("");
+    setActiveTab("prayer");
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== "followups" && followupFilter) setFollowupFilter("");
+    if (activeTab !== "prayer" && prayerFilter) setPrayerFilter("");
+  }, [activeTab, followupFilter, prayerFilter]);
+
+  const filteredFollowups = useMemo(() => {
+    const rows = Array.isArray(followups) ? followups : [];
+    if (!followupFilter) return rows;
+    if (followupFilter === "first_time") {
+      return rows.filter((row) => String(row?.followupType || "").toUpperCase() === "VISITOR_CALL");
+    }
+    if (followupFilter === "due") {
+      const now = new Date();
+      return rows.filter((row) => {
+        const status = String(row?.status || "").trim().toUpperCase();
+        if (["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"].includes(status)) return false;
+        if (!row?.dueAt) return false;
+        const dueAt = new Date(row.dueAt);
+        return Number.isFinite(dueAt.getTime()) ? dueAt <= now : false;
+      });
+    }
+    return rows;
+  }, [followups, followupFilter]);
+
+  const filteredPrayerRequests = useMemo(() => {
+    const rows = Array.isArray(prayerRequests) ? prayerRequests : [];
+    if (prayerFilter !== "urgent") return rows;
+    return rows.filter((row) => {
+      const status = String(row?.status || "").trim().toUpperCase();
+      const category = String(row?.category || "").trim().toUpperCase();
+      return status === "NEW" && CHURCH_LIFE_PRAYER_URGENT_CATEGORIES.has(category);
+    });
+  }, [prayerRequests, prayerFilter]);
+
+  const attentionRows = useMemo(
+    () => [
+      { key: "followups", label: "Follow-ups due", count: Number(attention?.followupsDue || 0), onPress: openFollowupsDue },
+      { key: "first_time", label: "First-time guests", count: Number(attention?.firstTimeGuests || 0), onPress: openFirstTimeGuests },
+      { key: "missed", label: "Missed 3 weeks", count: Number(attention?.missedThreeWeeks || 0), onPress: openMissedThreeWeeks },
+      { key: "urgent_prayer", label: "Urgent prayer", count: Number(attention?.urgentPrayer || 0), onPress: openUrgentPrayer },
+    ],
+    [attention?.followupsDue, attention?.firstTimeGuests, attention?.missedThreeWeeks, attention?.urgentPrayer, openFollowupsDue, openFirstTimeGuests, openMissedThreeWeeks, openUrgentPrayer]
+  );
+
+  const maskSensitive = useCallback(
+    (value, index, fallback = "Member") => {
+      if (!privacyMode) return String(value || fallback || "").trim() || fallback;
+      return `${fallback} #${index + 1}`;
+    },
+    [privacyMode]
+  );
+
+  const closeDrillIn = useCallback(() => {
+    setDrillIn((current) => ({ ...current, visible: false }));
+  }, []);
+
+  const openDrillIn = useCallback(
+    (section) => {
+      const base = { visible: true, title: "Details", subtitle: "", items: [] };
+      if (section === "insights") {
+        const rows = Array.isArray(insights?.weeklyTrend) ? insights.weeklyTrend : [];
+        setDrillIn({
+          ...base,
+          title: "Weekly Insights Trend",
+          subtitle: "Admin operations insights endpoint",
+          items: rows
+            .slice(-8)
+            .reverse()
+            .map((row, index) => ({
+              id: `${row?.weekStart || "week"}-${index}`,
+              title: `${formatDateLabel(row?.weekStart)} · Giving ${money(row?.givingAmount || 0)}`,
+              subtitle: `Attendees ${Number(row?.uniqueAttendees || 0)} · Donors ${Number(row?.donorCount || 0)}`,
+            })),
+        });
+        return;
+      }
+      if (section === "services") {
+        setDrillIn({
+          ...base,
+          title: "Services",
+          subtitle: "Admin church-life services endpoint",
+          items: (Array.isArray(services) ? services : []).map((row, index) => ({
+            id: row?.id || `service-${index}`,
+            title: `${String(row?.serviceName || "Service").trim() || "Service"} · ${formatDateLabel(row?.serviceDate)}`,
+            subtitle: row?.campusName ? `Campus ${row.campusName}` : "Campus Main / Unassigned",
+          })),
+        });
+        return;
+      }
+      if (section === "followups") {
+        const rows = (Array.isArray(followups) ? followups : []).slice(0, 60);
+        setDrillIn({
+          ...base,
+          title: "Follow-up Inbox",
+          subtitle: "Admin church-life follow-ups endpoint",
+          items: rows.map((row, index) => ({
+            id: row?.id || `followup-${index}`,
+            title: `${maskSensitive(row?.title || row?.personName || "Follow-up", index, "Follow-up")} · ${String(row?.status || "OPEN").toUpperCase()}`,
+            subtitle: `${maskSensitive(row?.personName || row?.visitorName || row?.memberName || "Member", index, "Member")} · Due ${formatDateTimeLabel(
+              row?.dueAt || row?.createdAt
+            )}`,
+          })),
+        });
+        return;
+      }
+      if (section === "prayer") {
+        const rows = (Array.isArray(prayerRequests) ? prayerRequests : []).slice(0, 60);
+        const resolveAssignedLabel = (row, index) => {
+          if (privacyMode) return "Assigned";
+          return String(row?.assignedToUserName || row?.assignedTeam || "Unassigned").trim() || "Unassigned";
+        };
+        setDrillIn({
+          ...base,
+          title: "Prayer Inbox",
+          subtitle: "Admin church-life prayer requests endpoint",
+          items: rows.map((row, index) => ({
+            id: row?.id || `prayer-${index}`,
+            title: `${maskSensitive(row?.subject || row?.memberName || "Prayer request", index, "Prayer request")} · ${String(
+              row?.status || "NEW"
+            ).toUpperCase()}`,
+            subtitle: `${maskSensitive(row?.memberName || row?.memberId || "Member", index, "Member")} · ${resolveAssignedLabel(row, index)}`,
+          })),
+        });
+        return;
+      }
+      if (section === "broadcasts") {
+        const rows = (Array.isArray(broadcasts) ? broadcasts : []).slice(0, 40);
+        setDrillIn({
+          ...base,
+          title: "Broadcast History",
+          subtitle: "Admin church-life broadcasts endpoint",
+          items: rows.map((row, index) => ({
+            id: row?.id || `broadcast-${index}`,
+            title: `${String(row?.title || "Broadcast").trim() || "Broadcast"} · ${String(row?.status || "QUEUED").toUpperCase()}`,
+            subtitle: `Audience ${Number(row?.audienceCount || 0)} · Sent ${formatDateTimeLabel(row?.sentAt || row?.createdAt)}`,
+          })),
+        });
+        return;
+      }
+      if (section === "volunteers") {
+        const overloadRows = Array.isArray(volunteerAttention?.overloadMembers) ? volunteerAttention.overloadMembers : [];
+        const todayRows = (Array.isArray(schedules) ? schedules : []).filter((row) => String(row?.scheduleDate || "") === todayIso);
+        const items = [
+          ...overloadRows.map((row, index) => ({
+            id: row?.memberPk || `overload-${index}`,
+            title: `${maskSensitive(row?.memberName || row?.memberId || "Volunteer", index, "Volunteer")} · load ${Number(
+              row?.activeRoles || 0
+            )}`,
+            subtitle: "High load alert from volunteer attention endpoint",
+          })),
+          ...todayRows.map((row, index) => ({
+            id: row?.id || `schedule-${index}`,
+            title: `${String(row?.title || row?.ministryName || "Schedule").trim() || "Schedule"} · today`,
+            subtitle: `Assignments ${Number(row?.assignmentCount || 0)} · Served ${Number(row?.servedCount || 0)} · No-show ${Number(
+              row?.noShowCount || 0
+            )}`,
+          })),
+        ];
+        setDrillIn({
+          ...base,
+          title: "Volunteer Governance",
+          subtitle: "Volunteer attention + schedules endpoints",
+          items,
+        });
+      }
+    },
+    [broadcasts, followups, insights?.weeklyTrend, maskSensitive, prayerRequests, schedules, todayIso, volunteerAttention?.overloadMembers, privacyMode]
+  );
+
+  const formatDelta = useCallback((currentValue, previousValue) => {
+    const currentNum = Number(currentValue || 0);
+    const previousNum = Number(previousValue || 0);
+    if (!Number.isFinite(currentNum) || !Number.isFinite(previousNum) || previousNum === 0) return "n/a";
+    const deltaPct = ((currentNum - previousNum) / Math.abs(previousNum)) * 100;
+    const sign = deltaPct >= 0 ? "+" : "";
+    return `${sign}${deltaPct.toFixed(1)}%`;
+  }, []);
+
+  const MetricTile = ({ label, value }) => (
+    <View
+      style={{
+        flexBasis: "48%",
+        flexGrow: 1,
+        borderWidth: 1,
+        borderColor: palette.border,
+        borderRadius: radius.md,
+        paddingVertical: spacing.sm,
+        paddingHorizontal: spacing.sm,
+        backgroundColor: palette.focus,
+        gap: spacing.xs,
+      }}
+    >
+      <Text style={{ color: palette.muted, fontSize: typography.small }}>{label}</Text>
+      <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "800" }}>{value}</Text>
+    </View>
+  );
+
+  const SnapshotTile = ({ label, value, valueColor, onPress = null, meta = "" }) => {
+    const baseStyle = {
+      flexBasis: "48%",
+      flexGrow: 1,
+      borderWidth: 1,
+      borderColor: palette.border,
+      borderRadius: radius.md,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.sm,
+      backgroundColor: palette.focus,
+      gap: spacing.xs,
+      minHeight: 92,
+    };
+    if (typeof onPress === "function") {
+      return (
+        <Pressable
+          onPress={onPress}
+          style={({ pressed }) => ({
+            ...baseStyle,
+            opacity: pressed ? 0.86 : 1,
+          })}
+        >
+          <Text style={{ color: palette.muted, fontSize: typography.small }}>{label}</Text>
+          <Text style={{ color: valueColor || palette.text, fontSize: typography.h2, fontWeight: "800" }}>{value}</Text>
+          <Text style={{ color: palette.muted, fontSize: typography.small }}>{meta || "Open"}</Text>
+        </Pressable>
+      );
+    }
+    return (
+      <View style={baseStyle}>
+        <Text style={{ color: palette.muted, fontSize: typography.small }}>{label}</Text>
+        <Text style={{ color: valueColor || palette.text, fontSize: typography.h2, fontWeight: "800" }}>{value}</Text>
+        {meta ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{meta}</Text> : null}
+      </View>
+    );
+  };
+
+  const TrendChart = ({ data = [] }) => {
+    const rows = Array.isArray(data) ? data : [];
+    if (!rows.length) {
+      return <Body muted>No attendance data yet.</Body>;
+    }
+    const values = rows.map((row) => Number(row?.attendance || 0));
+    const max = Math.max(...values, 1);
+    const min = Math.min(0, ...values);
+    const span = max - min || 1;
+    const chartLeft = 15;
+    const chartRight = 4;
+    const chartTop = 8;
+    const chartBottom = 14;
+    const chartWidth = 100 - chartLeft - chartRight;
+    const chartHeight = 100 - chartTop - chartBottom;
+    const pointRows = values.map((value, index) => {
+      const x = chartLeft + (chartWidth * index) / Math.max(values.length - 1, 1);
+      const y = chartTop + chartHeight * (1 - (value - min) / span);
+      return { x, y, value };
+    });
+    const polylinePoints = pointRows.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(" ");
+    const tickIndices = [...new Set([0, Math.floor((rows.length - 1) / 2), rows.length - 1])]
+      .filter((index) => index >= 0 && index < rows.length)
+      .sort((a, b) => a - b);
+    const formatTickLabel = (row, index) => {
+      const weekStart = String(row?.weekStart || "").trim();
+      if (!weekStart) return `W${index + 1}`;
+      const weekDate = new Date(`${weekStart}T00:00:00`);
+      if (Number.isNaN(weekDate.getTime())) return `W${index + 1}`;
+      return weekDate.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    };
+    const formatAxisLabel = (value) => {
+      const n = Number(value || 0);
+      if (!Number.isFinite(n)) return "0";
+      if (Math.abs(n) >= 1000) {
+        const scaled = n / 1000;
+        const fixed = Math.abs(scaled) >= 100 ? scaled.toFixed(0) : scaled.toFixed(1);
+        return `${fixed.replace(/\.0$/, "")}k`;
+      }
+      return String(Math.round(n));
+    };
+    const averageValue = values.reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0) / Math.max(values.length, 1);
+    const averageY = chartTop + chartHeight * (1 - (averageValue - min) / span);
+    const gridSteps = 4;
+
+    return (
+      <View style={{ gap: spacing.xs }}>
+        <View
+          style={{
+            height: 210,
+            borderWidth: 1,
+            borderColor: palette.border,
+            borderRadius: radius.lg,
+            backgroundColor: palette.focus,
+            paddingVertical: 4,
+            paddingHorizontal: 4,
+          }}
+        >
+          <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
+            {Array.from({ length: gridSteps + 1 }, (_, index) => {
+              const ratio = index / gridSteps;
+              const y = chartTop + chartHeight * ratio;
+              const tickValue = max - span * ratio;
+              return (
+                <React.Fragment key={`grid-${index}`}>
+                  <Line
+                    x1={chartLeft}
+                    y1={y}
+                    x2={100 - chartRight}
+                    y2={y}
+                    stroke={palette.border}
+                    strokeWidth={0.45}
+                    strokeDasharray="2 2"
+                  />
+                  <SvgText
+                    x={chartLeft - 1}
+                    y={y + 1}
+                    fill={palette.muted}
+                    fontSize="3"
+                    textAnchor="end"
+                  >
+                    {formatAxisLabel(tickValue)}
+                  </SvgText>
+                </React.Fragment>
+              );
+            })}
+            <SvgText
+              x="3"
+              y="52"
+              fill={palette.muted}
+              fontSize="3"
+              textAnchor="middle"
+              transform="rotate(-90 3 52)"
+            >
+              Attendees
+            </SvgText>
+            <Line
+              x1={chartLeft}
+              y1={averageY}
+              x2={100 - chartRight}
+              y2={averageY}
+              stroke={palette.muted}
+              strokeWidth={0.4}
+              strokeDasharray="2 2"
+            />
+            <Polyline points={polylinePoints} fill="none" stroke={palette.primary} strokeWidth="1.4" />
+            {pointRows.map((point, index) => (
+              <Circle
+                key={`point-${index}`}
+                cx={point.x}
+                cy={point.y}
+                r={index === pointRows.length - 1 ? 1.55 : 1}
+                fill={index === pointRows.length - 1 ? palette.primary : palette.focus}
+                stroke={palette.primary}
+                strokeWidth={index === pointRows.length - 1 ? 1 : 0.75}
+              />
+            ))}
+            {tickIndices.map((index) => {
+              const point = pointRows[index];
+              const anchor = index === 0 ? "start" : index === rows.length - 1 ? "end" : "middle";
+              const x = anchor === "start" ? chartLeft : anchor === "end" ? 100 - chartRight : point.x;
+              return (
+                <SvgText
+                  key={`x-${index}`}
+                  x={x}
+                  y={99}
+                  fill={palette.muted}
+                  fontSize="3"
+                  textAnchor={anchor}
+                >
+                  {formatTickLabel(rows[index], index)}
+                </SvgText>
+              );
+            })}
+          </Svg>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+          <View
+            style={{
+              width: 10,
+              height: 10,
+              borderRadius: 99,
+              backgroundColor: palette.primary,
+            }}
+          />
+          <Text style={{ color: palette.muted, fontSize: typography.small }}>Attendance</Text>
+        </View>
+      </View>
+    );
+  };
+
+  const QuickActionButton = ({ label, meta, onPress }) => (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexBasis: "48%",
+        flexGrow: 1,
+        borderWidth: 1,
+        borderColor: palette.border,
+        borderRadius: radius.md,
+        paddingVertical: spacing.md,
+        paddingHorizontal: spacing.md,
+        alignItems: "flex-start",
+        justifyContent: "center",
+        backgroundColor: palette.card,
+        gap: spacing.xs,
+        opacity: pressed ? 0.88 : 1,
+      })}
+    >
+      <Text style={{ color: palette.text, fontWeight: "700" }}>{label}</Text>
+      <Text style={{ color: palette.muted, fontSize: typography.small }}>{meta}</Text>
+    </Pressable>
+  );
+
+  const MiniActionRow = ({ actions = [] }) => (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs, paddingBottom: 2 }}>
+      {actions.map((action) => (
+        <Pressable
+          key={action.label}
+          onPress={action.onPress}
+          style={({ pressed }) => ({
+            paddingVertical: 7,
+            paddingHorizontal: spacing.md,
+            borderRadius: radius.pill,
+            borderWidth: 1,
+            borderColor: action.highlight ? palette.primary : palette.border,
+            backgroundColor: action.highlight ? palette.focus : palette.card,
+            opacity: pressed ? 0.88 : 1,
+          })}
+        >
+          <Text style={{ color: palette.text, fontSize: typography.small, fontWeight: "700" }}>{action.label}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+
+  const latestBroadcast = broadcasts.length ? broadcasts[0] : null;
+  const canOpenFinanceScreens = isAdminRole(profile?.role);
+  const attentionActiveRows = attentionRows.filter((row) => row.count > 0).slice(0, 4);
+  const retentionValue = Number(trend?.retention4w || 0);
+  const retentionPct = `${Math.round(retentionValue * 100)}%`;
+  const returningCount = Number(trend?.returningCount || 0);
+  const firstTimeCount = Number(trend?.firstTimeCount || 0);
+  const growthPulse = useMemo(() => {
+    const attendanceSeries = trendWeeks.slice(-8).map((row) => Number(row?.attendance || 0));
+    const recentAttendance = attendanceSeries.slice(-4).reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
+    const previousAttendance = attendanceSeries
+      .slice(0, Math.max(0, attendanceSeries.length - 4))
+      .reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
+    const attendanceDeltaPct = previousAttendance > 0 ? ((recentAttendance - previousAttendance) / previousAttendance) * 100 : null;
+
+    const insightRows = Array.isArray(insights?.weeklyTrend) ? insights.weeklyTrend : [];
+    const sortedInsightRows = [...insightRows]
+      .filter((row) => row && row.weekStart)
+      .sort((a, b) => String(a.weekStart).localeCompare(String(b.weekStart)));
+    const recentFirstTime = sortedInsightRows
+      .slice(-4)
+      .reduce((sum, row) => sum + Number(row?.firstTimeVisitors || 0), 0);
+    const previousFirstTime = sortedInsightRows
+      .slice(-8, -4)
+      .reduce((sum, row) => sum + Number(row?.firstTimeVisitors || 0), 0);
+    const firstTimeDeltaPct = previousFirstTime > 0 ? ((recentFirstTime - previousFirstTime) / previousFirstTime) * 100 : null;
+
+    let key = "STABLE";
+    if ((Number.isFinite(attendanceDeltaPct) && attendanceDeltaPct >= 8) || retentionValue >= 0.62) key = "UP";
+    if ((Number.isFinite(attendanceDeltaPct) && attendanceDeltaPct <= -8) || retentionValue <= 0.4) key = "DOWN";
+
+    return {
+      key,
+      attendanceDeltaPct,
+      firstTimeDeltaPct,
+    };
+  }, [insights?.weeklyTrend, retentionValue, trendWeeks]);
+  const growthPulseLabel = growthPulse.key === "UP" ? "Growing" : growthPulse.key === "DOWN" ? "Needs focus" : "Stable";
+  const growthPulseColor =
+    growthPulse.key === "UP" ? palette.primary : growthPulse.key === "DOWN" ? palette.danger : palette.muted;
+  const attendancePulseLabel = Number.isFinite(growthPulse.attendanceDeltaPct)
+    ? `${growthPulse.attendanceDeltaPct >= 0 ? "+" : ""}${growthPulse.attendanceDeltaPct.toFixed(1)}%`
+    : "n/a";
+  const visitorMomentumLabel = Number.isFinite(growthPulse.firstTimeDeltaPct)
+    ? `${growthPulse.firstTimeDeltaPct >= 0 ? "+" : ""}${growthPulse.firstTimeDeltaPct.toFixed(1)}%`
+    : "n/a";
+  const pulseSummary = Number.isFinite(growthPulse.attendanceDeltaPct)
+    ? `Attendance ${growthPulse.attendanceDeltaPct >= 0 ? "up" : "down"} ${Math.abs(growthPulse.attendanceDeltaPct).toFixed(1)}% vs prior 4 weeks.`
+    : "Keep recording attendance weekly to unlock trend movement.";
+  const visitorSummary = Number.isFinite(growthPulse.firstTimeDeltaPct)
+    ? `First-time momentum ${growthPulse.firstTimeDeltaPct >= 0 ? "improving" : "softening"} (${visitorMomentumLabel}).`
+    : "First-time momentum appears once enough weekly data is captured.";
+  const followupFilterLabel =
+    followupFilter === "first_time" ? "First-time guests" : followupFilter === "due" ? "Follow-ups due" : "";
+  const prayerFilterLabel = prayerFilter === "urgent" ? "Urgent prayer" : "";
+  const upcomingScheduleRows = useMemo(() => {
+    const rows = Array.isArray(schedules) ? schedules : [];
+    const upcoming = rows
+      .filter((row) => String(row?.scheduleDate || "") >= todayIso)
+      .sort((a, b) => String(a?.scheduleDate || "").localeCompare(String(b?.scheduleDate || "")));
+    return upcoming.slice(0, 6);
+  }, [schedules, todayIso]);
+  const openPlanService = useCallback(() => {
+    setFollowupFilter("");
+    setPrayerFilter("");
+    setActiveTab("services");
+  }, []);
+  const openRecordGuest = useCallback(() => {
+    setPrayerFilter("");
+    setFollowupFilter("first_time");
+    setActiveTab("followups");
+  }, []);
+  const announcementSegment = useMemo(() => {
+    const key = String(announcementSegmentKey || "").trim().toUpperCase() || "ALL_MEMBERS";
+    return (
+      (Array.isArray(broadcastSegments) ? broadcastSegments : []).find((row) => String(row?.key || "").trim().toUpperCase() === key) ||
+      { key, label: key, requiresTag: key === "TAG" }
+    );
+  }, [announcementSegmentKey, broadcastSegments]);
+  const announcementRequiresTag = announcementSegment?.requiresTag === true;
+  const resetAnnouncementComposer = useCallback(() => {
+    setAnnouncementError("");
+    setAnnouncementTitle("");
+    setAnnouncementBody("");
+    setAnnouncementSegmentKey("ALL_MEMBERS");
+    setAnnouncementSegmentTag("");
+  }, []);
+  const closeAnnouncementModal = useCallback(() => {
+    if (announcementSending) return;
+    setAnnouncementModalOpen(false);
+  }, [announcementSending]);
+  const openSendAnnouncement = useCallback(() => {
+    setFollowupFilter("");
+    setPrayerFilter("");
+    setActiveTab("broadcasts");
+    resetAnnouncementComposer();
+    setAnnouncementModalOpen(true);
+  }, [resetAnnouncementComposer]);
+  const submitAnnouncement = useCallback(async () => {
+    const title = String(announcementTitle || "").trim().slice(0, 140);
+    const body = String(announcementBody || "").trim().slice(0, 2000);
+    const segmentKey = String(announcementSegmentKey || "ALL_MEMBERS")
+      .trim()
+      .toUpperCase();
+    const segmentTag = String(announcementSegmentTag || "").trim().slice(0, 120);
+
+    if (!title) {
+      setAnnouncementError("Title is required.");
+      return;
+    }
+    if (!body) {
+      setAnnouncementError("Message is required.");
+      return;
+    }
+    if (announcementRequiresTag && !segmentTag) {
+      setAnnouncementError("Tag is required for custom-tag audience.");
+      return;
+    }
+
+    try {
+      setAnnouncementSending(true);
+      setAnnouncementError("");
+      await createAdminChurchLifeBroadcast({
+        title,
+        body,
+        segmentKey,
+        segmentTag: announcementRequiresTag ? segmentTag : "",
+        data: {
+          source: "PASTOR_CENTER_MOBILE",
+          generatedAt: new Date().toISOString(),
+        },
+      });
+      setAnnouncementModalOpen(false);
+      resetAnnouncementComposer();
+      await loadPastorDataset("broadcasts", { force: true });
+      Alert.alert("Announcement sent", "Your message was delivered to the selected audience.");
+    } catch (err) {
+      setAnnouncementError(err?.message || "Could not send announcement.");
+    } finally {
+      setAnnouncementSending(false);
+    }
+  }, [
+    announcementBody,
+    announcementRequiresTag,
+    announcementSegmentKey,
+    announcementSegmentTag,
+    announcementTitle,
+    loadPastorDataset,
+    resetAnnouncementComposer,
+  ]);
+
+  return (
+    <Screen
+      bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="PastorCenter" profile={profile} /> : null}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
+    >
+      <BrandHeader />
+      <View style={{ gap: spacing.sm }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.md }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ color: palette.text, fontSize: typography.h1, fontWeight: "800" }}>Pastor</Text>
+            <Text style={{ color: palette.muted }}>{headerSubtitle || "Last updated: --"}</Text>
+          </View>
+          <View style={{ alignItems: "flex-end", gap: 4 }}>
+            <Text style={{ color: palette.muted, fontSize: typography.small }}>Privacy mode</Text>
+            <Switch
+              value={privacyMode}
+              onValueChange={togglePrivacyMode}
+              trackColor={{ false: "#334155", true: palette.primary }}
+              thumbColor={privacyMode ? palette.onPrimary : "#f4f4f5"}
+            />
+          </View>
+        </View>
+        <ChoicePillRow
+          options={pastorTabs}
+          value={activeTab}
+          onChange={(next) => setActiveTab(String(next || "overview"))}
+          mapLabel={(option) => option.label}
+        />
+      </View>
+
+      {loading ? (
+        <LoadingCards count={4} />
+      ) : (
+        <View style={{ gap: spacing.md }}>
+          {activeTab === "overview" ? (
+            <View style={{ gap: spacing.md }}>
+              {pastorOverview?.unavailable ? (
+                <Card style={{ gap: spacing.xs }}>
+                  <Text style={{ color: palette.text, fontWeight: "700" }}>Pastor overview is unavailable</Text>
+                  <Body muted>Run the pastor overview migrations to enable church leadership analytics.</Body>
+                </Card>
+              ) : null}
+              <Card
+                style={{
+                  gap: spacing.sm,
+                  borderColor: growthPulse.key === "UP" ? palette.primary : growthPulse.key === "DOWN" ? palette.danger : palette.border,
+                  backgroundColor: palette.focus,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.md }}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>Church pulse</Text>
+                    <Text style={{ color: growthPulseColor, fontWeight: "800", fontSize: typography.h1 }}>{growthPulseLabel}</Text>
+                    <Text style={{ color: palette.text }}>{pulseSummary}</Text>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{visitorSummary}</Text>
+                  </View>
+                  <View
+                    style={{
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      backgroundColor: palette.card,
+                      paddingVertical: spacing.sm,
+                      paddingHorizontal: spacing.md,
+                      gap: 2,
+                      minWidth: 120,
+                    }}
+                  >
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>4-week retention</Text>
+                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{retentionPct}</Text>
+                  </View>
+                </View>
+              </Card>
+
+              <View style={{ flexDirection: isWideLayout ? "row" : "column", gap: spacing.md }}>
+                <View style={{ flex: 1, gap: spacing.md }}>
+                  <Card style={{ gap: spacing.sm }}>
+                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Needs attention today</Text>
+                    {!attentionActiveRows.length ? (
+                      <Body muted>No urgent items. You're up to date.</Body>
+                    ) : (
+                      attentionActiveRows.map((row, index) => (
+                        <Pressable
+                          key={row.key}
+                          onPress={row.onPress}
+                          style={({ pressed }) => ({
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: spacing.sm,
+                            paddingVertical: spacing.sm,
+                            borderBottomWidth: index === attentionActiveRows.length - 1 ? 0 : 1,
+                            borderColor: palette.border,
+                            opacity: pressed ? 0.85 : 1,
+                          })}
+                        >
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flex: 1 }}>
+                            <View
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: 16,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                backgroundColor: palette.focus,
+                                borderWidth: 1,
+                                borderColor: palette.border,
+                              }}
+                            >
+                              <Text style={{ color: palette.primary, fontWeight: "800" }}>!</Text>
+                            </View>
+                            <Text style={{ color: palette.text, fontWeight: "700" }}>{row.label}</Text>
+                          </View>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+                            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{row.count}</Text>
+                            <Text style={{ color: palette.muted, fontSize: typography.h2 }}>{">"}</Text>
+                          </View>
+                        </Pressable>
+                      ))
+                    )}
+                  </Card>
+
+                  <Card style={{ gap: spacing.sm }}>
+                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Quick actions</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                      <QuickActionButton label="Plan a service" meta="Set date, team, and flow" onPress={openPlanService} />
+                      <QuickActionButton label="Record a guest" meta="Capture first-time visitor care" onPress={openRecordGuest} />
+                      <QuickActionButton label="Send announcement" meta="Broadcast to members" onPress={openSendAnnouncement} />
+                      <QuickActionButton
+                        label="Open check-in desk"
+                        meta="Launch live service check-ins"
+                        onPress={() => navigation.navigate("AdminCheckIns")}
+                      />
+                    </View>
+                  </Card>
+                </View>
+
+                <View style={{ flex: 1, gap: spacing.md }}>
+                  <Card style={{ gap: spacing.sm }}>
+                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>This Sunday snapshot</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                      <SnapshotTile
+                        label="Attendance"
+                        value={String(Number(snapshot?.attendanceThisSunday || 0))}
+                        onPress={() => setActiveTab("insights")}
+                        meta="Open growth insights"
+                      />
+                      <SnapshotTile
+                        label="New people"
+                        value={String(Number(snapshot?.newPeopleThisSunday || 0))}
+                        onPress={openRecordGuest}
+                        meta="Open follow-up flow"
+                      />
+                      <SnapshotTile
+                        label="Services today"
+                        value={String(Number(snapshot?.servicesToday || 0))}
+                        onPress={openPlanService}
+                        meta="Open services"
+                      />
+                      <SnapshotTile
+                        label="Church pulse"
+                        value={growthPulseLabel}
+                        valueColor={growthPulseColor}
+                        onPress={() => setActiveTab("insights")}
+                        meta="Open insights"
+                      />
+                    </View>
+                  </Card>
+
+                  <Card style={{ gap: spacing.sm }}>
+                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Attendance trend</Text>
+                    <TrendChart data={trendWeeks} />
+                    <View style={{ gap: 4 }}>
+                      <Text style={{ color: palette.muted }}>4-week retention: {retentionPct}</Text>
+                      <Text style={{ color: palette.muted }}>
+                        Returning vs first-time: {returningCount} / {firstTimeCount}
+                      </Text>
+                      <Text style={{ color: palette.muted }}>Attendance vs prior 4w: {attendancePulseLabel}</Text>
+                    </View>
+                  </Card>
+                </View>
+              </View>
+            </View>
+          ) : null}
+
+          {activeTab === "insights" ? (
+            <View style={{ gap: spacing.md }}>
+              <Card style={{ gap: spacing.sm }}>
+                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Growth insights (week-to-date)</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                  <MetricTile label="Attendees this week" value={String(Number(weeklySnapshot.currentWeek?.uniqueAttendees || 0))} />
+                  <MetricTile label="First-time this week" value={String(Number(weeklySnapshot.currentWeek?.firstTimeVisitors || 0))} />
+                  <MetricTile label="Returning this week" value={String(Number(weeklySnapshot.currentWeek?.returningVisitors || 0))} />
+                  <MetricTile
+                    label="Attendance vs last week"
+                    value={formatDelta(weeklySnapshot.currentWeek?.uniqueAttendees || 0, weeklySnapshot.previousWeek?.uniqueAttendees || 0)}
+                  />
+                </View>
+                <Body muted>
+                  Donor participation: {`${Number(weeklySnapshot.currentWeek?.donorParticipationRatePct || 0).toFixed(1)}%`} · This week giving:{" "}
+                  {money(weeklySnapshot.currentWeek?.givingAmount || 0)}
+                </Body>
+                <MiniActionRow
+                  actions={[
+                    ...(canOpenFinanceScreens ? [{ label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") }] : []),
+                    { label: "Insights details", onPress: () => openDrillIn("insights") },
+                  ]}
+                />
+                {insights?.unavailable ? <Body muted>Insights are temporarily unavailable for this role or church setup.</Body> : null}
+              </Card>
+            </View>
+          ) : null}
+
+          {activeTab === "services" ? (
+            <View style={{ gap: spacing.md }}>
+              <Card style={{ gap: spacing.sm }}>
+                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Services</Text>
+                {upcomingServices.length ? (
+                  upcomingServices.map((row) => (
+                    <View key={row.id} style={{ gap: 2, paddingVertical: 2 }}>
+                      <Text style={{ color: palette.text, fontWeight: "700" }}>
+                        {String(row?.serviceName || "Service").trim() || "Service"} · {formatDateLabel(row?.serviceDate)}
+                      </Text>
+                      <Body muted>{row?.campusName ? `Campus: ${row.campusName}` : "Campus: Main / Unassigned"}</Body>
+                    </View>
+                  ))
+                ) : (
+                  <Body muted>No published services found yet.</Body>
+                )}
+                <MiniActionRow
+                  actions={[
+                    { label: "Plan a service", onPress: () => navigation.navigate("ChurchLife") },
+                    { label: "Services details", onPress: () => openDrillIn("services") },
+                  ]}
+                />
+              </Card>
+            </View>
+          ) : null}
+
+          {activeTab === "followups" ? (
+            <View style={{ gap: spacing.md }}>
+              <Card style={{ gap: spacing.sm }}>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Follow-ups</Text>
+                  {followupFilterLabel ? <StatusChip label={followupFilterLabel} /> : null}
+                </View>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                  <MetricTile label="Open tasks" value={String(followupSummary.openCount)} />
+                  <MetricTile label="Urgent tasks" value={String(followupSummary.urgentCount)} />
+                  <MetricTile label="Assigned to me" value={String(followupSummary.assignedToMe)} />
+                </View>
+                {filteredFollowups.length ? (
+                  filteredFollowups.slice(0, 4).map((row, index) => (
+                    <View key={row.id || `followup-${index}`} style={{ gap: 2, paddingVertical: 2 }}>
+                      <Text style={{ color: palette.text, fontWeight: "700" }}>
+                        {maskSensitive(row?.title || row?.personName || "Follow-up", index, "Follow-up")}
+                      </Text>
+                      <Body muted>
+                        {maskSensitive(row?.personName || row?.visitorName || row?.memberName || "Member", index, "Member")} · Due{" "}
+                        {formatDateTimeLabel(row?.dueAt || row?.createdAt)}
+                      </Body>
+                    </View>
+                  ))
+                ) : (
+                  <Body muted>No follow-ups waiting right now.</Body>
+                )}
+                <MiniActionRow
+                  actions={[
+                    { label: "View all", onPress: () => openDrillIn("followups") },
+                    { label: "Home", onPress: () => navigation.navigate("ChurchLife") },
+                    ...(followupFilter ? [{ label: "Clear filter", onPress: () => setFollowupFilter("") }] : []),
+                  ]}
+                />
+              </Card>
+            </View>
+          ) : null}
+
+          {activeTab === "prayer" ? (
+            <View style={{ gap: spacing.md }}>
+              <Card style={{ gap: spacing.sm }}>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Prayer inbox</Text>
+                  {prayerFilterLabel ? <StatusChip label={prayerFilterLabel} /> : null}
+                </View>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                  <MetricTile label="New" value={String(prayerSummary.newCount)} />
+                  <MetricTile label="In progress" value={String(prayerSummary.inProgressCount)} />
+                  <MetricTile label="Assigned to me" value={String(prayerSummary.assignedToMeCount)} />
+                  <MetricTile label="Closed" value={String(prayerSummary.closedCount)} />
+                </View>
+                {filteredPrayerRequests.length ? (
+                  filteredPrayerRequests.slice(0, 4).map((row, index) => (
+                    <View key={row.id || `prayer-${index}`} style={{ gap: 2, paddingVertical: 2 }}>
+                      <Text style={{ color: palette.text, fontWeight: "700" }}>
+                        {maskSensitive(row?.subject || row?.memberName || "Prayer request", index, "Prayer request")}
+                      </Text>
+                      <Body muted>
+                        {maskSensitive(row?.memberName || row?.memberId || "Member", index, "Member")} ·{" "}
+                        {String(row?.status || "NEW").toUpperCase()}
+                      </Body>
+                    </View>
+                  ))
+                ) : (
+                  <Body muted>No prayer requests right now.</Body>
+                )}
+                <MiniActionRow
+                  actions={[
+                    { label: "View all", onPress: () => openDrillIn("prayer") },
+                    { label: "Home", onPress: () => navigation.navigate("ChurchLife") },
+                    ...(prayerFilter ? [{ label: "Clear filter", onPress: () => setPrayerFilter("") }] : []),
+                  ]}
+                />
+              </Card>
+            </View>
+          ) : null}
+
+          {activeTab === "broadcasts" ? (
+            <View style={{ gap: spacing.md }}>
+              <Card style={{ gap: spacing.sm }}>
+                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Broadcasts</Text>
+                {latestBroadcast ? (
+                  <>
+                    <Text style={{ color: palette.text, fontWeight: "700" }}>
+                      {String(latestBroadcast?.title || "Latest broadcast").trim() || "Latest broadcast"}
+                    </Text>
+                    <Body muted>
+                      {String(latestBroadcast?.status || "queued").toUpperCase()} · Audience {Number(latestBroadcast?.audienceCount || 0)} · Sent{" "}
+                      {formatDateTimeLabel(latestBroadcast?.sentAt || latestBroadcast?.createdAt)}
+                    </Body>
+                  </>
+                ) : (
+                  <Body muted>No broadcast history yet.</Body>
+                )}
+                {broadcasts.slice(1, 3).map((row, index) => (
+                  <View key={row.id || `broadcast-${index}`} style={{ gap: 2, paddingVertical: 2 }}>
+                    <Text style={{ color: palette.text, fontWeight: "700" }}>{String(row?.title || "Broadcast").trim() || "Broadcast"}</Text>
+                    <Body muted>
+                      {String(row?.status || "queued").toUpperCase()} · Audience {Number(row?.audienceCount || 0)} · Sent{" "}
+                      {formatDateTimeLabel(row?.sentAt || row?.createdAt)}
+                    </Body>
+                  </View>
+                ))}
+                <MiniActionRow
+                  actions={[
+                    { label: "Broadcast history", onPress: () => openDrillIn("broadcasts") },
+                    { label: "Send announcement", onPress: openSendAnnouncement },
+                  ]}
+                />
+              </Card>
+            </View>
+          ) : null}
+
+          {activeTab === "volunteers" ? (
+            <View style={{ gap: spacing.md }}>
+              <Card style={{ gap: spacing.sm }}>
+                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Volunteers</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                  <MetricTile label="Open terms" value={String(Number(volunteerAttention?.summary?.openTerms || 0))} />
+                  <MetricTile label="Reviews due (30d)" value={String(Number(volunteerAttention?.summary?.reviewsDue || 0))} />
+                  <MetricTile label="High load" value={String(Number(volunteerAttention?.summary?.highLoadMembers || 0))} />
+                  <MetricTile label="Overload" value={String(Number(volunteerAttention?.summary?.overloadMembers || 0))} />
+                </View>
+                <Body muted>
+                  Today schedules: {todayScheduleSummary.todaySchedules} · Assignments: {todayScheduleSummary.assignments} · Served:{" "}
+                  {todayScheduleSummary.served} · No-show: {todayScheduleSummary.noShow}
+                </Body>
+                {Array.isArray(volunteerAttention?.overloadMembers) && volunteerAttention.overloadMembers.length ? (
+                  volunteerAttention.overloadMembers.slice(0, 3).map((row, index) => (
+                    <View key={row?.memberPk || `overload-${index}`} style={{ gap: 2, paddingVertical: 2 }}>
+                      <Text style={{ color: palette.text, fontWeight: "700" }}>
+                        {maskSensitive(row?.memberName || row?.memberId || "Volunteer", index, "Volunteer")}
+                      </Text>
+                      <Body muted>Active roles: {Number(row?.activeRoles || 0)}</Body>
+                    </View>
+                  ))
+                ) : (
+                  <Body muted>No volunteer load alerts right now.</Body>
+                )}
+                <MiniActionRow
+                  actions={[
+                    { label: "Volunteer details", onPress: () => openDrillIn("volunteers") },
+                    { label: "Check-ins", onPress: () => navigation.navigate("AdminCheckIns") },
+                  ]}
+                />
+                {volunteerAttention?.unavailable ? (
+                  <Body muted>Volunteer governance metrics are temporarily unavailable for this role or church setup.</Body>
+                ) : null}
+              </Card>
+            </View>
+          ) : null}
+
+          {activeTab === "schedules" ? (
+            <View style={{ gap: spacing.md }}>
+              <Card style={{ gap: spacing.sm }}>
+                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Schedules</Text>
+                <Body muted>
+                  Today schedules: {todayScheduleSummary.todaySchedules} · Assignments: {todayScheduleSummary.assignments} · Served:{" "}
+                  {todayScheduleSummary.served} · No-show: {todayScheduleSummary.noShow}
+                </Body>
+                {upcomingScheduleRows.length ? (
+                  upcomingScheduleRows.map((row, index) => (
+                    <View key={row?.id || `schedule-${index}`} style={{ gap: 2, paddingVertical: 2 }}>
+                      <Text style={{ color: palette.text, fontWeight: "700" }}>
+                        {String(row?.title || row?.ministryName || "Schedule").trim() || "Schedule"} · {formatDateLabel(row?.scheduleDate)}
+                      </Text>
+                      <Body muted>
+                        Assignments {Number(row?.assignmentCount || 0)} · Served {Number(row?.servedCount || 0)} · No-show{" "}
+                        {Number(row?.noShowCount || 0)}
+                      </Body>
+                    </View>
+                  ))
+                ) : (
+                  <Body muted>No upcoming schedules found.</Body>
+                )}
+                <MiniActionRow
+                  actions={[
+                    { label: "Schedule details", onPress: () => openDrillIn("volunteers") },
+                    { label: "Home", onPress: () => navigation.navigate("ChurchLife") },
+                  ]}
+                />
+              </Card>
+            </View>
+          ) : null}
+        </View>
+      )}
+
       <ErrorBanner message={error} />
+
+      <Modal transparent animationType="fade" visible={announcementModalOpen} onRequestClose={closeAnnouncementModal}>
+        <View style={styles.modalBackdrop}>
+          <Card padding={0} style={{ width: "100%", maxWidth: 860, maxHeight: "94%", flex: 1, overflow: "hidden" }}>
+            <View
+              style={{
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.md,
+                borderBottomWidth: 1,
+                borderBottomColor: palette.border,
+                gap: spacing.sm,
+              }}
+            >
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.md }}>
+                <View style={{ flex: 1, gap: spacing.xs }}>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h1 }}>Send announcement</Text>
+                  <Text style={{ color: palette.muted }}>Compose and deliver a message to the selected church audience.</Text>
+                </View>
+                <Pressable onPress={closeAnnouncementModal} style={{ paddingVertical: 6, paddingHorizontal: spacing.sm }}>
+                  <Text style={{ color: palette.primary, fontWeight: "800" }}>Close</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: spacing.sm, padding: spacing.lg }}>
+              <TextField
+                label="Title"
+                value={announcementTitle}
+                onChangeText={setAnnouncementTitle}
+                placeholder="Sunday service update"
+                maxLength={140}
+              />
+
+              <View style={{ gap: spacing.xs }}>
+                <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>Audience</Text>
+                <ChoicePillRow
+                  options={broadcastSegments}
+                  value={announcementSegmentKey}
+                  onChange={(next) => {
+                    const key = String(next || "ALL_MEMBERS")
+                      .trim()
+                      .toUpperCase();
+                    setAnnouncementSegmentKey(key || "ALL_MEMBERS");
+                    if (key !== "TAG") setAnnouncementSegmentTag("");
+                  }}
+                  mapLabel={(option) => option?.label || option?.key || "Audience"}
+                />
+              </View>
+
+              {announcementRequiresTag ? (
+                <TextField
+                  label="Custom tag"
+                  value={announcementSegmentTag}
+                  onChangeText={setAnnouncementSegmentTag}
+                  placeholder="e.g. ushers"
+                  autoCapitalize="none"
+                  maxLength={120}
+                />
+              ) : null}
+
+              <View style={{ gap: spacing.xs }}>
+                <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>Message</Text>
+                <TextInput
+                  value={announcementBody}
+                  onChangeText={setAnnouncementBody}
+                  multiline
+                  numberOfLines={6}
+                  maxLength={2000}
+                  placeholder="Write your church announcement..."
+                  placeholderTextColor={palette.muted}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    borderRadius: radius.md,
+                    backgroundColor: palette.card,
+                    color: palette.text,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.sm,
+                    minHeight: 140,
+                    textAlignVertical: "top",
+                  }}
+                />
+              </View>
+              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                Selected audience: {announcementSegment?.label || "All members"}
+              </Text>
+            </ScrollView>
+
+            <View
+              style={{
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.md,
+                borderTopWidth: 1,
+                borderTopColor: palette.border,
+                gap: spacing.sm,
+              }}
+            >
+              <ErrorBanner message={announcementError} />
+              <PrimaryButton
+                label={announcementSending ? "Sending..." : "Send announcement"}
+                onPress={submitAnnouncement}
+                disabled={announcementSending}
+              />
+              <PrimaryButton
+                label="Cancel"
+                variant="secondary"
+                onPress={closeAnnouncementModal}
+                disabled={announcementSending}
+              />
+            </View>
+          </Card>
+        </View>
+      </Modal>
+
+      <Modal transparent animationType="fade" visible={!!drillIn?.visible} onRequestClose={closeDrillIn}>
+        <View style={styles.modalBackdrop}>
+          <Card style={{ width: "100%", maxWidth: 680, maxHeight: "85%", gap: spacing.md }}>
+            <View style={{ gap: spacing.xs }}>
+              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{drillIn?.title || "Details"}</Text>
+              {drillIn?.subtitle ? <Text style={{ color: palette.muted }}>{drillIn.subtitle}</Text> : null}
+            </View>
+
+            <ScrollView
+              style={{ maxHeight: 420 }}
+              contentContainerStyle={{
+                gap: spacing.xs,
+                paddingBottom: spacing.sm,
+              }}
+            >
+              {(Array.isArray(drillIn?.items) ? drillIn.items : []).length ? (
+                (Array.isArray(drillIn?.items) ? drillIn.items : []).map((item, index) => (
+                  <View
+                    key={item?.id || `item-${index}`}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      borderRadius: radius.md,
+                      backgroundColor: palette.focus,
+                      paddingVertical: spacing.sm,
+                      paddingHorizontal: spacing.sm,
+                      gap: spacing.xs,
+                    }}
+                  >
+                    <Text style={{ color: palette.text, fontWeight: "700" }}>{String(item?.title || "Item").trim() || "Item"}</Text>
+                    {item?.subtitle ? <Text style={{ color: palette.muted }}>{String(item.subtitle)}</Text> : null}
+                  </View>
+                ))
+              ) : (
+                <Body muted>No rows to display for this endpoint right now.</Body>
+              )}
+            </ScrollView>
+
+            <View style={{ gap: spacing.sm }}>
+              <PrimaryButton label="Close" variant="secondary" onPress={closeDrillIn} />
+            </View>
+          </Card>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -4678,7 +10722,7 @@ function AdminChurchScreen({ navigation }) {
       return;
     }
     if (!isAdmin) {
-      navigation.replace("Give");
+      navigation.replace(resolveMemberHomeRoute(profile));
       return;
     }
     loadChurch();
@@ -4756,6 +10800,7 @@ function AdminFundsScreen({ navigation }) {
   const { spacing, palette, typography } = useTheme();
   const { profile } = useContext(AuthContext);
   const [funds, setFunds] = useState([]);
+  const [churchJoinCode, setChurchJoinCode] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
@@ -4781,9 +10826,25 @@ function AdminFundsScreen({ navigation }) {
     try {
       setLoading(true);
       setError("");
-      const [res, recentRes] = await Promise.all([listFunds(true), getAdminRecentTransactions({ limit: 1 })]);
+      const [res, recentRes, churchRes] = await Promise.all([
+        listFunds(true),
+        getAdminRecentTransactions({ limit: 1 }),
+        getMyChurchProfile().catch(() => null),
+      ]);
       const rows = res?.funds || [];
       setFunds(rows);
+      let resolvedJoinCode = String(churchRes?.church?.joinCode || "").trim().toUpperCase();
+      if (!resolvedJoinCode && rows.length) {
+        try {
+          const qrRes = await getChurchQr({ fundId: rows[0]?.id });
+          resolvedJoinCode = String(qrRes?.qr?.payload?.joinCode || qrRes?.qrPayload?.joinCode || "")
+            .trim()
+            .toUpperCase();
+        } catch (_err) {
+          // Keep empty. We'll show a non-scannable warning instead of a broken payload QR.
+        }
+      }
+      setChurchJoinCode(resolvedJoinCode);
       setSummary({
         activeCount: rows.filter((fund) => fund.active).length,
         lastDonationAt: recentRes?.transactions?.[0]?.createdAt || null,
@@ -4807,7 +10868,7 @@ function AdminFundsScreen({ navigation }) {
       return;
     }
     if (!isAdmin) {
-      navigation.replace("Give");
+          navigation.replace(resolveMemberHomeRoute(nextProfile));
       return;
     }
     loadFunds();
@@ -4843,28 +10904,38 @@ function AdminFundsScreen({ navigation }) {
     }
   };
 
+  const buildFundGiveLink = useCallback(
+    (fund) => {
+      const joinCode = String(churchJoinCode || "").trim().toUpperCase();
+      const fundCode = String(fund?.code || "").trim();
+      if (!joinCode || !fundCode) return "";
+      const params = new URLSearchParams();
+      params.set("fund", fundCode);
+      return `https://churpay.com/g/${encodeURIComponent(joinCode)}?${params.toString()}`;
+    },
+    [churchJoinCode]
+  );
+
   const shareFundQr = async (fund) => {
-    const payload = JSON.stringify({
-      type: "churpay_donation",
-      churchId: profile?.churchId,
-      fundId: fund.id,
-      fundCode: fund.code,
-    });
+    const link = buildFundGiveLink(fund);
+    if (!link) {
+      Alert.alert("Join code missing", "Set your church join code in Church settings before sharing Fund QR links.");
+      return;
+    }
     await Share.share({
       title: `${fund.name} QR`,
-      message: `${fund.name}\n${payload}`,
+      message: `${fund.name}\n${link}`,
     });
   };
 
   const copyFundPayload = async (fund) => {
-    const payload = JSON.stringify({
-      type: "churpay_donation",
-      churchId: profile?.churchId,
-      fundId: fund.id,
-      fundCode: fund.code,
-    });
-    await Clipboard.setStringAsync(payload);
-    Alert.alert("Copied", "QR payload copied.");
+    const link = buildFundGiveLink(fund);
+    if (!link) {
+      Alert.alert("Join code missing", "Set your church join code in Church settings before copying Fund QR links.");
+      return;
+    }
+    await Clipboard.setStringAsync(link);
+    Alert.alert("Copied", "Give link copied.");
   };
 
   return (
@@ -4924,6 +10995,10 @@ function AdminFundsScreen({ navigation }) {
         <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />} contentContainerStyle={{ gap: spacing.sm, marginTop: spacing.md }}>
           {funds.map((f) => (
             <Card key={f.id} padding={spacing.md} style={{ gap: spacing.md }}>
+              {(() => {
+                const fundGiveLink = buildFundGiveLink(f);
+                return (
+                  <>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.sm }}>
                 <View>
                   <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700" }}>{f.name}</Text>
@@ -4937,16 +11012,25 @@ function AdminFundsScreen({ navigation }) {
 
               <View style={{ alignItems: "center", gap: spacing.sm }}>
                 <Text style={{ color: palette.muted }}>Fund QR</Text>
-                <QRCode value={JSON.stringify({ fundId: f.id, churchId: profile?.churchId, fundCode: f.code })} size={112} />
+                {fundGiveLink ? (
+                  <QRCode value={fundGiveLink} size={112} />
+                ) : (
+                  <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
+                    Set church join code in Church settings to generate a scannable QR link.
+                  </Text>
+                )}
                 <View style={{ width: "100%", flexDirection: "row", gap: spacing.xs }}>
                   <View style={{ flex: 1 }}>
-                    <PrimaryButton label="Share QR" variant="ghost" onPress={() => shareFundQr(f)} />
+                    <PrimaryButton label="Share QR" variant="ghost" onPress={() => shareFundQr(f)} disabled={!fundGiveLink} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <PrimaryButton label="Copy payload" variant="ghost" onPress={() => copyFundPayload(f)} />
+                    <PrimaryButton label="Copy give link" variant="ghost" onPress={() => copyFundPayload(f)} disabled={!fundGiveLink} />
                   </View>
                 </View>
               </View>
+                  </>
+                );
+              })()}
             </Card>
           ))}
           {funds.length === 0 ? (
@@ -4959,30 +11043,82 @@ function AdminFundsScreen({ navigation }) {
   );
 }
 
-function AdminCheckInsScreen({ navigation }) {
+function AdminCheckInsScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
-  const { profile } = useContext(AuthContext);
+  const { profile, logout } = useContext(AuthContext);
   const roleKey = normalizeStaffRole(profile?.role);
-  const canAccessStaffPortal = isStaffRole(profile?.role);
-  const canMemberCheckIn = isStaffMemberCheckInRole(profile?.role);
-  const canMemberLive = canMemberCheckIn || roleKey === "finance";
-  const canChildrenCheckIn = isStaffChildrenCheckInRole(profile?.role);
+  const kioskMode = isKioskMode(profile);
+  const memberHomeRoute = resolveMemberHomeRoute(profile);
+  const kioskDeviceMode = normalizeDeviceMode(
+    profile?.capabilities?.deviceMode || profile?.deviceMode || profile?.device_mode || ""
+  );
+  const kioskModeLabel = kioskDeviceMode
+    ? `${kioskDeviceMode === "DOOR" ? "Door" : kioskDeviceMode === "KIDS" ? "Kids" : "Visitor"} Tablet`
+    : "Kiosk Tablet";
+  const kioskAllowsMembers = !kioskMode || kioskDeviceMode === "DOOR" || kioskDeviceMode === "VISITOR";
+  const kioskAllowsChildren = !kioskMode || kioskDeviceMode === "KIDS";
+  const kioskAllowsEvents = !kioskMode || kioskDeviceMode === "DOOR" || kioskDeviceMode === "VISITOR";
+  const kioskVisitorOnly = kioskMode && kioskDeviceMode === "VISITOR";
+  const canAccessStaffPortal = isStaffRole(profile?.role, profile);
+  const baseCanMemberCheckIn = isStaffMemberCheckInRole(profile?.role, profile);
+  const baseCanChildrenCheckIn = isStaffChildrenCheckInRole(profile?.role, profile);
+  const canMemberCheckIn = baseCanMemberCheckIn && kioskAllowsMembers;
+  const canMemberLive = (baseCanMemberCheckIn || roleKey === "finance") && (!kioskMode || kioskDeviceMode === "DOOR");
+  const canMemberMode = canMemberCheckIn || canMemberLive;
+  const canEventDeskCheckIn = baseCanMemberCheckIn && kioskAllowsEvents;
+  const canChildrenCheckIn = baseCanChildrenCheckIn && kioskAllowsChildren;
+  const canOpenMemberHome = !!(profile?.organizationId || profile?.churchId) && !kioskMode;
+  const canProvisionMembers =
+    canAccessStaffPortal && (kioskMode || canMemberCheckIn || canChildrenCheckIn || canEventDeskCheckIn);
+  const defaultCheckInMode = canMemberMode
+    ? "members"
+    : canEventDeskCheckIn
+    ? "events"
+    : canChildrenCheckIn
+    ? "children"
+    : canProvisionMembers
+    ? "register"
+    : "members";
   const [services, setServices] = useState([]);
   const [selectedServiceId, setSelectedServiceId] = useState("");
-  const [activeMode, setActiveMode] = useState(canChildrenCheckIn && !canMemberCheckIn ? "children" : "members");
+  const [activeMode, setActiveMode] = useState(defaultCheckInMode);
+  const [checkInSubject, setCheckInSubject] = useState("member");
+  const [visitorDetailsExpanded, setVisitorDetailsExpanded] = useState(false);
   const [memberRef, setMemberRef] = useState("");
+  const [visitorName, setVisitorName] = useState("");
+  const [visitorPhone, setVisitorPhone] = useState("");
+  const [visitorEmail, setVisitorEmail] = useState("");
+  const [visitorDateOfBirth, setVisitorDateOfBirth] = useState("");
+  const [visitorAddress, setVisitorAddress] = useState("");
+  const [visitorCameWith, setVisitorCameWith] = useState("");
+  const [visitorHeardAbout, setVisitorHeardAbout] = useState("");
   const [notes, setNotes] = useState("");
   const [liveRows, setLiveRows] = useState([]);
   const [summary, setSummary] = useState({ total: 0, tapCount: 0, qrCount: 0, usherCount: 0, lastCheckInAt: null });
+  const [eventDeskEvents, setEventDeskEvents] = useState([]);
+  const [selectedEventId, setSelectedEventId] = useState("");
+  const [eventTicketValue, setEventTicketValue] = useState("");
+  const [eventRegistrationIdInput, setEventRegistrationIdInput] = useState("");
+  const [eventRegistrationKind, setEventRegistrationKind] = useState("MEMBER");
+  const [eventCheckInResult, setEventCheckInResult] = useState(null);
+  const [eventScannerVisible, setEventScannerVisible] = useState(false);
+  const [eventScannerBusy, setEventScannerBusy] = useState(false);
+  const [eventScannerLocked, setEventScannerLocked] = useState(false);
   const [childrenParentRef, setChildrenParentRef] = useState("");
+  const [childrenDeskFlow, setChildrenDeskFlow] = useState("PROFILED");
+  const [childrenRosterMode, setChildrenRosterMode] = useState("");
+  const [childrenRosterLoading, setChildrenRosterLoading] = useState(false);
   const [childrenHousehold, setChildrenHousehold] = useState([]);
   const [selectedHouseholdChildId, setSelectedHouseholdChildId] = useState("");
   const [walkInChildName, setWalkInChildName] = useState("");
+  const [walkInGuardianExpanded, setWalkInGuardianExpanded] = useState(false);
   const [walkInGuardianName, setWalkInGuardianName] = useState("");
   const [walkInGuardianPhone, setWalkInGuardianPhone] = useState("");
+  const [childrenRosterSearch, setChildrenRosterSearch] = useState("");
   const [childrenMethod, setChildrenMethod] = useState(roleKey === "teacher" ? "TEACHER" : "USHER");
   const [childrenNotes, setChildrenNotes] = useState("");
   const [childrenStatusFilter, setChildrenStatusFilter] = useState("open");
+  const [childrenAttendanceSearch, setChildrenAttendanceSearch] = useState("");
   const [childrenRows, setChildrenRows] = useState([]);
   const [childrenSummary, setChildrenSummary] = useState({
     total: 0,
@@ -4995,17 +11131,182 @@ function AdminCheckInsScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [childrenSubmitting, setChildrenSubmitting] = useState(false);
+  const [eventSubmitting, setEventSubmitting] = useState(false);
+  const [registerSubmitting, setRegisterSubmitting] = useState(false);
+  const [registerFirstName, setRegisterFirstName] = useState("");
+  const [registerLastName, setRegisterLastName] = useState("");
+  const [registerPhone, setRegisterPhone] = useState("");
+  const [registerEmail, setRegisterEmail] = useState("");
+  const [registerDateOfBirth, setRegisterDateOfBirth] = useState("");
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
+  const todayIso = useMemo(() => formatDateInput(new Date()), []);
   const recentMemberCheckInSubmissionsRef = useRef(new Map());
   const recentChildCheckInSubmissionsRef = useRef(new Map());
+  const handledDeskRouteTicketRef = useRef("");
+  const pendingDeskRouteEventIdRef = useRef("");
+  const redactKioskLabel = useCallback(
+    (value, index, fallback) => {
+      if (!kioskMode) return String(value || fallback || "").trim() || String(fallback || "");
+      return maskKioskIdentity(value, index, fallback);
+    },
+    [kioskMode]
+  );
+  const childKioskLabel = useCallback(
+    (value, index, fallback = "Child") => {
+      const plain = formatPersonName(value) || String(fallback || "");
+      // Teachers on kids desk must see child names to run check-in safely.
+      if (!kioskMode || roleKey === "teacher") return plain;
+      return maskKioskIdentity(plain, index, fallback);
+    },
+    [kioskMode, roleKey]
+  );
+  const signOutTablet = useCallback(async () => {
+    try {
+      await logout();
+    } catch (_err) {
+      // no-op
+    }
+  }, [logout]);
+  const isCheckInOpenService = useCallback(
+    (service) => {
+      if (!service || typeof service !== "object") return false;
+      if (service?.checkInOpen === false) return false;
+      if (service?.isClosed === true) return false;
+      if (service?.published === false) return false;
+      const serviceDate = String(service?.serviceDate || "").trim().slice(0, 10);
+      if (serviceDate && serviceDate < todayIso) return false;
+      return true;
+    },
+    [todayIso]
+  );
+  const resetLiveState = useCallback(() => {
+    setLiveRows([]);
+    setSummary({ total: 0, tapCount: 0, qrCount: 0, usherCount: 0, lastCheckInAt: null });
+  }, []);
+  const resetChildrenState = useCallback(() => {
+    setChildrenRows([]);
+    setChildrenSummary({
+      total: 0,
+      checkedInCount: 0,
+      checkedOutCount: 0,
+      lastCheckInAt: null,
+      lastPickupAt: null,
+    });
+  }, []);
+  const resetEventDeskState = useCallback(() => {
+    setEventDeskEvents([]);
+    setSelectedEventId("");
+    setEventTicketValue("");
+    setEventRegistrationIdInput("");
+    setEventCheckInResult(null);
+    setEventScannerVisible(false);
+    setEventScannerLocked(false);
+  }, []);
+  const isPermissionDeniedError = useCallback((err) => {
+    const status = Number(err?.status || 0);
+    const code = String(err?.code || err?.data?.code || "")
+      .trim()
+      .toUpperCase();
+    const message = String(err?.message || "")
+      .trim()
+      .toLowerCase();
+    return status === 403 || code === "CHURCH_LIFE_PERMISSION_DENIED" || message === "forbidden";
+  }, []);
 
   useEffect(() => {
-    if (canChildrenCheckIn && !canMemberCheckIn) setActiveMode("children");
-    if (!canChildrenCheckIn && !canMemberLive) setActiveMode("members");
+    const allowedModes = [];
+    if (canMemberMode) allowedModes.push("members");
+    if (canEventDeskCheckIn) allowedModes.push("events");
+    if (canChildrenCheckIn) allowedModes.push("children");
+    if (canProvisionMembers) allowedModes.push("register");
+    const nextMode = allowedModes.includes(activeMode) ? activeMode : allowedModes[0] || "members";
+    if (nextMode !== activeMode) setActiveMode(nextMode);
     setChildrenMethod(roleKey === "teacher" ? "TEACHER" : "USHER");
-  }, [canChildrenCheckIn, canMemberCheckIn, canMemberLive, roleKey]);
+    if (kioskVisitorOnly && checkInSubject !== "visitor") {
+      setCheckInSubject("visitor");
+    }
+  }, [
+    activeMode,
+    canChildrenCheckIn,
+    canEventDeskCheckIn,
+    canMemberMode,
+    canProvisionMembers,
+    checkInSubject,
+    kioskVisitorOnly,
+    roleKey,
+  ]);
+
+  useEffect(() => {
+    if (checkInSubject !== "visitor" && visitorDetailsExpanded) {
+      setVisitorDetailsExpanded(false);
+    }
+  }, [checkInSubject, visitorDetailsExpanded]);
+
+  useEffect(() => {
+    if (!String(walkInChildName || "").trim() && walkInGuardianExpanded) {
+      setWalkInGuardianExpanded(false);
+    }
+  }, [walkInChildName, walkInGuardianExpanded]);
+
+  useEffect(() => {
+    const requestedMode = String(route?.params?.mode || route?.params?.deskMode || "")
+      .trim()
+      .toLowerCase();
+    const requestedTicketRaw = String(route?.params?.ticket || route?.params?.ticketToken || "").trim();
+    const requestedEventId = String(route?.params?.eventId || "").trim();
+    const requestedTicket = extractEventTicketTokenFromValue(requestedTicketRaw);
+    let shouldClearParams = false;
+
+    if (UUID_REGEX.test(requestedEventId)) {
+      pendingDeskRouteEventIdRef.current = requestedEventId;
+      shouldClearParams = true;
+    }
+
+    if (requestedTicket && canEventDeskCheckIn && handledDeskRouteTicketRef.current !== requestedTicket) {
+      handledDeskRouteTicketRef.current = requestedTicket;
+      setActiveMode("events");
+      setEventTicketValue(requestedTicket);
+      setFeedback("Ticket loaded. Confirm the event, then tap Check in ticket.");
+      shouldClearParams = true;
+    }
+
+    if (["members", "events", "children", "register"].includes(requestedMode)) {
+      const allowedModes = [];
+      if (canMemberMode) allowedModes.push("members");
+      if (canEventDeskCheckIn) allowedModes.push("events");
+      if (canChildrenCheckIn) allowedModes.push("children");
+      if (canProvisionMembers) allowedModes.push("register");
+      if (allowedModes.includes(requestedMode) && requestedMode !== activeMode) {
+        setActiveMode(requestedMode);
+        shouldClearParams = true;
+      }
+    }
+
+    if (shouldClearParams && typeof navigation?.setParams === "function") {
+      navigation.setParams({
+        mode: undefined,
+        deskMode: undefined,
+        ticket: undefined,
+        ticketToken: undefined,
+        eventId: undefined,
+        source: undefined,
+      });
+    }
+  }, [
+    activeMode,
+    canChildrenCheckIn,
+    canEventDeskCheckIn,
+    canMemberMode,
+    canProvisionMembers,
+    navigation,
+    route?.params?.deskMode,
+    route?.params?.eventId,
+    route?.params?.mode,
+    route?.params?.ticket,
+    route?.params?.ticketToken,
+  ]);
 
   const refreshUnreadCount = useCallback(async () => {
     try {
@@ -5068,54 +11369,170 @@ function AdminCheckInsScreen({ navigation }) {
     [childrenStatusFilter]
   );
 
+  const loadChildrenHouseholdRoster = useCallback(
+    async ({ parentRef = "", includeAll = true, announce = false, source = "HOUSEHOLD" } = {}) => {
+      const ref = String(parentRef || "").trim();
+      const rosterSource = ["WALK_IN", "HOUSEHOLD"].includes(String(source || "").trim().toUpperCase())
+        ? String(source || "").trim().toUpperCase()
+        : "HOUSEHOLD";
+      const shouldIncludeAll = rosterSource === "WALK_IN" ? true : includeAll || !ref;
+      setChildrenRosterLoading(true);
+      try {
+        const res = await getAdminChurchLifeChildrenHousehold({
+          parentRef: rosterSource === "WALK_IN" || shouldIncludeAll ? "" : ref,
+          includeAll: rosterSource === "WALK_IN" ? true : shouldIncludeAll,
+          limit: 500,
+          source: rosterSource,
+        });
+        const rows = Array.isArray(res?.children) ? res.children : [];
+        setChildrenRosterMode(rosterSource);
+        setChildrenHousehold(rows);
+        setSelectedHouseholdChildId("");
+        if (announce) {
+          if (rosterSource === "WALK_IN") {
+            setFeedback(`Loaded ${rows.length} walk-in child record${rows.length === 1 ? "" : "s"}.`);
+          } else if (shouldIncludeAll) {
+            setFeedback(`Loaded ${rows.length} profiled child record${rows.length === 1 ? "" : "s"}.`);
+          } else {
+            const parentLabel = formatPersonName(res?.parent?.fullName || res?.parent?.memberId || ref) || ref;
+            setFeedback(`Loaded ${rows.length} profiled child record${rows.length === 1 ? "" : "s"} for ${parentLabel}.`);
+          }
+        }
+        return res;
+      } finally {
+        setChildrenRosterLoading(false);
+      }
+    },
+    []
+  );
+
+  const loadEventDeskEvents = useCallback(async () => {
+    const res = await listAdminChurchLifeEvents({
+      status: "PUBLISHED",
+      timeScope: "UPCOMING",
+      limit: 120,
+    });
+    const rows = Array.isArray(res?.events) ? res.events : [];
+    setEventDeskEvents(rows);
+    setSelectedEventId((prev) => {
+      const pendingEventId = String(pendingDeskRouteEventIdRef.current || "").trim();
+      if (pendingEventId && rows.some((row) => String(row?.id || "").trim() === pendingEventId)) {
+        pendingDeskRouteEventIdRef.current = "";
+        return pendingEventId;
+      }
+      const current = String(prev || "").trim();
+      if (current && rows.some((row) => String(row?.id || "") === current)) return current;
+      return String(rows[0]?.id || "");
+    });
+  }, []);
+
   const loadBundle = useCallback(async () => {
     if (!canAccessStaffPortal) return;
     try {
       setLoading(true);
       setError("");
-      const servicesRes = await listAdminChurchLifeServices({ limit: 120 });
+      const servicesRes = await listAdminChurchLifeServices({ limit: 120, activeOnly: true });
       const rows = Array.isArray(servicesRes?.services) ? servicesRes.services : [];
-      setServices(rows);
+      const openRows = rows.filter((row) => isCheckInOpenService(row));
+      setServices(openRows);
 
-      const keepCurrent = rows.some((service) => String(service?.id || "") === String(selectedServiceId || ""));
-      const fallbackServiceId = String(rows[0]?.id || "");
+      const keepCurrent = openRows.some((service) => String(service?.id || "") === String(selectedServiceId || ""));
+      const fallbackServiceId = String(openRows[0]?.id || "");
       const nextServiceId = keepCurrent ? String(selectedServiceId || "") : fallbackServiceId;
       setSelectedServiceId(nextServiceId);
       const tasks = [];
-      if (canMemberLive) tasks.push(loadLiveCheckIns(nextServiceId));
-      else {
-        setLiveRows([]);
-        setSummary({ total: 0, tapCount: 0, qrCount: 0, usherCount: 0, lastCheckInAt: null });
+      if (canMemberLive) {
+        tasks.push(
+          loadLiveCheckIns(nextServiceId).catch((err) => {
+            if (isPermissionDeniedError(err)) {
+              resetLiveState();
+              return;
+            }
+            throw err;
+          })
+        );
+      } else {
+        resetLiveState();
       }
-      if (canChildrenCheckIn) tasks.push(loadChildrenCheckIns(nextServiceId, childrenStatusFilter));
-      else {
-        setChildrenRows([]);
-        setChildrenSummary({
-          total: 0,
-          checkedInCount: 0,
-          checkedOutCount: 0,
-          lastCheckInAt: null,
-          lastPickupAt: null,
-        });
+      if (canChildrenCheckIn) {
+        tasks.push(
+          loadChildrenCheckIns(nextServiceId, childrenStatusFilter).catch((err) => {
+            if (isPermissionDeniedError(err)) {
+              resetChildrenState();
+              return;
+            }
+            resetChildrenState();
+            setError(err?.message || "Could not load children check-ins");
+          })
+        );
+        if (childrenRosterMode) {
+          tasks.push(
+            loadChildrenHouseholdRoster({
+              parentRef: childrenRosterMode === "WALK_IN" ? "" : childrenParentRef,
+              includeAll: childrenRosterMode === "WALK_IN" ? true : !String(childrenParentRef || "").trim(),
+              source: childrenRosterMode,
+            }).catch((err) => {
+              if (isPermissionDeniedError(err)) {
+                setChildrenHousehold([]);
+                setSelectedHouseholdChildId("");
+                return;
+              }
+              setChildrenHousehold([]);
+              setSelectedHouseholdChildId("");
+              setError(err?.message || "Could not load children roster");
+            })
+          );
+        } else {
+          setChildrenHousehold([]);
+          setSelectedHouseholdChildId("");
+        }
+      } else {
+        resetChildrenState();
+        setChildrenHousehold([]);
+        setSelectedHouseholdChildId("");
+      }
+      if (canEventDeskCheckIn) {
+        tasks.push(
+          loadEventDeskEvents().catch((err) => {
+            if (isPermissionDeniedError(err)) {
+              resetEventDeskState();
+              return;
+            }
+            throw err;
+          })
+        );
+      } else {
+        resetEventDeskState();
       }
       if (tasks.length) await Promise.all(tasks);
     } catch (e) {
       setError(e?.message || "Could not load check-ins");
-      setLiveRows([]);
-      setSummary({ total: 0, tapCount: 0, qrCount: 0, usherCount: 0, lastCheckInAt: null });
-      setChildrenRows([]);
-      setChildrenSummary({
-        total: 0,
-        checkedInCount: 0,
-        checkedOutCount: 0,
-        lastCheckInAt: null,
-        lastPickupAt: null,
-      });
+      resetLiveState();
+      resetChildrenState();
+      resetEventDeskState();
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [canAccessStaffPortal, canChildrenCheckIn, canMemberLive, childrenStatusFilter, loadChildrenCheckIns, loadLiveCheckIns, selectedServiceId]);
+  }, [
+    canAccessStaffPortal,
+    canChildrenCheckIn,
+    childrenParentRef,
+    childrenRosterMode,
+    canEventDeskCheckIn,
+    canMemberLive,
+    childrenStatusFilter,
+    isCheckInOpenService,
+    isPermissionDeniedError,
+    loadEventDeskEvents,
+    loadChildrenHouseholdRoster,
+    loadChildrenCheckIns,
+    loadLiveCheckIns,
+    resetChildrenState,
+    resetEventDeskState,
+    resetLiveState,
+    selectedServiceId,
+  ]);
 
   useEffect(() => {
     if (!profile) {
@@ -5123,10 +11540,10 @@ function AdminCheckInsScreen({ navigation }) {
       return;
     }
     if (!canAccessStaffPortal) {
-      navigation.replace("Give");
+        navigation.replace(resolveMemberHomeRoute(nextProfile));
       return;
     }
-    if (!profile?.churchId) {
+    if (!(profile?.organizationId || profile?.churchId)) {
       navigation.replace(isAdminRole(profile?.role) ? "AdminChurch" : "JoinChurch");
       return;
     }
@@ -5148,17 +11565,47 @@ function AdminCheckInsScreen({ navigation }) {
     if (!selectedServiceId || loading) return;
     const tasks = [];
     if (canMemberLive) {
-      tasks.push(loadLiveCheckIns(selectedServiceId).catch((e) => setError(e?.message || "Could not load live check-ins")));
+      tasks.push(
+        loadLiveCheckIns(selectedServiceId).catch((e) => {
+          if (isPermissionDeniedError(e)) {
+            resetLiveState();
+            return;
+          }
+          setError(e?.message || "Could not load live check-ins");
+        })
+      );
     }
     if (canChildrenCheckIn) {
       tasks.push(
-        loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch((e) =>
-          setError(e?.message || "Could not load children check-ins")
-        )
+        loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch((e) => {
+          if (isPermissionDeniedError(e)) {
+            resetChildrenState();
+            return;
+          }
+          setError(e?.message || "Could not load children check-ins");
+        })
       );
     }
     if (tasks.length) void Promise.all(tasks);
-  }, [canChildrenCheckIn, canMemberLive, childrenStatusFilter, selectedServiceId, loading, loadChildrenCheckIns, loadLiveCheckIns]);
+  }, [
+    canChildrenCheckIn,
+    canMemberLive,
+    childrenStatusFilter,
+    isPermissionDeniedError,
+    selectedServiceId,
+    loading,
+    loadChildrenCheckIns,
+    loadLiveCheckIns,
+    resetChildrenState,
+    resetLiveState,
+  ]);
+
+  useEffect(() => {
+    if (activeMode !== "events" && eventScannerVisible) {
+      setEventScannerVisible(false);
+      setEventScannerLocked(false);
+    }
+  }, [activeMode, eventScannerVisible]);
 
   const onCheckIn = async () => {
     let throttleKey = "";
@@ -5168,10 +11615,25 @@ function AdminCheckInsScreen({ navigation }) {
       setFeedback("");
       if (!canMemberCheckIn) throw new Error("Your role cannot perform member check-ins.");
       const serviceId = String(selectedServiceId || "").trim();
+      const visitorMode = kioskVisitorOnly || String(checkInSubject || "member").toLowerCase() === "visitor";
       const member = String(memberRef || "").trim();
+      const visitorNameValue = String(visitorName || "").trim();
+      const visitorPhoneValue = String(visitorPhone || "").trim();
+      const visitorEmailValue = String(visitorEmail || "").trim().toLowerCase();
+      const visitorDateOfBirthInput = String(visitorDateOfBirth || "").trim();
+      const visitorDateOfBirthValue = normalizeBirthDateInput(visitorDateOfBirthInput);
+      const visitorAddressValue = String(visitorAddress || "").trim();
+      const visitorCameWithValue = String(visitorCameWith || "").trim();
+      const visitorHeardAboutValue = String(visitorHeardAbout || "").trim();
       if (!serviceId) throw new Error("Select a service first.");
-      if (!member) throw new Error("Member reference is required.");
-      throttleKey = `${serviceId}:${member.toLowerCase()}`;
+      if (visitorMode) {
+        if (!visitorNameValue) throw new Error("Visitor name is required.");
+        if (!visitorDateOfBirthValue) throw new Error("Visitor date of birth is required (DD-MM-YYYY).");
+        throttleKey = `${serviceId}:visitor:${visitorNameValue.toLowerCase()}:${visitorPhoneValue.toLowerCase()}:${visitorEmailValue}`;
+      } else {
+        if (!member) throw new Error("Member reference is required.");
+        throttleKey = `${serviceId}:member:${member.toLowerCase()}`;
+      }
       submittedAt = Date.now();
       const previous = Number(recentMemberCheckInSubmissionsRef.current.get(throttleKey) || 0);
       if (previous && submittedAt - previous < CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS) {
@@ -5181,20 +11643,51 @@ function AdminCheckInsScreen({ navigation }) {
       setSubmitting(true);
       const res = await createAdminChurchLifeUsherCheckIn({
         serviceId,
-        memberRef: member,
+        checkInSubject: visitorMode ? "VISITOR" : "MEMBER",
+        memberRef: visitorMode ? undefined : member,
+        visitorName: visitorMode ? visitorNameValue : undefined,
+        visitorPhone: visitorMode ? visitorPhoneValue || undefined : undefined,
+        visitorEmail: visitorMode ? visitorEmailValue || undefined : undefined,
+        visitorDateOfBirth: visitorMode ? visitorDateOfBirthValue || undefined : undefined,
+        visitorAddress: visitorMode ? visitorAddressValue || undefined : undefined,
+        visitorCameWith: visitorMode ? visitorCameWithValue || undefined : undefined,
+        visitorHeardAbout: visitorMode ? visitorHeardAboutValue || undefined : undefined,
         notes: String(notes || "").trim() || undefined,
       });
-      const memberLabel = res?.checkIn?.memberName || res?.checkIn?.memberId || member;
-      const actionLabel = res?.idempotent ? "was already checked in (existing record reused)" : "checked in successfully";
-      setFeedback(`${memberLabel} ${actionLabel}.`);
+      if (kioskMode) {
+        if (visitorMode) {
+          setFeedback(res?.idempotent ? "Visitor was already checked in." : "Visitor checked in successfully.");
+        } else {
+          setFeedback(res?.idempotent ? "Check-in already exists for this member." : "Member checked in successfully.");
+        }
+      } else {
+        if (visitorMode) {
+          const visitorLabel = res?.visitor?.name || visitorNameValue || "Visitor";
+          const actionLabel = res?.idempotent ? "was already checked in (existing record reused)" : "checked in successfully";
+          setFeedback(`${visitorLabel} ${actionLabel}.`);
+        } else {
+          const memberLabel = formatChurchLifeMemberLabel(res?.checkIn, member);
+          const actionLabel = res?.idempotent ? "was already checked in (existing record reused)" : "checked in successfully";
+          setFeedback(`${memberLabel} ${actionLabel}.`);
+        }
+      }
       setMemberRef("");
+      setVisitorName("");
+      setVisitorPhone("");
+      setVisitorEmail("");
+      setVisitorDateOfBirth("");
+      setVisitorAddress("");
+      setVisitorCameWith("");
+      setVisitorHeardAbout("");
       setNotes("");
-      await loadLiveCheckIns(serviceId);
+      if (canMemberLive) {
+        await loadLiveCheckIns(serviceId);
+      }
     } catch (e) {
       if (throttleKey) {
         recentMemberCheckInSubmissionsRef.current.delete(throttleKey);
       }
-      setError(e?.message || "Could not check in member");
+      setError(e?.message || "Could not complete check-in");
     } finally {
       const cutoff = (submittedAt || Date.now()) - CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS * 6;
       for (const [key, timestamp] of recentMemberCheckInSubmissionsRef.current.entries()) {
@@ -5206,20 +11699,182 @@ function AdminCheckInsScreen({ navigation }) {
     }
   };
 
-  const onFindChildrenHousehold = async () => {
+  const onRegisterDeskMember = async () => {
+    try {
+      setError("");
+      setFeedback("");
+      if (!canProvisionMembers) throw new Error("This kiosk cannot register members.");
+      const firstName = String(registerFirstName || "").trim();
+      const lastName = String(registerLastName || "").trim();
+      const fullName = combineNameParts(firstName, lastName);
+      const phone = String(registerPhone || "").trim();
+      const email = String(registerEmail || "").trim().toLowerCase();
+      const normalizedDateOfBirth = normalizeBirthDateInput(registerDateOfBirth);
+      if (!firstName) throw new Error("Name is required.");
+      if (!lastName) throw new Error("Surname is required.");
+      if (!phone && !email) throw new Error("Phone or email is required.");
+      if (!normalizedDateOfBirth) throw new Error("Date of birth is required (DD-MM-YYYY).");
+
+      setRegisterSubmitting(true);
+      const response = await registerAdminChurchLifeMember({
+        fullName,
+        phone: phone || undefined,
+        email: email || undefined,
+        dateOfBirth: normalizedDateOfBirth,
+      });
+      const memberLabel =
+        String(response?.member?.fullName || response?.member?.memberId || fullName).trim() || "Member";
+      setFeedback(
+        response?.existing
+          ? `${memberLabel} already existed. Profile refreshed and ready for app activation.`
+          : `${memberLabel} captured successfully. Ask them to create password in the app and verify email.`
+      );
+      setRegisterFirstName("");
+      setRegisterLastName("");
+      setRegisterPhone("");
+      setRegisterEmail("");
+      setRegisterDateOfBirth("");
+    } catch (e) {
+      setError(e?.message || "Could not register member");
+    } finally {
+      setRegisterSubmitting(false);
+    }
+  };
+
+  const onEventDeskCheckIn = async () => {
+    try {
+      setError("");
+      setFeedback("");
+      if (!canEventDeskCheckIn) throw new Error("Your role cannot process event ticket check-ins.");
+      const eventId = String(selectedEventId || "").trim();
+      if (!eventId) throw new Error("Select an event first.");
+      const rawTicketValue = String(eventTicketValue || "").trim();
+      const ticketToken = extractEventTicketTokenFromValue(rawTicketValue);
+      const registrationId = String(eventRegistrationIdInput || "").trim();
+      if (!ticketToken && !registrationId) {
+        throw new Error("Paste ticket QR/link or enter a registration id.");
+      }
+
+      setEventSubmitting(true);
+      const res = await checkInAdminChurchLifeEvent(eventId, {
+        ticketToken: ticketToken || undefined,
+        ticketValue: !ticketToken && rawTicketValue ? rawTicketValue : undefined,
+        registrationId: registrationId || undefined,
+        registrationKind: registrationId ? eventRegistrationKind : undefined,
+      });
+      setEventCheckInResult(res || null);
+      setEventTicketValue("");
+      setEventRegistrationIdInput("");
+
+      const normalizedEventId = String(res?.event?.id || eventId).trim();
+      if (normalizedEventId) {
+        setEventDeskEvents((prev) => {
+          const list = Array.isArray(prev) ? prev : [];
+          const existing = list.some((row) => String(row?.id || "").trim() === normalizedEventId);
+          if (!existing) return list;
+          return list.map((row) =>
+            String(row?.id || "").trim() === normalizedEventId
+              ? { ...row, ...(res?.event || {}) }
+              : row
+          );
+        });
+      }
+
+      const eventTitle = String(res?.event?.title || "event").trim() || "event";
+      if (kioskMode) {
+        setFeedback(res?.idempotent ? `Ticket already checked in for ${eventTitle}.` : `Ticket checked in for ${eventTitle}.`);
+      } else {
+        const holderName =
+          String(res?.ticket?.holderName || res?.registration?.memberName || res?.registration?.fullName || "").trim() ||
+          "Attendee";
+        setFeedback(
+          res?.idempotent
+            ? `${holderName} was already checked in for ${eventTitle}.`
+            : `${holderName} checked in for ${eventTitle}.`
+        );
+      }
+    } catch (e) {
+      setError(e?.message || "Could not check in event ticket");
+    } finally {
+      setEventSubmitting(false);
+    }
+  };
+
+  const onCloseEventScanner = useCallback(() => {
+    setEventScannerVisible(false);
+    setEventScannerLocked(false);
+  }, []);
+
+  const onOpenEventScanner = useCallback(async () => {
+    try {
+      setError("");
+      setFeedback("");
+      if (!canEventDeskCheckIn) throw new Error("Your role cannot process event ticket check-ins.");
+      if (!ExpoCameraView) {
+        throw new Error("Camera scanner is unavailable in this app build. Please update the app.");
+      }
+      setEventScannerBusy(true);
+      let permission = null;
+      if (typeof getExpoCameraPermissionsAsync === "function") {
+        permission = await getExpoCameraPermissionsAsync();
+      }
+      if (!isCameraPermissionGranted(permission) && typeof requestExpoCameraPermissionsAsync === "function") {
+        permission = await requestExpoCameraPermissionsAsync();
+      }
+      if (!isCameraPermissionGranted(permission) && typeof requestExpoCameraPermissionsAsync === "function") {
+        throw new Error("Camera permission denied. Enable camera access in phone settings.");
+      }
+      setEventScannerLocked(false);
+      setEventScannerVisible(true);
+    } catch (e) {
+      setError(e?.message || "Could not open camera scanner");
+    } finally {
+      setEventScannerBusy(false);
+    }
+  }, [canEventDeskCheckIn]);
+
+  const onEventQrScanned = useCallback(
+    (scanResult) => {
+      if (eventScannerLocked) return;
+      const rawValue = String(scanResult?.data || "").trim();
+      if (!rawValue) return;
+      setEventScannerLocked(true);
+      const parsedTicket = extractEventTicketTokenFromValue(rawValue);
+      const finalTicketValue = parsedTicket || rawValue;
+      setEventTicketValue(finalTicketValue);
+      setEventRegistrationIdInput("");
+      setEventCheckInResult(null);
+      try {
+        const parsedUrl = new URL(rawValue, "https://api.churpay.com");
+        const scannedEventId = String(parsedUrl.searchParams.get("eventId") || parsedUrl.searchParams.get("event") || "").trim();
+        if (UUID_REGEX.test(scannedEventId)) {
+          setSelectedEventId(scannedEventId);
+        }
+      } catch (_err) {
+        // Ignore URL parse errors for plain QR token values.
+      }
+      setEventScannerVisible(false);
+      setFeedback("Ticket scanned. Tap Check in ticket.");
+      setTimeout(() => setEventScannerLocked(false), 600);
+    },
+    [eventScannerLocked]
+  );
+
+  const onFindChildrenHousehold = async (source = "HOUSEHOLD") => {
     try {
       setError("");
       setFeedback("");
       if (!canChildrenCheckIn) throw new Error("Your role cannot access children's household data.");
       const ref = String(childrenParentRef || "").trim();
-      if (!ref) throw new Error("Parent reference is required.");
-      const res = await getAdminChurchLifeChildrenHousehold({ parentRef: ref, limit: 120 });
-      const rows = Array.isArray(res?.children) ? res.children : [];
-      setChildrenHousehold(rows);
-      const firstActive = rows.find((row) => row?.active !== false) || rows[0] || null;
-      setSelectedHouseholdChildId(String(firstActive?.id || ""));
-      const parentLabel = res?.parent?.fullName || res?.parent?.memberId || ref;
-      setFeedback(`Loaded ${rows.length} child profile(s) for ${parentLabel}.`);
+      const rosterSource = String(source || "HOUSEHOLD")
+        .trim()
+        .toUpperCase();
+      await loadChildrenHouseholdRoster({
+        parentRef: rosterSource === "WALK_IN" ? "" : ref,
+        includeAll: rosterSource === "WALK_IN" ? true : !ref,
+        announce: true,
+        source: rosterSource,
+      });
     } catch (e) {
       setChildrenHousehold([]);
       setSelectedHouseholdChildId("");
@@ -5235,15 +11890,60 @@ function AdminCheckInsScreen({ navigation }) {
       setFeedback("");
       if (!canChildrenCheckIn) throw new Error("Your role cannot perform children check-ins.");
       const serviceId = String(selectedServiceId || "").trim();
-      const householdChildId = String(selectedHouseholdChildId || "").trim();
-      const childName = String(walkInChildName || "").trim();
-      const parentName = String(walkInGuardianName || "").trim();
+      const selectedChildRef = String(selectedHouseholdChildId || "").trim();
+      const selectedChild =
+        filteredChildrenHousehold.find(
+          (child) => String(child?.selectionKey || child?.id || "").trim() === selectedChildRef
+        ) ||
+        childrenHousehold.find(
+          (child) => String(child?.selectionKey || child?.id || "").trim() === selectedChildRef
+        ) || null;
+      const selectedChildSource = resolveKidsRosterSource(selectedChild);
+      const selectedChildSignature = buildKidsRosterSignature(selectedChild);
+      const matchedHouseholdRows =
+        selectedChildSource === "WALK_IN" || !selectedChild
+          ? []
+          : childrenHousehold.filter((child) => {
+              if (resolveKidsRosterSource(child) !== "HOUSEHOLD") return false;
+              const selectedChildPk = String(selectedChild?.childMemberPk || "").trim();
+              if (selectedChildPk && String(child?.childMemberPk || "").trim() === selectedChildPk) return true;
+              const selectedChildMemberId = String(selectedChild?.childMemberId || "").trim().toLowerCase();
+              if (selectedChildMemberId && String(child?.childMemberId || "").trim().toLowerCase() === selectedChildMemberId) return true;
+              const selectedParentPk = String(selectedChild?.parentMemberPk || "").trim();
+              if (selectedParentPk && String(child?.parentMemberPk || "").trim() === selectedParentPk) return true;
+              const selectedParentMemberId = String(selectedChild?.parentMemberId || "").trim().toLowerCase();
+              if (selectedParentMemberId && String(child?.parentMemberId || "").trim().toLowerCase() === selectedParentMemberId) return true;
+              if (selectedChildSignature && buildKidsRosterSignature(child) === selectedChildSignature) return true;
+              return false;
+            });
+      const selectedHouseholdChildIds = Array.isArray(selectedChild?.householdChildIds)
+        ? selectedChild.householdChildIds
+        : [];
+      const householdChildCandidates = [
+        String(selectedChild?.id || "").trim(),
+        ...matchedHouseholdRows.flatMap((child) => [
+          String(child?.id || "").trim(),
+          String(child?.selectionKey || "").trim(),
+          ...(Array.isArray(child?.householdChildIds) ? child.householdChildIds.map((id) => String(id || "").trim()) : []),
+        ]),
+        ...selectedHouseholdChildIds.map((id) => String(id || "").trim()),
+        selectedChildRef,
+      ].filter((id, index, list) => UUID_REGEX.test(id) && list.indexOf(id) === index);
+      const householdChildId =
+        selectedChildSource !== "WALK_IN" && householdChildCandidates.length ? householdChildCandidates[0] : "";
+      const childName = formatPersonName(walkInChildName);
+      const parentName = formatPersonName(walkInGuardianName);
       const parentPhone = String(walkInGuardianPhone || "").trim();
+      const effectiveChildName =
+        childName || formatPersonName(selectedChild?.childName || selectedChild?.childMemberName || "");
+      const effectiveParentName = parentName || formatPersonName(selectedChild?.parentMemberName || "");
+      const effectiveParentPhone = parentPhone || String(selectedChild?.parentPhone || "").trim();
+      const effectiveParentEmail = String(selectedChild?.parentEmail || "").trim();
       if (!serviceId) throw new Error("Select a service first.");
-      if (!householdChildId && !childName) {
+      if (!householdChildId && !effectiveChildName) {
         throw new Error("Select a household child or enter a walk-in child name.");
       }
-      const childRef = householdChildId || childName.toLowerCase();
+      const childRef = householdChildId || selectedChildRef || effectiveChildName.toLowerCase();
       throttleKey = `${serviceId}:${childRef}`;
       submittedAt = Date.now();
       const previous = Number(recentChildCheckInSubmissionsRef.current.get(throttleKey) || 0);
@@ -5255,9 +11955,11 @@ function AdminCheckInsScreen({ navigation }) {
       const res = await createAdminChurchLifeChildCheckIn({
         serviceId,
         householdChildId: householdChildId || undefined,
-        childName: !householdChildId ? childName : undefined,
-        parentName: !householdChildId && parentName ? parentName : undefined,
-        parentPhone: !householdChildId && parentPhone ? parentPhone : undefined,
+        householdChildIds: householdChildCandidates.length ? householdChildCandidates : undefined,
+        childName: !householdChildId ? effectiveChildName : undefined,
+        parentName: !householdChildId && effectiveParentName ? effectiveParentName : undefined,
+        parentPhone: !householdChildId && effectiveParentPhone ? effectiveParentPhone : undefined,
+        parentEmail: !householdChildId && effectiveParentEmail ? effectiveParentEmail : undefined,
         checkInMethod: childrenMethod,
         checkInNotes: String(childrenNotes || "").trim() || undefined,
       });
@@ -5267,14 +11969,34 @@ function AdminCheckInsScreen({ navigation }) {
         setWalkInChildName("");
         setWalkInGuardianName("");
         setWalkInGuardianPhone("");
+        setWalkInGuardianExpanded(false);
       }
-      setFeedback(`${childLabel} checked in successfully.`);
+      setFeedback(kioskMode ? "Child checked in successfully." : `${childLabel} checked in successfully.`);
       const tasks = [loadChildrenCheckIns(serviceId, childrenStatusFilter)];
+      if (childrenRosterMode) {
+        tasks.push(
+          loadChildrenHouseholdRoster({
+            parentRef: childrenRosterMode === "WALK_IN" ? "" : childrenParentRef,
+            includeAll: childrenRosterMode === "WALK_IN" ? true : !String(childrenParentRef || "").trim(),
+            source: childrenRosterMode,
+          })
+        );
+      }
       if (canMemberLive) tasks.push(loadLiveCheckIns(serviceId));
       await Promise.all(tasks);
     } catch (e) {
       if (throttleKey) {
         recentChildCheckInSubmissionsRef.current.delete(throttleKey);
+      }
+      const duplicateCode = String(e?.code || "").trim().toUpperCase();
+      if (duplicateCode === "CHILD_ALREADY_CHECKED_IN" || duplicateCode === "WALK_IN_CHILD_ALREADY_CHECKED_IN") {
+        const duplicateLabel =
+          formatPersonName(e?.data?.checkIn?.childName || e?.data?.checkIn?.childMemberId || "Child") || "Child";
+        setFeedback(`${duplicateLabel} is already checked in for this service.`);
+        if (selectedServiceId) {
+          await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {});
+        }
+        return;
       }
       setError(e?.message || "Could not check in child");
     } finally {
@@ -5299,7 +12021,7 @@ function AdminCheckInsScreen({ navigation }) {
       await pickupAdminChurchLifeChildCheckIn(id, {
         checkoutMethod: roleKey === "teacher" ? "TEACHER" : "USHER",
       });
-      setFeedback(`${childLabel || "Child"} checked out successfully.`);
+      setFeedback(kioskMode ? "Child checked out successfully." : `${childLabel || "Child"} checked out successfully.`);
       await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter);
     } catch (e) {
       setError(e?.message || "Could not complete child pickup");
@@ -5309,92 +12031,442 @@ function AdminCheckInsScreen({ navigation }) {
   };
 
   const selectedService = services.find((service) => String(service?.id || "") === String(selectedServiceId || "")) || null;
+  const selectedEvent = eventDeskEvents.find((event) => String(event?.id || "") === String(selectedEventId || "")) || null;
   const roleBadge = roleKey === "teacher" ? "Teacher Workspace" : "Staff Workspace";
-  const modeOptions = [
-    ...(canMemberLive ? [{ value: "members", label: canMemberCheckIn ? "Member check-ins" : "Live attendance" }] : []),
-    ...(canChildrenCheckIn ? [{ value: "children", label: "Children's Church" }] : []),
-  ];
+  const deskCards = useMemo(
+    () =>
+      [
+        ...(canMemberMode
+          ? [
+              {
+                key: "members",
+                label: canMemberCheckIn ? (kioskVisitorOnly ? "Visitor desk" : "Door desk") : "Live attendance",
+                description: canMemberCheckIn
+                  ? kioskVisitorOnly
+                    ? "Capture visitors quickly and keep the line moving."
+                    : "Check members and visitors in for the active service."
+                  : "Watch member attendance update in real time.",
+                summary: selectedService
+                  ? formatServiceLabel(selectedService)
+                  : canMemberCheckIn
+                  ? "Choose a service for arrivals."
+                  : `${summary.total} checked in so far`,
+                heroTitle: canMemberCheckIn ? (kioskVisitorOnly ? "Visitor desk" : "Door desk") : "Live attendance",
+                heroSubtitle: canMemberCheckIn
+                  ? "Run arrivals, capture visitors, and keep service entry flowing."
+                  : "Keep an eye on live service attendance without opening extra tools.",
+              },
+            ]
+          : []),
+        ...(canEventDeskCheckIn
+          ? [
+              {
+                key: "events",
+                label: "Event desk",
+                description: "Scan tickets, paste links, and confirm event entry.",
+                summary: selectedEvent
+                  ? selectedEvent.title || "Event selected"
+                  : eventDeskEvents.length
+                  ? `${eventDeskEvents.length} published event${eventDeskEvents.length === 1 ? "" : "s"}`
+                  : "No event selected yet.",
+                heroTitle: "Event desk",
+                heroSubtitle: "Handle event access with ticket scans, pasted links, or manual registration lookup.",
+              },
+            ]
+          : []),
+        ...(canChildrenCheckIn
+          ? [
+              {
+                key: "children",
+                label: "Kids desk",
+                description: "Check children in safely and complete pickup from one desk.",
+                summary: selectedService
+                  ? formatServiceLabel(selectedService)
+                  : `${childrenSummary.checkedInCount} child${childrenSummary.checkedInCount === 1 ? "" : "ren"} checked in`,
+                heroTitle: "Kids desk",
+                heroSubtitle: "Run children check-in and pickup with one focused workflow.",
+              },
+            ]
+          : []),
+        ...(canProvisionMembers
+          ? [
+              {
+                key: "register",
+                label: "Registration",
+                description: "Capture a member profile now and let them activate later in the app.",
+                summary: "Name, contact details, and date of birth are captured here.",
+                heroTitle: "Registration desk",
+                heroSubtitle: "Register unactivated members without pulling staff into other desk flows.",
+              },
+            ]
+          : []),
+      ].filter(Boolean),
+    [
+      canChildrenCheckIn,
+      canEventDeskCheckIn,
+      canMemberCheckIn,
+      canMemberMode,
+      canProvisionMembers,
+      childrenSummary.checkedInCount,
+      eventDeskEvents.length,
+      kioskVisitorOnly,
+      selectedEvent,
+      selectedService,
+      summary.total,
+    ]
+  );
+  const activeDeskCard = deskCards.find((desk) => desk.key === activeMode) || deskCards[0] || null;
+  const filteredChildrenHousehold = useMemo(() => {
+    const needle = String(childrenRosterSearch || "")
+      .trim()
+      .toLowerCase();
+    const rows = Array.isArray(childrenHousehold) ? [...childrenHousehold] : [];
+    const profiledRows = rows.filter((child) => isChildrenChurchRosterProfile(child));
+    const profiledSignatures = new Set(profiledRows.map((child) => buildKidsRosterSignature(child)).filter(Boolean));
+    const seenWalkInKeys = new Set();
+    const seenWalkInSignatures = new Set();
+    const walkInRows = rows.filter((child) => resolveKidsRosterSource(child) === "WALK_IN").filter((child) => {
+      const ageGroup = String(child?.childAgeGroup || child?.ageGroup || "")
+        .trim()
+        .toUpperCase();
+      if (ageGroup === "ADULT" || ageGroup === "SENIOR") return false;
+      const selectionKey = String(child?.selectionKey || child?.id || "").trim();
+      if (selectionKey) {
+        if (seenWalkInKeys.has(selectionKey)) return false;
+        seenWalkInKeys.add(selectionKey);
+      }
+      const signature = buildKidsRosterSignature(child);
+      if (signature) {
+        if (profiledSignatures.has(signature) || seenWalkInSignatures.has(signature)) return false;
+        seenWalkInSignatures.add(signature);
+      }
+      return true;
+    });
+    const scopedRows =
+      childrenRosterMode === "WALK_IN"
+        ? walkInRows
+        : childrenRosterMode === "HOUSEHOLD"
+        ? profiledRows
+        : [];
+    const filtered = needle
+      ? scopedRows.filter((child) =>
+          [
+            child?.childName,
+            child?.childMemberName,
+            child?.childMemberId,
+            child?.childAgeGroup,
+            child?.ageGroup,
+            child?.schoolGrade,
+            child?.parentMemberName,
+            child?.parentPhone,
+            child?.parentEmail,
+            child?.source,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase()
+            .includes(needle)
+        )
+      : scopedRows;
+    return filtered.sort((a, b) => {
+      const childCompare = String(a?.childName || a?.childMemberName || a?.childMemberId || "")
+        .toLowerCase()
+        .localeCompare(String(b?.childName || b?.childMemberName || b?.childMemberId || "").toLowerCase());
+      if (childCompare !== 0) return childCompare;
+      return formatParentDisplayName(a, "")
+        .toLowerCase()
+        .localeCompare(formatParentDisplayName(b, "").toLowerCase());
+    });
+  }, [childrenHousehold, childrenRosterMode, childrenRosterSearch]);
+  useEffect(() => {
+    const visibleSelectionKeys = filteredChildrenHousehold
+      .map((child) => String(child?.selectionKey || child?.id || "").trim())
+      .filter(Boolean);
+    const selectedRef = String(selectedHouseholdChildId || "").trim();
+    if (!visibleSelectionKeys.length) {
+      if (selectedRef) setSelectedHouseholdChildId("");
+      return;
+    }
+    if (!selectedRef || visibleSelectionKeys.includes(selectedRef)) return;
+    setSelectedHouseholdChildId("");
+  }, [filteredChildrenHousehold, selectedHouseholdChildId]);
+  const visibleChildrenRows = useMemo(() => {
+    const needle = String(childrenAttendanceSearch || "")
+      .trim()
+      .toLowerCase();
+    const rows = Array.isArray(childrenRows) ? [...childrenRows] : [];
+    const filtered = needle
+      ? rows.filter((row) =>
+          [
+            row?.childName,
+            row?.childMemberId,
+            row?.parentMemberName,
+            row?.parentPhone,
+            row?.parentEmail,
+            row?.serviceName,
+            row?.childAgeGroup,
+            row?.ageGroup,
+            row?.source,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase()
+            .includes(needle)
+        )
+      : rows;
+    return filtered.sort((a, b) => {
+      const aCheckedOut = String(a?.status || "").trim().toUpperCase() === "CHECKED_OUT" ? 1 : 0;
+      const bCheckedOut = String(b?.status || "").trim().toUpperCase() === "CHECKED_OUT" ? 1 : 0;
+      if (aCheckedOut !== bCheckedOut) return aCheckedOut - bCheckedOut;
+      const aTime = Date.parse(a?.checkedInAt || a?.createdAt || 0) || 0;
+      const bTime = Date.parse(b?.checkedInAt || b?.createdAt || 0) || 0;
+      return bTime - aTime;
+    });
+  }, [childrenAttendanceSearch, childrenRows]);
+  const childrenWaitingRows = useMemo(
+    () => visibleChildrenRows.filter((row) => String(row?.status || "").trim().toUpperCase() !== "CHECKED_OUT"),
+    [visibleChildrenRows]
+  );
+  const childrenPickedUpRows = useMemo(
+    () => visibleChildrenRows.filter((row) => String(row?.status || "").trim().toUpperCase() === "CHECKED_OUT"),
+    [visibleChildrenRows]
+  );
+  const visibleWalkInChildrenCount = useMemo(
+    () =>
+      visibleChildrenRows.filter((row) => String(row?.source || "").trim().toUpperCase() === "WALK_IN").length,
+    [visibleChildrenRows]
+  );
+  const childrenRosterModeLabel = childrenRosterMode === "WALK_IN" ? "walk-ins" : childrenRosterMode === "HOUSEHOLD" ? "profiled children" : "";
+  const childrenProfiledFlowActive = childrenDeskFlow === "PROFILED";
+  const childrenWalkInFlowActive = childrenDeskFlow === "WALK_IN";
+  const childrenPickupFlowActive = childrenDeskFlow === "PICKUP";
+  const childrenProfiledRosterVisible = childrenProfiledFlowActive && childrenRosterMode === "HOUSEHOLD";
+  const childrenWalkInRosterVisible = childrenWalkInFlowActive && childrenRosterMode === "WALK_IN";
+  const selectedRosterChild =
+    filteredChildrenHousehold.find(
+      (child) => String(child?.selectionKey || child?.id || "").trim() === String(selectedHouseholdChildId || "").trim()
+    ) || null;
 
   return (
     <Screen
       footer={
         <View style={{ gap: spacing.sm }}>
+          {kioskMode ? <PrimaryButton label="Sign out tablet" variant="ghost" onPress={() => void signOutTablet()} /> : null}
           <PrimaryButton
-            label={refreshing ? "Refreshing..." : "Refresh"}
-            onPress={onRefresh}
-            disabled={refreshing || submitting || childrenSubmitting}
-            variant="secondary"
-          />
-          <PrimaryButton
-            label={isAdminRole(profile?.role) ? "Church settings" : "Profile"}
-            variant="ghost"
-            onPress={() => navigation.navigate(isAdminRole(profile?.role) ? "AdminChurch" : "Profile")}
-          />
+              label={refreshing ? "Refreshing..." : "Refresh"}
+              onPress={onRefresh}
+              disabled={refreshing || submitting || childrenSubmitting || eventSubmitting || registerSubmitting}
+              variant="secondary"
+            />
+          {!kioskMode ? (
+            <PrimaryButton
+              label={isAdminRole(profile?.role) ? "Church settings" : "Profile"}
+              variant="ghost"
+              onPress={() => navigation.navigate(isAdminRole(profile?.role) ? "AdminChurch" : "Profile")}
+            />
+          ) : null}
+          {canOpenMemberHome ? (
+            <PrimaryButton label="Home" variant="ghost" onPress={() => navigation.navigate(memberHomeRoute)} />
+          ) : null}
         </View>
       }
     >
       <BrandHeader />
       <TopHeroHeader
         tone="admin"
-        badge={roleBadge}
-        title="Check-ins"
-        subtitle="Check in members, manage Children's Church, and complete pickup."
+        badge={kioskMode ? kioskModeLabel : roleBadge}
+        title={activeDeskCard?.heroTitle || "Check-ins"}
+        subtitle={
+          kioskMode
+            ? `Tablet kiosk mode for ${String(activeDeskCard?.label || "one desk").toLowerCase()}. Access is scoped to this device role with redacted identities where required.`
+            : activeDeskCard?.heroSubtitle || "Check in members, scan event tickets, manage the kids desk, and complete pickup."
+        }
         churchName={profile?.churchName}
         actions={[
-          {
-            label: unreadCount ? `Alerts (${unreadCount})` : "Alerts",
-            highlight: !!unreadCount,
-            onPress: () => navigation.navigate("Notifications"),
-          },
-          ...(isAdminRole(profile?.role) ? [{ label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") }] : []),
-          { label: "Profile", onPress: () => navigation.navigate("Profile") },
+          ...(kioskMode
+            ? []
+            : [
+                {
+                  label: unreadCount ? `Alerts (${unreadCount})` : "Alerts",
+                  highlight: !!unreadCount,
+                  onPress: () => navigation.navigate("Notifications"),
+                },
+                ...(isAdminRole(profile?.role) ? [{ label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") }] : []),
+                ...(profile?.organizationId || profile?.churchId ? [{ label: "Home", onPress: () => navigation.navigate(memberHomeRoute) }] : []),
+                { label: "Profile", onPress: () => navigation.navigate("Profile") },
+              ]),
         ]}
       />
-      <AdminTabBar navigation={navigation} activeTab="checkins" />
+      {!kioskMode ? <AdminTabBar navigation={navigation} activeTab="checkins" /> : null}
 
-      {modeOptions.length > 1 ? (
+      {deskCards.length ? (
         <Card style={{ gap: spacing.md }}>
-          <SectionTitle title="Select check-in flow" subtitle="Switch between member attendance and Children's Church." />
-          <ChoicePillRow options={modeOptions} value={activeMode} onChange={(next) => setActiveMode(String(next || "members"))} />
+          <SectionTitle
+            title={deskCards.length > 1 ? "Choose workspace" : "Current workspace"}
+            subtitle={
+              deskCards.length > 1
+                ? "Open the desk that matches the serving job in front of you."
+                : "This screen is already focused on one serving job."
+            }
+          />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            {deskCards.map((desk) => (
+              <Pressable
+                key={desk.key}
+                onPress={() => setActiveMode(desk.key)}
+                disabled={desk.key === activeMode}
+                style={({ pressed }) => ({
+                  flexBasis: deskCards.length === 1 ? "100%" : "48%",
+                  flexGrow: 1,
+                  minHeight: 128,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: desk.key === activeMode ? palette.primary : palette.border,
+                  backgroundColor: desk.key === activeMode ? palette.focus : palette.card,
+                  paddingVertical: spacing.md,
+                  paddingHorizontal: spacing.md,
+                  gap: spacing.sm,
+                  opacity: pressed ? 0.88 : 1,
+                })}
+              >
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{desk.label}</Text>
+                  <StatusChip label={desk.key === activeMode ? "OPEN" : "DESK"} active={desk.key === activeMode} />
+                </View>
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>{desk.description}</Text>
+                <Text style={{ color: desk.key === activeMode ? palette.primary : palette.text, fontSize: typography.small, fontWeight: "700" }}>
+                  {desk.summary}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </Card>
       ) : null}
 
-      <Card style={{ gap: spacing.md }}>
-        <SectionTitle title="Select service" subtitle="Check-ins are tied to one service." />
-        {services.length ? (
-          <>
-            <ChoicePillRow
-              options={services.map((service) => ({
-                value: service.id,
-                label: `${service.serviceName || "Service"} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
-              }))}
-              value={selectedServiceId}
-              onChange={(next) => setSelectedServiceId(String(next || ""))}
-              mapLabel={(item) => item.label}
+      {activeMode === "members" || activeMode === "children" ? (
+        <Card style={{ gap: spacing.md }}>
+          <SectionTitle
+            title={activeMode === "children" ? "Select kids service" : "Select service"}
+            subtitle={activeMode === "children" ? "Kids check-in and pickup are tied to one service." : "Door check-ins are tied to one service."}
+          />
+          {services.length ? (
+            <>
+              <ChoicePillRow
+                options={services.map((service) => ({
+                  value: service.id,
+                  label: `${service.serviceName || "Service"} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
+                }))}
+                value={selectedServiceId}
+                onChange={(next) => setSelectedServiceId(String(next || ""))}
+                mapLabel={(item) => item.label}
+              />
+              {selectedService ? (
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  Active service: {formatServiceLabel(selectedService)}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <EmptyStateCard
+              icon="⛪"
+              title="No active services"
+              subtitle="Past services are closed automatically. Create/publish a new service for check-in."
             />
-            {selectedService ? (
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                Active service: {formatServiceLabel(selectedService)}
-              </Text>
-            ) : null}
-          </>
-        ) : (
-          <EmptyStateCard icon="⛪" title="No services found" subtitle="Create/publish services first in CRM Operations." />
-        )}
-      </Card>
+          )}
+        </Card>
+      ) : null}
 
       {activeMode === "members" ? (
         <>
           {canMemberCheckIn ? (
             <Card style={{ gap: spacing.md }}>
-              <SectionTitle title="Usher check-in" subtitle="Use member ID, phone, email, or member UUID." />
-              <TextField
-                label="Member reference"
-                value={memberRef}
-                onChangeText={setMemberRef}
-                placeholder="TGCC003757-00011 or 0658760444"
-                autoCapitalize="none"
+              <SectionTitle
+                title={kioskVisitorOnly ? "Visitor desk" : "Door desk"}
+                subtitle={
+                  checkInSubject === "visitor"
+                    ? "Capture the essentials first, then open extra visitor details only if you have time."
+                    : "Look up a member by member ID, phone, email, or UUID."
+                }
               />
+              <ChoicePillRow
+                options={
+                  kioskVisitorOnly
+                    ? [{ value: "visitor", label: "Visitor" }]
+                    : [
+                        { value: "member", label: "Member" },
+                        { value: "visitor", label: "Visitor" },
+                      ]
+                }
+                value={checkInSubject}
+                onChange={(next) => setCheckInSubject(String(next || "member"))}
+              />
+              {checkInSubject === "visitor" ? (
+                <>
+                  <TextField
+                    label="Visitor name"
+                    value={visitorName}
+                    onChangeText={setVisitorName}
+                    placeholder="Full name"
+                  />
+                  <TextField
+                    label="Date of birth (required)"
+                    value={visitorDateOfBirth}
+                    onChangeText={setVisitorDateOfBirth}
+                    placeholder="DD-MM-YYYY"
+                    keyboardType="numbers-and-punctuation"
+                  />
+                  <TextField
+                    label="Visitor phone (optional)"
+                    value={visitorPhone}
+                    onChangeText={setVisitorPhone}
+                    placeholder="0820000000"
+                    keyboardType="phone-pad"
+                  />
+                  <TextField
+                    label="Visitor email (optional)"
+                    value={visitorEmail}
+                    onChangeText={setVisitorEmail}
+                    placeholder="name@email.com"
+                    autoCapitalize="none"
+                  />
+                  <PrimaryButton
+                    label={visitorDetailsExpanded ? "Hide extra visitor fields" : "Add more visitor details"}
+                    variant="ghost"
+                    onPress={() => setVisitorDetailsExpanded((prev) => !prev)}
+                    disabled={submitting}
+                  />
+                  {visitorDetailsExpanded ? (
+                    <>
+                      <TextField
+                        label="Home address (optional)"
+                        value={visitorAddress}
+                        onChangeText={setVisitorAddress}
+                        placeholder="Street, area"
+                      />
+                      <TextField
+                        label="Person they came with (optional)"
+                        value={visitorCameWith}
+                        onChangeText={setVisitorCameWith}
+                        placeholder="Name of friend/family"
+                      />
+                      <TextField
+                        label="How they heard about us (optional)"
+                        value={visitorHeardAbout}
+                        onChangeText={setVisitorHeardAbout}
+                        placeholder="Friend, social media, flyer..."
+                      />
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                <TextField
+                  label="Member reference"
+                  value={memberRef}
+                  onChangeText={setMemberRef}
+                  placeholder="TGCC003757-00011 or 0658760444"
+                  autoCapitalize="none"
+                />
+              )}
               <TextField
                 label="Notes (optional)"
                 value={notes}
@@ -5402,9 +12474,15 @@ function AdminCheckInsScreen({ navigation }) {
                 placeholder="Optional usher note"
               />
               <PrimaryButton
-                label={submitting ? "Checking in..." : "Check in member"}
+                label={submitting ? "Checking in..." : checkInSubject === "visitor" ? "Check in visitor" : "Check in member"}
                 onPress={onCheckIn}
-                disabled={submitting || !selectedServiceId || !String(memberRef || "").trim()}
+                disabled={
+                  submitting ||
+                  !selectedServiceId ||
+                  (checkInSubject === "visitor"
+                    ? !String(visitorName || "").trim() || !normalizeBirthDateInput(visitorDateOfBirth)
+                    : !String(memberRef || "").trim())
+                }
               />
             </Card>
           ) : null}
@@ -5466,188 +12544,648 @@ function AdminCheckInsScreen({ navigation }) {
         </>
       ) : null}
 
+      {activeMode === "events" ? (
+        <>
+          <Card style={{ gap: spacing.md }}>
+            <SectionTitle title="Event desk" subtitle="Scan or paste a ticket value to check attendees in quickly." />
+            {eventDeskEvents.length ? (
+              <ChoicePillRow
+                options={eventDeskEvents.map((event) => ({
+                  value: event.id,
+                  label: `${event.title || "Event"} • ${formatDateLabel(event?.startsAt)}`,
+                }))}
+                value={selectedEventId}
+                onChange={(next) => {
+                  setSelectedEventId(String(next || ""));
+                  setEventCheckInResult(null);
+                }}
+              />
+            ) : (
+              <Body muted>No published events available for event desk check-in yet.</Body>
+            )}
+            {selectedEvent ? (
+              <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }} padding={spacing.sm}>
+                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
+                  {selectedEvent.title || "Event"}
+                </Text>
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  {formatDateTimeLabel(selectedEvent?.startsAt)}
+                  {selectedEvent?.venue ? ` • ${selectedEvent.venue}` : ""}
+                </Text>
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  Registrations: {Number(selectedEvent?.totalRegistrationCount || selectedEvent?.registrationsCount || 0)}
+                  {Number(selectedEvent?.ticketTarget || 0) > 0
+                    ? ` / Target ${Math.trunc(Number(selectedEvent.ticketTarget || 0))}`
+                    : ""}
+                </Text>
+                {selectedEvent?.isTicketed && Number(selectedEvent?.price || 0) > 0 ? (
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                    Ticket price: {money(selectedEvent?.price)}
+                  </Text>
+                ) : null}
+              </Card>
+            ) : null}
+            <TextField
+              label="Ticket link / QR value"
+              value={eventTicketValue}
+              onChangeText={setEventTicketValue}
+              placeholder="Paste full URL or ticket token"
+              autoCapitalize="none"
+            />
+            <PrimaryButton
+              label={eventScannerBusy ? "Opening camera..." : "Scan QR with camera"}
+              variant="secondary"
+              onPress={() => {
+                void onOpenEventScanner();
+              }}
+              disabled={eventScannerBusy || eventSubmitting}
+            />
+            <TextField
+              label="Registration id (optional fallback)"
+              value={eventRegistrationIdInput}
+              onChangeText={setEventRegistrationIdInput}
+              placeholder="UUID"
+              autoCapitalize="none"
+            />
+            <ChoicePillRow
+              options={[
+                { value: "MEMBER", label: "Member" },
+                { value: "EXTERNAL", label: "External" },
+              ]}
+              value={eventRegistrationKind}
+              onChange={(next) => setEventRegistrationKind(String(next || "MEMBER"))}
+            />
+            <PrimaryButton
+              label={eventSubmitting ? "Checking in..." : "Check in ticket"}
+              onPress={onEventDeskCheckIn}
+              disabled={eventSubmitting || !selectedEventId || (!String(eventTicketValue || "").trim() && !String(eventRegistrationIdInput || "").trim())}
+            />
+          </Card>
+
+          {eventCheckInResult?.ticket ? (
+            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Check-in proof</Text>
+                <StatusChip
+                  label={String(eventCheckInResult?.ticket?.status || "CHECKED_IN").replace(/_/g, " ")}
+                  active
+                />
+              </View>
+              <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>
+                {kioskMode ? "Attendee confirmed" : eventCheckInResult?.ticket?.holderName || "Attendee"}
+              </Text>
+              {!kioskMode && eventCheckInResult?.ticket?.holderEmail ? (
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventCheckInResult.ticket.holderEmail}</Text>
+              ) : null}
+              {!kioskMode && !eventCheckInResult?.ticket?.holderEmail && eventCheckInResult?.ticket?.holderPhone ? (
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventCheckInResult.ticket.holderPhone}</Text>
+              ) : null}
+              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                Code: {eventCheckInResult?.ticket?.ticketCode || "-"}
+              </Text>
+              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                Checked in: {formatDateTimeLabel(eventCheckInResult?.ticket?.checkedInAt || eventCheckInResult?.registration?.checkedInAt)}
+              </Text>
+              {eventCheckInResult?.ticket?.qrValue ? (
+                <View style={{ alignItems: "center", paddingTop: spacing.xs }}>
+                  <View
+                    style={{
+                      padding: spacing.sm,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      backgroundColor: "#ffffff",
+                    }}
+                  >
+                    <QRCode value={eventCheckInResult.ticket.qrValue} size={140} />
+                  </View>
+                </View>
+              ) : null}
+            </Card>
+          ) : null}
+
+          <Modal transparent animationType="slide" visible={eventScannerVisible} onRequestClose={onCloseEventScanner}>
+            <View style={styles.modalBackdrop}>
+              <Card style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
+                <SectionTitle title="Scan event ticket QR" subtitle="Point camera at attendee ticket QR code." />
+                {ExpoCameraView ? (
+                  <View
+                    style={{
+                      height: 340,
+                      borderRadius: radius.md,
+                      overflow: "hidden",
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      backgroundColor: "#000000",
+                    }}
+                  >
+                    <ExpoCameraView
+                      style={{ flex: 1 }}
+                      facing={EXPO_CAMERA_FACING_BACK}
+                      type={EXPO_CAMERA_FACING_BACK}
+                      barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                      barCodeScannerSettings={{ barCodeTypes: ["qr"] }}
+                      onBarcodeScanned={eventScannerLocked ? undefined : onEventQrScanned}
+                      onBarCodeScanned={eventScannerLocked ? undefined : onEventQrScanned}
+                    />
+                  </View>
+                ) : (
+                  <Body muted>Camera scanner unavailable in this build. Update the app to the latest version.</Body>
+                )}
+                <PrimaryButton label="Close scanner" variant="ghost" onPress={onCloseEventScanner} />
+              </Card>
+            </View>
+          </Modal>
+        </>
+      ) : null}
+
       {activeMode === "children" ? (
         <>
           <Card style={{ gap: spacing.md }}>
             <SectionTitle
-              title="Children check-in"
-              subtitle="Use household lookup or add a walk-in child when no parent profile is linked."
+              title="Kids desk"
+              subtitle="Open one workflow at a time so check-in and pickup stay calm at the desk."
             />
-            <TextField
-              label="Parent reference"
-              value={childrenParentRef}
-              onChangeText={setChildrenParentRef}
-              placeholder="TGCC003757-00001 or 0658760444"
-              autoCapitalize="none"
-            />
-            <PrimaryButton
-              label="Find household"
-              variant="secondary"
-              onPress={onFindChildrenHousehold}
-              disabled={childrenSubmitting || !String(childrenParentRef || "").trim()}
-            />
-            <TextField
-              label="Walk-in child name (no parent profile)"
-              value={walkInChildName}
-              onChangeText={setWalkInChildName}
-              placeholder="e.g. Sipho Dlamini"
-            />
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <TextField
-                  label="Guardian name (optional)"
-                  value={walkInGuardianName}
-                  onChangeText={setWalkInGuardianName}
-                  placeholder="Optional"
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <TextField
-                  label="Guardian phone (optional)"
-                  value={walkInGuardianPhone}
-                  onChangeText={setWalkInGuardianPhone}
-                  placeholder="Optional"
-                  keyboardType="phone-pad"
-                />
-              </View>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+              {[
+                {
+                  key: "PROFILED",
+                  label: "Profiled child",
+                  meta: "Find a child already linked to the kids desk and check them in safely.",
+                },
+                {
+                  key: "WALK_IN",
+                  label: "Walk-in child",
+                  meta: "Capture a child quickly even if the adult only knows a name right now.",
+                },
+                {
+                  key: "PICKUP",
+                  label: "Pickup",
+                  meta: "See who is still waiting, search quickly, and check children out.",
+                },
+              ].map((tile) => {
+                const active = childrenDeskFlow === tile.key;
+                return (
+                  <Pressable
+                    key={tile.key}
+                    onPress={() => {
+                      setChildrenDeskFlow(tile.key);
+                      setError("");
+                      setFeedback("");
+                      setChildrenRosterSearch("");
+                      if (tile.key === "PROFILED") {
+                        setSelectedHouseholdChildId("");
+                        setWalkInChildName("");
+                        setWalkInGuardianName("");
+                        setWalkInGuardianPhone("");
+                        void onFindChildrenHousehold("HOUSEHOLD");
+                      } else if (tile.key === "WALK_IN") {
+                        setSelectedHouseholdChildId("");
+                        void onFindChildrenHousehold("WALK_IN");
+                      }
+                    }}
+                    style={({ pressed }) => ({
+                      flexBasis: "31%",
+                      flexGrow: 1,
+                      minHeight: 124,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: active ? palette.primary : palette.border,
+                      backgroundColor: active ? palette.focus : palette.card,
+                      paddingVertical: spacing.md,
+                      paddingHorizontal: spacing.md,
+                      gap: spacing.xs,
+                      opacity: pressed ? 0.88 : 1,
+                    })}
+                  >
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                      <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{tile.label}</Text>
+                      <StatusChip label={active ? "OPEN" : "VIEW"} active={active} />
+                    </View>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{tile.meta}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
-            {childrenHousehold.length ? (
-              <ChoicePillRow
-                options={childrenHousehold.map((child) => ({
-                  value: child.id,
-                  label: `${child.childName || child.childMemberId || "Child"}${
-                    child.childAgeGroup ? ` • ${String(child.childAgeGroup).toUpperCase()}` : ""
-                  }`,
-                }))}
-                value={selectedHouseholdChildId}
-                onChange={(next) => setSelectedHouseholdChildId(String(next || ""))}
-              />
-            ) : (
-              <Body muted>No household loaded. Use walk-in child fields to continue.</Body>
-            )}
-            <ChoicePillRow
-              options={[
-                { value: "TEACHER", label: "Teacher" },
-                { value: "USHER", label: "Usher" },
-                { value: "QR", label: "QR" },
-                { value: "KIOSK", label: "Kiosk" },
-                { value: "MANUAL", label: "Manual" },
-              ]}
-              value={childrenMethod}
-              onChange={(next) => setChildrenMethod(String(next || "TEACHER"))}
-            />
-            <TextField
-              label="Notes (optional)"
-              value={childrenNotes}
-              onChangeText={setChildrenNotes}
-              placeholder="Optional note"
-            />
-            <PrimaryButton
-              label={childrenSubmitting ? "Checking in..." : "Check in child"}
-              onPress={onChildCheckIn}
-              disabled={
-                childrenSubmitting ||
-                !selectedServiceId ||
-                (!selectedHouseholdChildId && !String(walkInChildName || "").trim())
-              }
-            />
           </Card>
 
-          <Card style={{ gap: spacing.md }}>
-            <View style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Children attendance</Text>
+          {(childrenProfiledFlowActive || childrenWalkInFlowActive) ? (
+            <Card style={{ gap: spacing.md }}>
+              <SectionTitle
+                title={childrenProfiledFlowActive ? "Profiled child" : "Walk-in child"}
+                subtitle={
+                  childrenProfiledFlowActive
+                    ? "Find an existing child profile first, then choose the child you want to check in."
+                    : "Capture a new walk-in quickly or reuse a recent walk-in from history."
+                }
+              />
+              {childrenProfiledFlowActive ? (
+                <>
+                  <TextField
+                    label="Parent reference"
+                    value={childrenParentRef}
+                    onChangeText={setChildrenParentRef}
+                    placeholder="Optional: member ID, phone, email, UUID, or parent name/surname"
+                    autoCapitalize="none"
+                  />
+                  <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                    <View style={{ flex: 1 }}>
+                      <PrimaryButton
+                        label={childrenRosterLoading && childrenRosterMode === "HOUSEHOLD" ? "Loading..." : "Load profiled children"}
+                        variant="secondary"
+                        onPress={() => {
+                          void onFindChildrenHousehold("HOUSEHOLD");
+                        }}
+                        disabled={childrenSubmitting || childrenRosterLoading}
+                      />
+                    </View>
+                    {String(childrenParentRef || "").trim() ? (
+                      <View style={{ flex: 1 }}>
+                        <PrimaryButton
+                          label="Clear parent filter"
+                          variant="ghost"
+                          onPress={() => {
+                            setChildrenParentRef("");
+                            setChildrenRosterSearch("");
+                            setChildrenRosterMode("");
+                            setChildrenHousehold([]);
+                            setSelectedHouseholdChildId("");
+                          }}
+                          disabled={childrenSubmitting || childrenRosterLoading}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.md}>
+                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>Quick walk-in</Text>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                      Only the child&apos;s name is required if the adult does not know every detail yet.
+                    </Text>
+                  </Card>
+                  <TextField
+                    label="Walk-in child name (no parent profile)"
+                    value={walkInChildName}
+                    onChangeText={(value) => {
+                      setWalkInChildName(value);
+                      if (String(value || "").trim()) setSelectedHouseholdChildId("");
+                    }}
+                    placeholder="e.g. Sipho Dlamini"
+                  />
+                  <PrimaryButton
+                    label={childrenRosterLoading && childrenRosterMode === "WALK_IN" ? "Loading..." : "Browse recent walk-ins"}
+                    variant="secondary"
+                    onPress={() => {
+                      void onFindChildrenHousehold("WALK_IN");
+                    }}
+                    disabled={childrenSubmitting || childrenRosterLoading}
+                  />
+                  <PrimaryButton
+                    label={walkInGuardianExpanded ? "Hide optional guardian details" : "Add optional guardian details"}
+                    variant="ghost"
+                    onPress={() => setWalkInGuardianExpanded((prev) => !prev)}
+                    disabled={childrenSubmitting}
+                  />
+                  {walkInGuardianExpanded ? (
+                    <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                      <View style={{ flex: 1 }}>
+                        <TextField
+                          label="Guardian name (optional)"
+                          value={walkInGuardianName}
+                          onChangeText={setWalkInGuardianName}
+                          placeholder="Optional"
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <TextField
+                          label="Guardian phone (optional)"
+                          value={walkInGuardianPhone}
+                          onChangeText={setWalkInGuardianPhone}
+                          placeholder="Optional"
+                          keyboardType="phone-pad"
+                        />
+                      </View>
+                    </View>
+                  ) : null}
+                </>
+              )}
+
+              {(childrenProfiledRosterVisible || childrenWalkInRosterVisible) ? (
+                <>
+                  <TextField
+                    label={childrenProfiledFlowActive ? "Find profiled child" : "Find recent walk-in"}
+                    value={childrenRosterSearch}
+                    onChangeText={setChildrenRosterSearch}
+                    placeholder={
+                      childrenProfiledFlowActive ? "Find child, parent, or age group" : "Find walk-in child or guardian"
+                    }
+                  />
+                  {selectedRosterChild ? (
+                    <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                      {childrenProfiledFlowActive
+                        ? `Selected child: ${formatPersonName(selectedRosterChild?.childName || selectedRosterChild?.childMemberName || "Child")}`
+                        : `Selected recent walk-in: ${formatPersonName(selectedRosterChild?.childName || "Child")}`}
+                    </Text>
+                  ) : (
+                    <Body muted>
+                      {childrenProfiledFlowActive
+                        ? "Tap a profiled child card before checking in."
+                        : "Type a new child name or tap a recent walk-in card below."}
+                    </Body>
+                  )}
+                  {filteredChildrenHousehold.length ? (
+                    <View style={{ gap: spacing.sm }}>
+                      {filteredChildrenHousehold.map((child, index) => {
+                        const selectionKey = String(child?.selectionKey || child?.id || "");
+                        const selected = String(selectedHouseholdChildId || "") === selectionKey;
+                        const childLabel = childKioskLabel(child.childName || child.childMemberId || "Child", index, "Child");
+                        const parentLabel = kioskMode ? "Redacted" : formatParentDisplayName(child);
+                        const ageGroupLabel = String(child?.childAgeGroup || child?.ageGroup || "").trim();
+                        const walkInSource = String(child?.source || "").trim().toUpperCase() === "WALK_IN";
+                        return (
+                          <Pressable
+                            key={selectionKey || `${childLabel}-${index}`}
+                            onPress={() => {
+                              setSelectedHouseholdChildId(selectionKey);
+                              setWalkInChildName("");
+                              setWalkInGuardianName("");
+                              setWalkInGuardianPhone("");
+                            }}
+                            style={({ pressed }) => ({
+                              borderWidth: 1,
+                              borderColor: selected ? palette.primary : palette.border,
+                              borderRadius: radius.md,
+                              backgroundColor: selected ? palette.focus : palette.card,
+                              paddingVertical: spacing.sm,
+                              paddingHorizontal: spacing.md,
+                              gap: spacing.xs,
+                              opacity: pressed ? 0.88 : 1,
+                            })}
+                          >
+                            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{childLabel}</Text>
+                              <StatusChip label={selected ? "SELECTED" : walkInSource ? "WALK-IN" : "PROFILE"} active={selected} />
+                            </View>
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                              {[
+                                ageGroupLabel ? ageGroupLabel.toUpperCase() : "",
+                                !kioskMode ? `Parent: ${parentLabel}` : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" • ")}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : childrenRosterLoading ? null : (
+                    <Body muted>{`No ${childrenRosterModeLabel || "children"} match this filter.`}</Body>
+                  )}
+                </>
+              ) : childrenRosterLoading ? (
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  {`Loading ${childrenRosterModeLabel || "child list"}...`}
+                </Text>
+              ) : (
+                <Body muted>
+                  {childrenProfiledFlowActive
+                    ? "Tap Load profiled children to browse names."
+                    : "Tap Browse recent walk-ins if you want to reuse a child from history."}
+                </Body>
+              )}
+
               <ChoicePillRow
                 options={[
-                  { value: "open", label: "Checked in" },
-                  { value: "checked_out", label: "Checked out" },
-                  { value: "all", label: "All" },
+                  { value: "TEACHER", label: "Teacher" },
+                  { value: "USHER", label: "Usher" },
+                  { value: "QR", label: "QR" },
+                  { value: "KIOSK", label: "Kiosk" },
+                  { value: "MANUAL", label: "Manual" },
                 ]}
-                value={childrenStatusFilter}
-                onChange={(next) => setChildrenStatusFilter(String(next || "open"))}
+                value={childrenMethod}
+                onChange={(next) => setChildrenMethod(String(next || "TEACHER"))}
               />
-            </View>
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <View
-                style={{
-                  flex: 1,
-                  borderWidth: 1,
-                  borderColor: palette.border,
-                  borderRadius: radius.md,
-                  backgroundColor: palette.focus,
-                  padding: spacing.sm,
-                  gap: 4,
-                }}
-              >
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>Checked in</Text>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
-                  {childrenSummary.checkedInCount}
+              <TextField
+                label="Notes (optional)"
+                value={childrenNotes}
+                onChangeText={setChildrenNotes}
+                placeholder="Optional note"
+              />
+              <PrimaryButton
+                label={
+                  childrenSubmitting
+                    ? "Checking in..."
+                    : childrenProfiledFlowActive
+                    ? "Check in selected child"
+                    : "Create walk-in check-in"
+                }
+                onPress={onChildCheckIn}
+                disabled={
+                  childrenSubmitting ||
+                  !selectedServiceId ||
+                  (childrenProfiledFlowActive
+                    ? !selectedHouseholdChildId
+                    : !selectedHouseholdChildId && !String(walkInChildName || "").trim())
+                }
+              />
+            </Card>
+          ) : null}
+
+          {childrenPickupFlowActive ? (
+            <Card style={{ gap: spacing.md }}>
+              <View style={{ gap: spacing.xs }}>
+                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Pickup board</Text>
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  Open children stay at the top so teachers can see who is still waiting.
                 </Text>
+                <ChoicePillRow
+                  options={[
+                    { value: "open", label: "Checked in" },
+                    { value: "checked_out", label: "Checked out" },
+                    { value: "all", label: "All" },
+                  ]}
+                  value={childrenStatusFilter}
+                  onChange={(next) => setChildrenStatusFilter(String(next || "open"))}
+                />
               </View>
-              <View
-                style={{
-                  flex: 1,
-                  borderWidth: 1,
-                  borderColor: palette.border,
-                  borderRadius: radius.md,
-                  backgroundColor: palette.focus,
-                  padding: spacing.sm,
-                  gap: 4,
-                }}
-              >
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>Picked up</Text>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
-                  {childrenSummary.checkedOutCount}
-                </Text>
+              <TextField
+                label="Find child or parent"
+                value={childrenAttendanceSearch}
+                onChangeText={setChildrenAttendanceSearch}
+                placeholder="Search child, parent, age group, or service"
+              />
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                <View
+                  style={{
+                    minWidth: 110,
+                    flexGrow: 1,
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    borderRadius: radius.md,
+                    backgroundColor: palette.focus,
+                    padding: spacing.sm,
+                    gap: 4,
+                  }}
+                >
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Checked in</Text>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
+                    {childrenSummary.checkedInCount}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    minWidth: 110,
+                    flexGrow: 1,
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    borderRadius: radius.md,
+                    backgroundColor: palette.focus,
+                    padding: spacing.sm,
+                    gap: 4,
+                  }}
+                >
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Picked up</Text>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
+                    {childrenSummary.checkedOutCount}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    minWidth: 110,
+                    flexGrow: 1,
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    borderRadius: radius.md,
+                    backgroundColor: palette.focus,
+                    padding: spacing.sm,
+                    gap: 4,
+                  }}
+                >
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Walk-ins shown</Text>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{visibleWalkInChildrenCount}</Text>
+                </View>
               </View>
-            </View>
-            <Text style={{ color: palette.muted, fontSize: typography.small }}>
-              Last check-in: {childrenSummary.lastCheckInAt ? formatDateTimeLabel(childrenSummary.lastCheckInAt) : "-"}
-            </Text>
-            {childrenRows.length ? (
-              <View style={{ gap: spacing.sm }}>
-                {childrenRows.map((row) => {
-                  const childLabel = row?.childName || row?.childMemberId || "Child";
-                  const parentLabel = row?.parentName || row?.parentMemberId || "No parent linked";
-                  const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
-                  const serviceLabel = row?.serviceName
-                    ? `${row.serviceName} • ${formatDateLabel(row?.serviceDate || row?.serviceStartsAt)}`
-                    : formatDateLabel(row?.serviceDate || row?.serviceStartsAt);
-                  return (
-                    <Card key={String(row?.id)} style={{ gap: spacing.xs }} padding={spacing.md}>
-                      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                        <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{childLabel}</Text>
-                        <StatusChip label={checkedOut ? "PICKED UP" : "CHECKED IN"} active={!checkedOut} />
-                      </View>
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>{serviceLabel}</Text>
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>Parent: {parentLabel}</Text>
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                        Checked in: {formatDateTimeLabel(row?.checkedInAt)}
-                      </Text>
-                      {checkedOut ? (
-                        <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                          Picked up: {formatDateTimeLabel(row?.checkedOutAt)}
+              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                Last check-in: {childrenSummary.lastCheckInAt ? formatDateTimeLabel(childrenSummary.lastCheckInAt) : "-"}
+              </Text>
+              {!visibleChildrenRows.length && childrenAttendanceSearch ? (
+                <Body muted>No children match this search yet.</Body>
+              ) : null}
+              {visibleChildrenRows.length ? (
+                <View style={{ gap: spacing.sm }}>
+                  {(childrenStatusFilter === "open"
+                    ? childrenWaitingRows
+                    : childrenStatusFilter === "checked_out"
+                    ? childrenPickedUpRows
+                    : visibleChildrenRows
+                  ).map((row, index) => {
+                    const childLabel = childKioskLabel(row?.childName || row?.childMemberId || "Child", index, "Child");
+                    const parentLabel = kioskMode
+                      ? "Redacted"
+                      : formatParentDisplayName(row);
+                    const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
+                    const ageGroupLabel = String(row?.childAgeGroup || row?.ageGroup || "").trim();
+                    const walkInSource = String(row?.source || "").trim().toUpperCase() === "WALK_IN";
+                    const serviceLabel = row?.serviceName
+                      ? `${row.serviceName} • ${formatDateLabel(row?.serviceDate || row?.serviceStartsAt)}`
+                      : formatDateLabel(row?.serviceDate || row?.serviceStartsAt);
+                    return (
+                      <Card key={String(row?.id)} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{childLabel}</Text>
+                          <StatusChip label={checkedOut ? "PICKED UP" : "CHECKED IN"} active={!checkedOut} />
+                        </View>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {[serviceLabel, ageGroupLabel ? ageGroupLabel.toUpperCase() : "", walkInSource ? "WALK-IN" : ""]
+                            .filter(Boolean)
+                            .join(" • ")}
                         </Text>
-                      ) : (
-                        <PrimaryButton
-                          label={childrenSubmitting ? "Saving..." : "Check out child"}
-                          variant="secondary"
-                          onPress={() => onChildPickup(row?.id, childLabel)}
-                          disabled={childrenSubmitting || !row?.id}
-                        />
-                      )}
-                    </Card>
-                  );
-                })}
-              </View>
-            ) : (
-              <EmptyStateCard
-                icon="🧒"
-                title="No children check-ins yet"
-                subtitle="Children checked in for this service will appear here."
-              />
-            )}
-          </Card>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>Parent: {parentLabel}</Text>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          Checked in: {formatDateTimeLabel(row?.checkedInAt)}
+                        </Text>
+                        {checkedOut ? (
+                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                            Picked up: {formatDateTimeLabel(row?.checkedOutAt)}
+                          </Text>
+                        ) : (
+                          <PrimaryButton
+                            label={childrenSubmitting ? "Saving..." : "Check out child"}
+                            variant="secondary"
+                            onPress={() => onChildPickup(row?.id, childLabel)}
+                            disabled={childrenSubmitting || !row?.id}
+                          />
+                        )}
+                      </Card>
+                    );
+                  })}
+                </View>
+              ) : (
+                <EmptyStateCard
+                  icon="🧒"
+                  title="No children check-ins yet"
+                  subtitle="Children checked in for this service will appear here."
+                />
+              )}
+            </Card>
+          ) : null}
         </>
+      ) : null}
+
+      {activeMode === "register" ? (
+        <Card style={{ gap: spacing.md }}>
+          <SectionTitle
+            title="Registration desk"
+            subtitle="Capture unregistered members here. They complete activation in the app by setting password and verifying email."
+          />
+          <TextField
+            label="Name"
+            value={registerFirstName}
+            onChangeText={setRegisterFirstName}
+            placeholder="e.g. Thandi"
+          />
+          <TextField
+            label="Surname"
+            value={registerLastName}
+            onChangeText={setRegisterLastName}
+            placeholder="e.g. Dlamini"
+          />
+          <TextField
+            label="Phone (recommended)"
+            value={registerPhone}
+            onChangeText={setRegisterPhone}
+            placeholder="e.g. 0712345678"
+            keyboardType="phone-pad"
+          />
+          <TextField
+            label="Email (recommended)"
+            value={registerEmail}
+            onChangeText={setRegisterEmail}
+            placeholder="member@email.com"
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          <TextField
+            label="Date of birth (required)"
+            value={registerDateOfBirth}
+            onChangeText={setRegisterDateOfBirth}
+            placeholder="DD-MM-YYYY"
+            keyboardType="numbers-and-punctuation"
+          />
+          <PrimaryButton
+            label={registerSubmitting ? "Saving..." : "Save member profile"}
+            onPress={onRegisterDeskMember}
+            disabled={
+              registerSubmitting ||
+              !String(registerFirstName || "").trim() ||
+              !String(registerLastName || "").trim() ||
+              !normalizeBirthDateInput(registerDateOfBirth) ||
+              (!String(registerPhone || "").trim() && !String(registerEmail || "").trim())
+            }
+          />
+        </Card>
       ) : null}
 
       {feedback ? (
@@ -5660,18 +13198,18 @@ function AdminCheckInsScreen({ navigation }) {
         <LoadingCards count={2} />
       ) : activeMode === "members" && canMemberLive && liveRows.length ? (
         <View style={{ gap: spacing.sm }}>
-          {liveRows.map((row) => (
+          {liveRows.map((row, index) => (
             <Card key={row.id} style={{ gap: spacing.xs }}>
               <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
-                {row?.memberName || row?.memberId || "Member"}
+                {kioskMode ? redactKioskLabel(formatChurchLifeMemberLabel(row, "Member"), index, "Member") : formatChurchLifeMemberLabel(row, "Member")}
               </Text>
               <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                {row?.memberId || "No member ID"} • {String(row?.method || "USHER").toUpperCase()}
+                {kioskMode ? "Member ID redacted" : row?.memberId || "No member ID"} • {String(row?.method || "USHER").toUpperCase()}
               </Text>
               <Text style={{ color: palette.muted, fontSize: typography.small }}>
                 Checked in: {formatDateTimeLabel(row?.checkedInAt)}
               </Text>
-              {row?.notes ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{row.notes}</Text> : null}
+              {!kioskMode && row?.notes ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{row.notes}</Text> : null}
             </Card>
           ))}
         </View>
@@ -5734,7 +13272,7 @@ function AdminQrScreen({ navigation }) {
       return;
     }
     if (!isAdmin) {
-      navigation.replace("Give");
+      navigation.replace(resolveMemberHomeRoute(profile));
       return;
     }
     loadFunds();
@@ -5932,7 +13470,7 @@ function AdminTransactionsScreen({ navigation }) {
       return;
     }
     if (!isAdmin) {
-      navigation.replace("Give");
+      navigation.replace(resolveMemberHomeRoute(profile));
       return;
     }
     loadData();
@@ -6297,15 +13835,38 @@ function RootNavigator() {
   const { token, profile, booting, logout } = useContext(AuthContext);
   const navigationRef = useRef(null);
   const pendingGiveLinkRef = useRef(null);
+  const pendingCheckInLinkRef = useRef(null);
+  const pendingEventLinkRef = useRef(null);
+  const pendingEventTicketLinkRef = useRef(null);
   const inactivityTimerRef = useRef(null);
   const inactivityWarningTimerRef = useRef(null);
+  const kioskLockTimerRef = useRef(null);
   const lastActivityRef = useRef(Date.now());
   const backgroundAtRef = useRef(null);
   const autoLogoutInProgressRef = useRef(false);
   const appStateRef = useRef(AppState.currentState || "active");
   const inactivityWatchdogRef = useRef(null);
   const [inactivityMessage, setInactivityMessage] = useState(null);
-  const isPrivilegedSession = isStaffRole(profile?.role);
+  const [kioskPinLoading, setKioskPinLoading] = useState(false);
+  const [kioskPinConfigured, setKioskPinConfigured] = useState(false);
+  const [kioskPinHash, setKioskPinHash] = useState("");
+  const [kioskLocked, setKioskLocked] = useState(false);
+  const [kioskPinInput, setKioskPinInput] = useState("");
+  const [kioskPinDraft, setKioskPinDraft] = useState("");
+  const [kioskPinStage, setKioskPinStage] = useState("enter");
+  const [kioskPinError, setKioskPinError] = useState("");
+  const [googleSignupCompletionPending, setGoogleSignupCompletionPending] = useState(false);
+  const isPrivilegedSession = isStaffRole(profile?.role, profile);
+  const kioskSession = !!token && isKioskMode(profile);
+  const profileCompletionMissing = useMemo(() => getMissingRequiredProfileKeys(profile || {}), [profile]);
+  const memberHasChurch = !!(profile?.organizationId || profile?.churchId);
+  const requiresGoogleProfileCompletionGate =
+    !!token &&
+    googleSignupCompletionPending &&
+    !kioskSession &&
+    !isStaffRole(profile?.role, profile) &&
+    profileCompletionMissing.length > 0;
+  const kioskPinStorageKey = kioskPinStorageKeyForProfile(profile);
   const IDLE_TIMEOUT_MINUTES = isPrivilegedSession ? 15 : 10;
   const IDLE_TIMEOUT_MS = IDLE_TIMEOUT_MINUTES * 60 * 1000;
   const IDLE_WARNING_BEFORE_MS = 60 * 1000;
@@ -6326,24 +13887,107 @@ function RootNavigator() {
     [palette]
   );
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!token) {
+      setGoogleSignupCompletionPending(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY);
+        const marker = String(raw || "").trim();
+        const currentMemberId = String(profile?.id || "").trim();
+        const appliesToCurrentMember =
+          !!marker && (marker === "pending" || !currentMemberId || marker === currentMemberId);
+        if (!cancelled) setGoogleSignupCompletionPending(appliesToCurrentMember);
+      } catch (_err) {
+        if (!cancelled) setGoogleSignupCompletionPending(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, profile?.id]);
+
   const initialRoute = token
-    ? isStaffRole(profile?.role)
-      ? resolveStaffHomeRoute(profile?.role, profile?.churchId)
-      : profile?.churchId
-        ? "Give"
+    ? kioskSession
+      ? "AdminCheckIns"
+      : requiresGoogleProfileCompletionGate
+      ? memberHasChurch
+        ? "Profile"
+        : "JoinChurch"
+      : isStaffRole(profile?.role, profile)
+      ? resolveStaffHomeRoute(profile)
+      : memberHasChurch
+        ? resolveMemberHomeRoute(profile)
         : "JoinChurch"
     : "Welcome";
 
   const navKey = token
-    ? isStaffRole(profile?.role)
+    ? kioskSession
+      ? "kiosk"
+      : requiresGoogleProfileCompletionGate
+      ? memberHasChurch
+        ? "profile_completion"
+        : "join_completion"
+      : isStaffRole(profile?.role, profile)
       ? "admin"
-      : profile?.churchId
-        ? "give"
+      : memberHasChurch
+        ? "home"
         : "join"
     : "welcome";
 
+  useEffect(() => {
+    if (!token) return;
+    if (!googleSignupCompletionPending) return;
+    if (kioskSession) return;
+    if (isStaffRole(profile?.role, profile)) {
+      AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY).catch(() => {});
+      setGoogleSignupCompletionPending(false);
+      return;
+    }
+
+    const missing = getMissingRequiredProfileKeys(profile || {});
+    if (!missing.length) {
+      AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY).catch(() => {});
+      setGoogleSignupCompletionPending(false);
+      return;
+    }
+
+    const currentRouteName = navigationRef.current?.getCurrentRoute?.()?.name;
+    if (!memberHasChurch) {
+      if (currentRouteName !== "JoinChurch") {
+        navigationRef.current?.navigate("JoinChurch", {
+          mode: "join",
+          requireProfileCompletion: true,
+          profileCompletionSource: "google_signup_pending",
+        });
+      }
+      return;
+    }
+
+    if (currentRouteName !== "Profile") {
+      navigationRef.current?.navigate("Profile", {
+        requireCompletion: true,
+        completionSource: "google_signup_pending",
+        missingKeys: missing,
+      });
+    }
+  }, [
+    googleSignupCompletionPending,
+    kioskSession,
+    memberHasChurch,
+    profile,
+    profile?.role,
+    token,
+  ]);
+
   const applyGiveLink = useCallback((payload) => {
     if (!payload || !navigationRef.current) return false;
+    if (kioskSession) return false;
 
     const joinCode = payload.joinCode ? String(payload.joinCode).trim().toUpperCase() : "";
     const fundCode = payload.fundCode ? String(payload.fundCode).trim() : "";
@@ -6351,13 +13995,7 @@ function RootNavigator() {
 
     if (!token) {
       pendingGiveLinkRef.current = { joinCode, fundCode: fundCode || null, amount: amount || null };
-      navigationRef.current.navigate("Login", { mode: "member" });
-      return true;
-    }
-
-    if (isStaffRole(profile?.role)) {
-      pendingGiveLinkRef.current = null;
-      navigationRef.current.navigate(resolveStaffHomeRoute(profile?.role, profile?.churchId));
+      navigationRef.current.navigate("Login");
       return true;
     }
 
@@ -6371,7 +14009,7 @@ function RootNavigator() {
       return true;
     }
 
-    if (!profile?.churchId) {
+    if (!(profile?.organizationId || profile?.churchId)) {
       pendingGiveLinkRef.current = null;
       navigationRef.current.navigate("JoinChurch", { mode: "join" });
       return true;
@@ -6384,7 +14022,99 @@ function RootNavigator() {
       amount: amount || undefined,
     });
     return true;
-  }, [profile?.churchId, profile?.role, token]);
+  }, [kioskSession, profile?.organizationId || profile?.churchId, token]);
+
+  const applyCheckInLink = useCallback((payload) => {
+    if (!payload || !navigationRef.current) return false;
+    const serviceId = String(payload.serviceId || "").trim();
+    if (!UUID_REGEX.test(serviceId)) return false;
+
+    if (!token) {
+      pendingCheckInLinkRef.current = { serviceId };
+      navigationRef.current.navigate("Login");
+      return true;
+    }
+
+    if (!(profile?.organizationId || profile?.churchId)) {
+      pendingCheckInLinkRef.current = { serviceId };
+      navigationRef.current.navigate("JoinChurch", { mode: "join" });
+      return true;
+    }
+
+    pendingCheckInLinkRef.current = null;
+    navigationRef.current.navigate("ChurchLife", {
+      openAction: "checkin",
+      serviceId,
+      source: "service_checkin_link",
+    });
+    return true;
+  }, [profile?.organizationId || profile?.churchId, token]);
+
+  const applyEventLink = useCallback((payload) => {
+    if (!payload || !navigationRef.current) return false;
+
+    const eventId = String(payload.eventId || "").trim();
+    if (!UUID_REGEX.test(eventId)) return false;
+
+    if (!token) {
+      pendingEventLinkRef.current = { eventId };
+      navigationRef.current.navigate("Login");
+      return true;
+    }
+
+    if (!(profile?.organizationId || profile?.churchId)) {
+      pendingEventLinkRef.current = { eventId };
+      navigationRef.current.navigate("JoinChurch", { mode: "join" });
+      return true;
+    }
+
+    pendingEventLinkRef.current = null;
+    navigationRef.current.navigate("ChurchLife", {
+      openAction: "events",
+      eventId,
+      source: "event_link",
+    });
+    return true;
+  }, [profile?.organizationId || profile?.churchId, token]);
+
+  const applyEventTicketLink = useCallback((payload) => {
+    if (!payload || !navigationRef.current) return false;
+
+    const ticket = extractEventTicketTokenFromValue(payload.ticket || payload.ticketToken || payload.value || "");
+    if (!ticket) return false;
+
+    if (!token) {
+      pendingEventTicketLinkRef.current = { ticket };
+      navigationRef.current.navigate("Login");
+      return true;
+    }
+
+    if (!(profile?.organizationId || profile?.churchId)) {
+      pendingEventTicketLinkRef.current = { ticket };
+      navigationRef.current.navigate("JoinChurch", { mode: "join" });
+      return true;
+    }
+
+    pendingEventTicketLinkRef.current = null;
+    if (isStaffRole(profile?.role, profile)) {
+      if (isStaffMemberCheckInRole(profile?.role, profile)) {
+        navigationRef.current.navigate("AdminCheckIns", {
+          mode: "events",
+          ticket,
+          source: "event_ticket_link",
+        });
+      } else {
+        navigationRef.current.navigate(resolveStaffHomeRoute(profile));
+      }
+      return true;
+    }
+    navigationRef.current.navigate("ChurchLife", {
+      openAction: "events",
+      ticket,
+      source: "event_ticket_link",
+    });
+    return true;
+  }, [profile, profile?.organizationId || profile?.churchId, profile?.role, token]);
 
   const handleIncomingUrl = useCallback((url) => {
     if (!url || !navigationRef.current) return;
@@ -6413,7 +14143,7 @@ function RootNavigator() {
       const isCancel = path.endsWith("/cancel") || path === "/cancel";
 
       if (isCancel) {
-        navigationRef.current.navigate(isStaffRole(profile?.role) ? resolveStaffHomeRoute(profile?.role, profile?.churchId) : "Give");
+        navigationRef.current.navigate("Give");
         return;
       }
 
@@ -6428,10 +14158,60 @@ function RootNavigator() {
       return;
     }
 
+    const isCustomEventLink = proto === "churpaydemo:" && (host === "event-register" || host === "event" || host === "events");
+    const isUniversalEventLink =
+      proto === "https:" &&
+      APP_EVENT_DEEP_LINK_HOSTS.has(host) &&
+      (path === "/event-register.html" || path === "/public/event-register.html");
+    const eventId = String(parsed.searchParams.get("eventId") || parsed.searchParams.get("event") || "").trim();
+    if ((isCustomEventLink || isUniversalEventLink) && UUID_REGEX.test(eventId)) {
+      applyEventLink({ eventId });
+      return;
+    }
+
+    const isCustomEventTicketLink =
+      proto === "churpaydemo:" && (host === "event-ticket" || host === "eventticket" || host === "ticket");
+    const isUniversalEventTicketLink =
+      proto === "https:" &&
+      APP_EVENT_DEEP_LINK_HOSTS.has(host) &&
+      (
+        path === "/event-ticket.html" ||
+        path === "/public/event-ticket.html" ||
+        path === "/public/church-life/events/ticket" ||
+        path === "/church-life/events/ticket"
+      );
+    const eventTicketToken = extractEventTicketTokenFromValue(
+      parsed.searchParams.get("ticket") ||
+        parsed.searchParams.get("ticketToken") ||
+        parsed.searchParams.get("qr") ||
+        parsed.searchParams.get("value") ||
+        parsed.searchParams.get("url")
+    );
+    if ((isCustomEventTicketLink || isUniversalEventTicketLink) && eventTicketToken) {
+      applyEventTicketLink({ ticket: eventTicketToken });
+      return;
+    }
+
+    const isCustomCheckInLink = proto === "churpaydemo:" && (host === "checkin" || host === "check-in");
+    const isUniversalCheckInLink =
+      proto === "https:" &&
+      APP_EVENT_DEEP_LINK_HOSTS.has(host) &&
+      (
+        path === "/checkin" ||
+        path === "/check-in" ||
+        path === "/church-life/check-in" ||
+        path === "/public/church-life/check-in"
+      );
+    const checkInServiceId = String(parsed.searchParams.get("serviceId") || parsed.searchParams.get("service") || "").trim();
+    if ((isCustomCheckInLink || isUniversalCheckInLink) && UUID_REGEX.test(checkInServiceId)) {
+      applyCheckInLink({ serviceId: checkInServiceId });
+      return;
+    }
+
     const isCustomGiveLink = proto === "churpaydemo:" && host === "give";
     const isUniversalGiveLink =
       proto === "https:" &&
-      (host === "churpay.com" || host === "www.churpay.com") &&
+      APP_EVENT_DEEP_LINK_HOSTS.has(host) &&
       path.startsWith("/g/");
 
     if (!isCustomGiveLink && !isUniversalGiveLink) return;
@@ -6449,7 +14229,7 @@ function RootNavigator() {
       fundCode: fundCode || null,
       amount: Number.isFinite(amount) && amount > 0 ? amount : null,
     });
-  }, [applyGiveLink, profile?.role, token]);
+  }, [applyCheckInLink, applyEventLink, applyEventTicketLink, applyGiveLink, token]);
 
   useEffect(() => {
     const processIncomingUrl = (url) => {
@@ -6474,7 +14254,40 @@ function RootNavigator() {
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [applyGiveLink, profile?.churchId, profile?.role, token]);
+  }, [applyGiveLink, profile?.organizationId || profile?.churchId, profile?.role, token]);
+
+  useEffect(() => {
+    if (!token) return;
+    if (!pendingEventLinkRef.current) return;
+    const t = setTimeout(() => {
+      if (pendingEventLinkRef.current) {
+        applyEventLink(pendingEventLinkRef.current);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [applyEventLink, profile?.organizationId || profile?.churchId, profile?.role, token]);
+
+  useEffect(() => {
+    if (!token) return;
+    if (!pendingCheckInLinkRef.current) return;
+    const t = setTimeout(() => {
+      if (pendingCheckInLinkRef.current) {
+        applyCheckInLink(pendingCheckInLinkRef.current);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [applyCheckInLink, profile?.organizationId || profile?.churchId, profile?.role, token]);
+
+  useEffect(() => {
+    if (!token) return;
+    if (!pendingEventTicketLinkRef.current) return;
+    const t = setTimeout(() => {
+      if (pendingEventTicketLinkRef.current) {
+        applyEventTicketLink(pendingEventTicketLinkRef.current);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [applyEventTicketLink, profile?.organizationId || profile?.churchId, profile?.role, token]);
 
   const clearInactivityTimer = useCallback(() => {
     if (!inactivityTimerRef.current) return;
@@ -6493,6 +14306,86 @@ function RootNavigator() {
     clearInterval(inactivityWatchdogRef.current);
     inactivityWatchdogRef.current = null;
   }, []);
+
+  const clearKioskLockTimer = useCallback(() => {
+    if (!kioskLockTimerRef.current) return;
+    clearTimeout(kioskLockTimerRef.current);
+    kioskLockTimerRef.current = null;
+  }, []);
+
+  const lockKioskNow = useCallback(() => {
+    if (!kioskSession || !kioskPinConfigured) return;
+    setInactivityMessage(null);
+    setKioskLocked(true);
+    setKioskPinInput("");
+    setKioskPinError("");
+    clearKioskLockTimer();
+  }, [clearKioskLockTimer, kioskPinConfigured, kioskSession]);
+
+  const scheduleKioskLockTimer = useCallback(() => {
+    clearKioskLockTimer();
+    if (!kioskSession || !kioskPinConfigured || kioskLocked) return;
+    kioskLockTimerRef.current = setTimeout(() => {
+      lockKioskNow();
+    }, KIOSK_IDLE_LOCK_MS);
+  }, [clearKioskLockTimer, kioskLocked, kioskPinConfigured, kioskSession, lockKioskNow]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!kioskSession || !kioskPinStorageKey) {
+      setKioskPinLoading(false);
+      setKioskPinConfigured(false);
+      setKioskPinHash("");
+      setKioskLocked(false);
+      setKioskPinInput("");
+      setKioskPinDraft("");
+      setKioskPinStage("enter");
+      setKioskPinError("");
+      clearKioskLockTimer();
+      return undefined;
+    }
+
+    setKioskPinLoading(true);
+    (async () => {
+      try {
+        const storedHash = String((await AsyncStorage.getItem(kioskPinStorageKey)) || "").trim();
+        if (cancelled) return;
+        if (storedHash) {
+          setKioskPinHash(storedHash);
+          setKioskPinConfigured(true);
+          setKioskLocked(false);
+        } else {
+          setKioskPinHash("");
+          setKioskPinConfigured(false);
+          setKioskLocked(true);
+        }
+        setKioskPinInput("");
+        setKioskPinDraft("");
+        setKioskPinStage("enter");
+        setKioskPinError("");
+      } catch (_err) {
+        if (cancelled) return;
+        setKioskPinHash("");
+        setKioskPinConfigured(false);
+        setKioskLocked(true);
+        setKioskPinError("Could not load kiosk PIN. Set a new PIN to continue.");
+      } finally {
+        if (!cancelled) setKioskPinLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clearKioskLockTimer, kioskPinStorageKey, kioskSession]);
+
+  useEffect(() => {
+    if (!kioskSession || !kioskPinConfigured || kioskLocked) return;
+    scheduleKioskLockTimer();
+    return () => {
+      clearKioskLockTimer();
+    };
+  }, [clearKioskLockTimer, kioskLocked, kioskPinConfigured, kioskSession, scheduleKioskLockTimer]);
 
   const handleAutoLogout = useCallback(async () => {
     if (!token || autoLogoutInProgressRef.current) return;
@@ -6517,6 +14410,7 @@ function RootNavigator() {
     clearInactivityTimer();
     clearInactivityWarningTimer();
     if (!token) return;
+    if (kioskSession) return;
 
     if (IDLE_WARNING_MS > 0) {
       inactivityWarningTimerRef.current = setTimeout(() => {
@@ -6534,13 +14428,20 @@ function RootNavigator() {
     inactivityTimerRef.current = setTimeout(() => {
       void handleAutoLogout();
     }, IDLE_TIMEOUT_MS);
-  }, [IDLE_TIMEOUT_MS, IDLE_WARNING_MS, clearInactivityTimer, clearInactivityWarningTimer, handleAutoLogout, logout, token]);
+  }, [IDLE_TIMEOUT_MS, IDLE_WARNING_MS, clearInactivityTimer, clearInactivityWarningTimer, handleAutoLogout, kioskSession, token]);
 
   const recordActivity = useCallback(() => {
     if (!token) return;
+    const now = Date.now();
+    const elapsed = now - lastActivityRef.current;
+    if (kioskSession && kioskPinConfigured && !kioskLocked && elapsed >= KIOSK_IDLE_LOCK_MS) {
+      lockKioskNow();
+      return;
+    }
     lastActivityRef.current = Date.now();
     scheduleInactivityTimer();
-  }, [scheduleInactivityTimer, token]);
+    if (kioskSession) scheduleKioskLockTimer();
+  }, [kioskLocked, kioskPinConfigured, kioskSession, lockKioskNow, scheduleInactivityTimer, scheduleKioskLockTimer, token]);
 
   useEffect(() => {
     if (!token) {
@@ -6550,6 +14451,7 @@ function RootNavigator() {
       clearInactivityTimer();
       clearInactivityWarningTimer();
       clearInactivityWatchdog();
+      clearKioskLockTimer();
       return undefined;
     }
 
@@ -6558,7 +14460,12 @@ function RootNavigator() {
     inactivityWatchdogRef.current = setInterval(() => {
       if (!token) return;
       if (appStateRef.current !== "active") return;
-      if (Date.now() - lastActivityRef.current >= IDLE_TIMEOUT_MS) {
+      const elapsed = Date.now() - lastActivityRef.current;
+      if (kioskSession && kioskPinConfigured && !kioskLocked && elapsed >= KIOSK_IDLE_LOCK_MS) {
+        lockKioskNow();
+        return;
+      }
+      if (!kioskSession && elapsed >= IDLE_TIMEOUT_MS) {
         void handleAutoLogout();
       }
     }, 5000);
@@ -6566,13 +14473,14 @@ function RootNavigator() {
     const subscription = AppState.addEventListener("change", (nextState) => {
       appStateRef.current = nextState;
       if (nextState === "active") {
-        if (backgroundAtRef.current && Date.now() - backgroundAtRef.current >= IDLE_TIMEOUT_MS) {
+        if (!kioskSession && backgroundAtRef.current && Date.now() - backgroundAtRef.current >= IDLE_TIMEOUT_MS) {
           backgroundAtRef.current = null;
           void handleAutoLogout();
           return;
         }
         backgroundAtRef.current = null;
         recordActivity();
+        if (kioskSession && kioskPinConfigured) scheduleKioskLockTimer();
         return;
       }
 
@@ -6580,6 +14488,9 @@ function RootNavigator() {
         backgroundAtRef.current = Date.now();
         clearInactivityTimer();
         clearInactivityWarningTimer();
+        if (kioskSession) {
+          lockKioskNow();
+        }
       }
     });
 
@@ -6588,8 +14499,102 @@ function RootNavigator() {
       clearInactivityTimer();
       clearInactivityWarningTimer();
       clearInactivityWatchdog();
+      clearKioskLockTimer();
     };
-  }, [clearInactivityTimer, clearInactivityWarningTimer, clearInactivityWatchdog, handleAutoLogout, recordActivity, token]);
+  }, [
+    clearInactivityTimer,
+    clearInactivityWarningTimer,
+    clearInactivityWatchdog,
+    clearKioskLockTimer,
+    handleAutoLogout,
+    kioskLocked,
+    kioskPinConfigured,
+    kioskSession,
+    lockKioskNow,
+    recordActivity,
+    scheduleKioskLockTimer,
+    token,
+  ]);
+
+  const kioskPinModalVisible = kioskSession && !kioskPinLoading && (!kioskPinConfigured || kioskLocked);
+  const kioskPinHeading = !kioskPinConfigured
+    ? kioskPinStage === "confirm"
+      ? "Confirm kiosk PIN"
+      : "Set kiosk PIN"
+    : "Enter kiosk PIN";
+  const kioskPinBody = !kioskPinConfigured
+    ? kioskPinStage === "confirm"
+      ? "Re-enter the 4-digit PIN to confirm this church tablet lock."
+      : "Create a 4-digit PIN for this church-owned tablet."
+    : "This kiosk is locked due to inactivity. Enter the tablet PIN.";
+  const kioskPinCtaLabel = !kioskPinConfigured ? (kioskPinStage === "confirm" ? "Save PIN" : "Continue") : "Unlock";
+
+  const submitKioskPin = useCallback(async () => {
+    const value = String(kioskPinInput || "").trim();
+    if (!/^\d{4}$/.test(value)) {
+      setKioskPinError(`PIN must be exactly ${KIOSK_PIN_LENGTH} digits.`);
+      return;
+    }
+
+    if (!kioskPinConfigured) {
+      if (kioskPinStage === "enter") {
+        setKioskPinDraft(value);
+        setKioskPinInput("");
+        setKioskPinStage("confirm");
+        setKioskPinError("");
+        return;
+      }
+
+      if (value !== kioskPinDraft) {
+        setKioskPinInput("");
+        setKioskPinDraft("");
+        setKioskPinStage("enter");
+        setKioskPinError("PINs did not match. Enter a new PIN.");
+        return;
+      }
+
+      if (!kioskPinStorageKey) {
+        setKioskPinError("Could not resolve kiosk profile id.");
+        return;
+      }
+
+      try {
+        const hash = hashKioskPin(value);
+        await AsyncStorage.setItem(kioskPinStorageKey, hash);
+        setKioskPinHash(hash);
+        setKioskPinConfigured(true);
+        setKioskLocked(false);
+        setKioskPinInput("");
+        setKioskPinDraft("");
+        setKioskPinStage("enter");
+        setKioskPinError("");
+        scheduleKioskLockTimer();
+      } catch (_err) {
+        setKioskPinError("Could not save kiosk PIN. Try again.");
+      }
+      return;
+    }
+
+    if (hashKioskPin(value) !== kioskPinHash) {
+      setKioskPinInput("");
+      setKioskPinError("Incorrect PIN.");
+      return;
+    }
+
+    setKioskLocked(false);
+    setKioskPinInput("");
+    setKioskPinError("");
+    recordActivity();
+  }, [
+    kioskPinConfigured,
+    kioskPinDraft,
+    kioskPinHash,
+    kioskPinInput,
+    kioskPinStage,
+    kioskPinStorageKey,
+    recordActivity,
+    scheduleKioskLockTimer,
+  ]);
 
   if (booting) {
     return <BootScreen />;
@@ -6610,7 +14615,19 @@ function RootNavigator() {
           <Stack.Screen name="PasswordReset" component={PasswordResetScreen} />
           <Stack.Screen name="Register" component={RegisterScreen} />
           <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
-          <Stack.Screen name="JoinChurch" component={JoinChurchScreen} />
+          <Stack.Screen
+            name="JoinChurch"
+            component={JoinChurchScreen}
+            initialParams={
+              requiresGoogleProfileCompletionGate && !memberHasChurch
+                ? {
+                    mode: "join",
+                    requireProfileCompletion: true,
+                    profileCompletionSource: "google_signup_pending",
+                  }
+                : undefined
+            }
+          />
           <Stack.Screen name="Give" component={GiveScreen} />
           <Stack.Screen name="ExternalGiving" component={ExternalGivingScreen} />
           <Stack.Screen name="ChurchLife" component={ChurchLifeScreen} />
@@ -6622,7 +14639,20 @@ function RootNavigator() {
           <Stack.Screen name="MemberTransactions" component={MemberTransactionsScreen} />
           <Stack.Screen name="RecurringGivings" component={RecurringGivingsScreen} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
-          <Stack.Screen name="Profile" component={ProfileScreen} />
+          <Stack.Screen
+            name="Profile"
+            component={ProfileScreen}
+            initialParams={
+              requiresGoogleProfileCompletionGate && memberHasChurch
+                ? {
+                    requireCompletion: true,
+                    completionSource: "google_signup_pending",
+                    missingKeys: profileCompletionMissing,
+                  }
+                : undefined
+            }
+          />
+          <Stack.Screen name="PastorCenter" component={PastorCenterScreen} />
           <Stack.Screen name="AdminChurch" component={AdminChurchScreen} />
           <Stack.Screen name="AdminFunds" component={AdminFundsScreen} />
           <Stack.Screen name="AdminCheckIns" component={AdminCheckInsScreen} />
@@ -6634,7 +14664,7 @@ function RootNavigator() {
       <Modal
         transparent
         animationType="fade"
-        visible={!!inactivityMessage}
+        visible={!kioskSession && !!inactivityMessage}
         onRequestClose={() => setInactivityMessage(null)}
       >
         <View style={styles.modalBackdrop}>
@@ -6674,6 +14704,58 @@ function RootNavigator() {
           </Card>
         </View>
       </Modal>
+
+      <Modal
+        transparent
+        animationType="fade"
+        visible={kioskPinModalVisible}
+        onRequestClose={() => {}}
+      >
+        <View style={styles.modalBackdrop}>
+          <Card style={{ width: "100%", maxWidth: 520, gap: spacing.md }}>
+            <View style={{ gap: spacing.xs }}>
+              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{kioskPinHeading}</Text>
+              <Text style={{ color: palette.muted, lineHeight: 22 }}>{kioskPinBody}</Text>
+            </View>
+            <TextField
+              label="PIN"
+              value={kioskPinInput}
+              onChangeText={(next) => {
+                const cleaned = String(next || "").replace(/\D/g, "").slice(0, KIOSK_PIN_LENGTH);
+                setKioskPinInput(cleaned);
+                if (kioskPinError) setKioskPinError("");
+              }}
+              placeholder="0000"
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={KIOSK_PIN_LENGTH}
+            />
+            <ErrorBanner message={kioskPinError} />
+            <View style={{ gap: spacing.sm }}>
+              <PrimaryButton
+                label={kioskPinCtaLabel}
+                onPress={() => {
+                  void submitKioskPin();
+                }}
+                disabled={kioskPinLoading || String(kioskPinInput || "").trim().length < KIOSK_PIN_LENGTH}
+              />
+              {kioskPinConfigured && kioskLocked ? (
+                <PrimaryButton
+                  label="Sign out tablet"
+                  variant="ghost"
+                  onPress={async () => {
+                    try {
+                      await logout();
+                    } catch (_err) {
+                      // no-op
+                    }
+                  }}
+                />
+              ) : null}
+            </View>
+          </Card>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -6682,11 +14764,61 @@ export default function App() {
   console.log("[boot] App render");
 
   const [showBoot, setShowBoot] = useState(true);
+  const otaSyncRef = useRef({
+    running: false,
+    lastCheckAt: 0,
+    appliedUpdateId: "",
+  });
+
+  const runOtaSync = useCallback(async ({ force = false } = {}) => {
+    if (__DEV__ || !Updates?.isEnabled) return;
+
+    const now = Date.now();
+    const state = otaSyncRef.current;
+    if (state.running) return;
+    if (!force && now - Number(state.lastCheckAt || 0) < 60 * 1000) return;
+
+    state.running = true;
+    state.lastCheckAt = now;
+    try {
+      const check = await Updates.checkForUpdateAsync();
+      if (!check?.isAvailable) return;
+
+      const fetched = await Updates.fetchUpdateAsync();
+      const nextUpdateId = String(
+        fetched?.manifest?.id ||
+          fetched?.manifest?.updateId ||
+          check?.manifest?.id ||
+          check?.manifest?.updateId ||
+          ""
+      );
+      if (nextUpdateId && nextUpdateId === state.appliedUpdateId) return;
+
+      state.appliedUpdateId = nextUpdateId || String(now);
+      await Updates.reloadAsync();
+    } catch (err) {
+      console.log("[ota] sync skipped", err?.message || err);
+    } finally {
+      state.running = false;
+    }
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setShowBoot(false), 1800);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    void runOtaSync({ force: true });
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        void runOtaSync();
+      }
+    });
+    return () => {
+      subscription?.remove?.();
+    };
+  }, [runOtaSync]);
 
   if (showBoot) {
     return <BootScreen />;

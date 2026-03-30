@@ -15,12 +15,14 @@ const defaultEnvFile = "/etc/churpay/churpay-api.env";
 let db;
 
 function loadRuntimeEnv() {
-  const candidates = [
-    process.env.CHURPAY_ENV_FILE,
-    defaultEnvFile,
-    path.resolve(process.cwd(), ".env"),
-    path.resolve(process.cwd(), ".env.local"),
-  ].filter(Boolean);
+  const explicitEnvFile = process.env.CHURPAY_ENV_FILE;
+  const isProd = String(process.env.NODE_ENV || "").toLowerCase() === "production";
+  const localEnv = [path.resolve(process.cwd(), ".env"), path.resolve(process.cwd(), ".env.local")];
+  const candidates = explicitEnvFile
+    ? [explicitEnvFile, ...localEnv]
+    : isProd
+    ? [defaultEnvFile, ...localEnv]
+    : [...localEnv, defaultEnvFile];
 
   const seen = new Set();
   for (const file of candidates) {

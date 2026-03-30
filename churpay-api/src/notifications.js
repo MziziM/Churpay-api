@@ -1,63 +1,396 @@
 import { db } from "./db.js";
 import { isExpoPushToken, sendExpoPushMessages } from "./push.js";
+import { resolveWhatsAppDeliveryContext } from "./whatsapp-delivery.js";
+
+const ANDROID_PUSH_CHANNEL_ID = String(process.env.PUSH_ANDROID_CHANNEL_ID || "default").trim() || "default";
+
+function parseIntEnv(name, fallback) {
+  const value = Number(process.env[name]);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.trunc(value);
+}
 
 function truncate(str, max) {
   const s = String(str || "");
   return s.length > max ? s.slice(0, max) : s;
 }
 
+function dedupeStringArray(values = []) {
+  const seen = new Set();
+  const out = [];
+  for (const value of values) {
+    const token = String(value || "").trim();
+    if (!token || seen.has(token)) continue;
+    seen.add(token);
+    out.push(token);
+  }
+  return out;
+}
+
+function resolvePushTokenStaleCutoffDate() {
+  const staleDays = Math.min(Math.max(parseIntEnv("PUSH_TOKEN_STALE_DAYS", 45), 1), 365);
+  const cutoff = new Date();
+  cutoff.setUTCDate(cutoff.getUTCDate() - staleDays);
+  return cutoff;
+}
+
 async function getActivePushTokensForMember(memberId) {
-  const rows = await db.manyOrNone(
+  return db.manyOrNone(
     `
-    select token
+    select
+      token,
+      platform,
+      device_id as "deviceId",
+      last_seen_at as "lastSeenAt"
     from push_tokens
     where member_id=$1 and revoked_at is null
     order by last_seen_at desc
     `,
     [memberId]
   );
-  return rows.map((r) => String(r.token || "").trim()).filter(Boolean);
 }
 
-export async function createNotification({ memberId, type, title, body, data = null, sendPush = true }) {
-  const notification = await db.one(
-    `
-    insert into notifications (member_id, type, title, body, data, created_at)
-    values ($1,$2,$3,$4,$5,now())
+function notificationReturningSql() {
+  return `
     returning
       id,
+      church_id as "churchId",
       member_id as "memberId",
       type,
       title,
       body,
-      data,
+      coalesce(data_json, data) as data,
       created_at as "createdAt",
       read_at as "readAt",
       push_sent_at as "pushSentAt"
-    `,
-    [memberId, String(type || "GENERIC"), truncate(title, 120), truncate(body, 500), data]
-  );
+  `;
+}
+
+async function resolveChurchIdForMember(memberId, conn = db) {
+  if (!memberId) return null;
+  const row = await conn.oneOrNone(`select church_id as "churchId" from members where id=$1 limit 1`, [memberId]);
+  return row?.churchId || null;
+}
+
+async function insertNotification(conn, { churchId, memberId, type, title, body, data }) {
+  try {
+    return await conn.one(
+      `
+      insert into notifications (church_id, member_id, type, title, body, data_json, data, created_at)
+      values ($1,$2,$3,$4,$5,$6,$6,now())
+      ${notificationReturningSql()}
+      `,
+      [churchId, memberId, type, title, body, data]
+    );
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    return conn.one(
+      `
+      insert into notifications (member_id, type, title, body, data, created_at)
+      values ($1,$2,$3,$4,$5,now())
+      returning
+        id,
+        null::uuid as "churchId",
+        member_id as "memberId",
+        type,
+        title,
+        body,
+        data,
+        created_at as "createdAt",
+        read_at as "readAt",
+        push_sent_at as "pushSentAt"
+      `,
+      [memberId, type, title, body, data]
+    );
+  }
+}
+
+function serializePayload(payload) {
+  try {
+    return JSON.stringify(payload || {});
+  } catch {
+    return "{}";
+  }
+}
+
+async function insertOutboxRow(conn, { churchId, memberId, toPhone = null, channel, templateKey = null, payload, status }) {
+  if (!churchId) return null;
+  try {
+    return await conn.oneOrNone(
+      `
+      insert into notification_outbox (
+        church_id,
+        member_id,
+        to_phone,
+        channel,
+        template_key,
+        payload_json,
+        status,
+        next_attempt_at,
+        created_at,
+        updated_at
+      )
+      values (
+        $1,
+        $2,
+        $3,
+        $4,
+        $5,
+        $6::jsonb,
+        $7,
+        now(),
+        now(),
+        now()
+      )
+      returning id
+      `,
+      [churchId, memberId, toPhone, channel, templateKey, serializePayload(payload), status]
+    );
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return null;
+    throw err;
+  }
+}
+
+async function enqueueOutbox(conn, { churchId, memberId, notification, payload, sendPush, sendWhatsApp }) {
+  if (!churchId || !notification?.id) return null;
+  const outbox = {
+    inApp: null,
+    whatsapp: null,
+  };
+
+  outbox.inApp = await insertOutboxRow(conn, {
+    churchId,
+    memberId,
+    channel: "IN_APP",
+    payload,
+    status: sendPush === true ? "PENDING" : "SENT",
+  });
+
+  if (sendWhatsApp !== true) return outbox;
+
+  let whatsappContext = null;
+  try {
+    whatsappContext = await resolveWhatsAppDeliveryContext({
+      churchId,
+      memberId,
+      payload,
+    });
+  } catch (err) {
+    console.error("[notifications] whatsapp context resolve failed", err?.message || err);
+    return outbox;
+  }
+
+  if (!whatsappContext?.deliverable) return outbox;
+
+  const whatsappPayload = {
+    ...payload,
+    channel: "WHATSAPP",
+    whatsapp: {
+      templateKey: whatsappContext.templateKey,
+      toPhone: whatsappContext.toPhone,
+      fallbackToInApp: whatsappContext?.settings?.fallbackToInApp !== false,
+      settings: {
+        provider: whatsappContext?.settings?.provider || "LOG",
+        senderName: whatsappContext?.settings?.senderName || null,
+      },
+      template: {
+        id: whatsappContext?.template?.id || null,
+        templateKey: whatsappContext?.template?.templateKey || whatsappContext.templateKey,
+        providerTemplateName: whatsappContext?.template?.providerTemplateName || null,
+        locale: whatsappContext?.template?.locale || "en_ZA",
+      },
+    },
+  };
+
+  outbox.whatsapp = await insertOutboxRow(conn, {
+    churchId,
+    memberId,
+    toPhone: whatsappContext.toPhone,
+    channel: "WHATSAPP",
+    templateKey: whatsappContext.templateKey,
+    payload: whatsappPayload,
+    status: "PENDING",
+  });
+
+  return outbox;
+}
+
+export async function sendInAppNotification(churchId, memberId, title, body, data = null, options = {}) {
+  const cleanMemberId = String(memberId || "").trim();
+  if (!cleanMemberId) throw new Error("memberId is required");
+
+  const cleanType = String(options?.type || "GENERIC").trim().toUpperCase() || "GENERIC";
+  const cleanTitle = truncate(title, 120);
+  const cleanBody = truncate(body, 500);
+  const sendPush = options?.sendPush !== false;
+  const sendWhatsApp = options?.sendWhatsApp !== false;
+
+  const notification = await db.tx(async (t) => {
+    const resolvedChurchId = String(churchId || "").trim() || (await resolveChurchIdForMember(cleanMemberId, t));
+    const row = await insertNotification(t, {
+      churchId: resolvedChurchId || null,
+      memberId: cleanMemberId,
+      type: cleanType,
+      title: cleanTitle,
+      body: cleanBody,
+      data,
+    });
+
+    const payload = {
+      notificationId: row.id,
+      churchId: row.churchId || resolvedChurchId || null,
+      memberId: row.memberId,
+      type: row.type,
+      title: row.title,
+      body: row.body,
+      data: row.data || null,
+      sendPush,
+    };
+    await enqueueOutbox(t, {
+      churchId: row.churchId || resolvedChurchId || null,
+      memberId: row.memberId,
+      notification: row,
+      payload,
+      sendPush,
+      sendWhatsApp,
+    });
+    return row;
+  });
 
   if (!sendPush) return notification;
 
-  try {
-    await sendPushForNotification(notification);
-  } catch (err) {
-    console.error("[notifications] push failed", err?.message || err);
-  }
-
   return notification;
+}
+
+export async function createNotification({
+  churchId = null,
+  memberId,
+  type,
+  title,
+  body,
+  data = null,
+  sendPush = true,
+  sendWhatsApp = true,
+}) {
+  try {
+    return await sendInAppNotification(churchId, memberId, title, body, data, { type, sendPush, sendWhatsApp });
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+
+    const fallback = await db.one(
+      `
+      insert into notifications (member_id, type, title, body, data, created_at)
+      values ($1,$2,$3,$4,$5,now())
+      returning
+        id,
+        null::uuid as "churchId",
+        member_id as "memberId",
+        type,
+        title,
+        body,
+        data,
+        created_at as "createdAt",
+        read_at as "readAt",
+        push_sent_at as "pushSentAt"
+      `,
+      [memberId, String(type || "GENERIC"), truncate(title, 120), truncate(body, 500), data]
+    );
+
+    if (sendPush) {
+      try {
+        await sendPushForNotification(fallback);
+      } catch (pushErr) {
+        console.error("[notifications] fallback push failed", pushErr?.message || pushErr);
+      }
+    }
+
+    return fallback;
+  }
 }
 
 export async function sendPushForNotification(notification) {
   const memberId = notification?.memberId;
   if (!memberId) return { ok: false, error: "memberId missing" };
 
-  const tokens = await getActivePushTokensForMember(memberId);
-  const expoTokens = tokens.filter(isExpoPushToken);
+  let tokenRows = [];
+  try {
+    tokenRows = await getActivePushTokensForMember(memberId);
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return {
+        ok: true,
+        provider: "expo",
+        sent: 0,
+        attempted: 0,
+        invalid: 0,
+        staleRevoked: 0,
+        failed: 0,
+        retryable: false,
+        skipped: true,
+        reason: "PUSH_TOKENS_UNAVAILABLE",
+        partialFailure: false,
+        transportFailures: [],
+      };
+    }
+    throw err;
+  }
+  const expoTokenRows = tokenRows
+    .map((row) => ({
+      platform: String(row?.platform || "")
+        .trim()
+        .toLowerCase(),
+      token: String(row?.token || "").trim(),
+      lastSeenAt: row?.lastSeenAt || null,
+    }))
+    .filter((row) => row.token && isExpoPushToken(row.token));
 
-  if (expoTokens.length === 0) {
-    return { ok: true, sent: 0, invalid: 0 };
+  if (expoTokenRows.length === 0) {
+    return {
+      ok: true,
+      provider: "expo",
+      sent: 0,
+      attempted: 0,
+      invalid: 0,
+      staleRevoked: 0,
+      failed: 0,
+      retryable: false,
+      skipped: true,
+      reason: "NO_ACTIVE_EXPO_TOKENS",
+      partialFailure: false,
+      transportFailures: [],
+    };
+  }
+
+  const staleCutoff = resolvePushTokenStaleCutoffDate();
+  const staleTokens = expoTokenRows
+    .filter((row) => {
+      if (!row.lastSeenAt) return false;
+      const seenAt = new Date(String(row.lastSeenAt));
+      return !Number.isNaN(seenAt.getTime()) && seenAt < staleCutoff;
+    })
+    .map((row) => row.token);
+  if (staleTokens.length) {
+    await db.none("update push_tokens set revoked_at=now() where token = any($1::text[])", [dedupeStringArray(staleTokens)]);
+  }
+
+  const staleSet = new Set(staleTokens);
+  const deliverableExpoRows = expoTokenRows.filter((row) => row.token && !staleSet.has(row.token));
+  if (deliverableExpoRows.length === 0) {
+    return {
+      ok: true,
+      provider: "expo",
+      sent: 0,
+      attempted: 0,
+      invalid: 0,
+      staleRevoked: staleTokens.length,
+      failed: 0,
+      retryable: false,
+      skipped: true,
+      reason: "ONLY_STALE_EXPO_TOKENS",
+      partialFailure: false,
+      transportFailures: [],
+    };
   }
 
   const payloadData = {
@@ -66,23 +399,66 @@ export async function sendPushForNotification(notification) {
     ...(notification.data || {}),
   };
 
-  const messages = expoTokens.map((to) => ({
-    to,
-    sound: "default",
-    title: notification.title,
-    body: notification.body,
-    data: payloadData,
-  }));
+  const messages = deliverableExpoRows.map((row) => {
+    const message = {
+      to: row.token,
+      sound: "default",
+      priority: "high",
+      title: notification.title,
+      body: notification.body,
+      data: payloadData,
+    };
+    if (row.platform === "android") {
+      message.channelId = ANDROID_PUSH_CHANNEL_ID;
+    }
+    return message;
+  });
 
   const result = await sendExpoPushMessages(messages);
-  const invalidTokens = Array.isArray(result?.invalidTokens) ? result.invalidTokens : [];
+  const invalidTokens = dedupeStringArray(Array.isArray(result?.invalidTokens) ? result.invalidTokens : []);
+  const transportFailures = Array.isArray(result?.transportFailures) ? result.transportFailures : [];
+  const receiptFailures = Array.isArray(result?.receiptFailures) ? result.receiptFailures : [];
+  const receiptTransportFailures = Array.isArray(result?.receiptTransportFailures)
+    ? result.receiptTransportFailures
+    : [];
+  const sent = Math.max(Number(result?.deliveredCount || 0), 0);
+  const accepted = Math.max(Number(result?.acceptedCount || 0), 0);
+  const ticketFailed = Math.max(Number(result?.ticketFailedCount || 0), 0);
+  const receiptFailed = Math.max(Number(result?.receiptFailedCount || 0), 0);
+  const pendingReceipts = Math.max(Number(result?.pendingReceiptCount || 0), 0);
+  const failed = Math.max(Number(result?.failedCount || 0), 0);
+  const retryable = result?.retryable === true;
+  const skipped = sent <= 0 && failed <= 0;
+  const partialFailure = sent > 0 && failed > 0;
+  const ok = sent > 0 || failed === 0;
+  const reason = skipped ? String(result?.reason || "NO_DELIVERABLE_PUSH_TOKENS") : null;
 
   if (invalidTokens.length) {
     await db.none("update push_tokens set revoked_at=now() where token = any($1::text[])", [invalidTokens]);
   }
 
-  await db.none("update notifications set push_sent_at=coalesce(push_sent_at, now()) where id=$1", [notification.id]);
+  if (sent > 0) {
+    await db.none("update notifications set push_sent_at=coalesce(push_sent_at, now()) where id=$1", [notification.id]);
+  }
 
-  return { ok: true, sent: expoTokens.length, invalid: invalidTokens.length };
+  return {
+    ok,
+    provider: String(result?.provider || "expo").trim().toLowerCase() || "expo",
+    sent,
+    attempted: deliverableExpoRows.length,
+    accepted,
+    ticketFailed,
+    receiptFailed,
+    pendingReceipts,
+    invalid: invalidTokens.length,
+    staleRevoked: staleTokens.length,
+    failed,
+    retryable,
+    skipped,
+    reason,
+    partialFailure,
+    transportFailures,
+    receiptFailures,
+    receiptTransportFailures,
+  };
 }
-

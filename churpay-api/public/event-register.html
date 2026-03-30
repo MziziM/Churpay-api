@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Event Registration | ChurPay</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f3f6fb;
+        --card: #ffffff;
+        --border: #d9e2f0;
+        --text: #0f1a2c;
+        --muted: #52607a;
+        --primary: #06accb;
+        --primary-dark: #008aa7;
+        --danger: #c62828;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: linear-gradient(180deg, #eff3fa 0%, #f8fbff 100%);
+        color: var(--text);
+      }
+      .wrap {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 24px 16px 40px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 18px;
+        box-shadow: 0 12px 30px rgba(8, 38, 86, 0.08);
+      }
+      .poster-wrap {
+        margin: 0 0 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        background: #eef5ff;
+      }
+      .poster-wrap img {
+        display: block;
+        width: 100%;
+        max-height: 420px;
+        object-fit: contain;
+        background: #eef5ff;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.45rem;
+      }
+      .meta {
+        margin: 0 0 8px;
+        color: var(--muted);
+      }
+      .pill {
+        display: inline-block;
+        margin-top: 6px;
+        border-radius: 999px;
+        padding: 6px 10px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.86rem;
+      }
+      form {
+        margin-top: 16px;
+        display: grid;
+        gap: 12px;
+      }
+      label {
+        display: block;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      input {
+        margin-top: 6px;
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 1rem;
+      }
+      .row {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 4px;
+      }
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 11px 18px;
+        font-size: 0.96rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--primary);
+        color: #fff;
+      }
+      button.primary:hover {
+        background: var(--primary-dark);
+      }
+      button.secondary {
+        background: #edf3ff;
+        color: #184f87;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .msg {
+        margin-top: 14px;
+        padding: 11px 12px;
+        border-radius: 10px;
+        border: 1px solid #c8e7f3;
+        background: #f3fbff;
+        color: #0b5270;
+        white-space: pre-wrap;
+      }
+      .msg.error {
+        border-color: #f1c8c8;
+        background: #fff5f5;
+        color: var(--danger);
+      }
+      .app-open {
+        margin: 0 0 12px;
+        border: 1px solid #c8e7f3;
+        background: #f3fbff;
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+      .app-open p {
+        margin: 0;
+        color: #0b5270;
+        font-size: 0.92rem;
+      }
+      .app-open .actions {
+        margin-top: 8px;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .app-open .link {
+        align-self: center;
+        color: #0b5270;
+        font-size: 0.9rem;
+        text-decoration: underline;
+      }
+      .hidden {
+        display: none !important;
+      }
+      @media (max-width: 680px) {
+        .row {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="card">
+        <div id="openAppWrap" class="app-open hidden">
+          <p>Have the ChurPay app? Open this event in-app for faster registration.</p>
+          <div class="actions">
+            <button id="openAppBtn" class="secondary" type="button">Open in app</button>
+            <a id="stayWebLink" class="link" href="#">Continue on web</a>
+          </div>
+        </div>
+        <div id="posterWrap" class="poster-wrap hidden">
+          <img id="posterImage" alt="Event poster" loading="lazy" />
+        </div>
+        <h1 id="title">Event registration</h1>
+        <p id="when" class="meta">Loading event…</p>
+        <p id="venue" class="meta"></p>
+        <span id="ticketBadge" class="pill hidden"></span>
+        <form id="form">
+          <label>
+            Full name
+            <input id="fullName" maxlength="160" placeholder="Your name" required />
+          </label>
+          <div class="row">
+            <label>
+              Email (required for tickets)
+              <input id="email" type="email" maxlength="160" placeholder="name@example.com" />
+            </label>
+            <label>
+              Phone
+              <input id="phone" maxlength="40" placeholder="082..." />
+            </label>
+          </div>
+          <label id="quantityWrap" class="hidden">
+            Ticket quantity
+            <input id="quantity" type="number" min="1" max="20" step="1" value="1" />
+          </label>
+          <div class="btns">
+            <button id="registerBtn" class="primary" type="button">Register now</button>
+            <button id="buyBtn" class="secondary hidden" type="button">Buy ticket</button>
+          </div>
+        </form>
+        <div id="message" class="msg hidden"></div>
+      </section>
+    </main>
+
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const eventId = String(params.get("eventId") || "").trim();
+      const msg = document.getElementById("message");
+      const titleEl = document.getElementById("title");
+      const whenEl = document.getElementById("when");
+      const venueEl = document.getElementById("venue");
+      const posterWrap = document.getElementById("posterWrap");
+      const posterImage = document.getElementById("posterImage");
+      const badgeEl = document.getElementById("ticketBadge");
+      const registerBtn = document.getElementById("registerBtn");
+      const buyBtn = document.getElementById("buyBtn");
+      const quantityWrap = document.getElementById("quantityWrap");
+      const form = document.getElementById("form");
+      const openAppWrap = document.getElementById("openAppWrap");
+      const openAppBtn = document.getElementById("openAppBtn");
+      const stayWebLink = document.getElementById("stayWebLink");
+
+      let currentEvent = null;
+
+      function setMessage(text, isError = false) {
+        msg.classList.remove("hidden");
+        msg.classList.toggle("error", !!isError);
+        msg.textContent = text || "";
+      }
+
+      function clearMessage() {
+        msg.classList.add("hidden");
+        msg.classList.remove("error");
+        msg.textContent = "";
+      }
+
+      function setBusy(state) {
+        registerBtn.disabled = state;
+        buyBtn.disabled = state;
+      }
+
+      function formatDate(value) {
+        const date = value ? new Date(value) : null;
+        if (!date || Number.isNaN(date.getTime())) return "TBA";
+        return date.toLocaleString();
+      }
+
+      function buildAppEventUrl() {
+        if (!eventId) return "";
+        return `churpaydemo://event-register?eventId=${encodeURIComponent(eventId)}`;
+      }
+
+      function buildStayWebUrl() {
+        const url = new URL(window.location.href);
+        url.searchParams.set("web", "1");
+        return `${url.pathname}${url.search}`;
+      }
+
+      function openInApp() {
+        const appUrl = buildAppEventUrl();
+        if (!appUrl) return;
+        window.location.href = appUrl;
+      }
+
+      function maybeAutoOpenApp() {
+        if (!eventId) return;
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+        if (!isMobile) return;
+        if (openAppWrap) openAppWrap.classList.remove("hidden");
+        if (stayWebLink) stayWebLink.href = buildStayWebUrl();
+        if (openAppBtn) {
+          openAppBtn.addEventListener("click", () => {
+            openInApp();
+          });
+        }
+        if (String(params.get("web") || "").trim() === "1") return;
+        const onceKey = `churpay_event_open_attempt_${eventId}`;
+        if (window.sessionStorage && sessionStorage.getItem(onceKey) === "1") return;
+        try {
+          if (window.sessionStorage) sessionStorage.setItem(onceKey, "1");
+        } catch (_err) {
+          // Ignore storage issues and continue.
+        }
+        openInApp();
+      }
+
+      async function loadEvent() {
+        if (!eventId) {
+          setMessage("Missing eventId in link.", true);
+          form.classList.add("hidden");
+          return;
+        }
+        const response = await fetch(`/api/public/church-life/events/${encodeURIComponent(eventId)}`);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data?.event) {
+          throw new Error(data?.error || "Could not load event.");
+        }
+        currentEvent = data.event;
+        titleEl.textContent = data.event.title || "Event registration";
+        whenEl.textContent = `When: ${formatDate(data.event.startsAt)}`;
+        venueEl.textContent = data.event.venue ? `Venue: ${data.event.venue}` : "";
+        const poster = String(data.event.posterDataUrl || data.event.posterUrl || "").trim();
+        if (poster) {
+          posterImage.src = poster;
+          posterWrap.classList.remove("hidden");
+        } else {
+          posterImage.removeAttribute("src");
+          posterWrap.classList.add("hidden");
+        }
+
+        const isTicketed = data.event.isTicketed === true && Number(data.event.price || 0) > 0;
+        if (isTicketed) {
+          const price = Number(data.event.price || 0).toFixed(2);
+          badgeEl.textContent = `Ticketed • ZAR ${price}`;
+          badgeEl.classList.remove("hidden");
+          buyBtn.classList.remove("hidden");
+          quantityWrap.classList.remove("hidden");
+          registerBtn.textContent = "Register paid ticket";
+        } else {
+          badgeEl.classList.add("hidden");
+          buyBtn.classList.add("hidden");
+          quantityWrap.classList.add("hidden");
+          registerBtn.textContent = "Register now";
+        }
+      }
+
+      function collectPayload() {
+        return {
+          fullName: String(document.getElementById("fullName").value || "").trim(),
+          email: String(document.getElementById("email").value || "").trim(),
+          phone: String(document.getElementById("phone").value || "").trim(),
+          quantity: Math.max(1, Math.min(20, Number(document.getElementById("quantity").value || 1))),
+        };
+      }
+
+      function validateBase(payload) {
+        if (!payload.fullName) throw new Error("Full name is required.");
+        if (!payload.email && !payload.phone) throw new Error("Provide an email or phone.");
+      }
+
+      async function register() {
+        if (!currentEvent) return;
+        clearMessage();
+        const payload = collectPayload();
+        validateBase(payload);
+        setBusy(true);
+        try {
+          const response = await fetch(`/api/public/church-life/events/${encodeURIComponent(eventId)}/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fullName: payload.fullName,
+              email: payload.email,
+              phone: payload.phone,
+            }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data?.error || "Registration failed.");
+          setMessage("Registration complete. A confirmation email will be sent if an email address is available.");
+        } catch (err) {
+          setMessage(String(err?.message || "Registration failed."), true);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function buyTicket() {
+        if (!currentEvent) return;
+        clearMessage();
+        const payload = collectPayload();
+        validateBase(payload);
+        if (!payload.email) {
+          setMessage("Email is required for ticket checkout so we can send proof of purchase.", true);
+          return;
+        }
+        setBusy(true);
+        try {
+          const response = await fetch(`/api/public/church-life/events/${encodeURIComponent(eventId)}/ticket-checkout`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fullName: payload.fullName,
+              email: payload.email,
+              phone: payload.phone,
+              quantity: payload.quantity,
+            }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data?.error || "Could not start ticket checkout.");
+          if (data?.alreadyRegistered) {
+            setMessage("You are already registered for this event.");
+            return;
+          }
+          const checkoutUrl = String(data?.checkoutUrl || data?.paymentUrl || "").trim();
+          if (!checkoutUrl) throw new Error("Checkout URL is unavailable.");
+          window.location.href = checkoutUrl;
+        } catch (err) {
+          setMessage(String(err?.message || "Could not start checkout."), true);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      registerBtn.addEventListener("click", register);
+      buyBtn.addEventListener("click", buyTicket);
+
+      maybeAutoOpenApp();
+
+      loadEvent().catch((err) => {
+        setMessage(String(err?.message || "Could not load event."), true);
+      });
+    </script>
+  </body>
+</html>

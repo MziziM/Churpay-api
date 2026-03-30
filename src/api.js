@@ -9,8 +9,11 @@ const SECURE_TOKEN_KEY = "churpay.auth.token.secure";
 let cachedToken = null;
 let tokenLoadPromise = null;
 const DEFAULT_TIMEOUT = 8000;
+const DEFAULT_RATE_LIMIT_WAIT_SECONDS = 15;
 
 const DEFAULT_API_BASE = "https://api.churpay.com/api";
+const inFlightGetRequests = new Map();
+let rateLimitBlockedUntil = 0;
 
 let biometricModulesPromise = null;
 async function loadBiometricModules() {
@@ -66,6 +69,12 @@ async function fetchWithTimeout(url, options = {}, ms = DEFAULT_TIMEOUT) {
   }
 }
 
+function parseRetryAfterSeconds(headerValue) {
+  const raw = Number.parseInt(String(headerValue || "").trim(), 10);
+  if (Number.isFinite(raw) && raw > 0) return raw;
+  return DEFAULT_RATE_LIMIT_WAIT_SECONDS;
+}
+
 export function getToken() {
   return cachedToken;
 }
@@ -77,7 +86,7 @@ export async function getBiometricEnabled() {
 
 export async function getNotificationsEnabled() {
   const raw = await AsyncStorage.getItem(NOTIFICATIONS_ENABLED_KEY);
-  // Default to enabled so existing users keep receiving alerts unless they opt out.
+  // Default to enabled for first-time installs so push permission can be requested automatically.
   if (raw === null || typeof raw === "undefined") return true;
   return raw === "1";
 }
@@ -260,6 +269,15 @@ export async function setBiometricEnabled(enabled) {
 }
 
 async function request(path, { method = "GET", body, auth = true, timeoutMs = DEFAULT_TIMEOUT } = {}) {
+  const methodUpper = String(method || "GET")
+    .trim()
+    .toUpperCase();
+  const now = Date.now();
+  if (now < rateLimitBlockedUntil) {
+    const waitSeconds = Math.max(1, Math.ceil((rateLimitBlockedUntil - now) / 1000));
+    throw new Error(`Too many requests. Retry in ${waitSeconds}s.`);
+  }
+
   const headers = { "Content-Type": "application/json" };
   if (auth) {
     if (!cachedToken) {
@@ -270,61 +288,101 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = DE
     }
   }
 
-  let res;
   const url = resolveUrl(path);
-  try {
-    res = await fetchWithTimeout(
-      url,
-      {
-        method,
-        headers,
-        body: typeof body === "undefined" ? undefined : JSON.stringify(body),
-      },
-      timeoutMs
-    );
-  } catch (e) {
-    if (e?.name === "AbortError") throw new Error("Request timed out");
-    throw e;
+  const requestKey = methodUpper === "GET" ? `${methodUpper}:${auth ? "auth" : "anon"}:${cachedToken || ""}:${url}` : "";
+  if (requestKey && inFlightGetRequests.has(requestKey)) {
+    return inFlightGetRequests.get(requestKey);
   }
 
-  const text = await res.text().catch(() => "");
-  let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch (_) {}
-
-  if (!res.ok) {
-    const ct = String(res.headers?.get?.("content-type") || "");
-    const isHtml = ct.includes("text/html") || /^\s*</.test(text || "");
-    const urlNoQuery = (() => {
-      try {
-        const u = new URL(url);
-        u.search = "";
-        u.hash = "";
-        return u.toString();
-      } catch (_err) {
-        return url;
-      }
-    })();
-    const fallback = isHtml
-      ? `HTTP ${res.status}: API returned HTML from ${urlNoQuery} (route missing or wrong API base URL)`
-      : `HTTP ${res.status}: ${text}`;
-    const err = new Error(json?.error || fallback);
-    // Preserve structured error details for UI flows (e.g. email verification required).
-    err.status = res.status;
-    if (json && typeof json === "object") {
-      if (json.code) err.code = json.code;
-      if (json.email) err.email = json.email;
-      err.data = json;
+  const requestPromise = (async () => {
+    let res;
+    try {
+      res = await fetchWithTimeout(
+        url,
+        {
+          method: methodUpper,
+          headers,
+          body: typeof body === "undefined" ? undefined : JSON.stringify(body),
+        },
+        timeoutMs
+      );
+    } catch (e) {
+      if (e?.name === "AbortError") throw new Error("Request timed out");
+      throw e;
     }
-    throw err;
+
+    const text = await res.text().catch(() => "");
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch (_) {}
+
+    if (!res.ok) {
+      const ct = String(res.headers?.get?.("content-type") || "");
+      const isHtml = ct.includes("text/html") || /^\s*</.test(text || "");
+      const urlNoQuery = (() => {
+        try {
+          const u = new URL(url);
+          u.search = "";
+          u.hash = "";
+          return u.toString();
+        } catch (_err) {
+          return url;
+        }
+      })();
+      const fallback = isHtml
+        ? `HTTP ${res.status}: API returned HTML from ${urlNoQuery} (route missing or wrong API base URL)`
+        : `HTTP ${res.status}: ${text}`;
+      const err = new Error(json?.error || fallback);
+      // Preserve structured error details for UI flows (e.g. email verification required).
+      err.status = res.status;
+      if (json && typeof json === "object") {
+        if (json.code) err.code = json.code;
+        if (json.email) err.email = json.email;
+        err.data = json;
+      }
+      if (res.status === 429) {
+        const waitSeconds = parseRetryAfterSeconds(res.headers?.get?.("Retry-After"));
+        rateLimitBlockedUntil = Date.now() + waitSeconds * 1000;
+        err.message = `Too many requests. Retry in ${waitSeconds}s.`;
+      }
+      throw err;
+    }
+
+    if (rateLimitBlockedUntil && Date.now() >= rateLimitBlockedUntil) {
+      rateLimitBlockedUntil = 0;
+    }
+    return json;
+  })();
+
+  if (!requestKey) {
+    return requestPromise;
   }
 
-  return json;
+  inFlightGetRequests.set(requestKey, requestPromise);
+  try {
+    return await requestPromise;
+  } finally {
+    if (inFlightGetRequests.get(requestKey) === requestPromise) {
+      inFlightGetRequests.delete(requestKey);
+    }
+  }
 }
 
 export async function registerMember(payload) {
   const data = await request("/auth/register", { method: "POST", body: payload, auth: false });
+  if (data?.token) await setSessionToken(data.token);
+  return data;
+}
+
+export async function login(payload) {
+  const data = await request("/auth/login", { method: "POST", body: payload, auth: false });
+  if (data?.token) await setSessionToken(data.token);
+  return data;
+}
+
+export async function authenticateGoogleMember(payload) {
+  const data = await request("/auth/google/member", { method: "POST", body: payload, auth: false });
   if (data?.token) await setSessionToken(data.token);
   return data;
 }
@@ -526,9 +584,31 @@ export function listChurchLifeServices({ limit = 40, from } = {}) {
   return request(`/church-life/services${qs ? `?${qs}` : ""}`);
 }
 
-export function createChurchLifeCheckIn({ serviceId, method = "TAP", notes } = {}) {
+export function createChurchLifeCheckIn({
+  serviceId,
+  method = "TAP",
+  location,
+  notes,
+  visitorName,
+  visitorPhone,
+  visitorEmail,
+  visitorDateOfBirth,
+  visitorAddress,
+  visitorCameWith,
+  visitorHeardAbout,
+  visitorNotes,
+} = {}) {
   const body = { serviceId, method };
+  if (location) body.location = location;
   if (notes) body.notes = notes;
+  if (visitorName) body.visitorName = visitorName;
+  if (visitorPhone) body.visitorPhone = visitorPhone;
+  if (visitorEmail) body.visitorEmail = visitorEmail;
+  if (visitorDateOfBirth) body.visitorDateOfBirth = visitorDateOfBirth;
+  if (visitorAddress) body.visitorAddress = visitorAddress;
+  if (visitorCameWith) body.visitorCameWith = visitorCameWith;
+  if (visitorHeardAbout) body.visitorHeardAbout = visitorHeardAbout;
+  if (visitorNotes) body.visitorNotes = visitorNotes;
   return request("/church-life/check-ins", { method: "POST", body });
 }
 
@@ -539,12 +619,123 @@ export function createChurchLifeApology({ serviceId, reason, message } = {}) {
   return request("/church-life/apologies", { method: "POST", body });
 }
 
-export function listChurchLifeEvents({ limit = 50, includePastDays = 30 } = {}) {
+export function listChurchLifeEvents({ limit = 50, includePastDays = 0 } = {}) {
   const params = new URLSearchParams();
   if (limit) params.append("limit", String(limit));
   if (includePastDays || includePastDays === 0) params.append("includePastDays", String(includePastDays));
   const qs = params.toString();
   return request(`/church-life/events${qs ? `?${qs}` : ""}`);
+}
+
+export function createChurchLifeEventTicketCheckout(eventId, { quantity = 1 } = {}) {
+  const id = String(eventId || "").trim();
+  if (!id) return Promise.reject(new Error("eventId is required"));
+  return request(`/church-life/events/${encodeURIComponent(id)}/ticket-checkout`, {
+    method: "POST",
+    body: { quantity: Math.max(1, Number.parseInt(String(quantity || "1"), 10) || 1) },
+  });
+}
+
+export function listChurchLifeGroups({ limit = 40, includeInactive = false } = {}) {
+  const params = new URLSearchParams();
+  if (limit) params.append("limit", String(limit));
+  if (includeInactive) params.append("includeInactive", "1");
+  const qs = params.toString();
+  return request(`/church-life/groups${qs ? `?${qs}` : ""}`);
+}
+
+export function listChurchLifeGroupMeetings(groupId, { status, limit = 40, includePastDays = 120 } = {}) {
+  const id = String(groupId || "").trim();
+  if (!id) return Promise.reject(new Error("groupId is required"));
+  const params = new URLSearchParams();
+  if (status) params.append("status", String(status));
+  if (limit) params.append("limit", String(limit));
+  if (includePastDays || includePastDays === 0) params.append("includePastDays", String(includePastDays));
+  const qs = params.toString();
+  return request(`/church-life/groups/${encodeURIComponent(id)}/meetings${qs ? `?${qs}` : ""}`);
+}
+
+export function listChurchLifeVolunteerTerms({ status, limit = 80, includeHistory = false, dueWithinDays, campusId } = {}) {
+  const params = new URLSearchParams();
+  if (status) params.append("status", String(status));
+  if (limit) params.append("limit", String(limit));
+  if (includeHistory) params.append("includeHistory", "1");
+  if (dueWithinDays || dueWithinDays === 0) params.append("dueWithinDays", String(dueWithinDays));
+  if (campusId) params.append("campusId", String(campusId));
+  const qs = params.toString();
+  return request(`/church-life/volunteer-terms${qs ? `?${qs}` : ""}`);
+}
+
+export function acceptChurchLifeVolunteerTerm(termId, { note } = {}) {
+  const id = String(termId || "").trim();
+  if (!id) return Promise.reject(new Error("termId is required"));
+  const body = {};
+  if (typeof note !== "undefined" && note !== null && String(note).trim()) {
+    body.note = String(note).trim();
+  }
+  return request(`/church-life/volunteer-terms/${encodeURIComponent(id)}/accept`, {
+    method: "POST",
+    ...(Object.keys(body).length ? { body } : {}),
+  });
+}
+
+export function listChurchLifeVolunteerSchedules({
+  status,
+  assignmentStatus,
+  fromDate,
+  toDate,
+  includePastDays = 14,
+  limit = 80,
+  campusId,
+} = {}) {
+  const params = new URLSearchParams();
+  if (status) params.append("status", String(status));
+  if (assignmentStatus) params.append("assignmentStatus", String(assignmentStatus));
+  if (fromDate) params.append("fromDate", String(fromDate));
+  if (toDate) params.append("toDate", String(toDate));
+  if (includePastDays || includePastDays === 0) params.append("includePastDays", String(includePastDays));
+  if (limit) params.append("limit", String(limit));
+  if (campusId) params.append("campusId", String(campusId));
+  const qs = params.toString();
+  return request(`/church-life/volunteer-schedules${qs ? `?${qs}` : ""}`);
+}
+
+export function registerChurchLifeEvent(eventId, { ticketPaymentIntentId } = {}) {
+  const id = String(eventId || "").trim();
+  if (!id) return Promise.reject(new Error("eventId is required"));
+  const body = {};
+  const ticketIntentId = String(ticketPaymentIntentId || "").trim();
+  if (ticketIntentId) body.ticketPaymentIntentId = ticketIntentId;
+  return request(`/church-life/events/${encodeURIComponent(id)}/register`, {
+    method: "POST",
+    ...(Object.keys(body).length ? { body } : {}),
+  });
+}
+
+export function getChurchLifeEventTicket(eventId) {
+  const id = String(eventId || "").trim();
+  if (!id) return Promise.reject(new Error("eventId is required"));
+  return request(`/church-life/events/${encodeURIComponent(id)}/ticket`);
+}
+
+export function resolveChurchLifeEventTicket(ticketOrUrl) {
+  const raw = String(ticketOrUrl || "").trim();
+  if (!raw) return Promise.reject(new Error("ticket is required"));
+  const params = new URLSearchParams();
+  params.append("ticket", raw);
+  return request(`/church-life/events/ticket?${params.toString()}`);
+}
+
+export function checkInChurchLifeEvent(eventId) {
+  const id = String(eventId || "").trim();
+  if (!id) return Promise.reject(new Error("eventId is required"));
+  return request(`/church-life/events/${encodeURIComponent(id)}/check-in`, { method: "POST", body: {} });
+}
+
+export function cancelChurchLifeEventRegistration(eventId) {
+  const id = String(eventId || "").trim();
+  if (!id) return Promise.reject(new Error("eventId is required"));
+  return request(`/church-life/events/${encodeURIComponent(id)}/cancel`, { method: "POST" });
 }
 
 export function createChurchLifePrayerRequest({ category, visibility, subject, message } = {}) {
@@ -560,6 +751,141 @@ export function listChurchLifePrayerRequests({ limit = 40 } = {}) {
   if (limit) params.append("limit", String(limit));
   const qs = params.toString();
   return request(`/church-life/prayer-requests${qs ? `?${qs}` : ""}`);
+}
+
+export function listChurchLifeFamilyRelationships({ includeInactive = false, limit = 120 } = {}) {
+  const params = new URLSearchParams();
+  if (includeInactive) params.append("includeInactive", "1");
+  if (limit) params.append("limit", String(limit));
+  const qs = params.toString();
+  return request(`/church-life/family/relationships${qs ? `?${qs}` : ""}`);
+}
+
+export function listChurchLifeFamilyCandidates({ search, limit = 30, allowEmpty = false } = {}) {
+  const query = String(search || "").trim();
+  if (!query && !allowEmpty) return Promise.reject(new Error("search is required"));
+  const params = new URLSearchParams();
+  if (query) params.append("search", query);
+  if (allowEmpty) params.append("allowEmpty", "1");
+  if (limit) params.append("limit", String(limit));
+  return request(`/church-life/family/candidates?${params.toString()}`);
+}
+
+export function createChurchLifeFamilyRelationship({
+  relatedMemberPk,
+  relatedMemberRef,
+  relationshipType,
+  notes,
+} = {}) {
+  const body = {};
+  if (relatedMemberPk) body.relatedMemberPk = relatedMemberPk;
+  if (relatedMemberRef) body.relatedMemberRef = relatedMemberRef;
+  if (relationshipType) body.relationshipType = relationshipType;
+  if (notes) body.notes = notes;
+  return request("/church-life/family/relationships", { method: "POST", body });
+}
+
+export function deleteChurchLifeFamilyRelationship(relationshipId) {
+  const id = String(relationshipId || "").trim();
+  if (!id) return Promise.reject(new Error("relationshipId is required"));
+  return request(`/church-life/family/relationships/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function listChurchLifeHouseholdChildren({ includeInactive = false, limit = 120 } = {}) {
+  const params = new URLSearchParams();
+  if (includeInactive) params.append("includeInactive", "1");
+  if (limit) params.append("limit", String(limit));
+  const qs = params.toString();
+  return request(`/church-life/household/children${qs ? `?${qs}` : ""}`);
+}
+
+export function listChurchLifeHouseholdMemberCandidates({
+  search,
+  limit = 30,
+  allowEmpty = false,
+  includeAll = false,
+  preferChildren = false,
+  parentMemberPk = "",
+} = {}) {
+  const query = String(search || "").trim();
+  if (!query && !allowEmpty) return Promise.reject(new Error("search is required"));
+  const params = new URLSearchParams();
+  if (query) params.append("search", query);
+  if (allowEmpty) params.append("allowEmpty", "1");
+  if (includeAll) params.append("includeAll", "1");
+  if (preferChildren) params.append("preferChildren", "1");
+  if (parentMemberPk) params.append("parentMemberPk", String(parentMemberPk).trim());
+  if (limit) params.append("limit", String(limit));
+  return request(`/church-life/household/member-candidates?${params.toString()}`);
+}
+
+export function createChurchLifeHouseholdChild({
+  childMemberPk,
+  childMemberRef,
+  childName,
+  dateOfBirth,
+  gender,
+  relationship,
+  schoolGrade,
+  notes,
+  active,
+  shareAddress = true,
+  overwriteAddress = false,
+} = {}) {
+  const body = {};
+  if (childMemberPk) body.childMemberPk = childMemberPk;
+  if (childMemberRef) body.childMemberRef = childMemberRef;
+  if (childName) body.childName = childName;
+  if (dateOfBirth) body.dateOfBirth = dateOfBirth;
+  if (gender) body.gender = gender;
+  if (relationship) body.relationship = relationship;
+  if (schoolGrade) body.schoolGrade = schoolGrade;
+  if (notes) body.notes = notes;
+  if (typeof active !== "undefined") body.active = !!active;
+  body.shareAddress = shareAddress !== false;
+  body.overwriteAddress = overwriteAddress === true;
+  return request("/church-life/household/children", { method: "POST", body });
+}
+
+export function updateChurchLifeHouseholdChild(
+  childId,
+  {
+    childMemberPk,
+    childMemberRef,
+    childName,
+    dateOfBirth,
+    gender,
+    relationship,
+    schoolGrade,
+    notes,
+    active,
+    shareAddress,
+    overwriteAddress,
+    overwriteEmergencyContact,
+  } = {}
+) {
+  const id = String(childId || "").trim();
+  if (!id) return Promise.reject(new Error("childId is required"));
+  const body = {};
+  if (typeof childMemberPk !== "undefined") body.childMemberPk = childMemberPk;
+  if (typeof childMemberRef !== "undefined") body.childMemberRef = childMemberRef;
+  if (typeof childName !== "undefined") body.childName = childName;
+  if (typeof dateOfBirth !== "undefined") body.dateOfBirth = dateOfBirth;
+  if (typeof gender !== "undefined") body.gender = gender;
+  if (typeof relationship !== "undefined") body.relationship = relationship;
+  if (typeof schoolGrade !== "undefined") body.schoolGrade = schoolGrade;
+  if (typeof notes !== "undefined") body.notes = notes;
+  if (typeof active !== "undefined") body.active = !!active;
+  if (typeof shareAddress !== "undefined") body.shareAddress = shareAddress !== false;
+  if (typeof overwriteAddress !== "undefined") body.overwriteAddress = overwriteAddress === true;
+  if (typeof overwriteEmergencyContact !== "undefined") body.overwriteEmergencyContact = overwriteEmergencyContact === true;
+  return request(`/church-life/household/children/${encodeURIComponent(id)}`, { method: "PATCH", body });
+}
+
+export function deleteChurchLifeHouseholdChild(childId) {
+  const id = String(childId || "").trim();
+  if (!id) return Promise.reject(new Error("childId is required"));
+  return request(`/church-life/household/children/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export function listChurchLifeChildrenCheckIns({ serviceId, status = "open", limit = 120 } = {}) {
@@ -579,17 +905,186 @@ export function pickupChurchLifeChildCheckIn(checkInId, { checkoutMethod = "PARE
   return request(`/church-life/children-check-ins/${encodeURIComponent(id)}/pickup`, { method: "POST", body });
 }
 
-export function listAdminChurchLifeServices({ limit = 120 } = {}) {
+export function listAdminChurchLifeServices({ limit = 120, activeOnly = false } = {}) {
   const params = new URLSearchParams();
   if (limit) params.append("limit", String(limit));
+  if (activeOnly) params.append("activeOnly", "1");
   const qs = params.toString();
   return request(`/admin/church-life/services${qs ? `?${qs}` : ""}`);
 }
 
-export function createAdminChurchLifeUsherCheckIn({ serviceId, memberRef, notes } = {}) {
-  const body = { serviceId, memberRef };
+export function getAdminOperationsOverview({ campusId } = {}) {
+  const params = new URLSearchParams();
+  if (campusId) params.append("campusId", String(campusId));
+  const qs = params.toString();
+  return request(`/admin/operations/overview${qs ? `?${qs}` : ""}`);
+}
+
+export function getPastorOverview() {
+  return request("/pastor/overview");
+}
+
+export function getAdminOperationsInsights({ weeks = 12, serviceLimit = 20, campusId } = {}) {
+  const params = new URLSearchParams();
+  if (weeks) params.append("weeks", String(weeks));
+  if (serviceLimit) params.append("serviceLimit", String(serviceLimit));
+  if (campusId) params.append("campusId", String(campusId));
+  const qs = params.toString();
+  return request(`/admin/operations/insights${qs ? `?${qs}` : ""}`);
+}
+
+export function listAdminChurchLifeFollowups({
+  status,
+  type,
+  assignedMemberId,
+  search,
+  campusId,
+  limit = 120,
+} = {}) {
+  const params = new URLSearchParams();
+  if (status) params.append("status", String(status));
+  if (type) params.append("type", String(type));
+  if (assignedMemberId) params.append("assignedMemberId", String(assignedMemberId));
+  if (search) params.append("search", String(search));
+  if (campusId) params.append("campusId", String(campusId));
+  if (limit) params.append("limit", String(limit));
+  const qs = params.toString();
+  return request(`/admin/church-life/followups${qs ? `?${qs}` : ""}`);
+}
+
+export function listAdminChurchLifePrayerRequests({
+  status,
+  category,
+  visibility,
+  assignedTeam,
+  assignedToUserId,
+  campusId,
+  limit = 80,
+} = {}) {
+  const params = new URLSearchParams();
+  if (status) params.append("status", String(status));
+  if (category) params.append("category", String(category));
+  if (visibility) params.append("visibility", String(visibility));
+  if (assignedTeam) params.append("assignedTeam", String(assignedTeam));
+  if (assignedToUserId) params.append("assignedToUserId", String(assignedToUserId));
+  if (campusId) params.append("campusId", String(campusId));
+  if (limit) params.append("limit", String(limit));
+  const qs = params.toString();
+  return request(`/admin/church-life/prayer-requests${qs ? `?${qs}` : ""}`);
+}
+
+export function listAdminChurchLifeBroadcasts({ status, limit = 80, offset = 0 } = {}) {
+  const params = new URLSearchParams();
+  if (status) params.append("status", String(status));
+  if (limit) params.append("limit", String(limit));
+  if (offset) params.append("offset", String(offset));
+  const qs = params.toString();
+  return request(`/admin/church-life/broadcasts${qs ? `?${qs}` : ""}`);
+}
+
+export function listAdminChurchLifeBroadcastSegments() {
+  return request("/admin/church-life/broadcast-segments");
+}
+
+export function createAdminChurchLifeBroadcast({
+  title,
+  body,
+  segmentKey,
+  segmentTag,
+  templateId,
+  audienceId,
+  data,
+} = {}) {
+  const payload = {};
+  if (title) payload.title = String(title).trim().slice(0, 140);
+  if (body) payload.body = String(body).trim().slice(0, 2000);
+  if (segmentKey) payload.segmentKey = String(segmentKey).trim().toUpperCase();
+  if (segmentTag) payload.segmentTag = String(segmentTag).trim().slice(0, 120);
+  if (templateId) payload.templateId = String(templateId).trim();
+  if (audienceId) payload.audienceId = String(audienceId).trim();
+  if (data && typeof data === "object" && !Array.isArray(data)) payload.data = data;
+  return request("/admin/church-life/broadcasts", { method: "POST", body: payload });
+}
+
+export function getAdminChurchLifeVolunteerTermAttention({ days = 30, campusId } = {}) {
+  const params = new URLSearchParams();
+  if (days) params.append("days", String(days));
+  if (campusId) params.append("campusId", String(campusId));
+  const qs = params.toString();
+  return request(`/admin/church-life/volunteer-terms/attention${qs ? `?${qs}` : ""}`);
+}
+
+export function listAdminChurchLifeSchedules({
+  status,
+  ministryId,
+  fromDate,
+  toDate,
+  campusId,
+  limit = 120,
+} = {}) {
+  const params = new URLSearchParams();
+  if (status) params.append("status", String(status));
+  if (ministryId) params.append("ministryId", String(ministryId));
+  if (fromDate) params.append("fromDate", String(fromDate));
+  if (toDate) params.append("toDate", String(toDate));
+  if (campusId) params.append("campusId", String(campusId));
+  if (limit) params.append("limit", String(limit));
+  const qs = params.toString();
+  return request(`/admin/church-life/schedules${qs ? `?${qs}` : ""}`);
+}
+
+export function createAdminChurchLifeUsherCheckIn({
+  serviceId,
+  memberRef,
+  checkInSubject,
+  visitorName,
+  visitorPhone,
+  visitorEmail,
+  visitorDateOfBirth,
+  visitorAddress,
+  visitorCameWith,
+  visitorHeardAbout,
+  notes,
+} = {}) {
+  const body = { serviceId };
+  if (memberRef) body.memberRef = memberRef;
+  if (checkInSubject) body.checkInSubject = checkInSubject;
+  if (visitorName) body.visitorName = visitorName;
+  if (visitorPhone) body.visitorPhone = visitorPhone;
+  if (visitorEmail) body.visitorEmail = visitorEmail;
+  if (visitorDateOfBirth) body.visitorDateOfBirth = visitorDateOfBirth;
+  if (visitorAddress) body.visitorAddress = visitorAddress;
+  if (visitorCameWith) body.visitorCameWith = visitorCameWith;
+  if (visitorHeardAbout) body.visitorHeardAbout = visitorHeardAbout;
   if (notes) body.notes = notes;
   return request("/admin/church-life/check-ins/usher", { method: "POST", body });
+}
+
+export function registerAdminChurchLifeMember({
+  fullName,
+  phone,
+  email,
+  dateOfBirth,
+  addressLine1,
+  suburb,
+  city,
+  province,
+  postalCode,
+  country,
+} = {}) {
+  const body = {
+    fullName,
+    phone,
+    email,
+    dateOfBirth,
+    addressLine1,
+    suburb,
+    city,
+    province,
+    postalCode,
+    country,
+  };
+  return request("/admin/church-life/check-ins/register-member", { method: "POST", body });
 }
 
 export function listAdminChurchLifeLiveCheckIns({ serviceId, limit = 120 } = {}) {
@@ -600,18 +1095,61 @@ export function listAdminChurchLifeLiveCheckIns({ serviceId, limit = 120 } = {})
   return request(`/admin/church-life/check-ins/live${qs ? `?${qs}` : ""}`);
 }
 
-export function getAdminChurchLifeChildrenHousehold({ parentRef, limit = 80 } = {}) {
-  const ref = String(parentRef || "").trim();
-  if (!ref) return Promise.reject(new Error("parentRef is required"));
+export function listAdminChurchLifeEvents({
+  status = "PUBLISHED",
+  timeScope = "UPCOMING",
+  limit = 80,
+  includePastDays,
+  campusId,
+} = {}) {
   const params = new URLSearchParams();
-  params.append("parentRef", ref);
+  if (status) params.append("status", String(status));
+  if (timeScope) params.append("timeScope", String(timeScope));
   if (limit) params.append("limit", String(limit));
-  return request(`/admin/church-life/children-household?${params.toString()}`);
+  if (includePastDays || includePastDays === 0) params.append("includePastDays", String(includePastDays));
+  if (campusId) params.append("campusId", String(campusId));
+  const qs = params.toString();
+  return request(`/admin/church-life/events${qs ? `?${qs}` : ""}`);
+}
+
+export function checkInAdminChurchLifeEvent(
+  eventId,
+  { ticketToken, ticketUrl, ticketValue, registrationId, registrationKind } = {}
+) {
+  const id = String(eventId || "").trim();
+  if (!id) return Promise.reject(new Error("eventId is required"));
+  const body = {};
+  if (ticketToken) body.ticketToken = ticketToken;
+  if (ticketUrl) body.ticketUrl = ticketUrl;
+  if (ticketValue) body.ticketValue = ticketValue;
+  if (registrationId) body.registrationId = registrationId;
+  if (registrationKind) body.registrationKind = registrationKind;
+  return request(`/admin/church-life/events/${encodeURIComponent(id)}/check-in`, { method: "POST", body });
+}
+
+export function getAdminChurchLifeChildrenHousehold({ parentRef, includeAll = false, limit = 80, source } = {}) {
+  const ref = String(parentRef || "").trim();
+  const params = new URLSearchParams();
+  if (ref) params.append("parentRef", ref);
+  if (!ref || includeAll) params.append("includeAll", "1");
+  if (limit) params.append("limit", String(limit));
+  if (source) params.append("source", String(source));
+  const qs = params.toString();
+  const primaryPath = `/admin/church-life/children-household${qs ? `?${qs}` : ""}`;
+  const legacyPath = `/admin/church-life/household/children${qs ? `?${qs}` : ""}`;
+  return request(primaryPath).catch((err) => {
+    const status = Number(err?.status || 0);
+    if (status === 404 || status === 405) {
+      return request(legacyPath);
+    }
+    throw err;
+  });
 }
 
 export function createAdminChurchLifeChildCheckIn({
   serviceId,
   householdChildId,
+  householdChildIds,
   childName,
   parentName,
   parentPhone,
@@ -621,6 +1159,7 @@ export function createAdminChurchLifeChildCheckIn({
 } = {}) {
   const body = { serviceId, checkInMethod };
   if (householdChildId) body.householdChildId = householdChildId;
+  if (Array.isArray(householdChildIds) && householdChildIds.length) body.householdChildIds = householdChildIds;
   if (childName) body.childName = childName;
   if (parentName) body.parentName = parentName;
   if (parentPhone) body.parentPhone = parentPhone;
@@ -685,8 +1224,25 @@ export function registerPushToken({ token, platform, deviceId } = {}) {
   return request("/push-tokens/register", { method: "POST", body: { token, platform, deviceId } });
 }
 
-export function unregisterPushToken({ token } = {}) {
-  return request("/push-tokens/unregister", { method: "POST", body: { token } });
+export function unregisterPushToken({ token, deviceId } = {}) {
+  return request("/push-tokens/unregister", { method: "POST", body: { token, deviceId } });
+}
+
+export async function getMyPushTokens() {
+  try {
+    return await request("/push-tokens/me");
+  } catch (err) {
+    if (Number(err?.status) === 404) {
+      return {
+        ok: false,
+        unavailable: true,
+        tokens: [],
+        meta: { activeTokenCount: 0 },
+        error: err?.message || "Push tokens endpoint unavailable",
+      };
+    }
+    throw err;
+  }
 }
 
 export async function getUnreadNotificationCount() {
@@ -730,6 +1286,43 @@ export async function markAllNotificationsRead() {
     return await request("/notifications/read-all", { method: "POST", body: {} });
   } catch (err) {
     if (Number(err?.status) === 404) return { ok: true, unavailable: true };
+    throw err;
+  }
+}
+
+export async function getWhatsAppConsent() {
+  try {
+    return await request("/notifications/whatsapp-consent");
+  } catch (err) {
+    const status = Number(err?.status || 0);
+    if (status === 404 || status === 503) {
+      return { ok: false, unavailable: true, error: err?.message || "WhatsApp consent is unavailable." };
+    }
+    throw err;
+  }
+}
+
+export async function updateWhatsAppConsent({
+  whatsappOptIn,
+  consentContact,
+  consentData,
+  consentSource = "member_app",
+} = {}) {
+  try {
+    return await request("/notifications/whatsapp-consent", {
+      method: "PUT",
+      body: {
+        whatsappOptIn,
+        consentContact,
+        consentData,
+        consentSource,
+      },
+    });
+  } catch (err) {
+    const status = Number(err?.status || 0);
+    if (status === 404 || status === 503) {
+      return { ok: false, unavailable: true, error: err?.message || "WhatsApp consent is unavailable." };
+    }
     throw err;
   }
 }

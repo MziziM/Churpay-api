@@ -2,6 +2,8 @@ import "dotenv/config";
 import express from "express";
 import path from "path";
 import cors from "cors";
+import jwt from "jsonwebtoken";
+import { createHash } from "node:crypto";
 import payments from "./routes.payments.js";
 import webhooks from "./routes.webhooks.js";
 import superRoutes from "./routes.super.js";
@@ -11,6 +13,9 @@ import notificationRoutes from "./routes.notifications.js";
 import { runNotificationJobs, runNotificationOutboxJobs } from "./notification-jobs.js";
 import { runChurchGrowthJobs } from "./church-growth-jobs.js";
 import { runSubscriptionReconcileJobs } from "./subscription-jobs.js";
+import { runWebhookInboxJobs } from "./payment-webhook-jobs.js";
+import { runWebhookDeadLetterAlertJobs } from "./payment-webhook-alert-jobs.js";
+import { runPaymentIntentReconciliationJobs } from "./payment-intent-reconcile-jobs.js";
 import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
 import { db } from "./db.js";
 
@@ -18,8 +23,16 @@ process.on("unhandledRejection", (e) => console.error("UNHANDLED REJECTION", e))
 process.on("uncaughtException", (e) => console.error("UNCAUGHT EXCEPTION", e));
 
 const app = express();
+app.disable("x-powered-by");
 const isProduction = process.env.NODE_ENV === "production";
 const jsonBodyLimit = String(process.env.JSON_BODY_LIMIT || "35mb");
+const jwtSecret = process.env.JWT_SECRET || (isProduction ? null : "churpay-dev-insecure-secret-change-me");
+const runtimeRole = String(process.env.RUNTIME_ROLE || process.env.APP_ROLE || "all")
+  .trim()
+  .toLowerCase();
+const runApiServer = runtimeRole !== "worker";
+const runBackgroundJobs = runtimeRole !== "api";
+const keepJobTimersReferenced = runBackgroundJobs && !runApiServer;
 
 function parseBool(value, fallback = false) {
   if (typeof value === "undefined" || value === null || value === "") return fallback;
@@ -29,6 +42,105 @@ function parseBool(value, fallback = false) {
 function parseIntEnv(name, fallback) {
   const n = Number(process.env[name]);
   return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+const rateLimitTokenCache = new Map();
+const rateLimitTokenCacheMax = parseIntEnv("RATE_LIMIT_TOKEN_CACHE_MAX", 5000);
+const rateLimitTokenCacheTtlMs = parseIntEnv("RATE_LIMIT_TOKEN_CACHE_TTL_MS", 60 * 1000);
+const rateLimitBucketMax = parseIntEnv("RATE_LIMIT_BUCKET_MAX", 50000);
+const authRateBucketMax = parseIntEnv("AUTH_RATE_LIMIT_BUCKET_MAX", Math.max(5000, Math.trunc(rateLimitBucketMax / 2)));
+const exposeRouteInspector = parseBool(process.env.EXPOSE_ROUTE_INSPECTOR, !isProduction);
+
+function extractBearerToken(authHeader) {
+  const raw = String(authHeader || "").trim();
+  if (!raw) return "";
+  const match = raw.match(/^bearer\s+(.+)$/i);
+  if (!match) return "";
+  return String(match[1] || "")
+    .trim()
+    .replace(/\s+/g, "");
+}
+
+function fingerprintToken(token) {
+  return createHash("sha256").update(token).digest("hex").slice(0, 24);
+}
+
+function pruneRateLimitTokenCache(now) {
+  for (const [key, value] of rateLimitTokenCache.entries()) {
+    if (!value || value.expiresAt <= now) {
+      rateLimitTokenCache.delete(key);
+    }
+  }
+
+  if (rateLimitTokenCache.size <= rateLimitTokenCacheMax) return;
+  const overflow = rateLimitTokenCache.size - rateLimitTokenCacheMax;
+  let removed = 0;
+  for (const key of rateLimitTokenCache.keys()) {
+    rateLimitTokenCache.delete(key);
+    removed += 1;
+    if (removed >= overflow) break;
+  }
+}
+
+function resolveRateLimitIdentity(req, now) {
+  const token = extractBearerToken(req.headers?.authorization);
+  if (token && token.length <= 4096 && token.split(".").length === 3 && jwtSecret) {
+    const tokenKey = fingerprintToken(token);
+    const cached = rateLimitTokenCache.get(tokenKey);
+    if (cached && cached.expiresAt > now) return cached.identity;
+
+    try {
+      const payload = jwt.verify(token, jwtSecret);
+      const userId = String(payload?.id || "").trim();
+      const churchId = String(
+        payload?.church_id || payload?.churchId || payload?.organization_id || payload?.organizationId || ""
+      ).trim();
+      const superEmail = String(payload?.role || "").toLowerCase() === "super" ? String(payload?.email || "").trim().toLowerCase() : "";
+      const identity = userId
+        ? `uid:${userId}`
+        : churchId
+          ? `church:${churchId}`
+          : superEmail
+            ? `super:${superEmail}`
+            : "";
+      if (identity) {
+        const jwtExpMs = Number(payload?.exp) > 0 ? Number(payload.exp) * 1000 : now + rateLimitTokenCacheTtlMs;
+        const expiresAt = Math.max(now + 1000, Math.min(jwtExpMs, now + rateLimitTokenCacheTtlMs));
+        rateLimitTokenCache.set(tokenKey, { identity, expiresAt });
+        return identity;
+      }
+    } catch (_) {
+      // Invalid/expired token -> fallback to IP.
+    }
+  }
+
+  const ip = req.ip || req.socket?.remoteAddress || "unknown";
+  return `ip:${ip}`;
+}
+
+function scheduleRecurring(run, intervalMs) {
+  const timer = setInterval(run, intervalMs);
+  if (!keepJobTimersReferenced) timer.unref();
+  return timer;
+}
+
+function rewriteChurchOrganizationPath(pathname) {
+  return String(pathname || "")
+    .replace(/\/organizations(?=\/|$)/g, "/churches")
+    .replace(/\/organization(?=\/|$)/g, "/church");
+}
+
+function applyOrganizationPathAliases(req, _res, next) {
+  const raw = String(req.url || "");
+  if (!raw) return next();
+  const queryIndex = raw.indexOf("?");
+  const pathOnly = queryIndex >= 0 ? raw.slice(0, queryIndex) : raw;
+  const query = queryIndex >= 0 ? raw.slice(queryIndex) : "";
+  const rewrittenPath = rewriteChurchOrganizationPath(pathOnly);
+  if (rewrittenPath !== pathOnly) {
+    req.url = `${rewrittenPath}${query}`;
+  }
+  return next();
 }
 
 const trustProxyEnabled = parseBool(process.env.TRUST_PROXY, isProduction);
@@ -70,6 +182,9 @@ if (isProduction) {
       throw new Error("SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD are required in production when SUPER_ROUTES_ENABLED=true");
     }
   }
+  if (parseBool(process.env.DEMO_MODE, false)) {
+    throw new Error("DEMO_MODE is not allowed in production");
+  }
 }
 
 const corsOptions = {
@@ -93,6 +208,7 @@ app.use((req, res, next) => {
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-DNS-Prefetch-Control", "off");
+  res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
   if (isProduction) {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
@@ -129,7 +245,7 @@ app.use((err, req, res, next) => {
   return res.status(status >= 400 && status < 600 ? status : 500).json({ error: "Request failed" });
 });
 
-function createRateLimiter({ windowMs, max, keyPrefix = "", skip }) {
+function createRateLimiter({ windowMs, max, keyPrefix = "", skip, keyBuilder, maxForIdentity, maxBuckets = rateLimitBucketMax }) {
   const buckets = new Map();
   let gcCounter = 0;
 
@@ -137,8 +253,15 @@ function createRateLimiter({ windowMs, max, keyPrefix = "", skip }) {
     if (typeof skip === "function" && skip(req)) return next();
 
     const now = Date.now();
-    const ip = req.ip || req.socket?.remoteAddress || "unknown";
-    const key = `${keyPrefix}${ip}`;
+    const identity = typeof keyBuilder === "function" ? keyBuilder(req, now) : req.ip || req.socket?.remoteAddress || "unknown";
+    let effectiveMax = max;
+    if (typeof maxForIdentity === "function") {
+      const nextMax = Number(maxForIdentity({ req, identity, max }));
+      if (Number.isFinite(nextMax) && nextMax > 0) {
+        effectiveMax = Math.trunc(nextMax);
+      }
+    }
+    const key = `${keyPrefix}${String(identity || "unknown")}`;
     let bucket = buckets.get(key);
 
     if (!bucket || bucket.resetAt <= now) {
@@ -153,14 +276,30 @@ function createRateLimiter({ windowMs, max, keyPrefix = "", skip }) {
       for (const [bucketKey, value] of buckets.entries()) {
         if (value.resetAt <= now) buckets.delete(bucketKey);
       }
+      pruneRateLimitTokenCache(now);
     }
 
-    const remaining = Math.max(max - bucket.count, 0);
-    res.setHeader("X-RateLimit-Limit", String(max));
+    if (buckets.size > maxBuckets) {
+      for (const [bucketKey, value] of buckets.entries()) {
+        if (!value || value.resetAt <= now) buckets.delete(bucketKey);
+      }
+      if (buckets.size > maxBuckets) {
+        const overflow = buckets.size - maxBuckets;
+        let removed = 0;
+        for (const bucketKey of buckets.keys()) {
+          buckets.delete(bucketKey);
+          removed += 1;
+          if (removed >= overflow) break;
+        }
+      }
+    }
+
+    const remaining = Math.max(effectiveMax - bucket.count, 0);
+    res.setHeader("X-RateLimit-Limit", String(effectiveMax));
     res.setHeader("X-RateLimit-Remaining", String(remaining));
     res.setHeader("X-RateLimit-Reset", String(Math.ceil(bucket.resetAt / 1000)));
 
-    if (bucket.count > max) {
+    if (bucket.count > effectiveMax) {
       const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
       res.setHeader("Retry-After", String(retryAfter));
       return res.status(429).json({ error: "Too many requests" });
@@ -172,6 +311,8 @@ function createRateLimiter({ windowMs, max, keyPrefix = "", skip }) {
 
 const globalRateWindowMs = parseIntEnv("RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000);
 const globalRateMax = parseIntEnv("RATE_LIMIT_MAX", 300);
+const globalRateAuthMultiplier = parseIntEnv("RATE_LIMIT_AUTH_MULTIPLIER", 4);
+const globalRateChurchMultiplier = parseIntEnv("RATE_LIMIT_CHURCH_MULTIPLIER", 2);
 const authRateWindowMs = parseIntEnv("AUTH_RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000);
 const authRateMax = parseIntEnv("AUTH_RATE_LIMIT_MAX", 30);
 
@@ -179,14 +320,29 @@ app.use(
   createRateLimiter({
     windowMs: globalRateWindowMs,
     max: globalRateMax,
+    keyBuilder: resolveRateLimitIdentity,
+    maxForIdentity: ({ identity, max }) => {
+      const tokenIdentity = String(identity || "");
+      if (tokenIdentity.startsWith("uid:") || tokenIdentity.startsWith("super:")) {
+        return max * globalRateAuthMultiplier;
+      }
+      if (tokenIdentity.startsWith("church:")) {
+        return max * globalRateChurchMultiplier;
+      }
+      return max;
+    },
     skip: (req) => req.path === "/health" || req.path === "/api/health",
   })
 );
+
+// Compatibility layer while we migrate church* -> organization* paths.
+app.use(["/api", "/auth"], applyOrganizationPathAliases);
 
 const authRateLimiter = createRateLimiter({
   windowMs: authRateWindowMs,
   max: authRateMax,
   keyPrefix: "auth:",
+  maxBuckets: authRateBucketMax,
 });
 
 app.use("/api/auth", authRateLimiter);
@@ -215,21 +371,24 @@ app.get(["/build", "/api/build"], (_, res) => {
   res.json({ ok: true, build: BUILD_MARKER });
 });
 
-app.get(["/routes", "/api/routes"], (_, res) => {
-  const routes = [];
-  const stack = app?._router?.stack || [];
-  for (const layer of stack) {
-    if (layer?.route?.path) {
-      const methods = Object.keys(layer.route.methods || {}).filter(Boolean);
-      routes.push({ path: layer.route.path, methods });
+if (exposeRouteInspector) {
+  app.get(["/routes", "/api/routes"], (_, res) => {
+    const routes = [];
+    const stack = app?._router?.stack || [];
+    for (const layer of stack) {
+      if (layer?.route?.path) {
+        const methods = Object.keys(layer.route.methods || {}).filter(Boolean);
+        routes.push({ path: layer.route.path, methods });
+      }
     }
-  }
-  res.json({ ok: true, build: BUILD_MARKER, routes });
-});
+    res.json({ ok: true, build: BUILD_MARKER, routes });
+  });
+}
 
 // App Links / Universal Links metadata (must not redirect).
 // NOTE: express.static ignores dotfiles by default, so serve `.well-known/*` explicitly.
 const WELL_KNOWN_DIR = path.join(process.cwd(), "public", ".well-known");
+const PUBLIC_DIR = path.join(process.cwd(), "public");
 
 app.get("/.well-known/assetlinks.json", (_req, res) => {
   res.type("application/json");
@@ -245,18 +404,81 @@ app.get(["/.well-known/apple-app-site-association", "/apple-app-site-association
   });
 });
 
-// Serve static files from public directory
-app.use(express.static("public"));
+// Backward-compatible alias for previously shared event registration links.
+app.get("/public/event-register.html", (_req, res) => {
+  res.sendFile(path.join(process.cwd(), "public", "event-register.html"));
+});
+
+// Backward-compatible alias for event ticket proof links.
+app.get("/public/event-ticket.html", (_req, res) => {
+  res.sendFile(path.join(process.cwd(), "public", "event-ticket.html"));
+});
+
+// Backward-compatible alias for service stream check-in links.
+app.get("/public/stream-checkin.html", (_req, res) => {
+  res.sendFile(path.join(process.cwd(), "public", "stream-checkin.html"));
+});
+
+// Serve static files from public directory.
+// Admin/super portals are no-store to prevent stale UI bundles in webviews.
+app.use(
+  express.static("public", {
+    setHeaders: (res, filePath) => {
+      const relPath = path.relative(PUBLIC_DIR, filePath).replace(/\\/g, "/");
+      const isPortalAsset = relPath.startsWith("admin/") || relPath.startsWith("super/");
+      if (!isPortalAsset) return;
+
+      const isHtml = relPath.endsWith(".html");
+      if (isHtml) {
+        // Keep HTML non-cacheable to ensure shell updates are always picked up.
+        res.setHeader("Cache-Control", "no-store");
+        return;
+      }
+
+      // Cache-bust query params are appended to portal assets; allow long-lived caching.
+      const isStaticAsset = /\.(?:js|css|map|svg|png|jpg|jpeg|gif|webp|ico|woff|woff2|ttf|eot)$/i.test(relPath);
+      if (isStaticAsset) {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        return;
+      }
+
+      res.setHeader("Cache-Control", "public, max-age=3600");
+    },
+  })
+);
 
 // Convenience redirect for admin portal root.
 app.get("/admin", (_req, res) => {
-  res.redirect(302, "/admin/");
+  res.redirect(302, "/admin/home");
 });
+
+app.get("/admin/", (_req, res) => {
+  res.redirect(302, "/admin/home");
+});
+
+app.get(
+  [
+    "/admin/home",
+    "/admin/finance",
+    "/admin/finance/giving-analytics",
+    "/admin/finance/statements",
+    "/admin/finance/funds",
+    "/admin/finance/qr",
+    "/admin/finance/reliability",
+    "/admin/people",
+    "/admin/church-life",
+    "/admin/comms",
+    "/admin/setup",
+  ],
+  (_req, res) => {
+    res.sendFile(path.join(process.cwd(), "public", "admin", "index.html"));
+  }
+);
 
 // Super admin portal routes
 if (superRoutesEnabled) {
   app.get("/super", (_req, res) => {
-    res.redirect(302, "/super/");
+    res.redirect(302, "/super/overview");
   });
 
   app.get("/super/login", (_req, res) => {
@@ -267,11 +489,50 @@ if (superRoutesEnabled) {
     res.sendFile(path.join(process.cwd(), "public", "super", "login", "index.html"));
   });
 
-  app.get(["/super/", "/super/dashboard", "/super/churches", "/super/onboarding", "/super/jobs", "/super/transactions", "/super/funds", "/super/members", "/super/settings", "/super/audit-logs"], (_req, res) => {
-    res.sendFile(path.join(process.cwd(), "public", "super", "index.html"));
+  app.get(
+    [
+      "/super/dashboard",
+      "/super/overview",
+      "/super/analytics",
+      "/super/revenue",
+      "/super/revenue/analytics",
+      "/super/churches",
+      "/super/church-portfolio",
+      "/super/organizations",
+      "/super/onboarding",
+      "/super/activation",
+      "/super/bookings",
+      "/super/growth-ops",
+      "/super/jobs",
+      "/super/growth-ops/jobs",
+      "/super/transactions",
+      "/super/funds",
+      "/super/members",
+      "/super/settings",
+      "/super/audit-logs",
+      "/super/revenue/funds",
+      "/super/platform-control",
+      "/super/platform-control/members",
+      "/super/compliance",
+    ],
+    (_req, res) => {
+      res.sendFile(path.join(process.cwd(), "public", "super", "index.html"));
+    }
+  );
+
+  app.get("/super/", (_req, res) => {
+    res.redirect(302, "/super/overview");
   });
 
   app.get("/super/churches/:churchId", (_req, res) => {
+    res.sendFile(path.join(process.cwd(), "public", "super", "index.html"));
+  });
+
+  app.get("/super/church-portfolio/:churchId", (_req, res) => {
+    res.sendFile(path.join(process.cwd(), "public", "super", "index.html"));
+  });
+
+  app.get("/super/organizations/:organizationId", (_req, res) => {
     res.sendFile(path.join(process.cwd(), "public", "super", "index.html"));
   });
 }
@@ -308,7 +569,8 @@ function startNotificationJobsLoop() {
       const result = await runNotificationJobs({ tz });
       const birthdaysSent = Number(result?.jobs?.birthdays?.sent || 0);
       const cashSent = Number(result?.jobs?.cashReminder?.sent || 0);
-      console.log("[jobs] notifications ran", { tz, birthdaysSent, cashSent });
+      const checkInApologyReminderSent = Number(result?.jobs?.checkInApologyReminder?.sent || 0);
+      console.log("[jobs] notifications ran", { tz, birthdaysSent, cashSent, checkInApologyReminderSent });
     } catch (err) {
       console.error("[jobs] notifications failed", err?.message || err);
     }
@@ -316,7 +578,7 @@ function startNotificationJobsLoop() {
 
   // Kick once at boot, then periodically.
   run();
-  setInterval(run, intervalMs).unref();
+  scheduleRecurring(run, intervalMs);
 }
 
 function startNotificationOutboxLoop() {
@@ -340,7 +602,7 @@ function startNotificationOutboxLoop() {
   };
 
   run();
-  setInterval(run, intervalMs).unref();
+  scheduleRecurring(run, intervalMs);
 }
 
 function startChurchGrowthJobsLoop() {
@@ -355,11 +617,26 @@ function startChurchGrowthJobsLoop() {
       const processedChurches = Number(result?.processedChurches || 0);
       const totalFollowupsCreated = Number(result?.totalFollowupsCreated || 0);
       const volunteerReviewTransitions = Number(result?.volunteerTermReviews?.transitionedTerms || 0);
-      if (!processedChurches && !totalFollowupsCreated && !volunteerReviewTransitions) return;
+      const autoCampaignsSent = Number(result?.autoCampaigns?.sentCampaigns || 0);
+      const autoCampaignsFailed = Number(result?.autoCampaigns?.failedCampaigns || 0);
+      const eventServicesCreated = Number(result?.eventServiceSync?.totalServicesCreated || 0);
+      if (
+        !processedChurches &&
+        !totalFollowupsCreated &&
+        !volunteerReviewTransitions &&
+        !autoCampaignsSent &&
+        !autoCampaignsFailed &&
+        !eventServicesCreated
+      ) {
+        return;
+      }
       console.log("[jobs] church growth ran", {
         processedChurches,
         totalFollowupsCreated,
         volunteerReviewTransitions,
+        autoCampaignsSent,
+        autoCampaignsFailed,
+        eventServicesCreated,
       });
     } catch (err) {
       console.error("[jobs] church growth failed", err?.message || err);
@@ -367,7 +644,7 @@ function startChurchGrowthJobsLoop() {
   };
 
   run();
-  setInterval(run, intervalMs).unref();
+  scheduleRecurring(run, intervalMs);
 }
 
 function startSubscriptionJobsLoop() {
@@ -391,7 +668,121 @@ function startSubscriptionJobsLoop() {
   };
 
   run();
-  setInterval(run, intervalMs).unref();
+  scheduleRecurring(run, intervalMs);
+}
+
+function startWebhookInboxLoop() {
+  const enabled = parseBool(process.env.WEBHOOK_INBOX_ENABLED, true);
+  if (!enabled) return;
+
+  const intervalMs = parseIntEnv("WEBHOOK_INBOX_INTERVAL_MS", 10 * 1000);
+  const provider = String(process.env.WEBHOOK_INBOX_PROVIDER || "payfast").trim().toLowerCase() || "payfast";
+  const limit = parseIntEnv("WEBHOOK_INBOX_BATCH_SIZE", 20);
+  const maxAttempts = parseIntEnv("WEBHOOK_INBOX_MAX_ATTEMPTS", 8);
+  const retryBaseMs = parseIntEnv("WEBHOOK_INBOX_RETRY_BASE_MS", 15000);
+  const lockTimeoutSeconds = parseIntEnv("WEBHOOK_INBOX_LOCK_TIMEOUT_SECONDS", 300);
+
+  const run = async () => {
+    try {
+      const result = await runWebhookInboxJobs({ provider, limit, maxAttempts, retryBaseMs, lockTimeoutSeconds });
+      if (!result?.processed) return;
+      console.log("[jobs] webhook inbox ran", {
+        provider,
+        processed: Number(result?.processed || 0),
+        succeeded: Number(result?.succeeded || 0),
+        retries: Number(result?.retries || 0),
+        failed: Number(result?.failed || 0),
+        deadLettered: Number(result?.deadLettered || 0),
+        idempotent: Number(result?.idempotent || 0),
+      });
+    } catch (err) {
+      console.error("[jobs] webhook inbox failed", err?.message || err);
+    }
+  };
+
+  run();
+  scheduleRecurring(run, intervalMs);
+}
+
+function startWebhookAlertLoop() {
+  const enabled = parseBool(process.env.WEBHOOK_ALERT_ENABLED, true);
+  if (!enabled) return;
+
+  const intervalMs = parseIntEnv("WEBHOOK_ALERT_INTERVAL_MS", 60 * 1000);
+  const provider = String(process.env.WEBHOOK_ALERT_PROVIDER || "payfast").trim().toLowerCase() || "payfast";
+  const windowMinutes = parseIntEnv("WEBHOOK_ALERT_WINDOW_MINUTES", 15);
+  const deadLetterThreshold = parseIntEnv("WEBHOOK_ALERT_DEAD_LETTER_THRESHOLD", 5);
+  const deadLetterCriticalThreshold = parseIntEnv("WEBHOOK_ALERT_DEAD_LETTER_CRITICAL_THRESHOLD", 20);
+  const notifyCooldownMinutes = parseIntEnv("WEBHOOK_ALERT_NOTIFY_COOLDOWN_MINUTES", 60);
+  const sampleLimit = parseIntEnv("WEBHOOK_ALERT_SAMPLE_LIMIT", 200);
+
+  const run = async () => {
+    try {
+      const result = await runWebhookDeadLetterAlertJobs({
+        provider,
+        windowMinutes,
+        deadLetterThreshold,
+        deadLetterCriticalThreshold,
+        notifyCooldownMinutes,
+        sampleLimit,
+      });
+      if (!result?.scannedRows && !result?.opened && !result?.updated && !result?.resolved && !result?.notified) return;
+      console.log("[jobs] webhook dead-letter alert ran", {
+        provider,
+        scannedRows: Number(result?.scannedRows || 0),
+        activeScopes: Number(result?.activeScopes || 0),
+        opened: Number(result?.opened || 0),
+        updated: Number(result?.updated || 0),
+        resolved: Number(result?.resolved || 0),
+        notified: Number(result?.notified || 0),
+      });
+    } catch (err) {
+      console.error("[jobs] webhook dead-letter alert failed", err?.message || err);
+    }
+  };
+
+  run();
+  scheduleRecurring(run, intervalMs);
+}
+
+function startPaymentIntentReconcileLoop() {
+  const enabled = parseBool(process.env.PAYMENT_INTENT_RECONCILE_ENABLED, true);
+  if (!enabled) return;
+
+  const intervalMs = parseIntEnv("PAYMENT_INTENT_RECONCILE_INTERVAL_MS", 60 * 1000);
+  const provider = String(process.env.PAYMENT_INTENT_RECONCILE_PROVIDER || "payfast").trim().toLowerCase() || "payfast";
+  const staleMinutes = parseIntEnv("PAYMENT_INTENT_RECONCILE_STALE_MINUTES", 30);
+  const limit = parseIntEnv("PAYMENT_INTENT_RECONCILE_BATCH_SIZE", 25);
+  const criticalAfterMinutes = parseIntEnv("PAYMENT_INTENT_RECONCILE_CRITICAL_AFTER_MINUTES", 180);
+  const useGatewayStatus = parseBool(process.env.PAYMENT_INTENT_RECONCILE_USE_GATEWAY_STATUS, true);
+
+  const run = async () => {
+    try {
+      const result = await runPaymentIntentReconciliationJobs({
+        provider,
+        staleMinutes,
+        limit,
+        criticalAfterMinutes,
+        useGatewayStatus,
+      });
+      if (!result?.scanned && !result?.reconciled && !result?.flagged && !result?.gatewayErrors) return;
+      console.log("[jobs] payment intent reconcile ran", {
+        provider,
+        scanned: Number(result?.scanned || 0),
+        reconciled: Number(result?.reconciled || 0),
+        reconciledPaid: Number(result?.reconciledPaid || 0),
+        reconciledTerminal: Number(result?.reconciledTerminal || 0),
+        flagged: Number(result?.flagged || 0),
+        resolvedIncidents: Number(result?.resolvedIncidents || 0),
+        gatewayErrors: Number(result?.gatewayErrors || 0),
+      });
+    } catch (err) {
+      console.error("[jobs] payment intent reconcile failed", err?.message || err, err?.stack);
+    }
+  };
+
+  run();
+  scheduleRecurring(run, intervalMs);
 }
 
 const demoModeEnabled = parseBool(process.env.DEMO_MODE, false);
@@ -488,14 +879,26 @@ const PORT = process.env.PORT || 3001;
 
 async function boot() {
   await assertPaymentSchemaReady();
-  startNotificationJobsLoop();
-  startNotificationOutboxLoop();
-  startChurchGrowthJobsLoop();
-  startSubscriptionJobsLoop();
+  if (runBackgroundJobs) {
+    startNotificationJobsLoop();
+    startNotificationOutboxLoop();
+    startChurchGrowthJobsLoop();
+    startSubscriptionJobsLoop();
+    startWebhookInboxLoop();
+    startWebhookAlertLoop();
+    startPaymentIntentReconcileLoop();
+  } else {
+    console.log("[runtime] background jobs disabled for api-only role");
+  }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Churpay API running on port ${PORT}`);
-  });
+  if (runApiServer) {
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Churpay API running on port ${PORT}`);
+      console.log(`[runtime] role=${runtimeRole || "all"} api=true jobs=${runBackgroundJobs}`);
+    });
+  } else {
+    console.log(`[runtime] worker role active (api listener disabled, jobs=${runBackgroundJobs})`);
+  }
 }
 
 boot().catch((err) => {

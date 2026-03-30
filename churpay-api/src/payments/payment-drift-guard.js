@@ -29,6 +29,56 @@ const REQUIRED_MIGRATIONS = [
   "20260223_1300__payment_intents_source_event_ticket.sql",
   "20260224_0100__payment_events_audit.sql",
   "20260224_0200__payment_intents_provider_normalization.sql",
+  "20260224_0300__webhook_inbox.sql",
+  "20260224_0400__payment_reconciliation_incidents.sql",
+  "20260224_0500__webhook_alert_incidents.sql",
+];
+
+const REQUIRED_WEBHOOK_INBOX_COLUMNS = [
+  "provider",
+  "endpoint",
+  "idempotency_key",
+  "status",
+  "attempt_count",
+  "next_attempt_at",
+  "payload_hash",
+  "headers_json",
+  "query_json",
+  "body_json",
+  "raw_body",
+  "created_at",
+  "updated_at",
+];
+
+const REQUIRED_PAYMENT_RECONCILE_COLUMNS = [
+  "intent_id",
+  "provider",
+  "issue_code",
+  "status",
+  "severity",
+  "details",
+  "first_seen_at",
+  "last_seen_at",
+  "resolved_at",
+  "created_at",
+  "updated_at",
+];
+
+const REQUIRED_WEBHOOK_ALERT_COLUMNS = [
+  "provider",
+  "issue_code",
+  "scope_key",
+  "church_id",
+  "status",
+  "severity",
+  "details",
+  "first_seen_at",
+  "last_seen_at",
+  "resolved_at",
+  "last_notified_at",
+  "notify_count",
+  "created_at",
+  "updated_at",
 ];
 
 function normalize(value) {
@@ -101,6 +151,36 @@ export async function assertPaymentSchemaReady() {
   for (const column of REQUIRED_PAYMENT_EVENT_COLUMNS) {
     if (!paymentEventColumns.has(column)) {
       throw migrationDriftError(`payment_events missing column ${column}`);
+    }
+  }
+
+  if (!(await hasTable("webhook_inbox"))) {
+    throw migrationDriftError("webhook_inbox table is missing");
+  }
+  const webhookInboxColumns = await listColumns("webhook_inbox");
+  for (const column of REQUIRED_WEBHOOK_INBOX_COLUMNS) {
+    if (!webhookInboxColumns.has(column)) {
+      throw migrationDriftError(`webhook_inbox missing column ${column}`);
+    }
+  }
+
+  if (!(await hasTable("payment_reconciliation_incidents"))) {
+    throw migrationDriftError("payment_reconciliation_incidents table is missing");
+  }
+  const paymentReconcileColumns = await listColumns("payment_reconciliation_incidents");
+  for (const column of REQUIRED_PAYMENT_RECONCILE_COLUMNS) {
+    if (!paymentReconcileColumns.has(column)) {
+      throw migrationDriftError(`payment_reconciliation_incidents missing column ${column}`);
+    }
+  }
+
+  if (!(await hasTable("webhook_alert_incidents"))) {
+    throw migrationDriftError("webhook_alert_incidents table is missing");
+  }
+  const webhookAlertColumns = await listColumns("webhook_alert_incidents");
+  for (const column of REQUIRED_WEBHOOK_ALERT_COLUMNS) {
+    if (!webhookAlertColumns.has(column)) {
+      throw migrationDriftError(`webhook_alert_incidents missing column ${column}`);
     }
   }
 }

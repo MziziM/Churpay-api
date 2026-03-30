@@ -1,15 +1,58 @@
 import { db } from "../db.js";
 import { PayFastGateway } from "./payfast-gateway.js";
-
-const DEFAULT_PROVIDER = "payfast";
+import { PeachGateway } from "./peach-gateway.js";
+import { OzowGateway } from "./ozow-gateway.js";
+import {
+  DEFAULT_PAYMENT_PROVIDER,
+  isPaymentProviderEnabled,
+  isPaymentProviderKnown,
+  normalizePaymentProvider,
+  strictProviderRoutingEnabled,
+} from "./payment-provider-config.js";
 
 let hasPaymentProviderColumnPromise = null;
 const gatewayCache = new Map();
+const providerFallbackWarnings = new Set();
 
-function normalizeProvider(value) {
-  const provider = String(value || "").trim().toLowerCase();
-  if (provider === "payfast") return "payfast";
-  return DEFAULT_PROVIDER;
+function providerSelectionError(provider, message, { code = "PAYMENT_PROVIDER_DISABLED" } = {}) {
+  const err = new Error(message);
+  err.code = code;
+  err.statusCode = 503;
+  err.provider = provider;
+  return err;
+}
+
+function resolveEnabledProvider(provider, { context = "runtime", strict = strictProviderRoutingEnabled() } = {}) {
+  const normalized = normalizePaymentProvider(provider, {
+    fallback: DEFAULT_PAYMENT_PROVIDER,
+    allowUnknown: true,
+  });
+  if (isPaymentProviderKnown(normalized) && isPaymentProviderEnabled(normalized)) {
+    return normalized;
+  }
+
+  if (strict) {
+    if (!isPaymentProviderKnown(normalized)) {
+      throw providerSelectionError(
+        normalized,
+        `Unsupported payment provider '${normalized}'. Set payment_provider to payfast or enable a supported provider.`,
+        { code: "PAYMENT_PROVIDER_UNSUPPORTED" }
+      );
+    }
+    throw providerSelectionError(
+      normalized,
+      `Payment provider '${normalized}' is disabled in this environment. Enable its feature flag or switch back to payfast.`
+    );
+  }
+
+  const warningKey = `${context}:${normalized}`;
+  if (!providerFallbackWarnings.has(warningKey)) {
+    providerFallbackWarnings.add(warningKey);
+    console.warn(
+      `[payment-gateway-factory] provider '${normalized}' is unavailable in context '${context}', falling back to '${DEFAULT_PAYMENT_PROVIDER}'`
+    );
+  }
+  return DEFAULT_PAYMENT_PROVIDER;
 }
 
 async function hasChurchPaymentProviderColumn() {
@@ -34,24 +77,37 @@ async function hasChurchPaymentProviderColumn() {
 }
 
 async function resolveProviderForChurch(churchId, providerHint) {
-  const normalizedHint = normalizeProvider(providerHint);
-  if (normalizedHint && normalizedHint !== DEFAULT_PROVIDER) return normalizedHint;
+  const normalizedHint = normalizePaymentProvider(providerHint, { fallback: null, allowUnknown: true });
+  if (normalizedHint) return resolveEnabledProvider(normalizedHint, { context: "provider_hint" });
 
-  if (!churchId) return DEFAULT_PROVIDER;
-  if (!(await hasChurchPaymentProviderColumn())) return DEFAULT_PROVIDER;
+  if (!churchId) {
+    return resolveEnabledProvider(process.env.DEFAULT_PAYMENT_PROVIDER || DEFAULT_PAYMENT_PROVIDER, { context: "default_no_church" });
+  }
+  if (!(await hasChurchPaymentProviderColumn())) {
+    return resolveEnabledProvider(process.env.DEFAULT_PAYMENT_PROVIDER || DEFAULT_PAYMENT_PROVIDER, { context: "default_no_column" });
+  }
 
   const row = await db.oneOrNone("select payment_provider as provider from churches where id=$1 limit 1", [churchId]);
-  return normalizeProvider(row?.provider || process.env.DEFAULT_PAYMENT_PROVIDER || DEFAULT_PROVIDER);
+  return resolveEnabledProvider(row?.provider || process.env.DEFAULT_PAYMENT_PROVIDER || DEFAULT_PAYMENT_PROVIDER, {
+    context: `church:${churchId}`,
+  });
 }
 
-function getGatewayInstance(provider) {
-  const normalizedProvider = normalizeProvider(provider);
+function getGatewayInstance(provider, options = {}) {
+  const normalizedProvider = resolveEnabledProvider(provider, {
+    context: "direct_provider",
+    strict: options.strict,
+  });
   if (gatewayCache.has(normalizedProvider)) {
     return gatewayCache.get(normalizedProvider);
   }
   let gateway = null;
   if (normalizedProvider === "payfast") {
     gateway = new PayFastGateway();
+  } else if (normalizedProvider === "peach") {
+    gateway = new PeachGateway();
+  } else if (normalizedProvider === "ozow") {
+    gateway = new OzowGateway();
   } else {
     gateway = new PayFastGateway();
   }
@@ -64,8 +120,12 @@ export const PaymentGatewayFactory = {
     const provider = await resolveProviderForChurch(churchId, options.providerHint);
     return getGatewayInstance(provider);
   },
-  getByProvider(provider) {
-    return getGatewayInstance(provider);
+  async resolveProvider(churchId, options = {}) {
+    return resolveProviderForChurch(churchId, options.providerHint);
+  },
+  getByProvider(provider, options = {}) {
+    const strict = typeof options.strict === "boolean" ? options.strict : true;
+    return getGatewayInstance(provider, { strict });
   },
 };
 

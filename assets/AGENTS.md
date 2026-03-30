@@ -148,6 +148,42 @@ Every change must reinforce these principles:
 Do not collapse these workspaces back into feature sprawl.
 Do not mix executive dashboards with destructive operator actions on the same visual level.
 
+### Frontend guidance
+When doing frontend work in ChurPay:
+- use the native app as the primary visual reference
+- preserve the current platform signature: dark navy framing, white workspaces, pale teal support surfaces, teal primary actions
+- no gradient-led UI by default
+- keep the first visible area focused on one job, not a pile of cards and stats
+- do not duplicate navigation inside workspaces when the portal already has a nav structure
+- avoid generic AI-dashboard layouts, decorative hero blocks, or abstract promo surfaces
+- use real church/operator language, not technical implementation wording
+- prefer real operational states over synthetic scores or invented percentages
+- use full-form modal or full-form side-panel surfaces for major create/edit workflows
+- keep small dialogs only for confirm, prompt, and message flows
+- keep motion subtle and functional, not decorative
+
+If the task involves a branded or public-facing surface rather than the admin portal:
+- make the brand/product a hero-level signal
+- keep one clear narrative per section
+- avoid cards in the hero unless they are required for interaction
+- use imagery or a real visual anchor instead of decorative gradients
+
+### Preview-first workflow
+For any meaningful UI change, use this order by default:
+1. preview first
+2. approve the direction
+3. implement with real data and real actions
+4. deploy only after the implemented result matches the approved preview closely
+
+Accepted preview forms:
+- screenshot mockup
+- dummy screen with fake data
+- static coded preview
+- image or mood-board direction
+
+Do not jump straight into large UI implementation when the layout, hierarchy, or workflow presentation is still uncertain.
+Preview-first is the default for new workspace layouts, major form changes, modal redesigns, and public-facing surfaces.
+
 ### Mockup Translation Rule
 Approved mockups are visual references, not literal implementation specs.
 

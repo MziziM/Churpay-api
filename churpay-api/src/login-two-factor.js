@@ -1,5 +1,6 @@
 import { db } from "./db.js";
 import { sendEmail } from "./email-delivery.js";
+import { buildBrandedCodeEmail } from "./email-branding.js";
 import {
   createVerificationChallenge,
   verificationCodeMatches,
@@ -134,23 +135,26 @@ export async function issueLoginTwoFactorChallenge({ role, memberId = null, iden
     [normalizedRole, memberId, String(identifier || "").trim(), normalizedEmail, challenge.codeHash, challenge.tokenHash, maxAttempts, expiresAt]
   );
 
-  const subject = `Your Churpay ${roleLabel(normalizedRole)} sign-in code`;
-  const text = [
-    `Hi ${recipientName || "there"},`,
-    "",
-    `Use this code to complete your ${roleLabel(normalizedRole)} sign-in:`,
-    challenge.code,
-    "",
-    `This code expires at ${expiresAt.toISOString()}.`,
-  ].join("\n");
-  const html = [
-    `<p>Hi ${recipientName || "there"},</p>`,
-    `<p>Use this code to complete your ${roleLabel(normalizedRole)} sign-in:</p>`,
-    `<p style="font-size:20px;font-weight:700;letter-spacing:2px">${challenge.code}</p>`,
-    `<p>This code expires at ${expiresAt.toISOString()}.</p>`,
-  ].join("");
+  const emailPayload = buildBrandedCodeEmail({
+    subject: `Your Churpay ${roleLabel(normalizedRole)} sign-in code`,
+    recipientName: recipientName || "there",
+    headline: "Sign-In Security Check",
+    intro: `Use this code to complete your ${roleLabel(normalizedRole)} sign-in.`,
+    code: challenge.code,
+    expiresAt: expiresAt.toISOString(),
+    statusPill: normalizedRole === "super" ? "SUPER ADMIN 2FA" : "ADMIN 2FA",
+    details: [["Role", roleLabel(normalizedRole)]],
+    notes: ["If you did not request this code, ignore this email."],
+    actionLabel: "Open ChurPay",
+    actionUrl: process.env.PUBLIC_BASE_URL || "https://api.churpay.com",
+  });
 
-  const delivery = await sendEmail({ to: normalizedEmail, subject, text, html });
+  const delivery = await sendEmail({
+    to: normalizedEmail,
+    subject: emailPayload.subject,
+    text: emailPayload.text,
+    html: emailPayload.html,
+  });
 
   return {
     challengeId: inserted.id,

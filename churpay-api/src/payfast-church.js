@@ -204,17 +204,22 @@ export async function resolveChurchPayfastCredentials(churchId, options = {}) {
   if (row) {
     const connected = !!row.payfast_connected;
     if (connected && row.payfast_merchant_id && row.payfast_merchant_key) {
-      const decrypted = decryptChurchSecrets(row);
-      if (hasRequiredCredentials(decrypted)) {
-        return {
-          source: "church",
-          mode: normalizePayfastMode(process.env.PAYFAST_MODE),
-          merchantId: decrypted.merchantId,
-          merchantKey: decrypted.merchantKey,
-          passphrase: decrypted.passphrase,
-          connected: true,
-          connectedAt: decrypted.connectedAt,
-        };
+      try {
+        const decrypted = decryptChurchSecrets(row);
+        if (hasRequiredCredentials(decrypted)) {
+          return {
+            source: "church",
+            mode: normalizePayfastMode(process.env.PAYFAST_MODE),
+            merchantId: decrypted.merchantId,
+            merchantKey: decrypted.merchantKey,
+            passphrase: decrypted.passphrase,
+            connected: true,
+            connectedAt: decrypted.connectedAt,
+          };
+        }
+      } catch (err) {
+        // Keep checkout alive by falling back to global credentials when church secrets cannot be decrypted.
+        console.error("[payfast-church] resolve creds decrypt error", churchId, err?.message || err);
       }
     }
   }
@@ -409,4 +414,3 @@ export async function validatePayfastCredentialConnection({
     clearTimeout(timer);
   }
 }
-

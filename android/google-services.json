@@ -1,0 +1,84 @@
+{
+  "project_info": {
+    "project_number": "99229433507",
+    "project_id": "churpay-30082",
+    "storage_bucket": "churpay-30082.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:99229433507:android:f38a3f7fa17b5fa8468916",
+        "android_client_info": {
+          "package_name": "com.churgroup.churpaydemo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "99229433507-632fugul4he1a7ughn9gaj0glmm7v7id.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyABRN-nKdtgHtoFg39WKKyZI6Qah6r6lM4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "99229433507-632fugul4he1a7ughn9gaj0glmm7v7id.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "99229433507-b98e4k8u9v3a7rkktfbn0mokt3ufhb4n.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.churgroup.churpaydemo",
+                "app_store_id": "82273488641"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:99229433507:android:a18a0168a60debe0468916",
+        "android_client_info": {
+          "package_name": "com.churpay.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "99229433507-632fugul4he1a7ughn9gaj0glmm7v7id.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyABRN-nKdtgHtoFg39WKKyZI6Qah6r6lM4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "99229433507-632fugul4he1a7ughn9gaj0glmm7v7id.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "99229433507-b98e4k8u9v3a7rkktfbn0mokt3ufhb4n.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.churgroup.churpaydemo",
+                "app_store_id": "82273488641"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

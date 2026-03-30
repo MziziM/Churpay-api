@@ -15,7 +15,7 @@
     "scheme": "churpaydemo",
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "5",
+      "buildNumber": "31",
       "bundleIdentifier": "com.churgroup.churpaydemo",
       "associatedDomains": [
         "applinks:churpay.com",
@@ -24,7 +24,7 @@
     },
     "android": {
       "package": "com.churgroup.churpaydemo",
-      "versionCode": 10015,
+      "versionCode": 10046,
       "intentFilters": [
         {
           "action": "VIEW",
@@ -51,13 +51,28 @@
         "foregroundImage": "./assets/generated/adaptive-icon-foreground-1024.png",
         "backgroundColor": "#ffffff"
       },
-      "permissions": []
+      "permissions": [
+        "CAMERA",
+        "POST_NOTIFICATIONS"
+      ]
     },
     "plugins": [
       "expo-asset",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow ChurPay check-in desk to use your camera for scanning ticket QR codes."
+        }
+      ]
     ],
     "extra": {
+      "googleAuth": {
+        "webClientId": "99229433507-632fugul4he1a7ughn9gaj0glmm7v7id.apps.googleusercontent.com",
+        "iosClientId": "99229433507-b98e4k8u9v3a7rkktfbn0mokt3ufhb4n.apps.googleusercontent.com",
+        "androidClientId": "99229433507-qfvi2hp99albo8u3vjm65qi7dltafdla.apps.googleusercontent.com"
+      },
       "eas": {
         "projectId": "e25fac1d-73b0-46c9-af0c-4c2b654f55fe"
       }

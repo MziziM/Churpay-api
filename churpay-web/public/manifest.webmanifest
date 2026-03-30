@@ -1,0 +1,57 @@
+{
+  "name": "Churpay",
+  "short_name": "Churpay",
+  "start_url": "/app/member",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "browser"
+  ],
+  "background_color": "#ffffff",
+  "theme_color": "#0B2E4A",
+  "shortcuts": [
+    {
+      "name": "Give",
+      "short_name": "Give",
+      "url": "/app/member?tab=give"
+    },
+    {
+      "name": "Church Life",
+      "short_name": "Church Life",
+      "url": "/app/member?tab=churchLife"
+    },
+    {
+      "name": "Alerts",
+      "short_name": "Alerts",
+      "url": "/app/member?tab=alerts"
+    }
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

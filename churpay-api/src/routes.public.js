@@ -14,6 +14,12 @@ import {
 import { encryptSecret, hasSecretEncryptionKey, maskSecret } from "./secrets-crypto.js";
 import { upsertChurchDonor } from "./church-donors.js";
 import { PaymentGatewayFactory } from "./payments/index.js";
+import {
+  buildBookDemoAdminEmail,
+  buildBookDemoCustomerEmail,
+  resolveBookDemoDetails,
+} from "./book-demo-email.js";
+import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
 
 const router = express.Router();
 
@@ -28,6 +34,31 @@ const MAX_ONBOARDING_DOC_BYTES = 10 * 1024 * 1024;
 const MAX_JOB_CV_BYTES = 8 * 1024 * 1024;
 const ONBOARDING_JSON_LIMIT = String(process.env.ONBOARDING_JSON_LIMIT || "50mb");
 const onboardingJsonParser = express.json({ limit: ONBOARDING_JSON_LIMIT });
+const DEFAULT_BOOK_DEMO_NOTIFY_EMAIL = "super@churpay.com";
+const BOOK_DEMO_ACTIVE_STATUSES = new Set(["BOOKED", "CONFIRMED"]);
+const ONBOARDING_SUBSCRIPTION_PLAN_CODES = new Set(["GROWTH_MONTHLY", "GROWTH_ANNUAL"]);
+const BOOK_DEMO_TIME_SLOTS = Object.freeze([
+  "08:00",
+  "08:30",
+  "09:00",
+  "09:30",
+  "10:00",
+  "10:30",
+  "11:00",
+  "11:30",
+  "12:00",
+  "12:30",
+  "13:00",
+  "13:30",
+  "14:00",
+  "14:30",
+  "15:00",
+  "15:30",
+  "16:00",
+  "16:30",
+  "17:00",
+  "17:30",
+]);
 const ONBOARDING_EMAIL_VERIFICATION_COLUMNS = [
   "admin_email_verified",
   "admin_email_verified_at",
@@ -72,6 +103,47 @@ function normalizePhone(value) {
   if (!phone) return "";
   const ok = /^[+\d][\d-]{6,20}$/.test(phone);
   return ok ? phone : "";
+}
+
+function normalizeIsoDate(value) {
+  const date = normalize(value);
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "";
+}
+
+function normalizeIsoTime(value) {
+  const raw = normalize(value);
+  const match = raw.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+  if (!match) return "";
+  return `${match[1]}:${match[2]}`;
+}
+
+function normalizeBookDemoStatus(value) {
+  const status = normalize(value).toUpperCase();
+  if (!status) return "BOOKED";
+  return ["BOOKED", "CONFIRMED", "CANCELED"].includes(status) ? status : "BOOKED";
+}
+
+function normalizeOnboardingSubscriptionPlanCode(value) {
+  const key = normalize(value).toUpperCase();
+  if (key === "ANNUAL" || key === "YEARLY" || key === "GROWTH_ANNUAL") return "GROWTH_ANNUAL";
+  return "GROWTH_MONTHLY";
+}
+
+function onboardingSubscriptionPlanLabel(planCode) {
+  return normalizeOnboardingSubscriptionPlanCode(planCode) === "GROWTH_ANNUAL"
+    ? "Growth Annual (R4,990/year)"
+    : "Growth Monthly (R499/month)";
+}
+
+function resolveBookDemoRecipients() {
+  const recipients = new Set();
+  const envRecipient = validateEmail(process.env.BOOK_DEMO_NOTIFY_EMAIL);
+  const superRecipient = validateEmail(process.env.SUPER_ADMIN_EMAIL);
+  const fallback = validateEmail(DEFAULT_BOOK_DEMO_NOTIFY_EMAIL);
+  if (envRecipient) recipients.add(envRecipient);
+  if (superRecipient) recipients.add(superRecipient);
+  if (fallback) recipients.add(fallback);
+  return [...recipients];
 }
 
 function normalizeAccountNumber(value) {
@@ -475,32 +547,29 @@ async function sendChurchOnboardingVerificationEmail({
     email: adminEmail,
     token: challenge.token,
   });
-  const subject = "Verify your Churpay church onboarding email";
-  const text = [
-    `Hi ${adminFullName || "there"},`,
-    "",
-    `You started onboarding for ${churchName}.`,
-    "Use this code to verify your admin email:",
-    challenge.code,
-    "",
-    "Or click this secure verification link:",
-    verifyLink,
-    "",
-    `This code expires at ${challenge.expiresAt.toISOString()}.`,
-  ].join("\n");
-  const html = [
-    `<p>Hi ${adminFullName || "there"},</p>`,
-    `<p>You started onboarding for <strong>${churchName}</strong>.</p>`,
-    "<p>Use this code to verify your admin email:</p>",
-    `<p style="font-size:20px;font-weight:700;letter-spacing:2px">${challenge.code}</p>`,
-    `<p>Or click this secure link: <a href="${verifyLink}">${verifyLink}</a></p>`,
-    `<p>This code expires at ${challenge.expiresAt.toISOString()}.</p>`,
-  ].join("");
-  const delivery = await sendEmail({ to: adminEmail, subject, text, html });
+  const mail = buildBrandedCodeEmail({
+    subject: "Verify your Churpay church onboarding email",
+    recipientName: adminFullName || "there",
+    headline: "Verify Onboarding Email",
+    intro: `You started onboarding for ${churchName || "your church"}.`,
+    code: challenge.code,
+    expiresAt: challenge.expiresAt.toISOString(),
+    statusPill: "ONBOARDING VERIFY",
+    details: [["Church", churchName || "Your church"], ["Request ID", String(requestId || "").trim()]],
+    notes: ["Use this code once. If you did not request onboarding, ignore this email."],
+    actionLabel: "Verify Email",
+    actionUrl: verifyLink,
+    webBaseUrl: normalizeWebBaseUrl(),
+  });
+  const delivery = await sendEmail({ to: adminEmail, subject: mail.subject, text: mail.text, html: mail.html });
   return { delivery, verifyLink };
 }
 
 async function sendChurchOnboardingPendingReviewEmail({ requestId }) {
+  const hasOnboardingSubscriptionPlan = await hasColumn(
+    "church_onboarding_requests",
+    "subscription_plan_code"
+  ).catch(() => false);
   const row = await db.oneOrNone(
     `
     select
@@ -508,7 +577,12 @@ async function sendChurchOnboardingPendingReviewEmail({ requestId }) {
       church_name,
       requested_join_code,
       admin_full_name,
-      admin_email
+      admin_email,
+      ${
+        hasOnboardingSubscriptionPlan
+          ? "subscription_plan_code as \"subscriptionPlanCode\""
+          : `'GROWTH_MONTHLY'::text as "subscriptionPlanCode"`
+      }
     from church_onboarding_requests
     where id = $1
     `,
@@ -524,34 +598,25 @@ async function sendChurchOnboardingPendingReviewEmail({ requestId }) {
 
   const base = normalizeWebBaseUrl();
   const trackUrl = `${base}/onboarding?requestId=${encodeURIComponent(String(requestId))}`;
-  const subject = "Churpay onboarding received (pending review)";
-  const text = [
-    `Hi ${adminFullName || "there"},`,
-    "",
-    "Thanks for submitting your church onboarding on Churpay.",
-    "",
-    `Church: ${churchName || "Your church"}`,
-    requestedJoinCode ? `Requested join code: ${requestedJoinCode}` : null,
-    "",
-    "Status: Pending review.",
-    "You will get an email once your application is approved or rejected.",
-    "",
-    "Track your application here:",
-    trackUrl,
-  ]
-    .filter(Boolean)
-    .join("\n");
-  const html = [
-    `<p>Hi ${adminFullName || "there"},</p>`,
-    "<p>Thanks for submitting your church onboarding on Churpay.</p>",
-    `<p><strong>Church:</strong> ${churchName || "Your church"}</p>`,
-    requestedJoinCode ? `<p><strong>Requested join code:</strong> ${requestedJoinCode}</p>` : "",
-    "<p><strong>Status:</strong> Pending review.</p>",
-    "<p>You will get an email once your application is approved or rejected.</p>",
-    `<p>Track your application here: <a href="${trackUrl}">${trackUrl}</a></p>`,
-  ].join("");
+  const mail = buildBrandedInfoEmail({
+    subject: "Churpay onboarding received (pending review)",
+    recipientName: adminFullName || "there",
+    headline: "Onboarding Received",
+    intro: "Thanks for submitting your church onboarding on Churpay.",
+    statusPill: "PENDING REVIEW",
+    details: [
+      ["Church", churchName || "Your church"],
+      requestedJoinCode ? ["Requested join code", requestedJoinCode] : null,
+      ["Selected plan", onboardingSubscriptionPlanLabel(row?.subscriptionPlanCode)],
+      ["Status", "Pending review"],
+    ].filter(Boolean),
+    notes: ["You will get an email once your application is approved or rejected."],
+    actionLabel: "Track Application",
+    actionUrl: trackUrl,
+    webBaseUrl: base,
+  });
 
-  const delivery = await sendEmail({ to: adminEmail, subject, text, html });
+  const delivery = await sendEmail({ to: adminEmail, subject: mail.subject, text: mail.text, html: mail.html });
   return { ok: true, delivery, trackUrl };
 }
 
@@ -687,20 +752,112 @@ router.post("/contact", async (req, res) => {
   }
 });
 
+router.get("/book-demo/availability", async (req, res) => {
+  try {
+    const requestedDays = Number.parseInt(String(req.query?.days || "45"), 10);
+    const days = Number.isFinite(requestedDays) ? Math.min(90, Math.max(7, requestedDays)) : 45;
+    const rows = await db.any(
+      `
+      select
+        to_char(preferred_date, 'YYYY-MM-DD') as "date",
+        to_char(preferred_time, 'HH24:MI') as "time",
+        upper(coalesce(booking_status, 'BOOKED')) as "status",
+        count(*)::int as "count"
+      from public_contact_messages
+      where source = 'book-demo'
+        and preferred_date is not null
+        and preferred_time is not null
+        and upper(coalesce(booking_status, 'BOOKED')) in ('BOOKED', 'CONFIRMED')
+        and preferred_date between current_date and (current_date + ($1::int * interval '1 day'))
+      group by 1, 2, 3
+      order by 1 asc, 2 asc
+      `,
+      [days]
+    );
+
+    const unavailableSlots = rows
+      .map((row) => ({
+        date: normalizeIsoDate(row?.date),
+        time: normalizeIsoTime(row?.time),
+        status: normalizeBookDemoStatus(row?.status),
+        count: Number(row?.count || 1),
+      }))
+      .filter((slot) => slot.date && slot.time && BOOK_DEMO_ACTIVE_STATUSES.has(slot.status));
+
+    const unavailableDateSet = new Set();
+    const blockedTimesByDate = new Map();
+    for (const slot of unavailableSlots) {
+      unavailableDateSet.add(slot.date);
+      if (!blockedTimesByDate.has(slot.date)) blockedTimesByDate.set(slot.date, new Set());
+      blockedTimesByDate.get(slot.date).add(slot.time);
+    }
+
+    const unavailableDates = [...unavailableDateSet].sort();
+    const fullyUnavailableDates = unavailableDates.filter(
+      (date) => (blockedTimesByDate.get(date)?.size || 0) >= BOOK_DEMO_TIME_SLOTS.length
+    );
+
+    return res.json({
+      ok: true,
+      supportedTimeSlots: BOOK_DEMO_TIME_SLOTS,
+      unavailableDates,
+      fullyUnavailableDates,
+      unavailableSlots,
+      meta: {
+        generatedAt: new Date().toISOString(),
+        windowDays: days,
+      },
+    });
+  } catch (err) {
+    console.error("[public/book-demo/availability]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load demo booking availability" });
+  }
+});
+
 router.post("/book-demo", async (req, res) => {
   try {
     const fullName = normalize(req.body?.fullName);
     const churchName = normalize(req.body?.churchName);
     const email = validateEmail(req.body?.email);
     const phone = normalizePhone(req.body?.phone);
-    const preferredDate = normalize(req.body?.preferredDate || req.body?.preferredDay);
-    const preferredTime = normalize(req.body?.preferredTime);
+    const preferredDate = normalizeIsoDate(req.body?.preferredDate || req.body?.preferredDay);
+    const preferredTime = normalizeIsoTime(req.body?.preferredTime);
     const timezone = normalize(req.body?.timezone || req.body?.timeZone || "");
     const meetingType = normalize(req.body?.meetingType || req.body?.meetingChannel || "");
     const notes = normalize(req.body?.notes || req.body?.message || "");
 
-    if (!fullName || !email) {
-      return res.status(400).json({ error: "fullName and email are required" });
+    if (!fullName || !email || !preferredDate || !preferredTime) {
+      return res.status(400).json({ error: "fullName, email, preferredDate, and preferredTime are required" });
+    }
+
+    if (!BOOK_DEMO_TIME_SLOTS.includes(preferredTime)) {
+      return res.status(400).json({
+        error: "preferredTime is invalid. Select an available booking slot.",
+        supportedTimeSlots: BOOK_DEMO_TIME_SLOTS,
+      });
+    }
+
+    const existingSlot = await db.oneOrNone(
+      `
+      select id
+      from public_contact_messages
+      where source = 'book-demo'
+        and preferred_date = $1::date
+        and preferred_time = $2::time
+        and upper(coalesce(booking_status, 'BOOKED')) in ('BOOKED', 'CONFIRMED')
+      limit 1
+      `,
+      [preferredDate, preferredTime]
+    );
+    if (existingSlot?.id) {
+      return res.status(409).json({
+        error: "This demo slot is unavailable. Please choose another date or time.",
+        code: "DEMO_SLOT_UNAVAILABLE",
+        slot: {
+          date: preferredDate,
+          time: preferredTime,
+        },
+      });
     }
 
     const lines = [];
@@ -725,24 +882,96 @@ router.post("/book-demo", async (req, res) => {
 
     const row = await db.one(
       `
-      insert into public_contact_messages (full_name, church_name, email, phone, message, source)
-      values ($1, nullif($2, ''), $3, nullif($4, ''), $5, 'book-demo')
-      returning id, created_at
+      insert into public_contact_messages (
+        full_name,
+        church_name,
+        email,
+        phone,
+        message,
+        source,
+        preferred_date,
+        preferred_time,
+        timezone,
+        meeting_type,
+        booking_status
+      )
+      values (
+        $1,
+        nullif($2, ''),
+        $3,
+        nullif($4, ''),
+        $5,
+        'book-demo',
+        $6::date,
+        $7::time,
+        nullif($8, ''),
+        nullif($9, ''),
+        'BOOKED'
+      )
+      returning id, created_at, preferred_date, preferred_time, timezone, meeting_type, booking_status
       `,
-      [fullName, churchName, email, phone, message]
+      [fullName, churchName, email, phone, message, preferredDate, preferredTime, timezone, meetingType]
     );
 
-    // Best-effort notify super admin.
-    const superEmail = validateEmail(process.env.SUPER_ADMIN_EMAIL);
-    if (superEmail) {
+    const details = resolveBookDemoDetails({
+      message,
+      preferredDate: row?.preferred_date,
+      preferredTime: row?.preferred_time,
+      timezone: row?.timezone || timezone,
+      meetingType: row?.meeting_type || meetingType,
+      notes,
+    });
+    const webBaseUrl = normalizeWebBaseUrl();
+
+    // Best-effort notify requester.
+    try {
+      const customerEmail = buildBookDemoCustomerEmail({
+        mode: "received",
+        fullName,
+        churchName,
+        preferredDate: details.preferredDate,
+        preferredTime: details.preferredTime,
+        timezone: details.timezone,
+        meetingType: details.meetingType,
+        notes: details.notes,
+        bookingId: row?.id || "",
+        webBaseUrl,
+      });
+      await sendEmail({
+        to: email,
+        subject: customerEmail.subject,
+        text: customerEmail.text,
+        html: customerEmail.html,
+      });
+    } catch (err) {
+      console.error("[public/book-demo] requester email failed", err?.message || err, err?.stack);
+    }
+
+    // Best-effort notify super mailbox.
+    const recipients = resolveBookDemoRecipients();
+    for (const recipient of recipients) {
       try {
+        const adminEmail = buildBookDemoAdminEmail({
+          fullName,
+          churchName,
+          email,
+          phone,
+          preferredDate: details.preferredDate,
+          preferredTime: details.preferredTime,
+          timezone: details.timezone,
+          meetingType: details.meetingType,
+          notes: details.notes,
+          bookingId: row?.id || "",
+          webBaseUrl,
+        });
         await sendEmail({
-          to: superEmail,
-          subject: `Churpay demo booking request: ${churchName || fullName}`,
-          text: message,
+          to: recipient,
+          subject: adminEmail.subject,
+          text: adminEmail.text,
+          html: adminEmail.html,
         });
       } catch (err) {
-        console.error("[public/book-demo] notify email failed", err?.message || err, err?.stack);
+        console.error("[public/book-demo] notify email failed", recipient, err?.message || err, err?.stack);
       }
     }
 
@@ -750,12 +979,25 @@ router.post("/book-demo", async (req, res) => {
       data: {
         id: row.id,
         status: "received",
+        bookingStatus: normalizeBookDemoStatus(row?.booking_status),
+        slot: {
+          date: details.preferredDate || normalizeIsoDate(row?.preferred_date),
+          time: details.preferredTime || normalizeIsoTime(row?.preferred_time),
+          timezone: details.timezone || "",
+          meetingType: details.meetingType || "",
+        },
       },
       meta: {
         createdAt: row.created_at,
       },
     });
   } catch (err) {
+    if (err?.code === "23505") {
+      return res.status(409).json({
+        error: "This demo slot is unavailable. Please choose another date or time.",
+        code: "DEMO_SLOT_UNAVAILABLE",
+      });
+    }
     console.error("[public/book-demo]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Failed to submit demo booking request" });
   }
@@ -1078,10 +1320,30 @@ router.post("/jobs/:slug/apply", async (req, res) => {
       ].filter(Boolean);
 
       try {
+        const adminMail = buildBrandedInfoEmail({
+          subject: `Job application: ${title}`,
+          recipientName: "Team",
+          headline: "New Job Application",
+          intro: `A new application was submitted for ${title}.`,
+          statusPill: "NEW APPLICATION",
+          details: [
+            ["Role", title],
+            ["Church", churchName],
+            ["Applicant", fullName],
+            ["Email", email],
+            phone ? ["Phone", phone] : null,
+            ["CV download", cvDownloadUrl],
+          ].filter(Boolean),
+          notes: message ? [message] : [],
+          actionLabel: "Download CV",
+          actionUrl: cvDownloadUrl,
+          webBaseUrl: normalizeWebBaseUrl(),
+        });
         await sendEmail({
           to: destinationEmail,
-          subject: `Job application: ${title}`,
-          text: notifyLines.join("\n"),
+          subject: adminMail.subject,
+          text: adminMail.text || notifyLines.join("\n"),
+          html: adminMail.html,
         });
       } catch (err) {
         console.error("[public/jobs] application notify failed", err?.message || err, err?.stack);
@@ -1090,10 +1352,26 @@ router.post("/jobs/:slug/apply", async (req, res) => {
 
     // Best-effort applicant confirmation.
     try {
+      const applicantMail = buildBrandedInfoEmail({
+        subject: "Churpay application received",
+        recipientName: fullName || "there",
+        headline: "Application Received",
+        intro: `We received your application for "${job.title}".`,
+        statusPill: "RECEIVED",
+        details: [
+          ["Role", normalize(job.title) || "Job"],
+          ["Church", normalize(job.churchName) || "Churpay"],
+        ],
+        notes: ["We will contact you if you are shortlisted."],
+        actionLabel: "View ChurPay",
+        actionUrl: `${normalizeWebBaseUrl()}/`,
+        webBaseUrl: normalizeWebBaseUrl(),
+      });
       await sendEmail({
         to: email,
-        subject: "Churpay application received",
-        text: `Hi ${fullName},\n\nWe received your application for "${job.title}". We will contact you if you are shortlisted.\n\nThanks,\nChurpay`,
+        subject: applicantMail.subject,
+        text: applicantMail.text,
+        html: applicantMail.html,
       });
     } catch (err) {
       console.error("[public/jobs] application confirm failed", err?.message || err, err?.stack);
@@ -1191,6 +1469,9 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     const adminEmailConfirm = validateEmail(req.body?.adminEmailConfirm || req.body?.adminEmailConfirmation || req.body?.confirmAdminEmail);
     const adminPassword = typeof req.body?.adminPassword === "string" ? req.body.adminPassword : "";
     const adminPasswordConfirm = typeof req.body?.adminPasswordConfirm === "string" ? req.body.adminPasswordConfirm : "";
+    const subscriptionPlanCode = normalizeOnboardingSubscriptionPlanCode(
+      req.body?.subscriptionPlanCode || req.body?.planCode || req.body?.growthPlanCode
+    );
     const payfastConnectRequested = parseBool(
       req.body?.activatePayments ?? req.body?.payfastConnectRequested ?? req.body?.connectPayfast,
       false
@@ -1249,6 +1530,10 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     const hasOnboardingPayfastActivation = await hasColumn(
       "church_onboarding_requests",
       "payfast_connect_requested"
+    ).catch(() => false);
+    const hasOnboardingSubscriptionPlan = await hasColumn(
+      "church_onboarding_requests",
+      "subscription_plan_code"
     ).catch(() => false);
     if (!hasOnboardingPasswordHash) {
       return res.status(503).json({ error: "Onboarding upgrade in progress. Please retry in a minute." });
@@ -1384,6 +1669,19 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         );
       }
 
+      if (hasOnboardingSubscriptionPlan && ONBOARDING_SUBSCRIPTION_PLAN_CODES.has(subscriptionPlanCode)) {
+        await t.none(
+          `
+          update church_onboarding_requests
+          set
+            subscription_plan_code = $2,
+            updated_at = now()
+          where id = $1
+          `,
+          [inserted.id, subscriptionPlanCode]
+        );
+      }
+
       return inserted;
     });
 
@@ -1402,6 +1700,8 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         verificationStatus: row.verificationStatus,
         adminEmail,
         adminEmailVerified: false,
+        subscriptionPlanCode,
+        subscriptionPlanLabel: onboardingSubscriptionPlanLabel(subscriptionPlanCode),
         payfastConnectRequested,
         payfastConnectStatus: payfastConnectRequested ? "pending" : null,
         payfastMerchantIdMasked: payfastConnectRequested
@@ -1683,6 +1983,10 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
       "church_onboarding_requests",
       "payfast_connect_requested"
     ).catch(() => false);
+    const hasOnboardingSubscriptionPlan = await hasColumn(
+      "church_onboarding_requests",
+      "subscription_plan_code"
+    ).catch(() => false);
 
     const row = await db.oneOrNone(
       `
@@ -1693,6 +1997,11 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
         admin_full_name as "adminFullName",
         admin_phone as "adminPhone",
         admin_email as "adminEmail",
+        ${
+          hasOnboardingSubscriptionPlan
+            ? 'subscription_plan_code as "subscriptionPlanCode",'
+            : `'GROWTH_MONTHLY'::text as "subscriptionPlanCode",`
+        }
         coalesce(admin_email_verified, false) as "adminEmailVerified",
         admin_email_verified_at as "adminEmailVerifiedAt",
         admin_email_verification_sent_at as "adminEmailVerificationSentAt",
@@ -1743,6 +2052,8 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
     return res.json({
       data: {
         ...safeRow,
+        subscriptionPlanCode: normalizeOnboardingSubscriptionPlanCode(row?.subscriptionPlanCode),
+        subscriptionPlanLabel: onboardingSubscriptionPlanLabel(row?.subscriptionPlanCode),
         payfastMerchantIdMasked: payfastMerchantId ? maskSecret(payfastMerchantId, { prefix: 3, suffix: 2 }) : "",
         verificationStatus: normalizeVerificationStatus(row.verificationStatus),
       },

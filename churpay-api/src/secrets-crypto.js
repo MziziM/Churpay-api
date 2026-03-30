@@ -78,14 +78,15 @@ export function decryptSecret(value) {
     return raw;
   }
 
-  const parts = raw.split(":");
-  if (parts.length !== 4) {
+  const payload = raw.slice(`${ENCRYPTION_PREFIX}:`.length);
+  const parts = payload.split(":");
+  if (parts.length !== 3) {
     const err = new Error("Invalid encrypted secret payload format");
     err.code = "PAYFAST_CREDENTIAL_DECRYPT_INVALID_FORMAT";
     throw err;
   }
 
-  const [, ivB64, tagB64, dataB64] = parts;
+  const [ivB64, tagB64, dataB64] = parts;
   const iv = Buffer.from(ivB64, "base64");
   const tag = Buffer.from(tagB64, "base64");
   const encrypted = Buffer.from(dataB64, "base64");

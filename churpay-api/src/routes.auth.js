@@ -1,9 +1,21 @@
 import express from "express";
 import bcrypt from "bcryptjs";
+import crypto from "node:crypto";
 import { db } from "./db.js";
-import { authenticateSuperAdmin, getSuperAdminConfig, requireAuth, requireAdmin, signSuperToken, signUserToken } from "./auth.js";
+import {
+  authenticateSuperAdmin,
+  buildAccountCapabilities,
+  getSuperAdminConfig,
+  normalizeAccountType,
+  normalizeDeviceMode,
+  requireAuth,
+  requireAdmin,
+  signSuperToken,
+  signUserToken,
+} from "./auth.js";
 import { ensureUniqueJoinCode, normalizeJoinCode } from "./join-code.js";
 import { sendEmail } from "./email-delivery.js";
+import { buildBrandedCodeEmail } from "./email-branding.js";
 import {
   createVerificationChallenge,
   verificationCodeMatches,
@@ -18,6 +30,10 @@ import {
 } from "./login-two-factor.js";
 
 const router = express.Router();
+const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
+const GOOGLE_MEMBER_AUTH_MODES = new Set(["login", "register"]);
+const VISITOR_PROFILE_TAG_KEYS = new Set(["visitor", "visitors"]);
+const CHURCH_MEMBER_BAPTISM_STATUSES = new Set(["YES", "NO", "UNKNOWN"]);
 
 function normalizeEmail(email) {
   if (!email) return null;
@@ -34,6 +50,347 @@ function normalizePhone(phone) {
 function parseBool(value, fallback = false) {
   if (typeof value === "undefined" || value === null || value === "") return fallback;
   return ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
+}
+
+function parseOptionalBooleanInput(value) {
+  if (typeof value === "undefined" || value === null || value === "") return null;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") {
+    if (value === 1) return true;
+    if (value === 0) return false;
+    return null;
+  }
+  const token = String(value || "")
+    .trim()
+    .toLowerCase();
+  if (!token) return null;
+  if (["1", "true", "yes", "on"].includes(token)) return true;
+  if (["0", "false", "no", "off"].includes(token)) return false;
+  return null;
+}
+
+function normalizeUpperToken(value) {
+  return String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "");
+}
+
+function normalizeChurchMemberBaptismStatus(value, fallback = "UNKNOWN") {
+  const normalizedFallback = CHURCH_MEMBER_BAPTISM_STATUSES.has(normalizeUpperToken(fallback))
+    ? normalizeUpperToken(fallback)
+    : "UNKNOWN";
+  const key = normalizeUpperToken(value);
+  if (!key) return normalizedFallback;
+  if (["YES", "Y", "TRUE", "1", "BAPTISED", "BAPTIZED"].includes(key)) return "YES";
+  if (["NO", "N", "FALSE", "0", "NOTBAPTISED", "NOTBAPTIZED"].includes(key)) return "NO";
+  if (["UNKNOWN", "UNK", "PENDING", "NA", "N/A"].includes(key)) return "UNKNOWN";
+  return normalizedFallback;
+}
+
+function parseIntEnv(name, fallback, { min = 1, max = Number.MAX_SAFE_INTEGER } = {}) {
+  const n = Number(process.env[name]);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(n)));
+}
+
+function parseCsvEnv(value) {
+  return String(value || "")
+    .split(",")
+    .map((entry) => String(entry || "").trim())
+    .filter(Boolean);
+}
+
+function getGoogleAllowedClientIds() {
+  const envValues = [
+    process.env.GOOGLE_OAUTH_ALLOWED_CLIENT_IDS,
+    process.env.GOOGLE_OAUTH_CLIENT_IDS,
+    process.env.GOOGLE_OAUTH_IOS_CLIENT_ID,
+    process.env.GOOGLE_OAUTH_ANDROID_CLIENT_ID,
+    process.env.GOOGLE_OAUTH_WEB_CLIENT_ID,
+    process.env.GOOGLE_OAUTH_CLIENT_ID,
+    process.env.GOOGLE_CLIENT_ID,
+  ];
+  const ids = new Set();
+  for (const raw of envValues) {
+    for (const entry of parseCsvEnv(raw)) ids.add(entry);
+  }
+  return ids;
+}
+
+const authIdentifierWindowMs = parseIntEnv("AUTH_IDENTIFIER_WINDOW_MS", 15 * 60 * 1000, {
+  min: 1000,
+  max: 24 * 60 * 60 * 1000,
+});
+const authIdentifierMaxFailures = parseIntEnv("AUTH_IDENTIFIER_MAX_FAILURES", 8, { min: 3, max: 50 });
+const authIdentifierLockMs = parseIntEnv("AUTH_IDENTIFIER_LOCK_MS", 15 * 60 * 1000, {
+  min: 1000,
+  max: 24 * 60 * 60 * 1000,
+});
+const authIdentifierCacheMax = parseIntEnv("AUTH_IDENTIFIER_CACHE_MAX", 20000, { min: 1000, max: 500000 });
+const googleVerifyTimeoutMs = parseIntEnv("GOOGLE_TOKEN_VERIFY_TIMEOUT_MS", 7000, { min: 1000, max: 20000 });
+const authIdentifierDbFallbackWarnOnce = { emitted: false };
+const authIdentifierAttempts = new Map();
+let authIdentifierAttemptsDbAvailablePromise = null;
+
+function normalizeLoginIdentifierKey(normalizedPhone, normalizedEmail) {
+  if (normalizedEmail) return `email:${normalizedEmail}`;
+  if (normalizedPhone) return `phone:${normalizedPhone}`;
+  return "";
+}
+
+function pruneAuthIdentifierAttempts(now = Date.now()) {
+  for (const [key, value] of authIdentifierAttempts.entries()) {
+    if (!value || Number(value.expiresAt || 0) <= now) {
+      authIdentifierAttempts.delete(key);
+    }
+  }
+  if (authIdentifierAttempts.size <= authIdentifierCacheMax) return;
+  const overflow = authIdentifierAttempts.size - authIdentifierCacheMax;
+  let removed = 0;
+  for (const key of authIdentifierAttempts.keys()) {
+    authIdentifierAttempts.delete(key);
+    removed += 1;
+    if (removed >= overflow) break;
+  }
+}
+
+function getAuthIdentifierAttemptStateInMemory(identifierKey, now = Date.now()) {
+  if (!identifierKey) return { locked: false, retryAfterSeconds: 0 };
+  const state = authIdentifierAttempts.get(identifierKey);
+  if (!state) return { locked: false, retryAfterSeconds: 0 };
+  if (Number(state.expiresAt || 0) <= now) {
+    authIdentifierAttempts.delete(identifierKey);
+    return { locked: false, retryAfterSeconds: 0 };
+  }
+  const lockedUntil = Number(state.lockedUntil || 0);
+  if (lockedUntil > now) {
+    return {
+      locked: true,
+      retryAfterSeconds: Math.max(1, Math.ceil((lockedUntil - now) / 1000)),
+    };
+  }
+  return { locked: false, retryAfterSeconds: 0 };
+}
+
+function registerAuthIdentifierFailureInMemory(identifierKey, now = Date.now()) {
+  if (!identifierKey) return;
+  let state = authIdentifierAttempts.get(identifierKey);
+  const firstFailureAt = Number(state?.firstFailureAt || 0);
+  if (!state || firstFailureAt <= 0 || now - firstFailureAt >= authIdentifierWindowMs) {
+    state = {
+      firstFailureAt: now,
+      failureCount: 0,
+      lockedUntil: 0,
+      expiresAt: now + authIdentifierWindowMs,
+    };
+  }
+
+  state.failureCount = Number(state.failureCount || 0) + 1;
+  if (state.failureCount >= authIdentifierMaxFailures) {
+    state.lockedUntil = now + authIdentifierLockMs;
+  }
+  state.expiresAt = Math.max(now + authIdentifierWindowMs, Number(state.lockedUntil || 0));
+  authIdentifierAttempts.set(identifierKey, state);
+  pruneAuthIdentifierAttempts(now);
+}
+
+function clearAuthIdentifierFailuresInMemory(identifierKey) {
+  if (!identifierKey) return;
+  authIdentifierAttempts.delete(identifierKey);
+}
+
+async function supportsAuthIdentifierAttemptsTable() {
+  if (!authIdentifierAttemptsDbAvailablePromise) {
+    authIdentifierAttemptsDbAvailablePromise = (async () => {
+      try {
+        const row = await db.oneOrNone(
+          `select to_regclass('public.auth_identifier_attempts') is not null as available`
+        );
+        return row?.available === true;
+      } catch (err) {
+        if (!isRecoverableSqlError(err)) throw err;
+        return false;
+      }
+    })();
+  }
+  return authIdentifierAttemptsDbAvailablePromise;
+}
+
+function warnAuthIdentifierDbFallback(err) {
+  if (authIdentifierDbFallbackWarnOnce.emitted) return;
+  authIdentifierDbFallbackWarnOnce.emitted = true;
+  console.warn(
+    "[auth/login] auth_identifier_attempts table unavailable, falling back to in-memory lock cache",
+    err?.message || err
+  );
+}
+
+async function getAuthIdentifierAttemptStateDb(identifierKey, now = Date.now()) {
+  const nowIso = new Date(now).toISOString();
+  const row = await db.oneOrNone(
+    `
+    select
+      failure_count as "failureCount",
+      locked_until as "lockedUntil",
+      expires_at as "expiresAt"
+    from auth_identifier_attempts
+    where identifier_key = $1
+    limit 1
+    `,
+    [identifierKey]
+  );
+  if (!row) return { locked: false, retryAfterSeconds: 0 };
+
+  const expiresAtMs = row?.expiresAt ? new Date(row.expiresAt).getTime() : 0;
+  if (!Number.isFinite(expiresAtMs) || expiresAtMs <= now) {
+    await db.none("delete from auth_identifier_attempts where identifier_key = $1", [identifierKey]);
+    return { locked: false, retryAfterSeconds: 0 };
+  }
+
+  const lockedUntilMs = row?.lockedUntil ? new Date(row.lockedUntil).getTime() : 0;
+  if (Number.isFinite(lockedUntilMs) && lockedUntilMs > now) {
+    return {
+      locked: true,
+      retryAfterSeconds: Math.max(1, Math.ceil((lockedUntilMs - now) / 1000)),
+    };
+  }
+
+  // Extend TTL while identifier stays in use; this keeps cleanup practical for hot keys.
+  await db.none(
+    `
+    update auth_identifier_attempts
+    set expires_at = greatest(expires_at, $2::timestamptz + ($3::bigint * interval '1 millisecond'))
+    where identifier_key = $1
+    `,
+    [identifierKey, nowIso, authIdentifierWindowMs]
+  );
+
+  return { locked: false, retryAfterSeconds: 0 };
+}
+
+async function registerAuthIdentifierFailureDb(identifierKey, now = Date.now()) {
+  const nowIso = new Date(now).toISOString();
+  const windowExpiryIso = new Date(now + authIdentifierWindowMs).toISOString();
+  const lockExpiryIso = new Date(now + authIdentifierLockMs).toISOString();
+
+  await db.none(
+    `
+    insert into auth_identifier_attempts (
+      identifier_key,
+      failure_count,
+      first_failure_at,
+      locked_until,
+      expires_at,
+      updated_at,
+      created_at
+    )
+    values (
+      $1,
+      1,
+      $2::timestamptz,
+      null,
+      $3::timestamptz,
+      $2::timestamptz,
+      $2::timestamptz
+    )
+    on conflict (identifier_key) do update
+    set
+      failure_count = case
+        when auth_identifier_attempts.expires_at <= $2::timestamptz then 1
+        else auth_identifier_attempts.failure_count + 1
+      end,
+      first_failure_at = case
+        when auth_identifier_attempts.expires_at <= $2::timestamptz then $2::timestamptz
+        else auth_identifier_attempts.first_failure_at
+      end,
+      locked_until = case
+        when (
+          case
+            when auth_identifier_attempts.expires_at <= $2::timestamptz then 1
+            else auth_identifier_attempts.failure_count + 1
+          end
+        ) >= $4::int
+        then $5::timestamptz
+        else auth_identifier_attempts.locked_until
+      end,
+      expires_at = greatest(
+        case
+          when auth_identifier_attempts.expires_at <= $2::timestamptz then $3::timestamptz
+          else auth_identifier_attempts.expires_at
+        end,
+        case
+          when (
+            case
+              when auth_identifier_attempts.expires_at <= $2::timestamptz then 1
+              else auth_identifier_attempts.failure_count + 1
+            end
+          ) >= $4::int
+          then $5::timestamptz
+          else $3::timestamptz
+        end
+      ),
+      updated_at = $2::timestamptz
+    `,
+    [identifierKey, nowIso, windowExpiryIso, authIdentifierMaxFailures, lockExpiryIso]
+  );
+
+  // Opportunistic cleanup of stale rows.
+  if (Math.random() < 0.01) {
+    await db.none(
+      `
+      delete from auth_identifier_attempts
+      where ctid in (
+        select ctid
+        from auth_identifier_attempts
+        where expires_at < now()
+        limit 100
+      )
+      `
+    ).catch(() => {});
+  }
+}
+
+async function clearAuthIdentifierFailuresDb(identifierKey) {
+  await db.none("delete from auth_identifier_attempts where identifier_key = $1", [identifierKey]);
+}
+
+async function getAuthIdentifierAttemptState(identifierKey, now = Date.now()) {
+  if (!identifierKey) return { locked: false, retryAfterSeconds: 0 };
+  try {
+    if (await supportsAuthIdentifierAttemptsTable()) {
+      return await getAuthIdentifierAttemptStateDb(identifierKey, now);
+    }
+  } catch (err) {
+    warnAuthIdentifierDbFallback(err);
+  }
+  return getAuthIdentifierAttemptStateInMemory(identifierKey, now);
+}
+
+async function registerAuthIdentifierFailure(identifierKey, now = Date.now()) {
+  if (!identifierKey) return;
+  try {
+    if (await supportsAuthIdentifierAttemptsTable()) {
+      await registerAuthIdentifierFailureDb(identifierKey, now);
+      return;
+    }
+  } catch (err) {
+    warnAuthIdentifierDbFallback(err);
+  }
+  registerAuthIdentifierFailureInMemory(identifierKey, now);
+}
+
+async function clearAuthIdentifierFailures(identifierKey) {
+  if (!identifierKey) return;
+  try {
+    if (await supportsAuthIdentifierAttemptsTable()) {
+      await clearAuthIdentifierFailuresDb(identifierKey);
+      return;
+    }
+  } catch (err) {
+    warnAuthIdentifierDbFallback(err);
+  }
+  clearAuthIdentifierFailuresInMemory(identifierKey);
 }
 
 function normalizeDateOfBirth(value) {
@@ -71,6 +428,19 @@ function normalizeDateOfBirth(value) {
   return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+function normalizeProfileText(value, maxLen = 255) {
+  if (typeof value === "undefined" || value === null) return null;
+  const normalized = String(value).trim();
+  if (!normalized) return null;
+  return normalized.slice(0, maxLen);
+}
+
+function normalizeProfilePhone(value, maxLen = 40) {
+  const normalized = normalizePhone(value);
+  if (!normalized) return null;
+  return normalized.slice(0, maxLen);
+}
+
 async function getLegalDocumentVersion(docKey) {
   const key = String(docKey || "").trim().toLowerCase();
   if (!key) return null;
@@ -104,7 +474,17 @@ function serializeDateOfBirth(value) {
 }
 
 function isAdminRole(role) {
-  return role === "admin" || role === "accountant" || role === "super";
+  const normalizedRole = String(role || "").trim().toLowerCase();
+  return (
+    normalizedRole === "admin" ||
+    normalizedRole === "super" ||
+    normalizedRole === "accountant" ||
+    normalizedRole === "finance" ||
+    normalizedRole === "pastor" ||
+    normalizedRole === "volunteer" ||
+    normalizedRole === "usher" ||
+    normalizedRole === "teacher"
+  );
 }
 
 function requiresAdminTwoFactor(role) {
@@ -114,33 +494,84 @@ function requiresAdminTwoFactor(role) {
 
 function toChurchProfile(row) {
   if (!row) return null;
+  const organizationId = row.id || null;
   return {
-    id: row.id,
+    id: organizationId,
+    organizationId,
     name: row.name || null,
+    organizationName: row.name || null,
     joinCode: row.join_code || null,
     createdAt: row.created_at || null,
   };
 }
 
+function toOrganizationPayload(row) {
+  const organization = toChurchProfile(row);
+  return {
+    church: organization,
+    organization,
+  };
+}
+
 function toProfile(row) {
   if (!row) return null;
+  const organizationId = row.organization_id || row.organizationId || row.church_id || row.churchId || null;
   const dob = serializeDateOfBirth(row.date_of_birth || row.dateOfBirth || null);
+  const termsAcceptedAt = row.terms_accepted_at || row.termsAcceptedAt || null;
+  const cookieConsentAt = row.cookie_consent_at || row.cookieConsentAt || null;
+  const hasLegalColumns =
+    Object.prototype.hasOwnProperty.call(row, "terms_accepted_at") ||
+    Object.prototype.hasOwnProperty.call(row, "termsAcceptedAt") ||
+    Object.prototype.hasOwnProperty.call(row, "cookie_consent_at") ||
+    Object.prototype.hasOwnProperty.call(row, "cookieConsentAt");
   const token = String(row.payfast_adhoc_token || "").trim();
+  const accountType = normalizeAccountType(row.account_type || row.accountType);
+  const deviceMode = normalizeDeviceMode(row.device_mode || row.deviceMode);
+  const capabilities = buildAccountCapabilities({
+    ...row,
+    account_type: accountType,
+    device_mode: deviceMode,
+  });
   return {
     id: row.id,
     fullName: row.full_name || row.fullName || row.name || null,
     phone: row.phone,
     email: row.email,
     role: row.role,
-    churchId: row.church_id,
+    churchId: row.church_id || row.churchId || organizationId || null,
+    organizationId: organizationId || null,
     churchName: row.church_name || null,
+    organizationName: row.organization_name || row.organizationName || row.church_name || null,
     dateOfBirth: dob,
+    addressLine1: row.address_line1 || row.addressLine1 || null,
+    addressLine2: row.address_line2 || row.addressLine2 || null,
+    suburb: row.suburb || null,
+    city: row.city || null,
+    province: row.province || null,
+    postalCode: row.postal_code || row.postalCode || null,
+    country: row.country || null,
+    alternatePhone: row.alternate_phone || row.alternatePhone || null,
+    whatsappNumber: row.whatsapp_number || row.whatsappNumber || null,
+    occupation: row.occupation || null,
+    emergencyContactName: row.emergency_contact_name || row.emergencyContactName || null,
+    emergencyContactPhone: row.emergency_contact_phone || row.emergencyContactPhone || null,
+    emergencyContactRelation: row.emergency_contact_relation || row.emergencyContactRelation || null,
+    consentData: row.consent_data === true || row.consentData === true,
+    consentContact: row.consent_contact === true || row.consentContact === true,
+    consentUpdatedAt: row.consent_updated_at || row.consentUpdatedAt || null,
+    baptismStatus: normalizeChurchMemberBaptismStatus(row.baptism_status || row.baptismStatus, "UNKNOWN"),
+    termsAcceptedAt,
+    cookieConsentAt,
+    legalAcceptanceRequired: hasLegalColumns ? !(termsAcceptedAt && cookieConsentAt) : false,
     hasSavedCard: Boolean(token) && !row.payfast_adhoc_token_revoked_at,
+    accountType: accountType || null,
+    deviceMode: deviceMode || null,
+    capabilities,
   };
 }
 
 function isRecoverableSqlError(err) {
-  return err?.code === "42P01" || err?.code === "42703" || err?.code === "42P18";
+  return err?.code === "42P01" || err?.code === "42703" || err?.code === "42P18" || err?.code === "42P10";
 }
 
 function isUniqueViolation(err) {
@@ -171,6 +602,7 @@ function twoFactorResponsePayload(challenge) {
 }
 
 let membersColumnsPromise = null;
+let churchMemberProfilesColumnsPromise = null;
 const MEMBER_EMAIL_VERIFICATION_COLUMNS = [
   "email_verified",
   "email_verified_at",
@@ -179,6 +611,7 @@ const MEMBER_EMAIL_VERIFICATION_COLUMNS = [
   "email_verification_expires_at",
   "email_verification_sent_at",
 ];
+const MEMBER_PROFILE_CLAIM_COLUMNS = ["profile_claimed_at", "profile_claim_source"];
 const MEMBER_PASSWORD_RESET_COLUMNS = [
   "password_reset_token_hash",
   "password_reset_code_hash",
@@ -200,6 +633,13 @@ function normalizeAuthRow(row, source) {
     date_of_birth: row.date_of_birth || null,
     password_hash: row.password_hash || null,
     password: row.password || null,
+    account_type: row.account_type || row.accountType || null,
+    device_mode: row.device_mode || row.deviceMode || null,
+    profile_claimed_at: row.profile_claimed_at || null,
+    profile_claim_source: row.profile_claim_source || null,
+    terms_accepted_at: row.terms_accepted_at || null,
+    cookie_consent_at: row.cookie_consent_at || null,
+    last_active_at: row.last_active_at || null,
     auth_source: source,
   };
 }
@@ -207,15 +647,42 @@ function normalizeAuthRow(row, source) {
 async function findAuthMember({ normalizedPhone, normalizedEmail }) {
   try {
     const row = await db.oneOrNone(
-      `select id, full_name, phone, email, role, church_id, password_hash
+      `select id, full_name, phone, email, role, church_id, password_hash, account_type, device_mode
        from members
        where (coalesce($1::text, '') <> '' and phone::text = $1::text)
           or (coalesce($2::text, '') <> '' and lower(email::text) = lower($2::text))
+       order by
+         case
+           when lower(coalesce(role, 'member')) in (
+             'admin','super','accountant','finance','pastor','volunteer','usher','teacher'
+           ) then 0
+           else 1
+         end,
+         id desc
        limit 1`,
       [normalizedPhone, normalizedEmail]
     );
     if (row) return normalizeAuthRow(row, "members");
   } catch (err) {
+    if (err?.code === "42703") {
+      const row = await db.oneOrNone(
+        `select id, full_name, phone, email, role, church_id, password_hash
+         from members
+         where (coalesce($1::text, '') <> '' and phone::text = $1::text)
+            or (coalesce($2::text, '') <> '' and lower(email::text) = lower($2::text))
+         order by
+           case
+             when lower(coalesce(role, 'member')) in (
+               'admin','super','accountant','finance','pastor','volunteer','usher','teacher'
+             ) then 0
+             else 1
+           end,
+           id desc
+         limit 1`,
+        [normalizedPhone, normalizedEmail]
+      );
+      if (row) return normalizeAuthRow(row, "members");
+    }
     if (!isRecoverableSqlError(err)) throw err;
   }
 
@@ -278,6 +745,16 @@ async function getMembersTableColumns() {
   return membersColumnsPromise;
 }
 
+async function getChurchMemberProfilesTableColumns() {
+  if (!churchMemberProfilesColumnsPromise) {
+    churchMemberProfilesColumnsPromise = listPublicTableColumns("church_member_profiles").catch((err) => {
+      churchMemberProfilesColumnsPromise = null;
+      throw err;
+    });
+  }
+  return churchMemberProfilesColumnsPromise;
+}
+
 async function supportsMemberEmailVerification() {
   const columns = await getMembersTableColumns();
   return MEMBER_EMAIL_VERIFICATION_COLUMNS.every((name) => columns.has(name));
@@ -291,6 +768,17 @@ async function supportsMemberPasswordReset() {
 async function supportsMemberActivityTracking() {
   const columns = await getMembersTableColumns();
   return MEMBER_ACTIVITY_COLUMNS.every((name) => columns.has(name));
+}
+
+async function supportsMemberProfileClaiming() {
+  const columns = await getMembersTableColumns();
+  return MEMBER_PROFILE_CLAIM_COLUMNS.every((name) => columns.has(name));
+}
+
+function canClaimMemberProfile(memberRow) {
+  if (!memberRow) return false;
+  if (String(memberRow.role || "").trim().toLowerCase() !== "member") return false;
+  return !memberRow.profile_claimed_at;
 }
 
 async function touchMemberLastActive(memberId) {
@@ -309,6 +797,145 @@ async function touchMemberLastActive(memberId) {
   } catch (_err) {
     return false;
   }
+}
+
+async function markMemberEmailVerified(memberId) {
+  const id = String(memberId || "").trim();
+  if (!id) return false;
+
+  try {
+    if (!(await supportsMemberEmailVerification())) return false;
+  } catch (_err) {
+    return false;
+  }
+
+  try {
+    await db.none(
+      `
+      update members
+      set
+        email_verified = true,
+        email_verified_at = coalesce(email_verified_at, now()),
+        email_verification_token_hash = null,
+        email_verification_code_hash = null,
+        email_verification_expires_at = null,
+        email_verification_sent_at = now(),
+        updated_at = now()
+      where id = $1
+      `,
+      [id]
+    );
+    return true;
+  } catch (err) {
+    if (!isRecoverableSqlError(err)) throw err;
+    return false;
+  }
+}
+
+async function verifyGoogleIdToken(idToken) {
+  const rawToken = String(idToken || "").trim();
+  if (!rawToken) {
+    throw Object.assign(new Error("Google credential is required"), {
+      statusCode: 400,
+      code: "GOOGLE_CREDENTIAL_REQUIRED",
+    });
+  }
+
+  const allowedClientIds = getGoogleAllowedClientIds();
+  if (!allowedClientIds.size) {
+    throw Object.assign(
+      new Error("Google sign-in is not configured. Set GOOGLE_OAUTH_WEB_CLIENT_ID on the API."),
+      {
+        statusCode: 503,
+        code: "GOOGLE_AUTH_NOT_CONFIGURED",
+      }
+    );
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), googleVerifyTimeoutMs);
+  let response = null;
+  let payload = null;
+  try {
+    response = await fetch(`${GOOGLE_TOKENINFO_URL}?id_token=${encodeURIComponent(rawToken)}`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    const raw = await response.text().catch(() => "");
+    payload = raw ? JSON.parse(raw) : null;
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw Object.assign(new Error("Google token verification timed out. Please retry."), {
+        statusCode: 503,
+        code: "GOOGLE_AUTH_TIMEOUT",
+      });
+    }
+    throw Object.assign(new Error("Could not verify Google credential right now."), {
+      statusCode: 503,
+      code: "GOOGLE_AUTH_UNAVAILABLE",
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!response?.ok || !payload) {
+    throw Object.assign(new Error(payload?.error_description || payload?.error || "Invalid Google credential"), {
+      statusCode: 401,
+      code: "GOOGLE_AUTH_INVALID_TOKEN",
+    });
+  }
+
+  const audience = String(payload?.aud || "").trim();
+  if (!audience || !allowedClientIds.has(audience)) {
+    throw Object.assign(new Error("Google account is not allowed for this app."), {
+      statusCode: 401,
+      code: "GOOGLE_AUTH_AUDIENCE_MISMATCH",
+    });
+  }
+
+  const email = normalizeEmail(payload?.email);
+  if (!email) {
+    throw Object.assign(new Error("Google account email is missing."), {
+      statusCode: 400,
+      code: "GOOGLE_AUTH_EMAIL_MISSING",
+    });
+  }
+
+  const emailVerifiedRaw = payload?.email_verified ?? payload?.verified_email;
+  const emailVerified =
+    emailVerifiedRaw === true ||
+    emailVerifiedRaw === 1 ||
+    String(emailVerifiedRaw || "")
+      .trim()
+      .toLowerCase() === "true";
+  if (!emailVerified) {
+    throw Object.assign(new Error("Google email is not verified."), {
+      statusCode: 401,
+      code: "GOOGLE_AUTH_EMAIL_NOT_VERIFIED",
+    });
+  }
+
+  const expiresAtMs = Number(payload?.exp) * 1000;
+  if (Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now() - 60 * 1000) {
+    throw Object.assign(new Error("Google credential expired. Please sign in again."), {
+      statusCode: 401,
+      code: "GOOGLE_AUTH_TOKEN_EXPIRED",
+    });
+  }
+
+  const fullName =
+    normalizeProfileText(payload?.name, 140) ||
+    normalizeProfileText(payload?.given_name, 140) ||
+    normalizeProfileText(email.split("@")[0], 140) ||
+    "Member";
+
+  return {
+    email,
+    fullName,
+    subject: normalizeProfileText(payload?.sub, 96),
+    audience,
+  };
 }
 
 function normalizePublicApiBase() {
@@ -354,27 +981,22 @@ async function issueMemberEmailVerification(member) {
   );
 
   const verifyLink = memberVerificationLink(recipientEmail, challenge.token);
-  const subject = "Verify your Churpay email";
-  const text = [
-    `Hi ${member?.full_name || "there"},`,
-    "",
-    "Use this code to verify your Churpay account:",
-    challenge.code,
-    "",
-    "Or click this secure link:",
-    verifyLink,
-    "",
-    `This code expires at ${challenge.expiresAt.toISOString()}.`,
-  ].join("\n");
-  const html = [
-    `<p>Hi ${member?.full_name || "there"},</p>`,
-    "<p>Use this code to verify your Churpay account:</p>",
-    `<p style="font-size:20px;font-weight:700;letter-spacing:2px">${challenge.code}</p>`,
-    `<p>Or click this secure link: <a href="${verifyLink}">${verifyLink}</a></p>`,
-    `<p>This code expires at ${challenge.expiresAt.toISOString()}.</p>`,
-  ].join("");
+  const email = buildBrandedCodeEmail({
+    subject: "Verify your Churpay email",
+    recipientName: member?.full_name || "there",
+    headline: "Verify Your Email Address",
+    intro: "Use this code to verify your Churpay account.",
+    code: challenge.code,
+    expiresAt: challenge.expiresAt.toISOString(),
+    statusPill: "EMAIL VERIFICATION",
+    details: [["Email", recipientEmail]],
+    notes: ["This verification code can only be used once."],
+    actionLabel: "Verify Email",
+    actionUrl: verifyLink,
+    webBaseUrl: normalizePublicApiBase(),
+  });
 
-  const delivery = await sendEmail({ to: recipientEmail, subject, text, html });
+  const delivery = await sendEmail({ to: recipientEmail, subject: email.subject, text: email.text, html: email.html });
 
   return {
     verificationRequired: true,
@@ -410,30 +1032,22 @@ async function issueMemberPasswordReset(member) {
     [memberId, challenge.tokenHash, challenge.codeHash, challenge.expiresAt]
   );
 
-  const subject = "Reset your Churpay password";
-  const text = [
-    `Hi ${member?.full_name || "there"},`,
-    "",
-    "You requested a password reset for your Churpay account.",
-    "",
-    "Use this code in the app to reset your password:",
-    challenge.code,
-    "",
-    `This code expires at ${challenge.expiresAt.toISOString()}.`,
-    "",
-    "If you did not request this, you can ignore this email.",
-  ].join("\n");
+  const email = buildBrandedCodeEmail({
+    subject: "Reset your Churpay password",
+    recipientName: member?.full_name || "there",
+    headline: "Password Reset Requested",
+    intro: "Use this code in the app to reset your password.",
+    code: challenge.code,
+    expiresAt: challenge.expiresAt.toISOString(),
+    statusPill: "PASSWORD RESET",
+    details: [["Email", recipientEmail]],
+    notes: ["If you did not request this reset, you can ignore this email."],
+    actionLabel: "Open ChurPay",
+    actionUrl: normalizePublicApiBase(),
+    webBaseUrl: normalizePublicApiBase(),
+  });
 
-  const html = [
-    `<p>Hi ${member?.full_name || "there"},</p>`,
-    "<p>You requested a password reset for your Churpay account.</p>",
-    "<p>Use this code in the app to reset your password:</p>",
-    `<p style="font-size:20px;font-weight:700;letter-spacing:2px">${challenge.code}</p>`,
-    `<p>This code expires at ${challenge.expiresAt.toISOString()}.</p>`,
-    "<p>If you did not request this, you can ignore this email.</p>",
-  ].join("");
-
-  const delivery = await sendEmail({ to: recipientEmail, subject, text, html });
+  const delivery = await sendEmail({ to: recipientEmail, subject: email.subject, text: email.text, html: email.html });
   return { ok: true, provider: delivery?.provider || "log", expiresAt: challenge.expiresAt.toISOString() };
 }
 
@@ -558,6 +1172,14 @@ async function createAuthMember({
       insertColumns.push("cookie_consent_version");
       values.push(Number(cookieConsentVersion));
     }
+    if (columns.has("profile_claimed_at")) {
+      insertColumns.push("profile_claimed_at");
+      values.push(new Date());
+    }
+    if (columns.has("profile_claim_source")) {
+      insertColumns.push("profile_claim_source");
+      values.push("SELF_REGISTERED");
+    }
 
     const placeholders = values.map((_, index) => `$${index + 1}`);
     const row = await db.one(
@@ -579,6 +1201,392 @@ async function createAuthMember({
   }
 }
 
+async function findChurchMemberForRegister({ churchId, normalizedPhone, normalizedEmail }) {
+  const scopedChurchId = String(churchId || "").trim();
+  if (!scopedChurchId) return { member: null, conflict: false, reason: null };
+  if (!normalizedPhone && !normalizedEmail) return { member: null, conflict: false, reason: null };
+
+  const columns = await getMembersTableColumns();
+  const rowDateOfBirth = columns.has("date_of_birth")
+    ? "date_of_birth"
+    : "null::date as date_of_birth";
+  const rowProfileClaimedAt = columns.has("profile_claimed_at")
+    ? "profile_claimed_at"
+    : "null::timestamptz as profile_claimed_at";
+  const rowProfileClaimSource = columns.has("profile_claim_source")
+    ? "profile_claim_source"
+    : "null::text as profile_claim_source";
+  const rowTermsAcceptedAt = columns.has("terms_accepted_at")
+    ? "terms_accepted_at"
+    : "null::timestamptz as terms_accepted_at";
+  const rowCookieConsentAt = columns.has("cookie_consent_at")
+    ? "cookie_consent_at"
+    : "null::timestamptz as cookie_consent_at";
+  const rowLastActiveAt = columns.has("last_active_at")
+    ? "last_active_at"
+    : "null::timestamptz as last_active_at";
+
+  const rows = await db.manyOrNone(
+    `
+    select
+      id,
+      full_name,
+      phone,
+      email,
+      role,
+      church_id,
+      password_hash,
+      ${rowDateOfBirth},
+      ${rowProfileClaimedAt},
+      ${rowProfileClaimSource},
+      ${rowTermsAcceptedAt},
+      ${rowCookieConsentAt},
+      ${rowLastActiveAt}
+    from members
+    where church_id = $1
+      and (
+        (coalesce($2::text, '') <> '' and phone::text = $2::text)
+        or (coalesce($3::text, '') <> '' and lower(email::text) = lower($3::text))
+      )
+    order by updated_at desc nulls last, created_at desc nulls last, id desc
+    `,
+    [scopedChurchId, normalizedPhone || null, normalizedEmail || null]
+  );
+
+  if (!rows.length) return { member: null, conflict: false, reason: null };
+
+  const phoneLower = String(normalizedPhone || "")
+    .trim()
+    .toLowerCase();
+  const emailLower = String(normalizedEmail || "")
+    .trim()
+    .toLowerCase();
+
+  const bothMatch =
+    phoneLower && emailLower
+      ? rows.find((row) => {
+          const rowPhone = String(row?.phone || "")
+            .trim()
+            .toLowerCase();
+          const rowEmail = String(row?.email || "")
+            .trim()
+            .toLowerCase();
+          return rowPhone === phoneLower && rowEmail === emailLower;
+        })
+      : null;
+
+  if (bothMatch) {
+    return { member: normalizeAuthRow(bothMatch, "members"), conflict: false, reason: null };
+  }
+
+  if (rows.length === 1) {
+    return { member: normalizeAuthRow(rows[0], "members"), conflict: false, reason: null };
+  }
+
+  return {
+    member: null,
+    conflict: true,
+    reason: "Phone/email matches different member profiles in this church. Contact your church admin.",
+  };
+}
+
+async function claimExistingChurchMemberFromRegister({
+  churchId,
+  memberId,
+  fullName,
+  normalizedPhone,
+  normalizedEmail,
+  passwordHash,
+  normalizedDateOfBirth = null,
+  termsAcceptedAt = null,
+  termsVersion = null,
+  cookieConsentAt = null,
+  cookieConsentVersion = null,
+}) {
+  const scopedChurchId = String(churchId || "").trim();
+  const scopedMemberId = String(memberId || "").trim();
+  if (!scopedChurchId || !scopedMemberId) throw new Error("Invalid member claim payload");
+  if (!passwordHash) throw new Error("Missing password hash for claim flow");
+
+  const columns = await getMembersTableColumns();
+  const updates = [];
+  const params = [];
+  let idx = 1;
+
+  updates.push(`full_name = $${idx++}`);
+  params.push(fullName);
+
+  updates.push(`phone = $${idx++}`);
+  params.push(normalizedPhone || null);
+
+  updates.push(`email = $${idx++}`);
+  params.push(normalizedEmail || null);
+
+  updates.push(`password_hash = $${idx++}`);
+  params.push(passwordHash);
+
+  if (normalizedDateOfBirth && columns.has("date_of_birth")) {
+    updates.push(`date_of_birth = $${idx++}`);
+    params.push(normalizedDateOfBirth);
+  }
+
+  if (termsAcceptedAt && columns.has("terms_accepted_at")) {
+    updates.push(`terms_accepted_at = $${idx++}`);
+    params.push(termsAcceptedAt);
+  }
+
+  if (termsVersion && columns.has("terms_version")) {
+    updates.push(`terms_version = $${idx++}`);
+    params.push(Number(termsVersion));
+  }
+
+  if (cookieConsentAt && columns.has("cookie_consent_at")) {
+    updates.push(`cookie_consent_at = $${idx++}`);
+    params.push(cookieConsentAt);
+  }
+
+  if (cookieConsentVersion && columns.has("cookie_consent_version")) {
+    updates.push(`cookie_consent_version = $${idx++}`);
+    params.push(Number(cookieConsentVersion));
+  }
+
+  if (columns.has("profile_claimed_at")) {
+    updates.push(`profile_claimed_at = $${idx++}`);
+    params.push(new Date());
+  }
+
+  if (columns.has("profile_claim_source")) {
+    updates.push(`profile_claim_source = $${idx++}`);
+    params.push("CLAIMED");
+  }
+
+  updates.push("updated_at = now()");
+
+  const returnDateOfBirth = columns.has("date_of_birth")
+    ? "date_of_birth"
+    : "null::date as date_of_birth";
+  const returnProfileClaimedAt = columns.has("profile_claimed_at")
+    ? "profile_claimed_at"
+    : "null::timestamptz as profile_claimed_at";
+  const returnProfileClaimSource = columns.has("profile_claim_source")
+    ? "profile_claim_source"
+    : "null::text as profile_claim_source";
+
+  params.push(scopedMemberId);
+  const memberIdParam = idx++;
+  params.push(scopedChurchId);
+  const churchIdParam = idx++;
+
+  const row = await db.oneOrNone(
+    `
+    update members
+    set ${updates.join(", ")}
+    where id = $${memberIdParam}
+      and church_id = $${churchIdParam}
+    returning
+      id,
+      full_name,
+      phone,
+      email,
+      role,
+      church_id,
+      password_hash,
+      ${returnDateOfBirth},
+      ${returnProfileClaimedAt},
+      ${returnProfileClaimSource}
+    `,
+    params
+  );
+
+  if (!row) {
+    throw new Error("Claimable member profile no longer exists.");
+  }
+
+  return normalizeAuthRow(row, "members");
+}
+
+function normalizeRegisterProfileInput(body = {}) {
+  const hasConsentContactInput = Object.prototype.hasOwnProperty.call(body || {}, "consentContact");
+  const hasConsentDataInput = Object.prototype.hasOwnProperty.call(body || {}, "consentData");
+  const hasBaptismStatusInput =
+    Object.prototype.hasOwnProperty.call(body || {}, "baptismStatus") ||
+    Object.prototype.hasOwnProperty.call(body || {}, "baptized") ||
+    Object.prototype.hasOwnProperty.call(body || {}, "baptised");
+  return {
+    addressLine1: normalizeProfileText(body?.addressLine1, 180),
+    addressLine2: normalizeProfileText(body?.addressLine2, 180),
+    suburb: normalizeProfileText(body?.suburb, 120),
+    city: normalizeProfileText(body?.city ?? body?.town, 120),
+    province: normalizeProfileText(body?.province ?? body?.state, 120),
+    postalCode: normalizeProfileText(body?.postalCode ?? body?.postcode ?? body?.zipCode ?? body?.zip, 40),
+    country: normalizeProfileText(body?.country, 120),
+    alternatePhone: normalizeProfilePhone(body?.alternatePhone ?? body?.altPhone, 40),
+    whatsappNumber: normalizeProfilePhone(body?.whatsappNumber ?? body?.whatsAppNumber ?? body?.whatsapp, 40),
+    occupation: normalizeProfileText(body?.occupation, 120),
+    emergencyContactName: normalizeProfileText(body?.emergencyContactName ?? body?.emergencyName, 140),
+    emergencyContactPhone: normalizeProfilePhone(body?.emergencyContactPhone ?? body?.emergencyPhone, 40),
+    emergencyContactRelation: normalizeProfileText(body?.emergencyContactRelation ?? body?.emergencyRelation, 60),
+    consentData: hasConsentDataInput ? parseOptionalBooleanInput(body?.consentData) : null,
+    consentContact: hasConsentContactInput ? parseOptionalBooleanInput(body?.consentContact) : null,
+    baptismStatus: hasBaptismStatusInput
+      ? normalizeChurchMemberBaptismStatus(body?.baptismStatus ?? body?.baptized ?? body?.baptised, "UNKNOWN")
+      : null,
+  };
+}
+
+function normalizeProfileTagArray(value, { maxItems = 30, maxLen = 60 } = {}) {
+  const source = Array.isArray(value)
+    ? value
+    : String(value || "")
+        .split(",")
+        .map((item) => item.trim());
+  const out = [];
+  const seen = new Set();
+  for (const raw of source) {
+    const item = String(raw || "").trim().slice(0, maxLen);
+    if (!item) continue;
+    const key = item.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function promoteMemberProfileTags(existingTags) {
+  const current = normalizeProfileTagArray(existingTags || []);
+  const out = [];
+  const seen = new Set();
+  for (const tag of current) {
+    const key = String(tag || "").trim().toLowerCase();
+    if (!key || VISITOR_PROFILE_TAG_KEYS.has(key)) continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(String(tag).trim());
+  }
+  if (!seen.has("member")) out.unshift("member");
+  return out.slice(0, 30);
+}
+
+async function promoteChurchMemberProfileTagAfterRegister({ churchId, memberId } = {}) {
+  const scopedChurchId = String(churchId || "").trim();
+  const scopedMemberId = String(memberId || "").trim();
+  if (!scopedChurchId || !scopedMemberId) return false;
+
+  const columns = await getChurchMemberProfilesTableColumns();
+  if (!columns.has("ministry_tags")) return false;
+
+  const current = await db.oneOrNone(
+    `
+    select ministry_tags as "ministryTags"
+    from church_member_profiles
+    where church_id = $1 and member_pk = $2
+    limit 1
+    `,
+    [scopedChurchId, scopedMemberId]
+  );
+  if (!current) return false;
+
+  const promoted = promoteMemberProfileTags(current?.ministryTags || []);
+  await db.none(
+    `
+    update church_member_profiles
+    set
+      ministry_tags = $3::jsonb,
+      updated_at = now()
+    where church_id = $1 and member_pk = $2
+    `,
+    [scopedChurchId, scopedMemberId, JSON.stringify(promoted)]
+  );
+  return true;
+}
+
+async function upsertChurchMemberProfileFromRegister({
+  churchId,
+  memberId,
+  actorMemberId = null,
+  profileInput = {},
+}) {
+  const scopedChurchId = String(churchId || "").trim();
+  const scopedMemberId = String(memberId || "").trim();
+  const scopedActorId = String(actorMemberId || "").trim() || scopedMemberId;
+  if (!scopedChurchId || !scopedMemberId) return { upserted: false, reason: "missing_context" };
+
+  const columns = await getChurchMemberProfilesTableColumns();
+  if (!columns.size || !columns.has("church_id") || !columns.has("member_pk")) {
+    return { upserted: false, reason: "profiles_table_unavailable" };
+  }
+
+  const normalized = normalizeRegisterProfileInput(profileInput || {});
+  const registerDate = new Date().toISOString().slice(0, 10);
+  const consentTouched = typeof normalized.consentData === "boolean" || typeof normalized.consentContact === "boolean";
+
+  const fieldValues = [
+    { column: "member_id", value: scopedMemberId },
+    { column: "join_date", value: registerDate },
+    { column: "address_line1", value: normalized.addressLine1 },
+    { column: "address_line2", value: normalized.addressLine2 },
+    { column: "suburb", value: normalized.suburb },
+    { column: "city", value: normalized.city },
+    { column: "province", value: normalized.province },
+    { column: "postal_code", value: normalized.postalCode },
+    { column: "country", value: normalized.country },
+    { column: "alternate_phone", value: normalized.alternatePhone },
+    { column: "whatsapp_number", value: normalized.whatsappNumber },
+    { column: "occupation", value: normalized.occupation },
+    { column: "emergency_contact_name", value: normalized.emergencyContactName },
+    { column: "emergency_contact_phone", value: normalized.emergencyContactPhone },
+    { column: "emergency_contact_relation", value: normalized.emergencyContactRelation },
+    { column: "consent_data", value: normalized.consentData },
+    { column: "consent_contact", value: normalized.consentContact },
+    { column: "consent_updated_at", value: consentTouched ? new Date().toISOString() : null },
+    { column: "baptism_status", value: normalized.baptismStatus },
+    { column: "created_by", value: scopedActorId },
+    { column: "updated_by", value: scopedActorId },
+  ];
+
+  const insertColumns = ["church_id", "member_pk"];
+  const values = [scopedChurchId, scopedMemberId];
+  for (const entry of fieldValues) {
+    if (!columns.has(entry.column)) continue;
+    insertColumns.push(entry.column);
+    values.push(entry.value ?? null);
+  }
+
+  const placeholders = values.map((_, index) => `$${index + 1}`).join(", ");
+  const updates = [];
+  const keepExistingIfPresentColumns = ["member_id", "join_date"];
+  for (const entry of fieldValues) {
+    if (!columns.has(entry.column)) continue;
+    if (entry.column === "created_by") continue;
+    if (entry.column === "updated_by") {
+      updates.push(`${entry.column} = coalesce(excluded.${entry.column}, church_member_profiles.${entry.column})`);
+      continue;
+    }
+    if (keepExistingIfPresentColumns.includes(entry.column)) {
+      updates.push(`${entry.column} = coalesce(church_member_profiles.${entry.column}, excluded.${entry.column})`);
+      continue;
+    }
+    updates.push(`${entry.column} = coalesce(excluded.${entry.column}, church_member_profiles.${entry.column})`);
+  }
+
+  if (columns.has("updated_at")) updates.push("updated_at = now()");
+  if (!updates.length) return { upserted: false, reason: "no_mutable_columns" };
+
+  await db.none(
+    `
+    insert into church_member_profiles (${insertColumns.join(", ")})
+    values (${placeholders})
+    on conflict (church_id, member_pk) do update set
+      ${updates.join(", ")}
+    `,
+    values
+  );
+
+  return { upserted: true };
+}
+
 async function fetchMember(memberId) {
   try {
     const sql = `
@@ -590,17 +1598,41 @@ async function fetchMember(memberId) {
         m.role,
         m.church_id,
         m.date_of_birth,
+        m.terms_accepted_at,
+        m.cookie_consent_at,
         m.payfast_adhoc_token,
         m.payfast_adhoc_token_revoked_at,
+        m.account_type as "accountType",
+        m.device_mode as "deviceMode",
+        p.address_line1,
+        p.address_line2,
+        p.suburb,
+        p.city,
+        p.province,
+        p.postal_code,
+        p.country,
+        p.alternate_phone,
+        p.whatsapp_number,
+        p.occupation,
+        p.emergency_contact_name,
+        p.emergency_contact_phone,
+        p.emergency_contact_relation,
+        p.consent_data,
+        p.consent_contact,
+        p.consent_updated_at,
+        p.baptism_status,
         c.name as church_name
       from members m
+      left join church_member_profiles p
+        on p.church_id = m.church_id
+       and p.member_pk = m.id
       left join churches c on c.id = m.church_id
       where m.id = $1
     `;
     return await db.one(sql, [memberId]);
   } catch (err) {
-    // Backward compatible fallback if saved-card columns aren't migrated yet.
-    if (err?.code === "42703") {
+    // Backward compatible fallback if saved-card/profile columns aren't migrated yet.
+    if (err?.code === "42703" || err?.code === "42P01") {
       const sql = `
         select m.id, m.full_name, m.phone, m.email, m.role, m.church_id, m.date_of_birth, c.name as church_name
         from members m
@@ -632,12 +1664,29 @@ async function handleLogin(req, res, expectedRole = null) {
     return res.status(400).json({ error: "Phone or email is required" });
   }
   if (!pwd) return res.status(400).json({ error: "Password is required" });
+  const identifierKey = normalizeLoginIdentifierKey(normalizedPhone, normalizedEmail);
+  const lockState = await getAuthIdentifierAttemptState(identifierKey);
+  if (lockState.locked) {
+    res.setHeader("Retry-After", String(lockState.retryAfterSeconds));
+    return res.status(429).json({
+      error: "Too many login attempts for this account. Try again shortly.",
+      code: "LOGIN_RATE_LIMITED",
+      retryAfterSeconds: lockState.retryAfterSeconds,
+    });
+  }
 
   const row = await findAuthMember({ normalizedPhone, normalizedEmail });
-  if (!row) return res.status(401).json({ error: "Invalid credentials" });
+  if (!row) {
+    await registerAuthIdentifierFailure(identifierKey);
+    return res.status(401).json({ error: "Invalid credentials" });
+  }
 
   const match = await checkPassword(row, pwd);
-  if (!match) return res.status(401).json({ error: "Invalid credentials" });
+  if (!match) {
+    await registerAuthIdentifierFailure(identifierKey);
+    return res.status(401).json({ error: "Invalid credentials" });
+  }
+  await clearAuthIdentifierFailures(identifierKey);
 
   if (row.auth_source === "members" && row.id && row.email && row.role === "member") {
     try {
@@ -722,21 +1771,20 @@ router.post("/register", async (req, res) => {
       cookieConsent,
     } = req.body || {};
 
-    const full_name = typeof fullName === "string" ? fullName.trim() : "";
+    const requestedFullName = typeof fullName === "string" ? fullName.trim() : "";
     const normalizedPhone = normalizePhone(phone);
     const normalizedEmail = normalizeEmail(email);
     const normalizedEmailConfirm = normalizeEmail(emailConfirm || confirmEmail || emailConfirmation);
     const requestedJoinCode = normalizeJoinCode(joinCode || churchJoinCode || churchCode);
-    const normalizedDateOfBirth = normalizeDateOfBirth(dateOfBirth || birthDate || dob);
+    const requestedDateOfBirth = normalizeDateOfBirth(dateOfBirth || birthDate || dob);
     const didAcceptTerms = parseBool(acceptTerms ?? termsAccepted ?? acceptedTerms, false);
     const didAcceptCookies = parseBool(
       acceptCookies ?? cookiesAccepted ?? acceptedCookies ?? cookieConsent,
       false
     );
+    const registerProfileInput = normalizeRegisterProfileInput(req.body || {});
     const pwd = typeof password === "string" ? password : "";
 
-    if (!full_name) return res.status(400).json({ error: "Full name is required" });
-    if (!normalizedDateOfBirth) return res.status(400).json({ error: "Date of birth is required (DD-MM-YYYY)" });
     if (!pwd || pwd.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
     if (!normalizedPhone) return res.status(400).json({ error: "Phone is required" });
     if (!normalizedEmail) return res.status(400).json({ error: "Email is required" });
@@ -751,42 +1799,122 @@ router.post("/register", async (req, res) => {
     const church = await db.oneOrNone("select id, name, join_code from churches where upper(join_code)=upper($1) limit 1", [requestedJoinCode]);
     if (!church) return res.status(404).json({ error: "Invalid join code" });
 
-    const existing = await findAuthMember({ normalizedPhone, normalizedEmail });
-    if (existing) {
-      if (normalizedPhone && existing.phone === normalizedPhone) {
-        return res.status(409).json({ error: "Phone already registered" });
-      }
-      if (normalizedEmail && existing.email && String(existing.email).toLowerCase() === normalizedEmail) {
-        return res.status(409).json({ error: "Email already registered" });
-      }
-      return res.status(409).json({ error: "Phone or email already registered" });
-    }
-
-    const password_hash = await bcrypt.hash(pwd, 10);
-    const termsVersion = (await getLegalDocumentVersion("terms")) || 1;
-    const cookieConsentVersion = (await getLegalDocumentVersion("privacy")) || termsVersion || 1;
-
-    const row = await createAuthMember({
-      full_name,
+    const claimColumnsSupported = await supportsMemberProfileClaiming().catch(() => false);
+    const churchMatch = await findChurchMemberForRegister({
+      churchId: church.id,
       normalizedPhone,
       normalizedEmail,
-      password_hash,
-      church_id: church.id,
-      normalizedDateOfBirth,
-      termsAcceptedAt: new Date(),
-      termsVersion,
-      cookieConsentAt: new Date(),
-      cookieConsentVersion,
     });
+    if (churchMatch?.conflict) {
+      return res.status(409).json({ error: churchMatch.reason || "Phone or email already registered" });
+    }
+    const matchedMember = churchMatch?.member || null;
+    const matchedName = String(matchedMember?.full_name || "").trim();
+    const matchedDateOfBirth = normalizeDateOfBirth(matchedMember?.date_of_birth || "");
+    const resolvedFullName = requestedFullName || matchedName;
+    const resolvedDateOfBirth = requestedDateOfBirth || matchedDateOfBirth;
+
+    if (matchedMember) {
+      if (!resolvedFullName) {
+        return res.status(400).json({
+          error: "Full name is required. Ask church staff to update your profile, then try again.",
+        });
+      }
+      if (!resolvedDateOfBirth) {
+        return res.status(400).json({
+          error: "Date of birth is required to activate this profile.",
+        });
+      }
+    } else {
+      if (!requestedFullName) return res.status(400).json({ error: "Full name is required" });
+      if (!requestedDateOfBirth) return res.status(400).json({ error: "Date of birth is required (DD-MM-YYYY)" });
+    }
+
+    const termsVersion = (await getLegalDocumentVersion("terms")) || 1;
+    const cookieConsentVersion = (await getLegalDocumentVersion("privacy")) || termsVersion || 1;
+    const password_hash = await bcrypt.hash(pwd, 10);
+
+    let row = null;
+    let claimedProfile = false;
+
+    if (churchMatch?.member) {
+      if (isAdminRole(churchMatch.member.role)) {
+        return res.status(409).json({ error: "This phone/email is linked to a staff account. Use admin login." });
+      }
+      if (!claimColumnsSupported) {
+        return res.status(409).json({ error: "Phone or email already registered" });
+      }
+      if (!canClaimMemberProfile(churchMatch.member)) {
+        return res.status(409).json({ error: "Account already claimed. Sign in or reset your password." });
+      }
+
+      row = await claimExistingChurchMemberFromRegister({
+        churchId: church.id,
+        memberId: churchMatch.member.id,
+        fullName: resolvedFullName,
+        normalizedPhone,
+        normalizedEmail,
+        passwordHash: password_hash,
+        normalizedDateOfBirth: resolvedDateOfBirth,
+        termsAcceptedAt: new Date(),
+        termsVersion,
+        cookieConsentAt: new Date(),
+        cookieConsentVersion,
+      });
+      claimedProfile = true;
+    } else {
+      const existing = await findAuthMember({ normalizedPhone, normalizedEmail });
+      if (existing) {
+        if (normalizedPhone && existing.phone === normalizedPhone) {
+          return res.status(409).json({ error: "Phone already registered" });
+        }
+        if (normalizedEmail && existing.email && String(existing.email).toLowerCase() === normalizedEmail) {
+          return res.status(409).json({ error: "Email already registered" });
+        }
+        return res.status(409).json({ error: "Phone or email already registered" });
+      }
+
+      row = await createAuthMember({
+        full_name: resolvedFullName,
+        normalizedPhone,
+        normalizedEmail,
+        password_hash,
+        church_id: church.id,
+        normalizedDateOfBirth: resolvedDateOfBirth,
+        termsAcceptedAt: new Date(),
+        termsVersion,
+        cookieConsentAt: new Date(),
+        cookieConsentVersion,
+      });
+    }
+
     if (!row?.id) throw new Error("Failed to create user record");
+
+    if (row.auth_source === "members") {
+      try {
+        await upsertChurchMemberProfileFromRegister({
+          churchId: row.church_id,
+          memberId: row.id,
+          actorMemberId: row.id,
+          profileInput: registerProfileInput,
+        });
+        await promoteChurchMemberProfileTagAfterRegister({
+          churchId: row.church_id,
+          memberId: row.id,
+        });
+      } catch (err) {
+        console.warn("[auth/register] profile upsert skipped", err?.message || err);
+      }
+    }
 
     const created = row.auth_source === "members" ? await fetchMember(row.id) : row;
     const profile = toProfile(created);
     if (profile && !profile.churchName) profile.churchName = church.name || null;
     if (row.auth_source === "members") {
       const verification = await issueMemberEmailVerification(row);
-      return res.status(201).json({
+      return res.status(claimedProfile ? 200 : 201).json({
         ok: true,
+        claimedProfile,
         verificationRequired: true,
         verification: {
           channel: "email",
@@ -800,7 +1928,7 @@ router.post("/register", async (req, res) => {
     }
 
     const token = signUserToken(row);
-    return res.json({ token, profile, member: profile });
+    return res.status(claimedProfile ? 200 : 201).json({ token, profile, member: profile, claimedProfile });
   } catch (err) {
     if (isUniqueViolation(err)) {
       return res.status(409).json({ error: "Phone or email already registered" });
@@ -810,6 +1938,266 @@ router.post("/register", async (req, res) => {
     }
     console.error("[auth/register]", err?.message || err, err?.stack);
     res.status(500).json(internalErrorPayload(err));
+  }
+});
+
+router.post("/google/member", async (req, res) => {
+  try {
+    const mode = String(req.body?.mode || "login")
+      .trim()
+      .toLowerCase();
+    if (!GOOGLE_MEMBER_AUTH_MODES.has(mode)) {
+      return res.status(400).json({ error: "mode must be login or register" });
+    }
+
+    const googleIdentity = await verifyGoogleIdToken(req.body?.idToken);
+    const normalizedEmail = normalizeEmail(googleIdentity.email);
+    const normalizedPhone = mode === "register" ? normalizePhone(req.body?.phone) : null;
+    const identifierKey = normalizeLoginIdentifierKey(normalizedPhone, normalizedEmail);
+
+    if (mode === "login") {
+      const lockState = await getAuthIdentifierAttemptState(identifierKey);
+      if (lockState.locked) {
+        res.setHeader("Retry-After", String(lockState.retryAfterSeconds));
+        return res.status(429).json({
+          error: "Too many login attempts for this account. Try again shortly.",
+          code: "LOGIN_RATE_LIMITED",
+          retryAfterSeconds: lockState.retryAfterSeconds,
+        });
+      }
+    }
+
+    const existing = await findAuthMember({
+      normalizedPhone: mode === "register" ? normalizedPhone : null,
+      normalizedEmail,
+    });
+
+    if (existing) {
+      const existingEmail = normalizeEmail(existing.email);
+      const existingPhone = normalizePhone(existing.phone);
+
+      if (normalizedPhone && existingPhone === normalizedPhone && existingEmail && existingEmail !== normalizedEmail) {
+        return res.status(409).json({ error: "Phone already registered" });
+      }
+      if (existingEmail && existingEmail !== normalizedEmail) {
+        return res.status(409).json({ error: "Phone or email already registered" });
+      }
+      if (isAdminRole(existing.role)) {
+        return res.status(403).json({ error: "Use admin login" });
+      }
+
+      if (mode === "register") {
+        return res.status(409).json({
+          error: "Account already exists for this Google email. Sign in instead.",
+          code: "ACCOUNT_EXISTS",
+          email: existingEmail || normalizedEmail || null,
+        });
+      }
+
+      if (mode === "login") {
+        await clearAuthIdentifierFailures(identifierKey);
+      }
+
+      if (existing.auth_source === "members" && existing.id) {
+        await markMemberEmailVerified(existing.id);
+        await touchMemberLastActive(existing.id);
+      }
+
+      const authRow =
+        existing.auth_source === "members" && existing.id
+          ? await fetchMember(existing.id).catch(() => existing)
+          : existing;
+      const profile = toProfile(authRow);
+      const token = signUserToken(authRow);
+      return res.json({
+        ok: true,
+        token,
+        profile,
+        member: profile,
+        oauthProvider: "google",
+        existingAccount: true,
+      });
+    }
+
+    if (mode === "login") {
+      await registerAuthIdentifierFailure(identifierKey);
+      return res.status(404).json({
+        error: "No account found for this Google email. Create an account first.",
+        code: "ACCOUNT_NOT_FOUND",
+        email: normalizedEmail || null,
+      });
+    }
+
+    const {
+      fullName,
+      joinCode,
+      churchJoinCode,
+      churchCode,
+      dateOfBirth,
+      birthDate,
+      dob,
+      acceptTerms,
+      termsAccepted,
+      acceptedTerms,
+      acceptCookies,
+      cookiesAccepted,
+      acceptedCookies,
+      cookieConsent,
+    } = req.body || {};
+
+    const requestedFullName = normalizeProfileText(fullName, 140) || googleIdentity.fullName;
+    const requestedJoinCode = normalizeJoinCode(joinCode || churchJoinCode || churchCode);
+    const requestedDateOfBirth = normalizeDateOfBirth(dateOfBirth || birthDate || dob);
+    const didAcceptTerms = parseBool(acceptTerms ?? termsAccepted ?? acceptedTerms, false);
+    const didAcceptCookies = parseBool(
+      acceptCookies ?? cookiesAccepted ?? acceptedCookies ?? cookieConsent,
+      false
+    );
+    const registerProfileInput = normalizeRegisterProfileInput(req.body || {});
+
+    let church = null;
+    let churchMatch = null;
+    if (requestedJoinCode) {
+      church = await db.oneOrNone(
+        "select id, name, join_code from churches where upper(join_code)=upper($1) limit 1",
+        [requestedJoinCode]
+      );
+      if (!church) return res.status(404).json({ error: "Invalid join code" });
+
+      churchMatch = await findChurchMemberForRegister({
+        churchId: church.id,
+        normalizedPhone,
+        normalizedEmail,
+      });
+      if (churchMatch?.conflict) {
+        return res.status(409).json({ error: churchMatch.reason || "Phone or email already registered" });
+      }
+    }
+
+    const matchedMember = churchMatch?.member || null;
+    const matchedName = String(matchedMember?.full_name || "").trim();
+    const matchedDateOfBirth = normalizeDateOfBirth(matchedMember?.date_of_birth || "");
+    const resolvedFullName =
+      requestedFullName ||
+      matchedName ||
+      googleIdentity.fullName ||
+      normalizeProfileText(normalizedEmail.split("@")[0], 140) ||
+      "Member";
+    const resolvedDateOfBirth = requestedDateOfBirth || matchedDateOfBirth;
+
+    const termsVersion = (await getLegalDocumentVersion("terms")) || 1;
+    const cookieConsentVersion = (await getLegalDocumentVersion("privacy")) || termsVersion || 1;
+    const termsAcceptedAt = didAcceptTerms ? new Date() : null;
+    const cookieConsentAt = didAcceptCookies ? new Date() : null;
+    const acceptedTermsVersion = didAcceptTerms ? termsVersion : null;
+    const acceptedCookieConsentVersion = didAcceptCookies ? cookieConsentVersion : null;
+    const generatedPassword = `${crypto.randomUUID()}${crypto.randomBytes(18).toString("hex")}`;
+    const password_hash = await bcrypt.hash(generatedPassword, 10);
+
+    let row = null;
+    let claimedProfile = false;
+    let claimColumnsSupported = false;
+
+    if (matchedMember) {
+      claimColumnsSupported = await supportsMemberProfileClaiming().catch(() => false);
+    }
+
+    if (churchMatch?.member) {
+      if (isAdminRole(churchMatch.member.role)) {
+        return res.status(409).json({ error: "This phone/email is linked to a staff account. Use admin login." });
+      }
+      if (!claimColumnsSupported) {
+        return res.status(409).json({ error: "Phone or email already registered" });
+      }
+      if (!canClaimMemberProfile(churchMatch.member)) {
+        return res.status(409).json({ error: "Account already claimed. Sign in instead." });
+      }
+
+      row = await claimExistingChurchMemberFromRegister({
+        churchId: church.id,
+        memberId: churchMatch.member.id,
+        fullName: resolvedFullName,
+        normalizedPhone,
+        normalizedEmail,
+        passwordHash: password_hash,
+        normalizedDateOfBirth: resolvedDateOfBirth,
+        termsAcceptedAt,
+        termsVersion: acceptedTermsVersion,
+        cookieConsentAt,
+        cookieConsentVersion: acceptedCookieConsentVersion,
+      });
+      claimedProfile = true;
+    } else {
+      const duplicate = await findAuthMember({ normalizedPhone, normalizedEmail });
+      if (duplicate) {
+        if (normalizedPhone && duplicate.phone === normalizedPhone) return res.status(409).json({ error: "Phone already registered" });
+        if (normalizedEmail && duplicate.email && String(duplicate.email).toLowerCase() === normalizedEmail) {
+          return res.status(409).json({ error: "Email already registered" });
+        }
+        return res.status(409).json({ error: "Phone or email already registered" });
+      }
+
+      row = await createAuthMember({
+        full_name: resolvedFullName,
+        normalizedPhone,
+        normalizedEmail,
+        password_hash,
+        church_id: church?.id || null,
+        normalizedDateOfBirth: resolvedDateOfBirth,
+        termsAcceptedAt,
+        termsVersion: acceptedTermsVersion,
+        cookieConsentAt,
+        cookieConsentVersion: acceptedCookieConsentVersion,
+      });
+    }
+
+    if (!row?.id) throw new Error("Failed to create user record");
+
+    if (row.auth_source === "members") {
+      try {
+        if (row.church_id) {
+          await upsertChurchMemberProfileFromRegister({
+            churchId: row.church_id,
+            memberId: row.id,
+            actorMemberId: row.id,
+            profileInput: registerProfileInput,
+          });
+          await promoteChurchMemberProfileTagAfterRegister({
+            churchId: row.church_id,
+            memberId: row.id,
+          });
+        }
+      } catch (err) {
+        console.warn("[auth/google/member] profile upsert skipped", err?.message || err);
+      }
+      await markMemberEmailVerified(row.id);
+      await touchMemberLastActive(row.id);
+    }
+
+    const created = row.auth_source === "members" ? await fetchMember(row.id) : row;
+    const profile = toProfile(created);
+    if (profile && !profile.churchName) profile.churchName = church?.name || null;
+    const token = signUserToken(created);
+    return res.status(claimedProfile ? 200 : 201).json({
+      ok: true,
+      token,
+      profile,
+      member: profile,
+      claimedProfile,
+      oauthProvider: "google",
+      existingAccount: false,
+    });
+  } catch (err) {
+    if (err?.statusCode) {
+      const payload = { error: err.message || "Google sign-in failed" };
+      if (err?.code) payload.code = err.code;
+      return res.status(err.statusCode).json(payload);
+    }
+    if (isUniqueViolation(err)) {
+      return res.status(409).json({ error: "Phone or email already registered" });
+    }
+    console.error("[auth/google/member]", err?.message || err, err?.stack);
+    return res.status(500).json(internalErrorPayload(err));
   }
 });
 
@@ -1338,12 +2726,41 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
       Object.prototype.hasOwnProperty.call(req.body || {}, "dateOfBirth") ||
       Object.prototype.hasOwnProperty.call(req.body || {}, "birthDate") ||
       Object.prototype.hasOwnProperty.call(req.body || {}, "dob");
-    if (hasDobInput) {
-      return res.status(403).json({ error: "Date of birth can only be updated by super admin" });
+    const rawDobInput = hasDobInput
+      ? req.body?.dateOfBirth ?? req.body?.birthDate ?? req.body?.dob
+      : undefined;
+    const acceptTermsInput = parseBool(
+      req.body?.acceptTerms ?? req.body?.termsAccepted ?? req.body?.acceptedTerms,
+      null
+    );
+    const acceptCookiesInput = parseBool(
+      req.body?.acceptCookies ?? req.body?.cookiesAccepted ?? req.body?.acceptedCookies ?? req.body?.cookieConsent,
+      null
+    );
+    const profileDetailsInput = normalizeRegisterProfileInput(req.body || {});
+    const hasConsentContactInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentContact");
+    const hasConsentDataInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentData");
+    if (hasConsentContactInput && profileDetailsInput.consentContact === null) {
+      return res.status(400).json({ error: "consentContact must be true or false." });
+    }
+    if (hasConsentDataInput && profileDetailsInput.consentData === null) {
+      return res.status(400).json({ error: "consentData must be true or false." });
+    }
+    const hasProfileDetailsInput = Object.values(profileDetailsInput).some((value) => {
+      if (value === null || typeof value === "undefined") return false;
+      return String(value).trim().length > 0;
+    });
+    let normalizedDobInput = null;
+    if (hasDobInput && rawDobInput !== null && String(rawDobInput || "").trim() !== "") {
+      normalizedDobInput = normalizeDateOfBirth(rawDobInput);
+      if (!normalizedDobInput) {
+        return res.status(400).json({ error: "Date of birth must be YYYY-MM-DD (or DD-MM-YYYY)." });
+      }
     }
     const updates = [];
     const params = [];
     let idx = 1;
+    const membersColumns = await getMembersTableColumns();
 
     if (typeof fullName === "string" && fullName.trim()) {
       updates.push(`full_name = $${idx++}`);
@@ -1381,12 +2798,54 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
       params.push(hash);
     }
 
-    if (!updates.length) return res.status(400).json({ error: "No updates supplied" });
+    if (hasDobInput) {
+      if (normalizedDobInput) {
+        updates.push(`date_of_birth = $${idx++}`);
+        params.push(normalizedDobInput);
+      } else {
+        updates.push("date_of_birth = null");
+      }
+    }
 
-    updates.push("updated_at = now()");
-    params.push(req.user.id);
+    if (acceptTermsInput === true && membersColumns.has("terms_accepted_at")) {
+      updates.push(`terms_accepted_at = $${idx++}`);
+      params.push(new Date());
+      if (membersColumns.has("terms_version")) {
+        updates.push(`terms_version = $${idx++}`);
+        params.push((await getLegalDocumentVersion("terms")) || 1);
+      }
+    }
 
-    await db.none(`update members set ${updates.join(", ")} where id = $${idx}`, params);
+    if (acceptCookiesInput === true && membersColumns.has("cookie_consent_at")) {
+      updates.push(`cookie_consent_at = $${idx++}`);
+      params.push(new Date());
+      if (membersColumns.has("cookie_consent_version")) {
+        updates.push(`cookie_consent_version = $${idx++}`);
+        params.push((await getLegalDocumentVersion("privacy")) || 1);
+      }
+    }
+
+    if (!updates.length && !hasProfileDetailsInput) return res.status(400).json({ error: "No updates supplied" });
+
+    if (updates.length) {
+      updates.push("updated_at = now()");
+      params.push(req.user.id);
+      await db.none(`update members set ${updates.join(", ")} where id = $${idx}`, params);
+    }
+
+    const baseMember = await fetchMember(req.user.id);
+    if (hasProfileDetailsInput && baseMember?.church_id) {
+      await upsertChurchMemberProfileFromRegister({
+        churchId: baseMember.church_id,
+        memberId: req.user.id,
+        actorMemberId: req.user.id,
+        profileInput: req.body || {},
+      });
+      await promoteChurchMemberProfileTagAfterRegister({
+        churchId: baseMember.church_id,
+        memberId: req.user.id,
+      });
+    }
 
     const fresh = await fetchMember(req.user.id);
     const profile = toProfile(fresh);
@@ -1412,7 +2871,8 @@ router.post("/profile/church", requireAuth, async (req, res) => {
     // Church is encoded into the JWT payload (church_id), so re-issue a token after switching
     // to avoid the client having to log out/in for the new church to take effect.
     const token = signUserToken(fresh);
-    res.json({ ok: true, token, profile, member: profile, church: { id: church.id, name: church.name, joinCode: church.join_code } });
+    const scope = toOrganizationPayload(church);
+    res.json({ ok: true, token, profile, member: profile, ...scope });
   } catch (err) {
     console.error("[profile/church]", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
@@ -1427,7 +2887,7 @@ router.post("/churches/join", async (req, res) => {
     const church = await db.oneOrNone("select id, name, join_code from churches where upper(join_code)=upper($1)", [joinCode]);
     if (!church) return res.status(404).json({ error: "Invalid join code" });
 
-    res.json({ church: { id: church.id, name: church.name, joinCode: church.join_code } });
+    return res.json(toOrganizationPayload(church));
   } catch (err) {
     console.error("[churches/join]", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
@@ -1446,7 +2906,7 @@ router.get("/church/me", requireAuth, async (req, res) => {
       return res.status(404).json({ error: "Church not found" });
     }
 
-    return res.json({ church: toChurchProfile(church) });
+    return res.json(toOrganizationPayload(church));
   } catch (err) {
     console.error("[church/me]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
@@ -1488,7 +2948,7 @@ router.post("/church/me", requireAdmin, async (req, res) => {
     const profile = toProfile(freshMember);
 
     return res.status(201).json({
-      church: toChurchProfile(church),
+      ...toOrganizationPayload(church),
       member: profile,
       profile,
     });
@@ -1539,7 +2999,7 @@ router.patch("/church/me", requireAdmin, async (req, res) => {
       params
     );
 
-    return res.json({ church: toChurchProfile(church) });
+    return res.json(toOrganizationPayload(church));
   } catch (err) {
     if (isUniqueViolation(err)) {
       return res.status(409).json({ error: "Join code already in use" });

@@ -154,6 +154,32 @@
       font-size: 13px;
       line-height: 1.4;
     }
+    .launcher {
+      margin-top: 14px;
+      border: 1px solid var(--cp-line, rgba(255,255,255,.16));
+      border-radius: 12px;
+      background: rgba(255,255,255,.02);
+      padding: 12px;
+      display: none;
+    }
+    .launcher h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+    .launcher p {
+      margin: 0;
+      color: var(--cp-text-muted, rgba(248,250,252,.72));
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .launcher-actions {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .launcher-actions .btn {
+      margin-top: 0;
+    }
     @media (max-width: 900px) {
       .grid { grid-template-columns: 1fr; }
       .title { font-size: 28px; }
@@ -203,6 +229,18 @@
       <section class="card">
         <h1 class="title" id="title">Give securely</h1>
         <p class="muted" id="subtitle">Loading church details...</p>
+
+        <div class="launcher" id="joinLauncher">
+          <h3>Open your church giving page</h3>
+          <p>Enter your church join code from the QR poster or link.</p>
+          <div class="launcher-actions">
+            <label class="field" style="margin-top:0;">
+              <span>Church join code</span>
+              <input id="launcherJoinCode" type="text" autocomplete="off" />
+            </label>
+            <button id="launcherOpenBtn" class="btn" type="button">Continue</button>
+          </div>
+        </div>
 
         <form id="giveForm">
           <label class="field">
@@ -284,6 +322,9 @@
       var churchMetaNode = document.getElementById("churchMeta");
       var fundMetaNode = document.getElementById("fundMeta");
       var form = document.getElementById("giveForm");
+      var joinLauncher = document.getElementById("joinLauncher");
+      var launcherJoinCodeInput = document.getElementById("launcherJoinCode");
+      var launcherOpenBtn = document.getElementById("launcherOpenBtn");
       var pricingCfg = { fixed: 2.5, pct: 0.0075, cashEnabled: false, cashRate: 0 };
 
       function showError(message) {
@@ -368,6 +409,34 @@
         return "";
       }
 
+      function isLauncherRoute(joinCode) {
+        var normalized = String(joinCode || "").trim().toLowerCase();
+        return normalized === "launch" || normalized === "app" || normalized === "home";
+      }
+
+      function showJoinCodeLauncher() {
+        titleNode.textContent = "Give with Churpay";
+        subtitleNode.textContent = "Enter your church join code to continue.";
+        churchMetaNode.textContent = "Use the join code from your church QR poster or giving link.";
+        fundMetaNode.textContent = "";
+        joinLauncher.style.display = "block";
+        form.style.display = "none";
+        setStatus("");
+        showError("");
+        showSuccess("");
+      }
+
+      function openJoinCodeRoute() {
+        var rawCode = String(launcherJoinCodeInput.value || "").trim();
+        var joinCode = rawCode.replace(/\s+/g, "");
+        if (!joinCode) {
+          showError("Enter your church join code.");
+          return;
+        }
+        var target = "/g/" + encodeURIComponent(joinCode);
+        window.location.assign(target);
+      }
+
       function buildDeepLink(joinCode, fundCode, amount) {
         var base = "churpaydemo://give";
         var u = new URL("https://placeholder.local");
@@ -428,8 +497,8 @@
         showSuccess("");
         setStatus("Loading...");
         var joinCode = getJoinCodeFromPath();
-        if (!joinCode) {
-          showError("Invalid give link. Join code is missing.");
+        if (!joinCode || isLauncherRoute(joinCode)) {
+          showJoinCodeLauncher();
           setStatus("");
           return;
         }
@@ -559,6 +628,13 @@
       }
 
       amountInput.addEventListener("input", updateBreakdown);
+      launcherOpenBtn.addEventListener("click", openJoinCodeRoute);
+      launcherJoinCodeInput.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          openJoinCodeRoute();
+        }
+      });
       init().catch(function (err) {
         showError(err && err.message ? err.message : "Failed to load page");
         setStatus("");

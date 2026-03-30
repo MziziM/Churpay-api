@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChurPay — Design Concept</title>
+<style>
+:root {
+  --teal: #0EA5A3;
+  --teal-light: #E6F7FA;
+  --teal-dark: #0B8A88;
+  --navy: #1F2B4F;
+  --navy-light: #2E3F6E;
+  --bg: #F7F9FC;
+  --card: #FFFFFF;
+  --text: #0B1324;
+  --muted: #667085;
+  --border: #E4E8F0;
+  --success: #16A34A;
+  --danger: #DC2626;
+  --warning: #D97706;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0B1324; color: var(--text); }
+
+/* NAV */
+.top-nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: rgba(11,19,36,0.95);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 24px;
+  overflow-x: auto;
+}
+.nav-tab {
+  flex-shrink: 0;
+  padding: 8px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.55);
+  background: transparent;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.nav-tab:hover { color: #fff; border-color: rgba(255,255,255,0.25); }
+.nav-tab.active { background: var(--teal); color: #fff; border-color: transparent; }
+
+/* PAGES */
+.page { display: none; padding-top: 60px; }
+.page.active { display: block; }
+
+/* ═══════════════════════════════════════
+   MARKETING WEBSITE
+═══════════════════════════════════════ */
+.site-nav {
+  position: sticky; top: 60px; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 48px;
+  height: 64px;
+  background: rgba(255,255,255,0.98);
+  border-bottom: 1px solid var(--border);
+}
+.site-logo { display: flex; align-items: center; gap: 10px; }
+.site-logo-mark {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: linear-gradient(135deg, var(--teal), var(--navy));
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 800; font-size: 16px;
+}
+.site-logo-text { font-size: 20px; font-weight: 800; color: var(--navy); }
+.site-logo-text span { color: var(--teal); }
+.site-nav-links { display: flex; gap: 32px; }
+.site-nav-links a { font-size: 14px; font-weight: 500; color: var(--muted); text-decoration: none; cursor: pointer; }
+.site-nav-links a:hover { color: var(--text); }
+.site-nav-cta { display: flex; gap: 12px; align-items: center; }
+.btn-outline {
+  padding: 9px 20px; border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border); background: transparent;
+  font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer;
+}
+.btn-solid {
+  padding: 10px 22px; border-radius: var(--radius-pill);
+  border: none; background: var(--teal);
+  font-size: 14px; font-weight: 700; color: #fff; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(14,165,163,0.3);
+}
+
+/* HERO */
+.hero {
+  background: linear-gradient(160deg, #061120 0%, #0F2A4A 50%, #0B3D3B 100%);
+  padding: 100px 48px 80px;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  position: relative; overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(14,165,163,0.15) 0%, transparent 70%);
+}
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(14,165,163,0.15);
+  border: 1px solid rgba(14,165,163,0.3);
+  border-radius: var(--radius-pill);
+  padding: 6px 14px;
+  font-size: 12px; font-weight: 600; color: var(--teal);
+  margin-bottom: 28px; position: relative; z-index: 1;
+}
+.hero h1 {
+  font-size: 68px; font-weight: 900; line-height: 1.05;
+  color: #fff; max-width: 800px;
+  position: relative; z-index: 1;
+  letter-spacing: -2px;
+}
+.hero h1 span { color: var(--teal); }
+.hero p {
+  font-size: 20px; color: rgba(255,255,255,0.6);
+  max-width: 560px; line-height: 1.7;
+  margin: 24px 0 40px; position: relative; z-index: 1;
+}
+.hero-ctas { display: flex; gap: 14px; position: relative; z-index: 1; }
+.hero-btn-primary {
+  padding: 16px 36px; border-radius: var(--radius-pill);
+  background: var(--teal); color: #fff; border: none;
+  font-size: 16px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 8px 24px rgba(14,165,163,0.4);
+}
+.hero-btn-secondary {
+  padding: 16px 36px; border-radius: var(--radius-pill);
+  background: rgba(255,255,255,0.08); color: #fff;
+  border: 1px solid rgba(255,255,255,0.15);
+  font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.hero-social {
+  margin-top: 60px; display: flex; align-items: center; gap: 20px;
+  position: relative; z-index: 1;
+}
+.hero-social p { font-size: 13px; color: rgba(255,255,255,0.4); }
+.avatar-stack { display: flex; }
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 2.5px solid #0F2A4A;
+  margin-right: -10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: #fff;
+}
+
+/* STATS BAR */
+.stats-bar {
+  background: #fff; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: center; gap: 0;
+}
+.stat-item {
+  padding: 28px 48px;
+  text-align: center;
+  border-right: 1px solid var(--border);
+}
+.stat-item:last-child { border-right: none; }
+.stat-value { font-size: 32px; font-weight: 900; color: var(--navy); }
+.stat-value span { color: var(--teal); }
+.stat-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+/* FEATURES */
+.features-section {
+  background: var(--bg);
+  padding: 96px 48px;
+}
+.section-kicker {
+  font-size: 12px; font-weight: 700; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--teal);
+  margin-bottom: 12px; text-align: center;
+}
+.section-title {
+  font-size: 42px; font-weight: 800; color: var(--navy);
+  text-align: center; letter-spacing: -1px;
+  max-width: 600px; margin: 0 auto 16px;
+}
+.section-sub {
+  font-size: 18px; color: var(--muted);
+  text-align: center; max-width: 520px;
+  margin: 0 auto 64px; line-height: 1.7;
+}
+.features-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+  max-width: 1100px; margin: 0 auto;
+}
+.feature-card {
+  background: #fff; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 32px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.feature-card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(0,0,0,0.08); }
+.feature-icon {
+  width: 52px; height: 52px; border-radius: var(--radius-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; margin-bottom: 20px;
+}
+.feature-card h3 { font-size: 18px; font-weight: 700; color: var(--navy); margin-bottom: 10px; }
+.feature-card p { font-size: 14px; color: var(--muted); line-height: 1.7; }
+
+/* PHONE SHOWCASE */
+.showcase-section {
+  background: linear-gradient(160deg, var(--navy) 0%, #0B3D3B 100%);
+  padding: 96px 48px;
+  display: flex; flex-direction: column; align-items: center;
+}
+.phones-row {
+  display: flex; align-items: flex-end; gap: -16px;
+  margin-top: 56px;
+}
+.phone-frame {
+  width: 240px;
+  background: #0A0A0A;
+  border-radius: 40px;
+  border: 8px solid #1A1A1A;
+  box-shadow: 0 40px 80px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.05);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.phone-frame.center { width: 260px; margin: 0 -20px; z-index: 2; transform: translateY(-20px); }
+.phone-notch {
+  width: 100px; height: 28px;
+  background: #0A0A0A;
+  border-radius: 0 0 18px 18px;
+  margin: 0 auto;
+  position: relative; z-index: 2;
+}
+.phone-screen {
+  background: #F7F9FC;
+  min-height: 440px;
+  overflow: hidden;
+}
+
+/* PRICING */
+.pricing-section {
+  background: #fff; padding: 96px 48px;
+}
+.pricing-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+  max-width: 1000px; margin: 0 auto;
+}
+.pricing-card {
+  border: 1.5px solid var(--border); border-radius: var(--radius-lg);
+  padding: 36px; position: relative;
+}
+.pricing-card.featured {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 4px rgba(14,165,163,0.1);
+}
+.pricing-badge {
+  position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+  background: var(--teal); color: #fff;
+  font-size: 12px; font-weight: 700; padding: 4px 16px;
+  border-radius: var(--radius-pill);
+}
+.pricing-name { font-size: 16px; font-weight: 700; color: var(--navy); margin-bottom: 8px; }
+.pricing-price { font-size: 42px; font-weight: 900; color: var(--navy); line-height: 1; }
+.pricing-price sup { font-size: 20px; vertical-align: top; margin-top: 8px; }
+.pricing-price sub { font-size: 14px; color: var(--muted); font-weight: 500; }
+.pricing-desc { font-size: 14px; color: var(--muted); margin: 12px 0 28px; line-height: 1.6; }
+.pricing-features { list-style: none; display: flex; flex-direction: column; gap: 12px; margin-bottom: 32px; }
+.pricing-features li { font-size: 14px; color: var(--text); display: flex; gap: 10px; align-items: center; }
+.check { color: var(--teal); font-weight: 700; }
+.pricing-btn {
+  width: 100%; padding: 14px; border-radius: var(--radius-pill);
+  font-size: 15px; font-weight: 700; cursor: pointer; border: none;
+}
+.pricing-btn.primary { background: var(--teal); color: #fff; box-shadow: 0 4px 12px rgba(14,165,163,0.3); }
+.pricing-btn.outline { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+
+/* FOOTER */
+.site-footer {
+  background: var(--navy);
+  padding: 64px 48px 32px;
+  color: rgba(255,255,255,0.6);
+}
+.footer-top { display: flex; gap: 80px; margin-bottom: 48px; }
+.footer-brand { flex: 0 0 260px; }
+.footer-brand p { font-size: 14px; line-height: 1.8; margin-top: 16px; }
+.footer-links h4 { font-size: 13px; font-weight: 700; color: #fff; letter-spacing: 0.5px; margin-bottom: 16px; }
+.footer-links ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.footer-links li { font-size: 14px; cursor: pointer; }
+.footer-links li:hover { color: #fff; }
+.footer-bottom { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 24px; display: flex; justify-content: space-between; align-items: center; }
+.footer-bottom p { font-size: 13px; }
+
+/* ═══════════════════════════════════════
+   MOBILE APP
+═══════════════════════════════════════ */
+.app-page {
+  background: #0B0F1A;
+  min-height: calc(100vh - 60px);
+  padding: 48px;
+  display: flex; flex-direction: column; align-items: center;
+}
+.app-page-title { font-size: 28px; font-weight: 800; color: #fff; margin-bottom: 8px; }
+.app-page-sub { font-size: 15px; color: rgba(255,255,255,0.45); margin-bottom: 48px; }
+.screens-row { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+.screen-wrap { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.screen-name { font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.45); letter-spacing: 0.5px; }
+.phone {
+  width: 280px;
+  background: #0D0D0D;
+  border-radius: 44px;
+  border: 8px solid #1C1C1E;
+  box-shadow: 0 40px 80px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.06);
+  overflow: hidden;
+}
+.phone-inner { background: var(--bg); min-height: 560px; }
+
+/* Screen: Give */
+.give-screen { background: #F7F9FC; }
+.give-header {
+  background: var(--navy);
+  padding: 20px 20px 32px;
+  color: #fff;
+}
+.give-header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.give-header-top .back { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.give-church { font-size: 15px; font-weight: 700; }
+.give-subtitle { font-size: 12px; opacity: 0.6; }
+.give-amount-display { text-align: center; padding: 8px 0; }
+.give-currency { font-size: 18px; font-weight: 700; opacity: 0.7; vertical-align: top; margin-top: 8px; display: inline-block; }
+.give-amount { font-size: 56px; font-weight: 900; line-height: 1; }
+.give-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.give-quick-amounts { display: flex; gap: 8px; }
+.give-chip {
+  flex: 1; padding: 10px 4px; border-radius: var(--radius-pill);
+  text-align: center; font-size: 13px; font-weight: 700;
+  border: 1.5px solid var(--border); background: #fff; color: var(--text);
+  cursor: pointer;
+}
+.give-chip.selected { background: var(--teal-light); border-color: var(--teal); color: var(--teal); }
+.give-fund-select {
+  background: #fff; border: 1.5px solid var(--border);
+  border-radius: var(--radius-md); padding: 14px 16px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.give-fund-label { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.give-fund-value { font-size: 15px; font-weight: 600; color: var(--text); }
+.give-freq-row { display: flex; gap: 8px; }
+.give-freq-chip {
+  flex: 1; padding: 9px 4px; border-radius: var(--radius-pill);
+  text-align: center; font-size: 12px; font-weight: 600;
+  border: 1.5px solid var(--border); background: #fff; color: var(--muted);
+}
+.give-freq-chip.selected { background: var(--teal-light); border-color: var(--teal); color: var(--teal); }
+.give-pay-btn {
+  background: var(--teal); color: #fff;
+  border-radius: var(--radius-pill); padding: 16px;
+  text-align: center; font-size: 16px; font-weight: 700;
+  margin-top: 4px;
+  box-shadow: 0 6px 16px rgba(14,165,163,0.3);
+}
+.give-method-row { display: flex; gap: 8px; }
+.give-method {
+  flex: 1; padding: 10px; border-radius: var(--radius-md);
+  border: 1.5px solid var(--border); background: #fff;
+  text-align: center; font-size: 12px; font-weight: 600; color: var(--muted);
+}
+.give-method.selected { border-color: var(--teal); color: var(--teal); background: var(--teal-light); }
+
+/* Screen: Home / Church Life */
+.home-screen { background: #F7F9FC; }
+.home-header {
+  background: linear-gradient(160deg, var(--navy) 0%, #164E63 100%);
+  padding: 20px 20px 40px;
+}
+.home-header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.home-greeting { font-size: 13px; color: rgba(255,255,255,0.55); }
+.home-name { font-size: 20px; font-weight: 800; color: #fff; }
+.home-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--teal); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-size: 15px; }
+.home-card {
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: var(--radius-lg); padding: 16px;
+}
+.home-card-label { font-size: 11px; color: rgba(255,255,255,0.5); margin-bottom: 4px; }
+.home-card-val { font-size: 22px; font-weight: 800; color: #fff; }
+.home-card-sub { font-size: 11px; color: rgba(255,255,255,0.45); margin-top: 2px; }
+.home-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.home-section-label { font-size: 13px; font-weight: 700; color: var(--navy); }
+.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.action-card {
+  background: #fff; border: 1px solid var(--border);
+  border-radius: var(--radius-md); padding: 16px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.action-icon { font-size: 22px; }
+.action-label { font-size: 13px; font-weight: 700; color: var(--navy); }
+.action-sub { font-size: 11px; color: var(--muted); }
+.recent-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+.recent-item:last-child { border-bottom: none; }
+.recent-dot { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+.recent-info { flex: 1; }
+.recent-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.recent-sub { font-size: 11px; color: var(--muted); }
+.recent-amount { font-size: 14px; font-weight: 700; color: var(--text); }
+
+/* Tab bar */
+.tab-bar {
+  display: flex; justify-content: space-around;
+  padding: 10px 0 6px;
+  background: #fff;
+  border-top: 1px solid var(--border);
+}
+.tab-item { display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; padding: 0 8px; }
+.tab-icon { font-size: 20px; }
+.tab-label { font-size: 10px; font-weight: 600; color: var(--muted); }
+.tab-item.active .tab-label { color: var(--teal); }
+.tab-item.active .tab-icon { filter: none; }
+
+/* ═══════════════════════════════════════
+   ADMIN PORTAL
+═══════════════════════════════════════ */
+.admin-page { background: #F0F2F7; min-height: calc(100vh - 60px); }
+.admin-layout { display: flex; min-height: calc(100vh - 60px); }
+.admin-sidebar {
+  width: 240px; background: var(--navy);
+  display: flex; flex-direction: column;
+  flex-shrink: 0; padding: 0;
+}
+.admin-sidebar-logo {
+  padding: 24px 20px 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  display: flex; align-items: center; gap: 10px;
+}
+.sidebar-logo-mark {
+  width: 32px; height: 32px; border-radius: 9px;
+  background: var(--teal); display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 800; font-size: 14px;
+}
+.sidebar-church { font-size: 14px; font-weight: 700; color: #fff; }
+.sidebar-plan { font-size: 11px; color: rgba(255,255,255,0.4); }
+.admin-nav { padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.admin-nav-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: 10px;
+  font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.55);
+  cursor: pointer; transition: all 0.15s;
+}
+.admin-nav-item:hover { color: #fff; background: rgba(255,255,255,0.06); }
+.admin-nav-item.active { color: #fff; background: rgba(14,165,163,0.2); }
+.admin-nav-item.active .nav-icon { color: var(--teal); }
+.nav-icon { font-size: 16px; flex-shrink: 0; }
+.admin-nav-section { font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.25); letter-spacing: 1px; text-transform: uppercase; padding: 14px 12px 6px; }
+.admin-main { flex: 1; overflow-y: auto; padding: 32px; }
+.admin-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; }
+.admin-page-title { font-size: 24px; font-weight: 800; color: var(--navy); }
+.admin-page-sub { font-size: 14px; color: var(--muted); margin-top: 4px; }
+.admin-header-actions { display: flex; gap: 10px; }
+.admin-btn {
+  padding: 9px 18px; border-radius: var(--radius-pill);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  border: 1.5px solid var(--border); background: #fff; color: var(--text);
+}
+.admin-btn.primary { background: var(--teal); color: #fff; border-color: transparent; box-shadow: 0 4px 12px rgba(14,165,163,0.25); }
+.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+.metric-card {
+  background: #fff; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 20px;
+}
+.metric-label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+.metric-value { font-size: 28px; font-weight: 900; color: var(--navy); line-height: 1; }
+.metric-change { font-size: 12px; margin-top: 6px; font-weight: 600; }
+.metric-change.up { color: var(--success); }
+.metric-change.down { color: var(--danger); }
+.admin-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+.admin-card {
+  background: #fff; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 24px;
+}
+.admin-card-title { font-size: 15px; font-weight: 700; color: var(--navy); margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+.admin-card-title a { font-size: 13px; font-weight: 600; color: var(--teal); cursor: pointer; }
+.tx-table { width: 100%; border-collapse: collapse; }
+.tx-table th { font-size: 11px; font-weight: 700; color: var(--muted); text-align: left; padding: 0 0 12px; letter-spacing: 0.5px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+.tx-table td { padding: 14px 0; font-size: 14px; border-bottom: 1px solid var(--border); color: var(--text); }
+.tx-table tr:last-child td { border-bottom: none; }
+.status-pill {
+  display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill);
+  font-size: 11px; font-weight: 700;
+}
+.status-pill.paid { background: #DCFCE7; color: #166534; }
+.status-pill.pending { background: #FEF9C3; color: #854D0E; }
+.status-pill.failed { background: #FEE2E2; color: #991B1B; }
+.member-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.member-item:last-child { border-bottom: none; }
+.member-avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: #fff; flex-shrink: 0;
+}
+.member-name { font-size: 14px; font-weight: 600; color: var(--text); }
+.member-role { font-size: 12px; color: var(--muted); }
+.member-joined { font-size: 12px; color: var(--muted); margin-left: auto; }
+.care-item { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.care-item:last-child { border-bottom: none; }
+.care-name { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+.care-reason { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.care-tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+.care-tag.at-risk { background: #FEF3F2; color: #B42318; }
+.care-tag.new { background: #EFF8FF; color: #175CD3; }
+.care-tag.missed { background: #FFF8E1; color: #B45309; }
+.chart-area { height: 120px; background: linear-gradient(180deg, rgba(14,165,163,0.08) 0%, transparent 100%); border-radius: 8px; position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 0 4px 0; gap: 6px; }
+.chart-bar { flex: 1; border-radius: 4px 4px 0 0; background: var(--teal); opacity: 0.7; }
+.chart-bar.highlight { opacity: 1; }
+
+/* ═══════════════════════════════════════
+   MEMBER WEB PORTAL
+═══════════════════════════════════════ */
+.portal-page { background: var(--bg); min-height: calc(100vh - 60px); display: flex; flex-direction: column; }
+.portal-header {
+  background: #fff; border-bottom: 1px solid var(--border);
+  padding: 0 32px; height: 60px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.portal-logo { display: flex; align-items: center; gap: 8px; }
+.portal-logo-mark { width: 30px; height: 30px; border-radius: 8px; background: var(--teal); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 13px; }
+.portal-logo-text { font-size: 18px; font-weight: 800; color: var(--navy); }
+.portal-user { display: flex; align-items: center; gap: 10px; }
+.portal-user-name { font-size: 14px; font-weight: 600; color: var(--text); }
+.portal-user-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--teal); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700; }
+.portal-tabs { background: #fff; border-bottom: 1px solid var(--border); display: flex; padding: 0 32px; gap: 0; }
+.portal-tab { padding: 14px 20px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2.5px solid transparent; }
+.portal-tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+.portal-body { flex: 1; max-width: 960px; margin: 0 auto; width: 100%; padding: 32px; display: grid; grid-template-columns: 1fr 360px; gap: 24px; }
+.portal-give-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 32px; }
+.portal-card-title { font-size: 20px; font-weight: 800; color: var(--navy); margin-bottom: 24px; }
+.portal-amount-input {
+  border: 2px solid var(--border); border-radius: var(--radius-md);
+  padding: 16px 20px; width: 100%;
+  font-size: 32px; font-weight: 800; color: var(--navy);
+  font-family: inherit; outline: none;
+  text-align: center; margin-bottom: 16px;
+}
+.portal-amount-input:focus { border-color: var(--teal); }
+.portal-quick { display: flex; gap: 10px; margin-bottom: 20px; }
+.portal-chip {
+  flex: 1; padding: 10px; border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border); background: #fff;
+  font-size: 14px; font-weight: 700; color: var(--text);
+  text-align: center; cursor: pointer;
+}
+.portal-chip.selected { background: var(--teal-light); border-color: var(--teal); color: var(--teal); }
+.portal-label { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+.portal-select {
+  width: 100%; padding: 13px 16px; border-radius: var(--radius-md);
+  border: 1.5px solid var(--border); font-size: 15px; font-family: inherit;
+  color: var(--text); background: #fff; appearance: none; outline: none;
+  margin-bottom: 16px;
+}
+.portal-select:focus { border-color: var(--teal); }
+.portal-freq { display: flex; gap: 8px; margin-bottom: 24px; }
+.portal-freq-chip {
+  flex: 1; padding: 10px 4px; border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border); background: #fff;
+  font-size: 12px; font-weight: 600; color: var(--muted);
+  text-align: center; cursor: pointer;
+}
+.portal-freq-chip.selected { background: var(--teal-light); border-color: var(--teal); color: var(--teal); }
+.portal-pay-btn {
+  width: 100%; padding: 16px; border-radius: var(--radius-pill);
+  background: var(--teal); color: #fff; border: none;
+  font-size: 16px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 6px 16px rgba(14,165,163,0.3);
+}
+.portal-sidebar { display: flex; flex-direction: column; gap: 16px; }
+.portal-side-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; }
+.portal-side-title { font-size: 15px; font-weight: 700; color: var(--navy); margin-bottom: 16px; }
+.giving-summary-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.giving-summary-item:last-child { border-bottom: none; }
+.gs-label { font-size: 13px; color: var(--muted); }
+.gs-value { font-size: 14px; font-weight: 700; color: var(--navy); }
+.recent-tx { display: flex; flex-direction: column; }
+.rtx-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.rtx-item:last-child { border-bottom: none; }
+.rtx-left { display: flex; flex-direction: column; gap: 2px; }
+.rtx-fund { font-size: 13px; font-weight: 600; color: var(--text); }
+.rtx-date { font-size: 12px; color: var(--muted); }
+.rtx-amount { font-size: 14px; font-weight: 700; color: var(--success); }
+
+/* Tooltip annotations */
+.annotation {
+  position: relative;
+  display: inline-block;
+}
+</style>
+</head>
+<body>
+
+<!-- TOP NAV -->
+<nav class="top-nav">
+  <button class="nav-tab active" onclick="showPage('website')">🌐 Marketing Site</button>
+  <button class="nav-tab" onclick="showPage('mobile')">📱 Mobile App</button>
+  <button class="nav-tab" onclick="showPage('portal')">💻 Member Portal</button>
+  <button class="nav-tab" onclick="showPage('admin')">⚙️ Admin Portal</button>
+</nav>
+
+<!-- ═══════════════════════ PAGE: WEBSITE ═══════════════════════ -->
+<div class="page active" id="page-website">
+
+  <!-- Site Nav -->
+  <nav class="site-nav">
+    <div class="site-logo">
+      <div class="site-logo-mark">C</div>
+      <span class="site-logo-text">Chur<span>pay</span></span>
+    </div>
+    <div class="site-nav-links">
+      <a>Features</a>
+      <a>Pricing</a>
+      <a>Churches</a>
+      <a>Resources</a>
+    </div>
+    <div class="site-nav-cta">
+      <button class="btn-outline">Sign in</button>
+      <button class="btn-solid">Book a demo</button>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-badge">✦ Trusted by 200+ South African churches</div>
+    <h1>Church giving,<br/><span>beautifully simple.</span></h1>
+    <p>Digital giving, member check-ins, event ticketing, and pastoral tools — all in one platform built for growing churches.</p>
+    <div class="hero-ctas">
+      <button class="hero-btn-primary">Start free trial</button>
+      <button class="hero-btn-secondary">Watch demo ▶</button>
+    </div>
+    <div class="hero-social">
+      <div class="avatar-stack">
+        <div class="avatar" style="background:#0EA5A3;">T</div>
+        <div class="avatar" style="background:#1F2B4F;">M</div>
+        <div class="avatar" style="background:#7C3AED;">A</div>
+        <div class="avatar" style="background:#D97706;">R</div>
+        <div class="avatar" style="background:#DC2626;">K</div>
+      </div>
+      <p>Joined by 1,200+ church leaders this year</p>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-item">
+      <div class="stat-value">R<span>48M</span>+</div>
+      <div class="stat-label">Processed in giving</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value"><span>200</span>+</div>
+      <div class="stat-label">Churches on platform</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value"><span>99.9</span>%</div>
+      <div class="stat-label">Payment uptime</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value"><span>4.9</span>★</div>
+      <div class="stat-label">App store rating</div>
+    </div>
+  </div>
+
+  <!-- Features -->
+  <section class="features-section">
+    <div class="section-kicker">Everything you need</div>
+    <h2 class="section-title">Built for how churches actually work</h2>
+    <p class="section-sub">From Sunday giving to mid-week connect groups, ChurPay covers the full church lifecycle.</p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#E6F7FA;">💳</div>
+        <h3>Digital Giving</h3>
+        <p>One-time and recurring giving via card, debit order, or bank transfer. Members give in seconds from their phone.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#F0FDF4;">✅</div>
+        <h3>Smart Check-Ins</h3>
+        <p>QR codes, tap-to-check-in, and kiosk mode for ushers. Track attendance with zero friction for members.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#FFF7ED;">🎫</div>
+        <h3>Event Ticketing</h3>
+        <p>Sell tickets, manage registrations, and scan QR codes at the door. Paid or free events supported.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#F5F3FF;">👥</div>
+        <h3>Member Directory</h3>
+        <p>Family profiles, household management, and connect group memberships. Know your congregation deeply.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#FFF1F2;">🙏</div>
+        <h3>Prayer Requests</h3>
+        <p>Confidential prayer submissions with category routing to the right team. Pastors see what needs care.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#ECFDF5;">📊</div>
+        <h3>Pastoral Dashboard</h3>
+        <p>At-risk member alerts, attendance trends, giving analytics, and broadcast campaigns — in one view.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section class="pricing-section">
+    <div class="section-kicker">Pricing</div>
+    <h2 class="section-title">Simple, transparent pricing</h2>
+    <p class="section-sub">No setup fees. No hidden costs. Cancel anytime.</p>
+    <div class="pricing-grid">
+      <div class="pricing-card">
+        <div class="pricing-name">Starter</div>
+        <div class="pricing-price"><sup>R</sup>299<sub>/mo</sub></div>
+        <p class="pricing-desc">Perfect for small churches just getting started with digital giving.</p>
+        <ul class="pricing-features">
+          <li><span class="check">✓</span> Up to 150 members</li>
+          <li><span class="check">✓</span> Digital giving</li>
+          <li><span class="check">✓</span> Basic check-ins</li>
+          <li><span class="check">✓</span> Email support</li>
+        </ul>
+        <button class="pricing-btn outline">Get started</button>
+      </div>
+      <div class="pricing-card featured">
+        <div class="pricing-badge">Most popular</div>
+        <div class="pricing-name">Growth</div>
+        <div class="pricing-price"><sup>R</sup>699<sub>/mo</sub></div>
+        <p class="pricing-desc">For growing churches that need the full suite of tools.</p>
+        <ul class="pricing-features">
+          <li><span class="check">✓</span> Unlimited members</li>
+          <li><span class="check">✓</span> Giving + recurring</li>
+          <li><span class="check">✓</span> Event ticketing</li>
+          <li><span class="check">✓</span> Pastoral dashboard</li>
+          <li><span class="check">✓</span> WhatsApp broadcasts</li>
+          <li><span class="check">✓</span> Priority support</li>
+        </ul>
+        <button class="pricing-btn primary">Start free trial</button>
+      </div>
+      <div class="pricing-card">
+        <div class="pricing-name">Enterprise</div>
+        <div class="pricing-price" style="font-size:32px;padding-top:8px;">Custom</div>
+        <p class="pricing-desc">Multi-campus churches with custom integrations and dedicated support.</p>
+        <ul class="pricing-features">
+          <li><span class="check">✓</span> Multi-campus support</li>
+          <li><span class="check">✓</span> Custom integrations</li>
+          <li><span class="check">✓</span> SLA guarantee</li>
+          <li><span class="check">✓</span> Dedicated account manager</li>
+        </ul>
+        <button class="pricing-btn outline">Talk to us</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <div class="site-logo">
+          <div class="site-logo-mark" style="background:linear-gradient(135deg,#0EA5A3,#1F2B4F);">C</div>
+          <span style="font-size:20px;font-weight:800;color:#fff;">Chur<span style="color:#0EA5A3;">pay</span></span>
+        </div>
+        <p>The church management platform built for South African churches. Modern giving, powerful pastoral tools.</p>
+      </div>
+      <div class="footer-links">
+        <h4>Product</h4>
+        <ul>
+          <li>Features</li><li>Pricing</li><li>Changelog</li><li>Roadmap</li>
+        </ul>
+      </div>
+      <div class="footer-links">
+        <h4>Company</h4>
+        <ul>
+          <li>About</li><li>Blog</li><li>Careers</li><li>Contact</li>
+        </ul>
+      </div>
+      <div class="footer-links">
+        <h4>Legal</h4>
+        <ul>
+          <li>Privacy Policy</li><li>Terms of Service</li><li>POPIA</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© 2026 ChurPay. All rights reserved.</p>
+      <p>Made with ♥ for the church in Africa</p>
+    </div>
+  </footer>
+</div>
+
+<!-- ═══════════════════════ PAGE: MOBILE ═══════════════════════ -->
+<div class="page" id="page-mobile">
+  <div class="app-page">
+    <div class="app-page-title">Mobile App Screens</div>
+    <div class="app-page-sub">iOS + Android · React Native + Expo · Dark & light mode</div>
+    <div class="screens-row">
+
+      <!-- Give Screen -->
+      <div class="screen-wrap">
+        <span class="screen-name">GIVING</span>
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="phone-inner give-screen">
+            <div class="give-header">
+              <div class="give-header-top">
+                <div class="back">←</div>
+                <div style="text-align:center;">
+                  <div class="give-church">Grace Community Church</div>
+                  <div class="give-subtitle">Secure giving · PayFast</div>
+                </div>
+                <div style="width:36px;"></div>
+              </div>
+              <div class="give-amount-display">
+                <span class="give-currency">R</span>
+                <span class="give-amount">200</span>
+              </div>
+            </div>
+            <div class="give-body">
+              <div class="give-quick-amounts">
+                <div class="give-chip">R50</div>
+                <div class="give-chip">R100</div>
+                <div class="give-chip selected">R200</div>
+                <div class="give-chip">R500</div>
+              </div>
+              <div class="give-fund-select">
+                <div>
+                  <div class="give-fund-label">Fund</div>
+                  <div class="give-fund-value">General Tithe</div>
+                </div>
+                <span style="color:var(--muted);">▾</span>
+              </div>
+              <div>
+                <div class="give-fund-label" style="margin-bottom:8px;font-size:12px;font-weight:600;color:var(--muted);">Frequency</div>
+                <div class="give-freq-row">
+                  <div class="give-freq-chip">Once</div>
+                  <div class="give-freq-chip selected">Monthly</div>
+                  <div class="give-freq-chip">Weekly</div>
+                </div>
+              </div>
+              <div class="give-pay-btn">Give R200 →</div>
+              <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:4px;">🔒 Secured by PayFast · PCI DSS compliant</div>
+            </div>
+          </div>
+          <div class="tab-bar">
+            <div class="tab-item"><span class="tab-icon">💰</span><span class="tab-label active" style="color:var(--teal);">Give</span></div>
+            <div class="tab-item"><span class="tab-icon">🏠</span><span class="tab-label">Home</span></div>
+            <div class="tab-item"><span class="tab-icon">⛪</span><span class="tab-label">Church</span></div>
+            <div class="tab-item"><span class="tab-icon">👤</span><span class="tab-label">Profile</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Home / Church Life Screen -->
+      <div class="screen-wrap">
+        <span class="screen-name">HOME</span>
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="phone-inner home-screen">
+            <div class="home-header">
+              <div class="home-header-top">
+                <div>
+                  <div class="home-greeting">Good morning 👋</div>
+                  <div class="home-name">Thabo Mokoena</div>
+                </div>
+                <div class="home-avatar">TM</div>
+              </div>
+              <div class="home-card">
+                <div class="home-card-label">Your giving this month</div>
+                <div class="home-card-val">R 1,400.00</div>
+                <div class="home-card-sub">↑ R200 more than last month</div>
+              </div>
+            </div>
+            <div class="home-body">
+              <div class="home-section-label">Quick actions</div>
+              <div class="action-grid">
+                <div class="action-card">
+                  <div class="action-icon">✅</div>
+                  <div class="action-label">Check In</div>
+                  <div class="action-sub">Sunday service</div>
+                </div>
+                <div class="action-card">
+                  <div class="action-icon">🎫</div>
+                  <div class="action-label">Events</div>
+                  <div class="action-sub">2 upcoming</div>
+                </div>
+                <div class="action-card">
+                  <div class="action-icon">🙏</div>
+                  <div class="action-label">Prayer</div>
+                  <div class="action-sub">Submit request</div>
+                </div>
+                <div class="action-card">
+                  <div class="action-icon">👥</div>
+                  <div class="action-label">My Group</div>
+                  <div class="action-sub">Wed 19:00</div>
+                </div>
+              </div>
+              <div class="home-section-label">Recent giving</div>
+              <div>
+                <div class="recent-item">
+                  <div class="recent-dot" style="background:#E6F7FA;">💳</div>
+                  <div class="recent-info">
+                    <div class="recent-title">General Tithe</div>
+                    <div class="recent-sub">23 Mar · Monthly</div>
+                  </div>
+                  <div class="recent-amount">R200</div>
+                </div>
+                <div class="recent-item">
+                  <div class="recent-dot" style="background:#F0FDF4;">🏗️</div>
+                  <div class="recent-info">
+                    <div class="recent-title">Building Fund</div>
+                    <div class="recent-sub">16 Mar · Once</div>
+                  </div>
+                  <div class="recent-amount">R1,000</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tab-bar">
+            <div class="tab-item"><span class="tab-icon">💰</span><span class="tab-label">Give</span></div>
+            <div class="tab-item"><span class="tab-icon">🏠</span><span class="tab-label" style="color:var(--teal);">Home</span></div>
+            <div class="tab-item"><span class="tab-icon">⛪</span><span class="tab-label">Church</span></div>
+            <div class="tab-item"><span class="tab-icon">👤</span><span class="tab-label">Profile</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Church Life -->
+      <div class="screen-wrap">
+        <span class="screen-name">CHURCH LIFE</span>
+        <div class="phone">
+          <div class="phone-notch"></div>
+          <div class="phone-inner">
+            <div style="background:linear-gradient(160deg,#1F2B4F,#0B3D3B);padding:20px 20px 24px;">
+              <div style="font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:4px;">Sunday 23 March</div>
+              <div style="font-size:20px;font-weight:800;color:#fff;margin-bottom:16px;">Church Life</div>
+              <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px;">
+                <div style="width:42px;height:42px;background:var(--teal);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">✅</div>
+                <div>
+                  <div style="font-size:14px;font-weight:700;color:#fff;">Checked in</div>
+                  <div style="font-size:12px;color:rgba(255,255,255,0.5);">9:00 AM · Main Auditorium</div>
+                </div>
+              </div>
+            </div>
+            <div style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+              <div style="font-size:13px;font-weight:700;color:var(--navy);">This week</div>
+              <div style="background:#fff;border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;">
+                <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;">
+                  <div style="font-size:20px;">📖</div>
+                  <div style="flex:1;">
+                    <div style="font-size:13px;font-weight:700;color:var(--navy);">Bible Study</div>
+                    <div style="font-size:11px;color:var(--muted);">Wed 19:00 · Room 4</div>
+                  </div>
+                  <div style="font-size:12px;background:var(--teal-light);color:var(--teal);padding:4px 10px;border-radius:99px;font-weight:700;">Going</div>
+                </div>
+                <div style="padding:14px 16px;display:flex;align-items:center;gap:12px;">
+                  <div style="font-size:20px;">🎉</div>
+                  <div style="flex:1;">
+                    <div style="font-size:13px;font-weight:700;color:var(--navy);">Youth Night</div>
+                    <div style="font-size:11px;color:var(--muted);">Fri 18:00 · Hall A · R50 ticket</div>
+                  </div>
+                  <div style="font-size:12px;background:var(--border);color:var(--muted);padding:4px 10px;border-radius:99px;font-weight:700;">Register</div>
+                </div>
+              </div>
+              <div style="font-size:13px;font-weight:700;color:var(--navy);">Prayer requests</div>
+              <div style="background:#fff;border:1px solid var(--border);border-radius:var(--radius-md);padding:16px;">
+                <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">Submit a prayer request to your pastoral team</div>
+                <div style="background:var(--teal);color:#fff;border-radius:var(--radius-pill);padding:12px;text-align:center;font-size:14px;font-weight:700;">🙏  New prayer request</div>
+              </div>
+            </div>
+          </div>
+          <div class="tab-bar">
+            <div class="tab-item"><span class="tab-icon">💰</span><span class="tab-label">Give</span></div>
+            <div class="tab-item"><span class="tab-icon">🏠</span><span class="tab-label">Home</span></div>
+            <div class="tab-item"><span class="tab-icon">⛪</span><span class="tab-label" style="color:var(--teal);">Church</span></div>
+            <div class="tab-item"><span class="tab-icon">👤</span><span class="tab-label">Profile</span></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE: MEMBER PORTAL ═══════════════════════ -->
+<div class="page" id="page-portal">
+  <div class="portal-page">
+    <div class="portal-header">
+      <div class="portal-logo">
+        <div class="portal-logo-mark">C</div>
+        <span class="portal-logo-text">Churpay</span>
+      </div>
+      <div class="portal-user">
+        <span class="portal-user-name">Thabo Mokoena</span>
+        <div class="portal-user-avatar">TM</div>
+      </div>
+    </div>
+    <div class="portal-tabs">
+      <div class="portal-tab active">Give</div>
+      <div class="portal-tab">Church Life</div>
+      <div class="portal-tab">History</div>
+      <div class="portal-tab">Alerts</div>
+      <div class="portal-tab">Profile</div>
+    </div>
+    <div class="portal-body">
+      <div class="portal-give-card">
+        <div class="portal-card-title">Make a gift</div>
+        <input class="portal-amount-input" value="R 200.00" readonly />
+        <div class="portal-quick">
+          <div class="portal-chip">R50</div>
+          <div class="portal-chip">R100</div>
+          <div class="portal-chip selected">R200</div>
+          <div class="portal-chip">R500</div>
+          <div class="portal-chip">Other</div>
+        </div>
+        <div class="portal-label">Fund</div>
+        <select class="portal-select"><option>General Tithe</option><option>Building Fund</option><option>Missions</option></select>
+        <div class="portal-label">Frequency</div>
+        <div class="portal-freq">
+          <div class="portal-freq-chip">Once</div>
+          <div class="portal-freq-chip selected">Monthly</div>
+          <div class="portal-freq-chip">Weekly</div>
+          <div class="portal-freq-chip">Quarterly</div>
+          <div class="portal-freq-chip">Yearly</div>
+        </div>
+        <button class="portal-pay-btn">Give R200 →</button>
+        <p style="font-size:12px;color:var(--muted);text-align:center;margin-top:12px;">🔒 Secured by PayFast · No card details stored</p>
+      </div>
+      <div class="portal-sidebar">
+        <div class="portal-side-card">
+          <div class="portal-side-title">Your giving summary</div>
+          <div class="giving-summary-item">
+            <span class="gs-label">This month</span>
+            <span class="gs-value">R 400.00</span>
+          </div>
+          <div class="giving-summary-item">
+            <span class="gs-label">This year</span>
+            <span class="gs-value">R 3,600.00</span>
+          </div>
+          <div class="giving-summary-item">
+            <span class="gs-label">Active recurring</span>
+            <span class="gs-value" style="color:var(--teal);">2 gifts</span>
+          </div>
+        </div>
+        <div class="portal-side-card">
+          <div class="portal-side-title">Recent transactions</div>
+          <div class="recent-tx">
+            <div class="rtx-item">
+              <div class="rtx-left">
+                <span class="rtx-fund">General Tithe</span>
+                <span class="rtx-date">23 Mar 2026</span>
+              </div>
+              <span class="rtx-amount">+R200</span>
+            </div>
+            <div class="rtx-item">
+              <div class="rtx-left">
+                <span class="rtx-fund">Building Fund</span>
+                <span class="rtx-date">16 Mar 2026</span>
+              </div>
+              <span class="rtx-amount">+R1,000</span>
+            </div>
+            <div class="rtx-item">
+              <div class="rtx-left">
+                <span class="rtx-fund">General Tithe</span>
+                <span class="rtx-date">23 Feb 2026</span>
+              </div>
+              <span class="rtx-amount">+R200</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE: ADMIN PORTAL ═══════════════════════ -->
+<div class="page" id="page-admin">
+  <div class="admin-page">
+    <div class="admin-layout">
+      <!-- Sidebar -->
+      <aside class="admin-sidebar">
+        <div class="admin-sidebar-logo">
+          <div class="sidebar-logo-mark">C</div>
+          <div>
+            <div class="sidebar-church">Grace Community</div>
+            <div class="sidebar-plan">Growth Plan</div>
+          </div>
+        </div>
+        <nav class="admin-nav">
+          <div class="admin-nav-item active"><span class="nav-icon">📊</span> Dashboard</div>
+          <div class="admin-nav-section">Finance</div>
+          <div class="admin-nav-item"><span class="nav-icon">💳</span> Transactions</div>
+          <div class="admin-nav-item"><span class="nav-icon">📄</span> Statements</div>
+          <div class="admin-nav-item"><span class="nav-icon">🏦</span> Funds</div>
+          <div class="admin-nav-section">People</div>
+          <div class="admin-nav-item"><span class="nav-icon">👥</span> Members</div>
+          <div class="admin-nav-item"><span class="nav-icon">🤝</span> Connect Groups</div>
+          <div class="admin-nav-item"><span class="nav-icon">🙋</span> Volunteers</div>
+          <div class="admin-nav-section">Church</div>
+          <div class="admin-nav-item"><span class="nav-icon">⛪</span> Services</div>
+          <div class="admin-nav-item"><span class="nav-icon">🎫</span> Events</div>
+          <div class="admin-nav-item"><span class="nav-icon">📢</span> Broadcasts</div>
+          <div class="admin-nav-section">Settings</div>
+          <div class="admin-nav-item"><span class="nav-icon">⚙️</span> Setup</div>
+        </nav>
+      </aside>
+
+      <!-- Main -->
+      <main class="admin-main">
+        <div class="admin-header">
+          <div>
+            <div class="admin-page-title">Dashboard</div>
+            <div class="admin-page-sub">Sunday 23 March 2026 · Last sync 2 min ago</div>
+          </div>
+          <div class="admin-header-actions">
+            <button class="admin-btn">Export CSV</button>
+            <button class="admin-btn primary">+ Record cash gift</button>
+          </div>
+        </div>
+
+        <!-- Metrics -->
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">GIVING THIS MONTH</div>
+            <div class="metric-value">R 48,200</div>
+            <div class="metric-change up">↑ 12% vs last month</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">ATTENDANCE (LAST SUNDAY)</div>
+            <div class="metric-value">347</div>
+            <div class="metric-change up">↑ 23 more than prior</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">RECURRING GIVERS</div>
+            <div class="metric-value">89</div>
+            <div class="metric-change up">↑ 4 new this month</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">AT-RISK MEMBERS</div>
+            <div class="metric-value">12</div>
+            <div class="metric-change down">↑ 3 flagged this week</div>
+          </div>
+        </div>
+
+        <!-- Chart + Table grid -->
+        <div class="admin-grid">
+          <div>
+            <!-- Giving chart -->
+            <div class="admin-card" style="margin-bottom:20px;">
+              <div class="admin-card-title">Giving trend <a>View all →</a></div>
+              <div class="chart-area">
+                <div class="chart-bar" style="height:45%;"></div>
+                <div class="chart-bar" style="height:60%;"></div>
+                <div class="chart-bar" style="height:50%;"></div>
+                <div class="chart-bar" style="height:75%;"></div>
+                <div class="chart-bar" style="height:65%;"></div>
+                <div class="chart-bar" style="height:80%;"></div>
+                <div class="chart-bar" style="height:70%;"></div>
+                <div class="chart-bar highlight" style="height:95%;"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-top:8px;">
+                <span style="font-size:12px;color:var(--muted);">Aug</span>
+                <span style="font-size:12px;color:var(--muted);">Sep</span>
+                <span style="font-size:12px;color:var(--muted);">Oct</span>
+                <span style="font-size:12px;color:var(--muted);">Nov</span>
+                <span style="font-size:12px;color:var(--muted);">Dec</span>
+                <span style="font-size:12px;color:var(--muted);">Jan</span>
+                <span style="font-size:12px;color:var(--muted);">Feb</span>
+                <span style="font-size:12px;color:var(--teal);font-weight:700;">Mar</span>
+              </div>
+            </div>
+
+            <!-- Recent transactions -->
+            <div class="admin-card">
+              <div class="admin-card-title">Recent transactions <a>See all →</a></div>
+              <table class="tx-table">
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Fund</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Thabo Mokoena</strong></td>
+                    <td style="color:var(--muted);">General Tithe</td>
+                    <td><strong>R 200.00</strong></td>
+                    <td><span class="status-pill paid">Paid</span></td>
+                    <td style="color:var(--muted);">23 Mar</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Nomsa Dlamini</strong></td>
+                    <td style="color:var(--muted);">Building Fund</td>
+                    <td><strong>R 1,000.00</strong></td>
+                    <td><span class="status-pill paid">Paid</span></td>
+                    <td style="color:var(--muted);">23 Mar</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Sipho Ndlovu</strong></td>
+                    <td style="color:var(--muted);">Missions</td>
+                    <td><strong>R 500.00</strong></td>
+                    <td><span class="status-pill pending">Pending</span></td>
+                    <td style="color:var(--muted);">22 Mar</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Ayanda Khumalo</strong></td>
+                    <td style="color:var(--muted);">General Tithe</td>
+                    <td><strong>R 350.00</strong></td>
+                    <td><span class="status-pill paid">Paid</span></td>
+                    <td style="color:var(--muted);">22 Mar</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <!-- Care signals -->
+            <div class="admin-card">
+              <div class="admin-card-title">Care signals <a>View all →</a></div>
+              <div class="care-item">
+                <div class="care-name">Kagiso Sithole</div>
+                <div class="care-reason"><span class="care-tag missed">Missed 4 weeks</span></div>
+              </div>
+              <div class="care-item">
+                <div class="care-name">Lindiwe Nkosi</div>
+                <div class="care-reason"><span class="care-tag at-risk">At-risk predicted</span></div>
+              </div>
+              <div class="care-item">
+                <div class="care-name">Bongani Zulu</div>
+                <div class="care-reason"><span class="care-tag new">New member (3d)</span></div>
+              </div>
+            </div>
+
+            <!-- New members -->
+            <div class="admin-card">
+              <div class="admin-card-title">Recent members <a>Directory →</a></div>
+              <div class="member-item">
+                <div class="member-avatar" style="background:#0EA5A3;">NM</div>
+                <div>
+                  <div class="member-name">Nomsa Mahlangu</div>
+                  <div class="member-role">Member</div>
+                </div>
+                <div class="member-joined">3 days ago</div>
+              </div>
+              <div class="member-item">
+                <div class="member-avatar" style="background:#7C3AED;">PD</div>
+                <div>
+                  <div class="member-name">Peter Dube</div>
+                  <div class="member-role">Volunteer</div>
+                </div>
+                <div class="member-joined">1 week ago</div>
+              </div>
+              <div class="member-item">
+                <div class="member-avatar" style="background:#D97706;">SR</div>
+                <div>
+                  <div class="member-name">Sarah Radebe</div>
+                  <div class="member-role">Member</div>
+                </div>
+                <div class="member-joined">2 weeks ago</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>
+
+<script>
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>

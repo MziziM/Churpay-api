@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Service Stream Check-in | ChurPay</title>
+    <style>
+      :root {
+        --bg: #f3f6fb;
+        --card: #ffffff;
+        --text: #0f1a2c;
+        --muted: #5a6781;
+        --border: #d7e1f1;
+        --brand: #06accb;
+        --brand-dark: #0b8da7;
+        --danger: #c62828;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      }
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 18px;
+        box-shadow: 0 12px 30px rgba(5, 25, 50, 0.06);
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 1.45rem;
+      }
+      .meta {
+        margin: 0;
+        color: var(--muted);
+      }
+      .chip {
+        display: inline-block;
+        margin-top: 8px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 6px 10px;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      form {
+        margin-top: 16px;
+        display: grid;
+        gap: 12px;
+      }
+      .row {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      label {
+        display: block;
+        color: var(--muted);
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        margin-top: 6px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 1rem;
+        color: var(--text);
+        background: #fff;
+      }
+      textarea {
+        min-height: 90px;
+        resize: vertical;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 11px 18px;
+        font-weight: 700;
+        font-size: 0.95rem;
+        cursor: pointer;
+      }
+      .primary {
+        color: #fff;
+        background: var(--brand);
+      }
+      .primary:hover {
+        background: var(--brand-dark);
+      }
+      .secondary {
+        color: #0f486f;
+        background: #e7f8fc;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .msg {
+        margin-top: 14px;
+        border-radius: 10px;
+        border: 1px solid #b9e2ef;
+        background: #f0fbff;
+        color: #0b4f6a;
+        padding: 10px 12px;
+        white-space: pre-wrap;
+      }
+      .msg.error {
+        border-color: #f2c7c7;
+        background: #fff5f5;
+        color: var(--danger);
+      }
+      .hidden {
+        display: none !important;
+      }
+      @media (max-width: 700px) {
+        .row {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="card">
+        <h1 id="title">Service stream check-in</h1>
+        <p id="serviceMeta" class="meta">Loading service details…</p>
+        <span id="statusChip" class="chip hidden"></span>
+
+        <form id="form" class="hidden">
+          <div class="row">
+            <label>
+              Attendee type
+              <select id="attendeeType">
+                <option value="MEMBER">Member</option>
+                <option value="VISITOR">Visitor</option>
+              </select>
+            </label>
+            <label>
+              Streaming platform
+              <select id="streamPlatform">
+                <option value="YOUTUBE">YouTube</option>
+                <option value="FACEBOOK">Facebook</option>
+                <option value="INSTAGRAM">Instagram</option>
+                <option value="TIKTOK">TikTok</option>
+                <option value="ZOOM">Zoom</option>
+                <option value="WHATSAPP">WhatsApp</option>
+                <option value="WEBSITE">Website</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
+          </div>
+
+          <label id="customPlatformWrap" class="hidden">
+            Custom platform
+            <input id="customPlatform" maxlength="40" placeholder="e.g. Twitch" />
+          </label>
+
+          <label>
+            Full name
+            <input id="fullName" maxlength="160" placeholder="Your full name" required />
+          </label>
+
+          <div class="row">
+            <label>
+              Phone (optional)
+              <input id="phone" maxlength="40" placeholder="082..." />
+            </label>
+            <label>
+              Email (optional)
+              <input id="email" type="email" maxlength="160" placeholder="name@example.com" />
+            </label>
+          </div>
+
+          <div class="row">
+            <label>
+              Member reference (for matching)
+              <input id="memberRef" maxlength="80" placeholder="Member ID / phone / email" />
+            </label>
+            <label>
+              Watching from
+              <input id="viewerLocation" maxlength="160" placeholder="City, Country" />
+            </label>
+          </div>
+
+          <label>
+            Notes (optional)
+            <textarea id="notes" maxlength="500" placeholder="Anything you'd like your church to know"></textarea>
+          </label>
+
+          <div class="actions">
+            <button id="submitBtn" class="primary" type="submit">Submit stream check-in</button>
+            <button id="resetBtn" class="secondary" type="button">Reset</button>
+          </div>
+        </form>
+
+        <div id="message" class="msg hidden"></div>
+      </section>
+    </main>
+
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const serviceId = String(params.get("serviceId") || "").trim();
+      const titleEl = document.getElementById("title");
+      const serviceMetaEl = document.getElementById("serviceMeta");
+      const statusChipEl = document.getElementById("statusChip");
+      const form = document.getElementById("form");
+      const submitBtn = document.getElementById("submitBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const messageEl = document.getElementById("message");
+      const attendeeTypeEl = document.getElementById("attendeeType");
+      const streamPlatformEl = document.getElementById("streamPlatform");
+      const customPlatformWrapEl = document.getElementById("customPlatformWrap");
+      const customPlatformEl = document.getElementById("customPlatform");
+
+      function setMessage(text, isError = false) {
+        messageEl.classList.remove("hidden");
+        messageEl.classList.toggle("error", !!isError);
+        messageEl.textContent = text || "";
+      }
+
+      function clearMessage() {
+        messageEl.textContent = "";
+        messageEl.classList.add("hidden");
+        messageEl.classList.remove("error");
+      }
+
+      function setBusy(isBusy) {
+        submitBtn.disabled = isBusy;
+        resetBtn.disabled = isBusy;
+      }
+
+      function formatDate(value) {
+        if (!value) return "TBA";
+        const dt = new Date(String(value));
+        if (Number.isNaN(dt.getTime())) return String(value);
+        return dt.toLocaleDateString();
+      }
+
+      function updateCustomPlatformVisibility() {
+        const selected = String(streamPlatformEl.value || "").toUpperCase();
+        const isOther = selected === "OTHER";
+        customPlatformWrapEl.classList.toggle("hidden", !isOther);
+        if (!isOther) customPlatformEl.value = "";
+      }
+
+      async function fetchJson(url, options = {}) {
+        const res = await fetch(url, {
+          headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+          ...options,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const err = new Error(data?.error || `Request failed (${res.status})`);
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      }
+
+      async function loadContext() {
+        if (!serviceId) {
+          setMessage("This link is missing serviceId.", true);
+          return;
+        }
+        try {
+          const data = await fetchJson(`/api/public/church-life/services/${encodeURIComponent(serviceId)}/stream-checkin-context`);
+          const service = data?.service || null;
+          const churchName = String(data?.church?.name || "Church").trim() || "Church";
+          const serviceName = String(service?.serviceName || "Service").trim() || "Service";
+          titleEl.textContent = `${churchName} · ${serviceName}`;
+          serviceMetaEl.textContent = `Service date: ${formatDate(service?.serviceDate)}${service?.campusName ? ` · ${service.campusName}` : ""}`;
+          statusChipEl.classList.remove("hidden");
+          if (service?.streamCheckInOpen === false) {
+            statusChipEl.textContent = "Service closed";
+            form.classList.add("hidden");
+            setMessage("This service is closed for streaming check-ins.", true);
+            return;
+          }
+          statusChipEl.textContent = "Stream check-in open";
+          form.classList.remove("hidden");
+        } catch (err) {
+          setMessage(err?.message || "Could not load service details.", true);
+        }
+      }
+
+      form?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        clearMessage();
+        const fullName = String(document.getElementById("fullName")?.value || "").trim();
+        const attendeeType = String(attendeeTypeEl.value || "VISITOR").trim().toUpperCase();
+        const basePlatform = String(streamPlatformEl.value || "OTHER").trim().toUpperCase();
+        const customPlatform = String(customPlatformEl.value || "").trim();
+        const streamPlatform = basePlatform === "OTHER" && customPlatform ? customPlatform : basePlatform;
+
+        const payload = {
+          attendeeType,
+          fullName,
+          phone: String(document.getElementById("phone")?.value || "").trim(),
+          email: String(document.getElementById("email")?.value || "").trim().toLowerCase(),
+          memberRef: String(document.getElementById("memberRef")?.value || "").trim(),
+          streamPlatform,
+          viewerLocation: String(document.getElementById("viewerLocation")?.value || "").trim(),
+          notes: String(document.getElementById("notes")?.value || "").trim(),
+          sourceLabel: "SERVICE_STREAM_LINK",
+        };
+
+        if (!payload.fullName) {
+          setMessage("Full name is required.", true);
+          return;
+        }
+
+        try {
+          setBusy(true);
+          const data = await fetchJson(`/api/public/church-life/services/${encodeURIComponent(serviceId)}/stream-checkins`, {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          const resolvedType = String(data?.resolvedAttendeeType || payload.attendeeType || "VISITOR").toUpperCase();
+          const platform = String(data?.streamCheckin?.streamPlatform || payload.streamPlatform || "OTHER").toUpperCase();
+          const location = String(data?.streamCheckin?.viewerLocation || payload.viewerLocation || "").trim();
+          const msg = [
+            data?.idempotent ? "Already captured. Existing stream check-in reused." : "Stream check-in submitted.",
+            `Type: ${resolvedType}`,
+            `Platform: ${platform}`,
+            location ? `From: ${location}` : null,
+          ]
+            .filter(Boolean)
+            .join("\n");
+          setMessage(msg, false);
+        } catch (err) {
+          setMessage(err?.message || "Could not submit stream check-in.", true);
+        } finally {
+          setBusy(false);
+        }
+      });
+
+      resetBtn?.addEventListener("click", () => {
+        form.reset();
+        attendeeTypeEl.value = "MEMBER";
+        streamPlatformEl.value = "YOUTUBE";
+        updateCustomPlatformVisibility();
+        clearMessage();
+      });
+
+      streamPlatformEl?.addEventListener("change", updateCustomPlatformVisibility);
+      attendeeTypeEl.value = "MEMBER";
+      updateCustomPlatformVisibility();
+      loadContext();
+    </script>
+  </body>
+</html>

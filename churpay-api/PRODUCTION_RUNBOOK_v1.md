@@ -1,6 +1,6 @@
-# Churpay Production Runbook v1.6 (Growth + Church Life Phases 1-6)
+# Churpay Production Runbook v1.10 (Growth + Church Life Phases 1-6 + Portal/Mobile Auth Hardening)
 
-Last updated: February 23, 2026
+Last updated: March 14, 2026 (refresh)
 
 ## 1) Overview
 
@@ -45,13 +45,15 @@ Last updated: February 23, 2026
 - PayFast activation during onboarding is optional via `Activate payments (Powered by PayFast)`.
 - Backward compatibility: API still writes legacy bank-confirmation columns using the CIPC file until schema cleanup migration removes/relaxes those columns.
 
-### Current production state (updated February 23, 2026)
+### Current production state (updated March 14, 2026)
 - Phase 1: complete.
 - Phase 2: complete.
 - Phase 3: complete (foundation scope shipped).
 - Phase 4: complete (small groups meetings/attendance).
 - Phase 5: complete (events registration/cancel + poster support).
 - Phase 6: complete (volunteer governance + family tree + mobile polish).
+- Church admin portal revamp phases 1-3 are live (workspace shell, guided workflow lanes, `People`/`Comms`/`Finance` cleanup).
+- Super admin portal revamp phases 1-3 are live (new shell, guided workflows, visual polish, stat-tile density fix).
 - Key migrations confirmed on production:
   - `20260221_0100__church_subscriptions_hardening.sql`
   - `20260221_0700__church_donors_external_giving.sql`
@@ -59,6 +61,14 @@ Last updated: February 23, 2026
   - `20260221_0900__church_event_registrations.sql`
   - `20260221_1000__church_group_meetings_attendance.sql`
   - `20260223_1100__church_family_relationships.sql`
+  - `20260226_1200__organization_alias_dual_write.sql`
+  - `20260313_0100__church_groups_default_location.sql`
+- Organization alias migration is active in production:
+  - DB dual-write + sync trigger keeps `church_id` and `organization_id` aligned.
+  - Auth payloads and join payloads expose both `church` and `organization` shapes.
+  - Path aliases are active: `/organization` -> `/church`, `/organizations` -> `/churches`.
+- Confirmed endpoint parity:
+  - `POST /api/auth/churches/join` and `POST /api/auth/organizations/join` both return `200`.
 - Family + household CRM linking is live:
   - household member-candidate lookup
   - family relationship graph endpoints
@@ -66,9 +76,21 @@ Last updated: February 23, 2026
 - Mobile Church Life polish shipped:
   - Family Tree grouped lanes (spouse/parents/children/siblings/extended)
   - non-critical Church Life modules now fail soft (no full-screen global crash from one failing endpoint)
+- March 3, 2026 hardening + payload safety:
+  - Event ticket/public event responses now sanitize oversized `posterDataUrl` and expose `posterDataTooLarge=true` when suppressed.
+  - Event create/update poster input is validated server-side (`EVENT_POSTER_TOO_LARGE`) to fail with explicit guidance instead of generic gateway failures.
+  - Admin web event-poster upload now optimizes/compresses images client-side before submit to reduce `413 Request Entity Too Large` risk.
+- March 13-14, 2026 production hardening:
+  - End-to-end smoke passed for health, admin auth, giving, ITN validation, Growth gating, Church Life routes, volunteer governance, small groups meetings/attendance, broadcasts, and cache-busted admin assets.
+  - Android standalone push was repaired by configuring Expo Android FCM V1 credentials and correcting Google IAM on the Firebase service account.
+  - Mobile app shared login now preserves privileged church staff/admin sessions instead of dropping them into member flow after sign-in.
 - Login routing rule (mandatory):
   - `member` role uses `POST /api/auth/login/member`
-  - `volunteer`, `pastor`, `admin`, `super` use `POST /api/auth/login/admin` (+ OTP challenge verify when returned)
+  - `accountant`, `finance`, `pastor`, `admin`, `super`, `volunteer`, `usher`, `teacher` use `POST /api/auth/login/admin` (+ OTP challenge verify when returned)
+  - Mobile shared-login guardrail:
+    - App form may look shared, but it must prefer `POST /api/auth/login/admin` first for church staff/admin-capable accounts.
+    - Only fall back to member login when server explicitly returns `Admin login required`.
+    - Do not let the first `/api/auth/me` hydration overwrite a privileged auth response with a lower member profile.
 - Operational guardrail:
   - Prefer SSH + `tmux` for all production operations. DigitalOcean web console can disconnect during long/interactive tasks.
 - Account-holder recommendation for church onboarding:
@@ -80,6 +102,7 @@ Last updated: February 23, 2026
   - `npm run migrate`
   - `npm run -s migrate:drift`
   - PM2 restart + local/public health checks
+  - required payment reliability schema checks (`payment_events`, `webhook_inbox`, `payment_reconciliation_incidents`, `webhook_alert_incidents`)
 - Run from your Mac:
 ```bash
 cd /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api
@@ -92,6 +115,127 @@ DRY_RUN=1 bash scripts/deploy-prod-from-mac.sh
 
 # Fail if local git tree is dirty
 REQUIRE_CLEAN_GIT=1 bash scripts/deploy-prod-from-mac.sh
+```
+
+### Operator gotchas (high-frequency)
+- Do not run Mac absolute paths (for example `/Users/...`) on the droplet shell.
+  - On droplet, always use `/var/www/churpay/repo/churpay-api`.
+- Do not use placeholder tokens like `TOKEN="YOUR_FRESH_ADMIN_TOKEN"` during smoke tests.
+  - Always perform a fresh admin login + OTP verify first, then use the returned JWT.
+- For admin OTP flows, read challenge from:
+  - `.twoFactor.challengeId` (not top-level `.challengeId`).
+- If API returns `401 Unauthorized` during smoke:
+  - verify token is non-empty,
+  - verify token role is `admin` via `/api/auth/me`,
+  - retry with a newly issued token.
+
+### Canonical web deploy from Mac
+- Always deploy web via `/Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/scripts/deploy-droplet.sh`.
+- Run:
+```bash
+cd /Users/mzizimzwakhe/Documents/Churpay-demo
+bash churpay-web/scripts/deploy-droplet.sh
+```
+- This script syncs `churpay-web/dist` to `/var/www/churpay/repo/churpay-web/dist` and reloads Nginx.
+
+### Fast release sequence (used successfully on February 26, 2026)
+1) API deploy from Mac:
+```bash
+cd /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api
+bash scripts/deploy-prod-from-mac.sh
+```
+2) Web deploy from Mac:
+```bash
+cd /Users/mzizimzwakhe/Documents/Churpay-demo
+bash churpay-web/scripts/deploy-droplet.sh
+```
+3) Post-deploy smoke (core checks):
+```bash
+cd /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api
+BASE_URL=https://api.churpay.com \
+REQUIRE_MEMBER_LOGIN=0 \
+ONBOARDING_ENABLED=0 \
+ADMIN_TOKEN=YOUR_ADMIN_TOKEN \
+bash scripts/smoke-prod.sh
+```
+4) Organization alias check:
+```bash
+curl -i -sS https://api.churpay.com/api/auth/organizations/join \
+  -H "Content-Type: application/json" \
+  -d '{"joinCode":"GCCOC-1234"}' | sed -n '1,40p'
+
+curl -i -sS https://api.churpay.com/api/auth/churches/join \
+  -H "Content-Type: application/json" \
+  -d '{"joinCode":"GCCOC-1234"}' | sed -n '1,40p'
+```
+5) Mobile OTA rollout:
+```bash
+cd /Users/mzizimzwakhe/Documents/Churpay-demo
+npx eas update --branch production --message "Org alias + member routing precedence fixes"
+```
+
+Latest known mobile auth hotfix rollout:
+```bash
+cd /Users/mzizimzwakhe/Documents/Churpay-demo
+npx eas update --branch production --message "fix: keep church admin sessions privileged on mobile login"
+```
+
+### Release gate caveat (Mac local env)
+- `scripts/release-gate.sh` can fail locally on DB drift with:
+  - `self-signed certificate in certificate chain`
+- This indicates local CA trust/env mismatch, not necessarily production drift.
+- Source of truth remains server-side deploy checks:
+  - remote `npm run -s migrate:drift`
+  - `/health` check
+  - smoke script pass
+
+### Mac-first then server check (strict sequence)
+1) On Mac, deploy:
+```bash
+cd /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api
+bash scripts/deploy-prod-from-mac.sh
+```
+
+2) On Mac, run post-deploy server verification (single SSH from Mac, no nested SSH):
+```bash
+ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=6 root@178.62.81.206 '
+set -euo pipefail
+cd /var/www/churpay/repo/churpay-api
+npm run -s migrate:drift
+curl -fsS https://api.churpay.com/health | jq .
+DATABASE_URL="$(sed -n "s/^DATABASE_URL=//p" /etc/churpay/churpay-api.env | head -n1)"
+psql "$DATABASE_URL" -P pager=off -c "select to_regclass('\''public.webhook_inbox'\'') as webhook_inbox_table;"
+psql "$DATABASE_URL" -P pager=off -c "select to_regclass('\''public.payment_reconciliation_incidents'\'') as payment_reconciliation_incidents_table;"
+pm2 status churpay-api
+'
+```
+
+Important:
+- Do not run `ssh root@178.62.81.206` again from inside an existing `root@churpay-api` shell.
+- If you are already on server, run server commands directly without another `ssh`.
+
+### Webhook inbox ops (Phase 2 reliability)
+- Use the canonical ops CLI: `node scripts/webhook-inbox-ops.mjs`.
+- Run on production host from `/var/www/churpay/repo/churpay-api`.
+
+```bash
+# Summary counts per status
+npm run -s webhook:ops -- summary --provider payfast
+
+# Inspect latest dead letters
+npm run -s webhook:ops -- list --provider payfast --status DEAD_LETTER --limit 20
+
+# Re-queue one webhook row by id
+npm run -s webhook:ops -- retry-id --provider payfast --id <WEBHOOK_INBOX_ID>
+
+# Re-queue recent dead letters in batch
+npm run -s webhook:ops -- retry --provider payfast --status DEAD_LETTER --limit 50
+
+# Force immediate processing pass
+npm run -s webhook:ops -- process --provider payfast --limit 50
+
+# Inspect webhook alert incidents
+npm run -s webhook:ops -- alerts --provider payfast --status OPEN --limit 50
 ```
 
 ## 2) Environment Variables
@@ -136,7 +280,7 @@ REQUIRE_CLEAN_GIT=1 bash scripts/deploy-prod-from-mac.sh
 - `SUPER_LOGIN_2FA_ENABLED=true`
 - `LOGIN_2FA_TTL_MINUTES=15`
 - `LOGIN_2FA_MAX_ATTEMPTS=5`
-- `PUSH_PROVIDER=log` (set to `expo` to send real push notifications)
+- `PUSH_PROVIDER=log` (production should be `expo` to send real push notifications)
 - `EXPO_ACCESS_TOKEN=` (optional, recommended when using Expo push)
 - `NOTIFICATION_JOBS_ENABLED=false` (set to `true` to run birthday + cash reminder jobs)
 - `NOTIFICATION_JOBS_INTERVAL_MS=900000`
@@ -144,18 +288,49 @@ REQUIRE_CLEAN_GIT=1 bash scripts/deploy-prod-from-mac.sh
 - `BIRTHDAY_NOTIFICATIONS_ENABLED=true`
 - `CASH_SATURDAY_REMINDER_ENABLED=false`
 - `CASH_SATURDAY_REMINDER_HOUR_LOCAL=19`
+- `CHECKIN_APOLOGY_REMINDER_ENABLED=false`
+- `CHECKIN_APOLOGY_REMINDER_HOUR_LOCAL=20`
+- `WEBHOOK_ALERT_ENABLED=true`
+- `WEBHOOK_ALERT_INTERVAL_MS=60000`
+- `WEBHOOK_ALERT_PROVIDER=payfast`
+- `WEBHOOK_ALERT_WINDOW_MINUTES=15`
+- `WEBHOOK_ALERT_DEAD_LETTER_THRESHOLD=5`
+- `WEBHOOK_ALERT_DEAD_LETTER_CRITICAL_THRESHOLD=20`
+- `WEBHOOK_ALERT_NOTIFY_COOLDOWN_MINUTES=60`
+- `WEBHOOK_ALERT_SAMPLE_LIMIT=200`
 - `RATE_LIMIT_WINDOW_MS=900000`
 - `RATE_LIMIT_MAX=300`
+- `RATE_LIMIT_AUTH_MULTIPLIER=4` (applies higher burst allowance to authenticated user identities)
+- `RATE_LIMIT_CHURCH_MULTIPLIER=2` (applies higher burst allowance to church-scoped identities)
+- `RATE_LIMIT_BUCKET_MAX=50000` (caps in-memory global rate-limit bucket cardinality)
 - `AUTH_RATE_LIMIT_WINDOW_MS=900000`
 - `AUTH_RATE_LIMIT_MAX=30`
+- `AUTH_RATE_LIMIT_BUCKET_MAX=25000` (caps in-memory auth rate-limit bucket cardinality)
+- `AUTH_IDENTIFIER_WINDOW_MS=900000` (per-identifier login failure rolling window)
+- `AUTH_IDENTIFIER_MAX_FAILURES=8` (lock threshold per email/phone in the window)
+- `AUTH_IDENTIFIER_LOCK_MS=900000` (temporary lock duration after threshold)
+- `AUTH_IDENTIFIER_CACHE_MAX=20000` (in-memory cap for identifier lock cache)
+- `EXPOSE_ROUTE_INSPECTOR=false` (keep `/routes` and `/api/routes` disabled in production)
 - `DEMO_MODE=false`
 
 ### Security notes
 - In production, app boot fails if `JWT_SECRET` is missing.
 - In production, app boot fails if CORS allowlist is empty.
 - In production, app boot fails if super routes are enabled but super credentials are missing.
+- In production, app boot fails if `DEMO_MODE=true`.
 - In production, DB boot fails if `PGSSLINSECURE=true`.
 - In production, DB uses strict TLS verification; if `DATABASE_CA_CERT` is missing it uses the system CA trust store.
+
+### Android standalone push prerequisites (mandatory for real device push)
+- Expo/EAS project must have Android `Push Notifications (FCM V1)` configured for package `com.churgroup.churpaydemo`.
+- Production API must run with:
+  - `PUSH_PROVIDER=expo`
+  - `NOTIFICATION_JOBS_ENABLED=true` when scheduled reminders are expected
+- Current Firebase/Google Cloud project for Android push is `churpay-30082`.
+- The Expo-uploaded service account must have:
+  - principal: `churpay-analytics@churpay-30082.iam.gserviceaccount.com`
+  - role: `Firebase Cloud Messaging API Admin` (`roles/firebasecloudmessaging.admin`)
+- `Firebase Cloud Messaging API` must be enabled in Google Cloud for that project.
 
 ### Credential handling (mandatory)
 - Store final production secrets in a password manager/vault (do not keep only in shell history).
@@ -281,7 +456,12 @@ sudo certbot --nginx -d api.churpay.com -m YOUR_EMAIL_ADDRESS --agree-tos --no-e
 sudo systemctl reload nginx
 ```
 
-## 4) Standard Deploy / Update Steps
+## 4) Legacy Manual Server Flow (fallback only)
+
+This section is a fallback when the canonical Mac deploy scripts cannot be used.
+Primary path remains:
+- API: `bash /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api/scripts/deploy-prod-from-mac.sh`
+- Web: `bash /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-web/scripts/deploy-droplet.sh`
 
 ```bash
 cd /var/www/churpay/repo
@@ -296,6 +476,7 @@ if ! npm ci --omit=dev; then
 fi
 # Migration script auto-loads /etc/churpay/churpay-api.env (or CHURPAY_ENV_FILE if set).
 npm run migrate
+npm run -s migrate:drift
 
 pm2 restart /var/www/churpay/repo/churpay-api/deploy/ecosystem.config.cjs --only churpay-api --update-env
 pm2 save
@@ -304,8 +485,8 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-### Exact server deploy/restart + curl (authoritative)
-Use this exact sequence for backend rollout on production:
+### Exact server deploy/restart + curl (fallback only)
+Use this only when canonical Mac deploy scripts are unavailable.
 
 ```bash
 ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=6 root@178.62.81.206
@@ -313,8 +494,11 @@ tmux new -As churpay
 cd /var/www/churpay/repo/churpay-api
 set -euo pipefail
 
-npm install --omit=dev
+if ! npm ci --omit=dev; then
+  npm install --omit=dev
+fi
 npm run migrate
+npm run -s migrate:drift
 pm2 restart deploy/ecosystem.config.cjs --only churpay-api --update-env
 pm2 save
 
@@ -404,8 +588,11 @@ API=/var/www/churpay/repo/churpay-api
 APP_CFG=/var/www/churpay/repo/churpay-api/deploy/ecosystem.config.cjs
 
 cd "$API"
-npm install --omit=dev
+if ! npm ci --omit=dev; then
+  npm install --omit=dev
+fi
 npm run migrate
+npm run -s migrate:drift
 pm2 restart "$APP_CFG" --only churpay-api --update-env
 pm2 save
 
@@ -464,8 +651,8 @@ ADMIN_OTP=YOUR_ADMIN_OTP_IF_REQUIRED \
 MEMBER_IDENTIFIER=YOUR_MEMBER_EMAIL_OR_PHONE \
 MEMBER_PASSWORD=YOUR_MEMBER_PASSWORD \
 MEMBER_OTP=YOUR_MEMBER_OTP_IF_REQUIRED \
-EXPECTED_ADMIN_APP_VERSION=20260220e \
-EXPECTED_ADMIN_STYLE_VERSION=20260220h \
+EXPECTED_ADMIN_APP_VERSION=20260313u \
+EXPECTED_ADMIN_STYLE_VERSION=20260313u \
 bash scripts/smoke-prod.sh
 ```
 
@@ -478,6 +665,7 @@ Pass criteria for the automated smoke script:
 - `Church Life endpoints` return `200` (not `404/503`).
 - `broadcast templates/audiences` return `200`.
 - `/admin/` contains cache-busted `/admin/app.js?v=...` and `/admin/styles.css?v=...`, and those assets return `200`.
+- Organization alias join endpoint returns `200` and JSON includes both `church` and `organization`.
 
 ### Manual critical checks
 ```bash
@@ -731,9 +919,128 @@ done
 3. If status codes are healthy (`200/401/403` and not `404/503`), redeploy admin static files and cache-bust.
 4. If only public is broken but local `127.0.0.1:8080` is healthy, inspect Nginx override rules before touching app code.
 
-## 9) ChurPay Growth (Phase 1) Runbook
+### K) Event create/update returns `413 Request Entity Too Large`
+This is usually an oversized poster payload (`posterDataUrl`) from admin web upload.
 
-### 9.1 Deploy commands (API + admin/super static)
+1. Validate API body-size setting:
+```bash
+pm2 env 0 | egrep '^JSON_BODY_LIMIT='
+```
+2. Validate direct API error payload for poster uploads:
+```bash
+curl -i -sS https://api.churpay.com/api/admin/church-life/events \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"test","startsAt":"2026-03-03T08:00:00Z","status":"DRAFT","posterDataUrl":"data:image/png;base64,...."}' | sed -n '1,120p'
+```
+3. Expected safe failure for oversize poster payload:
+  - HTTP `413`
+  - `code: "EVENT_POSTER_TOO_LARGE"`
+4. Use poster URL instead of base64 payload for very large images, or upload smaller/compressed image.
+5. If this started after a frontend update, redeploy admin static files (`public/admin/index.html`, `public/admin/app.js`, `public/admin/styles.css`) and hard refresh browser.
+
+### L) Tickets/give flow returns oversized response (`513` in proxy/client)
+Root cause is typically large embedded event poster payloads.
+
+1. Validate public event payload size and poster suppression:
+```bash
+EVENT_ID="<event_uuid>"
+curl -sS "https://api.churpay.com/api/public/church-life/events/$EVENT_ID" | jq '{posterDataLen:(.event.posterDataUrl|length), posterDataTooLarge:.event.posterDataTooLarge}'
+```
+2. Expected on oversized posters:
+  - `posterDataUrl` is `null`
+  - `posterDataTooLarge` is `true`
+3. If `posterDataUrl` is still large/non-null for oversized posters, redeploy API via canonical Mac script:
+```bash
+cd /Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api
+bash scripts/deploy-prod-from-mac.sh
+```
+4. Re-test ticket endpoint with fresh auth token to avoid false `401 Unauthorized` during troubleshooting.
+
+### M) Notifications/alerts show WARN and no devices receive push
+1. Check reliability summary with a valid admin token:
+```bash
+BASE="http://127.0.0.1:8080"
+curl -sS "$BASE/api/admin/operations/reliability/notifications/summary" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" | jq '{severity,alerts,pushHealth,configuration}'
+```
+2. Expected WARN indicators when push is not configured/registered:
+  - `alerts` includes `push_provider_misconfigured` and/or `no_active_push_tokens`
+  - `configuration.expoAccessTokenConfigured=false`
+  - `pushHealth.activeTokens=0`
+3. Check device-token coverage:
+```bash
+set -a; source /etc/churpay/churpay-api.env; set +a
+psql "$DATABASE_URL" -c "
+select m.email, pt.platform, left(pt.token,40)||'...' as token, pt.last_seen_at
+from push_tokens pt
+join members m on m.id=pt.member_id
+where lower(m.email) in (lower('churpayonline@gmail.com'), lower('mphobmzizi@gmail.com'))
+  and pt.revoked_at is null
+order by pt.last_seen_at desc;
+"
+```
+4. If no rows return:
+  - verify device build includes push entitlements/permissions,
+  - verify user accepted OS notification permission in app settings,
+  - re-login on device and trigger token registration again.
+5. If rows exist but pushes still fail:
+  - verify `PUSH_PROVIDER=expo`,
+  - verify Expo Android FCM V1 credentials are present for the production app in Expo/EAS,
+  - verify `churpay-analytics@churpay-30082.iam.gserviceaccount.com` has `roles/firebasecloudmessaging.admin`,
+  - verify Google Cloud `Firebase Cloud Messaging API` is enabled for `churpay-30082`,
+  - set `EXPO_ACCESS_TOKEN` in `/etc/churpay/churpay-api.env`,
+  - restart API with `pm2 restart ... --update-env`,
+  - resend a test notification and recheck summary.
+
+### N) Church admin signs into mobile app but lands as member
+1. Confirm app has the latest OTA:
+```bash
+cd /Users/mzizimzwakhe/Documents/Churpay-demo
+npx eas update:list --branch production --limit 5
+```
+2. On device:
+  - fully close app,
+  - reopen once or twice,
+  - sign out,
+  - sign in again.
+3. Verify account role in production DB:
+```bash
+set -a; source /etc/churpay/churpay-api.env; set +a
+psql "$DATABASE_URL" -P pager=off -c "
+select id, email, phone, role, church_id, updated_at
+from members
+where lower(email) = lower('greatcommissionchurch07@gmail.com')
+   or phone = '0820872854'
+order by updated_at desc;
+"
+```
+4. Verify admin auth route response shape:
+```bash
+curl -sS -X POST https://api.churpay.com/api/auth/login/admin \
+  -H "Content-Type: application/json" \
+  -d '{"identifier":"greatcommissionchurch07@gmail.com","password":"YOUR_PASSWORD"}' | jq '{hasToken:(.token!=null), challengeId:(.twoFactor.challengeId // null), error:(.error // null)}'
+```
+5. Expected behavior:
+  - staff/admin-capable account returns token or OTP challenge from `/api/auth/login/admin`
+  - plain member account returns `403` + `Admin login required`
+6. If OTP verify succeeds, confirm `/api/auth/me` shows the same privileged role:
+```bash
+curl -sS https://api.churpay.com/api/auth/me \
+  -H "Authorization: Bearer $ADMIN_TOKEN" | jq '{role:(.member.role // .profile.role // null), churchId:(.member.churchId // .profile.churchId // null)}'
+```
+7. If `/api/auth/me` returns a staff/admin role but the app still opens member flow, redeploy the latest OTA and retest mobile auth routing.
+
+## 9) ChurPay Growth (Phase 1) Historical Reference (non-authoritative)
+
+This section is kept for historical context only.
+
+Do not use this section as the primary production deploy procedure.
+Primary production deploy procedure is in section `1`:
+- API: `scripts/deploy-prod-from-mac.sh`
+- Web: `churpay-web/scripts/deploy-droplet.sh`
+
+### 9.1 Historical deploy commands (API + admin/super static)
 From Mac:
 ```bash
 HOST=root@178.62.81.206
@@ -986,8 +1293,17 @@ Status key: `DONE`, `PARTIAL`, `NOT_STARTED`
   - API endpoint shipped: `GET /api/admin/church-life/audit-logs`
 
 #### Required next build slice (current)
-1. Add per-church staff policy overrides UI (keep global defaults as fallback baseline).
-2. Add phase-3 predictive scoring for at-risk members and automated campaign triggers.
+1. `DONE` Per-church staff policy overrides UI shipped (global defaults remain fallback baseline).
+2. `DONE` Add phase-3 predictive scoring for at-risk members and automated campaign triggers.
+   - Daily idempotent auto-campaign runner added:
+     - table: `church_growth_auto_campaign_runs`
+     - key: `AT_RISK_PREDICTED_HIGH_INAPP`
+     - guardrail: one run per church per day (`church_id + campaign_key + run_date` unique)
+   - Controlled by env:
+     - `CHURCH_GROWTH_AUTO_CAMPAIGNS_ENABLED` (default `false`)
+     - `CHURCH_GROWTH_AT_RISK_AUTO_CAMPAIGN_MIN_AUDIENCE` (default `5`)
+     - `CHURCH_GROWTH_AT_RISK_AUTO_CAMPAIGN_TITLE`
+     - `CHURCH_GROWTH_AT_RISK_AUTO_CAMPAIGN_BODY`
 3. Add WhatsApp provider integration behind consent + template approval controls (optional, feature-flagged).
 
 ### 9.8 Phase 2 CRM API smoke tests

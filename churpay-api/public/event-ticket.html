@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Event Ticket | ChurPay</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f3f6fb;
+        --card: #ffffff;
+        --border: #d9e2f0;
+        --text: #0f1a2c;
+        --muted: #52607a;
+        --primary: #06accb;
+        --primary-dark: #008aa7;
+        --danger: #c62828;
+        --ok-bg: #eaf9f0;
+        --ok-border: #bde6cf;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: linear-gradient(180deg, #eff3fa 0%, #f8fbff 100%);
+        color: var(--text);
+      }
+      .wrap {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 24px 16px 40px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 18px;
+        box-shadow: 0 12px 30px rgba(8, 38, 86, 0.08);
+      }
+      .poster-wrap {
+        margin: 0 0 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        background: #eef5ff;
+      }
+      .poster-wrap img {
+        display: block;
+        width: 100%;
+        max-height: 420px;
+        object-fit: contain;
+        background: #eef5ff;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.45rem;
+      }
+      .meta {
+        margin: 0 0 8px;
+        color: var(--muted);
+      }
+      .pill {
+        display: inline-block;
+        margin-top: 4px;
+        border-radius: 999px;
+        padding: 6px 10px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.86rem;
+      }
+      .pill.ok {
+        background: var(--ok-bg);
+        border-color: var(--ok-border);
+        color: #1f6f46;
+      }
+      .ticket {
+        margin-top: 16px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: #f8fbff;
+        padding: 14px;
+      }
+      .ticket-code {
+        font-size: 1.1rem;
+        font-weight: 800;
+        margin: 0 0 8px;
+      }
+      .qr-wrap {
+        display: flex;
+        justify-content: center;
+        margin: 12px 0;
+      }
+      .qr-wrap img {
+        width: 220px;
+        height: 220px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: #fff;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 130px 1fr;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      .k {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .v {
+        color: var(--text);
+        font-size: 0.95rem;
+        word-break: break-word;
+      }
+      .btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+      }
+      button,
+      .btn {
+        border: 0;
+        border-radius: 999px;
+        padding: 11px 16px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      .btn.primary {
+        background: var(--primary);
+        color: #fff;
+      }
+      .btn.primary:hover {
+        background: var(--primary-dark);
+      }
+      .btn.secondary {
+        background: #edf3ff;
+        color: #184f87;
+      }
+      .msg {
+        margin-top: 14px;
+        padding: 11px 12px;
+        border-radius: 10px;
+        border: 1px solid #c8e7f3;
+        background: #f3fbff;
+        color: #0b5270;
+        white-space: pre-wrap;
+      }
+      .msg.error {
+        border-color: #f1c8c8;
+        background: #fff5f5;
+        color: var(--danger);
+      }
+      .app-open {
+        margin: 0 0 12px;
+        border: 1px solid #c8e7f3;
+        background: #f3fbff;
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+      .app-open p {
+        margin: 0;
+        color: #0b5270;
+        font-size: 0.92rem;
+      }
+      .app-open .actions {
+        margin-top: 8px;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .app-open .link {
+        align-self: center;
+        color: #0b5270;
+        font-size: 0.9rem;
+        text-decoration: underline;
+      }
+      .hidden {
+        display: none !important;
+      }
+      @media (max-width: 680px) {
+        .row {
+          grid-template-columns: 1fr;
+          gap: 2px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="card">
+        <div id="openAppWrap" class="app-open hidden">
+          <p>Have the ChurPay app? Open your ticket in-app for faster venue check-in.</p>
+          <div class="actions">
+            <button id="openAppBtn" class="secondary" type="button">Open in app</button>
+            <a id="stayWebLink" class="link" href="#">Continue on web</a>
+          </div>
+        </div>
+
+        <div id="posterWrap" class="poster-wrap hidden">
+          <img id="posterImage" alt="Event poster" loading="lazy" />
+        </div>
+
+        <h1 id="title">Event ticket</h1>
+        <p id="when" class="meta">Loading ticket…</p>
+        <p id="venue" class="meta"></p>
+        <span id="statusBadge" class="pill hidden"></span>
+
+        <div id="ticketCard" class="ticket hidden">
+          <p id="ticketCode" class="ticket-code"></p>
+          <div class="qr-wrap"><img id="qrImage" alt="Ticket QR" /></div>
+          <div class="row"><div class="k">Ticket holder</div><div id="holderName" class="v"></div></div>
+          <div class="row"><div class="k">Email</div><div id="holderEmail" class="v">-</div></div>
+          <div class="row"><div class="k">Phone</div><div id="holderPhone" class="v">-</div></div>
+          <div class="row"><div class="k">Ticket link</div><div class="v"><a id="ticketLink" href="#" target="_blank" rel="noopener">Open ticket link</a></div></div>
+          <div id="checkedInRow" class="row hidden"><div class="k">Checked in at</div><div id="checkedInAt" class="v"></div></div>
+          <div class="btns">
+            <button id="copyBtn" class="secondary" type="button">Copy ticket code</button>
+            <a id="registerLink" class="btn primary hidden" href="#" target="_blank" rel="noopener">Open event page</a>
+          </div>
+        </div>
+
+        <div id="message" class="msg hidden"></div>
+      </section>
+    </main>
+
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const ticketParam = String(params.get("ticket") || "").trim();
+      const msg = document.getElementById("message");
+      const titleEl = document.getElementById("title");
+      const whenEl = document.getElementById("when");
+      const venueEl = document.getElementById("venue");
+      const statusBadge = document.getElementById("statusBadge");
+      const ticketCard = document.getElementById("ticketCard");
+      const ticketCodeEl = document.getElementById("ticketCode");
+      const qrImage = document.getElementById("qrImage");
+      const holderNameEl = document.getElementById("holderName");
+      const holderEmailEl = document.getElementById("holderEmail");
+      const holderPhoneEl = document.getElementById("holderPhone");
+      const ticketLinkEl = document.getElementById("ticketLink");
+      const checkedInRow = document.getElementById("checkedInRow");
+      const checkedInAtEl = document.getElementById("checkedInAt");
+      const registerLink = document.getElementById("registerLink");
+      const copyBtn = document.getElementById("copyBtn");
+      const posterWrap = document.getElementById("posterWrap");
+      const posterImage = document.getElementById("posterImage");
+      const openAppWrap = document.getElementById("openAppWrap");
+      const openAppBtn = document.getElementById("openAppBtn");
+      const stayWebLink = document.getElementById("stayWebLink");
+
+      let ticketData = null;
+
+      function setMessage(text, isError = false) {
+        msg.classList.remove("hidden");
+        msg.classList.toggle("error", !!isError);
+        msg.textContent = text || "";
+      }
+
+      function clearMessage() {
+        msg.classList.add("hidden");
+        msg.classList.remove("error");
+        msg.textContent = "";
+      }
+
+      function formatDate(value) {
+        const date = value ? new Date(value) : null;
+        if (!date || Number.isNaN(date.getTime())) return "TBA";
+        return date.toLocaleString();
+      }
+
+      function buildAppTicketUrl() {
+        const encoded = encodeURIComponent(ticketParam || "");
+        return `churpaydemo://event-ticket?ticket=${encoded}`;
+      }
+
+      function buildStayWebUrl() {
+        const url = new URL(window.location.href);
+        url.searchParams.set("web", "1");
+        return `${url.pathname}${url.search}`;
+      }
+
+      function openInApp() {
+        if (!ticketParam) return;
+        window.location.href = buildAppTicketUrl();
+      }
+
+      function maybeAutoOpenApp() {
+        if (!ticketParam) return;
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+        if (!isMobile) return;
+        openAppWrap.classList.remove("hidden");
+        stayWebLink.href = buildStayWebUrl();
+        openAppBtn.addEventListener("click", openInApp);
+        if (String(params.get("web") || "").trim() === "1") return;
+        const onceKey = `churpay_event_ticket_open_attempt_${ticketParam.slice(0, 24)}`;
+        if (window.sessionStorage && sessionStorage.getItem(onceKey) === "1") return;
+        try {
+          if (window.sessionStorage) sessionStorage.setItem(onceKey, "1");
+        } catch (_err) {
+          // Ignore storage errors.
+        }
+        openInApp();
+      }
+
+      function renderTicket(payload) {
+        const ticket = payload?.ticket || {};
+        const event = payload?.event || ticket?.event || {};
+        ticketData = ticket;
+
+        titleEl.textContent = event?.title || "Event ticket";
+        whenEl.textContent = `When: ${formatDate(event?.startsAt)}`;
+        venueEl.textContent = event?.venue ? `Venue: ${event.venue}` : "";
+
+        const status = String(ticket?.status || "REGISTERED").trim().toUpperCase();
+        statusBadge.classList.remove("hidden");
+        statusBadge.textContent = status.replace(/_/g, " ");
+        statusBadge.classList.toggle("ok", status === "CHECKED_IN");
+
+        ticketCodeEl.textContent = ticket?.ticketCode ? `Ticket code: ${ticket.ticketCode}` : "Event ticket";
+        holderNameEl.textContent = ticket?.holderName || "Ticket holder";
+        holderEmailEl.textContent = ticket?.holderEmail || "-";
+        holderPhoneEl.textContent = ticket?.holderPhone || "-";
+
+        const qrUrl = String(ticket?.qrImageUrl || "").trim();
+        if (qrUrl) {
+          qrImage.src = qrUrl;
+        } else {
+          qrImage.removeAttribute("src");
+        }
+
+        const webTicketUrl = String(ticket?.webTicketUrl || window.location.href).trim();
+        ticketLinkEl.href = webTicketUrl;
+
+        if (status === "CHECKED_IN" && ticket?.checkedInAt) {
+          checkedInAtEl.textContent = formatDate(ticket.checkedInAt);
+          checkedInRow.classList.remove("hidden");
+        } else {
+          checkedInRow.classList.add("hidden");
+        }
+
+        const eventPoster = String(event?.posterDataUrl || event?.posterUrl || "").trim();
+        if (eventPoster) {
+          posterImage.src = eventPoster;
+          posterWrap.classList.remove("hidden");
+        } else {
+          posterImage.removeAttribute("src");
+          posterWrap.classList.add("hidden");
+        }
+
+        const eventId = String(event?.id || "").trim();
+        if (eventId) {
+          registerLink.href = `/event-register.html?eventId=${encodeURIComponent(eventId)}`;
+          registerLink.classList.remove("hidden");
+        } else {
+          registerLink.classList.add("hidden");
+        }
+
+        ticketCard.classList.remove("hidden");
+      }
+
+      async function loadTicket() {
+        if (!ticketParam) {
+          setMessage("Missing ticket in link.", true);
+          return;
+        }
+        const response = await fetch(`/api/public/church-life/events/ticket?ticket=${encodeURIComponent(ticketParam)}`);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data?.ticket) {
+          throw new Error(data?.error || "Could not load ticket.");
+        }
+        renderTicket(data);
+      }
+
+      copyBtn.addEventListener("click", async () => {
+        const code = String(ticketData?.ticketCode || "").trim();
+        if (!code) return;
+        try {
+          await navigator.clipboard.writeText(code);
+          setMessage("Ticket code copied.");
+        } catch (_err) {
+          setMessage("Could not copy ticket code. Copy it manually.", true);
+        }
+      });
+
+      maybeAutoOpenApp();
+      clearMessage();
+      loadTicket().catch((err) => {
+        setMessage(String(err?.message || "Could not load ticket."), true);
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChurPay Admin Home Mockup</title>
+  <style>
+    :root {
+      --bg: #f7f9fc;
+      --card: #ffffff;
+      --text: #0b1324;
+      --muted: #667085;
+      --border: #e4e8f0;
+      --primary: #0ea5a3;
+      --accent: #1f2b4f;
+      --focus: #e6f7fa;
+      --on-primary: #ffffff;
+      --radius-sm: 12px;
+      --radius-md: 16px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-md: 12px;
+      --space-lg: 20px;
+      --space-xl: 28px;
+      --space-xxl: 36px;
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+      --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 34px;
+      background: #edf2f6;
+      color: var(--text);
+      font-family: var(--font);
+    }
+
+    .gallery {
+      display: grid;
+      gap: 42px;
+      justify-items: center;
+    }
+
+    .mockup {
+      width: 1580px;
+      min-height: 1020px;
+      background: var(--bg);
+      border-radius: 36px;
+      overflow: hidden;
+      box-shadow: 0 28px 90px rgba(11, 19, 36, 0.12);
+      display: grid;
+      grid-template-columns: 236px 1fr;
+    }
+
+    .sidebar {
+      background: #162543;
+      color: rgba(255, 255, 255, 0.9);
+      padding: 28px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .brand-mark {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--primary);
+      box-shadow: 0 0 0 6px rgba(14, 165, 163, 0.18);
+    }
+
+    .brand-wordmark .dark {
+      color: #dce8ff;
+    }
+
+    .brand-wordmark .teal {
+      color: #25c8c5;
+    }
+
+    .nav {
+      display: grid;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .nav-item {
+      padding: 12px 14px;
+      border-radius: 16px;
+      color: rgba(255, 255, 255, 0.72);
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .nav-item.active {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
+
+    .sidebar-note {
+      margin-top: auto;
+      padding: 18px 16px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 13px;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.68);
+    }
+
+    .workspace {
+      padding: 28px 30px 34px;
+      display: grid;
+      gap: 22px;
+      background: var(--bg);
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .topbar-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .selector,
+    .icon-chip,
+    .profile-chip {
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.86);
+      min-height: 46px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 16px;
+      box-shadow: var(--shadow);
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .icon-chip {
+      width: 46px;
+      justify-content: center;
+      padding: 0;
+      font-size: 16px;
+    }
+
+    .profile-chip span:last-child {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: var(--focus);
+      color: var(--primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: var(--focus);
+      border: 1px solid rgba(14, 165, 163, 0.14);
+      border-radius: 28px;
+      padding: 28px;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 18px;
+    }
+
+    .hero::before,
+    .hero::after {
+      content: "";
+      position: absolute;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .hero::before {
+      width: 180px;
+      height: 180px;
+      right: -42px;
+      top: -48px;
+      background: rgba(14, 165, 163, 0.16);
+    }
+
+    .hero::after {
+      width: 132px;
+      height: 132px;
+      right: 56px;
+      bottom: -58px;
+      background: rgba(31, 43, 79, 0.08);
+    }
+
+    .label-chip {
+      align-self: flex-start;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(14, 165, 163, 0.16);
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 52px;
+      line-height: 1.02;
+      letter-spacing: -0.06em;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 720px;
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1.5;
+    }
+
+    .hero-actions,
+    .action-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .button {
+      min-height: 48px;
+      border-radius: var(--radius-pill);
+      padding: 0 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: var(--shadow);
+    }
+
+    .button.primary {
+      background: var(--primary);
+      border-color: transparent;
+      color: var(--on-primary);
+    }
+
+    .button.secondary {
+      background: rgba(255, 255, 255, 0.82);
+      border-color: rgba(14, 165, 163, 0.15);
+    }
+
+    .layout {
+      display: grid;
+      gap: 20px;
+    }
+
+    .layout.v1 {
+      grid-template-columns: 1.6fr 0.9fr;
+    }
+
+    .layout.v2 {
+      grid-template-columns: 1.2fr 0.85fr;
+    }
+
+    .stack {
+      display: grid;
+      gap: 20px;
+      align-content: start;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px 22px 20px;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+      letter-spacing: -0.03em;
+    }
+
+    .card-copy {
+      margin: 6px 0 0;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .section-chip {
+      align-self: flex-start;
+      padding: 7px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--focus);
+      color: #2d6670;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .stat-card {
+      min-height: 138px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--card);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: grid;
+      align-content: start;
+      gap: 10px;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-size: 48px;
+      line-height: 1;
+      letter-spacing: -0.05em;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .stat-note {
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .quick-card {
+      min-height: 112px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--card);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: grid;
+      align-content: space-between;
+      gap: 12px;
+    }
+
+    .quick-card.highlight {
+      background: var(--focus);
+      border-color: rgba(14, 165, 163, 0.24);
+    }
+
+    .quick-pill {
+      align-self: flex-start;
+      width: fit-content;
+      padding: 6px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(14, 165, 163, 0.12);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .quick-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .quick-meta {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .followup-list {
+      display: grid;
+      gap: 14px;
+    }
+
+    .followup-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items: center;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .followup-row:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .followup-persona {
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      background: var(--focus);
+      display: grid;
+      place-items: center;
+      color: var(--primary);
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .followup-name {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0 0 4px;
+      letter-spacing: -0.02em;
+    }
+
+    .followup-meta {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .tiny-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tiny-actions .button {
+      min-height: 40px;
+      padding: 0 14px;
+      font-size: 13px;
+      box-shadow: none;
+    }
+
+    .service-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      margin: 0;
+    }
+
+    .service-meta {
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.55;
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .progress-label {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .progress {
+      height: 10px;
+      border-radius: var(--radius-pill);
+      background: #e7edf3;
+      overflow: hidden;
+    }
+
+    .progress span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--primary);
+    }
+
+    .giving-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .giving-value {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+    }
+
+    .health-list {
+      display: grid;
+      gap: 16px;
+    }
+
+    .health-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 52px;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .health-row label {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .health-row .progress {
+      height: 8px;
+    }
+
+    .health-row .value {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .variation-badge {
+      align-self: flex-start;
+      padding: 8px 14px;
+      border-radius: var(--radius-pill);
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: var(--shadow);
+    }
+  </style>
+</head>
+<body>
+  <div class="gallery">
+    <article class="mockup" id="variation-1">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <span class="brand-wordmark"><span class="dark">Chur</span><span class="teal">Pay</span></span>
+        </div>
+        <nav class="nav">
+          <div class="nav-item active">Home</div>
+          <div class="nav-item">Finance</div>
+          <div class="nav-item">People</div>
+          <div class="nav-item">Church Life</div>
+          <div class="nav-item">Comms</div>
+          <div class="nav-item">Reports</div>
+          <div class="nav-item">Setup</div>
+        </nav>
+        <div class="sidebar-note">Variation 1 keeps the mobile app’s gentleness front and center, with the hero card and quick actions doing most of the navigation work.</div>
+      </aside>
+
+      <main class="workspace">
+        <div class="topbar">
+          <div class="topbar-group">
+            <div class="selector">Grace Church</div>
+          </div>
+          <div class="topbar-group">
+            <div class="icon-chip">🔔</div>
+            <div class="profile-chip"><span class="avatar">AM</span><span>Admin</span></div>
+          </div>
+        </div>
+
+        <section class="hero">
+          <div class="label-chip">Church Life</div>
+          <div>
+            <h1>Today at Grace Church</h1>
+            <p>Sunday Main Service starts in 1h 12m</p>
+          </div>
+          <div class="hero-actions">
+            <div class="button primary">Start Check-in</div>
+            <div class="button secondary">Create Service</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Quick actions</h2>
+              <p class="card-copy">The same app-style shortcuts, expanded into a calm desktop workspace.</p>
+            </div>
+          </div>
+          <div class="quick-grid">
+            <div class="quick-card highlight">
+              <div class="quick-pill">Church Life</div>
+              <div>
+                <div class="quick-title">Start Check-in</div>
+                <div class="quick-meta">Open the live desk for arrivals and children.</div>
+              </div>
+            </div>
+            <div class="quick-card">
+              <div class="quick-pill">Comms</div>
+              <div>
+                <div class="quick-title">Send Broadcast</div>
+                <div class="quick-meta">Reach members, volunteers, and visitors quickly.</div>
+              </div>
+            </div>
+            <div class="quick-card">
+              <div class="quick-pill">People</div>
+              <div>
+                <div class="quick-title">Add Visitor</div>
+                <div class="quick-meta">Capture new guests before the moment passes.</div>
+              </div>
+            </div>
+            <div class="quick-card">
+              <div class="quick-pill">Finance</div>
+              <div>
+                <div class="quick-title">Record Giving</div>
+                <div class="quick-meta">Add same-day giving without leaving home.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="layout v1">
+          <div class="stack">
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Ministry overview</h2>
+                  <p class="card-copy">App-style stat cards translated into a wider, easier-to-scan desktop row.</p>
+                </div>
+              </div>
+              <div class="stats-row">
+                <div class="stat-card">
+                  <div class="stat-label">Attendance</div>
+                  <p class="stat-value">148</p>
+                  <div class="stat-note">People today</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Children check-ins</div>
+                  <p class="stat-value">32</p>
+                  <div class="stat-note">Families settled in</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">First-time visitors</div>
+                  <p class="stat-value">6</p>
+                  <div class="stat-note">Today</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Needs follow-up</h2>
+                  <p class="card-copy">The mobile app’s people-first tone, translated into a desktop list with just enough action affordance.</p>
+                </div>
+              </div>
+              <div class="followup-list">
+                <div class="followup-row">
+                  <div class="followup-persona">SJ</div>
+                  <div>
+                    <p class="followup-name">Sarah Johnson</p>
+                    <div class="followup-meta">First visit • 30 minutes ago</div>
+                  </div>
+                  <div class="tiny-actions">
+                    <div class="button">Call</div>
+                    <div class="button">Message</div>
+                    <div class="button secondary">Follow Up</div>
+                  </div>
+                </div>
+                <div class="followup-row">
+                  <div class="followup-persona">NF</div>
+                  <div>
+                    <p class="followup-name">Nkosi Family</p>
+                    <div class="followup-meta">Needs welcome message</div>
+                  </div>
+                  <div class="tiny-actions">
+                    <div class="button">Call</div>
+                    <div class="button">Message</div>
+                    <div class="button secondary">Follow Up</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="stack">
+            <section class="card">
+              <div class="section-chip">Current service</div>
+              <div>
+                <p class="service-title">Sunday Celebration</p>
+                <div class="service-meta">
+                  <span>09:00 – 11:30</span>
+                  <span>Main Sanctuary</span>
+                </div>
+              </div>
+              <div>
+                <div class="progress-label">Volunteers 14 / 16</div>
+                <div class="progress"><span style="width:87.5%"></span></div>
+              </div>
+              <div class="button primary">Manage Service</div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Giving summary</h2>
+                  <p class="card-copy">Clean and pastoral, with the same soft emphasis the app uses for important totals.</p>
+                </div>
+              </div>
+              <div class="giving-grid">
+                <div class="stat-card" style="min-height: 120px;">
+                  <div class="stat-label">Today</div>
+                  <div class="giving-value">R 6,800</div>
+                </div>
+                <div class="stat-card" style="min-height: 120px;">
+                  <div class="stat-label">This Month</div>
+                  <div class="giving-value">R 41,900</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Church health</h2>
+                  <p class="card-copy">Quiet progress indicators instead of bright analytics widgets.</p>
+                </div>
+              </div>
+              <div class="health-list">
+                <div class="health-row"><label>Attendance</label><div class="progress"><span style="width:87%"></span></div><div class="value">87%</div></div>
+                <div class="health-row"><label>Giving</label><div class="progress"><span style="width:92%"></span></div><div class="value">92%</div></div>
+                <div class="health-row"><label>Follow-ups</label><div class="progress"><span style="width:76%"></span></div><div class="value">76%</div></div>
+                <div class="health-row"><label>Volunteers</label><div class="progress"><span style="width:90%"></span></div><div class="value">90%</div></div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </article>
+
+    <article class="mockup" id="variation-2">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <span class="brand-wordmark"><span class="dark">Chur</span><span class="teal">Pay</span></span>
+        </div>
+        <nav class="nav">
+          <div class="nav-item active">Home</div>
+          <div class="nav-item">Finance</div>
+          <div class="nav-item">People</div>
+          <div class="nav-item">Church Life</div>
+          <div class="nav-item">Comms</div>
+          <div class="nav-item">Reports</div>
+          <div class="nav-item">Setup</div>
+        </nav>
+        <div class="sidebar-note">Variation 2 keeps the same app language, but pushes stronger hierarchy through a larger hero, tighter right rail, and clearer section pacing.</div>
+      </aside>
+
+      <main class="workspace">
+        <div class="topbar">
+          <div class="topbar-group">
+            <div class="selector">Grace Church</div>
+            <div class="variation-badge">Stronger hierarchy</div>
+          </div>
+          <div class="topbar-group">
+            <div class="icon-chip">🔔</div>
+            <div class="profile-chip"><span class="avatar">AM</span><span>Admin</span></div>
+          </div>
+        </div>
+
+        <section class="layout v2">
+          <div class="stack">
+            <section class="hero" style="min-height: 270px;">
+              <div class="label-chip">Church Life</div>
+              <div>
+                <h1>Today at Grace Church</h1>
+                <p>Sunday Main Service starts in 1h 12m</p>
+              </div>
+              <div class="hero-actions">
+                <div class="button primary">Start Check-in</div>
+                <div class="button secondary">Create Service</div>
+              </div>
+              <div class="action-chips">
+                <div class="button secondary">Start Check-in</div>
+                <div class="button secondary">Send Broadcast</div>
+                <div class="button secondary">Add Visitor</div>
+                <div class="button secondary">Record Giving</div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Ministry overview</h2>
+                  <p class="card-copy">Same soft card language as the app, but pulled into a tighter desktop board.</p>
+                </div>
+              </div>
+              <div class="stats-row">
+                <div class="stat-card" style="background: var(--focus); border-color: rgba(14, 165, 163, 0.2);">
+                  <div class="stat-label">Attendance</div>
+                  <p class="stat-value">148</p>
+                  <div class="stat-note">In the room</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Children</div>
+                  <p class="stat-value">32</p>
+                  <div class="stat-note">Checked in</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Visitors</div>
+                  <p class="stat-value">6</p>
+                  <div class="stat-note">Need welcome</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Needs follow-up</h2>
+                  <p class="card-copy">More prominent than variation 1, while keeping the same friendly card softness.</p>
+                </div>
+                <div class="section-chip">2 needing action</div>
+              </div>
+              <div class="followup-list">
+                <div class="followup-row">
+                  <div class="followup-persona">SJ</div>
+                  <div>
+                    <p class="followup-name">Sarah Johnson</p>
+                    <div class="followup-meta">First visit • 30 minutes ago</div>
+                  </div>
+                  <div class="tiny-actions">
+                    <div class="button">Call</div>
+                    <div class="button">Message</div>
+                    <div class="button secondary">Follow Up</div>
+                  </div>
+                </div>
+                <div class="followup-row">
+                  <div class="followup-persona">NF</div>
+                  <div>
+                    <p class="followup-name">Nkosi Family</p>
+                    <div class="followup-meta">Needs welcome message</div>
+                  </div>
+                  <div class="tiny-actions">
+                    <div class="button">Call</div>
+                    <div class="button">Message</div>
+                    <div class="button secondary">Follow Up</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="stack">
+            <section class="card">
+              <div class="section-chip">Current service</div>
+              <div>
+                <p class="service-title">Sunday Celebration</p>
+                <div class="service-meta">
+                  <span>09:00 – 11:30</span>
+                  <span>Main Sanctuary</span>
+                </div>
+              </div>
+              <div>
+                <div class="progress-label">Volunteers 14 / 16</div>
+                <div class="progress"><span style="width:87.5%"></span></div>
+              </div>
+              <div class="button primary">Manage Service</div>
+            </section>
+
+            <section class="card" style="background: var(--focus); border-color: rgba(14, 165, 163, 0.18);">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Giving summary</h2>
+                  <p class="card-copy">This block borrows the app’s pale teal emphasis to make finance feel supportive, not corporate.</p>
+                </div>
+              </div>
+              <div class="stack" style="gap: 12px;">
+                <div class="stat-card" style="min-height: 108px;">
+                  <div class="stat-label">Today</div>
+                  <div class="giving-value">R 6,800</div>
+                </div>
+                <div class="stat-card" style="min-height: 108px;">
+                  <div class="stat-label">This Month</div>
+                  <div class="giving-value">R 41,900</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Church health</h2>
+                  <p class="card-copy">A stronger hierarchy version of the same quiet progress bars from the app’s helper surfaces.</p>
+                </div>
+              </div>
+              <div class="health-list">
+                <div class="health-row"><label>Attendance</label><div class="progress"><span style="width:87%"></span></div><div class="value">87%</div></div>
+                <div class="health-row"><label>Giving</label><div class="progress"><span style="width:92%"></span></div><div class="value">92%</div></div>
+                <div class="health-row"><label>Follow-ups</label><div class="progress"><span style="width:76%"></span></div><div class="value">76%</div></div>
+                <div class="health-row"><label>Volunteers</label><div class="progress"><span style="width:90%"></span></div><div class="value">90%</div></div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </article>
+  </div>
+</body>
+</html>

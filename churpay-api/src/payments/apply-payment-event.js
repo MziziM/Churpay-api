@@ -1,21 +1,43 @@
 import crypto from "node:crypto";
 import { db } from "../db.js";
 import { createNotification } from "../notifications.js";
+import { sendEmail } from "../email-delivery.js";
 import { shouldTrackExternalDonorIntent, upsertChurchDonor } from "../church-donors.js";
 import {
   applySubscriptionPaymentEvent,
   buildSubscriptionEventKey,
+  churchSubscriptionPlanConfig,
   normalizeChurchSubscriptionPlanCode,
 } from "../church-subscriptions.js";
+import {
+  buildEventTicketCode,
+  buildEventTicketQrImageUrl,
+  buildEventTicketToken,
+  buildEventTicketWebUrl,
+  resolvePublicBaseUrl,
+} from "../event-tickets.js";
+import { buildGrowthSubscriptionConfirmationEmail } from "../subscription-email.js";
 
 const DEFAULT_PLATFORM_FEE_FIXED = 2.5;
 const DEFAULT_PLATFORM_FEE_PCT = 0.0075;
 const DEFAULT_SUPERADMIN_CUT_PCT = 1.0;
 const CHURPAY_GROWTH_SUBSCRIPTION_SOURCE = "CHURPAY_GROWTH_SUBSCRIPTION";
+const CHURCH_EVENT_TICKET_SOURCE = "EVENT_TICKET";
+const CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES = new Set(["REGISTERED", "CHECKED_IN"]);
+const CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES = new Set(["PENDING_PAYMENT", "REGISTERED", "CHECKED_IN"]);
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function normalize(value) {
   return String(value || "").trim();
+}
+
+function escapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function toCurrencyNumber(value) {
@@ -77,6 +99,588 @@ function payloadHash(value) {
   return crypto.createHash("sha256").update(JSON.stringify(value || {})).digest("hex");
 }
 
+function normalizeEmail(value) {
+  const email = normalize(value).toLowerCase();
+  if (!email) return "";
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
+}
+
+function normalizePhone(value) {
+  return normalize(value).replace(/[^0-9]/g, "");
+}
+
+function parseJsonObject(value) {
+  if (!value) return {};
+  if (typeof value === "object" && !Array.isArray(value)) return value;
+  if (typeof value !== "string") return {};
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (_err) {
+    return {};
+  }
+}
+
+function parseEventTicketNote(value) {
+  const parsed = parseJsonObject(value);
+  const noteSource = normalize(parsed?.type).toUpperCase();
+  const eventId = normalize(parsed?.eventId);
+  const memberPk = normalize(parsed?.memberPk);
+  const externalRegistrationId = normalize(parsed?.externalRegistrationId);
+  const quantityRaw = Number(parsed?.quantity);
+  const quantity = Number.isFinite(quantityRaw) && quantityRaw > 0 ? Math.max(1, Math.trunc(quantityRaw)) : 1;
+  const unitPriceRaw = Number(parsed?.unitPrice);
+  return {
+    source: noteSource,
+    eventId: UUID_REGEX.test(eventId) ? eventId : "",
+    memberPk: UUID_REGEX.test(memberPk) ? memberPk : "",
+    externalRegistrationId: UUID_REGEX.test(externalRegistrationId) ? externalRegistrationId : "",
+    quantity,
+    unitPrice: Number.isFinite(unitPriceRaw) ? toCurrencyNumber(unitPriceRaw) : null,
+    payerName: normalize(parsed?.payerName),
+    payerEmail: normalizeEmail(parsed?.payerEmail),
+    payerPhone: normalizePhone(parsed?.payerPhone),
+  };
+}
+
+function buildEventTicketProof({
+  registrationKind,
+  churchId,
+  eventId,
+  registrationId,
+  memberPk = null,
+  externalRegistrationId = null,
+  status = "REGISTERED",
+  checkedInAt = null,
+  holderName = null,
+  holderEmail = null,
+  holderPhone = null,
+  eventRow = null,
+} = {}) {
+  const kind = normalize(registrationKind).toUpperCase();
+  if (kind !== "MEMBER" && kind !== "EXTERNAL") return null;
+  const safeChurchId = normalize(churchId);
+  const safeEventId = normalize(eventId);
+  const safeRegistrationId = normalize(registrationId);
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(safeEventId) || !UUID_REGEX.test(safeRegistrationId)) return null;
+
+  const token = buildEventTicketToken({
+    kind,
+    churchId: safeChurchId,
+    eventId: safeEventId,
+    registrationId: safeRegistrationId,
+    memberPk: kind === "MEMBER" ? memberPk : null,
+    externalRegistrationId: kind === "EXTERNAL" ? externalRegistrationId || safeRegistrationId : null,
+  });
+  const webTicketUrl = buildEventTicketWebUrl(token, resolvePublicBaseUrl());
+  const qrValue = webTicketUrl;
+  const ticketCode = buildEventTicketCode(token);
+  const qrImageUrl = buildEventTicketQrImageUrl(qrValue);
+
+  return {
+    kind,
+    token,
+    ticketCode,
+    qrValue,
+    qrImageUrl,
+    webTicketUrl,
+    registrationId: safeRegistrationId,
+    status: String(status || "REGISTERED").trim().toUpperCase(),
+    checkedInAt: checkedInAt || null,
+    holderName: normalize(holderName) || "Ticket holder",
+    holderEmail: normalizeEmail(holderEmail || "") || null,
+    holderPhone: normalizePhone(holderPhone || "") || null,
+    event: eventRow
+      ? {
+          id: eventRow?.id || safeEventId,
+          churchId: eventRow?.churchId || safeChurchId,
+          title: eventRow?.title || "Church event",
+          startsAt: eventRow?.startsAt || null,
+          endsAt: eventRow?.endsAt || null,
+          venue: eventRow?.venue || null,
+        }
+      : null,
+  };
+}
+
+function buildEventTicketReceiptEmail({ recipientName, eventRow, quantity, unitPrice, totalCharged, reference, ticket }) {
+  const safeName = normalize(recipientName) || "there";
+  const eventTitle = normalize(eventRow?.title) || "Church event";
+  const venue = normalize(eventRow?.venue);
+  const startsAt = eventRow?.startsAt ? new Date(eventRow.startsAt) : null;
+  const whenLabel = startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt.toLocaleString() : "TBA";
+  const qty = Number.isFinite(Number(quantity)) && Number(quantity) > 0 ? Math.max(1, Math.trunc(Number(quantity))) : 1;
+  const unit = Number.isFinite(Number(unitPrice)) ? toCurrencyNumber(unitPrice) : null;
+  const total = Number.isFinite(Number(totalCharged)) ? toCurrencyNumber(totalCharged) : null;
+
+  const lines = [
+    `Hi ${safeName},`,
+    "",
+    `Your ticket purchase is confirmed for ${eventTitle}.`,
+    `When: ${whenLabel}`,
+    venue ? `Venue: ${venue}` : null,
+    `Quantity: ${qty}`,
+    unit != null ? `Unit price: R ${unit.toFixed(2)}` : null,
+    total != null ? `Total paid: R ${total.toFixed(2)}` : null,
+    reference ? `Reference: ${reference}` : null,
+    ticket?.ticketCode ? `Ticket code: ${ticket.ticketCode}` : null,
+    ticket?.webTicketUrl ? `Ticket link: ${ticket.webTicketUrl}` : null,
+    "",
+    "Please keep this email as your proof of purchase and check-in.",
+    "",
+    "Thanks,",
+    "ChurPay",
+  ].filter(Boolean);
+
+  const html = [
+    '<!doctype html><html><head><meta charset="utf-8" />',
+    '<meta name="viewport" content="width=device-width, initial-scale=1" />',
+    `<title>${escapeHtml(`Ticket receipt: ${eventTitle}`)}</title></head>`,
+    '<body style="margin:0;padding:0;background:#f2f6fb;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f6fb;padding:24px 10px;">',
+    '<tr><td align="center">',
+    '<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #d7e4f2;">',
+    '<tr><td style="padding:18px 24px;background:linear-gradient(135deg,#0f2f57 0%,#00a9c0 100%);">',
+    '<p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#cde8ff;">ChurPay Event Ticket</p>',
+    `<h1 style="margin:8px 0 0;font-size:24px;line-height:1.25;color:#ffffff;">${escapeHtml(eventTitle)}</h1>`,
+    "</td></tr>",
+    '<tr><td style="padding:22px 24px 10px;">',
+    `<p style="margin:0 0 10px;font-size:16px;color:#0f172a;">Hi ${escapeHtml(safeName)}, your ticket purchase is confirmed.</p>`,
+    '<p style="margin:0;font-size:14px;color:#52607a;">Use the QR ticket below for venue check-in.</p>',
+    "</td></tr>",
+    '<tr><td style="padding:0 24px 12px;">',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d8e5f3;border-radius:14px;background:#f8fbff;">',
+    '<tr><td style="padding:14px 16px;">',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">',
+    `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">When</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:600;">${escapeHtml(whenLabel)}</td></tr>`,
+    venue
+      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Venue</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:600;">${escapeHtml(venue)}</td></tr>`
+      : "",
+    `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Tickets</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:600;">${qty}</td></tr>`,
+    unit != null
+      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Ticket price</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:600;">R ${escapeHtml(unit.toFixed(2))}</td></tr>`
+      : "",
+    total != null
+      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Total paid</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:700;">R ${escapeHtml(total.toFixed(2))}</td></tr>`
+      : "",
+    reference
+      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Reference</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:600;">${escapeHtml(reference)}</td></tr>`
+      : "",
+    "</table>",
+    "</td></tr></table>",
+    "</td></tr>",
+    ticket
+      ? [
+          '<tr><td style="padding:4px 24px 22px;">',
+          '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed #8ac5dc;border-radius:14px;background:#ffffff;">',
+          '<tr><td align="center" style="padding:18px 16px;">',
+          '<p style="margin:0 0 8px;font-size:13px;color:#52607a;letter-spacing:0.5px;text-transform:uppercase;">Ticket code</p>',
+          `<p style="margin:0 0 14px;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:1px;color:#08345a;">${escapeHtml(
+            ticket.ticketCode || "N/A"
+          )}</p>`,
+          ticket.qrImageUrl
+            ? `<img src="${escapeHtml(
+                ticket.qrImageUrl
+              )}" alt="Event ticket QR code" width="220" height="220" style="display:block;margin:0 auto 12px;border:1px solid #d8e5f3;border-radius:12px;background:#fff;" />`
+            : "",
+          '<p style="margin:0;font-size:13px;color:#52607a;">Present this QR code at check-in.</p>',
+          ticket.webTicketUrl
+            ? `<p style="margin:12px 0 0;"><a href="${escapeHtml(
+                ticket.webTicketUrl
+              )}" style="display:inline-block;padding:10px 14px;border-radius:999px;background:#00a9c0;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;">Open web ticket</a></p>`
+            : "",
+          "</td></tr></table>",
+          "</td></tr>",
+        ]
+          .filter(Boolean)
+          .join("")
+      : "",
+    '<tr><td style="padding:0 24px 24px;">',
+    '<p style="margin:0;font-size:13px;color:#64748b;">Keep this email as proof of purchase.</p>',
+    "</td></tr>",
+    "</table>",
+    "</td></tr></table>",
+    "</body></html>",
+  ]
+    .filter(Boolean)
+    .join("");
+
+  return {
+    subject: `Ticket receipt: ${eventTitle}`,
+    text: lines.join("\n"),
+    html,
+  };
+}
+
+async function findMemberByContactTx(t, churchId, { email, phone }) {
+  const normalizedEmail = normalizeEmail(email);
+  const normalizedPhone = normalizePhone(phone);
+  if (!normalizedEmail && !normalizedPhone) return null;
+  return t.oneOrNone(
+    `
+    select
+      id,
+      member_id as "memberId",
+      full_name as "fullName",
+      email,
+      phone
+    from members
+    where church_id = $1
+      and (
+        ($2 <> '' and lower(coalesce(email, '')) = $2)
+        or ($3 <> '' and regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = $3)
+      )
+    order by
+      case when $2 <> '' and lower(coalesce(email, '')) = $2 then 0 else 1 end,
+      case when $3 <> '' and regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = $3 then 0 else 1 end,
+      created_at asc
+    limit 1
+    `,
+    [churchId, normalizedEmail, normalizedPhone]
+  );
+}
+
+async function upsertMemberEventRegistrationTx(t, { churchId, eventId, member }) {
+  const existing = await t.oneOrNone(
+    `
+    select id, status
+    from church_event_registrations
+    where church_id=$1 and event_id=$2 and member_pk=$3
+    limit 1
+    for update
+    `,
+    [churchId, eventId, member.id]
+  );
+  const existingStatus = normalize(existing?.status).toUpperCase();
+  const alreadyRegistered = CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES.has(existingStatus);
+  const registration = await t.one(
+    `
+    insert into church_event_registrations (
+      church_id, event_id, member_pk, member_id, status, checked_in_at, canceled_at, created_by, updated_by
+    )
+    values ($1,$2,$3,$4,'REGISTERED',null,null,null,null)
+    on conflict (event_id, member_pk)
+    do update set
+      member_id = excluded.member_id,
+      status = 'REGISTERED',
+      canceled_at = null,
+      updated_at = now()
+    returning
+      id,
+      status,
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    `,
+    [churchId, eventId, member.id, member.memberId || null]
+  );
+  return { registration, alreadyRegistered };
+}
+
+async function upsertExternalEventRegistrationTx(
+  t,
+  { churchId, eventId, externalRegistrationId, fullName, email, phone, ticketPaymentIntentId }
+) {
+  const safeEmail = normalizeEmail(email);
+  const safePhone = normalizePhone(phone);
+  const safeName = normalize(fullName).slice(0, 160) || "Guest";
+  const intentId = UUID_REGEX.test(normalize(ticketPaymentIntentId)) ? normalize(ticketPaymentIntentId) : null;
+
+  if (UUID_REGEX.test(normalize(externalRegistrationId))) {
+    const current = await t.oneOrNone(
+      `
+      select id, status, full_name as "fullName", email, phone
+      from church_event_external_registrations
+      where id=$1 and church_id=$2 and event_id=$3
+      limit 1
+      for update
+      `,
+      [externalRegistrationId, churchId, eventId]
+    );
+    if (current?.id) {
+      const existingStatus = normalize(current.status).toUpperCase();
+      const alreadyRegistered = CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES.has(existingStatus);
+      const updated = await t.one(
+        `
+        update church_event_external_registrations
+        set
+          full_name = coalesce(nullif($4,''), full_name),
+          email = case when $5 <> '' then $5 else email end,
+          phone = case when $6 <> '' then $6 else phone end,
+          status = 'REGISTERED',
+          ticket_payment_intent_id = coalesce(ticket_payment_intent_id, $7::uuid),
+          metadata = coalesce(metadata, '{}'::jsonb) || $8::jsonb,
+          updated_at = now()
+        where id=$1 and church_id=$2 and event_id=$3
+        returning
+          id,
+          full_name as "fullName",
+          email,
+          phone,
+          status,
+          checked_in_at as "checkedInAt"
+        `,
+        [
+          externalRegistrationId,
+          churchId,
+          eventId,
+          safeName,
+          safeEmail,
+          safePhone,
+          intentId,
+          JSON.stringify({ source: CHURCH_EVENT_TICKET_SOURCE, stage: "paid_webhook" }),
+        ]
+      );
+      return { registration: updated, alreadyRegistered };
+    }
+  }
+
+  if (!safeEmail && !safePhone) return null;
+  const existing = await t.oneOrNone(
+    `
+    select id, status
+    from church_event_external_registrations
+    where church_id = $1
+      and event_id = $2
+      and (
+        ($3 <> '' and lower(coalesce(email, '')) = $3)
+        or ($4 <> '' and coalesce(phone, '') = $4)
+      )
+    order by created_at asc
+    limit 1
+    for update
+    `,
+    [churchId, eventId, safeEmail, safePhone]
+  );
+  const existingStatus = normalize(existing?.status).toUpperCase();
+  const alreadyRegistered = CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES.has(existingStatus);
+
+  const registration = await t.one(
+    `
+    insert into church_event_external_registrations (
+      church_id,
+      event_id,
+      full_name,
+      email,
+      phone,
+      status,
+      source,
+      ticket_payment_intent_id,
+      metadata,
+      created_by,
+      updated_by
+    )
+    values ($1,$2,$3,nullif($4,''),nullif($5,''),'REGISTERED','PUBLIC_LINK',$6,$7::jsonb,null,null)
+    on conflict (church_id, event_id, lower(coalesce(email, '')), coalesce(phone, ''))
+    do update set
+      full_name = excluded.full_name,
+      status = 'REGISTERED',
+      ticket_payment_intent_id = coalesce(church_event_external_registrations.ticket_payment_intent_id, excluded.ticket_payment_intent_id),
+      metadata = coalesce(church_event_external_registrations.metadata, '{}'::jsonb) || excluded.metadata,
+      updated_at = now()
+    returning
+      id,
+      full_name as "fullName",
+      email,
+      phone,
+      status,
+      checked_in_at as "checkedInAt"
+    `,
+    [
+      churchId,
+      eventId,
+      safeName,
+      safeEmail,
+      safePhone,
+      intentId,
+      JSON.stringify({ source: CHURCH_EVENT_TICKET_SOURCE, stage: "paid_webhook" }),
+    ]
+  );
+
+  return { registration, alreadyRegistered };
+}
+
+async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, providerRef) {
+  const note = parseEventTicketNote(intent?.notes);
+  const metadata = parseJsonObject(intent?.metadata);
+  const source = normalize(intent?.source || metadata?.source || note?.source).toUpperCase();
+  if (source !== CHURCH_EVENT_TICKET_SOURCE) return null;
+
+  const eventId = UUID_REGEX.test(note.eventId)
+    ? note.eventId
+    : UUID_REGEX.test(normalize(metadata?.eventId))
+    ? normalize(metadata.eventId)
+    : UUID_REGEX.test(normalize(payloadParams?.custom_str2))
+    ? normalize(payloadParams.custom_str2)
+    : "";
+  if (!eventId) return null;
+
+  const churchId = normalize(intent?.church_id);
+  if (!UUID_REGEX.test(churchId)) return null;
+
+  const eventRow = await t.oneOrNone(
+    `
+    select
+      id,
+      church_id as "churchId",
+      title,
+      starts_at as "startsAt",
+      ends_at as "endsAt",
+      venue,
+      is_ticketed as "isTicketed",
+      price
+    from church_events
+    where id=$1 and church_id=$2
+    limit 1
+    `,
+    [eventId, churchId]
+  );
+  if (!eventRow?.id) return null;
+
+  let registrationKind = "";
+  let registrationId = null;
+  let alreadyRegistered = false;
+  let registrationStatus = "REGISTERED";
+  let checkedInAt = null;
+  let member = null;
+  let external = null;
+
+  const memberPk = UUID_REGEX.test(note.memberPk) ? note.memberPk : UUID_REGEX.test(normalize(metadata?.memberPk)) ? normalize(metadata.memberPk) : "";
+  if (memberPk) {
+    member = await t.oneOrNone(
+      `
+      select id, member_id as "memberId", full_name as "fullName", email, phone
+      from members
+      where id=$1 and church_id=$2
+      limit 1
+      `,
+      [memberPk, churchId]
+    );
+  }
+  if (!member) {
+    member = await findMemberByContactTx(t, churchId, {
+      email: note.payerEmail || metadata?.payerEmail || intent?.payer_email || payloadParams?.email_address,
+      phone: note.payerPhone || metadata?.payerPhone || intent?.payer_phone || payloadParams?.cell_number,
+    });
+  }
+
+  if (member?.id) {
+    const upserted = await upsertMemberEventRegistrationTx(t, { churchId, eventId, member });
+    registrationKind = "MEMBER";
+    registrationId = upserted?.registration?.id || null;
+    alreadyRegistered = upserted?.alreadyRegistered === true;
+    registrationStatus = normalize(upserted?.registration?.status || "REGISTERED").toUpperCase();
+    checkedInAt = upserted?.registration?.checkedInAt || null;
+  } else {
+    const externalUpsert = await upsertExternalEventRegistrationTx(t, {
+      churchId,
+      eventId,
+      externalRegistrationId:
+        note.externalRegistrationId || (UUID_REGEX.test(normalize(metadata?.externalRegistrationId)) ? normalize(metadata.externalRegistrationId) : ""),
+      fullName: note.payerName || metadata?.payerName || intent?.payer_name || intent?.member_name || "Guest",
+      email: note.payerEmail || metadata?.payerEmail || intent?.payer_email || payloadParams?.email_address,
+      phone: note.payerPhone || metadata?.payerPhone || intent?.payer_phone || payloadParams?.cell_number,
+      ticketPaymentIntentId: intent?.id || null,
+    });
+    if (externalUpsert?.registration?.id) {
+      external = externalUpsert.registration;
+      registrationKind = "EXTERNAL";
+      registrationId = external.id;
+      alreadyRegistered = externalUpsert?.alreadyRegistered === true;
+      registrationStatus = normalize(external?.status || "REGISTERED").toUpperCase();
+      checkedInAt = external?.checkedInAt || null;
+    }
+  }
+
+  if (!registrationKind) return null;
+
+  const quantityRaw = Number(note.quantity || metadata?.quantity || 1);
+  const quantity = Number.isFinite(quantityRaw) && quantityRaw > 0 ? Math.max(1, Math.trunc(quantityRaw)) : 1;
+  const unitPriceRaw = Number(note.unitPrice ?? metadata?.unitPrice ?? eventRow?.price);
+  const unitPrice = Number.isFinite(unitPriceRaw) ? toCurrencyNumber(unitPriceRaw) : null;
+  const totalChargedRaw = Number(intent?.amount_gross ?? intent?.amount ?? 0);
+  const totalCharged = Number.isFinite(totalChargedRaw) ? toCurrencyNumber(totalChargedRaw) : null;
+  const reference = normalize(intent?.m_payment_id || providerRef || intent?.id);
+  const recipientName = normalize(
+    member?.fullName ||
+      external?.fullName ||
+      note?.payerName ||
+      metadata?.payerName ||
+      intent?.payer_name ||
+      [payloadParams?.name_first, payloadParams?.name_last].filter(Boolean).join(" ") ||
+      "there"
+  );
+  const recipientEmail = normalizeEmail(
+    member?.email || external?.email || note?.payerEmail || metadata?.payerEmail || intent?.payer_email || payloadParams?.email_address
+  );
+  const ticketProof = buildEventTicketProof({
+    registrationKind,
+    churchId,
+    eventId,
+    registrationId,
+    memberPk: member?.id || null,
+    externalRegistrationId: external?.id || null,
+    status: registrationStatus || "REGISTERED",
+    checkedInAt,
+    holderName: recipientName,
+    holderEmail: recipientEmail,
+    holderPhone: member?.phone || external?.phone || note?.payerPhone || metadata?.payerPhone || intent?.payer_phone || payloadParams?.cell_number || null,
+    eventRow,
+  });
+
+  const emailPayload = recipientEmail
+    ? (() => {
+        const receipt = buildEventTicketReceiptEmail({
+          recipientName,
+          eventRow,
+          quantity,
+          unitPrice,
+          totalCharged,
+          reference,
+          ticket: ticketProof,
+        });
+        return {
+          to: recipientEmail,
+          subject: receipt.subject,
+          text: receipt.text,
+          html: receipt.html,
+        };
+      })()
+    : null;
+
+  const buyerNotification =
+    registrationKind === "MEMBER" && member?.id
+      ? {
+          memberId: member.id,
+          type: "CHURCH_EVENT_TICKET_PAID",
+          title: "Event ticket confirmed",
+          body: `${normalize(eventRow?.title) || "Your event"} ticket payment was confirmed.`,
+          data: {
+            churchId,
+            eventId,
+            paymentIntentId: intent.id,
+            reference: reference || null,
+            quantity,
+            totalCharged,
+            registrationKind,
+            registrationId,
+            alreadyRegistered,
+            ticketCode: ticketProof?.ticketCode || null,
+            ticketUrl: ticketProof?.webTicketUrl || null,
+          },
+          sendPush: true,
+        }
+      : null;
+
+  return {
+    registrationKind,
+    registrationId,
+    alreadyRegistered,
+    email: emailPayload,
+    buyerNotification,
+    ticket: ticketProof,
+  };
+}
+
 async function listChurchStaffMembers(churchId) {
   const id = normalize(churchId);
   if (!id) return [];
@@ -89,6 +693,103 @@ async function listChurchStaffMembers(churchId) {
     `,
     [id]
   );
+}
+
+async function buildGrowthSubscriptionConfirmationPayloadTx(
+  t,
+  { intent = null, subscription = null, planCode = null, providerReference = null } = {}
+) {
+  const churchId = normalize(intent?.church_id);
+  if (!churchId) return null;
+
+  let recipientEmail = normalizeEmail(intent?.payer_email);
+  let recipientName = normalize(intent?.payer_name || intent?.member_name);
+  if (!recipientEmail) {
+    const admin = await t.oneOrNone(
+      `
+      select
+        email,
+        full_name as "fullName"
+      from members
+      where church_id = $1
+        and lower(role) = 'admin'
+        and coalesce(email, '') <> ''
+      order by created_at asc
+      limit 1
+      `,
+      [churchId]
+    );
+    recipientEmail = normalizeEmail(admin?.email);
+    if (!recipientName) recipientName = normalize(admin?.fullName);
+  }
+  if (!recipientEmail) return null;
+
+  const church = await t.oneOrNone("select name from churches where id=$1 limit 1", [churchId]);
+  const plan = churchSubscriptionPlanConfig(planCode || subscription?.planCode || null);
+  const amountCents = Math.round(toCurrencyNumber(Number(intent?.amount || 0)) * 100);
+  const message = buildGrowthSubscriptionConfirmationEmail({
+    recipientName,
+    churchName: church?.name || "",
+    planCode: plan.code,
+    amountCents: amountCents > 0 ? amountCents : plan.priceCents,
+    currency: String(intent?.currency || plan.currency || "ZAR").trim().toUpperCase() || "ZAR",
+    periodEnd: subscription?.currentPeriodEnd || null,
+    paymentReference: providerReference || intent?.m_payment_id || intent?.id || "",
+    webBaseUrl: resolvePublicBaseUrl(),
+  });
+
+  return {
+    to: recipientEmail,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+  };
+}
+
+async function resolveTransactionFundIdTx(t, churchId, preferredFundId = null) {
+  const normalizedChurchId = normalize(churchId);
+  if (!normalizedChurchId) return null;
+
+  const preferred = normalize(preferredFundId);
+  if (preferred) {
+    const preferredRow = await t.oneOrNone("select id from funds where id=$1 and church_id=$2 limit 1", [
+      preferred,
+      normalizedChurchId,
+    ]);
+    if (preferredRow?.id) return preferredRow.id;
+  }
+
+  const general = await t.oneOrNone(
+    "select id from funds where church_id=$1 and lower(code)='general' and coalesce(active, true)=true limit 1",
+    [normalizedChurchId]
+  );
+  if (general?.id) return general.id;
+
+  const anyActive = await t.oneOrNone(
+    "select id from funds where church_id=$1 and coalesce(active, true)=true order by created_at asc limit 1",
+    [normalizedChurchId]
+  );
+  if (anyActive?.id) return anyActive.id;
+
+  try {
+    await t.none("insert into funds (church_id, code, name, active) values ($1, 'general', 'General Offering', true)", [
+      normalizedChurchId,
+    ]);
+  } catch (err) {
+    if (err?.code !== "23505") throw err;
+    await t.none("update funds set active=true where church_id=$1 and lower(code)='general'", [normalizedChurchId]);
+  }
+
+  const createdGeneral = await t.oneOrNone(
+    "select id from funds where church_id=$1 and lower(code)='general' limit 1",
+    [normalizedChurchId]
+  );
+  if (createdGeneral?.id) return createdGeneral.id;
+
+  const anyFund = await t.oneOrNone("select id from funds where church_id=$1 order by created_at asc limit 1", [
+    normalizedChurchId,
+  ]);
+  return anyFund?.id || null;
 }
 
 function makeEventType(event, status) {
@@ -183,6 +884,31 @@ async function sendPostCommitNotifications(result) {
       await createNotification(payload);
     } catch (err) {
       console.error("[payment-events] notify staff failed", err?.message || err);
+    }
+  }
+
+  const extraNotifications = Array.isArray(result?.extraNotifications) ? result.extraNotifications : [];
+  for (const payload of extraNotifications) {
+    if (!payload?.memberId) continue;
+    try {
+      await createNotification(payload);
+    } catch (err) {
+      console.error("[payment-events] notify extra failed", err?.message || err);
+    }
+  }
+
+  const emailQueue = Array.isArray(result?.emails) ? result.emails : [];
+  for (const emailPayload of emailQueue) {
+    if (!emailPayload?.to) continue;
+    try {
+      await sendEmail({
+        to: emailPayload.to,
+        subject: emailPayload.subject || "ChurPay confirmation",
+        html: emailPayload.html || "",
+        text: emailPayload.text || "",
+      });
+    } catch (err) {
+      console.error("[payment-events] email proof failed", err?.message || err);
     }
   }
 }
@@ -317,6 +1043,57 @@ export async function applyPaymentEvent(event) {
     }
 
     if (!intent) {
+      const fallbackChurchId = normalize(event?.churchId || payloadParams?.custom_str1);
+      if (isGrowthSubscription && fallbackChurchId && ["PAID", "FAILED", "CANCELLED"].includes(normalizedStatus)) {
+        const expectedAmount = toCurrencyNumber(
+          Number(churchSubscriptionPlanConfig(planCode).priceCents || 0) / 100
+        );
+        const incomingAmount = toCurrencyNumber(Number(event?.amount || payloadParams?.amount_gross || 0));
+        if (!Number.isFinite(incomingAmount) || incomingAmount <= 0 || incomingAmount !== expectedAmount) {
+          throw makeApplyError("subscription amount mismatch", 400);
+        }
+
+        const subscriptionEventType =
+          normalizedStatus === "PAID"
+            ? "PAYMENT_OK"
+            : normalizedStatus === "FAILED"
+            ? "PAYMENT_FAILED"
+            : "CANCELED";
+
+        await applySubscriptionPaymentEvent({
+          churchId: fallbackChurchId,
+          eventType: subscriptionEventType,
+          planCode,
+          provider: "payfast",
+          providerPaymentId: providerRef || mPaymentId || event?.providerEventId || null,
+          providerSubscriptionId: payfastToken || null,
+          eventKey: buildSubscriptionEventKey({
+            eventType: subscriptionEventType,
+            providerPaymentId: providerRef || mPaymentId || event?.providerEventId || null,
+            paymentIntentId: null,
+            churchId: fallbackChurchId,
+          }),
+          payload: {
+            mPaymentId,
+            pfPaymentId: providerRef,
+            customStr2: payloadParams?.custom_str2 || null,
+            customStr3: payloadParams?.custom_str3 || null,
+            fallbackMode: true,
+          },
+          actorType: "SYSTEM",
+          actorId: null,
+        });
+
+        return {
+          ok: true,
+          idempotent: false,
+          fallbackApplied: true,
+          churchId: fallbackChurchId,
+          status: normalizedStatus,
+          paymentEventId: eventRow.paymentEventId,
+        };
+      }
+
       return {
         ok: true,
         idempotent: false,
@@ -375,7 +1152,7 @@ export async function applyPaymentEvent(event) {
           ]
         );
 
-        await applySubscriptionPaymentEvent({
+        const subscriptionResult = await applySubscriptionPaymentEvent({
           churchId: intent.church_id,
           eventType: "PAYMENT_OK",
           planCode,
@@ -396,15 +1173,32 @@ export async function applyPaymentEvent(event) {
           },
           actorType: "SYSTEM",
           actorId: null,
+          skipConfirmationEmail: true,
         });
 
-        return {
+        const confirmationEmail = await buildGrowthSubscriptionConfirmationPayloadTx(t, {
+          intent,
+          subscription: subscriptionResult?.subscription || null,
+          planCode,
+          providerReference: providerRef,
+        });
+
+        const result = {
           ok: true,
           idempotent: false,
           intentId: intent.id,
           status: "PAID",
           paymentEventId: eventRow.paymentEventId,
         };
+        if (confirmationEmail) {
+          result.emails = [confirmationEmail];
+        }
+        return result;
+      }
+
+      const transactionFundId = await resolveTransactionFundIdTx(t, intent.church_id, intent.fund_id);
+      if (!transactionFundId) {
+        throw makeApplyError("No active fund configured for this church.", 409);
       }
 
       let createdTransactionId = null;
@@ -419,6 +1213,7 @@ export async function applyPaymentEvent(event) {
           church_net_amount=$4,
           provider_intent_ref = coalesce(provider_intent_ref, nullif($5, '')),
           metadata = coalesce(metadata, '{}'::jsonb) || $6::jsonb,
+          fund_id = coalesce(fund_id, $7::uuid),
           updated_at=now()
         where id=$1
         `,
@@ -429,6 +1224,7 @@ export async function applyPaymentEvent(event) {
           churchNetAmount,
           mPaymentId,
           JSON.stringify({ webhookSource: "payfast", providerEventId: event.providerEventId || null }),
+          transactionFundId,
         ]
       );
 
@@ -472,7 +1268,7 @@ export async function applyPaymentEvent(event) {
            returning id`,
           [
             intent.church_id,
-            intent.fund_id,
+            transactionFundId,
             intent.id,
             intent.giving_link_id || null,
             intent.on_behalf_of_member_id || null,
@@ -598,6 +1394,13 @@ export async function applyPaymentEvent(event) {
         }
       }
 
+      let ticketOutcome = null;
+      try {
+        ticketOutcome = await finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, providerRef);
+      } catch (ticketErr) {
+        console.error("[payment-events] event ticket finalize failed", ticketErr?.message || ticketErr);
+      }
+
       const result = {
         ok: true,
         idempotent: false,
@@ -607,8 +1410,25 @@ export async function applyPaymentEvent(event) {
         createdTransactionId: createdTransactionId || null,
       };
 
+      if (ticketOutcome?.buyerNotification) {
+        result.extraNotifications = [ticketOutcome.buyerNotification];
+      }
+      if (ticketOutcome?.email) {
+        result.emails = [ticketOutcome.email];
+      }
+      if (ticketOutcome?.registrationKind) {
+        result.ticketRegistration = {
+          kind: ticketOutcome.registrationKind,
+          id: ticketOutcome.registrationId,
+          alreadyRegistered: ticketOutcome.alreadyRegistered === true,
+        };
+      }
+      if (ticketOutcome?.ticket) {
+        result.ticket = ticketOutcome.ticket;
+      }
+
       if (createdTransactionId && intent.on_behalf_of_member_id) {
-        const fund = await t.oneOrNone("select name from funds where id=$1", [intent.fund_id]);
+        const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
         const amountValue = toCurrencyNumber(intent.amount || 0);
         const payerName = normalize(intent.payer_name) || "Someone";
         const fundName = normalize(fund?.name) || "a fund";
@@ -622,7 +1442,7 @@ export async function applyPaymentEvent(event) {
             transactionId: createdTransactionId,
             reference: intent.m_payment_id,
             churchId: intent.church_id,
-            fundId: intent.fund_id,
+            fundId: transactionFundId,
             amount: amountValue,
             source: intent.source || null,
           },
@@ -632,7 +1452,7 @@ export async function applyPaymentEvent(event) {
       if (createdTransactionId) {
         const staff = await listChurchStaffMembers(intent.church_id);
         if (staff.length) {
-          const fund = await t.oneOrNone("select name from funds where id=$1", [intent.fund_id]);
+          const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
           const amountValue = toCurrencyNumber(intent.amount || 0);
           const payerName = normalize(intent.payer_name || intent.member_name) || "Someone";
           const fundName = normalize(fund?.name) || "a fund";
@@ -648,7 +1468,7 @@ export async function applyPaymentEvent(event) {
               transactionId: createdTransactionId,
               reference: intent.m_payment_id,
               churchId: intent.church_id,
-              fundId: intent.fund_id,
+              fundId: transactionFundId,
               amount: amountValue,
               payerType,
               provider: "payfast",

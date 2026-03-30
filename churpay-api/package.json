@@ -12,7 +12,12 @@
     "migrate:check": "node scripts/run-migrations.mjs --check",
     "migrate:lint": "node scripts/check-migrations.mjs",
     "migrate:drift": "node scripts/check-migrations.js",
+    "webhook:ops": "node scripts/webhook-inbox-ops.mjs",
     "smoke:prod": "bash scripts/smoke-prod.sh",
+    "smoke:ticket:e2e": "bash scripts/smoke-ticket-e2e.sh",
+    "smoke:whatsapp:admin": "bash scripts/smoke-whatsapp-admin.sh",
+    "status:phase": "bash scripts/phase-status.sh",
+    "gate:release": "bash scripts/release-gate.sh",
     "rollback:prod": "bash scripts/rollback-prod.sh",
     "test": "node --test tests/*.integration.test.mjs"
   },

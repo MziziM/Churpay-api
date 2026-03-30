@@ -12,28 +12,38 @@ SERVER_HOST="${SERVER_HOST:-root@178.62.81.206}"
 REMOTE_DIR="${REMOTE_DIR:-/var/www/churpay/repo/churpay-api}"
 APP_CFG="${APP_CFG:-/var/www/churpay/repo/churpay-api/deploy/ecosystem.config.cjs}"
 APP_NAME="${APP_NAME:-churpay-api}"
+WORKER_APP_NAME="${WORKER_APP_NAME:-churpay-workers}"
+DEPLOY_WORKER="${DEPLOY_WORKER:-1}"
 API_BASE_URL="${API_BASE_URL:-https://api.churpay.com}"
 UPSTREAM_PORT="${UPSTREAM_PORT:-8080}"
 UPSTREAM_WAIT_RETRIES="${UPSTREAM_WAIT_RETRIES:-90}"
+REMOTE_SCHEMA_CHECKS="${REMOTE_SCHEMA_CHECKS:-1}"
 REQUIRE_CLEAN_GIT="${REQUIRE_CLEAN_GIT:-0}"
 DRY_RUN="${DRY_RUN:-0}"
+SSH_CONTROL_PATH="${SSH_CONTROL_PATH:-${TMPDIR:-/tmp}/churpay-deploy-%r@%h:%p}"
 
-REQUIRED_FILES=(
-  "scripts/run-migrations.mjs"
-  "scripts/check-migrations.js"
-  "src/payments/payment-drift-guard.js"
-  "src/routes.webhooks.js"
-  "src/payments/webhook-inbox.js"
-  "src/payment-webhook-jobs.js"
-  "migrations/20260224_0100__payment_events_audit.sql"
-  "migrations/20260224_0200__payment_intents_provider_normalization.sql"
-  "migrations/20260224_0300__webhook_inbox.sql"
+REQUIRED_LOCAL_FILES=(
+  "package.json"
+  "deploy/ecosystem.config.cjs"
+)
+REQUIRED_NPM_SCRIPTS=(
+  "migrate"
+  "migrate:drift"
+  "migrate:lint"
 )
 
 SSH_OPTS=(
   -o ServerAliveInterval=20
   -o ServerAliveCountMax=6
+  -o ControlMaster=auto
+  -o ControlPersist=600
+  -o "ControlPath=${SSH_CONTROL_PATH}"
 )
+
+close_control_master() {
+  ssh "${SSH_OPTS[@]}" -O exit "${SERVER_HOST}" >/dev/null 2>&1 || true
+}
+trap close_control_master EXIT
 
 echo "[mac-deploy] local_api_dir=${LOCAL_API_DIR}"
 echo "[mac-deploy] server_host=${SERVER_HOST}"
@@ -46,12 +56,33 @@ for cmd in rsync ssh npm; do
   }
 done
 
-for rel in "${REQUIRED_FILES[@]}"; do
+for rel in "${REQUIRED_LOCAL_FILES[@]}"; do
   if [[ ! -f "${LOCAL_API_DIR}/${rel}" ]]; then
     echo "[mac-deploy] missing required file: ${LOCAL_API_DIR}/${rel}" >&2
     exit 1
   fi
 done
+
+for script_name in "${REQUIRED_NPM_SCRIPTS[@]}"; do
+  if ! node -e 'const fs = require("fs");
+const pkg = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+const scripts = pkg && pkg.scripts ? pkg.scripts : {};
+if (!Object.prototype.hasOwnProperty.call(scripts, process.argv[2])) process.exit(1);' \
+    "${LOCAL_API_DIR}/package.json" "${script_name}"; then
+    echo "[mac-deploy] missing required npm script '${script_name}' in ${LOCAL_API_DIR}/package.json" >&2
+    exit 1
+  fi
+done
+
+if [[ ! -d "${LOCAL_API_DIR}/migrations" ]]; then
+  echo "[mac-deploy] missing migrations directory: ${LOCAL_API_DIR}/migrations" >&2
+  exit 1
+fi
+
+if ! find "${LOCAL_API_DIR}/migrations" -maxdepth 1 -type f -name '*.sql' | grep -q .; then
+  echo "[mac-deploy] no migration SQL files found under ${LOCAL_API_DIR}/migrations" >&2
+  exit 1
+fi
 
 if git -C "${LOCAL_API_DIR}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   GIT_SHA="$(git -C "${LOCAL_API_DIR}" rev-parse --short HEAD)"
@@ -67,9 +98,15 @@ fi
 echo "[mac-deploy] local migration lint"
 npm --prefix "${LOCAL_API_DIR}" run -s migrate:lint
 
+RSYNC_RSH="ssh"
+for opt in "${SSH_OPTS[@]}"; do
+  RSYNC_RSH+=" $(printf '%q' "${opt}")"
+done
+
 RSYNC_ARGS=(
   -az
   --delete
+  -e "${RSYNC_RSH}"
   --exclude ".git"
   --exclude "node_modules"
   --exclude ".env"
@@ -88,7 +125,7 @@ fi
 
 echo "[mac-deploy] running remote deploy steps"
 ssh "${SSH_OPTS[@]}" "${SERVER_HOST}" \
-  "REMOTE_DIR='${REMOTE_DIR}' APP_CFG='${APP_CFG}' APP_NAME='${APP_NAME}' API_BASE_URL='${API_BASE_URL}' UPSTREAM_PORT='${UPSTREAM_PORT}' UPSTREAM_WAIT_RETRIES='${UPSTREAM_WAIT_RETRIES}' bash -s" <<'EOF'
+  "REMOTE_DIR='${REMOTE_DIR}' APP_CFG='${APP_CFG}' APP_NAME='${APP_NAME}' WORKER_APP_NAME='${WORKER_APP_NAME}' DEPLOY_WORKER='${DEPLOY_WORKER}' API_BASE_URL='${API_BASE_URL}' UPSTREAM_PORT='${UPSTREAM_PORT}' UPSTREAM_WAIT_RETRIES='${UPSTREAM_WAIT_RETRIES}' REMOTE_SCHEMA_CHECKS='${REMOTE_SCHEMA_CHECKS}' bash -s" <<'EOF'
 set -euo pipefail
 
 echo "[remote] cwd=${REMOTE_DIR}"
@@ -106,8 +143,22 @@ npm run migrate
 echo "[remote] drift check"
 npm run -s migrate:drift
 
-echo "[remote] restart pm2"
-pm2 restart "${APP_CFG}" --only "${APP_NAME}" --update-env
+echo "[remote] apply pm2 ecosystem (reload-first for api)"
+if pm2 describe "${APP_NAME}" >/dev/null 2>&1; then
+  pm2 reload "${APP_CFG}" --only "${APP_NAME}" --update-env
+else
+  pm2 start "${APP_CFG}" --only "${APP_NAME}" --update-env
+fi
+if [[ "${DEPLOY_WORKER}" == "1" ]]; then
+  if pm2 describe "${WORKER_APP_NAME}" >/dev/null 2>&1; then
+    pm2 reload "${APP_CFG}" --only "${WORKER_APP_NAME}" --update-env
+    echo "[remote] worker app ${WORKER_APP_NAME} reloaded"
+  elif pm2 start "${APP_CFG}" --only "${WORKER_APP_NAME}" --update-env; then
+    echo "[remote] worker app ${WORKER_APP_NAME} applied"
+  else
+    echo "[remote] worker app ${WORKER_APP_NAME} is not declared in ecosystem; skipping"
+  fi
+fi
 pm2 save
 
 echo "[remote] wait for local upstream health"
@@ -127,6 +178,19 @@ fi
 
 echo "[remote] public health check"
 curl -fsS "${API_BASE_URL}/health" >/dev/null
+
+if [[ "${REMOTE_SCHEMA_CHECKS}" == "1" ]]; then
+  echo "[remote] schema checks"
+  DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' /etc/churpay/churpay-api.env | head -n1)"
+  for table in payment_events webhook_inbox payment_reconciliation_incidents webhook_alert_incidents church_growth_auto_campaign_runs church_whatsapp_settings church_whatsapp_templates notification_delivery_events; do
+    has_table="$(psql "${DATABASE_URL}" -At -c "select to_regclass('public.${table}') is not null;")"
+    if [[ "${has_table}" != "t" ]]; then
+      echo "[remote] missing required table: ${table}" >&2
+      exit 1
+    fi
+  done
+  echo "[remote] schema checks passed"
+fi
 
 echo "[remote] deployed successfully"
 EOF

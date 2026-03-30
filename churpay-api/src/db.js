@@ -6,6 +6,23 @@ const insecure = ["1", "true", "yes", "on"].includes(insecureFlag);
 const isProduction = (process.env.NODE_ENV || "").toLowerCase() === "production";
 const rawCa = process.env.DATABASE_CA_CERT || process.env.DATABASE_SSL_CA || "";
 const ca = rawCa ? String(rawCa).replace(/\\n/g, "\n") : "";
+const appRole = String(process.env.RUNTIME_ROLE || process.env.APP_ROLE || "all")
+  .trim()
+  .toLowerCase();
+
+function parsePositiveIntEnv(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : fallback;
+}
+
+const fallbackPoolMax = appRole === "worker" ? 8 : 20;
+const poolMax = parsePositiveIntEnv(
+  appRole === "worker" ? "PGPOOL_WORKER_MAX" : "PGPOOL_API_MAX",
+  parsePositiveIntEnv("PGPOOL_MAX", fallbackPoolMax)
+);
+const poolIdleTimeoutMillis = parsePositiveIntEnv("PGPOOL_IDLE_TIMEOUT_MS", 30000);
+const poolConnectionTimeoutMillis = parsePositiveIntEnv("PGPOOL_CONNECTION_TIMEOUT_MS", 10000);
+const poolMaxUses = parsePositiveIntEnv("PGPOOL_MAX_USES", 7500);
 
 if (!connectionString) throw new Error("DATABASE_URL is missing");
 
@@ -38,6 +55,10 @@ const pool = new Pool({
   password: decodeURIComponent(dbUrl.password || ""),
   database: (dbUrl.pathname || "/").replace(/^\//, ""),
   ssl,
+  max: poolMax,
+  idleTimeoutMillis: poolIdleTimeoutMillis,
+  connectionTimeoutMillis: poolConnectionTimeoutMillis,
+  maxUses: poolMaxUses,
 });
 
 console.log("DB SSL:", {
@@ -45,8 +66,13 @@ console.log("DB SSL:", {
   hasCA: !!ca,
   strictTLS: !!ssl?.rejectUnauthorized,
   usingSystemCAStore: isProduction && !ca && !!ssl?.rejectUnauthorized,
+  appRole,
   host: dbUrl.hostname,
   port: dbUrl.port || 5432,
+  poolMax,
+  poolIdleTimeoutMillis,
+  poolConnectionTimeoutMillis,
+  poolMaxUses,
 });
 
 pool.on("error", (err) => {
@@ -84,6 +110,12 @@ async function none(text, params) {
   await query(text, params);
 }
 
+// pg-promise compatibility helper used by some route/job code.
+// Returns the native pg result object (rowCount, rows, etc.).
+async function result(text, params) {
+  return query(text, params);
+}
+
 async function tx(fn) {
   const client = await pool.connect();
   try {
@@ -110,6 +142,7 @@ async function tx(fn) {
         return res.rows[0];
       },
       none: async (text, params) => client.query(text, params),
+      result: async (text, params) => client.query(text, params),
     };
     const result = await fn(t);
     await client.query("COMMIT");
@@ -126,5 +159,5 @@ async function close() {
   await pool.end();
 }
 
-export const db = { query, any, manyOrNone, one, oneOrNone, none, tx, close };
+export const db = { query, any, manyOrNone, one, oneOrNone, none, result, tx, close };
 export default db;
