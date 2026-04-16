@@ -4,6 +4,7 @@ import { db } from "./db.js";
 import { authenticateSuperAdmin, getSuperAdminConfig, requireAuth, requireAdmin, signSuperToken, signUserToken } from "./auth.js";
 import { ensureUniqueJoinCode, normalizeJoinCode } from "./join-code.js";
 import { sendEmail } from "./email-delivery.js";
+import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
 import {
   createVerificationChallenge,
   verificationCodeMatches,
@@ -354,27 +355,20 @@ async function issueMemberEmailVerification(member) {
   );
 
   const verifyLink = memberVerificationLink(recipientEmail, challenge.token);
-  const subject = "Verify your Churpay email";
-  const text = [
-    `Hi ${member?.full_name || "there"},`,
-    "",
-    "Use this code to verify your Churpay account:",
-    challenge.code,
-    "",
-    "Or click this secure link:",
-    verifyLink,
-    "",
-    `This code expires at ${challenge.expiresAt.toISOString()}.`,
-  ].join("\n");
-  const html = [
-    `<p>Hi ${member?.full_name || "there"},</p>`,
-    "<p>Use this code to verify your Churpay account:</p>",
-    `<p style="font-size:20px;font-weight:700;letter-spacing:2px">${challenge.code}</p>`,
-    `<p>Or click this secure link: <a href="${verifyLink}">${verifyLink}</a></p>`,
-    `<p>This code expires at ${challenge.expiresAt.toISOString()}.</p>`,
-  ].join("");
+  const emailPayload = buildBrandedCodeEmail({
+    subject: "Verify your Churpay email",
+    recipientName: member?.full_name || "there",
+    headline: "Verify Your Email",
+    intro: "Enter this code to complete your sign-up.",
+    code: challenge.code,
+    expiresAt: challenge.expiresAt,
+    statusPill: "Verification",
+    notes: ["If you didn't create a Churpay account, you can safely ignore this email."],
+    actionLabel: "Verify Email",
+    actionUrl: verifyLink,
+  });
 
-  const delivery = await sendEmail({ to: recipientEmail, subject, text, html });
+  const delivery = await sendEmail({ to: recipientEmail, ...emailPayload });
 
   return {
     verificationRequired: true,
@@ -410,30 +404,20 @@ async function issueMemberPasswordReset(member) {
     [memberId, challenge.tokenHash, challenge.codeHash, challenge.expiresAt]
   );
 
-  const subject = "Reset your Churpay password";
-  const text = [
-    `Hi ${member?.full_name || "there"},`,
-    "",
-    "You requested a password reset for your Churpay account.",
-    "",
-    "Use this code in the app to reset your password:",
-    challenge.code,
-    "",
-    `This code expires at ${challenge.expiresAt.toISOString()}.`,
-    "",
-    "If you did not request this, you can ignore this email.",
-  ].join("\n");
+  const emailPayload = buildBrandedCodeEmail({
+    subject: "Reset your Churpay password",
+    recipientName: member?.full_name || "there",
+    headline: "Reset Your Password",
+    intro: "You requested a password reset for your Churpay account.",
+    code: challenge.code,
+    expiresAt: challenge.expiresAt,
+    statusPill: "Password Reset",
+    notes: ["If you did not request this, you can safely ignore this email."],
+    actionLabel: "Open Churpay",
+    actionUrl: "https://churpay.com",
+  });
 
-  const html = [
-    `<p>Hi ${member?.full_name || "there"},</p>`,
-    "<p>You requested a password reset for your Churpay account.</p>",
-    "<p>Use this code in the app to reset your password:</p>",
-    `<p style="font-size:20px;font-weight:700;letter-spacing:2px">${challenge.code}</p>`,
-    `<p>This code expires at ${challenge.expiresAt.toISOString()}.</p>`,
-    "<p>If you did not request this, you can ignore this email.</p>",
-  ].join("");
-
-  const delivery = await sendEmail({ to: recipientEmail, subject, text, html });
+  const delivery = await sendEmail({ to: recipientEmail, ...emailPayload });
   return { ok: true, provider: delivery?.provider || "log", expiresAt: challenge.expiresAt.toISOString() };
 }
 
