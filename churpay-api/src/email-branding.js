@@ -1,6 +1,13 @@
 const BRAND = Object.freeze({
-  navy: "#0f172a",
-  teal: "#0f766e",
+  background: "#0A0A0A",
+  card: "#141414",
+  elevated: "#1A1A1A",
+  ink: "#E8E8E8",
+  teal: "#0ba896",
+  tealDeep: "#0BA896",
+  focus: "rgba(11,168,150,0.15)",
+  border: "#1E1E1E",
+  muted: "rgba(255,255,255,0.45)",
   amber: "#b45309",
 });
 
@@ -51,13 +58,17 @@ function renderDetailTable(rows = []) {
   const safeRows = normalizeRows(rows);
   if (!safeRows.length) return "";
   return `
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin-top:16px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border-spacing:0;margin-top:18px;border:1px solid ${BRAND.border};border-radius:20px;overflow:hidden;background:${BRAND.card};">
       ${safeRows
         .map(
-          ([label, value]) => `
+          ([label, value], index) => `
             <tr>
-              <td style="padding:7px 0;color:#64748b;font-size:13px;width:38%;">${escapeHtml(label)}</td>
-              <td style="padding:7px 0;color:#0f172a;font-size:13px;font-weight:600;">${escapeHtml(value)}</td>
+              <td style="padding:12px 14px;color:${BRAND.muted};font-size:13px;width:38%;border-bottom:${index === safeRows.length - 1 ? "0" : `1px solid ${BRAND.border}`};">${escapeHtml(
+                label
+              )}</td>
+              <td style="padding:12px 14px;color:#E8E8E8;font-size:13px;font-weight:700;border-bottom:${
+                index === safeRows.length - 1 ? "0" : `1px solid ${BRAND.border}`
+              };">${escapeHtml(value)}</td>
             </tr>
           `
         )
@@ -70,8 +81,10 @@ function renderNotes(notes = []) {
   const safeNotes = normalizeNotes(notes);
   if (!safeNotes.length) return "";
   return `
-    <div style="margin-top:16px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
-      ${safeNotes.map((entry) => `<p style="margin:0 0 6px;color:#334155;font-size:13px;line-height:1.6;">${escapeHtml(entry)}</p>`).join("")}
+    <div style="margin-top:18px;padding:14px 16px;background:${BRAND.elevated};border:1px solid ${BRAND.border};border-radius:20px;">
+      ${safeNotes
+        .map((entry) => `<p style="margin:0 0 8px;color:${BRAND.muted};font-size:13px;line-height:1.7;">${escapeHtml(entry)}</p>`)
+        .join("")}
     </div>
   `;
 }
@@ -80,56 +93,76 @@ function renderShell({
   headline,
   intro,
   statusPill = "",
-  accent = BRAND.navy,
+  accent = BRAND.teal,
   bodyHtml = "",
   actionLabel = "",
   actionUrl = "",
   webBaseUrl = "https://churpay.com",
-  footerText = "ChurPay Operating System for Modern Churches",
+  footerText = "Churpay Operating System for Modern Churches",
 }) {
   const base = normalizeWebBaseUrl(webBaseUrl);
   const logoUrl =
     normalize(process.env.CHURPAY_EMAIL_LOGO_URL) ||
-    `${base}/assets/brand/churpay-logo-500x250.png?v=20260216f`;
+    `${base}/assets/brand/churpay-logo-light.png?v=20260416dark`;
   return `
 <!doctype html>
 <html>
-  <body style="margin:0;padding:0;background:#f3f7fb;font-family:Inter,Segoe UI,Arial,sans-serif;color:#0f172a;">
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="padding:28px 12px;">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Syne:wght@800&display=swap" rel="stylesheet" />
+  </head>
+  <body style="margin:0;padding:0;background:${BRAND.background};font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:${BRAND.ink};">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="padding:32px 12px;background:${BRAND.background};">
       <tr>
         <td align="center">
-          <table role="presentation" cellpadding="0" cellspacing="0" width="640" style="max-width:640px;width:100%;background:#ffffff;border:1px solid #dbe3ee;border-radius:18px;overflow:hidden;">
+          <table role="presentation" cellpadding="0" cellspacing="0" width="640" style="max-width:640px;width:100%;background:${BRAND.card};border:1px solid ${BRAND.border};border-radius:28px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,0.3);">
             <tr>
-              <td style="padding:20px 24px;background:${escapeHtml(accent)};">
-                <img src="${escapeHtml(logoUrl)}" alt="Churpay" style="display:block;height:30px;width:auto;" />
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:24px;">
-                ${
-                  normalize(statusPill)
-                    ? `<div style="display:inline-block;padding:6px 12px;border-radius:999px;background:#e6f7f9;color:#0f766e;font-size:12px;font-weight:700;letter-spacing:.02em;">${escapeHtml(
+              <td style="padding:28px 28px 22px;background:${escapeHtml(accent)};">
+                <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+                  <tr>
+                    <td align="left">
+                      <img src="${escapeHtml(logoUrl)}" alt="Churpay" style="display:block;height:48px;width:auto;" />
+                    </td>
+                  </tr>
+                </table>
+                <div style="margin-top:24px;max-width:420px;">
+                  ${normalize(statusPill)
+                    ? `<div style="display:inline-block;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,0.08);color:#ffffff;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border:1px solid rgba(255,255,255,0.08);">${escapeHtml(
                         statusPill
                       )}</div>`
-                    : ""
-                }
-                <h2 style="margin:14px 0 8px;font-size:26px;line-height:1.2;color:#0f172a;">${escapeHtml(headline)}</h2>
-                <p style="margin:0;color:#475569;font-size:14px;line-height:1.7;">${escapeHtml(intro)}</p>
-                ${bodyHtml}
-                ${
-                  normalize(actionLabel) && normalize(actionUrl)
-                    ? `<p style="margin:20px 0 0;">
-                        <a href="${escapeHtml(actionUrl)}" style="display:inline-block;padding:12px 18px;background:#0f766e;color:#ffffff;text-decoration:none;border-radius:999px;font-size:13px;font-weight:700;">${escapeHtml(
-                          actionLabel
-                        )}</a>
-                      </p>`
-                    : ""
-                }
+                    : ""}
+                  <h2 style="margin:16px 0 10px;font-size:34px;line-height:1.02;color:#ffffff;font-weight:800;letter-spacing:-0.03em;font-family:Syne,Inter,'Segoe UI',sans-serif;">${escapeHtml(
+                    headline
+                  )}</h2>
+                  <p style="margin:0;color:rgba(255,255,255,0.72);font-size:15px;line-height:1.75;">${escapeHtml(intro)}</p>
+                </div>
               </td>
             </tr>
             <tr>
-              <td style="padding:0 24px 20px;color:#64748b;font-size:12px;line-height:1.6;">
-                ${escapeHtml(footerText)}
+              <td style="padding:24px 28px 14px;">
+                <div style="background:${BRAND.elevated};border:1px solid ${BRAND.border};border-radius:24px;padding:22px 22px 20px;">
+                  <p style="margin:0;color:rgba(255,255,255,0.5);font-size:14px;line-height:1.75;">Everything you need is below.</p>
+                  ${bodyHtml}
+                  ${
+                    normalize(actionLabel) && normalize(actionUrl)
+                      ? `<p style="margin:22px 0 0;">
+                          <a href="${escapeHtml(actionUrl)}" style="display:inline-block;padding:14px 20px;background:${BRAND.teal};color:#FFFFFF;text-decoration:none;border-radius:999px;font-size:13px;font-weight:800;letter-spacing:.01em;">${escapeHtml(
+                            actionLabel
+                          )}</a>
+                        </p>`
+                      : ""
+                  }
+                </div>
+                <div style="padding:18px 2px 8px;">
+                  <p style="margin:0;color:rgba(255,255,255,0.3);font-size:12px;line-height:1.7;">
+                    ${escapeHtml(footerText)}
+                  </p>
+                  <p style="margin:8px 0 0;color:rgba(255,255,255,0.3);font-size:12px;line-height:1.7;">
+                    Need help? Reply to this email or contact <a href="mailto:support@churpay.com" style="color:${BRAND.teal};text-decoration:none;font-weight:700;">support@churpay.com</a>.
+                  </p>
+                </div>
               </td>
             </tr>
           </table>
@@ -162,7 +195,7 @@ function buildTextBody({ recipientName = "", intro = "", code = "", details = []
 }
 
 export function buildBrandedCodeEmail({
-  subject = "ChurPay security code",
+  subject = "Churpay security code",
   recipientName = "",
   headline = "Your Security Code",
   intro = "Use this code to continue.",
@@ -173,7 +206,7 @@ export function buildBrandedCodeEmail({
   notes = [],
   actionLabel = "",
   actionUrl = "",
-  accent = BRAND.navy,
+  accent = BRAND.teal,
   webBaseUrl = "https://churpay.com",
 }) {
   const safeCode = normalize(code);
@@ -183,9 +216,9 @@ export function buildBrandedCodeEmail({
 
   const bodyHtml = [
     safeCode
-      ? `<div style="margin-top:16px;padding:14px 16px;border:1px solid #cfe6ea;background:#f4fbfd;border-radius:14px;">
-           <p style="margin:0 0 6px;color:#0f766e;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Verification code</p>
-           <p style="margin:0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:4px;color:#0f172a;">${escapeHtml(safeCode)}</p>
+      ? `<div style="margin-top:18px;padding:18px 18px;border:1px solid ${BRAND.border};background:${BRAND.focus};border-radius:20px;">
+           <p style="margin:0 0 8px;color:${BRAND.teal};font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;">Verification code</p>
+           <p style="margin:0;font-size:30px;line-height:1.05;font-weight:800;letter-spacing:5px;color:#FFFFFF;font-family:Syne,Inter,'Segoe UI',sans-serif;">${escapeHtml(safeCode)}</p>
          </div>`
       : "",
     renderDetailTable(detailRows),
@@ -195,7 +228,7 @@ export function buildBrandedCodeEmail({
     .join("");
 
   return {
-    subject: normalize(subject) || "ChurPay security code",
+    subject: normalize(subject) || "Churpay security code",
     text: buildTextBody({
       recipientName,
       intro,
@@ -219,7 +252,7 @@ export function buildBrandedCodeEmail({
 }
 
 export function buildBrandedInfoEmail({
-  subject = "ChurPay update",
+  subject = "Churpay update",
   recipientName = "",
   headline = "Update",
   intro = "",
@@ -230,7 +263,7 @@ export function buildBrandedInfoEmail({
   extraHtml = "",
   actionLabel = "",
   actionUrl = "",
-  accent = BRAND.navy,
+  accent = BRAND.teal,
   webBaseUrl = "https://churpay.com",
 }) {
   const detailRows = normalizeRows(details);
@@ -247,7 +280,7 @@ export function buildBrandedInfoEmail({
   });
 
   return {
-    subject: normalize(subject) || "ChurPay update",
+    subject: normalize(subject) || "Churpay update",
     text: [baseText, ...extraTextLines].filter(Boolean).join("\n"),
     html: renderShell({
       headline,
