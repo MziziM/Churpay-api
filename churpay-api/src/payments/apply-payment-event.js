@@ -7,6 +7,16 @@ import {
   buildSubscriptionEventKey,
   normalizeChurchSubscriptionPlanCode,
 } from "../church-subscriptions.js";
+import {
+  buildEventTicketCode,
+  buildEventTicketQrImageUrl,
+  buildEventTicketToken,
+  buildEventTicketWebUrl,
+  resolvePublicBaseUrl,
+} from "../event-tickets.js";
+import { buildGrowthSubscriptionConfirmationEmail } from "../subscription-email.js";
+import { sendPaymentSuccessNotification, sendPaymentFailedNotification } from "../payment-notification-email.js";
+import { createReceiptToken } from "../routes.receipts.js";
 
 const DEFAULT_PLATFORM_FEE_FIXED = 2.5;
 const DEFAULT_PLATFORM_FEE_PCT = 0.0075;
@@ -658,6 +668,33 @@ export async function applyPaymentEvent(event) {
         }
       }
 
+      // ── Payment success notification email ──
+      if (createdTransactionId && !isGrowthSubscription) {
+        try {
+          const memberEmail = normalize(intent.payer_email);
+          const memberName = normalize(intent.payer_name || intent.member_name);
+          const memberId = intent.on_behalf_of_member_id || null;
+          const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
+          const church = await t.oneOrNone("select name from churches where id=$1", [intent.church_id]);
+          const emailPayload = await sendPaymentSuccessNotification(db, {
+            memberId,
+            memberEmail,
+            memberName,
+            amount: toCurrencyNumber(intent.amount || 0),
+            fundName: normalize(fund?.name),
+            churchName: normalize(church?.name),
+            provider: "PayFast",
+            reference: normalize(intent.m_payment_id),
+            createdAt: new Date().toISOString(),
+          });
+          if (emailPayload) {
+            result.emails = [...(result.emails || []), emailPayload];
+          }
+        } catch (emailErr) {
+          console.error("[payment-events] giving receipt email failed", emailErr?.message || emailErr);
+        }
+      }
+
       return result;
     }
 
@@ -720,13 +757,42 @@ export async function applyPaymentEvent(event) {
           [intent.recurring_giving_id, payfastToken || null]
         );
       }
-      return {
+      const failedResult = {
         ok: true,
         idempotent: false,
         intentId: intent.id,
         status: "FAILED",
         paymentEventId: eventRow.paymentEventId,
       };
+
+      // ── Payment failed notification email ──
+      if (!isGrowthSubscription) {
+        try {
+          const memberEmail = normalize(intent.payer_email);
+          const memberName = normalize(intent.payer_name || intent.member_name);
+          const memberId = intent.on_behalf_of_member_id || null;
+          const fund = await t.oneOrNone("select name from funds where id=$1", [intent.fund_id]);
+          const church = await t.oneOrNone("select name from churches where id=$1", [intent.church_id]);
+          const emailPayload = await sendPaymentFailedNotification(db, {
+            memberId,
+            memberEmail,
+            memberName,
+            amount: toCurrencyNumber(intent.amount || 0),
+            fundName: normalize(fund?.name),
+            churchName: normalize(church?.name),
+            provider: "PayFast",
+            reason: "Payment could not be completed",
+            createdAt: new Date().toISOString(),
+          });
+          if (emailPayload) {
+            failedResult.emails = [emailPayload];
+          }
+        } catch (emailErr) {
+          console.error("[payment-events] failed notification email error", emailErr?.message || emailErr);
+        }
+      }
+
+      return failedResult;
     }
 
     if (normalizedStatus === "CANCELLED") {
