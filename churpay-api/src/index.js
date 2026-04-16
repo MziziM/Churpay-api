@@ -9,6 +9,7 @@ import webhooks from "./routes.webhooks.js";
 import superRoutes from "./routes.super.js";
 import publicRoutes from "./routes.public.js";
 import authRoutes from "./routes.auth.js";
+import receiptRoutes from "./routes.receipts.js";
 import notificationRoutes from "./routes.notifications.js";
 import { runNotificationJobs, runNotificationOutboxJobs } from "./notification-jobs.js";
 import { runChurchGrowthJobs } from "./church-growth-jobs.js";
@@ -177,9 +178,10 @@ if (isProduction) {
     throw new Error("CORS_ORIGINS/PUBLIC_BASE_URL must include at least one allowed browser origin in production");
   }
   if (superRoutesEnabled) {
-    const missingSuperCreds = !String(process.env.SUPER_ADMIN_EMAIL || "").trim() || !String(process.env.SUPER_ADMIN_PASSWORD || "").trim();
-    if (missingSuperCreds) {
-      throw new Error("SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD are required in production when SUPER_ROUTES_ENABLED=true");
+    const hasEmail = !!String(process.env.SUPER_ADMIN_EMAIL || "").trim();
+    const hasPassword = !!String(process.env.SUPER_ADMIN_PASSWORD || "").trim() || !!String(process.env.SUPER_ADMIN_PASSWORD_HASH || "").trim();
+    if (!hasEmail || !hasPassword) {
+      throw new Error("SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD (or SUPER_ADMIN_PASSWORD_HASH) are required in production when SUPER_ROUTES_ENABLED=true");
     }
   }
   if (parseBool(process.env.DEMO_MODE, false)) {
@@ -209,6 +211,12 @@ app.use((req, res, next) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-DNS-Prefetch-Control", "off");
   res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.churpay.com"
+  );
+  res.setHeader("X-XSS-Protection", "1; mode=block");
   if (isProduction) {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
@@ -788,7 +796,7 @@ function startPaymentIntentReconcileLoop() {
 const demoModeEnabled = parseBool(process.env.DEMO_MODE, false);
 if (demoModeEnabled) {
   // Demo-only open transactions routes intentionally mounted before protected payments router.
-  app.get("/api/churches/me/transactions", async (req, res) => {
+  app.get("/api/churches/me/transactions", requireAuth, async (req, res) => {
     try {
       const churchId = "09f9c0f2-c1b0-481b-8058-67853fb9b9dd";
       const limit = Math.min(Number(req.query.limit || 50), 200);
@@ -826,7 +834,7 @@ if (demoModeEnabled) {
     }
   });
 
-  app.get("/api/churches/:id/transactions", async (req, res) => {
+  app.get("/api/churches/:id/transactions", requireAuth, async (req, res) => {
     try {
       const churchId = req.params.id;
 
@@ -871,10 +879,22 @@ if (demoModeEnabled) {
   });
 }
 app.use("/api", payments);
+app.use("/api", receiptRoutes);
 if (superRoutesEnabled) {
   app.use("/api/super", superRoutes);
 }
 app.use("/webhooks", webhooks);
+
+// 404 catch-all for API routes.
+app.use((req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
+
+// Global error handler.
+app.use((err, req, res, next) => {
+  console.error("[server] unhandled error:", err?.message || err);
+  res.status(err.status || 500).json({ error: "Internal server error" });
+});
 const PORT = process.env.PORT || 3001;
 
 async function boot() {
