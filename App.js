@@ -1,27 +1,39 @@
+import "react-native-gesture-handler";
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, StyleSheet, ActivityIndicator, Linking, Image, Pressable, Alert, ScrollView, RefreshControl, Share, Modal, useWindowDimensions, AppState, Switch, Platform, TextInput } from "react-native";
+import { View, Text as RNText, StyleSheet, ActivityIndicator, Linking, Image, Pressable, Alert, ScrollView, RefreshControl, Share, Modal, useWindowDimensions, AppState, Switch, Platform, TextInput as RNTextInput, Animated, Easing, BackHandler } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
 import Constants from "expo-constants";
+import { useFonts } from "expo-font";
+import { Ionicons } from "@expo/vector-icons";
 import QRCode from "react-native-qrcode-svg";
-import Svg, { Circle, Line, Polyline, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from "react-native-svg";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import * as Updates from "expo-updates";
+import BottomSheet, { BottomSheetBackdrop, BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { WebView } from "react-native-webview";
 import { Screen } from "./src/components/ui/Screen";
 import { Card } from "./src/components/ui/Card";
 import { PrimaryButton } from "./src/components/ui/PrimaryButton";
 import { TextField } from "./src/components/ui/TextField";
 import { BrandHeader } from "./src/components/ui/BrandHeader";
-import { BrandLogo } from "./src/components/ui/BrandLogo";
+import { BrandLogo, BrandMark } from "./src/components/ui/BrandLogo";
 import { LinkButton } from "./src/components/ui/LinkButton";
 import { useTheme } from "./src/components/ui/theme";
 import { withTimeout, safe } from "./src/utils/boot";
+import { Brand } from "./brand";
 import {
   getToken,
+  setAuthFailureHandler,
+  suspendAuthFailureHandler,
+  resumeAuthFailureHandler,
+  markRecentLogin,
   loadSessionToken,
   setSessionToken,
   registerMember,
@@ -74,17 +86,20 @@ import {
   listAdminChurchLifeServices,
   getAdminOperationsOverview,
   getAdminOperationsInsights,
+  getAdminOperationsAttendance,
   getPastorOverview,
   listAdminChurchLifeFollowups,
   listAdminChurchLifePrayerRequests,
   listAdminChurchLifeBroadcasts,
   listAdminChurchLifeBroadcastSegments,
   createAdminChurchLifeBroadcast,
+  createAdminChurchLifeService,
   getAdminChurchLifeVolunteerTermAttention,
   listAdminChurchLifeSchedules,
   createAdminChurchLifeUsherCheckIn,
   registerAdminChurchLifeMember,
   listAdminChurchLifeLiveCheckIns,
+  searchAdminChurchLifeCheckInMembers,
   listAdminChurchLifeEvents,
   checkInAdminChurchLifeEvent,
   getAdminChurchLifeChildrenHousehold,
@@ -126,8 +141,72 @@ import {
   rejectAdminCashGiving,
 } from "./src/api";
 
+import { AuthContext } from "./src/context/AuthContext";
+import {
+  PastorHomeScreen,
+  PastorServicesScreen,
+  PastorCareScreen,
+  PastorCommsScreen,
+  PastorMoreScreen,
+  ServiceComposerScreen,
+  BroadcastComposerScreen,
+  CareDetailScreen,
+} from "./src/screens/PastorScreens";
+
 const Stack = createNativeStackNavigator();
-const AuthContext = React.createContext(null);
+const Tab = createBottomTabNavigator();
+const BRAND_FONTS = Brand?.fonts || {};
+const normalizeFontWeight = (value) => {
+  const normalized = String(value || "").trim().toLowerCase();
+  if (!normalized) return 400;
+  if (normalized === "normal") return 400;
+  if (normalized === "bold") return 700;
+  const parsed = Number.parseInt(normalized, 10);
+  return Number.isFinite(parsed) ? parsed : 400;
+};
+const flattenBrandTextValue = (children) => {
+  if (Array.isArray(children)) {
+    if (children.every((child) => typeof child === "string" || typeof child === "number")) {
+      return children.join("");
+    }
+    return "";
+  }
+  if (typeof children === "string" || typeof children === "number") return String(children);
+  return "";
+};
+const isDecorativeGlyphOnly = (children) => {
+  const value = flattenBrandTextValue(children).trim();
+  if (!value) return false;
+  return !/[A-Za-z0-9]/.test(value) && value.length <= 4;
+};
+const resolveBrandFontFamily = (style, children, { input = false } = {}) => {
+  const flat = StyleSheet.flatten(style) || {};
+  if (flat.fontFamily) return flat.fontFamily;
+  if (!input && isDecorativeGlyphOnly(children)) return null;
+
+  const fontSize = Number(flat.fontSize || 0);
+  const fontWeight = normalizeFontWeight(flat.fontWeight);
+  if (!input && fontSize >= 24 && fontWeight >= 700) return BRAND_FONTS.display;
+  if (fontWeight >= 700) return BRAND_FONTS.bodyStrong || BRAND_FONTS.bodyMedium || BRAND_FONTS.body;
+  if (fontWeight >= 500) return BRAND_FONTS.bodyMedium || BRAND_FONTS.body;
+  return BRAND_FONTS.body;
+};
+const applyBrandFontFamily = (style, children, options) => {
+  const fontFamily = resolveBrandFontFamily(style, children, options);
+  if (!fontFamily) return style;
+  return [style, { fontFamily }];
+};
+const Text = React.forwardRef(({ style, children, ...props }, ref) => (
+  <RNText ref={ref} {...props} style={applyBrandFontFamily(style, children)}>
+    {children}
+  </RNText>
+));
+Text.displayName = "BrandText";
+const TextInput = React.forwardRef(({ style, ...props }, ref) => (
+  <RNTextInput ref={ref} {...props} style={applyBrandFontFamily(style, null, { input: true })} />
+));
+TextInput.displayName = "BrandTextInput";
+
 const loadExpoCameraModule = () => {
   try {
     return require("expo-camera");
@@ -146,7 +225,208 @@ const getExpoCameraPermissionsAsync =
   expoCameraModule?.Camera?.getCameraPermissionsAsync ||
   expoCameraModule?.default?.getCameraPermissionsAsync;
 const EXPO_CAMERA_FACING_BACK = expoCameraModule?.CameraType?.back || expoCameraModule?.Type?.back || "back";
+const loadExpoImagePickerModule = () => {
+  try {
+    return require("expo-image-picker");
+  } catch (_err) {
+    return null;
+  }
+};
+const expoImagePickerModule = loadExpoImagePickerModule();
+const launchExpoImageLibraryAsync = expoImagePickerModule?.launchImageLibraryAsync;
+const requestExpoMediaLibraryPermissionsAsync = expoImagePickerModule?.requestMediaLibraryPermissionsAsync;
+const getExpoMediaLibraryPermissionsAsync = expoImagePickerModule?.getMediaLibraryPermissionsAsync;
+const EXPO_IMAGE_PICKER_MEDIA_TYPES =
+  expoImagePickerModule?.MediaType?.image
+    ? [expoImagePickerModule.MediaType.image]
+    : expoImagePickerModule?.MediaTypeOptions?.Images || "images";
+const loadExpoImageManipulatorModule = () => {
+  try {
+    return require("expo-image-manipulator");
+  } catch (_err) {
+    return null;
+  }
+};
+const expoImageManipulatorModule = loadExpoImageManipulatorModule();
+const manipulateExpoImageAsync = expoImageManipulatorModule?.manipulateAsync;
+const EXPO_IMAGE_SAVE_FORMAT_JPEG = expoImageManipulatorModule?.SaveFormat?.JPEG || "jpeg";
+const PROFILE_PHOTO_DATA_URL_MAX_BYTES = 1024 * 1024;
+const PROFILE_PHOTO_ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+const normalizeProfilePhotoMimeType = (value) => {
+  const normalized = String(value || "")
+    .trim()
+    .toLowerCase();
+  if (!normalized) return "";
+  if (normalized === "image/jpg") return "image/jpeg";
+  return PROFILE_PHOTO_ALLOWED_MIME_TYPES.has(normalized) ? normalized : "";
+};
+
+const inferProfilePhotoMimeTypeFromUri = (uri) => {
+  const match = String(uri || "")
+    .trim()
+    .toLowerCase()
+    .match(/\.([a-z0-9]+)(?:\?|#|$)/);
+  const ext = String(match?.[1] || "");
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  if (ext === "png") return "image/png";
+  if (ext === "webp") return "image/webp";
+  return "";
+};
+
+const estimateBase64Bytes = (value) => {
+  const base64 = String(value || "").replace(/\s+/g, "");
+  if (!base64) return 0;
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+  return Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
+};
+
+const buildProfilePhotoDataUrl = (base64Value, mimeTypeValue) => {
+  const mimeType =
+    normalizeProfilePhotoMimeType(mimeTypeValue) || normalizeProfilePhotoMimeType(inferProfilePhotoMimeTypeFromUri(mimeTypeValue));
+  const base64 = String(base64Value || "").replace(/\s+/g, "");
+  if (!mimeType || !base64) return null;
+  if (estimateBase64Bytes(base64) > PROFILE_PHOTO_DATA_URL_MAX_BYTES) return null;
+  return `data:${mimeType};base64,${base64}`;
+};
+
+async function pickProfilePhotoDataUrl() {
+  if (!launchExpoImageLibraryAsync || !requestExpoMediaLibraryPermissionsAsync) {
+    throw new Error("Profile photo upload is not available in this build yet.");
+  }
+
+  const currentPermission = await getExpoMediaLibraryPermissionsAsync?.(false).catch(() => null);
+  if (currentPermission?.granted !== true) {
+    const requestedPermission = await requestExpoMediaLibraryPermissionsAsync(false);
+    if (requestedPermission?.granted !== true) {
+      throw new Error("Photo library access was denied. Allow Photos access in settings to continue.");
+    }
+  }
+
+  const result = await launchExpoImageLibraryAsync({
+    mediaTypes: EXPO_IMAGE_PICKER_MEDIA_TYPES,
+    allowsEditing: true,
+    aspect: [1, 1],
+    quality: 0.6,
+    base64: false,
+    selectionLimit: 1,
+  });
+
+  if (!result || result.canceled || !Array.isArray(result.assets) || !result.assets[0]) {
+    return null;
+  }
+
+  const asset = result.assets[0];
+  const preferredWidth = Math.min(512, Math.max(1, Number(asset?.width || 512)));
+  if (manipulateExpoImageAsync && asset?.uri) {
+    try {
+      const manipulated = await manipulateExpoImageAsync(
+        asset.uri,
+        [{ resize: { width: preferredWidth } }],
+        {
+          compress: 0.58,
+          format: EXPO_IMAGE_SAVE_FORMAT_JPEG,
+          base64: true,
+        }
+      );
+      const manipulatedDataUrl = buildProfilePhotoDataUrl(manipulated?.base64, "image/jpeg");
+      if (manipulatedDataUrl) return manipulatedDataUrl;
+    } catch (_err) {
+      // Fall through to the lightweight asset fallback below.
+    }
+  }
+
+  const assetMimeType = normalizeProfilePhotoMimeType(asset?.mimeType) || inferProfilePhotoMimeTypeFromUri(asset?.uri);
+  const fallbackDataUrl = buildProfilePhotoDataUrl(asset?.base64, assetMimeType);
+  if (fallbackDataUrl) return fallbackDataUrl;
+
+  throw new Error("Use a JPG, PNG, or WebP image under 1MB.");
+}
+
+const getProfilePhotoInitials = (value) => {
+  const initials = String(value || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+  return initials || "CP";
+};
+
+const MEMBER_ROOT_TABS = new Set(["Give", "ChurchLife", "Notifications", "PastorHome", "Profile"]);
+const GIVING_MODE_ROUTE_ANIMATION = Platform.OS === "android" ? "none" : "fade";
+
+const switchMemberRootTab = (navigation, targetTab, activeTab) => {
+  const target = String(targetTab || "").trim();
+  if (!target || !MEMBER_ROOT_TABS.has(target) || target === String(activeTab || "").trim()) return;
+  const currentRouteNames = Array.isArray(navigation?.getState?.()?.routeNames) ? navigation.getState().routeNames : [];
+  if (currentRouteNames.includes(target)) {
+    navigation.navigate(target);
+    return;
+  }
+  navigation.navigate("MemberTabs", { screen: target });
+};
+
+const findStackNavigationWithRoute = (navigation, routeName) => {
+  let current = navigation;
+  while (current) {
+    const routeNames = Array.isArray(current?.getState?.()?.routeNames) ? current.getState().routeNames : [];
+    if (routeNames.includes(routeName)) return current;
+    current = current?.getParent?.();
+  }
+  return null;
+};
+
+const switchGivingMode = (navigation, targetMode, params) => {
+  const nextMode = String(targetMode || "OWN").trim().toUpperCase() === "EXTERNAL" ? "EXTERNAL" : "OWN";
+  const stackNavigation = findStackNavigationWithRoute(navigation, "MemberTabs") || navigation;
+  const inputParams = params && typeof params === "object" ? params : {};
+  const nextParams = {
+    ...inputParams,
+    givingMode: nextMode,
+    joinCode: nextMode === "EXTERNAL" ? inputParams.joinCode : undefined,
+  };
+  const localState = navigation?.getState?.();
+  const localRoutes = Array.isArray(localState?.routes) ? localState.routes : [];
+  const localIndex = Number.isInteger(localState?.index) ? localState.index : 0;
+  const localCurrentRoute = localRoutes[localIndex] || null;
+
+  if (String(localCurrentRoute?.name || "") === "Give" && typeof navigation?.setParams === "function") {
+    navigation.setParams(nextParams);
+    return;
+  }
+
+  if (stackNavigation?.getCurrentRoute?.()?.name === "MemberTabs") {
+    navigation.navigate("Give", nextParams);
+    return;
+  }
+
+  stackNavigation?.replace?.("MemberTabs", { screen: "Give", params: nextParams });
+};
+
 WebBrowser.maybeCompleteAuthSession();
+
+async function openIntegratedCheckout(checkoutUrl, { provider } = {}) {
+  const startUrl = String(checkoutUrl || "").trim();
+  if (!startUrl) throw new Error("Checkout link missing");
+  const providerKey = String(provider || "").trim().toLowerCase() === "paystack" ? "paystack" : "payfast";
+  const returnUrl = `churpaydemo://${providerKey}`;
+  try {
+    const result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl, {
+      showInRecents: true,
+      preferEphemeralSession: false,
+    });
+    return result || { type: "unknown" };
+  } catch (error) {
+    const normalizedMessage = String(error?.message || "").toLowerCase();
+    if (normalizedMessage.includes("not available") || normalizedMessage.includes("not supported")) {
+      await Linking.openURL(startUrl);
+      return { type: "opened" };
+    }
+    throw error;
+  }
+}
 
 const GOOGLE_OPENID_DISCOVERY = {
   authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
@@ -419,18 +699,27 @@ const PLATFORM_FEE_FIXED = 2.5;
 const PLATFORM_FEE_PCT = 0.0075;
 const PROFILE_CACHE_KEY = "churpay.profile.cache.v1";
 const GOOGLE_SIGNUP_COMPLETION_PENDING_KEY = "churpay.google_signup.completion_pending.v1";
+const BIOMETRIC_SETUP_ALERT_TITLE = "Enable biometric login";
 const CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS = 2500;
-const PASTOR_CENTER_DATA_STALE_MS = 120000;
 const KIOSK_PIN_STORAGE_PREFIX = "churpay.kiosk.pin.v1";
 const KIOSK_PIN_LENGTH = 4;
 const KIOSK_IDLE_LOCK_MS = 15 * 60 * 1000;
 const NOTIFICATION_PERMISSION_PROMPTED_KEY = "churpay.notifications.prompted.v1";
+const CHURCH_LIFE_OFFLINE_QUEUE_KEY = "churpay.churchlife.offline.queue.v1";
 const ANDROID_NOTIFICATION_CHANNEL_PRIMARY_ID = "churpay-alerts-v3";
 const ANDROID_NOTIFICATION_CHANNEL_FALLBACK_ID = "default";
 const ANDROID_NOTIFICATION_CHANNEL_IDS = [
   ANDROID_NOTIFICATION_CHANNEL_FALLBACK_ID,
   ANDROID_NOTIFICATION_CHANNEL_PRIMARY_ID,
 ];
+const SERVICE_ACTION_NOTIFICATION_CATEGORY = "SERVICE_ACTIONS";
+const SERVICE_NOTIFICATION_ACTION_CHECKIN = "CHECK_IN";
+const SERVICE_NOTIFICATION_ACTION_APOLOGY = "SEND_APOLOGY";
+const normalizeServiceNotificationAction = (value) => {
+  const action = String(value || "").trim().toLowerCase();
+  if (["apology", "apologies", "cant_attend", "can't_attend", "cannot_attend"].includes(action)) return "apologies";
+  return "checkin";
+};
 const EXPO_PROJECT_ID_FALLBACK = "e25fac1d-73b0-46c9-af0c-4c2b654f55fe";
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PASTOR_BROADCAST_SEGMENT_FALLBACK = [
@@ -446,6 +735,41 @@ const PASTOR_BROADCAST_SEGMENT_FALLBACK = [
   { key: "WOMEN", label: "Women", requiresTag: false },
   { key: "TAG", label: "Custom tag", requiresTag: true },
 ];
+
+async function promptEnableBiometricsIfAvailable() {
+  const alreadyEnabled = await getBiometricEnabled().catch(() => false);
+  if (alreadyEnabled) return false;
+
+  const capability = await canUseBiometrics().catch(() => null);
+  if (!capability?.ok) return false;
+
+  return new Promise((resolve) => {
+    Alert.alert(
+      BIOMETRIC_SETUP_ALERT_TITLE,
+      "Use your fingerprint or Face ID to protect ChurPay on this device. If it fails later, you can still sign in with your email and password.",
+      [
+        {
+          text: "Not now",
+          style: "cancel",
+          onPress: () => resolve(false),
+        },
+        {
+          text: "Enable biometric login",
+          onPress: async () => {
+            try {
+              await setBiometricEnabled(true);
+              resolve(true);
+            } catch (_err) {
+              resolve(false);
+            }
+          },
+        },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) }
+    );
+  });
+}
+
 const normalizePastorBroadcastSegments = (segments) => {
   const rows = Array.isArray(segments) ? segments : [];
   const normalized = rows
@@ -524,6 +848,42 @@ const isPastorLeadershipRole = (role) => {
   const key = normalizeStaffRole(role);
   return key === "admin" || key === "super" || key === "pastor";
 };
+const isLikelyNetworkError = (error) => {
+  const message = String(error?.message || "").trim().toLowerCase();
+  if (!message) return false;
+  return (
+    message.includes("network request failed") ||
+    message.includes("network error") ||
+    message.includes("request timed out") ||
+    message.includes("timeout") ||
+    message.includes("internet") ||
+    message.includes("offline") ||
+    message.includes("failed to fetch")
+  );
+};
+const loadChurchLifeOfflineQueue = async () => {
+  try {
+    const raw = await AsyncStorage.getItem(CHURCH_LIFE_OFFLINE_QUEUE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_err) {
+    return [];
+  }
+};
+const saveChurchLifeOfflineQueue = async (queue) => {
+  const rows = Array.isArray(queue) ? queue : [];
+  await AsyncStorage.setItem(CHURCH_LIFE_OFFLINE_QUEUE_KEY, JSON.stringify(rows));
+};
+const enqueueChurchLifeOfflineAction = async (item) => {
+  const queue = await loadChurchLifeOfflineQueue();
+  queue.push({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    createdAt: new Date().toISOString(),
+    ...item,
+  });
+  await saveChurchLifeOfflineQueue(queue);
+  return queue.length;
+};
 const normalizeAccountType = (value) => {
   const key = String(value || "")
     .trim()
@@ -580,6 +940,7 @@ const normalizeProfileOrganizationAliases = (value) => {
   const churchId = value.churchId || value.church_id || organizationId || null;
   const organizationName = value.organizationName || value.organization_name || value.churchName || value.church_name || null;
   const churchName = value.churchName || value.church_name || organizationName || null;
+  const profilePhotoDataUrl = value.profilePhotoDataUrl || value.profile_photo_data_url || null;
   return {
     ...value,
     churchId,
@@ -590,6 +951,25 @@ const normalizeProfileOrganizationAliases = (value) => {
     church_name: value.church_name || churchName || null,
     organizationName: organizationName || null,
     organization_name: value.organization_name || organizationName || null,
+    profilePhotoDataUrl,
+    profile_photo_data_url: value.profile_photo_data_url || profilePhotoDataUrl || null,
+  };
+};
+const preserveKnownProfilePhoto = (nextProfile, fallbackProfile) => {
+  const normalizedNext = normalizeProfileOrganizationAliases(nextProfile);
+  if (!normalizedNext || typeof normalizedNext !== "object") return normalizedNext;
+  const normalizedFallback = normalizeProfileOrganizationAliases(fallbackProfile);
+  if (!normalizedFallback || typeof normalizedFallback !== "object") return normalizedNext;
+  const nextId = String(normalizedNext?.id || "").trim();
+  const fallbackId = String(normalizedFallback?.id || "").trim();
+  if (!nextId || !fallbackId || nextId !== fallbackId) return normalizedNext;
+  const nextPhoto = String(normalizedNext?.profilePhotoDataUrl || "").trim();
+  const fallbackPhoto = String(normalizedFallback?.profilePhotoDataUrl || "").trim();
+  if (nextPhoto || !fallbackPhoto) return normalizedNext;
+  return {
+    ...normalizedNext,
+    profilePhotoDataUrl: fallbackPhoto,
+    profile_photo_data_url: fallbackPhoto,
   };
 };
 const isStaffRole = (role, profile) => {
@@ -687,12 +1067,8 @@ const resolveMemberHomeRoute = (profile) => (hasChurchMembership(profile) ? "Chu
 const resolveStaffHomeRoute = (profile) => {
   if (!hasChurchMembership(profile)) return isAdminRole(profile?.role) ? "AdminChurch" : "JoinChurch";
   const key = normalizeStaffRole(profile?.role);
-  if (key === "pastor") return "PastorCenter";
-  if (["volunteer", "usher", "teacher"].includes(key)) {
-    return isKioskMode(profile) ? "AdminCheckIns" : resolveMemberHomeRoute(profile);
-  }
-  if (key !== "admin" && key !== "super") return "AdminCheckIns";
-  return "AdminFunds";
+  if (key !== "admin" && key !== "super") return "PastorHome";
+  return "AdminCheckIns";
 };
 const formatDateInput = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const roundCurrency = (value) => Number((Math.round(Number(value || 0) * 100) / 100).toFixed(2));
@@ -715,6 +1091,21 @@ const normalizeCurrencyInput = (raw) => {
   const parts = next.split(".");
   if (parts.length > 2) next = `${parts[0]}.${parts.slice(1).join("")}`;
   return next;
+};
+const MEMBER_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
+const isValidMemberEmail = (raw) => MEMBER_EMAIL_REGEX.test(String(raw || "").trim().toLowerCase());
+const normalizeMemberPhone = (raw) => {
+  const value = String(raw || "").trim();
+  if (!value) return "";
+  const hasPlus = value.startsWith("+");
+  const digits = value.replace(/[^\d]/g, "");
+  if (!digits) return "";
+  return hasPlus ? `+${digits}` : digits;
+};
+const isValidMemberPhone = (raw) => {
+  const normalized = normalizeMemberPhone(raw);
+  const digits = normalized.replace(/[^\d]/g, "");
+  return digits.length >= 9 && digits.length <= 15;
 };
 const normalizeBirthDateInput = (raw) => {
   const value = String(raw || "").trim();
@@ -778,16 +1169,6 @@ const BAPTISM_STATUS_OPTIONS = [
   { value: "NO", label: "Not yet" },
   { value: "UNKNOWN", label: "Not sure" },
 ];
-const PROFILE_WORKSPACE_OPTIONS = [
-  { value: "details", label: "Member details" },
-  { value: "communications", label: "Alerts & consent" },
-  { value: "security", label: "Security & app" },
-];
-const PROFILE_WORKSPACE_HELPERS = {
-  details: "Personal, address, contact and church-life details live here.",
-  communications: "Push alerts, WhatsApp consent and privacy settings live here.",
-  security: "Biometric unlock, church access and build info live here.",
-};
 const normalizeBaptismStatus = (value, fallback = "UNKNOWN") => {
   const normalizedFallback = ["YES", "NO", "UNKNOWN"].includes(String(fallback || "").trim().toUpperCase())
     ? String(fallback || "").trim().toUpperCase()
@@ -804,32 +1185,10 @@ const normalizeBaptismStatus = (value, fallback = "UNKNOWN") => {
 };
 const GOOGLE_SIGNUP_REQUIRED_PROFILE_KEYS = [
   "phone",
-  "dateOfBirth",
-  "addressLine1",
-  "suburb",
-  "city",
-  "province",
-  "postalCode",
-  "country",
-  "occupation",
-  "emergencyContactName",
-  "emergencyContactPhone",
-  "emergencyContactRelation",
   "legalConsent",
 ];
 const GOOGLE_SIGNUP_REQUIRED_PROFILE_LABELS = {
   phone: "Mobile number",
-  dateOfBirth: "Date of birth",
-  addressLine1: "Address line 1",
-  suburb: "Suburb",
-  city: "City",
-  province: "Province",
-  postalCode: "Postal code",
-  country: "Country",
-  occupation: "Occupation",
-  emergencyContactName: "Emergency contact name",
-  emergencyContactPhone: "Emergency contact phone",
-  emergencyContactRelation: "Emergency contact relationship",
   legalConsent: "Terms and Privacy consent",
 };
 const getMissingRequiredProfileKeys = (profile) => {
@@ -1025,7 +1384,7 @@ const CHURCH_LIFE_ACTIONS = [
   { key: "events", label: "Events" },
   { key: "groups", label: "Groups" },
   { key: "volunteer", label: "Volunteer" },
-  { key: "apologies", label: "Apologies" },
+  { key: "apologies", label: "Can't attend" },
 ];
 const CHURCH_LIFE_MEMBER_ACTIONS = new Set(["checkin", "events", "prayer", "groups", "volunteer", "apologies", "family"]);
 const CHURCH_LIFE_KIOSK_ACTIONS = Object.freeze({
@@ -1055,6 +1414,7 @@ const CHURCH_LIFE_PRAYER_CATEGORIES = [
 ];
 const CHURCH_LIFE_PRAYER_URGENT_CATEGORIES = new Set(["MENTAL_HEALTH", "ADDICTION", "GRIEF", "HEALTH"]);
 const CHURCH_LIFE_PRAYER_VISIBILITIES = ["RESTRICTED", "TEAM_ONLY", "CHURCH"];
+const MINIMUM_GIFT_AMOUNT = 5;
 const CHURCH_FAMILY_RELATIONSHIP_OPTIONS = [
   { value: "SPOUSE", label: "Spouse" },
   { value: "PARENT", label: "Parent" },
@@ -1079,14 +1439,14 @@ const volunteerAlertScopeLabel = (value) => {
   return "Assigned only";
 };
 const CHURCH_FAMILY_RELATIONSHIP_LANES = [
-  { key: "spouse", label: "Spouse", icon: "❤️", types: new Set(["SPOUSE"]) },
-  { key: "parents", label: "Parents", icon: "🧓", types: new Set(["MOTHER", "FATHER", "PARENT", "STEP_PARENT", "GUARDIAN"]) },
-  { key: "children", label: "Children", icon: "🧒", types: new Set(["CHILD", "STEP_CHILD"]) },
-  { key: "siblings", label: "Siblings", icon: "👫", types: new Set(["SIBLING", "BROTHER", "SISTER"]) },
+  { key: "spouse", label: "Spouse", icon: "heart-outline", types: new Set(["SPOUSE"]) },
+  { key: "parents", label: "Parents", icon: "people-outline", types: new Set(["MOTHER", "FATHER", "PARENT", "STEP_PARENT", "GUARDIAN"]) },
+  { key: "children", label: "Children", icon: "person-outline", types: new Set(["CHILD", "STEP_CHILD"]) },
+  { key: "siblings", label: "Siblings", icon: "people-outline", types: new Set(["SIBLING", "BROTHER", "SISTER"]) },
   {
     key: "extended",
     label: "Extended Family",
-    icon: "🌳",
+    icon: "git-network-outline",
     types: new Set(["GRANDPARENT", "GRANDCHILD", "AUNT_UNCLE", "NIECE_NEPHEW", "COUSIN", "IN_LAW", "OTHER"]),
   },
 ];
@@ -1094,13 +1454,19 @@ const formatDateTimeLabel = (value) => {
   if (!value) return "-";
   const dt = new Date(value);
   if (Number.isNaN(dt.getTime())) return "-";
-  return dt.toLocaleString();
+  const day = dt.getDate();
+  const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][dt.getMonth()];
+  const h = String(dt.getHours()).padStart(2, "0");
+  const m = String(dt.getMinutes()).padStart(2, "0");
+  return `${day} ${mon}, ${h}:${m}`;
 };
 const formatDateLabel = (value) => {
   if (!value) return "-";
   const dt = new Date(value);
   if (Number.isNaN(dt.getTime())) return "-";
-  return dt.toLocaleDateString();
+  const day = dt.getDate();
+  const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][dt.getMonth()];
+  return `${day} ${mon}`;
 };
 const formatServiceLabel = (service) => {
   if (!service) return "Service";
@@ -1146,6 +1512,9 @@ let notificationModulesPromise = null;
 async function loadNotificationModules() {
   if (notificationModulesPromise) return notificationModulesPromise;
   notificationModulesPromise = (async () => {
+    if (isExpoGoRuntime()) {
+      return null;
+    }
     try {
       const notificationsModule = await import("expo-notifications");
       const Notifications = notificationsModule?.default || notificationsModule;
@@ -1221,13 +1590,33 @@ async function ensureAndroidNotificationChannel(Notifications) {
         name: channelId === ANDROID_NOTIFICATION_CHANNEL_FALLBACK_ID ? "Default" : "ChurPay Alerts",
         importance,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: "#0ea5a3",
+        lightColor: "#09A895",
         lockscreenVisibility: Notifications?.AndroidNotificationVisibility?.PUBLIC,
         showBadge: true,
       });
     }
   } catch (_err) {
     // Non-fatal on older Expo SDK/platform combinations.
+  }
+}
+
+async function ensureServiceNotificationCategory(Notifications) {
+  if (!Notifications?.setNotificationCategoryAsync) return;
+  try {
+    await Notifications.setNotificationCategoryAsync(SERVICE_ACTION_NOTIFICATION_CATEGORY, [
+      {
+        identifier: SERVICE_NOTIFICATION_ACTION_CHECKIN,
+        buttonTitle: "Check in",
+        options: { opensAppToForeground: true },
+      },
+      {
+        identifier: SERVICE_NOTIFICATION_ACTION_APOLOGY,
+        buttonTitle: "Can't attend",
+        options: { opensAppToForeground: true },
+      },
+    ]);
+  } catch (_err) {
+    // Non-fatal on runtimes that do not expose notification categories.
   }
 }
 
@@ -1315,43 +1704,192 @@ const Body = ({ children, muted }) => {
 };
 
 const ErrorBanner = ({ message }) => {
-  const { palette, spacing, typography } = useTheme();
+  const { palette, spacing, typography, fonts } = useTheme();
   if (!message) return null;
   return (
     <Card
       style={{
         borderColor: palette.danger,
-        backgroundColor: palette.focus,
+        backgroundColor: palette.card,
         gap: spacing.xs,
       }}
     >
-      <Text style={{ color: palette.danger, fontWeight: "700", fontSize: typography.small }}>Something went wrong</Text>
-      <Text style={{ color: palette.danger, fontSize: typography.small }}>{message}</Text>
+      <Text style={{ color: palette.danger, fontFamily: fonts.bodyMedium || fonts.body, fontSize: typography.small }}>
+        Please check this
+      </Text>
+      <Text style={{ color: palette.danger, fontFamily: fonts.body, fontSize: typography.small }}>{message}</Text>
     </Card>
   );
 };
 
-const EmptyStateCard = ({ icon = "✨", title, subtitle, actionLabel, onAction }) => {
-  const { palette, spacing, typography, radius } = useTheme();
+const AppLineIcon = ({ name = "info", color = "#09A895", size = 22 }) => {
+  switch (String(name || "").trim().toLowerCase()) {
+    case "search":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Circle cx="10.5" cy="10.5" r="5.5" stroke={color} strokeWidth={1.85} />
+          <Path d="m15 15 4.5 4.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "church":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M12 3.5v17" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M8.5 7H15.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M5 20.5V11.8L12 7l7 4.8v8.7" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+          <Path d="M9.5 20.5v-5a2.5 2.5 0 0 1 5 0v5" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+        </Svg>
+      );
+    case "calendar":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M5 8.5h14M8 4.5v4M16 4.5v4" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M6.5 6.5h11A2.5 2.5 0 0 1 20 9v8.5A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5V9A2.5 2.5 0 0 1 6.5 6.5Z" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+        </Svg>
+      );
+    case "people":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Circle cx="9" cy="8.5" r="3" stroke={color} strokeWidth={1.85} />
+          <Circle cx="16.5" cy="10" r="2.4" stroke={color} strokeWidth={1.85} />
+          <Path d="M4 19a5 5 0 0 1 10 0" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M14.5 18.5a4 4 0 0 1 5.5 0" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "handshake":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M7.5 12.5 11 9l2.2 2.2a2 2 0 0 0 2.8 0l.5-.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="m5 14 4.2 4.2a2.4 2.4 0 0 0 3.4 0L19 12" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M4 10.5 8.5 6h3L13 7.5M20 10.5 15.5 6H13" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "child":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Circle cx="12" cy="8" r="3" stroke={color} strokeWidth={1.85} />
+          <Path d="M7 20v-2a5 5 0 0 1 10 0v2" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M8.5 12.5 6 15M15.5 12.5 18 15" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "funds":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M12 4v16" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M16 8c0-1.4-1.7-2.4-4-2.4S8 6.5 8 8c0 3.7 8 1.5 8 5.4 0 1.6-1.7 2.6-4 2.6s-4-1-4-2.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "lock":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M7 10V8a5 5 0 0 1 10 0v2" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M6.5 10h11A2.5 2.5 0 0 1 20 12.5v5A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-5A2.5 2.5 0 0 1 6.5 10Z" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+          <Path d="M12 14v2" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "check":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Circle cx="12" cy="12" r="8" stroke={color} strokeWidth={1.85} />
+          <Path d="m8.7 12.2 2.2 2.3 4.6-5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "phone":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M8.5 3.5h7A2.5 2.5 0 0 1 18 6v12a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 18V6a2.5 2.5 0 0 1 2.5-2.5Z" stroke={color} strokeWidth={1.85} />
+          <Path d="M10.5 17.5h3" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "inbox":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M4.5 13.5h4l1.2 2h4.6l1.2-2h4" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M5.5 5.5h13l2 8v4A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5v-4Z" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+        </Svg>
+      );
+    case "cash":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M4.5 7H19.5V17H4.5V7Z" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Circle cx="12" cy="12" r="2.2" stroke={color} strokeWidth={1.85} />
+          <Path d="M7.5 10h.1M16.5 14h.1" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
+        </Svg>
+      );
+    case "link":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M9.5 14.5 14.5 9.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M10.5 7.5 12 6a4 4 0 0 1 5.7 5.7l-1.5 1.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M13.5 16.5 12 18a4 4 0 0 1-5.7-5.7l1.5-1.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "refresh":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M18.5 9.2A7 7 0 0 0 6.1 7.6L5 9" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M5 5.3V9h3.7" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M5.5 14.8a7 7 0 0 0 12.4 1.6L19 15" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M19 18.7V15h-3.7" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    default:
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Circle cx="12" cy="12" r="8" stroke={color} strokeWidth={1.85} />
+          <Path d="M12 8v4.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Circle cx="12" cy="16" r="1" fill={color} />
+        </Svg>
+      );
+  }
+};
+
+const EmptyStateCard = ({ icon = "info", title, subtitle, actionLabel, onAction }) => {
+  const { palette, spacing, typography, radius, fonts } = useTheme();
+  const iconNode = React.isValidElement(icon) ? icon : <AppLineIcon name={icon} color={palette.primary} size={22} />;
   return (
     <Card
       style={{
         alignItems: "center",
-        gap: spacing.sm,
+        gap: spacing.md,
         paddingVertical: spacing.xl,
         borderRadius: radius.lg,
       }}
     >
-      <Text style={{ fontSize: 32 }}>{icon}</Text>
-      <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "800", textAlign: "center", lineHeight: 30 }}>{title}</Text>
+      <View
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 14,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: palette.elevated || palette.card,
+          borderWidth: 1,
+          borderColor: palette.border,
+        }}
+      >
+        {iconNode}
+      </View>
+      <Text
+        style={{
+          color: palette.text,
+          fontSize: typography.h2,
+          fontFamily: fonts.display,
+          textAlign: "center",
+          letterSpacing: -0.2,
+        }}
+      >
+        {title}
+      </Text>
       {subtitle ? (
         <Text
           style={{
             color: palette.muted,
             textAlign: "center",
             fontSize: typography.body,
-            lineHeight: 24,
-            maxWidth: 420,
+            lineHeight: 20,
+            maxWidth: 320,
+            fontFamily: fonts.body,
           }}
         >
           {subtitle}
@@ -1370,11 +1908,11 @@ const LoadingCards = ({ count = 3 }) => {
         <View
           key={index}
           style={{
-            height: 92,
-            borderRadius: 18,
+            height: 84,
+            borderRadius: 16,
             borderWidth: 1,
             borderColor: palette.border,
-            backgroundColor: palette.focus,
+            backgroundColor: palette.elevated || palette.card,
           }}
         />
       ))}
@@ -1383,34 +1921,528 @@ const LoadingCards = ({ count = 3 }) => {
 };
 
 const SectionTitle = ({ title, subtitle, churchName, align = "left" }) => {
-  const { palette, spacing, typography } = useTheme();
+  const { palette, spacing, typography, fonts } = useTheme();
   return (
-    <View style={{ gap: spacing.xs }}>
-      <Text style={[styles.title, { color: palette.text, fontSize: typography.h1, textAlign: align }]}>{title}</Text>
+    <View style={{ gap: 4 }}>
+      <Text
+        style={{
+          color: palette.text,
+          fontFamily: fonts.display,
+          fontSize: typography.h1,
+          lineHeight: 26,
+          letterSpacing: -0.66,
+          textAlign: align,
+        }}
+      >
+        {title}
+      </Text>
       {subtitle ? (
-        <Text style={[styles.subtitle, { color: palette.muted, fontSize: typography.body, textAlign: align }]}>{subtitle}</Text>
+        <Text
+          style={{
+            color: palette.muted,
+            fontFamily: fonts.body,
+            fontSize: typography.body,
+            lineHeight: 20,
+            textAlign: align,
+          }}
+        >
+          {subtitle}
+        </Text>
       ) : null}
       {churchName ? (
-        <Text style={{ color: palette.primary, fontSize: typography.small, textAlign: align, fontWeight: "700" }}>{churchName}</Text>
+        <Text
+          style={{
+            color: palette.primary,
+            fontFamily: fonts.bodyMedium || fonts.body,
+            fontSize: typography.small,
+            lineHeight: 16,
+            textAlign: align,
+          }}
+        >
+          {churchName}
+        </Text>
       ) : null}
     </View>
   );
 };
 
+const AuthHeading = ({ title, subtitle, align = "left" }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <View style={{ gap: 4, alignItems: align === "center" ? "center" : "flex-start" }}>
+      <Text
+        style={{
+          color: palette.text,
+          fontFamily: fonts.display,
+          fontSize: 22,
+          lineHeight: 24,
+          letterSpacing: -0.66,
+          textAlign: align,
+        }}
+      >
+        {title}
+      </Text>
+      {subtitle ? (
+        <Text
+          style={{
+            color: palette.muted,
+            fontFamily: fonts.display,
+            fontSize: 13,
+            lineHeight: 18,
+            letterSpacing: -0.18,
+            textAlign: align,
+          }}
+        >
+          {subtitle}
+        </Text>
+      ) : null}
+    </View>
+  );
+};
+
+const AuthField = ({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType = "default",
+  secureTextEntry,
+  showPasswordToggle = false,
+  editable = true,
+  autoCapitalize = "none",
+  onFocus,
+  maxLength,
+}) => {
+  const { palette, fonts, radius } = useTheme();
+  const [focused, setFocused] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const canTogglePassword = !!secureTextEntry && !!showPasswordToggle;
+
+  return (
+    <View style={{ gap: 6 }}>
+      {label ? (
+        <Text
+          style={{
+            color: palette.muted,
+            fontFamily: fonts.display,
+            fontSize: 12,
+            lineHeight: 16,
+          }}
+        >
+          {label}
+        </Text>
+      ) : null}
+      <View style={{ position: "relative" }}>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          keyboardType={keyboardType}
+          secureTextEntry={secureTextEntry && !passwordVisible}
+          editable={editable}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={false}
+          maxLength={maxLength}
+          placeholderTextColor={palette.muted}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={() => setFocused(false)}
+          style={{
+            height: 48,
+            borderRadius: radius.md,
+            borderWidth: 1,
+            borderColor: focused ? palette.primary : palette.border,
+            backgroundColor: palette.card,
+            color: palette.text,
+            paddingLeft: 14,
+            paddingRight: canTogglePassword ? 48 : 14,
+            fontFamily: fonts.body,
+            fontSize: 14,
+            lineHeight: 18,
+          }}
+        />
+        {canTogglePassword ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={passwordVisible ? "Hide password" : "Show password"}
+            onPress={() => setPasswordVisible((prev) => !prev)}
+            hitSlop={10}
+            style={{
+              position: "absolute",
+              right: 12,
+              top: 0,
+              bottom: 0,
+              width: 32,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Ionicons name={passwordVisible ? "eye-off-outline" : "eye-outline"} size={20} color={palette.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+};
+
+const AuthActionButton = ({ label, onPress, disabled, variant = "primary", loading = false, icon }) => {
+  const { palette, fonts, radius } = useTheme();
+  const isPrimary = variant === "primary";
+  const backgroundColor = isPrimary ? palette.primary : "rgba(255,255,255,0.04)";
+  const borderColor = isPrimary ? "transparent" : palette.border;
+  const textColor = isPrimary ? palette.onPrimary : palette.text;
+
+  return (
+    <Pressable
+      disabled={disabled || loading}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        height: 48,
+        borderRadius: radius.pill,
+        borderWidth: isPrimary ? 0 : 1,
+        borderColor,
+        backgroundColor,
+        alignItems: "center",
+        justifyContent: "center",
+        flexDirection: "row",
+        gap: icon ? 10 : 0,
+        opacity: disabled || loading ? 0.6 : pressed ? 0.88 : 1,
+      })}
+    >
+      {icon}
+      <Text
+        style={{
+          color: textColor,
+          fontFamily: fonts.display,
+          fontSize: 14,
+          lineHeight: 18,
+          letterSpacing: -0.18,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+};
+
+const AuthGoogleButton = ({ label, onPress, disabled, loading = false }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <AuthActionButton
+      label={label}
+      onPress={onPress}
+      disabled={disabled}
+      loading={loading}
+      variant="secondary"
+      icon={
+        <View
+          style={{
+            width: 18,
+            height: 18,
+            borderRadius: 999,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "rgba(255,255,255,0.08)",
+          }}
+        >
+          <Text
+            style={{
+              color: palette.primary,
+              fontFamily: fonts.display,
+              fontSize: 11,
+              lineHeight: 11,
+              letterSpacing: -0.1,
+            }}
+          >
+            G
+          </Text>
+        </View>
+      }
+    />
+  );
+};
+
+const AuthLink = ({ label, onPress, align = "center", disabled = false }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+      })}
+    >
+      <Text
+        style={{
+          color: palette.primary,
+          textAlign: align,
+          fontFamily: fonts.display,
+          fontSize: 12,
+          lineHeight: 16,
+          letterSpacing: -0.12,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+};
+
+const ProfilePhotoAvatar = ({ profilePhotoDataUrl, fullName, size = 84 }) => {
+  const { palette, fonts } = useTheme();
+  const initials = getProfilePhotoInitials(fullName);
+
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        overflow: "hidden",
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 1,
+        borderColor: palette.border,
+        backgroundColor: palette.focus,
+      }}
+    >
+      {profilePhotoDataUrl ? (
+        <Image
+          source={{ uri: profilePhotoDataUrl }}
+          style={{ width: "100%", height: "100%" }}
+          resizeMode="cover"
+        />
+      ) : (
+        <Text
+          style={{
+            color: palette.primary,
+            fontFamily: fonts.display,
+            fontSize: Math.max(18, Math.round(size * 0.28)),
+            lineHeight: Math.max(20, Math.round(size * 0.3)),
+            letterSpacing: -0.4,
+          }}
+        >
+          {initials}
+        </Text>
+      )}
+    </View>
+  );
+};
+
+const GIVING_MODE_OPTIONS = [
+  { value: "OWN", label: "My church" },
+  { value: "EXTERNAL", label: "External" },
+];
+
+const GivingModeTabs = ({ navigation, mode = "OWN", params }) => {
+  const { spacing } = useTheme();
+  return (
+    <View style={{ marginTop: spacing.xs, marginBottom: spacing.xs }}>
+      <ChoicePillRow
+        options={GIVING_MODE_OPTIONS}
+        value={mode}
+        onChange={(next) => {
+          const nextMode = String(next || "OWN");
+          if (nextMode === mode) return;
+          switchGivingMode(navigation, nextMode, params);
+        }}
+      />
+    </View>
+  );
+};
+
+const memberFacePalette = {
+  surface: "#F3F6FB",
+  card: "#FFFFFF",
+  ink: "#16212A",
+  muted: "#737D83",
+  line: "rgba(22,33,42,0.08)",
+  soft: "rgba(11,168,150,0.10)",
+};
+
+const MemberFaceHeader = ({ eyebrow, title, subtitle, right }) => {
+  const { spacing, radius, fonts, typography, palette } = useTheme();
+  return (
+    <View
+      style={{
+        borderRadius: radius.lg + 8,
+        backgroundColor: memberFacePalette.card,
+        borderWidth: 1,
+        borderColor: memberFacePalette.line,
+        padding: spacing.lg,
+        overflow: "hidden",
+        gap: spacing.md,
+      }}
+    >
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          right: -38,
+          top: -44,
+          width: 132,
+          height: 132,
+          borderRadius: 999,
+          backgroundColor: memberFacePalette.soft,
+        }}
+      />
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          {eyebrow ? (
+            <Text
+              style={{
+                color: palette.primary,
+                fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+                fontSize: 10,
+                letterSpacing: 1.6,
+                textTransform: "uppercase",
+              }}
+            >
+              {eyebrow}
+            </Text>
+          ) : null}
+          <Text
+            style={{
+              color: memberFacePalette.ink,
+              fontFamily: fonts.display,
+              fontSize: typography.h1,
+              lineHeight: Math.round(typography.h1 * 1.1),
+              letterSpacing: -0.8,
+            }}
+          >
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text
+              numberOfLines={2}
+              style={{
+                color: memberFacePalette.muted,
+                fontFamily: fonts.body,
+                fontSize: typography.small,
+                lineHeight: 17,
+              }}
+            >
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+        {right}
+      </View>
+    </View>
+  );
+};
+
+const MemberFaceCard = ({ children, style, padding }) => {
+  const { spacing, radius } = useTheme();
+  return (
+    <View
+      style={[
+        {
+          borderRadius: radius.lg + 6,
+          backgroundColor: memberFacePalette.card,
+          borderWidth: 1,
+          borderColor: memberFacePalette.line,
+          padding: padding ?? spacing.lg,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+};
+
+const MemberFaceIconFrame = ({ name, active = false, size = 40 }) => {
+  const { palette } = useTheme();
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.round(size * 0.34),
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: active ? palette.primary : memberFacePalette.soft,
+      }}
+    >
+      <Ionicons name={name} size={Math.round(size * 0.48)} color={active ? palette.onPrimary : palette.primary} />
+    </View>
+  );
+};
+
+const MemberFaceRow = ({ icon, title, meta, value, unread, onPress }) => {
+  const { spacing, fonts, typography, palette } = useTheme();
+  const content = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+      {icon ? <MemberFaceIconFrame name={icon} size={38} active={!!unread} /> : null}
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            color: memberFacePalette.ink,
+            fontFamily: fonts.display,
+            fontSize: 15,
+            lineHeight: 18,
+            letterSpacing: -0.25,
+          }}
+        >
+          {title}
+        </Text>
+        {meta ? (
+          <Text
+            numberOfLines={2}
+            style={{
+              color: memberFacePalette.muted,
+              fontFamily: fonts.body,
+              fontSize: typography.small,
+              lineHeight: 16,
+            }}
+          >
+            {meta}
+          </Text>
+        ) : null}
+      </View>
+      {value ? (
+        <Text
+          style={{
+            color: palette.primary,
+            fontFamily: fonts.display,
+            fontSize: 16,
+            lineHeight: 20,
+            letterSpacing: -0.25,
+          }}
+        >
+          {value}
+        </Text>
+      ) : null}
+      {unread ? <View style={{ width: 8, height: 8, borderRadius: 999, backgroundColor: palette.primary }} /> : null}
+    </View>
+  );
+
+  if (typeof onPress === "function") {
+    return (
+      <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}>
+        {content}
+      </Pressable>
+    );
+  }
+  return content;
+};
+
 const TopHeroHeader = ({ title, subtitle, churchName, badge, tone = "member", actions = [] }) => {
-  const { palette, spacing, typography, radius, scheme } = useTheme();
+  const { palette, spacing, typography, radius, fonts } = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
   const compact = viewportWidth < 380;
-  const isAdmin = tone === "admin";
-
-  const backgroundColor = isAdmin ? (scheme === "dark" ? "#0A2E5F" : "#EAF2FF") : palette.focus;
-  const borderColor = isAdmin ? (scheme === "dark" ? "#1A4C89" : "#C8D8F5") : palette.border;
-  const badgeBackground = isAdmin ? (scheme === "dark" ? "#0E4A8A" : "#D6E5FF") : palette.card;
-  const badgeColor = isAdmin ? (scheme === "dark" ? "#B8DBFF" : "#13407A") : palette.primary;
+  const backgroundColor = palette.card;
+  const borderColor = palette.border;
+  const badgeBackground = palette.elevated || palette.card;
+  const badgeColor = palette.primary;
 
   return (
     <Card
-      padding={compact ? spacing.md : spacing.lg}
+      padding={compact ? spacing.lg : spacing.xl}
       style={{
         gap: spacing.md,
         backgroundColor,
@@ -1427,7 +2459,7 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, tone = "member", ac
           width: 128,
           height: 128,
           borderRadius: 999,
-          backgroundColor: scheme === "dark" ? "rgba(255,255,255,0.08)" : "rgba(14,165,163,0.16)",
+          backgroundColor: "rgba(11,168,150,0.12)",
         }}
       />
       <View
@@ -1439,7 +2471,7 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, tone = "member", ac
           width: 96,
           height: 96,
           borderRadius: 999,
-          backgroundColor: scheme === "dark" ? "rgba(14,165,163,0.2)" : "rgba(31,43,79,0.1)",
+          backgroundColor: "rgba(11,168,150,0.06)",
         }}
       />
 
@@ -1456,11 +2488,34 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, tone = "member", ac
               borderColor,
             }}
           >
-            <Text style={{ color: badgeColor, fontSize: typography.small, fontWeight: "800", letterSpacing: 0.25 }}>{badge}</Text>
+            <Text
+              style={{
+                color: badgeColor,
+                fontSize: typography.small - 1,
+                fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+                letterSpacing: 0.2,
+              }}
+            >
+              {badge}
+            </Text>
           </View>
         ) : null}
-        <Text style={{ color: palette.text, fontSize: compact ? typography.h2 : typography.h1, fontWeight: "800" }}>{title}</Text>
-        {subtitle ? <Text style={{ color: palette.muted, fontSize: typography.body, lineHeight: 24 }}>{subtitle}</Text> : null}
+        <Text
+          style={{
+            color: palette.text,
+            fontSize: compact ? typography.h1 - 1 : typography.h1,
+            fontFamily: fonts.display,
+            letterSpacing: -0.66,
+            lineHeight: Math.round((compact ? typography.h1 - 1 : typography.h1) * 1.15),
+          }}
+        >
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={{ color: palette.muted, fontSize: typography.body, lineHeight: 20, fontFamily: fonts.body }}>
+            {subtitle}
+          </Text>
+        ) : null}
       </View>
 
       {churchName ? (
@@ -1472,10 +2527,18 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, tone = "member", ac
             borderRadius: radius.pill,
             borderWidth: 1,
             borderColor,
-            backgroundColor: scheme === "dark" ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.78)",
+            backgroundColor: "rgba(255,255,255,0.06)",
           }}
         >
-          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "800" }}>{churchName}</Text>
+          <Text
+            style={{
+              color: palette.primary,
+              fontSize: typography.small,
+              fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+            }}
+          >
+            {churchName}
+          </Text>
         </View>
       ) : null}
 
@@ -1486,13 +2549,13 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, tone = "member", ac
               key={action.label}
               onPress={action.onPress}
               style={({ pressed }) => ({
-                minHeight: 40,
+                minHeight: 36,
                 paddingVertical: 8,
-                paddingHorizontal: spacing.md,
+                paddingHorizontal: spacing.md + 2,
                 borderRadius: radius.pill,
                 borderWidth: 1,
                 borderColor: action.highlight ? palette.primary : borderColor,
-                backgroundColor: action.highlight ? palette.primary : palette.card,
+                backgroundColor: action.highlight ? palette.primary : palette.elevated || palette.card,
                 opacity: pressed ? 0.88 : 1,
                 justifyContent: "center",
               })}
@@ -1500,8 +2563,8 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, tone = "member", ac
               <Text
                 style={{
                   color: action.highlight ? palette.onPrimary : palette.text,
-                  fontWeight: "700",
                   fontSize: typography.small,
+                  fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
                 }}
               >
                 {action.label}
@@ -1514,45 +2577,489 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, tone = "member", ac
   );
 };
 
-const StatusChip = ({ label, active = true }) => {
-  const { palette, spacing, typography } = useTheme();
+const RoleIconFrame = ({ children, size = 38 }) => {
+  const { palette } = useTheme();
   return (
     <View
       style={{
-        paddingVertical: spacing.xs,
+        width: size,
+        height: size,
+        borderRadius: 14,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "rgba(11,168,150,0.1)",
+        borderWidth: 1,
+        borderColor: palette.border,
+      }}
+    >
+      {children}
+    </View>
+  );
+};
+
+const RoleStatRow = ({ items = [] }) => {
+  const { spacing, palette, radius, typography, fonts } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+      {items.map((item) => (
+        <View
+          key={item.label}
+          style={{
+            minWidth: 96,
+            flexBasis: `${100 / Math.max(items.length, 1) - 3}%`,
+            flexGrow: 1,
+            borderWidth: 1,
+            borderColor: palette.border,
+            borderRadius: radius.md,
+            backgroundColor: palette.focus,
+            paddingVertical: spacing.sm,
+            paddingHorizontal: spacing.sm,
+            gap: 4,
+          }}
+        >
+          <Text
+            style={{
+              color: palette.text,
+              fontFamily: fonts.display,
+              fontSize: typography.h2,
+              lineHeight: 24,
+              letterSpacing: -0.4,
+            }}
+          >
+            {item.value}
+          </Text>
+          <Text
+            style={{
+              color: palette.muted,
+              fontFamily: fonts.body,
+              fontSize: typography.small,
+              lineHeight: 16,
+            }}
+          >
+            {item.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+};
+
+const RoleListRow = ({ icon, title, meta, value, onPress }) => {
+  const { spacing, palette, typography, fonts } = useTheme();
+  const body = (
+    <>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flex: 1 }}>
+        <RoleIconFrame>{icon}</RoleIconFrame>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text
+            style={{
+              color: palette.text,
+              fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+              fontSize: typography.body,
+              lineHeight: 18,
+            }}
+          >
+            {title}
+          </Text>
+          <Text
+            style={{
+              color: palette.muted,
+              fontFamily: fonts.body,
+              fontSize: typography.small,
+              lineHeight: 16,
+            }}
+          >
+            {meta}
+          </Text>
+        </View>
+      </View>
+      {value ? (
+        <Text
+          style={{
+            color: palette.primary,
+            fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+            fontSize: typography.small,
+          }}
+        >
+          {value}
+        </Text>
+      ) : null}
+    </>
+  );
+
+  if (typeof onPress === "function") {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing.sm,
+          opacity: pressed ? 0.86 : 1,
+        })}
+      >
+        {body}
+      </Pressable>
+    );
+  }
+
+  return <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>{body}</View>;
+};
+
+const RoleActionRow = ({ actions = [] }) => {
+  const { spacing, palette, radius, typography, fonts } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+      {actions.map((action, index) => (
+        <Pressable
+          key={action.label}
+          onPress={action.onPress}
+          style={({ pressed }) => ({
+            minHeight: 44,
+            flexBasis: actions.length > 1 ? "48%" : "100%",
+            flexGrow: 1,
+            borderRadius: radius.pill,
+            borderWidth: 1,
+            borderColor: index === 0 ? palette.primary : palette.border,
+            backgroundColor: index === 0 ? palette.focus : palette.card,
+            paddingVertical: spacing.sm,
+            paddingHorizontal: spacing.md,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.88 : 1,
+          })}
+        >
+          <Text
+            style={{
+              color: palette.text,
+              fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+              fontSize: typography.small,
+            }}
+          >
+            {action.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+};
+
+const RoleMiniMetricRow = ({ icon, title, meta, value }) => {
+  const { spacing, palette, typography, fonts } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flex: 1 }}>
+        <RoleIconFrame size={34}>{icon}</RoleIconFrame>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text
+            style={{
+              color: palette.text,
+              fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+              fontSize: typography.body,
+              lineHeight: 18,
+            }}
+          >
+            {title}
+          </Text>
+          <Text
+            style={{
+              color: palette.muted,
+              fontFamily: fonts.body,
+              fontSize: typography.small,
+              lineHeight: 16,
+            }}
+          >
+            {meta}
+          </Text>
+        </View>
+      </View>
+      <Text
+        style={{
+          color: palette.text,
+          fontFamily: fonts.display,
+          fontSize: typography.h2,
+          lineHeight: 24,
+          letterSpacing: -0.4,
+        }}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+};
+
+const MemberTabIcon = ({ tabKey, color }) => {
+  switch (tabKey) {
+    case "ChurchLife":
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path d="M3 10.5L12 3l9 7.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M5.5 9.5V20h13V9.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M9.5 20v-5h5v5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "Give":
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M12 3v18M16.5 7.5c0-1.5-1.8-2.5-4.5-2.5-2.2 0-4 .9-4 2.5 0 4 8.5 1.7 8.5 6 0 1.7-1.8 2.8-4.5 2.8S7 15.2 7 13.5"
+            stroke={color}
+            strokeWidth={1.85}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case "PastorHome":
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path d="M12 5v14" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M8 9h8" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M7 19h10" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "Notifications":
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path d="M15 18H9" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M18 16H6l1.3-1.7A3.2 3.2 0 0 0 8 12.38V10a4 4 0 1 1 8 0v2.38c0 .7.23 1.39.7 1.92L18 16Z" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+          <Path d="M12 4.2v1" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "PastorServices":
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path d="M4.5 8A2.5 2.5 0 0 1 7 5.5h10A2.5 2.5 0 0 1 19.5 8v10A2.5 2.5 0 0 1 17 20.5H7A2.5 2.5 0 0 1 4.5 18Z" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+          <Path d="M8 3.5v4M16 3.5v4M4.5 10.5h15" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "PastorCare":
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path d="M12 20.5S3.5 15 3.5 8.5A4.5 4.5 0 0 1 12 6.27a4.5 4.5 0 0 1 8.5 2.23c0 6.5-8.5 12-8.5 12Z" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "PastorComms":
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path d="M3.5 6.5h17A1.5 1.5 0 0 1 22 8v9a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 17V8a1.5 1.5 0 0 1 1.5-1.5Z" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+          <Path d="M2 8.5l10 6.5 10-6.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "PastorMore":
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Circle cx="5" cy="12" r="1.5" fill={color} />
+          <Circle cx="12" cy="12" r="1.5" fill={color} />
+          <Circle cx="19" cy="12" r="1.5" fill={color} />
+        </Svg>
+      );
+    case "Profile":
+    default:
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Circle cx="12" cy="7.5" r="3.5" stroke={color} strokeWidth={1.85} />
+          <Path d="M18 21v-1.5A4.5 4.5 0 0 0 13.5 15h-3A4.5 4.5 0 0 0 6 19.5V21" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+  }
+};
+
+const CalculatorLineIcon = ({ color = "#09A895", size = 16 }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M8 3.5h8" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+    <Path d="M7 4.5h10a2 2 0 0 1 2 2v11a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-11a2 2 0 0 1 2-2Z" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+    <Path d="M8 9.5h8" stroke={color} strokeWidth={1.6} strokeLinecap="round" />
+    <Circle cx="9" cy="13" r="1" fill={color} />
+    <Circle cx="12" cy="13" r="1" fill={color} />
+    <Circle cx="15" cy="13" r="1" fill={color} />
+    <Circle cx="9" cy="16" r="1" fill={color} />
+    <Circle cx="12" cy="16" r="1" fill={color} />
+    <Circle cx="15" cy="16" r="1" fill={color} />
+  </Svg>
+);
+
+const ChurchLifeHomeActionIcon = ({ actionKey, color = "#09A895", size = 18 }) => {
+  switch (String(actionKey || "").trim().toLowerCase()) {
+    case "checkin":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Circle cx="12" cy="12" r="8" stroke={color} strokeWidth={1.85} />
+          <Path d="m8.8 12.2 2.2 2.3 4.3-4.8" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "children":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Circle cx="9" cy="9" r="3" stroke={color} strokeWidth={1.85} />
+          <Circle cx="16.5" cy="10.5" r="2.5" stroke={color} strokeWidth={1.85} />
+          <Path d="M4.5 18a5.5 5.5 0 0 1 9 0" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M14 18a4.5 4.5 0 0 1 6 0" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "prayer":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M8.5 18.5c0-3.5 1.6-6.8 3.5-9.5 1.9 2.7 3.5 6 3.5 9.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M8.5 18.5h7" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M10 7.5 12 5l2 2.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "events":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M4.5 8A2.5 2.5 0 0 1 7 5.5h10A2.5 2.5 0 0 1 19.5 8v10A2.5 2.5 0 0 1 17 20.5H7A2.5 2.5 0 0 1 4.5 18Z" stroke={color} strokeWidth={1.85} />
+          <Path d="M8 3.5v4M16 3.5v4M4.5 10.5h15" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "volunteer":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M12 5v14M8 9h8M7 19h10" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
+    case "family":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M6 18c1.8-3.6 5.2-6 6-6s4.2 2.4 6 6" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Circle cx="12" cy="8.5" r="3.5" stroke={color} strokeWidth={1.85} />
+        </Svg>
+      );
+    case "apologies":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M7 17h10M7 13h7" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+          <Path d="M8 4.5h6l4 4V19A1.5 1.5 0 0 1 16.5 20.5h-9A1.5 1.5 0 0 1 6 19V6A1.5 1.5 0 0 1 7.5 4.5z" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+          <Path d="M14 4.5V9h4" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
+        </Svg>
+      );
+    default:
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Circle cx="12" cy="12" r="8" stroke={color} strokeWidth={1.85} />
+        </Svg>
+      );
+  }
+};
+
+const StatusChip = ({ label, active = true }) => {
+  const { palette, spacing, typography, fonts } = useTheme();
+  return (
+    <View
+      style={{
+        paddingVertical: 4,
         paddingHorizontal: spacing.md,
         borderRadius: 999,
-        backgroundColor: active ? palette.focus : palette.card,
+        backgroundColor: active ? palette.focus : palette.elevated || palette.card,
         borderWidth: 1,
         borderColor: active ? palette.primary : palette.border,
       }}
     >
-      <Text style={{ color: active ? palette.primary : palette.muted, fontSize: typography.small, fontWeight: "700" }}>{label}</Text>
+      <Text
+        style={{
+          color: active ? palette.primary : palette.muted,
+          fontSize: typography.small - 1,
+          fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+};
+
+const REQUIRED_GIVING_FUND_CODES = new Set(["general", "tithe"]);
+
+function normalizedFundCode(fund) {
+  return String(fund?.code || "").trim().toLowerCase();
+}
+
+function isTitheFund(fund) {
+  const code = normalizedFundCode(fund);
+  const name = String(fund?.name || "").trim().toLowerCase();
+  return code === "tithe" || name === "tithe" || name.includes("tithe");
+}
+
+function sortGivingFunds(funds = []) {
+  const rank = (fund) => {
+    const code = normalizedFundCode(fund);
+    if (code === "general") return 0;
+    if (code === "tithe") return 1;
+    return 2;
+  };
+
+  return [...(Array.isArray(funds) ? funds : [])].sort((a, b) => {
+    const rankDelta = rank(a) - rank(b);
+    if (rankDelta) return rankDelta;
+    return String(a?.name || "").localeCompare(String(b?.name || ""));
+  });
+}
+
+function getChurchLogoUri(profileLike) {
+  const candidates = [
+    profileLike?.churchLogoUrl,
+    profileLike?.church_logo_url,
+    profileLike?.organizationLogoUrl,
+    profileLike?.organization_logo_url,
+    profileLike?.logoUrl,
+    profileLike?.logo_url,
+    profileLike?.church?.logoUrl,
+    profileLike?.church?.logo_url,
+    profileLike?.organization?.logoUrl,
+    profileLike?.organization?.logo_url,
+  ];
+  return String(candidates.find((value) => String(value || "").trim()) || "").trim();
+}
+
+const ChurchLogoAvatar = ({ profile: profileLike, size = 48 }) => {
+  const { palette, radius } = useTheme();
+  const logoUri = getChurchLogoUri(profileLike);
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius.lg,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: palette.focus,
+        borderWidth: 1,
+        borderColor: palette.border,
+        overflow: "hidden",
+      }}
+    >
+      {logoUri ? (
+        <Image source={{ uri: logoUri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+      ) : (
+        <BrandMark size={Math.round(size * 0.58)} />
+      )}
     </View>
   );
 };
 
 const FundCard = ({ fund, selected, onPress }) => {
-  const { palette, spacing, typography, radius } = useTheme();
+  const { palette, spacing, typography, radius, fonts } = useTheme();
+  const code = normalizedFundCode(fund);
+  const required = REQUIRED_GIVING_FUND_CODES.has(code);
+  const tithe = isTitheFund(fund);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}>
       <Card
-        padding={spacing.lg}
+        padding={14}
         style={{
           borderColor: selected ? palette.primary : palette.border,
           borderWidth: 1,
-          backgroundColor: selected ? palette.focus : palette.card,
+          backgroundColor: selected ? palette.focus : palette.elevated || palette.card,
           gap: spacing.sm,
-          shadowOpacity: selected ? 0.18 : 0.1,
-          elevation: selected ? 8 : 5,
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
           <View
             style={{
-              width: 42,
-              height: 42,
-              borderRadius: 21,
+              width: 36,
+              height: 36,
+              borderRadius: 18,
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: palette.focus,
@@ -1560,15 +3067,36 @@ const FundCard = ({ fund, selected, onPress }) => {
               borderColor: palette.border,
             }}
           >
-            <Text style={{ color: palette.primary, fontWeight: "800" }}>R</Text>
+            <Text style={{ color: palette.primary, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 15, fontWeight: "700" }}>
+              {String(fund.name || "F").charAt(0).toUpperCase()}
+            </Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>{fund.name}</Text>
-            <View style={{ marginTop: spacing.xs, alignSelf: "flex-start", paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: palette.card, borderWidth: 1, borderColor: palette.border }}>
-              <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>{String(fund.code || "").toUpperCase()}</Text>
-            </View>
+            <Text style={{ color: palette.text, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 14 }}>
+              {fund.name}
+            </Text>
+            {required ? (
+              <Text style={{ color: palette.muted, fontSize: typography.small - 1, marginTop: 2 }}>
+                {tithe ? "Required fund · includes tithe calculator" : "Required fund"}
+              </Text>
+            ) : null}
           </View>
-          {selected ? <StatusChip label="Selected" active /> : null}
+          {selected ? (
+            <View
+              style={{
+                paddingVertical: 4,
+                paddingHorizontal: 10,
+                borderRadius: radius.pill,
+                backgroundColor: palette.focus,
+                borderWidth: 1,
+                borderColor: palette.primary,
+              }}
+            >
+              <Text style={{ color: palette.primary, fontSize: typography.small - 2, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
+                Selected
+              </Text>
+            </View>
+          ) : null}
         </View>
       </Card>
     </Pressable>
@@ -1576,53 +3104,76 @@ const FundCard = ({ fund, selected, onPress }) => {
 };
 
 const QuickAmountChip = ({ label, active, onPress }) => {
-  const { spacing, palette } = useTheme();
+  const { spacing, palette, fonts, typography } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       style={{
-        minWidth: 74,
+        minWidth: 60,
         alignItems: "center",
-        paddingVertical: spacing.xs,
-        paddingHorizontal: spacing.md,
+        paddingVertical: 8,
+        paddingHorizontal: 14,
         borderRadius: 999,
         borderWidth: 1,
         borderColor: active ? palette.primary : palette.border,
-        backgroundColor: active ? palette.primary : palette.card,
-        shadowColor: "#000",
-        shadowOpacity: active ? 0.14 : 0.05,
-        shadowRadius: active ? 8 : 4,
-        shadowOffset: { width: 0, height: 2 },
-        elevation: active ? 4 : 1,
+        backgroundColor: active ? palette.primary : palette.elevated || palette.card,
       }}
     >
-      <Text style={{ color: active ? palette.onPrimary : palette.text, fontWeight: "700" }}>{label}</Text>
+      <Text style={{ color: active ? palette.onPrimary : palette.text, fontSize: typography.body, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
+        {label}
+      </Text>
     </Pressable>
   );
 };
 
-const ChoicePillRow = ({ options = [], value, onChange, mapLabel = (option) => option.label || option.value || String(option) }) => {
-  const { spacing, palette, radius, typography } = useTheme();
+const ChoicePillRow = ({
+  options = [],
+  value,
+  onChange,
+  mapLabel = (option) => option.label || option.value || String(option),
+  activeFillColor,
+  activeTextColor,
+  activeBorderColor,
+  inactiveFillColor,
+  inactiveTextColor,
+  inactiveBorderColor,
+}) => {
+  const { spacing, palette, radius, typography, fonts } = useTheme();
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
-      {options.map((option) => {
-        const rawValue = typeof option === "string" ? option : option?.value;
+      {options.map((option, index) => {
+        const rawValue =
+          typeof option === "string"
+            ? option
+            : option?.value ?? option?.key ?? option?.label ?? `option-${index}`;
         const selected = String(value || "") === String(rawValue || "");
         return (
           <Pressable
             key={String(rawValue)}
             onPress={() => onChange(rawValue)}
             style={({ pressed }) => ({
+              minHeight: 44,
               paddingVertical: spacing.xs,
               paddingHorizontal: spacing.md,
               borderRadius: radius.pill,
               borderWidth: 1,
-              borderColor: selected ? palette.primary : palette.border,
-              backgroundColor: selected ? palette.primary : palette.card,
+              borderColor: selected
+                ? activeBorderColor || activeFillColor || palette.primary
+                : inactiveBorderColor || palette.border,
+              backgroundColor: selected
+                ? activeFillColor || palette.primary
+                : inactiveFillColor || palette.elevated || palette.card,
+              justifyContent: "center",
               opacity: pressed ? 0.88 : 1,
             })}
           >
-            <Text style={{ color: selected ? palette.onPrimary : palette.text, fontWeight: "700", fontSize: typography.small }}>
+            <Text
+              style={{
+                color: selected ? activeTextColor || palette.onPrimary : inactiveTextColor || palette.text,
+                fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+                fontSize: typography.small,
+              }}
+            >
               {mapLabel(option)}
             </Text>
           </Pressable>
@@ -1632,8 +3183,108 @@ const ChoicePillRow = ({ options = [], value, onChange, mapLabel = (option) => o
   );
 };
 
+const ActionPill = ({ label, onPress, disabled = false, highlight = false }) => {
+  const { spacing, palette, radius, typography, fonts } = useTheme();
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        paddingVertical: spacing.xs,
+        paddingHorizontal: spacing.md,
+        borderRadius: radius.pill,
+        borderWidth: 1,
+        borderColor: highlight ? palette.primary : palette.border,
+        backgroundColor: highlight ? palette.focus : palette.elevated || palette.card,
+        opacity: disabled ? 0.45 : pressed ? 0.88 : 1,
+      })}
+    >
+      <Text
+        style={{
+          color: palette.text,
+          fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+          fontSize: typography.small,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+};
+
+const ProfileSummaryRow = ({ label, value, active = false, last = false, face = true }) => {
+  const { spacing, palette, typography, fonts } = useTheme();
+  const lightPalette = Brand.colors.light;
+  const textColor = face ? lightPalette.text : palette.text;
+  const mutedColor = face ? lightPalette.muted : palette.muted;
+  const lineColor = face ? lightPalette.border : palette.border;
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: spacing.md,
+        paddingVertical: spacing.sm,
+        borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+        borderBottomColor: lineColor,
+      }}
+    >
+      <Text style={{ color: mutedColor, fontFamily: fonts.body, fontSize: typography.body }}>{label}</Text>
+      <Text
+        style={{
+          color: active ? palette.primary : textColor,
+          fontFamily: active ? fonts.bodyStrong || fonts.bodyMedium || fonts.body : fonts.bodyMedium || fonts.body,
+          fontSize: typography.body,
+          textAlign: "right",
+        }}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+};
+
+const ProfileToolButton = ({ title, meta, onPress, face = true }) => {
+  const { spacing, palette, radius, typography, fonts } = useTheme();
+  const lightPalette = Brand.colors.light;
+  const textColor = face ? lightPalette.text : palette.text;
+  const mutedColor = face ? lightPalette.muted : palette.muted;
+  const lineColor = face ? lightPalette.border : palette.border;
+  const surfaceColor = face ? "transparent" : palette.elevated || palette.card;
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        paddingVertical: spacing.md,
+        paddingHorizontal: face ? 0 : spacing.md,
+        borderRadius: face ? 0 : radius.md,
+        borderWidth: face ? 0 : 1,
+        borderBottomWidth: face ? StyleSheet.hairlineWidth : 1,
+        borderColor: lineColor,
+        backgroundColor: surfaceColor,
+        opacity: pressed ? 0.88 : 1,
+      })}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ color: textColor, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 14 }}>
+            {title}
+          </Text>
+          {meta ? (
+            <Text style={{ color: mutedColor, fontFamily: fonts.body, fontSize: 12, lineHeight: 16 }}>
+              {meta}
+            </Text>
+          ) : null}
+        </View>
+        <Ionicons name="chevron-forward" size={16} color={mutedColor} />
+      </View>
+    </Pressable>
+  );
+};
+
 const AdminTabBar = ({ navigation, activeTab }) => {
-  const { palette, spacing, typography, radius } = useTheme();
+  const { palette, spacing, typography, radius, fonts } = useTheme();
   const { profile } = useContext(AuthContext);
   const role = normalizeStaffRole(profile?.role);
   const allTabs = [
@@ -1648,11 +3299,9 @@ const AdminTabBar = ({ navigation, activeTab }) => {
     : allTabs.filter((tab) => tab.key === "checkins" || tab.key === "profile");
 
   return (
-    <Card
-      padding={spacing.sm}
+    <View
       style={{
-        backgroundColor: palette.focus,
-        borderRadius: radius.lg,
+        paddingVertical: spacing.xs,
       }}
     >
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
@@ -1671,7 +3320,7 @@ const AdminTabBar = ({ navigation, activeTab }) => {
                 borderRadius: radius.pill,
                 borderWidth: 1,
                 borderColor: active ? palette.primary : palette.border,
-                backgroundColor: active ? palette.primary : palette.card,
+                backgroundColor: active ? palette.primary : palette.elevated || palette.card,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: spacing.xs,
@@ -1686,37 +3335,149 @@ const AdminTabBar = ({ navigation, activeTab }) => {
                   backgroundColor: active ? palette.onPrimary : palette.border,
                 }}
               />
-              <Text style={{ color: active ? palette.onPrimary : palette.text, fontWeight: "700", fontSize: typography.small }}>
+              <Text
+                style={{
+                  color: active ? palette.onPrimary : palette.text,
+                  fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+                  fontSize: typography.small,
+                }}
+              >
                 {tab.label}
               </Text>
             </Pressable>
           );
         })}
       </ScrollView>
-    </Card>
+    </View>
   );
 };
 
+
+const clampAlpha = (value) => Math.max(0, Math.min(1, Number(value || 0)));
+const parseColorChannels = (value) => {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  if (raw.startsWith("#")) {
+    let hex = raw.slice(1);
+    if (hex.length === 3 || hex.length === 4) {
+      hex = hex
+        .split("")
+        .slice(0, 3)
+        .map((part) => `${part}${part}`)
+        .join("");
+    } else if (hex.length >= 6) {
+      hex = hex.slice(0, 6);
+    }
+    if (hex.length !== 6) return null;
+    return {
+      r: Number.parseInt(hex.slice(0, 2), 16),
+      g: Number.parseInt(hex.slice(2, 4), 16),
+      b: Number.parseInt(hex.slice(4, 6), 16),
+    };
+  }
+  const match = raw.match(/^rgba?\(([^)]+)\)$/i);
+  if (!match) return null;
+  const parts = match[1].split(",").map((part) => Number.parseFloat(part.trim()));
+  if (parts.length < 3 || parts.some((part, index) => index < 3 && !Number.isFinite(part))) return null;
+  return { r: parts[0], g: parts[1], b: parts[2] };
+};
+const withAlpha = (color, alpha) => {
+  const channels = parseColorChannels(color);
+  if (!channels) return color;
+  return `rgba(${Math.round(channels.r)},${Math.round(channels.g)},${Math.round(channels.b)},${clampAlpha(alpha)})`;
+};
+const isColorDark = (color) => {
+  const channels = parseColorChannels(color);
+  if (!channels) return false;
+  const transform = (channel) => {
+    const normalized = Number(channel || 0) / 255;
+    return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance =
+    0.2126 * transform(channels.r) + 0.7152 * transform(channels.g) + 0.0722 * transform(channels.b);
+  return luminance < 0.45;
+};
+const isPastorAppRole = (profile) => {
+  const key = normalizeStaffRole(profile?.role);
+  return ["pastor", "volunteer", "usher", "teacher"].includes(key);
+};
+const getPastorGreeting = () => {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+};
+const getPastorFirstName = (profile) => firstNameFromFullName(profile?.fullName || profile?.name || "Pastor") || "Pastor";
+const getPastorAvatarInitials = (profile) => getProfilePhotoInitials(profile?.fullName || profile?.name || "Pastor");
+const readPastorScreenData = async (reader, fallback) => {
+  try {
+    return await reader();
+  } catch (err) {
+    const statusCode = Number(err?.status || 0);
+    if ([403, 404, 429, 503].includes(statusCode)) return fallback;
+    throw err;
+  }
+};
+const formatPastorServiceDateTime = (row) => {
+  const parts = [];
+  if (row?.serviceDate) parts.push(formatDateLabel(row.serviceDate));
+  if (row?.startTime) parts.push(String(row.startTime).trim());
+  return parts.filter(Boolean).join(" · ");
+};
+const isTodayIso = (value) => String(value || "") === new Date().toISOString().slice(0, 10);
+const excerptText = (value, max = 80) => {
+  const normalized = String(value || "").trim().replace(/\s+/g, " ");
+  if (!normalized) return "";
+  if (normalized.length <= max) return normalized;
+  return `${normalized.slice(0, Math.max(0, max - 1)).trim()}…`;
+};
+const resolveBroadcastChannel = (row) => {
+  const raw = [
+    row?.channel,
+    row?.deliveryChannel,
+    row?.deliveryMethod,
+    row?.medium,
+    row?.segmentKey,
+    row?.audience,
+  ]
+    .map((value) => String(value || "").trim().toLowerCase())
+    .filter(Boolean)
+    .join(" ");
+  return raw.includes("whatsapp") ? "whatsapp" : "push";
+};
+
+
+
 const MemberTabBar = ({ navigation, activeTab, profile }) => {
-  const { palette, spacing, typography, radius } = useTheme();
+  const { palette, spacing, radius, fonts } = useTheme();
+  const { unreadNotificationCount, refreshUnreadNotificationCount } = useContext(AuthContext);
   const showPastorTab = hasPastorDashboardAccess(profile);
   const tabs = [
-    { key: "ChurchLife", label: "Home" },
-    { key: "Give", label: "Giving" },
-    ...(showPastorTab ? [{ key: "PastorCenter", label: "Pastor" }] : []),
+    { key: "Give", label: "Give" },
+    { key: "ChurchLife", label: "Church" },
+    { key: "Notifications", label: "Alerts" },
+    ...(showPastorTab ? [{ key: "PastorHome", label: "Pastor" }] : []),
     { key: "Profile", label: "Profile" },
   ];
+
+  useEffect(() => {
+    void refreshUnreadNotificationCount?.();
+    const unsubscribe = navigation?.addListener?.("focus", () => {
+      void refreshUnreadNotificationCount?.();
+    });
+    return unsubscribe;
+  }, [navigation, refreshUnreadNotificationCount]);
 
   return (
     <View
       style={{
         flexDirection: "row",
         gap: spacing.xs,
-        padding: spacing.xs,
-        borderRadius: radius.lg,
+        backgroundColor: memberFacePalette.card,
+        borderRadius: radius.lg + 8,
+        padding: spacing.sm,
         borderWidth: 1,
-        borderColor: palette.border,
-        backgroundColor: palette.card,
+        borderColor: memberFacePalette.line,
       }}
     >
       {tabs.map((tab) => {
@@ -1725,22 +3486,43 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
           <Pressable
             key={tab.key}
             onPress={() => {
-              if (!active) navigation.navigate(tab.key);
+              switchMemberRootTab(navigation, tab.key, activeTab);
             }}
             style={({ pressed }) => ({
               flex: 1,
               alignItems: "center",
+              justifyContent: "center",
+              gap: 4,
               paddingVertical: spacing.sm,
+              paddingHorizontal: spacing.xs,
               borderRadius: radius.md,
-              backgroundColor: active ? palette.primary : palette.card,
-              opacity: pressed ? 0.88 : 1,
+              backgroundColor: active ? memberFacePalette.soft : "transparent",
+              opacity: pressed ? 0.86 : 1,
             })}
           >
+            <View style={{ position: "relative", alignItems: "center", justifyContent: "center" }}>
+              <MemberTabIcon tabKey={tab.key} color={active ? palette.primary : memberFacePalette.muted} />
+              {tab.key === "Notifications" && Number(unreadNotificationCount || 0) > 0 ? (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: -2,
+                    right: -6,
+                    width: 8,
+                    height: 8,
+                    borderRadius: 999,
+                    backgroundColor: palette.primary,
+                    borderWidth: 1.5,
+                    borderColor: memberFacePalette.card,
+                  }}
+                />
+              ) : null}
+            </View>
             <Text
               style={{
-                color: active ? palette.onPrimary : palette.text,
-                fontWeight: "700",
-                fontSize: typography.small,
+                color: active ? palette.primary : memberFacePalette.muted,
+                fontFamily: fonts.bodyMedium || fonts.body,
+                fontSize: 11,
               }}
             >
               {tab.label}
@@ -1752,13 +3534,167 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
   );
 };
 
-function BootScreen() {
-  const { palette } = useTheme();
+function MemberTabsNavigator({ navigation }) {
+  const { profile, token } = useContext(AuthContext);
+  const showPastorTab = token ? (!profile ? true : hasPastorDashboardAccess(profile)) : false;
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return undefined;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!navigation?.isFocused?.()) return false;
+      const state = navigation.getState?.();
+      const routes = Array.isArray(state?.routes) ? state.routes : [];
+      const currentRoute = routes[Number.isInteger(state?.index) ? state.index : 0];
+      const history = Array.isArray(state?.history) ? state.history : [];
+      const previousEntry = [...history]
+        .reverse()
+        .find((entry) => entry?.type === "route" && entry?.key && entry.key !== currentRoute?.key);
+      const previousRoute = previousEntry ? routes.find((route) => route.key === previousEntry.key) : null;
+
+      if (previousRoute?.name && previousRoute.name !== currentRoute?.name) {
+        navigation.navigate(previousRoute.name);
+        return true;
+      }
+
+      if (currentRoute?.name && currentRoute.name !== "Give") {
+        navigation.navigate("Give");
+        return true;
+      }
+
+      return false;
+    });
+    return () => subscription.remove();
+  }, [navigation]);
+
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16 }}>
-      <BrandLogo width={196} height={98} />
-      <Text style={{ color: palette.muted, fontSize: 16, fontWeight: "600" }}>Home, giving, and church life in one place.</Text>
-      <ActivityIndicator color={palette.primary} />
+    <Tab.Navigator
+      initialRouteName="Give"
+      backBehavior="history"
+      detachInactiveScreens={false}
+      screenOptions={{
+        headerShown: false,
+        lazy: false,
+        freezeOnBlur: true,
+        unmountOnBlur: false,
+      }}
+      tabBar={() => null}
+    >
+      <Tab.Screen name="Give" component={GiveScreen} initialParams={{ __memberTabs: true }} />
+      <Tab.Screen name="ChurchLife" component={ChurchLifeScreen} initialParams={{ __memberTabs: true }} />
+      <Tab.Screen name="Notifications" component={NotificationsScreen} initialParams={{ __memberTabs: true }} />
+      {showPastorTab ? <Tab.Screen name="PastorHome" component={PastorHomeScreen} initialParams={{ __memberTabs: true }} /> : null}
+      <Tab.Screen name="Profile" component={ProfileScreen} initialParams={{ __memberTabs: true }} />
+    </Tab.Navigator>
+  );
+}
+
+function BootScreen() {
+  const heroOpacity = useRef(new Animated.Value(0)).current;
+  const heroScale = useRef(new Animated.Value(0.9)).current;
+  const loadingProgress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(heroOpacity, {
+        toValue: 1,
+        duration: 520,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(heroScale, {
+        toValue: 1,
+        duration: 640,
+        easing: Easing.out(Easing.back(1.15)),
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(loadingProgress, {
+          toValue: 1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: false,
+        }),
+        Animated.delay(160),
+        Animated.timing(loadingProgress, {
+          toValue: 0,
+          duration: 1,
+          useNativeDriver: false,
+        }),
+      ])
+    );
+
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [heroOpacity, heroScale, loadingProgress]);
+
+  const lineWidth = loadingProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0%", "100%"],
+  });
+
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" }}>
+      <Animated.View
+        style={{
+          opacity: heroOpacity,
+          transform: [{ scale: heroScale }],
+          alignItems: "center",
+          justifyContent: "center",
+              width: 310,
+              height: 245,
+            }}
+          >
+            <Image
+              source={require("./assets/generated/churpay-logo-native-transparent.png")}
+              style={{ width: 170, height: 170 }}
+              resizeMode="contain"
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel="ChurPay"
+            />
+        <View
+          style={{
+            position: "absolute",
+            left: 42,
+            right: 42,
+            bottom: 0,
+            gap: 10,
+          }}
+        >
+          <View
+            style={{
+              height: 4,
+              borderRadius: 999,
+              overflow: "hidden",
+              backgroundColor: "rgba(10,10,10,0.08)",
+            }}
+          >
+            <Animated.View
+              style={{
+                width: lineWidth,
+                height: "100%",
+                borderRadius: 999,
+                backgroundColor: Brand.colors.light.primary,
+              }}
+            />
+          </View>
+          <RNText
+            style={{
+              color: "rgba(10,10,10,0.54)",
+              fontSize: 13,
+              textAlign: "center",
+              fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+            }}
+          >
+            Loading ChurPay
+          </RNText>
+        </View>
+      </Animated.View>
     </View>
   );
 }
@@ -1766,6 +3702,7 @@ function BootScreen() {
 function AuthProvider({ children }) {
   const [token, setTokenState] = useState(null);
   const [profile, setProfileState] = useState(null);
+  const profileRef = useRef(null);
   const [booting, setBooting] = useState(true);
   const [notificationsEnabled, setNotificationsEnabledState] = useState(false);
   const [notificationsSettingsLoading, setNotificationsSettingsLoading] = useState(true);
@@ -1778,6 +3715,7 @@ function AuthProvider({ children }) {
   const [pushActiveTokenCount, setPushActiveTokenCount] = useState(0);
   const [pushLastSeenAt, setPushLastSeenAt] = useState(null);
   const [pushDiagnosticsLoading, setPushDiagnosticsLoading] = useState(false);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
   const loadCachedProfile = useCallback(async () => {
     try {
@@ -1797,6 +3735,26 @@ function AuthProvider({ children }) {
     });
   }, []);
 
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
+
+  useEffect(() => {
+    setAuthFailureHandler(async (ctx) => {
+      if (__DEV__) console.log("[auth] session cleared by authFailureHandler", ctx?.status, ctx?.path);
+      await saveCachedProfile(null);
+      setTokenState(null);
+      setProfile(null);
+      setPushRegistrationStatus("idle");
+      setPushRegistrationMessage("Your session expired. Please sign in again.");
+      setPushActiveTokenCount(0);
+      setPushLastSeenAt(null);
+    });
+    return () => {
+      setAuthFailureHandler(null);
+    };
+  }, [saveCachedProfile]);
+
   const saveCachedProfile = useCallback(async (nextProfile) => {
     try {
       if (!nextProfile) {
@@ -1809,6 +3767,10 @@ function AuthProvider({ children }) {
       // Non-fatal. Profile cache is best-effort.
     }
   }, []);
+
+  useEffect(() => {
+    void saveCachedProfile(profile);
+  }, [profile, saveCachedProfile]);
 
   useEffect(() => {
     const hardStop = setTimeout(() => setBooting(false), 7000);
@@ -1879,7 +3841,7 @@ function AuthProvider({ children }) {
     // token state can lag immediately after setSession(); rely on cached token too.
     if (!token && !getToken()) return null;
     const res = await getProfile();
-    const next = normalizeProfileOrganizationAliases(res?.member || res?.profile || res || null);
+    const next = preserveKnownProfilePhoto(res?.member || res?.profile || res || null, profileRef.current);
     if (next) {
       setProfile(next);
       await saveCachedProfile(next);
@@ -1892,13 +3854,13 @@ function AuthProvider({ children }) {
 
     (async () => {
       try {
-        console.log("[boot] start");
+        if (__DEV__) console.log("[boot] start");
         await withTimeout(
           (async () => {
             const stored = await safe(loadSessionToken());
-            console.log("[boot] token loaded", !!stored);
-            if (stored) {
-              setTokenState(stored);
+            if (__DEV__) console.log("[boot] token loaded", !!stored);
+      if (stored) {
+        setTokenState(stored);
 
               // Load a cached profile immediately for offline/slow-network boots.
               const cached = await loadCachedProfile();
@@ -1906,7 +3868,10 @@ function AuthProvider({ children }) {
 
               try {
                 const profileRes = await withTimeout(getProfile(), 4000);
-                const next = normalizeProfileOrganizationAliases(profileRes?.member || profileRes?.profile || profileRes || null);
+                const next = preserveKnownProfilePhoto(
+                  profileRes?.member || profileRes?.profile || profileRes || null,
+                  cached || profileRef.current
+                );
                 if (next && !cancelled) {
                   setProfile(next);
                   await saveCachedProfile(next);
@@ -1914,7 +3879,7 @@ function AuthProvider({ children }) {
               } catch (err) {
                 const status = Number(err?.status || 0);
                 // Clear only when token is truly invalid/expired.
-                if (status === 401 || status === 403) {
+                if (status === 401) {
                   await setSessionToken(null);
                   await saveCachedProfile(null);
                   if (!cancelled) {
@@ -1928,10 +3893,10 @@ function AuthProvider({ children }) {
           4000
         );
       } catch (err) {
-        console.log("[boot] non-fatal", err?.message || err);
+        if (__DEV__) console.log("[boot] non-fatal", err?.message || err);
       } finally {
         if (!cancelled) {
-          console.log("[boot] done");
+          if (__DEV__) console.log("[boot] done");
           setBooting(false);
         }
       }
@@ -1991,14 +3956,15 @@ function AuthProvider({ children }) {
       setPushRegistrationStatus("checking");
       const mods = await loadNotificationModules();
       if (!mods) {
-        console.log("[push] expo-notifications not installed; skipping push registration");
+        if (__DEV__) console.log("[push] push notifications unavailable in this runtime; skipping push registration");
         setPushRegistrationStatus("unsupported");
-        setPushRegistrationMessage("This build does not include push notification support.");
+        setPushRegistrationMessage("Push notifications are not available in Expo Go. Use a development build to test them.");
         return;
       }
 
       const { Notifications, Constants } = mods;
       await ensureAndroidNotificationChannel(Notifications);
+      await ensureServiceNotificationCategory(Notifications);
 
       // Foreground behavior: show alerts. Keep this lightweight and non-blocking.
       try {
@@ -2009,7 +3975,7 @@ function AuthProvider({ children }) {
             shouldSetBadge: false,
           }),
         });
-      } catch (_err) {}
+      } catch (_err) { /* best-effort: some SDK versions throw if handler is set after initialization */ }
 
       try {
         let permissionState = await Notifications.getPermissionsAsync();
@@ -2032,7 +3998,9 @@ function AuthProvider({ children }) {
           setPushRegistrationMessage("Enable notifications in device settings to receive push alerts.");
         }
         if (!granted && Platform.OS === "android" && !runtimePermissionRequired) {
-          console.log("[push] continuing registration on Android without runtime notification permission requirement");
+          if (__DEV__) {
+            console.log("[push] continuing registration on Android without runtime notification permission requirement");
+          }
         }
 
         setPushRegistrationStatus("registering");
@@ -2057,10 +4025,10 @@ function AuthProvider({ children }) {
           setPushRegistrationStatus("registered");
           setPushRegistrationMessage("");
         }
-        console.log("[push] register ok", { platform: Platform.OS, hasToken: true, hasDeviceId: !!deviceId });
+        if (__DEV__) console.log("[push] register ok", { platform: Platform.OS, hasToken: true, hasDeviceId: !!deviceId });
       } catch (err) {
         const normalizedError = describePushRegistrationError(err);
-        console.log("[push] registration failed", normalizedError);
+        if (__DEV__) console.log("[push] registration failed", normalizedError);
         if (!cancelled) {
           setPushRegistrationStatus("error");
           setPushRegistrationMessage(normalizedError);
@@ -2095,39 +4063,84 @@ function AuthProvider({ children }) {
     void safe(refreshPushTokenState());
   }, [notificationsEnabled, notificationsSettingsLoading, refreshPushTokenState, token]);
 
+  const refreshUnreadNotificationCount = useCallback(async () => {
+    if (!token) {
+      setUnreadNotificationCount(0);
+      return 0;
+    }
+    try {
+      const res = await getUnreadNotificationCount();
+      const nextCount = Number(res?.count || 0);
+      setUnreadNotificationCount(nextCount);
+      return nextCount;
+    } catch (_err) {
+      return 0;
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) {
+      setUnreadNotificationCount(0);
+      return;
+    }
+    void refreshUnreadNotificationCount();
+    const interval = setInterval(() => {
+      void refreshUnreadNotificationCount();
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [refreshUnreadNotificationCount, token]);
+
   const setSession = useCallback(
     async (data) => {
       if (data?.token) {
         await setSessionToken(data.token);
         setTokenState(data.token);
+        // Mark a recent login so the auth-failure handler ignores transient 401s that fire
+        // in the window immediately after sign-in (home-screen API calls that
+        // start before the token is fully propagated, or server-side hiccups).
+        markRecentLogin();
         // Optimistic profile from auth response, then hydrate from /auth/me so churchName is present.
-        const authProfile = normalizeProfileOrganizationAliases(data?.member || data?.profile || null);
+        const authProfile = preserveKnownProfilePhoto(data?.member || data?.profile || null, profileRef.current);
         if (data?.member) {
-          const memberProfile = normalizeProfileOrganizationAliases(data.member);
+          const memberProfile = preserveKnownProfilePhoto(data.member, profileRef.current);
           setProfile(memberProfile);
           await saveCachedProfile(memberProfile);
         } else if (data?.profile) {
-          const authProfile = normalizeProfileOrganizationAliases(data.profile);
-          setProfile(authProfile);
-          await saveCachedProfile(authProfile);
+          const authResponseProfile = preserveKnownProfilePhoto(data.profile, profileRef.current);
+          setProfile(authResponseProfile);
+          await saveCachedProfile(authResponseProfile);
         }
 
         // Non-blocking "best effort" refresh; keep app usable even if offline.
-        const fresh = await safe(getProfile());
-        const refreshedProfile = normalizeProfileOrganizationAliases(fresh?.member || fresh?.profile || fresh || null);
+        // Suspend the auth failure handler so a transient 401 on /auth/me cannot undo
+        // a login that just succeeded — the token is valid, the profile refresh is best-effort.
+        // try/finally guarantees the suspension is always lifted even if getProfile throws.
+        suspendAuthFailureHandler();
+        let fresh = null;
+        try {
+          fresh = await safe(getProfile());
+        } finally {
+          resumeAuthFailureHandler();
+        }
+        const refreshedProfile = preserveKnownProfilePhoto(
+          fresh?.member || fresh?.profile || fresh || null,
+          authProfile || profileRef.current
+        );
         const next = shouldPreservePrivilegedSessionProfile(authProfile, refreshedProfile) ? authProfile : refreshedProfile;
         if (next) {
           setProfile(next);
           await saveCachedProfile(next);
         }
+        await safe(refreshUnreadNotificationCount());
       } else {
         await setSessionToken(null);
         await saveCachedProfile(null);
         setTokenState(null);
         setProfile(null);
+        setUnreadNotificationCount(0);
       }
     },
-    [refreshProfile, saveCachedProfile]
+    [refreshProfile, refreshUnreadNotificationCount, saveCachedProfile]
   );
 
   const logout = useCallback(async () => {
@@ -2143,6 +4156,7 @@ function AuthProvider({ children }) {
     await saveCachedProfile(null);
     setTokenState(null);
     setProfile(null);
+    setUnreadNotificationCount(0);
   }, [saveCachedProfile]);
 
   const updateNotificationsEnabled = useCallback(async (enabled) => {
@@ -2151,16 +4165,17 @@ function AuthProvider({ children }) {
     if (next) {
       const mods = await loadNotificationModules();
       if (!mods?.Notifications) {
-        console.log("[push] expo-notifications not installed; cannot enable notifications");
+        if (__DEV__) console.log("[push] push notifications unavailable in this runtime; cannot enable notifications");
         await apiSetNotificationsEnabled(true);
         setNotificationsEnabledState(true);
         setPushRegistrationStatus("unsupported");
-        setPushRegistrationMessage("Push notifications are unavailable in this app runtime. Install the latest app build and try again.");
+        setPushRegistrationMessage("Push notifications are not available in Expo Go. Use a development build to test them.");
         return true;
       }
 
       const { Notifications, Constants } = mods;
       await ensureAndroidNotificationChannel(Notifications);
+      await ensureServiceNotificationCategory(Notifications);
       await apiSetNotificationsEnabled(true);
       setNotificationsEnabledState(true);
 
@@ -2197,7 +4212,7 @@ function AuthProvider({ children }) {
         );
       }
       if (!isNotificationPermissionGranted(permissionState) && Platform.OS === "android" && !runtimePermissionRequired) {
-        console.log("[push] enabling notifications on Android without runtime permission requirement");
+        if (__DEV__) console.log("[push] enabling notifications on Android without runtime permission requirement");
       }
 
       let tokenRegistered = false;
@@ -2220,7 +4235,7 @@ function AuthProvider({ children }) {
         }
       } catch (err) {
         const normalizedError = describePushRegistrationError(err);
-        console.log("[push] token registration pending", normalizedError);
+        if (__DEV__) console.log("[push] token registration pending", normalizedError);
         setPushRegistrationStatus("error");
         setPushRegistrationMessage(normalizedError);
       }
@@ -2281,6 +4296,8 @@ function AuthProvider({ children }) {
       pushActiveTokenCount,
       pushLastSeenAt,
       pushDiagnosticsLoading,
+      unreadNotificationCount,
+      refreshUnreadNotificationCount,
     }),
     [
       token,
@@ -2299,6 +4316,8 @@ function AuthProvider({ children }) {
       pushActiveTokenCount,
       pushLastSeenAt,
       pushDiagnosticsLoading,
+      unreadNotificationCount,
+      refreshUnreadNotificationCount,
     ]
   );
 
@@ -2306,45 +4325,46 @@ function AuthProvider({ children }) {
 }
 
 function WelcomeScreen({ navigation }) {
-  const { spacing, palette } = useTheme();
-  const { width: viewportWidth } = useWindowDimensions();
-  const { token, profile } = useContext(AuthContext);
-  const heroLogoWidth = Math.min(500, Math.max(320, viewportWidth * 0.9));
-  const heroLogoHeight = heroLogoWidth / 2;
+  const { token, profile, booting } = useContext(AuthContext);
+  const sessionToken = token || getToken();
 
   const continueFlow = () => {
-    if (token && isStaffRole(profile?.role, profile)) {
+    if (booting) return;
+    if (sessionToken && !profile) return;
+    if (sessionToken && isStaffRole(profile?.role, profile)) {
       return navigation.replace(resolveStaffHomeRoute(profile));
     }
-    if (token && hasChurchMembership(profile)) return navigation.replace(resolveMemberHomeRoute(profile));
-    if (token) return navigation.replace("JoinChurch");
-    return navigation.navigate("Login");
+    if (sessionToken && hasChurchMembership(profile)) return navigation.replace(resolveMemberHomeRoute(profile));
+    if (sessionToken) return navigation.replace("JoinChurch");
+    return navigation.replace("Login");
   };
 
+  useEffect(() => {
+    continueFlow();
+  }, [booting, sessionToken, profile]);
+
   return (
-    <Screen
-      disableScroll
-      contentContainerStyle={{
-        flexGrow: 1,
-        justifyContent: "center",
-        gap: spacing.lg,
-      }}
-      footer={
-        <View>
-          <PrimaryButton label="Continue" onPress={continueFlow} />
-        </View>
-      }
-    >
-      <View style={styles.hero}>
-        <BrandLogo width={heroLogoWidth} height={heroLogoHeight} style={styles.heroLogo} />
-        <Text style={[styles.heroTagline, { color: palette.muted }]}>Home, giving, and church life in one place.</Text>
-      </View>
-    </Screen>
+    <BootScreen />
   );
+}
+
+function MemberTabRedirectScreen({ navigation, route }) {
+  useEffect(() => {
+    const params = route?.params || undefined;
+    const target = String(route?.name || "").trim();
+    if (!MEMBER_ROOT_TABS.has(target)) return;
+    const timeoutId = setTimeout(() => {
+      navigation.replace("MemberTabs", { screen: target, params });
+    }, 0);
+    return () => clearTimeout(timeoutId);
+  }, [navigation, route?.name, route?.params]);
+
+  return <BootScreen />;
 }
 
 function LoginScreen({ navigation, route }) {
   const { spacing, palette, typography } = useTheme();
+  const { width: viewportWidth } = useWindowDimensions();
   const { setSession } = useContext(AuthContext);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -2357,6 +4377,42 @@ function LoginScreen({ navigation, route }) {
   const [adminOtp, setAdminOtp] = useState("");
   const [adminOtpLoading, setAdminOtpLoading] = useState(false);
   const [adminOtpError, setAdminOtpError] = useState("");
+  const biometricAutoPromptedRef = useRef(false);
+
+  const toFriendlyLoginError = useCallback((errorLike) => {
+    const rawMessage = String(errorLike?.message || errorLike?.data?.error || "").trim();
+    const normalized = rawMessage.toLowerCase();
+    const status = Number(errorLike?.status || 0);
+    if (!normalized) return "Could not sign in right now. Please try again.";
+    if (
+      status === 401 ||
+      normalized.includes("invalid credential") ||
+      normalized.includes("invalid login") ||
+      normalized.includes("login details") ||
+      normalized.includes("invalid password") ||
+      normalized.includes("incorrect password")
+    ) {
+      return "Email or password is incorrect. Try again or reset your password.";
+    }
+    if (normalized.includes("invalid email") || normalized.includes("user not found") || normalized.includes("account not found")) {
+      return "Email or password is incorrect. Try again or reset your password.";
+    }
+    if (
+      normalized.includes("request timed out") ||
+      normalized.includes("connection timeout") ||
+      normalized.includes("connection terminated") ||
+      normalized.includes("network")
+    ) {
+      return "We could not reach ChurPay right now. Check your connection and try again.";
+    }
+    if (normalized.includes("too many requests")) {
+      return "Too many sign-in attempts. Please wait a moment and try again.";
+    }
+    if (normalized.includes("unauthorized")) {
+      return "Your session has expired. Please sign in again.";
+    }
+    return rawMessage;
+  }, []);
 
   useEffect(() => {
     const nextIdentifier = String(route?.params?.identifier || "").trim();
@@ -2392,8 +4448,12 @@ function LoginScreen({ navigation, route }) {
       }
 
       await setSession(data);
+      await promptEnableBiometricsIfAvailable();
       if (isStaffRole(nextMember?.role, nextMember)) {
-        navigation.replace(resolveStaffHomeRoute(nextMember));
+        // For staff, the navKey changes from "auth" → "admin" when setSession sets the token,
+        // which remounts Stack.Navigator with the correct initialRouteName automatically.
+        // Calling navigation.replace() here races with that remount and causes the
+        // "screen removed natively but not from JS state" error. Let the navKey system handle it.
         return;
       }
 
@@ -2497,7 +4557,7 @@ function LoginScreen({ navigation, route }) {
         });
         return;
       }
-      setError(e?.message || "Login failed");
+      setError(toFriendlyLoginError(e));
     } finally {
       setLoading(false);
     }
@@ -2532,7 +4592,7 @@ function LoginScreen({ navigation, route }) {
     }
   };
 
-  const onBiometricUnlock = async () => {
+  const onBiometricUnlock = useCallback(async ({ silentFallback = false } = {}) => {
     try {
       setBiometricUnlocking(true);
       setError("");
@@ -2544,15 +4604,33 @@ function LoginScreen({ navigation, route }) {
       const member = normalizeProfileOrganizationAliases(me?.member || me?.profile || me || null);
       await completeSignIn({ token, member });
     } catch (e) {
-      setError(e?.message || "Biometric unlock failed");
+      setError(
+        silentFallback
+          ? "Biometric login was not completed. You can still sign in with your email and password."
+          : e?.message || "Biometric unlock failed"
+      );
     } finally {
       setBiometricUnlocking(false);
     }
-  };
+  }, [completeSignIn]);
+
+  useEffect(() => {
+    if (!biometricReady || biometricAutoPromptedRef.current || biometricUnlocking || loading || googleLoading || adminTwoFactor?.challengeId) return;
+    biometricAutoPromptedRef.current = true;
+    const timer = setTimeout(() => {
+      void onBiometricUnlock({ silentFallback: true });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [adminTwoFactor?.challengeId, biometricReady, biometricUnlocking, googleLoading, loading, onBiometricUnlock]);
 
   const onForgotPassword = () => {
     navigation.navigate("PasswordReset", { identifier });
   };
+
+  const authMaxWidth = viewportWidth >= 1024 ? 460 : viewportWidth >= 768 ? 420 : 360;
+  const authBlockGap = viewportWidth >= 768 ? 18 : 14;
+  const authHeadingTopGap = viewportWidth >= 768 ? 34 : 28;
+  const authActionsTopGap = viewportWidth >= 768 ? 18 : 14;
 
   const closeAdminOtp = () => {
     setAdminTwoFactor(null);
@@ -2573,7 +4651,7 @@ function LoginScreen({ navigation, route }) {
       }
       await completeSignIn(data);
     } catch (e) {
-      setAdminOtpError(e?.message || "Failed to resend code");
+      setAdminOtpError(toFriendlyLoginError(e));
     } finally {
       setAdminOtpLoading(false);
     }
@@ -2593,80 +4671,73 @@ function LoginScreen({ navigation, route }) {
       closeAdminOtp();
       await completeSignIn(data);
     } catch (e) {
-      setAdminOtpError(e?.message || "Could not verify code");
+      setAdminOtpError(toFriendlyLoginError(e));
     } finally {
       setAdminOtpLoading(false);
     }
   };
 
-  const modeHintTitle = "One sign in";
-  const modeHintText = "Use the same login for members and church team. If required, we’ll prompt for a code.";
-
   return (
     <Screen
+      disableScroll
+      horizontalPadding={16}
+      verticalPadding={22}
+      sectionGap={0}
+      maxWidth={authMaxWidth}
       contentContainerStyle={{
-        flexGrow: 1,
-        justifyContent: "flex-start",
-        // Keep this screen compact so the mode hint + CTA is visible without scrolling.
-        paddingVertical: spacing.md,
-        gap: spacing.md,
+        flex: 1,
+        paddingBottom: 26,
+        gap: 0,
       }}
-      footerContainerStyle={{ paddingVertical: spacing.md }}
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <View style={{ gap: 2 }}>
-            <Text style={{ color: palette.text, fontWeight: "700" }}>{modeHintTitle}</Text>
-            <Text style={{ color: palette.muted, fontSize: typography.small }}>{modeHintText}</Text>
-          </View>
-          <PrimaryButton
-            label={loading ? "Signing in..." : "Sign In"}
-            onPress={onSubmit}
-            disabled={!identifier || !password || loading || googleLoading || biometricUnlocking}
-          />
-          {biometricReady ? (
-            <>
-              <PrimaryButton
-                label={biometricUnlocking ? "Unlocking..." : "Unlock with biometrics"}
-                variant="secondary"
-                onPress={onBiometricUnlock}
-                disabled={loading || googleLoading || biometricUnlocking}
+    >
+      <View style={{ flex: 1, justifyContent: "center" }}>
+        <View style={{ gap: authBlockGap }}>
+          <BrandHeader showLogo auth />
+          <View style={{ gap: 12, marginTop: authHeadingTopGap }}>
+            <View style={{ marginBottom: 2 }}>
+              <AuthHeading title="Sign in" subtitle="Welcome back to your church." />
+            </View>
+            <View style={{ gap: 12 }}>
+              <AuthField
+                label="Email"
+                value={identifier}
+                onChangeText={setIdentifier}
+                placeholder="you@church.org"
+                keyboardType="email-address"
               />
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                Face ID, Touch ID, or fingerprint can unlock your saved session here.
-              </Text>
-            </>
-          ) : null}
-          {GOOGLE_AUTH_ENABLED ? (
-            <PrimaryButton
-              label={googleLoading ? "Signing in with Google..." : "Continue with Google"}
-              variant="secondary"
+              <AuthField
+                label="Password"
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Your password"
+                secureTextEntry
+                showPasswordToggle
+              />
+            </View>
+          </View>
+          <ErrorBanner message={error} />
+          <View style={{ gap: 10, marginTop: authActionsTopGap }}>
+            <AuthActionButton
+              label={loading ? "Signing in..." : "Sign in"}
+              onPress={onSubmit}
+              disabled={!identifier || !password || loading || googleLoading || biometricUnlocking}
+            />
+            <AuthGoogleButton
+              label={googleLoading ? "Opening Google..." : "Sign in with Google"}
               onPress={onGoogleSubmit}
               disabled={loading || googleLoading || biometricUnlocking}
+              loading={googleLoading}
             />
-          ) : null}
-          <LinkButton label="Create an account" onPress={() => navigation.navigate("Register")} />
+            <AuthActionButton
+              label="Create account"
+              variant="secondary"
+              onPress={() => navigation.navigate("Register")}
+              disabled={loading || googleLoading || biometricUnlocking}
+            />
+            <AuthLink label="Forgot password?" onPress={onForgotPassword} />
+          </View>
         </View>
-      }
-    >
-      <View style={{ marginTop: -10, gap: spacing.md }}>
-        <BrandHeader />
-        <SectionTitle
-          title="Welcome back"
-          subtitle="Sign in with phone or email."
-          align="center"
-        />
       </View>
-      <Card style={{ gap: spacing.md }}>
-        <TextField
-          label="Phone or email"
-          value={identifier}
-          onChangeText={setIdentifier}
-          placeholder="0712345678 or you@example.com"
-        />
-        <TextField label="Password" value={password} onChangeText={setPassword} placeholder="Enter your password" secureTextEntry />
-        <LinkButton label="Forgot password?" align="left" onPress={onForgotPassword} />
-      </Card>
-      <ErrorBanner message={error} />
 
       <Modal transparent animationType="fade" visible={!!adminTwoFactor?.challengeId} onRequestClose={closeAdminOtp}>
         <View
@@ -2710,6 +4781,7 @@ function LoginScreen({ navigation, route }) {
 
 function PasswordResetScreen({ navigation, route }) {
   const { palette, spacing } = useTheme();
+  const { width: viewportWidth } = useWindowDimensions();
 
   const [step, setStep] = useState("request"); // request -> confirm
   const [identifier, setIdentifier] = useState(String(route?.params?.identifier || "").trim());
@@ -2759,88 +4831,120 @@ function PasswordResetScreen({ navigation, route }) {
     }
   };
 
+  const authMaxWidth = viewportWidth >= 1024 ? 460 : viewportWidth >= 768 ? 420 : 360;
+  const authBlockGap = viewportWidth >= 768 ? 18 : 14;
+  const authActionsTopGap = viewportWidth >= 768 ? 18 : 14;
+
   return (
     <Screen
-      disableScroll
+      disableScroll={step === "request"}
+      horizontalPadding={16}
+      verticalPadding={step === "request" ? 22 : 14}
+      sectionGap={step === "request" ? 0 : 10}
+      maxWidth={authMaxWidth}
       contentContainerStyle={{
-        flexGrow: 1,
-        justifyContent: "center",
-        gap: spacing.lg,
+        flex: 1,
+        paddingBottom: step === "request" ? 26 : 14,
+        gap: step === "request" ? 0 : 10,
       }}
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          {step === "request" ? (
-            <PrimaryButton label={loading ? "Sending..." : "Send reset code"} onPress={onRequest} disabled={!identifier || loading} />
-          ) : (
-            <PrimaryButton
-              label={loading ? "Updating..." : "Reset password"}
-              onPress={onConfirm}
-              disabled={!identifier || !code || !newPassword || !newPasswordConfirm || loading}
-            />
-          )}
-          <LinkButton label="Back to sign in" onPress={() => navigation.replace("Login")} />
-        </View>
-      }
     >
-      <View style={{ marginTop: -10, gap: spacing.md }}>
-        <BrandHeader />
-        <SectionTitle
-          title="Reset password"
-          subtitle={
-            step === "request"
-              ? "We’ll email you a code to reset your password."
-              : "Enter the code from your email and choose a new password."
-          }
-          align="center"
-        />
-      </View>
+      {step === "request" ? (
+        <View style={{ flex: 1, justifyContent: "center" }}>
+          <View style={{ gap: authBlockGap }}>
+            <BrandHeader showLogo auth />
+            <View style={{ marginBottom: 2 }}>
+              <AuthHeading
+                title="Forgot password"
+                subtitle="We’ll email you a code to reset your password."
+              />
+            </View>
+            <View style={{ gap: 12 }}>
+              <AuthField
+                label="Email"
+                value={identifier}
+                onChangeText={setIdentifier}
+                placeholder="you@church.org"
+                editable={!loading}
+                keyboardType="email-address"
+              />
+            </View>
+            <ErrorBanner message={error} />
+            <View style={{ gap: 10, marginTop: authActionsTopGap }}>
+              <AuthActionButton label={loading ? "Sending..." : "Send reset code"} onPress={onRequest} disabled={!identifier || loading} />
+              <AuthActionButton label="Back to sign in" variant="secondary" onPress={() => navigation.replace("Login")} />
+            </View>
+          </View>
+        </View>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <BrandHeader showLogo auth />
+          <View style={{ marginBottom: 2 }}>
+            <AuthHeading
+              title="Reset password"
+              subtitle="Enter the code from your email and choose a new password."
+            />
+          </View>
 
-      <Card style={{ gap: spacing.md }}>
-        <TextField
-          label="Phone or email"
-          value={identifier}
-          onChangeText={setIdentifier}
-          placeholder="0712345678 or you@example.com"
-          editable={!loading}
-        />
-
-        {step === "confirm" ? (
-          <>
-            <TextField label="Reset code" value={code} onChangeText={setCode} placeholder="6-digit code" editable={!loading} />
-            <TextField
+          <View style={{ gap: 12 }}>
+            <AuthField
+              label="Email"
+              value={identifier}
+              onChangeText={setIdentifier}
+              placeholder="you@church.org"
+              editable={!loading}
+              keyboardType="email-address"
+            />
+            <AuthField
+              label="Reset code"
+              value={code}
+              onChangeText={setCode}
+              placeholder="6-digit code"
+              editable={!loading}
+              keyboardType="number-pad"
+            />
+            <AuthField
               label="New password"
               value={newPassword}
               onChangeText={setNewPassword}
               placeholder="Enter a new password"
               secureTextEntry
+              showPasswordToggle
               editable={!loading}
             />
-            <TextField
+            <AuthField
               label="Confirm new password"
               value={newPasswordConfirm}
               onChangeText={setNewPasswordConfirm}
               placeholder="Confirm your new password"
               secureTextEntry
+              showPasswordToggle
               editable={!loading}
             />
-            <LinkButton
+            <AuthLink
               label={loading ? "Resend disabled..." : "Resend code"}
               align="left"
               onPress={onRequest}
               disabled={loading || !identifier}
             />
-          </>
-        ) : null}
-      </Card>
+          </View>
 
-      {status ? (
-        <Card style={{ backgroundColor: palette.focus, borderColor: palette.border }}>
-          <Text style={{ color: palette.muted }}>{status}</Text>
-        </Card>
-      ) : null}
+          {status ? (
+            <Card style={{ backgroundColor: palette.focus, borderColor: palette.border, padding: spacing.md }}>
+              <Text style={{ color: palette.muted }}>{status}</Text>
+            </Card>
+          ) : null}
 
-      <ErrorBanner message={error} />
-
+          <ErrorBanner message={error} />
+          <View style={{ gap: 10 }}>
+            <AuthActionButton
+              label={loading ? "Updating..." : "Reset password"}
+              onPress={onConfirm}
+              disabled={!identifier || !code || !newPassword || !newPasswordConfirm || loading}
+            />
+            <AuthActionButton label="Back to sign in" variant="secondary" onPress={() => navigation.replace("Login")} />
+          </View>
+        </View>
+      )}
     </Screen>
   );
 }
@@ -2848,36 +4952,39 @@ function PasswordResetScreen({ navigation, route }) {
 function RegisterScreen({ navigation, route }) {
   const { spacing, palette, typography } = useTheme();
   const { setSession, setProfile, refreshProfile } = useContext(AuthContext);
-  const [registrationMode, setRegistrationMode] = useState("existing");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
+  const registerScrollRef = useRef(null);
+  const [registerStep, setRegisterStep] = useState(1);
+  const [fullName, setFullName] = useState("");
+  const [profilePhotoDataUrl, setProfilePhotoDataUrl] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [confirmEmail, setConfirmEmail] = useState("");
+  const [emailConfirm, setEmailConfirm] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordConfirm, setPasswordConfirm] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  const [churchQuery, setChurchQuery] = useState("");
+  const [churchMatches, setChurchMatches] = useState([]);
+  const [churchSearching, setChurchSearching] = useState(false);
+  const [selectedRegisterChurch, setSelectedRegisterChurch] = useState(null);
   const [addressLine1, setAddressLine1] = useState("");
-  const [addressLine2, setAddressLine2] = useState("");
   const [suburb, setSuburb] = useState("");
   const [city, setCity] = useState("");
   const [province, setProvince] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [country, setCountry] = useState("");
-  const [alternatePhone, setAlternatePhone] = useState("");
-  const [whatsappNumber, setWhatsappNumber] = useState("");
-  const [occupation, setOccupation] = useState("");
-  const [baptismStatus, setBaptismStatus] = useState("UNKNOWN");
   const [emergencyContactName, setEmergencyContactName] = useState("");
   const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
   const [emergencyContactRelation, setEmergencyContactRelation] = useState("");
-  const [churchQuery, setChurchQuery] = useState("");
-  const [churchMatches, setChurchMatches] = useState([]);
-  const [churchSearching, setChurchSearching] = useState(false);
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [alternatePhone, setAlternatePhone] = useState("");
+  const [occupation, setOccupation] = useState("");
+  const [baptismStatus, setBaptismStatus] = useState("UNKNOWN");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptCookies, setAcceptCookies] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [profilePhotoLoading, setProfilePhotoLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -2885,7 +4992,7 @@ function RegisterScreen({ navigation, route }) {
     const prefillEmail = String(route?.params?.email || "").trim();
     if (bootstrap && prefillEmail) {
       setEmail(prefillEmail);
-      setConfirmEmail(prefillEmail);
+      setEmailConfirm(prefillEmail);
     }
     if (bootstrap) {
       setError("Complete Sign up with Google to create a new account.");
@@ -2917,177 +5024,233 @@ function RegisterScreen({ navigation, route }) {
     };
   }, [churchQuery]);
 
-  const isExistingProfileMode = registrationMode === "existing";
   const normalizedEmailInput = String(email || "").trim().toLowerCase();
-  const normalizedConfirmEmailInput = String(confirmEmail || "").trim().toLowerCase();
-  const hasManualCoreFields =
-    String(phone || "").trim().length > 0 &&
+  const normalizedEmailConfirmInput = String(emailConfirm || "").trim().toLowerCase();
+  const normalizedPhoneInput = normalizeMemberPhone(phone);
+  const normalizedBirthDateInput = normalizeBirthDateInput(birthDate);
+  const passwordStrength = useMemo(() => {
+    const value = String(password || "");
+    if (!value) return 0;
+    let score = 0;
+    if (value.length >= 8) score += 1;
+    if (/[A-Z]/.test(value) && /[a-z]/.test(value)) score += 1;
+    if (/\d/.test(value)) score += 1;
+    if (/[^A-Za-z0-9]/.test(value)) score += 1;
+    return Math.max(0, Math.min(4, score));
+  }, [password]);
+  const passwordStrengthLabel = ["Too weak", "Weak", "Fair", "Good", "Strong"][passwordStrength];
+  const accountStepReady =
+    String(fullName || "").trim().length > 0 &&
     normalizedEmailInput.length > 0 &&
-    normalizedConfirmEmailInput.length > 0 &&
-    normalizedEmailInput === normalizedConfirmEmailInput &&
-    String(password || "").trim().length > 0 &&
-    String(joinCode || "").trim().length > 0;
-  const hasManualFullProfileFields =
-    isExistingProfileMode ||
-    (String(firstName || "").trim().length > 0 &&
-      String(lastName || "").trim().length > 0 &&
-      !!normalizeBirthDateInput(birthDate) &&
-      String(addressLine1 || "").trim().length > 0 &&
-      String(suburb || "").trim().length > 0 &&
-      String(city || "").trim().length > 0 &&
-      String(province || "").trim().length > 0 &&
-      String(postalCode || "").trim().length > 0 &&
-      String(country || "").trim().length > 0 &&
-      String(occupation || "").trim().length > 0 &&
-      String(emergencyContactName || "").trim().length > 0 &&
-      String(emergencyContactPhone || "").trim().length > 0 &&
-      String(emergencyContactRelation || "").trim().length > 0);
-  const termsStepUnlocked = hasManualCoreFields && hasManualFullProfileFields;
+    isValidMemberEmail(normalizedEmailInput) &&
+    normalizedEmailConfirmInput.length > 0 &&
+    normalizedEmailInput === normalizedEmailConfirmInput &&
+    isValidMemberPhone(normalizedPhoneInput) &&
+    String(password || "").trim().length >= 8 &&
+    String(password || "") === String(passwordConfirm || "");
+  const detailsStepReady =
+    String(joinCode || "").trim().length > 0 &&
+    !!normalizedBirthDateInput &&
+    acceptTerms &&
+    acceptCookies;
+  const registerReady = accountStepReady && detailsStepReady;
+  const currentStepTitle =
+    registerStep === 1
+      ? "Account"
+      : registerStep === 2
+      ? "Church"
+      : "Profile";
+
+  const scrollRegisterFieldIntoView = useCallback(
+    (key) => {
+      const offsets = {
+        churchQuery: 190,
+        joinCode: 360,
+        birthDate: 520,
+        addressLine1: 120,
+        suburb: 220,
+        city: 320,
+        province: 420,
+        postalCode: 520,
+        country: 620,
+        emergencyContactName: 720,
+        emergencyContactPhone: 820,
+        emergencyContactRelation: 920,
+        whatsappNumber: 1020,
+        alternatePhone: 1120,
+        occupation: 1220,
+      };
+      const offset = offsets[key];
+      if (typeof offset !== "number") return;
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          registerScrollRef.current?.scrollTo?.({
+            y: Math.max(0, offset),
+            animated: true,
+          });
+        }, 80);
+      });
+    },
+    []
+  );
+
+  const validateRegisterAccountStep = useCallback(() => {
+    if (!String(fullName || "").trim()) return "Full name is required.";
+    if (!normalizedEmailInput) return "Email is required.";
+    if (!isValidMemberEmail(normalizedEmailInput)) return "Enter a valid email address.";
+    if (!normalizedEmailConfirmInput) return "Confirm your email address.";
+    if (normalizedEmailInput !== normalizedEmailConfirmInput) return "Email and confirm email must match.";
+    if (!normalizedPhoneInput) return "Phone is required.";
+    if (!isValidMemberPhone(normalizedPhoneInput)) return "Enter a valid phone number.";
+    if (String(password || "").trim().length < 8) return "Password must be at least 8 characters.";
+    if (String(password || "") !== String(passwordConfirm || "")) return "Password and confirm password must match.";
+    return "";
+  }, [
+    fullName,
+    normalizedEmailConfirmInput,
+    normalizedEmailInput,
+    normalizedPhoneInput,
+    password,
+    passwordConfirm,
+  ]);
+
+  const validateRegisterChurchStep = useCallback(() => {
+    if (!String(joinCode || "").trim()) return "Select your church or enter a join code.";
+    if (!normalizedBirthDateInput) return "Date of birth is required (DD-MM-YYYY).";
+    return "";
+  }, [joinCode, normalizedBirthDateInput]);
+
+  const goToNextRegisterStep = () => {
+    if (registerStep === 1) {
+      const stepError = validateRegisterAccountStep();
+      if (stepError) {
+        setError(stepError);
+        return;
+      }
+    }
+    if (registerStep === 2) {
+      const stepError = validateRegisterChurchStep();
+      if (stepError) {
+        setError(stepError);
+        return;
+      }
+    }
+    if (registerStep === 1 && !accountStepReady) {
+      setError("Complete your account details first.");
+      return;
+    }
+    setError("");
+    setRegisterStep((current) => Math.min(3, current + 1));
+  };
+
+  const goToPreviousRegisterStep = () => {
+    setError("");
+    setRegisterStep((current) => Math.max(1, current - 1));
+  };
+
+  const onPickProfilePhoto = async () => {
+    try {
+      setProfilePhotoLoading(true);
+      setError("");
+      const nextValue = await pickProfilePhotoDataUrl();
+      if (nextValue) setProfilePhotoDataUrl(nextValue);
+    } catch (e) {
+      setError(e?.message || "Could not load the selected photo.");
+    } finally {
+      setProfilePhotoLoading(false);
+    }
+  };
 
   const buildRegisterPayload = ({ requireManualCredentials = true } = {}) => {
-    const optionalValue = (value) => {
-      const normalized = String(value || "").trim();
-      return normalized || undefined;
-    };
-    const requiredValue = (value) => String(value || "").trim();
     const normalizedEmail = String(email || "").trim().toLowerCase();
-    const normalizedConfirmEmail = String(confirmEmail || "").trim().toLowerCase();
     const requestedJoinCode = String(joinCode || "").trim().toUpperCase();
     const normalizedBirthDate = normalizeBirthDateInput(birthDate);
-    const normalizedPhone = requiredValue(phone);
-    const requiredFirstName = requiredValue(firstName);
-    const requiredLastName = requiredValue(lastName);
-    const fullName = combineNameParts(requiredFirstName, requiredLastName);
-    const requiredAddressLine1 = requiredValue(addressLine1);
-    const requiredSuburb = requiredValue(suburb);
-    const requiredCity = requiredValue(city);
-    const requiredProvince = requiredValue(province);
-    const requiredPostalCode = requiredValue(postalCode);
-    const requiredCountry = requiredValue(country);
-    const requiredOccupation = requiredValue(occupation);
-    const requiredEmergencyContactName = requiredValue(emergencyContactName);
-    const requiredEmergencyContactPhone = requiredValue(emergencyContactPhone);
-    const requiredEmergencyContactRelation = requiredValue(emergencyContactRelation);
+    const normalizedPhone = normalizeMemberPhone(phone);
+    const resolvedFullName = String(fullName || "").trim();
+    const normalizedAddressLine1 = String(addressLine1 || "").trim();
+    const normalizedSuburb = String(suburb || "").trim();
+    const normalizedCity = String(city || "").trim();
+    const normalizedProvince = String(province || "").trim();
+    const normalizedPostalCode = String(postalCode || "").trim();
+    const normalizedCountry = String(country || "").trim();
+    const normalizedEmergencyContactName = String(emergencyContactName || "").trim();
+    const normalizedEmergencyContactPhone = String(emergencyContactPhone || "").trim();
+    const normalizedEmergencyContactRelation = String(emergencyContactRelation || "").trim();
+    const normalizedWhatsappNumber = String(whatsappNumber || "").trim();
+    const normalizedAlternatePhone = String(alternatePhone || "").trim();
+    const normalizedOccupation = String(occupation || "").trim();
     const normalizedBaptismStatus = normalizeBaptismStatus(baptismStatus, "UNKNOWN");
-    const normalizedWhatsappNumber = requiredValue(whatsappNumber) || normalizedPhone;
-    const isGoogleFlow = !requireManualCredentials;
 
-    if (requireManualCredentials) {
-      if (!normalizedEmail) {
-        setError("Email is required");
-        return null;
-      }
-      if (!normalizedConfirmEmail || normalizedEmail !== normalizedConfirmEmail) {
-        setError("Email addresses do not match");
-        return null;
-      }
-      if (!String(password || "").trim()) {
-        setError("Password is required");
-        return null;
-      }
-    }
-
-    if (!normalizedPhone && !isGoogleFlow) {
-      setError("Mobile number is required.");
+    if (!normalizedEmail) {
+      setError("Email is required");
       return null;
     }
-    if (!requestedJoinCode && !isGoogleFlow) {
+    if (!isValidMemberEmail(normalizedEmail)) {
+      setError("Enter a valid email address.");
+      return null;
+    }
+    if (!String(password || "").trim()) {
+      setError("Password is required");
+      return null;
+    }
+    if (normalizedEmail !== normalizedEmailConfirmInput) {
+      setError("Email and confirm email must match.");
+      return null;
+    }
+    if (String(password || "") !== String(passwordConfirm || "")) {
+      setError("Password and confirm password must match.");
+      return null;
+    }
+    if (!normalizedPhone) {
+      setError("Phone is required");
+      return null;
+    }
+    if (!isValidMemberPhone(normalizedPhone)) {
+      setError("Enter a valid phone number.");
+      return null;
+    }
+    if (!resolvedFullName) {
+      setError("Full name is required");
+      return null;
+    }
+    if (!requestedJoinCode) {
       setError("Join code is required");
       return null;
     }
-    const requireFullProfileFields = !isExistingProfileMode && requireManualCredentials;
-    if (!isExistingProfileMode) {
-      if (requireManualCredentials && !requiredFirstName) {
-        setError("Name is required");
-        return null;
-      }
-      if (requireManualCredentials && !requiredLastName) {
-        setError("Surname is required");
-        return null;
-      }
-      if (requireManualCredentials && !normalizedBirthDate) {
-        setError("Date of birth is required (DD-MM-YYYY)");
-        return null;
-      }
-      if (requireFullProfileFields) {
-        if (!requiredAddressLine1) {
-          setError("Address line 1 is required");
-          return null;
-        }
-        if (!requiredSuburb) {
-          setError("Suburb is required");
-          return null;
-        }
-        if (!requiredCity) {
-          setError("City is required");
-          return null;
-        }
-        if (!requiredProvince) {
-          setError("Province is required");
-          return null;
-        }
-        if (!requiredPostalCode) {
-          setError("Postal code is required");
-          return null;
-        }
-        if (!requiredCountry) {
-          setError("Country is required");
-          return null;
-        }
-        if (!requiredOccupation) {
-          setError("Occupation is required");
-          return null;
-        }
-        if (!requiredEmergencyContactName) {
-          setError("Emergency contact name is required");
-          return null;
-        }
-        if (!requiredEmergencyContactPhone) {
-          setError("Emergency contact phone is required");
-          return null;
-        }
-        if (!requiredEmergencyContactRelation) {
-          setError("Emergency contact relationship is required");
-          return null;
-        }
-      }
+    if (!normalizedBirthDate) {
+      setError("Date of birth is required (DD-MM-YYYY).");
+      return null;
     }
-
-    if (requireManualCredentials) {
-      if (!acceptTerms || !acceptCookies) {
-        setError("Final step: accept Terms and Privacy at the end of the form.");
-        return null;
-      }
+    if (!acceptTerms || !acceptCookies) {
+      setError("You must accept the Terms and Privacy to continue.");
+      return null;
     }
 
     return {
       normalizedEmail,
-      normalizedConfirmEmail,
       normalizedBirthDate,
       requestedJoinCode,
       payload: {
-        fullName: optionalValue(fullName),
+        fullName: resolvedFullName,
         dateOfBirth: normalizedBirthDate || undefined,
-        phone: normalizedPhone || undefined,
-        joinCode: requestedJoinCode || undefined,
-        acceptTerms: acceptTerms ? true : undefined,
-        acceptCookies: acceptCookies ? true : undefined,
-        addressLine1: requireFullProfileFields ? requiredAddressLine1 : optionalValue(addressLine1),
-        addressLine2: optionalValue(addressLine2),
-        suburb: requireFullProfileFields ? requiredSuburb : optionalValue(suburb),
-        city: requireFullProfileFields ? requiredCity : optionalValue(city),
-        province: requireFullProfileFields ? requiredProvince : optionalValue(province),
-        postalCode: requireFullProfileFields ? requiredPostalCode : optionalValue(postalCode),
-        country: requireFullProfileFields ? requiredCountry : optionalValue(country),
-        alternatePhone: optionalValue(alternatePhone),
-        whatsappNumber: optionalValue(normalizedWhatsappNumber),
-        occupation: requireFullProfileFields ? requiredOccupation : optionalValue(occupation),
-        baptismStatus: !isExistingProfileMode ? normalizedBaptismStatus : undefined,
-        emergencyContactName: requireFullProfileFields ? requiredEmergencyContactName : optionalValue(emergencyContactName),
-        emergencyContactPhone: requireFullProfileFields ? requiredEmergencyContactPhone : optionalValue(emergencyContactPhone),
-        emergencyContactRelation: requireFullProfileFields
-          ? requiredEmergencyContactRelation
-          : optionalValue(emergencyContactRelation),
+        phone: normalizedPhone,
+        joinCode: requestedJoinCode,
+        addressLine1: normalizedAddressLine1 || undefined,
+        suburb: normalizedSuburb || undefined,
+        city: normalizedCity || undefined,
+        province: normalizedProvince || undefined,
+        postalCode: normalizedPostalCode || undefined,
+        country: normalizedCountry || undefined,
+        whatsappNumber: normalizedWhatsappNumber || normalizedPhone || undefined,
+        alternatePhone: normalizedAlternatePhone || undefined,
+        occupation: normalizedOccupation || undefined,
+        baptismStatus: normalizedBaptismStatus || undefined,
+        emergencyContactName: normalizedEmergencyContactName || undefined,
+        emergencyContactPhone: normalizedEmergencyContactPhone || undefined,
+        emergencyContactRelation: normalizedEmergencyContactRelation || undefined,
+        profilePhotoDataUrl: profilePhotoDataUrl || undefined,
+        acceptTerms: true,
+        acceptCookies: true,
       },
     };
   };
@@ -3096,7 +5259,7 @@ function RegisterScreen({ navigation, route }) {
     const registerInput = buildRegisterPayload({ requireManualCredentials: true });
     if (!registerInput) return;
 
-    const { normalizedEmail, normalizedConfirmEmail, requestedJoinCode, payload } = registerInput;
+    const { normalizedEmail, requestedJoinCode, payload } = registerInput;
 
     try {
       setLoading(true);
@@ -3104,7 +5267,7 @@ function RegisterScreen({ navigation, route }) {
       const data = await registerMember({
         ...payload,
         email: normalizedEmail,
-        emailConfirm: normalizedConfirmEmail,
+        emailConfirm: normalizedEmail,
         password,
       });
 
@@ -3119,11 +5282,12 @@ function RegisterScreen({ navigation, route }) {
       }
 
       await setSession(data);
+      await promptEnableBiometricsIfAvailable();
       if (requestedJoinCode) {
         try {
           const res = await joinChurch(requestedJoinCode);
           if (res?.token) await setSession(res);
-          else if (res?.member) setProfile(res.member);
+          else if (res?.member) setProfile((current) => preserveKnownProfilePhoto(res.member, current));
           await refreshProfile();
           navigation.replace("ChurchLife");
           return;
@@ -3142,10 +5306,6 @@ function RegisterScreen({ navigation, route }) {
   };
 
   const onGoogleRegister = async () => {
-    const registerInput = buildRegisterPayload({ requireManualCredentials: false });
-    if (!registerInput) return;
-
-    const { payload } = registerInput;
     try {
       setGoogleLoading(true);
       setError("");
@@ -3153,7 +5313,27 @@ function RegisterScreen({ navigation, route }) {
       const data = await authenticateGoogleMember({
         mode: "register",
         idToken,
-        ...payload,
+        fullName: String(fullName || "").trim() || undefined,
+        phone: String(phone || "").trim() || undefined,
+        email: normalizedEmailInput || undefined,
+        dateOfBirth: normalizeBirthDateInput(birthDate) || undefined,
+        joinCode: String(joinCode || "").trim().toUpperCase() || undefined,
+        addressLine1: String(addressLine1 || "").trim() || undefined,
+        suburb: String(suburb || "").trim() || undefined,
+        city: String(city || "").trim() || undefined,
+        province: String(province || "").trim() || undefined,
+        postalCode: String(postalCode || "").trim() || undefined,
+        country: String(country || "").trim() || undefined,
+        whatsappNumber: String(whatsappNumber || "").trim() || String(phone || "").trim() || undefined,
+        alternatePhone: String(alternatePhone || "").trim() || undefined,
+        occupation: String(occupation || "").trim() || undefined,
+        baptismStatus: normalizeBaptismStatus(baptismStatus, "UNKNOWN") || undefined,
+        emergencyContactName: String(emergencyContactName || "").trim() || undefined,
+        emergencyContactPhone: String(emergencyContactPhone || "").trim() || undefined,
+        emergencyContactRelation: String(emergencyContactRelation || "").trim() || undefined,
+        profilePhotoDataUrl: profilePhotoDataUrl || undefined,
+        acceptTerms: acceptTerms || undefined,
+        acceptCookies: acceptCookies || undefined,
       });
       const nextProfile = normalizeProfileOrganizationAliases(data?.member || data?.profile || null);
       if (data?.existingAccount === true) {
@@ -3175,6 +5355,7 @@ function RegisterScreen({ navigation, route }) {
         await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY);
       }
       await setSession(data);
+      await promptEnableBiometricsIfAvailable();
       if (!hasChurch) {
         navigation.replace("JoinChurch", {
           mode: "join",
@@ -3210,244 +5391,312 @@ function RegisterScreen({ navigation, route }) {
 
   return (
     <Screen
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton
-            label={loading ? "Creating..." : "Create account"}
-            onPress={onSubmit}
-            disabled={
-              !phone ||
-              !email ||
-              !confirmEmail ||
-              !password ||
-              !String(joinCode || "").trim() ||
-              (!isExistingProfileMode &&
-                (!String(firstName || "").trim() ||
-                  !String(lastName || "").trim() ||
-                  !normalizeBirthDateInput(birthDate) ||
-                  !String(addressLine1 || "").trim() ||
-                  !String(suburb || "").trim() ||
-                  !String(city || "").trim() ||
-                  !String(province || "").trim() ||
-                  !String(postalCode || "").trim() ||
-                  !String(country || "").trim() ||
-                  !String(occupation || "").trim() ||
-                  !String(emergencyContactName || "").trim() ||
-                  !String(emergencyContactPhone || "").trim() ||
-                  !String(emergencyContactRelation || "").trim())) ||
-              !acceptTerms ||
-              !acceptCookies ||
-              loading ||
-              googleLoading
-            }
-          />
-          {GOOGLE_AUTH_ENABLED ? (
-            <PrimaryButton
-              label={googleLoading ? "Creating with Google..." : "Sign up with Google"}
-              variant="secondary"
-              onPress={onGoogleRegister}
-              disabled={
-                loading ||
-                googleLoading
-              }
-            />
-          ) : null}
-        </View>
-      }
+      scrollViewRef={registerScrollRef}
+      horizontalPadding={16}
+      verticalPadding={22}
+      sectionGap={10}
+      maxWidth={360}
+      contentContainerStyle={{
+        gap: 10,
+        paddingBottom: 26,
+      }}
     >
-      <BrandHeader />
-      <SectionTitle title="Create account" subtitle="We’ll keep your details safe." />
-      <ErrorBanner message={error} />
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>How do you want to register?</Text>
-        <ChoicePillRow
-          options={[
-            { value: "existing", label: "I already gave details" },
-            { value: "full", label: "Full new registration" },
-          ]}
-          value={registrationMode}
-          onChange={(next) => setRegistrationMode(String(next || "existing"))}
-        />
-        <Text style={{ color: palette.muted }}>
-          {isExistingProfileMode
-            ? "Use this if your church already captured your details. You only set password, then verify email."
-            : "Use full registration when your details are not yet in church CRM."}
-        </Text>
-      </Card>
-      <Card style={{ gap: spacing.md }}>
-        {!isExistingProfileMode ? (
-          <>
-            <TextField label="Name" value={firstName} onChangeText={setFirstName} placeholder="e.g. Thandi" />
-            <TextField label="Surname" value={lastName} onChangeText={setLastName} placeholder="e.g. Dlamini" />
-            <TextField
-              label="Date of birth"
-              value={birthDate}
-              onChangeText={setBirthDate}
-              placeholder="DD-MM-YYYY"
-              keyboardType="numbers-and-punctuation"
-              helper="Required for manual sign-up. Optional when using Google."
-            />
-          </>
-        ) : null}
-        <TextField
-          label="Mobile number"
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="e.g. 0712345678"
-          keyboardType="phone-pad"
-          helper="Required for manual sign-up. Optional when using Google."
-        />
-        <TextField label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />
-        <TextField
-          label="Confirm email"
-          value={confirmEmail}
-          onChangeText={setConfirmEmail}
-          placeholder="re-enter your email"
-          keyboardType="email-address"
-        />
-        <TextField label="Password" value={password} onChangeText={setPassword} placeholder="••••••" secureTextEntry />
-      </Card>
-
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
-          Join your church
-        </Text>
-        <Text style={{ color: palette.muted }}>
-          Manual sign-up requires a join code. Google sign-up can skip this and link church later.
-        </Text>
-
-        <TextField
-          label="Join code"
-          value={joinCode}
-          onChangeText={(value) => setJoinCode(String(value || "").toUpperCase())}
-          placeholder="e.g. GCCOC-1234"
-          autoCapitalize="characters"
-        />
-
-        <TextField
-          label="Search church name"
-          value={churchQuery}
-          onChangeText={setChurchQuery}
-          placeholder="Start typing your church name..."
-        />
-
-        {churchSearching ? <Text style={{ color: palette.muted, fontSize: typography.small }}>Searching…</Text> : null}
-        {churchMatches?.length ? (
-          <View style={{ gap: spacing.xs }}>
-            {churchMatches.map((c) => (
-              <Pressable
-                key={c.id || c.joinCode || c.name}
-                onPress={() => {
-                  setJoinCode(String(c.joinCode || "").toUpperCase());
-                  setChurchQuery(String(c.name || ""));
-                  setChurchMatches([]);
-                }}
+      <View style={{ gap: 14 }}>
+        <BrandHeader showLogo auth />
+        <View style={{ marginBottom: 2 }}>
+          <AuthHeading
+            title="Create account"
+            subtitle="We’ll keep your details safe."
+          />
+        </View>
+        <Card style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2 }}>
+              Step {registerStep} of 3
+            </Text>
+            <Text style={{ color: palette.primary, fontWeight: "700" }}>{currentStepTitle}</Text>
+          </View>
+          <View style={{ flexDirection: "row", gap: spacing.xs }}>
+            {[1, 2, 3].map((step) => (
+              <View
+                key={step}
                 style={{
-                  paddingVertical: spacing.sm,
-                  paddingHorizontal: spacing.md,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: palette.border,
-                  backgroundColor: palette.focus,
+                  flex: 1,
+                  height: 6,
+                  borderRadius: 999,
+                  backgroundColor: step <= registerStep ? palette.primary : palette.border,
                 }}
-              >
-                <Text style={{ color: palette.text, fontWeight: "700" }}>{c.name}</Text>
-                <Text style={{ color: palette.muted, marginTop: 2 }}>{String(c.joinCode || "").toUpperCase()}</Text>
-              </Pressable>
+              />
             ))}
           </View>
-        ) : null}
-      </Card>
-
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
-          {isExistingProfileMode ? "Profile details (optional)" : "Profile details (required)"}
-        </Text>
-        <Text style={{ color: palette.muted }}>
-          {isExistingProfileMode
-            ? "If church staff already captured your details, you can leave this section blank."
-            : "Complete these details now so your church CRM is fully populated from day one."}
-        </Text>
-        <TextField
-          label={`Address line 1${isExistingProfileMode ? "" : " (required)"}`}
-          value={addressLine1}
-          onChangeText={setAddressLine1}
-          placeholder="Street and number"
-        />
-        <TextField label="Address line 2" value={addressLine2} onChangeText={setAddressLine2} placeholder="Apartment, unit, building" />
-        <TextField label={`Suburb${isExistingProfileMode ? "" : " (required)"}`} value={suburb} onChangeText={setSuburb} placeholder="e.g. Morningside" />
-        <TextField label={`City${isExistingProfileMode ? "" : " (required)"}`} value={city} onChangeText={setCity} placeholder="e.g. Johannesburg" />
-        <TextField label={`Province${isExistingProfileMode ? "" : " (required)"}`} value={province} onChangeText={setProvince} placeholder="e.g. Gauteng" />
-        <TextField
-          label={`Postal code${isExistingProfileMode ? "" : " (required)"}`}
-          value={postalCode}
-          onChangeText={setPostalCode}
-          placeholder="e.g. 2000"
-          keyboardType="numbers-and-punctuation"
-        />
-        <TextField label={`Country${isExistingProfileMode ? "" : " (required)"}`} value={country} onChangeText={setCountry} placeholder="e.g. South Africa" />
-        <TextField
-          label={`Emergency contact name${isExistingProfileMode ? "" : " (required)"}`}
-          value={emergencyContactName}
-          onChangeText={setEmergencyContactName}
-          placeholder="e.g. Nomusa Dlamini"
-        />
-        <TextField
-          label={`Emergency contact phone${isExistingProfileMode ? "" : " (required)"}`}
-          value={emergencyContactPhone}
-          onChangeText={setEmergencyContactPhone}
-          placeholder="e.g. 0712345678"
-          keyboardType="phone-pad"
-        />
-        <TextField
-          label={`Emergency contact relationship${isExistingProfileMode ? "" : " (required)"}`}
-          value={emergencyContactRelation}
-          onChangeText={setEmergencyContactRelation}
-          placeholder="e.g. Sister"
-        />
-        <TextField
-          label="WhatsApp number"
-          value={whatsappNumber}
-          onChangeText={setWhatsappNumber}
-          placeholder="Defaults to mobile number if empty"
-          keyboardType="phone-pad"
-        />
-        <TextField
-          label="Alternate phone"
-          value={alternatePhone}
-          onChangeText={setAlternatePhone}
-          placeholder="Optional"
-          keyboardType="phone-pad"
-        />
-        <TextField label={`Occupation${isExistingProfileMode ? "" : " (required)"}`} value={occupation} onChangeText={setOccupation} placeholder="e.g. Teacher" />
-        {!isExistingProfileMode ? (
-          <View style={{ gap: spacing.xs }}>
-            <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>Have you been baptized?</Text>
-            <ChoicePillRow
-              options={BAPTISM_STATUS_OPTIONS}
-              value={baptismStatus}
-              onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
-            />
-            <Text style={{ color: palette.muted }}>
-              This helps your church keep discipleship records up to date in CRM.
-            </Text>
-          </View>
-        ) : null}
-      </Card>
-
+        </Card>
+        <ErrorBanner message={error} />
+        <View style={{ gap: 12 }}>
+          {registerStep === 1 ? (
+            <>
+              <AuthField label="Full name" value={fullName} onChangeText={setFullName} placeholder="Thabo Mkhize" autoCapitalize="words" />
+              <AuthField label="Email" value={email} onChangeText={setEmail} placeholder="thabo@gmail.com" keyboardType="email-address" />
+              <AuthField label="Confirm email" value={emailConfirm} onChangeText={setEmailConfirm} placeholder="Repeat your email" keyboardType="email-address" />
+              <AuthField label="Phone" value={phone} onChangeText={setPhone} placeholder="063 000 0000" keyboardType="phone-pad" />
+              <AuthField
+                label="Password"
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Min 8 characters"
+                secureTextEntry
+                showPasswordToggle
+              />
+              {password ? (
+                <View style={{ gap: spacing.xs }}>
+                  <View style={{ flexDirection: "row", gap: spacing.xs }}>
+                    {[1, 2, 3, 4].map((index) => {
+                      const active = passwordStrength >= index;
+                      const fillColor =
+                        passwordStrength <= 1
+                          ? palette.danger
+                          : passwordStrength === 2
+                            ? "#E89C1D"
+                            : palette.primary;
+                      return (
+                        <View
+                          key={index}
+                          style={{
+                            flex: 1,
+                            height: 6,
+                            borderRadius: 999,
+                            backgroundColor: active ? fillColor : palette.border,
+                          }}
+                        />
+                      );
+                    })}
+                  </View>
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                    Password strength: {passwordStrengthLabel}
+                  </Text>
+                </View>
+              ) : null}
+              <AuthField
+                label="Confirm password"
+                value={passwordConfirm}
+                onChangeText={setPasswordConfirm}
+                placeholder="Repeat your password"
+                secureTextEntry
+                showPasswordToggle
+              />
+            </>
+          ) : null}
+          {registerStep === 2 ? (
+            <>
+              <View style={{ gap: 10, alignItems: "center", paddingBottom: 2 }}>
+                <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl} fullName={fullName} size={92} />
+                <View style={{ gap: 4, alignItems: "center" }}>
+                  <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 13, lineHeight: 16 }}>
+                    Profile photo
+                  </Text>
+                </View>
+                <View style={{ gap: 8, width: "100%" }}>
+                  <AuthActionButton
+                    label={profilePhotoLoading ? "Opening photos..." : profilePhotoDataUrl ? "Change photo" : "Add photo"}
+                    onPress={onPickProfilePhoto}
+                    disabled={profilePhotoLoading || loading || googleLoading}
+                    variant="secondary"
+                  />
+                  {profilePhotoDataUrl ? (
+                    <AuthLink
+                      label="Remove photo"
+                      onPress={() => setProfilePhotoDataUrl("")}
+                      disabled={profilePhotoLoading || loading || googleLoading}
+                    />
+                  ) : null}
+                </View>
+              </View>
+              <AuthField
+                label="Search church name"
+                value={churchQuery}
+                onChangeText={setChurchQuery}
+                placeholder="Start typing your church name..."
+                autoCapitalize="words"
+                onFocus={() => scrollRegisterFieldIntoView("churchQuery")}
+              />
+              {churchSearching ? <Text style={{ color: palette.muted, fontSize: typography.small }}>Searching…</Text> : null}
+              {churchMatches?.length ? (
+                <View style={{ gap: spacing.xs }}>
+                  {churchMatches.map((c) => {
+                    const churchJoinCode = String(c.joinCode || "").trim().toUpperCase();
+                    const isSelected =
+                      churchJoinCode &&
+                      churchJoinCode === String(selectedRegisterChurch?.joinCode || "").trim().toUpperCase();
+                    return (
+                    <Pressable
+                      key={c.id || c.joinCode || c.name}
+                      onPress={() => {
+                        setSelectedRegisterChurch(c);
+                        setJoinCode(churchJoinCode);
+                        setChurchQuery(String(c.name || ""));
+                      }}
+                      style={{
+                        paddingVertical: spacing.sm,
+                        paddingHorizontal: spacing.md,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: isSelected ? palette.primary : palette.border,
+                        backgroundColor: isSelected ? palette.focus : palette.card,
+                      }}
+                    >
+                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 14 }}>{c.name}</Text>
+                      <Text style={{ color: palette.muted, marginTop: 2, fontFamily: Brand.fonts.body, fontSize: 12 }}>
+                        {churchJoinCode}
+                      </Text>
+                      {isSelected ? (
+                        <Text style={{ color: palette.primary, marginTop: 6, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.body, fontSize: 12 }}>
+                          Selected
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                  );
+                  })}
+                </View>
+              ) : null}
+              <AuthField
+                label="Join code"
+                value={joinCode}
+                onChangeText={(value) => {
+                  const nextValue = String(value || "").toUpperCase();
+                  setJoinCode(nextValue);
+                  if (selectedRegisterChurch && String(selectedRegisterChurch?.joinCode || "").trim().toUpperCase() !== nextValue.trim()) {
+                    setSelectedRegisterChurch(null);
+                  }
+                }}
+                placeholder="GCCOC-1234"
+                autoCapitalize="characters"
+                onFocus={() => scrollRegisterFieldIntoView("joinCode")}
+              />
+              <AuthField
+                label="Date of birth"
+                value={birthDate}
+                onChangeText={setBirthDate}
+                placeholder="DD-MM-YYYY"
+                keyboardType="numbers-and-punctuation"
+                maxLength={10}
+                onFocus={() => scrollRegisterFieldIntoView("birthDate")}
+              />
+            </>
+          ) : null}
+          {registerStep === 3 ? (
+            <>
+              <AuthField
+                label="Address line 1"
+                value={addressLine1}
+                onChangeText={setAddressLine1}
+                placeholder="Street address"
+                autoCapitalize="words"
+                onFocus={() => scrollRegisterFieldIntoView("addressLine1")}
+              />
+              <AuthField
+                label="Suburb"
+                value={suburb}
+                onChangeText={setSuburb}
+                placeholder="Suburb"
+                autoCapitalize="words"
+                onFocus={() => scrollRegisterFieldIntoView("suburb")}
+              />
+              <AuthField
+                label="City"
+                value={city}
+                onChangeText={setCity}
+                placeholder="City"
+                autoCapitalize="words"
+                onFocus={() => scrollRegisterFieldIntoView("city")}
+              />
+              <AuthField
+                label="Province"
+                value={province}
+                onChangeText={setProvince}
+                placeholder="Province"
+                autoCapitalize="words"
+                onFocus={() => scrollRegisterFieldIntoView("province")}
+              />
+              <AuthField
+                label="Postal code"
+                value={postalCode}
+                onChangeText={setPostalCode}
+                placeholder="Postal code"
+                keyboardType="numbers-and-punctuation"
+                onFocus={() => scrollRegisterFieldIntoView("postalCode")}
+              />
+              <AuthField
+                label="Country"
+                value={country}
+                onChangeText={setCountry}
+                placeholder="e.g. South Africa"
+                autoCapitalize="words"
+                onFocus={() => scrollRegisterFieldIntoView("country")}
+              />
+              <AuthField
+                label="Emergency contact name"
+                value={emergencyContactName}
+                onChangeText={setEmergencyContactName}
+                placeholder="e.g. Nomusa Dlamini"
+                autoCapitalize="words"
+                onFocus={() => scrollRegisterFieldIntoView("emergencyContactName")}
+              />
+              <AuthField
+                label="Emergency contact phone"
+                value={emergencyContactPhone}
+                onChangeText={setEmergencyContactPhone}
+                placeholder="e.g. 0712345678"
+                keyboardType="phone-pad"
+                onFocus={() => scrollRegisterFieldIntoView("emergencyContactPhone")}
+              />
+              <AuthField
+                label="Emergency contact relationship"
+                value={emergencyContactRelation}
+                onChangeText={setEmergencyContactRelation}
+                placeholder="e.g. Sister"
+                autoCapitalize="words"
+                onFocus={() => scrollRegisterFieldIntoView("emergencyContactRelation")}
+              />
+              <AuthField
+                label="WhatsApp number"
+                value={whatsappNumber}
+                onChangeText={setWhatsappNumber}
+                placeholder="Defaults to mobile number if empty"
+                keyboardType="phone-pad"
+                onFocus={() => scrollRegisterFieldIntoView("whatsappNumber")}
+              />
+              <AuthField
+                label="Alternate phone"
+                value={alternatePhone}
+                onChangeText={setAlternatePhone}
+                placeholder="Optional"
+                keyboardType="phone-pad"
+                onFocus={() => scrollRegisterFieldIntoView("alternatePhone")}
+              />
+              <AuthField
+                label="Occupation"
+                value={occupation}
+                onChangeText={setOccupation}
+                placeholder="e.g. Teacher"
+                autoCapitalize="words"
+                onFocus={() => scrollRegisterFieldIntoView("occupation")}
+              />
+              <View style={{ gap: spacing.xs }}>
+                <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>
+                  Have you been baptized?
+                </Text>
+                <ChoicePillRow
+                  options={BAPTISM_STATUS_OPTIONS}
+                  value={baptismStatus}
+                  onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
+                />
+              </View>
+            </>
+          ) : null}
+        </View>
+      </View>
+      {registerStep === 3 ? (
       <Card style={{ gap: spacing.sm }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Terms & Conditions</Text>
-        <Text style={{ color: palette.muted }}>
-          To create an account, you must agree to the Terms, Privacy, and cookie consent.
-        </Text>
-        {!termsStepUnlocked ? (
-          <Text style={{ color: palette.muted }}>
-            For manual sign-up, complete required details above first, then accept terms as the final step.
-          </Text>
-        ) : null}
-        <Text style={{ color: palette.muted }}>
-          Google sign-up can continue first; you will still confirm consent in final profile completion.
-        </Text>
+        <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2 }}>Terms & Privacy</Text>
         <Pressable
           onPress={() => Linking.openURL("https://churpay.com/legal/terms")}
           style={({ pressed }) => ({
@@ -3455,10 +5704,10 @@ function RegisterScreen({ navigation, route }) {
             opacity: pressed ? 0.7 : 1,
           })}
         >
-          <Text style={{ color: palette.primary, fontWeight: "800" }}>View Terms and Conditions</Text>
+          <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>View Terms and Conditions</Text>
         </Pressable>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-          <Text style={{ color: palette.text, flex: 1 }}>
+          <Text style={{ color: palette.text, flex: 1, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
             I agree to the Terms and Conditions
           </Text>
           <Switch value={acceptTerms} onValueChange={(value) => setAcceptTerms(!!value)} />
@@ -3470,15 +5719,46 @@ function RegisterScreen({ navigation, route }) {
             opacity: pressed ? 0.7 : 1,
           })}
         >
-          <Text style={{ color: palette.primary, fontWeight: "800" }}>View Privacy Policy</Text>
+          <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>View Privacy Policy</Text>
         </Pressable>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-          <Text style={{ color: palette.text, flex: 1 }}>
+          <Text style={{ color: palette.text, flex: 1, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
             I agree to cookie consent and the Privacy Policy
           </Text>
           <Switch value={acceptCookies} onValueChange={(value) => setAcceptCookies(!!value)} />
         </View>
       </Card>
+      ) : null}
+      <View style={{ gap: 10 }}>
+        {registerStep < 3 ? (
+          <AuthActionButton
+            label="Next"
+            onPress={goToNextRegisterStep}
+            disabled={
+              loading ||
+              googleLoading ||
+              (registerStep === 1 ? !accountStepReady : !String(joinCode || "").trim())
+            }
+          />
+        ) : (
+          <AuthActionButton label={loading ? "Creating..." : "Create account"} onPress={onSubmit} disabled={!registerReady || loading || googleLoading} />
+        )}
+        {registerStep > 1 ? (
+          <AuthActionButton
+            label="Back"
+            variant="secondary"
+            onPress={goToPreviousRegisterStep}
+            disabled={loading || googleLoading}
+          />
+        ) : (
+          <AuthGoogleButton
+            label={googleLoading ? "Opening Google..." : "Sign up with Google"}
+            onPress={onGoogleRegister}
+            disabled={loading || googleLoading}
+            loading={googleLoading}
+          />
+        )}
+      </View>
     </Screen>
   );
 }
@@ -3514,13 +5794,14 @@ function VerifyEmailScreen({ navigation, route }) {
         code: cleaned,
       });
       await setSession(data); // should include token now
+      await promptEnableBiometricsIfAvailable();
 
       const requestedJoinCode = joinCode;
       if (requestedJoinCode) {
         try {
           const res = await joinChurch(requestedJoinCode);
           if (res?.token) await setSession(res);
-          else if (res?.member) setProfile(res.member);
+          else if (res?.member) setProfile((current) => preserveKnownProfilePhoto(res.member, current));
           await refreshProfile();
           navigation.replace("ChurchLife");
           return;
@@ -3559,16 +5840,8 @@ function VerifyEmailScreen({ navigation, route }) {
   };
 
   return (
-    <Screen
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label={loading ? "Verifying..." : "Verify email"} onPress={onVerify} disabled={!code || loading} />
-          <PrimaryButton label={resending ? "Resending..." : "Resend code"} variant="secondary" onPress={onResend} disabled={resending || loading} />
-          <PrimaryButton label="Back to login" variant="ghost" onPress={() => navigation.replace("Login", { mode: "member" })} />
-        </View>
-      }
-    >
-      <BrandHeader />
+    <Screen>
+      <BrandHeader showLogo />
       <SectionTitle title="Verify your email" subtitle="Enter the 6-digit code we sent to your email address." />
 
       <Card style={{ gap: spacing.md }}>
@@ -3594,6 +5867,11 @@ function VerifyEmailScreen({ navigation, route }) {
       </Card>
 
       <ErrorBanner message={error} />
+      <View style={{ gap: spacing.sm }}>
+        <PrimaryButton label={loading ? "Verifying..." : "Verify email"} onPress={onVerify} disabled={!code || loading} />
+        <PrimaryButton label={resending ? "Resending..." : "Resend code"} variant="secondary" onPress={onResend} disabled={resending || loading} />
+        <PrimaryButton label="Back to login" variant="ghost" onPress={() => navigation.replace("Login", { mode: "member" })} />
+      </View>
 
     </Screen>
   );
@@ -3601,10 +5879,12 @@ function VerifyEmailScreen({ navigation, route }) {
 
 function JoinChurchScreen({ navigation, route }) {
   const { spacing, palette, typography } = useTheme();
-  const { profile, refreshProfile, setProfile, setSession, token, logout } = useContext(AuthContext);
+  const { profile, refreshProfile, setProfile, setSession, token, booting, logout } = useContext(AuthContext);
+  const sessionToken = token || getToken();
   const [joinCode, setJoinCode] = useState("");
   const [churchQuery, setChurchQuery] = useState("");
   const [churchMatches, setChurchMatches] = useState([]);
+  const [selectedChurch, setSelectedChurch] = useState(null);
   const [churchSearching, setChurchSearching] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -3613,7 +5893,10 @@ function JoinChurchScreen({ navigation, route }) {
 
   useEffect(() => {
     const prefill = route?.params?.joinCode;
-    if (prefill) setJoinCode(String(prefill));
+    if (prefill) {
+      setJoinCode(String(prefill).toUpperCase());
+      setSelectedChurch(null);
+    }
   }, [route?.params?.joinCode]);
 
   useEffect(() => {
@@ -3642,8 +5925,16 @@ function JoinChurchScreen({ navigation, route }) {
   }, [churchQuery]);
 
   useEffect(() => {
-    if (!token) navigation.replace("Welcome");
-    if (isStaffRole(profile?.role, profile)) navigation.replace(resolveStaffHomeRoute(profile));
+    if (booting) return;
+    if (!sessionToken) {
+      navigation.replace("Login");
+      return;
+    }
+    if (!profile) return;
+    if (isStaffRole(profile?.role, profile) && !isSwitchMode) {
+      navigation.replace(resolveStaffHomeRoute(profile));
+      return;
+    }
     if ((profile?.organizationId || profile?.churchId) && !isSwitchMode) {
       if (requireProfileCompletion) {
         const missingRequired = getMissingRequiredProfileKeys(profile);
@@ -3656,7 +5947,7 @@ function JoinChurchScreen({ navigation, route }) {
           return;
         }
       }
-      navigation.replace(resolveMemberHomeRoute(nextProfile));
+      navigation.replace(resolveMemberHomeRoute(profile));
     }
   }, [
     isSwitchMode,
@@ -3666,7 +5957,8 @@ function JoinChurchScreen({ navigation, route }) {
     profile?.role,
     requireProfileCompletion,
     route?.params?.profileCompletionSource,
-    token,
+    sessionToken,
+    booting,
   ]);
 
   const onSubmit = async () => {
@@ -3679,10 +5971,21 @@ function JoinChurchScreen({ navigation, route }) {
       setLoading(true);
       setError("");
       const res = await joinChurch(requestedJoinCode);
-      if (res?.token) await setSession(res);
-      else if (res?.member) setProfile(res.member);
-      const refreshed = await refreshProfile();
-      const nextProfile = normalizeProfileOrganizationAliases(refreshed || res?.member || profile);
+      const responseProfile = normalizeProfileOrganizationAliases(res?.member || res?.profile || null);
+      if (res?.token) {
+        await setSession({
+          ...res,
+          member: responseProfile || res?.member || null,
+          profile: responseProfile || res?.profile || null,
+        });
+      } else if (responseProfile) {
+        setProfile((current) => preserveKnownProfilePhoto(responseProfile, current));
+      }
+      const refreshed = await safe(refreshProfile());
+      const nextProfile = normalizeProfileOrganizationAliases(refreshed || responseProfile || profile);
+      if (!(nextProfile?.organizationId || nextProfile?.churchId)) {
+        throw new Error("Church switch did not apply. Please try again.");
+      }
       if (isStaffRole(nextProfile?.role, nextProfile)) {
         navigation.replace(resolveStaffHomeRoute(nextProfile));
       } else if (requireProfileCompletion) {
@@ -3713,26 +6016,12 @@ function JoinChurchScreen({ navigation, route }) {
   };
 
   const title = isSwitchMode ? "Switch church" : "Join your church";
-  const subtitle = isSwitchMode
-    ? "Enter the new join code shared by your church admin."
-    : "Enter the join code from your church admin.";
-
   return (
     <Screen footer={<PrimaryButton label={loading ? "Saving..." : isSwitchMode ? "Switch church" : "Join church"} onPress={onSubmit} disabled={!joinCode || loading} />}>
-      <BrandHeader />
-      <SectionTitle title={title} subtitle={subtitle} />
-      <Card style={{ gap: spacing.md }}>
-        <TextField
-          label="Join code"
-          value={joinCode}
-          onChangeText={(value) => setJoinCode(String(value || "").toUpperCase())}
-          placeholder="e.g. GCCOC-1234"
-          autoCapitalize="characters"
-        />
-      </Card>
+      <BrandHeader showLogo />
+      <SectionTitle title={title} />
       <Card style={{ gap: spacing.md }}>
         <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Find your church</Text>
-        <Text style={{ color: palette.muted }}>Search by church name and tap the join code.</Text>
         <TextField
           label="Search church name"
           value={churchQuery}
@@ -3742,29 +6031,92 @@ function JoinChurchScreen({ navigation, route }) {
         {churchSearching ? <Text style={{ color: palette.muted, fontSize: typography.small }}>Searching…</Text> : null}
         {churchMatches?.length ? (
           <View style={{ gap: spacing.xs }}>
-            {churchMatches.map((c) => (
+            {churchMatches.map((c) => {
+              const churchJoinCode = String(c.joinCode || "").trim().toUpperCase();
+              const isSelected =
+                churchJoinCode && churchJoinCode === String(selectedChurch?.joinCode || "").trim().toUpperCase();
+              return (
               <Pressable
                 key={c.id || c.joinCode || c.name}
                 onPress={() => {
-                  setJoinCode(String(c.joinCode || "").toUpperCase());
+                  setJoinCode(churchJoinCode);
                   setChurchQuery(String(c.name || ""));
-                  setChurchMatches([]);
+                  setSelectedChurch(c);
                 }}
                 style={{
                   paddingVertical: spacing.sm,
                   paddingHorizontal: spacing.md,
                   borderRadius: 12,
                   borderWidth: 1,
-                  borderColor: palette.border,
-                  backgroundColor: palette.focus,
+                  borderColor: isSelected ? palette.primary : palette.border,
+                  backgroundColor: isSelected ? palette.focus : palette.card,
                 }}
               >
-                <Text style={{ color: palette.text, fontWeight: "700" }}>{c.name}</Text>
-                <Text style={{ color: palette.muted, marginTop: 2 }}>{String(c.joinCode || "").toUpperCase()}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: palette.text, fontWeight: "700" }}>{c.name}</Text>
+                    <Text style={{ color: palette.muted }}>{churchJoinCode}</Text>
+                  </View>
+                  <View
+                    style={{
+                      paddingVertical: 6,
+                      paddingHorizontal: 10,
+                      borderRadius: 999,
+                      backgroundColor: isSelected ? palette.primary : palette.focus,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: isSelected ? palette.onPrimary : palette.primary,
+                        fontSize: typography.small,
+                        fontWeight: "700",
+                      }}
+                    >
+                      {isSelected ? "Selected" : "Select"}
+                    </Text>
+                  </View>
+                </View>
               </Pressable>
-            ))}
+              );
+            })}
           </View>
         ) : null}
+        {selectedChurch ? (
+          <View
+            style={{
+              paddingVertical: spacing.sm,
+              paddingHorizontal: spacing.md,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: palette.primary,
+              backgroundColor: palette.focus,
+              gap: 4,
+            }}
+          >
+            <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>Selected church</Text>
+            <Text style={{ color: palette.text, fontWeight: "700" }}>{selectedChurch?.name || "Church"}</Text>
+            <Text style={{ color: palette.muted }}>{String(selectedChurch?.joinCode || "").trim().toUpperCase()}</Text>
+          </View>
+        ) : null}
+      </Card>
+      <Card style={{ gap: spacing.md }}>
+        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Use join code</Text>
+        <TextField
+          label="Join code"
+          value={joinCode}
+          onChangeText={(value) => {
+            const nextValue = String(value || "").toUpperCase();
+            setJoinCode(nextValue);
+            if (
+              selectedChurch &&
+              String(selectedChurch?.joinCode || "").trim().toUpperCase() !== nextValue.trim()
+            ) {
+              setSelectedChurch(null);
+            }
+          }}
+          placeholder="e.g. GCCOC-1234"
+          autoCapitalize="characters"
+        />
       </Card>
       <ErrorBanner message={error} />
     </Screen>
@@ -3775,18 +6127,44 @@ function GiveScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
   const { profile, token, refreshProfile } = useContext(AuthContext);
   const showMemberTabs = !isKioskMode(profile);
-  const memberHomeRoute = resolveMemberHomeRoute(profile);
+  const activeGivingMode = String(route?.params?.givingMode || "OWN").trim().toUpperCase() === "EXTERNAL" ? "EXTERNAL" : "OWN";
   const [funds, setFunds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   const [amount, setAmount] = useState("");
   const [titheIncome, setTitheIncome] = useState("");
+  const [showTitheCalculator, setShowTitheCalculator] = useState(false);
+  const [givingFrequency, setGivingFrequency] = useState("once");
+  const [givingComposerOpen, setGivingComposerOpen] = useState(false);
+  const [fundPickerOpen, setFundPickerOpen] = useState(false);
+  const [givingProfile, setGivingProfile] = useState({
+    totalAmount: 0,
+    totalCount: 0,
+    monthlyAmount: 0,
+    monthlyCount: 0,
+    pledgedCashAmount: 0,
+    pledgedCashCount: 0,
+    recurringCount: 0,
+    feesAmount: 0,
+    paidOutAmount: 0,
+    expectedSettlementAmount: 0,
+  });
+  const [recentGifts, setRecentGifts] = useState([]);
   const [error, setError] = useState("");
-  const [unreadCount, setUnreadCount] = useState(0);
   const lastPrefillKeyRef = useRef("");
+  const fundSheetRef = useRef(null);
   const routeFundCode = String(route?.params?.fundCode || "").trim().toLowerCase();
+  const fundSheetSnapPoints = useMemo(() => ["68%", "90%"], []);
+  const memberPalette = Brand.colors.light;
+  const churchName =
+    profile?.churchName ||
+    profile?.organizationName ||
+    profile?.church?.name ||
+    profile?.organization?.name ||
+    "Your church";
 
   useEffect(() => {
+    if (activeGivingMode !== "OWN") return;
     if (!funds?.length) return;
 
     const fundCode = routeFundCode;
@@ -3806,20 +6184,12 @@ function GiveScreen({ navigation, route }) {
       setAmount(String(n));
       setError("");
     }
-  }, [funds, route?.params?.amount, routeFundCode]);
+  }, [activeGivingMode, funds, route?.params?.amount, routeFundCode]);
 
-  const refreshUnreadCount = useCallback(async () => {
-    try {
-      const res = await getUnreadNotificationCount();
-      setUnreadCount(Number(res?.count || 0));
-    } catch (_err) {
-      // non-fatal
-    }
-  }, []);
-
-  const loadFunds = useCallback(async () => {
+  const loadFunds = useCallback(async ({ silent = false } = {}) => {
+    if (activeGivingMode !== "OWN") return;
     if (!token) {
-      navigation.replace("Welcome");
+      navigation.replace("Login");
       return;
     }
 
@@ -3838,40 +6208,112 @@ function GiveScreen({ navigation, route }) {
     }
 
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError("");
-      const ownFundsRes = await listFunds();
-      const nextFunds = ownFundsRes?.funds || [];
+      const [ownFundsRes, txRes] = await Promise.all([
+        listFunds(),
+        safe(listTransactions({ limit: 100 })),
+      ]);
+      const nextFunds = sortGivingFunds(ownFundsRes?.funds || []);
       setFunds(nextFunds);
-      setSelected((prev) => (prev && nextFunds.some((f) => f.id === prev.id) ? prev : null));
+      setSelected((prev) => {
+        if (prev && nextFunds.some((f) => f.id === prev.id)) return prev;
+        return (
+          nextFunds.find((fund) => normalizedFundCode(fund) === "general") ||
+          nextFunds.find((fund) => normalizedFundCode(fund) === "tithe") ||
+          nextFunds[0] ||
+          null
+        );
+      });
+
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      const transactions = Array.isArray(txRes?.transactions) ? txRes.transactions : [];
+      const monthlyRows = transactions.filter((tx) => {
+        const createdAt = Date.parse(tx?.createdAt || "");
+        return Number.isFinite(createdAt) && createdAt >= monthStart;
+      });
+      const paidStatuses = new Set(["PAID", "CONFIRMED", "COMPLETED"]);
+      const cashPledgeStatuses = new Set(["PREPARED", "RECORDED"]);
+      const paidRows = monthlyRows.filter((tx) => paidStatuses.has(String(tx?.status || "").trim().toUpperCase()));
+      const recentRows = transactions
+        .filter((tx) => paidStatuses.has(String(tx?.status || "").trim().toUpperCase()))
+        .slice(0, 3);
+      const cashRows = monthlyRows.filter((tx) => {
+        const provider = String(tx?.provider || "").trim().toLowerCase();
+        const source = String(tx?.paymentSource || tx?.source || "").trim().toUpperCase();
+        const status = String(tx?.status || "").trim().toUpperCase();
+        return (provider === "cash" || source === "CASH") && cashPledgeStatuses.has(status);
+      });
+      const feesAmount = roundCurrency(
+        monthlyRows.reduce(
+          (sum, tx) =>
+            sum +
+            Number(tx?.platformFeeAmount || 0) +
+            Number(tx?.payfastFeeAmount || 0),
+          0
+        )
+      );
+      const paidOutAmount = roundCurrency(paidRows.reduce((sum, tx) => sum + Number(tx?.churchNetAmount || tx?.amount || 0), 0));
+      const expectedSettlementAmount = roundCurrency(
+        monthlyRows
+          .filter((tx) => ["PENDING", "PREPARED", "RECORDED"].includes(String(tx?.status || "").trim().toUpperCase()))
+          .reduce((sum, tx) => sum + Number(tx?.churchNetAmount || tx?.amount || 0), 0)
+      );
+      setGivingProfile({
+        totalAmount: roundCurrency(transactions.filter((tx) => paidStatuses.has(String(tx?.status || "").trim().toUpperCase())).reduce((sum, tx) => sum + Number(tx?.amount || 0), 0)),
+        totalCount: transactions.filter((tx) => paidStatuses.has(String(tx?.status || "").trim().toUpperCase())).length,
+        monthlyAmount: roundCurrency(paidRows.reduce((sum, tx) => sum + Number(tx?.amount || 0), 0)),
+        monthlyCount: paidRows.length,
+        pledgedCashAmount: roundCurrency(cashRows.reduce((sum, tx) => sum + Number(tx?.amount || 0), 0)),
+        pledgedCashCount: cashRows.length,
+        recurringCount: 0,
+        feesAmount,
+        paidOutAmount,
+        expectedSettlementAmount,
+      });
+      setRecentGifts(recentRows);
     } catch (e) {
-      setError(e?.message || "Could not load funds");
+      setError(e?.message || "We could not load giving right now. Please try again.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [navigation, profile?.organizationId || profile?.churchId, refreshProfile, token]);
+  }, [activeGivingMode, navigation, profile?.organizationId || profile?.churchId, refreshProfile, token]);
 
   useEffect(() => {
+    if (activeGivingMode !== "OWN") return;
     loadFunds();
-    refreshUnreadCount();
     const unsubscribe = navigation.addListener("focus", () => {
-      loadFunds();
-      refreshUnreadCount();
+      loadFunds({ silent: true });
     });
     return unsubscribe;
-  }, [navigation, loadFunds, refreshUnreadCount]);
+  }, [activeGivingMode, navigation, loadFunds]);
 
   const quickAmounts = [50, 100, 200, 500];
 
   const onChangeAmount = (raw) => {
     setAmount(normalizeCurrencyInput(raw));
   };
+  const appendAmountDigit = useCallback((digit) => {
+    setError("");
+    setAmount((current) => {
+      const raw = String(current || "").replace(/\D/g, "");
+      const next = `${raw}${digit}`.replace(/^0+(?=\d)/, "");
+      return normalizeCurrencyInput(next || "0");
+    });
+  }, []);
+  const deleteAmountDigit = useCallback(() => {
+    setError("");
+    setAmount((current) => {
+      const raw = String(current || "").replace(/\D/g, "");
+      const next = raw.slice(0, -1);
+      return normalizeCurrencyInput(next);
+    });
+  }, []);
 
   const isTitheFundSelected = useMemo(() => {
-    const code = String(selected?.code || "").toLowerCase();
-    const name = String(selected?.name || "").toLowerCase();
-    return code.includes("tithe") || name.includes("tithe");
-  }, [selected?.code, selected?.name]);
+    return isTitheFund(selected);
+  }, [selected]);
 
   const titheAmount = useMemo(() => {
     const income = Number.parseFloat(String(titheIncome || ""));
@@ -3887,158 +6329,957 @@ function GiveScreen({ navigation, route }) {
 
   const onContinue = () => {
     const amt = Number.parseFloat(String(amount || ""));
-    if (!selected) return setError("Choose a fund");
-    if (!Number.isFinite(amt) || amt <= 0) return setError("Enter an amount");
+    if (!selected) return setError("Choose a fund first.");
+    if (!Number.isFinite(amt) || amt <= 0) return setError("Enter an amount to continue.");
+    if (amt < MINIMUM_GIFT_AMOUNT) return setError(`Minimum gift amount is R${MINIMUM_GIFT_AMOUNT}.`);
     setError("");
+    closeFundSheet();
     navigation.navigate("Confirm", {
       fund: selected,
       amount: amt,
     });
   };
 
-  const welcomeTitle = useMemo(() => {
-    const firstName = firstNameFromFullName(profile?.fullName);
-    return firstName ? `Welcome Back ${firstName}` : "Welcome Back";
-  }, [profile?.fullName]);
+  const openFundSheet = useCallback(() => {
+    setGivingComposerOpen(true);
+    setFundPickerOpen(false);
+  }, []);
+  const closeFundSheet = useCallback(() => {
+    if (givingComposerOpen) {
+      setGivingComposerOpen(false);
+      setFundPickerOpen(false);
+      return;
+    }
+    fundSheetRef.current?.close?.();
+  }, [givingComposerOpen]);
+  const renderFundSheetBackdrop = useCallback(
+    (props) => <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.38} />,
+    []
+  );
+  const currentAmount = Number.parseFloat(String(amount || ""));
+  const canConfirmGift = !!selected && Number.isFinite(currentAmount) && currentAmount >= MINIMUM_GIFT_AMOUNT;
+  const amountDisplay = amount && Number(amount) > 0 ? money(Number(amount)).replace("R", "").trim() : "0";
+  const frequencyOptions = [
+    { key: "once", label: "Once" },
+    { key: "weekly", label: "Weekly" },
+    { key: "monthly", label: "Monthly" },
+  ];
+  const numpadKeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete"];
+  const giveOverlay = (
+    <BottomSheet
+      ref={fundSheetRef}
+      index={-1}
+      snapPoints={fundSheetSnapPoints}
+      enablePanDownToClose
+      keyboardBehavior="interactive"
+      keyboardBlurBehavior="restore"
+      android_keyboardInputMode="adjustResize"
+      backdropComponent={renderFundSheetBackdrop}
+      backgroundStyle={{ backgroundColor: palette.card }}
+      handleIndicatorStyle={{ backgroundColor: palette.border }}
+    >
+      <BottomSheetScrollView
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
+        showsVerticalScrollIndicator
+        contentContainerStyle={{
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.sm,
+          paddingBottom: spacing.xl + (showMemberTabs ? 72 : 0),
+          gap: 14,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            minHeight: 36,
+          }}
+        >
+          <View style={{ width: 36 }} />
+          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: 16, lineHeight: 20 }}>
+            Give
+          </Text>
+          <Pressable
+            onPress={closeFundSheet}
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: memberPalette.card,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Ionicons name="close" size={18} color={memberPalette.muted} />
+          </Pressable>
+        </View>
+        {funds.length ? (
+          <>
+            <View
+              style={{
+                borderRadius: radius.md,
+                backgroundColor: memberPalette.card,
+                borderWidth: 1,
+                borderColor: memberPalette.border,
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.md,
+                gap: spacing.sm,
+              }}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    style={{
+                      color: memberPalette.muted,
+                      fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                      fontSize: 10,
+                      letterSpacing: 1.4,
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    Fund
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: memberPalette.text,
+                      fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                      fontSize: 15,
+                    }}
+                  >
+                    {selected?.name || "Choose fund"}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-down" size={16} color={memberPalette.muted} />
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                {funds.map((fund) => {
+                  const active = selected?.id === fund.id;
+                  return (
+                    <Pressable
+                      key={fund.id}
+                      onPress={() => {
+                        setSelected(fund);
+                        setError("");
+                      }}
+                      style={({ pressed }) => ({
+                        minHeight: 34,
+                        borderRadius: radius.pill,
+                        borderWidth: 1,
+                        borderColor: active ? memberPalette.primary : memberPalette.border,
+                        backgroundColor: active ? memberPalette.focus : memberPalette.background,
+                        paddingHorizontal: spacing.md,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        opacity: pressed ? 0.72 : 1,
+                      })}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: active ? memberPalette.primary : memberPalette.muted,
+                          fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                          fontSize: 12,
+                        }}
+                      >
+                        {fund.name || fund.code || "Fund"}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View
+              style={{
+                minHeight: 132,
+                alignItems: "center",
+                justifyContent: "center",
+                paddingVertical: spacing.lg,
+              }}
+            >
+              <Text
+                style={{
+                  color: memberPalette.muted,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 11,
+                  letterSpacing: 1.4,
+                  textTransform: "uppercase",
+                  marginBottom: 10,
+                }}
+              >
+                Amount
+              </Text>
+              <Text
+                style={{
+                  color: memberPalette.text,
+                  fontFamily: Brand.fonts.display,
+                  fontSize: 54,
+                  lineHeight: 58,
+                  letterSpacing: -2.2,
+                  textAlign: "center",
+                }}
+              >
+                <Text style={{ fontSize: 24, lineHeight: 30 }}>R </Text>
+                {amountDisplay}
+              </Text>
+              {amount && Number.parseFloat(String(amount || "")) < MINIMUM_GIFT_AMOUNT ? (
+                <Text style={{ color: memberPalette.danger, fontSize: typography.small, marginTop: spacing.sm }}>
+                  Minimum gift amount is R{MINIMUM_GIFT_AMOUNT}
+                </Text>
+              ) : null}
+            </View>
+
+            <View
+              style={{
+                minHeight: 48,
+                borderRadius: radius.pill,
+                backgroundColor: memberPalette.card,
+                borderWidth: 1,
+                borderColor: memberPalette.border,
+                padding: 4,
+                flexDirection: "row",
+                gap: 4,
+              }}
+            >
+              {frequencyOptions.map((option) => {
+                const active = givingFrequency === option.key;
+                return (
+                  <Pressable
+                    key={option.key}
+                    onPress={() => setGivingFrequency(option.key)}
+                    style={({ pressed }) => ({
+                      flex: 1,
+                      borderRadius: radius.pill,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: active ? memberPalette.text : "transparent",
+                      opacity: pressed ? 0.78 : 1,
+                    })}
+                  >
+                    <Text
+                      style={{
+                        color: active ? memberPalette.card : memberPalette.muted,
+                        fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                        fontSize: 13,
+                      }}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+              {numpadKeys.map((key, index) => {
+                if (!key) return <View key={`empty-${index}`} style={{ width: "31.7%", height: 76 }} />;
+                const isDelete = key === "delete";
+                return (
+                  <Pressable
+                    key={key}
+                    onPress={() => (isDelete ? deleteAmountDigit() : appendAmountDigit(key))}
+                    style={({ pressed }) => ({
+                      width: "31.7%",
+                      height: 76,
+                      borderRadius: radius.md,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: isDelete ? "transparent" : memberPalette.card,
+                      borderWidth: isDelete ? 0 : 1,
+                      borderColor: memberPalette.border,
+                      opacity: pressed ? 0.62 : 1,
+                    })}
+                  >
+                    {isDelete ? (
+                      <Ionicons name="backspace-outline" size={22} color={memberPalette.text} />
+                    ) : (
+                      <Text
+                        style={{
+                          color: memberPalette.text,
+                          fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                          fontSize: 26,
+                        }}
+                      >
+                        {key}
+                      </Text>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {isTitheFundSelected ? (
+              <Pressable
+                onPress={() => setShowTitheCalculator((current) => !current)}
+                style={({ pressed }) => ({
+                  minHeight: 44,
+                  borderRadius: radius.pill,
+                  borderWidth: 1,
+                  borderColor: memberPalette.border,
+                  backgroundColor: memberPalette.card,
+                  paddingHorizontal: spacing.md,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  opacity: pressed ? 0.72 : 1,
+                })}
+              >
+                <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                  Tithe calculator
+                </Text>
+                <Ionicons name={showTitheCalculator ? "chevron-up" : "chevron-down"} size={16} color={memberPalette.primary} />
+              </Pressable>
+            ) : null}
+
+            {isTitheFundSelected && showTitheCalculator ? (
+              <Card style={{ gap: spacing.sm, backgroundColor: memberPalette.card, borderColor: memberPalette.border }} padding={spacing.md}>
+                <TextField
+                  label="Income amount"
+                  value={titheIncome}
+                  onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))}
+                  placeholder="R 5000.00"
+                  keyboardType="decimal-pad"
+                  InputComponent={BottomSheetTextInput}
+                />
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={{ color: memberPalette.muted }}>Suggested tithe</Text>
+                  <Text style={{ color: memberPalette.text, fontWeight: "800" }}>{money(titheAmount)}</Text>
+                </View>
+                <PrimaryButton
+                  label={`Use ${money(titheAmount)}`}
+                  variant="secondary"
+                  onPress={applyTitheAmount}
+                  disabled={!titheAmount}
+                />
+              </Card>
+            ) : null}
+
+            <Pressable
+              onPress={onContinue}
+              disabled={!canConfirmGift}
+              style={({ pressed }) => ({
+                minHeight: 52,
+                borderRadius: radius.pill,
+                backgroundColor: memberPalette.primary,
+                paddingHorizontal: spacing.lg,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                opacity: !canConfirmGift ? 0.45 : pressed ? 0.84 : 1,
+              })}
+            >
+              <Text
+                style={{
+                  color: memberPalette.onPrimary,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 15,
+                }}
+              >
+                Confirm Gift
+              </Text>
+              <View
+                style={{
+                  minWidth: 72,
+                  minHeight: 30,
+                  borderRadius: radius.pill,
+                  backgroundColor: memberPalette.focus,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingHorizontal: spacing.sm,
+                }}
+              >
+                <Text
+                  style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}
+                >
+                  {money(Number(amount || 0))}
+                </Text>
+              </View>
+            </Pressable>
+
+            <Text style={{ color: memberPalette.muted, fontSize: 11, textAlign: "center", fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
+              Receipt by SMS after confirmation
+            </Text>
+          </>
+        ) : (
+          <Card style={{ alignItems: "center", gap: spacing.md, borderWidth: 1, borderColor: memberPalette.border, backgroundColor: memberPalette.card }}>
+            <Text style={{ color: memberPalette.text, fontSize: typography.h2, fontWeight: "700", textAlign: "center" }}>
+              No active funds
+            </Text>
+          </Card>
+        )}
+      </BottomSheetScrollView>
+    </BottomSheet>
+  );
+  const recentGiftRows = recentGifts.length
+    ? recentGifts
+    : [
+        { id: "empty-tithe", fundName: "Tithe", reference: "No gift yet", amount: 0, createdAt: null },
+        { id: "empty-general", fundName: "General Offering", reference: "No gift yet", amount: 0, createdAt: null },
+      ].slice(0, 3);
+  const highlightSurface = Brand.colors.light.card;
+  const highlightText = Brand.colors.light.text;
+  const highlightMuted = Brand.colors.light.muted;
+  if (activeGivingMode === "EXTERNAL") {
+    return <ExternalGivingScreen navigation={navigation} route={route} />;
+  }
+
+  if (givingComposerOpen) {
+    return (
+      <Screen
+        bottomBar={null}
+        backgroundColor={memberPalette.background}
+        horizontalPadding={16}
+        verticalPadding={12}
+        sectionGap={14}
+      >
+        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Pressable
+            onPress={closeFundSheet}
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: memberPalette.card,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Ionicons name="chevron-back" size={18} color={memberPalette.muted} />
+          </Pressable>
+          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: 16, lineHeight: 20 }}>
+            Give
+          </Text>
+          <View style={{ width: 36 }} />
+        </View>
+
+        <View style={{ gap: spacing.sm }}>
+          <Pressable
+            onPress={() => setFundPickerOpen((current) => !current)}
+            style={({ pressed }) => ({
+              minHeight: 68,
+              borderRadius: radius.md,
+              backgroundColor: memberPalette.card,
+              borderWidth: 1,
+              borderColor: memberPalette.border,
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.md,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              opacity: pressed ? 0.74 : 1,
+            })}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text
+                style={{
+                  color: memberPalette.muted,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 10,
+                  letterSpacing: 1.4,
+                  textTransform: "uppercase",
+                }}
+              >
+                Fund
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: memberPalette.text,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 15,
+                }}
+              >
+                {selected?.name || "Choose fund"}
+              </Text>
+            </View>
+            <Ionicons name={fundPickerOpen ? "chevron-up" : "chevron-down"} size={16} color={memberPalette.muted} />
+          </Pressable>
+
+          {fundPickerOpen ? (
+            <View
+              style={{
+                borderRadius: radius.md,
+                backgroundColor: memberPalette.card,
+                borderWidth: 1,
+                borderColor: memberPalette.border,
+                overflow: "hidden",
+              }}
+            >
+              {funds.map((fund, index) => {
+                const active = selected?.id === fund.id;
+                return (
+                  <Pressable
+                    key={fund.id}
+                    onPress={() => {
+                      setSelected(fund);
+                      setFundPickerOpen(false);
+                      setError("");
+                    }}
+                    style={({ pressed }) => ({
+                      minHeight: 48,
+                      paddingHorizontal: spacing.lg,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      borderBottomWidth: index === funds.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                      borderBottomColor: memberPalette.border,
+                      opacity: pressed ? 0.7 : 1,
+                    })}
+                  >
+                    <Text style={{ color: active ? memberPalette.primary : memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
+                      {fund.name || fund.code || "Fund"}
+                    </Text>
+                    {active ? <Ionicons name="checkmark" size={16} color={memberPalette.primary} /> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", minHeight: 156 }}>
+          <Text
+            style={{
+              color: memberPalette.muted,
+              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+              fontSize: 11,
+              letterSpacing: 1.4,
+              textTransform: "uppercase",
+              marginBottom: 10,
+            }}
+          >
+            Amount
+          </Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "flex-end",
+                  justifyContent: "center",
+                  width: "100%",
+                  paddingHorizontal: spacing.md,
+                }}
+              >
+                <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 20, lineHeight: 32 }}>
+                  R
+                </Text>
+                <Text
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.42}
+                  numberOfLines={1}
+                  style={{
+                    color: memberPalette.text,
+                    fontFamily: Brand.fonts.display,
+                    fontSize: 42,
+                    lineHeight: 48,
+                    letterSpacing: -1.1,
+                    textAlign: "center",
+                    maxWidth: "92%",
+                    flexShrink: 1,
+                  }}
+                >
+                  {amountDisplay}
+                </Text>
+              </View>
+          {amount && Number.parseFloat(String(amount || "")) < MINIMUM_GIFT_AMOUNT ? (
+            <Text style={{ color: memberPalette.danger, fontSize: typography.small, marginTop: spacing.sm }}>
+              Minimum gift amount is R{MINIMUM_GIFT_AMOUNT}
+            </Text>
+          ) : null}
+        </View>
+
+        <View
+          style={{
+            minHeight: 48,
+            borderRadius: radius.pill,
+            backgroundColor: memberPalette.card,
+            borderWidth: 1,
+            borderColor: memberPalette.border,
+            padding: 4,
+            flexDirection: "row",
+            gap: 4,
+          }}
+        >
+          {frequencyOptions.map((option) => {
+            const active = givingFrequency === option.key;
+            return (
+              <Pressable
+                key={option.key}
+                onPress={() => setGivingFrequency(option.key)}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  borderRadius: radius.pill,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: active ? memberPalette.text : "transparent",
+                  opacity: pressed ? 0.78 : 1,
+                })}
+              >
+                <Text
+                  style={{
+                    color: active ? memberPalette.card : memberPalette.muted,
+                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                    fontSize: 13,
+                  }}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+          {numpadKeys.map((key, index) => {
+            if (!key) return <View key={`empty-${index}`} style={{ width: "31.7%", height: 64 }} />;
+            const isDelete = key === "delete";
+            return (
+              <Pressable
+                key={key}
+                onPress={() => (isDelete ? deleteAmountDigit() : appendAmountDigit(key))}
+                style={({ pressed }) => ({
+                  width: "31.7%",
+                  height: 64,
+                  borderRadius: radius.md,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: isDelete ? "transparent" : memberPalette.card,
+                  borderWidth: isDelete ? 0 : 1,
+                  borderColor: memberPalette.border,
+                  opacity: pressed ? 0.62 : 1,
+                })}
+              >
+                {isDelete ? (
+                  <Ionicons name="backspace-outline" size={22} color={memberPalette.text} />
+                ) : (
+                  <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 24 }}>
+                    {key}
+                  </Text>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {isTitheFundSelected ? (
+          <Pressable
+            onPress={() => setShowTitheCalculator((current) => !current)}
+            style={({ pressed }) => ({
+              minHeight: 44,
+              borderRadius: radius.pill,
+              borderWidth: 1,
+              borderColor: memberPalette.border,
+              backgroundColor: memberPalette.card,
+              paddingHorizontal: spacing.md,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              opacity: pressed ? 0.72 : 1,
+            })}
+          >
+            <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+              Tithe calculator
+            </Text>
+            <Ionicons name={showTitheCalculator ? "chevron-up" : "chevron-down"} size={16} color={memberPalette.primary} />
+          </Pressable>
+        ) : null}
+
+        {isTitheFundSelected && showTitheCalculator ? (
+          <Card style={{ gap: spacing.sm, backgroundColor: memberPalette.card, borderColor: memberPalette.border }} padding={spacing.md}>
+            <TextField
+              label="Income amount"
+              value={titheIncome}
+              onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))}
+              placeholder="R 5000.00"
+              keyboardType="decimal-pad"
+            />
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={{ color: memberPalette.muted }}>Suggested tithe</Text>
+              <Text style={{ color: memberPalette.text, fontWeight: "800" }}>{money(titheAmount)}</Text>
+            </View>
+            <PrimaryButton label={`Use ${money(titheAmount)}`} variant="secondary" onPress={applyTitheAmount} disabled={!titheAmount} />
+          </Card>
+        ) : null}
+
+        <Pressable
+          onPress={onContinue}
+          disabled={!canConfirmGift}
+          style={({ pressed }) => ({
+            minHeight: 52,
+            borderRadius: radius.pill,
+            backgroundColor: memberPalette.primary,
+            paddingHorizontal: spacing.lg,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            opacity: !canConfirmGift ? 0.45 : pressed ? 0.84 : 1,
+          })}
+        >
+          <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
+            Confirm Gift
+          </Text>
+          <View
+            style={{
+              minWidth: 72,
+              minHeight: 30,
+              borderRadius: radius.pill,
+              backgroundColor: "rgba(250,250,249,0.18)",
+              alignItems: "center",
+              justifyContent: "center",
+              paddingHorizontal: spacing.sm,
+            }}
+          >
+            <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
+              {money(Number(amount || 0))}
+            </Text>
+          </View>
+        </Pressable>
+
+        <ErrorBanner message={error} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen
-      footer={<PrimaryButton label="Continue" onPress={onContinue} disabled={loading || !selected || !Number(amount)} />}
+      overlay={null}
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Give" profile={profile} /> : null}
+      backgroundColor={memberPalette.background}
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={14}
     >
-      <BrandHeader />
-      <TopHeroHeader
-        tone="member"
-        badge="Giving"
-        title={welcomeTitle}
-        subtitle="Choose a fund and set your amount."
-        churchName={profile?.churchName}
-        actions={[
-          {
-            label: unreadCount ? `Alerts (${unreadCount})` : "Alerts",
-            highlight: !!unreadCount,
-            onPress: () => navigation.navigate("Notifications"),
-          },
-          { label: "Home", onPress: () => navigation.navigate(memberHomeRoute) },
-          { label: "Recurring", onPress: () => navigation.navigate("RecurringGivings") },
-          { label: "History", onPress: () => navigation.navigate("MemberTransactions") },
-          { label: "Other church", onPress: () => navigation.navigate("ExternalGiving") },
-          { label: "Profile", onPress: () => navigation.navigate("Profile") },
-        ]}
-      />
-
-      <Card style={{ gap: spacing.md }} padding={spacing.xl}>
-        <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Choose fund</Text>
-          <Text style={{ color: palette.muted }}>
-            Select where this donation should go.
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: spacing.xs }}>
+        <View style={{ gap: 3 }}>
+          <Text style={{ color: memberPalette.muted, fontSize: 14, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
+            Good morning
+          </Text>
+          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: 24, lineHeight: 28, letterSpacing: -0.7 }}>
+            {String(profile?.firstName || profile?.fullName || "Member").split(/\s+/)[0] || "Member"}
           </Text>
         </View>
-        {loading ? (
-          <LoadingCards count={3} />
-        ) : funds.length ? (
-          <View style={{ gap: spacing.md }}>
-            {funds.map((f) => (
-              <FundCard key={f.id} fund={f} selected={selected?.id === f.id} onPress={() => setSelected(f)} />
-            ))}
-          </View>
-        ) : (
-          <Card style={{ alignItems: "center", gap: spacing.md, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.background }}>
-            <Text style={{ fontSize: 28 }}>💒</Text>
-            <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700", textAlign: "center" }}>
-              No funds available yet
-            </Text>
-            <Text style={{ color: palette.muted, textAlign: "center", fontSize: typography.body, lineHeight: 24 }}>
-              Ask your church admin to create at least one fund, or confirm you’re joined to the right church.
-            </Text>
-            <View style={{ width: "100%", gap: spacing.xs, maxWidth: 260 }}>
-              <PrimaryButton label="Refresh" variant="secondary" onPress={loadFunds} style={{ width: "100%" }} />
-              <PrimaryButton
-                label="Switch church"
-                variant="ghost"
-                onPress={() => navigation.navigate("JoinChurch", { mode: "switch" })}
-                style={{ width: "100%" }}
-              />
-            </View>
-          </Card>
-        )}
-      </Card>
+        <View style={{ width: 36 }} />
+      </View>
 
-      <Card style={{ gap: spacing.md }} padding={spacing.xl}>
-        <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Amount</Text>
-          <Text style={{ color: palette.muted }}>Enter an amount or use a quick amount.</Text>
-        </View>
-        <TextField label={null} value={amount} onChangeText={onChangeAmount} placeholder="R 200.00" keyboardType="decimal-pad" />
-        <View style={{ flexDirection: "row", gap: spacing.xs, flexWrap: "wrap" }}>
-          {quickAmounts.map((value) => (
-            <QuickAmountChip
-              key={value}
-              label={`R${value}`}
-              active={Number(amount) === value}
-              onPress={() => setAmount(String(value))}
-            />
-          ))}
-        </View>
-        <View
-          style={{
-            marginTop: spacing.sm,
-            gap: spacing.sm,
-            borderWidth: 1,
-            borderColor: palette.border,
-            borderRadius: radius.md,
-            backgroundColor: palette.focus,
-            padding: spacing.md,
-          }}
-        >
-          <View style={{ gap: 4 }}>
-            <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Tithe calculator</Text>
-            <Text style={{ color: palette.muted }}>
-              Enter your income and we calculate 10% tithe for you.
-            </Text>
-            {!selected ? (
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>Select a fund, then tap Use amount.</Text>
-            ) : !isTitheFundSelected ? (
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                Tip: calculator is usually used with a Tithes fund.
+      {loading ? <LoadingCards count={2} /> : null}
+
+      {!loading ? (
+        <>
+          <View
+            style={{
+              minHeight: 224,
+              borderRadius: radius.lg + 8,
+              backgroundColor: memberPalette.text,
+              paddingHorizontal: spacing.xl,
+              paddingVertical: spacing.lg,
+              justifyContent: "space-between",
+              gap: spacing.md,
+            }}
+          >
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <Text
+                style={{
+                  color: "rgba(250,250,249,0.72)",
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 12,
+                  letterSpacing: 1.7,
+                  textTransform: "uppercase",
+                }}
+              >
+                Total given
               </Text>
-            ) : null}
+              <Text
+                style={{
+                  color: "rgba(250,250,249,0.72)",
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 12,
+                }}
+              >
+                {new Date().getFullYear()}
+              </Text>
+            </View>
+            <View style={{ gap: spacing.md, width: "100%" }}>
+              <View style={{ flexDirection: "row", alignItems: "flex-end", width: "100%", minHeight: 68 }}>
+                <Text style={{ color: memberPalette.card, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 20, lineHeight: 36 }}>
+                  R
+                </Text>
+                <Text
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.38}
+                  numberOfLines={1}
+                  style={{
+                    color: memberPalette.card,
+                    fontFamily: Brand.fonts.display,
+                    fontSize: 50,
+                    lineHeight: 58,
+                    letterSpacing: -1.4,
+                    maxWidth: "92%",
+                    flexShrink: 1,
+                  }}
+                >
+                  {money(givingProfile.totalAmount || givingProfile.monthlyAmount).replace("R", "").trim()}
+                </Text>
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap", minHeight: 34 }}>
+                <View
+                  style={{
+                    minHeight: 32,
+                    borderRadius: radius.pill,
+                    backgroundColor: "rgba(10,168,150,0.18)",
+                    paddingHorizontal: spacing.md,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: memberPalette.primary,
+                      fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                      fontSize: 13,
+                    }}
+                  >
+                    {money(givingProfile.monthlyAmount)} this month
+                  </Text>
+                </View>
+                <Text style={{ color: "rgba(250,250,249,0.58)", fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                  {givingProfile.totalCount || givingProfile.monthlyCount} gifts
+                </Text>
+              </View>
+            </View>
           </View>
-          <TextField
-            label="Income amount"
-            value={titheIncome}
-            onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))}
-            placeholder="R 5000.00"
-            keyboardType="decimal-pad"
-          />
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <Text style={{ color: palette.muted }}>Suggested tithe (10%)</Text>
-            <Text style={{ color: palette.text, fontWeight: "800" }}>{money(titheAmount)}</Text>
+
+          <View style={{ gap: spacing.xs }}>
+            <Pressable
+              onPress={openFundSheet}
+              style={({ pressed }) => ({
+                minHeight: 84,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: spacing.lg,
+                opacity: pressed ? 0.76 : 1,
+              })}
+            >
+              <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: 20, lineHeight: 24 }}>
+                Give Now
+              </Text>
+              <View
+                style={{
+                  width: 58,
+                  height: 58,
+                  borderRadius: 29,
+                  backgroundColor: memberPalette.primary,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Ionicons name="arrow-forward" size={24} color={memberPalette.onPrimary} />
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() =>
+                switchGivingMode(navigation, "EXTERNAL", {
+                  amount: Number.isFinite(Number(amount)) && Number(amount) > 0 ? Number(amount) : undefined,
+                })
+              }
+              style={({ pressed }) => ({
+                minHeight: 56,
+                paddingHorizontal: spacing.lg,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                opacity: pressed ? 0.72 : 1,
+              })}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
+                  Give to another church
+                </Text>
+                <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
+                  Search and support an external church
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={memberPalette.muted} />
+            </Pressable>
           </View>
-          <PrimaryButton
-            label={`Use ${money(titheAmount)} as amount`}
-            variant="secondary"
-            onPress={applyTitheAmount}
-            disabled={!titheAmount}
-          />
-        </View>
-      </Card>
+
+          <View style={{ gap: spacing.md }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg }}>
+              <Text
+                style={{
+                  color: memberPalette.muted,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 12,
+                  letterSpacing: 1.6,
+                  textTransform: "uppercase",
+                }}
+              >
+                Recent Giving
+              </Text>
+              <Pressable onPress={() => navigation.navigate("MemberTransactions")}>
+                <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                  All
+                </Text>
+              </Pressable>
+            </View>
+            <View style={{ gap: spacing.sm }}>
+              {recentGiftRows.slice(0, 3).map((tx, index) => {
+                const giftAmount = Number(tx?.amount || 0);
+                return (
+                  <View
+                    key={String(tx?.id || tx?.reference || index)}
+                    style={{
+                      minHeight: 58,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: spacing.md,
+                      paddingHorizontal: spacing.lg,
+                    }}
+                  >
+                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: memberPalette.primary }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
+                        {tx?.fundName || tx?.fundCode || "Giving"}
+                      </Text>
+                      <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
+                        {tx?.createdAt ? formatDateLabel(tx.createdAt) : "No gift yet"} · {tx?.provider || "Card"}
+                      </Text>
+                    </View>
+                    <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
+                      {giftAmount > 0 ? money(giftAmount) : "R 0"}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        </>
+      ) : null}
 
       <ErrorBanner message={error} />
     </Screen>
   );
 }
 
-function ExternalGivingScreen({ navigation, route }) {
+function ExternalGivingScreen({ navigation, route, embedded = false }) {
   const { spacing, palette, typography, radius } = useTheme();
   const { profile, token } = useContext(AuthContext);
-  const memberHomeRoute = resolveMemberHomeRoute(profile);
+  const memberPalette = Brand.colors.light;
   const [funds, setFunds] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
   const [amount, setAmount] = useState("");
+  const [titheIncome, setTitheIncome] = useState("");
+  const [showTitheCalculator, setShowTitheCalculator] = useState(false);
+  const [givingFrequency, setGivingFrequency] = useState("once");
+  const [givingComposerOpen, setGivingComposerOpen] = useState(false);
+  const [fundPickerOpen, setFundPickerOpen] = useState(false);
   const [error, setError] = useState("");
-  const [unreadCount, setUnreadCount] = useState(0);
   const [externalContext, setExternalContext] = useState(null);
   const [externalJoinCode, setExternalJoinCode] = useState("");
   const [loadedJoinCode, setLoadedJoinCode] = useState("");
@@ -4100,18 +7341,9 @@ function ExternalGivingScreen({ navigation, route }) {
     };
   }, [churchQuery]);
 
-  const refreshUnreadCount = useCallback(async () => {
-    try {
-      const res = await getUnreadNotificationCount();
-      setUnreadCount(Number(res?.count || 0));
-    } catch (_err) {
-      // non-fatal
-    }
-  }, []);
-
-  const loadExternalFunds = useCallback(async ({ joinCodeOverride } = {}) => {
+  const loadExternalFunds = useCallback(async ({ joinCodeOverride, silent = false } = {}) => {
     if (!token) {
-      navigation.replace("Welcome");
+      navigation.replace("Login");
       return;
     }
 
@@ -4129,7 +7361,7 @@ function ExternalGivingScreen({ navigation, route }) {
     }
 
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError("");
       const externalRes = await getPublicGiveContext({
         joinCode: requestedJoinCode,
@@ -4138,7 +7370,7 @@ function ExternalGivingScreen({ navigation, route }) {
       });
       const data = externalRes?.data || {};
       const church = data?.church || null;
-      const contextFunds = Array.isArray(data?.funds) ? data.funds : [];
+      const contextFunds = sortGivingFunds(Array.isArray(data?.funds) ? data.funds : []);
       if (!church?.id) throw new Error("Church not found for that join code.");
 
       setLoadedJoinCode(requestedJoinCode);
@@ -4165,29 +7397,38 @@ function ExternalGivingScreen({ navigation, route }) {
       setSelected(null);
       setError(e?.message || "Could not load recipient church funds");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [loadedJoinCode, navigation, profile?.organizationId || profile?.churchId, route?.params?.amount, routeFundCode, token]);
 
   useEffect(() => {
-    refreshUnreadCount();
     if (loadedJoinCode) {
       loadExternalFunds({ joinCodeOverride: loadedJoinCode });
     }
     const unsubscribe = navigation.addListener("focus", () => {
-      refreshUnreadCount();
       if (loadedJoinCode) {
-        loadExternalFunds({ joinCodeOverride: loadedJoinCode });
+        loadExternalFunds({ joinCodeOverride: loadedJoinCode, silent: true });
       }
     });
     return unsubscribe;
-  }, [loadedJoinCode, loadExternalFunds, navigation, refreshUnreadCount]);
+  }, [loadedJoinCode, loadExternalFunds, navigation]);
 
-  const quickAmounts = [50, 100, 200, 500];
-
-  const onChangeAmount = (raw) => {
-    setAmount(normalizeCurrencyInput(raw));
-  };
+  const appendAmountDigit = useCallback((digit) => {
+    setError("");
+    setAmount((current) => {
+      const raw = String(current || "").replace(/\D/g, "");
+      const next = `${raw}${digit}`.replace(/^0+(?=\d)/, "");
+      return normalizeCurrencyInput(next || "0");
+    });
+  }, []);
+  const deleteAmountDigit = useCallback(() => {
+    setError("");
+    setAmount((current) => {
+      const raw = String(current || "").replace(/\D/g, "");
+      const next = raw.slice(0, -1);
+      return normalizeCurrencyInput(next);
+    });
+  }, []);
 
   const isExternalChurch = Boolean(
     externalContext?.church?.id &&
@@ -4200,10 +7441,25 @@ function ExternalGivingScreen({ navigation, route }) {
     String(externalContext.church.id) === String((profile.organizationId || profile.churchId))
   );
 
+  const isTitheFundSelected = useMemo(() => isTitheFund(selected), [selected]);
+
+  const titheAmount = useMemo(() => {
+    const income = Number.parseFloat(String(titheIncome || ""));
+    if (!Number.isFinite(income) || income <= 0) return 0;
+    return roundCurrency(income * 0.1);
+  }, [titheIncome]);
+
+  const applyTitheAmount = () => {
+    if (!titheAmount) return;
+    setAmount(String(titheAmount));
+    setError("");
+  };
+
   const onContinue = () => {
     const amt = Number.parseFloat(String(amount || ""));
-    if (!selected) return setError("Choose a fund");
-    if (!Number.isFinite(amt) || amt <= 0) return setError("Enter an amount");
+    if (!selected) return setError("Choose a fund first.");
+    if (!Number.isFinite(amt) || amt <= 0) return setError("Enter an amount to continue.");
+    if (amt < MINIMUM_GIFT_AMOUNT) return setError(`Minimum gift amount is R${MINIMUM_GIFT_AMOUNT}.`);
     if (!isExternalChurch) return setError("Load a valid external church join code.");
 
     setError("");
@@ -4218,6 +7474,18 @@ function ExternalGivingScreen({ navigation, route }) {
     });
   };
 
+  const openExternalComposer = useCallback((fund) => {
+    if (fund) setSelected(fund);
+    setFundPickerOpen(false);
+    setGivingComposerOpen(true);
+    setError("");
+  }, []);
+
+  const closeExternalComposer = useCallback(() => {
+    setGivingComposerOpen(false);
+    setFundPickerOpen(false);
+  }, []);
+
   const loadExternalByJoinCode = async (joinCodeRaw) => {
     const requestedJoinCode = String(joinCodeRaw || "").trim().toUpperCase();
     if (!requestedJoinCode) {
@@ -4228,54 +7496,364 @@ function ExternalGivingScreen({ navigation, route }) {
     await loadExternalFunds({ joinCodeOverride: requestedJoinCode });
   };
 
-  return (
-    <Screen footer={<PrimaryButton label="Continue" onPress={onContinue} disabled={loading || !selected || !Number(amount) || !isExternalChurch} />}>
-      <BrandHeader />
-      <TopHeroHeader
-        tone="member"
-        badge="External Giving"
-        title="Give to another church"
-        subtitle="Load recipient church funds with a join code, then continue to PayFast."
-        churchName={externalContext?.church?.name || null}
-        actions={[
-          {
-            label: unreadCount ? `Alerts (${unreadCount})` : "Alerts",
-            highlight: !!unreadCount,
-            onPress: () => navigation.navigate("Notifications"),
-          },
-          { label: "Home", onPress: () => navigation.navigate(memberHomeRoute) },
-          { label: "Giving", onPress: () => navigation.navigate("Give") },
-          { label: "History", onPress: () => navigation.navigate("MemberTransactions") },
-          { label: "Profile", onPress: () => navigation.navigate("Profile") },
-        ]}
-      />
+  const currentAmount = Number.parseFloat(String(amount || ""));
+  const canConfirmGift =
+    !!selected && Number.isFinite(currentAmount) && currentAmount >= MINIMUM_GIFT_AMOUNT && isExternalChurch;
+  const amountDisplay = amount && Number(amount) > 0 ? money(Number(amount)).replace("R", "").trim() : "0";
+  const frequencyOptions = [
+    { key: "once", label: "Once" },
+    { key: "weekly", label: "Weekly" },
+    { key: "monthly", label: "Monthly" },
+  ];
+  const numpadKeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete"];
 
-      <Card style={{ gap: spacing.md }} padding={spacing.xl}>
-        <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Recipient church</Text>
-          <Text style={{ color: palette.muted }}>Enter the church join code or search by name.</Text>
+  if (givingComposerOpen) {
+    return (
+      <Screen
+        bottomBar={null}
+        backgroundColor={memberPalette.background}
+        horizontalPadding={16}
+        verticalPadding={12}
+        sectionGap={14}
+      >
+        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Pressable
+            onPress={closeExternalComposer}
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: memberPalette.card,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Ionicons name="chevron-back" size={18} color={memberPalette.muted} />
+          </Pressable>
+          <Text
+            numberOfLines={1}
+            style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: 16, lineHeight: 20, maxWidth: "72%" }}
+          >
+            {externalContext?.church?.name || "Give externally"}
+          </Text>
+          <View style={{ width: 36 }} />
         </View>
-        <TextField
-          label="Join code"
-          value={externalJoinCode}
-          onChangeText={(value) => setExternalJoinCode(String(value || "").toUpperCase())}
-          placeholder="e.g. GCCOC-1234"
-          autoCapitalize="characters"
-        />
-        <View style={{ flexDirection: "row", gap: spacing.xs, flexWrap: "wrap" }}>
-          <PrimaryButton
-            label={loading ? "Loading..." : "Load church funds"}
-            variant="secondary"
-            onPress={() => loadExternalByJoinCode(externalJoinCode)}
-            disabled={loading || !String(externalJoinCode || "").trim()}
-          />
-          <PrimaryButton
-            label="Own church giving"
-            variant="ghost"
-            onPress={() => navigation.navigate("Give")}
-            disabled={loading}
-          />
+
+        <View style={{ gap: spacing.sm }}>
+          <Pressable
+            onPress={() => setFundPickerOpen((current) => !current)}
+            style={({ pressed }) => ({
+              minHeight: 68,
+              borderRadius: radius.md,
+              backgroundColor: memberPalette.card,
+              borderWidth: 1,
+              borderColor: memberPalette.border,
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.md,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              opacity: pressed ? 0.74 : 1,
+            })}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text
+                style={{
+                  color: memberPalette.muted,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 10,
+                  letterSpacing: 1.4,
+                  textTransform: "uppercase",
+                }}
+              >
+                Fund
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: memberPalette.text,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 15,
+                }}
+              >
+                {selected?.name || "Choose fund"}
+              </Text>
+            </View>
+            <Ionicons name={fundPickerOpen ? "chevron-up" : "chevron-down"} size={16} color={memberPalette.muted} />
+          </Pressable>
+
+          {fundPickerOpen ? (
+            <View
+              style={{
+                borderRadius: radius.md,
+                backgroundColor: memberPalette.card,
+                borderWidth: 1,
+                borderColor: memberPalette.border,
+                overflow: "hidden",
+              }}
+            >
+              {funds.map((fund, index) => {
+                const active = selected?.id === fund.id;
+                return (
+                  <Pressable
+                    key={fund.id}
+                    onPress={() => {
+                      setSelected(fund);
+                      setFundPickerOpen(false);
+                      setError("");
+                    }}
+                    style={({ pressed }) => ({
+                      minHeight: 48,
+                      paddingHorizontal: spacing.lg,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      borderBottomWidth: index === funds.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                      borderBottomColor: memberPalette.border,
+                      opacity: pressed ? 0.7 : 1,
+                    })}
+                  >
+                    <Text style={{ color: active ? memberPalette.primary : memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
+                      {fund.name || fund.code || "Fund"}
+                    </Text>
+                    {active ? <Ionicons name="checkmark" size={16} color={memberPalette.primary} /> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
         </View>
+
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", minHeight: 156 }}>
+          <Text
+            style={{
+              color: memberPalette.muted,
+              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+              fontSize: 11,
+              letterSpacing: 1.4,
+              textTransform: "uppercase",
+              marginBottom: 10,
+            }}
+          >
+            Amount
+          </Text>
+          <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "center", width: "100%", paddingHorizontal: spacing.md }}>
+            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 20, lineHeight: 32 }}>
+              R
+            </Text>
+            <Text
+              adjustsFontSizeToFit
+              minimumFontScale={0.42}
+              numberOfLines={1}
+              style={{
+                color: memberPalette.text,
+                fontFamily: Brand.fonts.display,
+                fontSize: 42,
+                lineHeight: 48,
+                letterSpacing: -1.1,
+                textAlign: "center",
+                maxWidth: "92%",
+                flexShrink: 1,
+              }}
+            >
+              {amountDisplay}
+            </Text>
+          </View>
+          {amount && Number.parseFloat(String(amount || "")) < MINIMUM_GIFT_AMOUNT ? (
+            <Text style={{ color: memberPalette.danger, fontSize: typography.small, marginTop: spacing.sm }}>
+              Minimum gift amount is R{MINIMUM_GIFT_AMOUNT}
+            </Text>
+          ) : null}
+        </View>
+
+        <View
+          style={{
+            minHeight: 48,
+            borderRadius: radius.pill,
+            backgroundColor: memberPalette.card,
+            borderWidth: 1,
+            borderColor: memberPalette.border,
+            padding: 4,
+            flexDirection: "row",
+            gap: 4,
+          }}
+        >
+          {frequencyOptions.map((option) => {
+            const active = givingFrequency === option.key;
+            return (
+              <Pressable
+                key={option.key}
+                onPress={() => setGivingFrequency(option.key)}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  borderRadius: radius.pill,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: active ? memberPalette.text : "transparent",
+                  opacity: pressed ? 0.78 : 1,
+                })}
+              >
+                <Text style={{ color: active ? memberPalette.card : memberPalette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+          {numpadKeys.map((key, index) => {
+            if (!key) return <View key={`empty-${index}`} style={{ width: "31.7%", height: 64 }} />;
+            const isDelete = key === "delete";
+            return (
+              <Pressable
+                key={key}
+                onPress={() => (isDelete ? deleteAmountDigit() : appendAmountDigit(key))}
+                style={({ pressed }) => ({
+                  width: "31.7%",
+                  height: 64,
+                  borderRadius: radius.md,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: isDelete ? "transparent" : memberPalette.card,
+                  borderWidth: isDelete ? 0 : 1,
+                  borderColor: memberPalette.border,
+                  opacity: pressed ? 0.62 : 1,
+                })}
+              >
+                {isDelete ? (
+                  <Ionicons name="backspace-outline" size={22} color={memberPalette.text} />
+                ) : (
+                  <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 24 }}>
+                    {key}
+                  </Text>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {isTitheFundSelected ? (
+          <Pressable
+            onPress={() => setShowTitheCalculator((current) => !current)}
+            style={({ pressed }) => ({
+              minHeight: 44,
+              borderRadius: radius.pill,
+              borderWidth: 1,
+              borderColor: memberPalette.border,
+              backgroundColor: memberPalette.card,
+              paddingHorizontal: spacing.md,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              opacity: pressed ? 0.72 : 1,
+            })}
+          >
+            <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+              Tithe calculator
+            </Text>
+            <Ionicons name={showTitheCalculator ? "chevron-up" : "chevron-down"} size={16} color={memberPalette.primary} />
+          </Pressable>
+        ) : null}
+
+        {isTitheFundSelected && showTitheCalculator ? (
+          <Card style={{ gap: spacing.sm, backgroundColor: memberPalette.card, borderColor: memberPalette.border }} padding={spacing.md}>
+            <TextField
+              label="Income amount"
+              value={titheIncome}
+              onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))}
+              placeholder="R 5000.00"
+              keyboardType="decimal-pad"
+            />
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={{ color: memberPalette.muted }}>Suggested tithe</Text>
+              <Text style={{ color: memberPalette.text, fontWeight: "800" }}>{money(titheAmount)}</Text>
+            </View>
+            <PrimaryButton label={`Use ${money(titheAmount)}`} variant="secondary" onPress={applyTitheAmount} disabled={!titheAmount} />
+          </Card>
+        ) : null}
+
+        <Pressable
+          onPress={onContinue}
+          disabled={!canConfirmGift}
+          style={({ pressed }) => ({
+            minHeight: 52,
+            borderRadius: radius.pill,
+            backgroundColor: memberPalette.primary,
+            paddingHorizontal: spacing.lg,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            opacity: !canConfirmGift ? 0.45 : pressed ? 0.84 : 1,
+          })}
+        >
+          <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
+            Confirm Gift
+          </Text>
+          <View
+            style={{
+              minWidth: 72,
+              minHeight: 30,
+              borderRadius: radius.pill,
+              backgroundColor: "rgba(250,250,249,0.18)",
+              alignItems: "center",
+              justifyContent: "center",
+              paddingHorizontal: spacing.sm,
+            }}
+          >
+            <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
+              {money(Number(amount || 0))}
+            </Text>
+          </View>
+        </Pressable>
+
+        <ErrorBanner message={error} />
+      </Screen>
+    );
+  }
+
+  const content = (
+    <>
+      <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Pressable
+          onPress={() =>
+            switchGivingMode(navigation, "OWN", {
+              fundCode: selected?.code || undefined,
+              amount: Number.isFinite(Number(amount)) && Number(amount) > 0 ? Number(amount) : undefined,
+            })
+          }
+          style={({ pressed }) => ({
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: palette.card,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Ionicons name="chevron-back" size={18} color={palette.muted} />
+        </Pressable>
+        <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 16, lineHeight: 20 }}>
+          Give externally
+        </Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <View style={{ gap: spacing.md }}>
+        <Text
+          style={{
+            color: palette.muted,
+            fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+            fontSize: 10,
+            letterSpacing: 1.6,
+            textTransform: "uppercase",
+            paddingHorizontal: spacing.lg,
+          }}
+        >
+          Recipient church
+        </Text>
         <TextField
           label="Find church name"
           value={churchQuery}
@@ -4298,12 +7876,9 @@ function ExternalGivingScreen({ navigation, route }) {
                   }
                 }}
                 style={{
-                  paddingVertical: spacing.sm,
-                  paddingHorizontal: spacing.md,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: palette.border,
-                  backgroundColor: palette.focus,
+                  paddingVertical: spacing.md,
+                  borderBottomWidth: StyleSheet.hairlineWidth,
+                  borderBottomColor: palette.border,
                 }}
               >
                 <Text style={{ color: palette.text, fontWeight: "700" }}>{c.name}</Text>
@@ -4312,84 +7887,131 @@ function ExternalGivingScreen({ navigation, route }) {
             ))}
           </View>
         ) : null}
-      </Card>
+        <TextField
+          label="Join code"
+          value={externalJoinCode}
+          onChangeText={(value) => setExternalJoinCode(String(value || "").toUpperCase())}
+          onBlur={() => {
+            const code = String(externalJoinCode || "").trim().toUpperCase();
+            if (code && code !== String(loadedJoinCode || "").trim().toUpperCase() && !loading) {
+              loadExternalByJoinCode(code);
+            }
+          }}
+          onSubmitEditing={() => {
+            const code = String(externalJoinCode || "").trim().toUpperCase();
+            if (code && !loading) {
+              loadExternalByJoinCode(code);
+            }
+          }}
+          placeholder="e.g. GCCOC-1234"
+          autoCapitalize="characters"
+        />
+      </View>
 
       {externalContext?.church ? (
-        <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.lg}>
-          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
+        <View style={{ gap: spacing.xs, paddingHorizontal: spacing.lg, paddingVertical: spacing.md }}>
+          <Text
+            style={{
+              color: palette.text,
+              fontFamily: Brand.fonts.display,
+              fontSize: 16,
+              lineHeight: 20,
+              letterSpacing: -0.32,
+            }}
+          >
             {externalContext.church.name || "Recipient church"}
           </Text>
           <Text style={{ color: palette.muted, fontSize: typography.small }}>
             Join code: {String(externalContext.church.joinCode || "").toUpperCase()}
           </Text>
           {isOwnChurchTarget ? (
-            <Text style={{ color: palette.muted, fontSize: typography.small, marginTop: spacing.xs }}>
-              This is your own church. Use My church giving for normal member giving.
-            </Text>
+            <Text style={{ color: palette.muted, fontSize: typography.small, marginTop: spacing.xs }}>Your church</Text>
           ) : null}
-        </Card>
+        </View>
       ) : null}
 
-      <Card style={{ gap: spacing.md }} padding={spacing.xl}>
-        <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Choose fund</Text>
-          <Text style={{ color: palette.muted }}>
-            {loadedJoinCode ? "Select where this donation should go in the recipient church." : "Load a church first to view funds."}
-          </Text>
-        </View>
+      <View style={{ gap: spacing.md }}>
         {loading ? (
-          <LoadingCards count={3} />
+          <LoadingCards count={1} />
         ) : !loadedJoinCode ? (
-          <Card style={{ alignItems: "center", gap: spacing.sm, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.background }}>
-            <Text style={{ fontSize: 24 }}>🔎</Text>
-            <Text style={{ color: palette.text, fontWeight: "700" }}>Enter a join code to start</Text>
-          </Card>
+          <Text style={{ color: palette.muted, paddingHorizontal: spacing.lg, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+            Search a church or enter a join code to start.
+          </Text>
         ) : funds.length ? (
-          <View style={{ gap: spacing.md }}>
-            {funds.map((f) => (
-              <FundCard key={f.id} fund={f} selected={selected?.id === f.id} onPress={() => setSelected(f)} />
-            ))}
-          </View>
+          <Pressable
+            onPress={() => {
+              const preferredFund =
+                selected ||
+                funds.find((fund) => normalizedFundCode(fund) === "general") ||
+                funds.find((fund) => normalizedFundCode(fund) === "tithe") ||
+                funds[0] ||
+                null;
+              openExternalComposer(preferredFund);
+            }}
+            style={({ pressed }) => ({
+              minHeight: 84,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingHorizontal: spacing.lg,
+              opacity: pressed ? 0.76 : 1,
+            })}
+          >
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 20, lineHeight: 24 }}>
+              Give now
+            </Text>
+            <View
+              style={{
+                width: 58,
+                height: 58,
+                borderRadius: 29,
+                backgroundColor: palette.primary,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons name="arrow-forward" size={24} color={palette.onPrimary} />
+            </View>
+          </Pressable>
         ) : (
-          <Card style={{ alignItems: "center", gap: spacing.md, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.background }}>
-            <Text style={{ fontSize: 28 }}>💒</Text>
-            <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700", textAlign: "center" }}>
-              No funds available yet
-            </Text>
-            <Text style={{ color: palette.muted, textAlign: "center", fontSize: typography.body, lineHeight: 24 }}>
-              This church has no active funds yet. Ask their admin to publish at least one fund.
-            </Text>
-          </Card>
+          <Text style={{ color: palette.muted, paddingHorizontal: spacing.lg, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+            No funds available yet.
+          </Text>
         )}
-      </Card>
-
-      <Card style={{ gap: spacing.md }} padding={spacing.xl}>
-        <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Amount</Text>
-          <Text style={{ color: palette.muted }}>Enter an amount or use a quick amount.</Text>
-        </View>
-        <TextField label={null} value={amount} onChangeText={onChangeAmount} placeholder="R 200.00" keyboardType="decimal-pad" />
-        <View style={{ flexDirection: "row", gap: spacing.xs, flexWrap: "wrap" }}>
-          {quickAmounts.map((value) => (
-            <QuickAmountChip
-              key={value}
-              label={`R${value}`}
-              active={Number(amount) === value}
-              onPress={() => setAmount(String(value))}
-            />
-          ))}
-        </View>
-      </Card>
+      </View>
 
       <ErrorBanner message={error} />
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <>
+        {content}
+      </>
+    );
+  }
+
+  return (
+    <Screen
+      overlay={null}
+      bottomBar={<MemberTabBar navigation={navigation} activeTab="Give" profile={profile} />}
+      backgroundColor={memberPalette.background}
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={14}
+    >
+      {content}
     </Screen>
   );
 }
 
 function ChurchLifeScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
+  const memberPalette = Brand.colors.light;
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
-  const { token, profile } = useContext(AuthContext);
+  const { token, profile, booting } = useContext(AuthContext);
+  const sessionToken = token || getToken();
   const kioskMode = isKioskMode(profile);
   const kioskDeviceMode = normalizeDeviceMode(
     profile?.capabilities?.deviceMode || profile?.deviceMode || profile?.device_mode || ""
@@ -4401,7 +8023,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [activeAction, setActiveAction] = useState("checkin");
-  const [activeWorkspace, setActiveWorkspace] = useState("week");
+  const [churchLifeActionOpen, setChurchLifeActionOpen] = useState(false);
   const [status, setStatus] = useState({ active: false, memberId: null, subscription: null });
   const [services, setServices] = useState([]);
   const [events, setEvents] = useState([]);
@@ -4430,7 +8052,9 @@ function ChurchLifeScreen({ navigation, route }) {
   const [checkInNotes, setCheckInNotes] = useState("");
   const recentCheckInSubmissionsRef = useRef(new Map());
   const [apologyReason, setApologyReason] = useState("");
+  const [apologyCustomReason, setApologyCustomReason] = useState("");
   const [apologyMessage, setApologyMessage] = useState("");
+  const [prayerUrgency, setPrayerUrgency] = useState("NORMAL");
   const [prayerCategory, setPrayerCategory] = useState("GENERAL");
   const [prayerVisibility, setPrayerVisibility] = useState("RESTRICTED");
   const [prayerSubject, setPrayerSubject] = useState("");
@@ -4443,6 +8067,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const [eventTicketEventId, setEventTicketEventId] = useState("");
   const [acceptingVolunteerTermId, setAcceptingVolunteerTermId] = useState("");
   const pendingVolunteerTermsPromptedRef = useRef(false);
+  const churchLifeQueueFlushingRef = useRef(false);
   const handledCheckInDeepLinkRef = useRef("");
   const handledEventDeepLinkRef = useRef("");
   const handledEventTicketDeepLinkRef = useRef("");
@@ -4456,15 +8081,6 @@ function ChurchLifeScreen({ navigation, route }) {
     if (!groups.length) return null;
     return groups.find((group) => String(group?.id || "") === String(selectedGroupId || "")) || groups[0] || null;
   }, [groups, selectedGroupId]);
-
-  const resolveChurchLifeWorkspaceKey = useCallback((actionKey) => {
-    const key = String(actionKey || "")
-      .trim()
-      .toLowerCase();
-    if (["checkin", "apologies", "events"].includes(key)) return "week";
-    if (["family", "children", "household"].includes(key)) return "family";
-    return "community";
-  }, []);
 
   const volunteerRoleLabels = useMemo(() => {
     const seen = new Set();
@@ -4663,165 +8279,120 @@ function ChurchLifeScreen({ navigation, route }) {
     [visibleChurchLifeActions]
   );
   const activeServiceStatus = selectedService?.memberStatus || null;
-  const homeWorkspaceCards = useMemo(() => {
-    const nextServiceLabel = String(selectedService?.serviceName || "next service").trim() || "next service";
-    const volunteerSummary = volunteerRoleLabels.length
-      ? `Serving in ${volunteerRoleLabels.slice(0, 2).join(", ")}${volunteerRoleLabels.length > 2 ? " +" : ""}`
-      : groups.length
-      ? `${groups.length} group${groups.length === 1 ? "" : "s"} connected`
-      : prayerRequests.length
-      ? `${prayerRequests.length} recent prayer request${prayerRequests.length === 1 ? "" : "s"}`
-      : "Prayer, groups, and serving stay together here.";
-    const definitions = [
-      {
-        key: "week",
-        label: "This week",
-        description: "Check in, send apologies, and stay ready for what is next.",
-        summary: activeServiceStatus?.checkedInAt
-          ? `Checked in for ${nextServiceLabel}`
-          : activeServiceStatus?.apologyStatus
-          ? `Apology saved for ${nextServiceLabel}`
-          : selectedService
-          ? `Next: ${nextServiceLabel}`
-          : events.length
-          ? `${events.length} upcoming event${events.length === 1 ? "" : "s"}`
-          : "Your next service and event tools live here.",
-        actionKeys: ["checkin", "apologies", "events"],
-      },
-      {
-        key: "family",
-        label: "Family & kids",
-        description: "Keep family links, children pickup, and household details together.",
-        summary: childrenCheckIns.length
-          ? `${childrenCheckIns.length} child${childrenCheckIns.length === 1 ? "" : "ren"} ready for pickup`
-          : householdChildren.length
-          ? `${householdChildren.length} child profile${householdChildren.length === 1 ? "" : "s"} linked`
-          : familySummary.total
-          ? `${familySummary.total} family connection${familySummary.total === 1 ? "" : "s"} linked`
-          : "Build your family tree and household details here.",
-        actionKeys: ["family", "children", "household"],
-      },
-      {
-        key: "community",
-        label: "Community",
-        description: "Prayer, serving, and groups stay in one calmer space.",
-        summary: hasPendingVolunteerTerms ? "Volunteer terms need attention." : volunteerSummary,
-        actionKeys: ["volunteer", "groups", "prayer"],
-      },
-    ];
-    return definitions
-      .map((workspace) => {
-        const actionKeys = workspace.actionKeys.filter((key) => visibleChurchLifeActionKeys.has(key));
-        if (!actionKeys.length) return null;
-        return {
-          ...workspace,
-          actionKeys,
-          defaultAction: actionKeys.includes(activeAction) ? activeAction : actionKeys[0],
-          selected: activeWorkspace === workspace.key,
-        };
-      })
-      .filter(Boolean);
-  }, [
-    activeAction,
-    activeServiceStatus?.apologyStatus,
-    activeServiceStatus?.checkedInAt,
-    activeWorkspace,
-    childrenCheckIns.length,
-    events.length,
-    familySummary.total,
-    groups.length,
-    hasPendingVolunteerTerms,
-    householdChildren.length,
-    prayerRequests.length,
-    selectedService?.serviceName,
-    visibleChurchLifeActionKeys,
-    volunteerRoleLabels,
-  ]);
-  const activeWorkspaceActions = useMemo(
-    () => visibleChurchLifeActions.filter((action) => resolveChurchLifeWorkspaceKey(action?.key) === activeWorkspace),
-    [activeWorkspace, resolveChurchLifeWorkspaceKey, visibleChurchLifeActions]
-  );
-  const activeWorkspaceLabel = homeWorkspaceCards.find((workspace) => workspace.key === activeWorkspace)?.label || "Home";
 
-  const memberHomeShortcuts = useMemo(() => {
-    const nextServiceLabel = String(selectedService?.serviceName || "next service").trim() || "next service";
-    const items = [];
-    if (visibleChurchLifeActionKeys.has("checkin")) {
-      const statusLabel = String(activeServiceStatus || "")
-        .trim()
-        .replace(/_/g, " ")
-        .toLowerCase();
-      items.push({
-        key: "checkin",
-        label: "Check in",
-        meta: statusLabel ? `Status: ${statusLabel}` : `Next: ${nextServiceLabel}`,
-        onPress: () => setActiveAction("checkin"),
-        highlight: activeAction === "checkin",
-      });
+  const churchLifeHomeActions = useMemo(() => {
+    const desired = [
+      { key: "checkin", label: "Check in", meta: "Mark yourself present" },
+      { key: "apologies", label: "Can't attend", meta: "Send an apology" },
+      { key: "prayer", label: "Prayer", meta: "Share a request" },
+      { key: "children", label: "Children", meta: "Family check-in" },
+      { key: "events", label: "Events", meta: "Register or view tickets" },
+      { key: "volunteer", label: "Volunteer", meta: "Serving availability" },
+      { key: "family", label: "Family", meta: "Household and family" },
+    ];
+    return desired.filter((item) => visibleChurchLifeActionKeys.has(item.key));
+  }, [visibleChurchLifeActionKeys]);
+  const churchLifeSecondaryActions = useMemo(
+    () =>
+      churchLifeHomeActions
+        .filter((item) => item.key !== "checkin")
+        .map((item) => ({
+          ...item,
+          icon:
+            item.key === "apologies"
+              ? "time-outline"
+              : item.key === "prayer"
+                ? "heart-outline"
+                : item.key === "children"
+                  ? "people-outline"
+                  : item.key === "events"
+                    ? "calendar-outline"
+                    : item.key === "volunteer"
+                      ? "list-outline"
+                      : item.key === "family"
+                        ? "people-circle-outline"
+                        : "ellipse-outline",
+        })),
+    [churchLifeHomeActions]
+  );
+  const canCheckInFromHome = visibleChurchLifeActionKeys.has("checkin");
+
+  const activeActionLabel = useMemo(() => {
+    const match = CHURCH_LIFE_ACTIONS.find((item) => String(item?.key || "") === String(activeAction || ""));
+    return match?.label || "Church Life";
+  }, [activeAction]);
+  const shouldShowChurchLifeDetails = false;
+  const openChurchLifeAction = useCallback((nextAction) => {
+    const normalizedAction = String(nextAction || "checkin");
+    setActiveAction(normalizedAction);
+    setChurchLifeActionOpen(true);
+  }, []);
+  const closeChurchLifeSheet = useCallback(() => {
+    setChurchLifeActionOpen(false);
+  }, []);
+  const sundayCardLabel = useMemo(() => {
+    if (!selectedService) return "No published service yet";
+    return formatServiceLabel(selectedService);
+  }, [selectedService]);
+
+  const sundayStatus = useMemo(() => {
+    if (!selectedService) {
+      return { label: "Waiting", active: false };
     }
-    if (visibleChurchLifeActionKeys.has("apologies")) {
-      items.push({
-        key: "apologies",
-        label: "Send apology",
-        meta: selectedService ? `Can't make ${nextServiceLabel}?` : "Let the church know early.",
-        onPress: () => setActiveAction("apologies"),
-        highlight: activeAction === "apologies",
-      });
+    if (activeServiceStatus?.checkedInAt) {
+      return { label: "Checked in", active: true };
     }
-    if (visibleChurchLifeActionKeys.has("events")) {
-      items.push({
-        key: "events",
-        label: "Events",
-        meta: events.length ? `${events.length} upcoming event${events.length === 1 ? "" : "s"}` : "See what's coming next.",
-        onPress: () => setActiveAction("events"),
-        highlight: activeAction === "events",
-      });
+    if (activeServiceStatus?.apologyStatus) {
+      return { label: "Apology sent", active: false };
     }
-    if (visibleChurchLifeActionKeys.has("children")) {
-      const openChildren = Number(childrenCheckIns.length || 0);
-      const householdCount = Number(householdChildren.length || 0);
-      items.push({
-        key: "children",
-        label: "Children",
-        meta: openChildren
-          ? `${openChildren} child${openChildren === 1 ? "" : "ren"} ready for pickup`
-          : `${householdCount} child profile${householdCount === 1 ? "" : "s"} linked`,
-        onPress: () => setActiveAction("children"),
-        highlight: activeAction === "children",
-      });
-    }
-    if (visibleChurchLifeActionKeys.has("family")) {
-      items.push({
-        key: "family",
-        label: "Family",
-        meta: familySummary.total ? `${familySummary.total} linked family connection${familySummary.total === 1 ? "" : "s"}` : "Set up your family tree.",
-        onPress: () => setActiveAction("family"),
-        highlight: activeAction === "family",
-      });
-    }
-    items.push({
-      key: "giving",
-      label: "Giving",
-      meta: "Open funds and continue giving.",
-      onPress: () => navigation.navigate("Give"),
-      highlight: false,
-    });
-    return items.slice(0, 6);
-  }, [
-    activeAction,
-    activeServiceStatus,
-    childrenCheckIns.length,
-    events.length,
-    familySummary.total,
-    householdChildren.length,
-    navigation,
-    selectedService,
-    visibleChurchLifeActionKeys,
-  ]);
+    return { label: "Planned", active: false };
+  }, [activeServiceStatus?.apologyStatus, activeServiceStatus?.checkedInAt, selectedService]);
 
   const shouldIgnoreChurchLifeModuleError = useCallback((err) => {
     const statusCode = Number(err?.status || 0);
     return statusCode === 403 || statusCode === 404 || statusCode === 429 || statusCode === 503 || statusCode >= 500;
+  }, []);
+  const flushChurchLifeOfflineQueue = useCallback(async () => {
+    if (churchLifeQueueFlushingRef.current) return { flushed: 0, pending: 0 };
+    const queued = await loadChurchLifeOfflineQueue();
+    if (!queued.length) return { flushed: 0, pending: 0 };
+
+    churchLifeQueueFlushingRef.current = true;
+    const pending = [];
+    let flushed = 0;
+
+    try {
+      for (const item of queued) {
+        try {
+          if (item?.type === "checkin") {
+            await createChurchLifeCheckIn(item.payload || {});
+            flushed += 1;
+            continue;
+          }
+          if (item?.type === "apology") {
+            await createChurchLifeApology(item.payload || {});
+            flushed += 1;
+            continue;
+          }
+          if (item?.type === "prayer") {
+            await createChurchLifePrayerRequest(item.payload || {});
+            flushed += 1;
+            continue;
+          }
+          flushed += 1;
+        } catch (err) {
+          if (isLikelyNetworkError(err)) {
+            pending.push(item);
+          } else {
+            flushed += 1;
+          }
+        }
+      }
+      await saveChurchLifeOfflineQueue(pending);
+      return { flushed, pending: pending.length };
+    } finally {
+      churchLifeQueueFlushingRef.current = false;
+    }
   }, []);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -4883,46 +8454,40 @@ function ChurchLifeScreen({ navigation, route }) {
   useEffect(() => {
     const requestedAction = String(route?.params?.openAction || "").trim().toLowerCase();
     const deepLinkServiceId = String(route?.params?.serviceId || "").trim();
-    const wantsCheckIn = requestedAction === "checkin" || !!deepLinkServiceId;
-    if (!wantsCheckIn) return;
+    const targetAction = normalizeServiceNotificationAction(requestedAction || "checkin");
+    const wantsServiceAction =
+      requestedAction === "checkin" ||
+      requestedAction === "apology" ||
+      requestedAction === "apologies" ||
+      !!deepLinkServiceId;
+    if (!wantsServiceAction) return;
     if (deepLinkServiceId && !services.length) return;
 
-    const marker = `${requestedAction || "checkin"}:${deepLinkServiceId || "-"}`;
+    const marker = `${targetAction}:${deepLinkServiceId || "-"}`;
     if (handledCheckInDeepLinkRef.current === marker) return;
     handledCheckInDeepLinkRef.current = marker;
 
-    const hasCheckInAction = visibleChurchLifeActions.some(
-      (action) => String(action?.key || "").trim().toLowerCase() === "checkin"
+    const hasTargetAction = visibleChurchLifeActions.some(
+      (action) => String(action?.key || "").trim().toLowerCase() === targetAction
     );
-    if (hasCheckInAction) {
-      setActiveAction("checkin");
+    if (hasTargetAction) {
+      openChurchLifeAction(targetAction);
       if (deepLinkServiceId && services.some((service) => String(service?.id || "").trim() === deepLinkServiceId)) {
         setSelectedServiceId(deepLinkServiceId);
       }
-      setFeedback("Opened from shared check-in link.");
+      setFeedback(targetAction === "apologies" ? "Opened from service apology reminder." : "Opened from service check-in reminder.");
     } else {
-      setFeedback("This account does not currently have Check In access.");
+      setFeedback(
+        targetAction === "apologies"
+          ? "This account does not currently have Apology access."
+          : "This account does not currently have Check In access."
+      );
     }
 
     if (typeof navigation?.setParams === "function") {
       navigation.setParams({ openAction: undefined, serviceId: undefined, source: undefined });
     }
-  }, [navigation, route?.params?.openAction, route?.params?.serviceId, services, visibleChurchLifeActions]);
-
-  useEffect(() => {
-    if (!homeWorkspaceCards.length) return;
-    if (!homeWorkspaceCards.some((workspace) => workspace.key === activeWorkspace)) {
-      setActiveWorkspace(String(homeWorkspaceCards[0]?.key || "week"));
-    }
-  }, [activeWorkspace, homeWorkspaceCards]);
-
-  useEffect(() => {
-    const nextWorkspace = resolveChurchLifeWorkspaceKey(activeAction);
-    if (!homeWorkspaceCards.some((workspace) => workspace.key === nextWorkspace)) return;
-    if (nextWorkspace !== activeWorkspace) {
-      setActiveWorkspace(nextWorkspace);
-    }
-  }, [activeAction, activeWorkspace, homeWorkspaceCards, resolveChurchLifeWorkspaceKey]);
+  }, [navigation, openChurchLifeAction, route?.params?.openAction, route?.params?.serviceId, services, visibleChurchLifeActions]);
 
   useEffect(() => {
     const requestedAction = String(route?.params?.openAction || "").trim().toLowerCase();
@@ -4938,7 +8503,7 @@ function ChurchLifeScreen({ navigation, route }) {
       (action) => String(action?.key || "").trim().toLowerCase() === "events"
     );
     if (hasEventsAction) {
-      setActiveAction("events");
+      openChurchLifeAction("events");
       const linkedEvent = (events || []).find((row) => String(row?.id || "").trim() === deepLinkEventId);
       const linkedEventTitle = String(linkedEvent?.title || "").trim();
       setFeedback(linkedEventTitle ? `Opened from shared event link: ${linkedEventTitle}.` : "Opened from shared event link.");
@@ -4949,7 +8514,7 @@ function ChurchLifeScreen({ navigation, route }) {
     if (typeof navigation?.setParams === "function") {
       navigation.setParams({ openAction: undefined, eventId: undefined, source: undefined });
     }
-  }, [events, navigation, route?.params?.eventId, route?.params?.openAction, visibleChurchLifeActions]);
+  }, [events, navigation, openChurchLifeAction, route?.params?.eventId, route?.params?.openAction, visibleChurchLifeActions]);
 
   useEffect(() => {
     const ticketToken = extractEventTicketTokenFromValue(route?.params?.ticket || route?.params?.ticketToken || "");
@@ -4965,7 +8530,7 @@ function ChurchLifeScreen({ navigation, route }) {
       return;
     }
 
-    setActiveAction("events");
+    openChurchLifeAction("events");
     setFeedback("Opened from shared ticket link.");
     openMemberEventTicketModal({ ticketValue: ticketToken }).catch((err) => {
       setError(err?.message || "Could not open ticket.");
@@ -4974,7 +8539,7 @@ function ChurchLifeScreen({ navigation, route }) {
     if (typeof navigation?.setParams === "function") {
       navigation.setParams({ ticket: undefined, ticketToken: undefined, source: undefined });
     }
-  }, [navigation, openMemberEventTicketModal, route?.params?.ticket, route?.params?.ticketToken, visibleChurchLifeActions]);
+  }, [navigation, openChurchLifeAction, openMemberEventTicketModal, route?.params?.ticket, route?.params?.ticketToken, visibleChurchLifeActions]);
 
   useEffect(() => {
     if (!activeVolunteerTerms.length || !hasPendingVolunteerTerms) {
@@ -4984,10 +8549,22 @@ function ChurchLifeScreen({ navigation, route }) {
     if (pendingVolunteerTermsPromptedRef.current) return;
     pendingVolunteerTermsPromptedRef.current = true;
     if (activeAction !== "volunteer") {
-      setActiveAction("volunteer");
+      openChurchLifeAction("volunteer");
+    } else {
+      setChurchLifeActionOpen(true);
     }
     setFeedback("Accept your department terms to unlock volunteer actions.");
-  }, [activeAction, activeVolunteerTerms.length, hasPendingVolunteerTerms]);
+  }, [activeAction, activeVolunteerTerms.length, hasPendingVolunteerTerms, openChurchLifeAction]);
+
+  useEffect(() => {
+    if (prayerUrgency !== "URGENT") return;
+    if (!CHURCH_LIFE_PRAYER_URGENT_CATEGORIES.has(prayerCategory)) {
+      setPrayerCategory("HEALTH");
+    }
+    if (prayerVisibility !== "RESTRICTED") {
+      setPrayerVisibility("RESTRICTED");
+    }
+  }, [prayerUrgency, prayerCategory, prayerVisibility]);
 
   useEffect(() => {
     if (activeAction !== "household" || !status?.active) return;
@@ -5004,7 +8581,7 @@ function ChurchLifeScreen({ navigation, route }) {
         const rows = Array.isArray(res?.members) ? res.members : [];
         setHouseholdCandidates(rows);
       })
-      .catch(() => {})
+      .catch(() => { /* best-effort prefetch — user sees empty list, not an error */ })
       .finally(() => {
         setHouseholdSearching(false);
       });
@@ -5020,8 +8597,9 @@ function ChurchLifeScreen({ navigation, route }) {
   }, [editingHouseholdChildId, householdChildren]);
 
   const loadChurchLife = useCallback(async ({ silent = false } = {}) => {
-    if (!token) {
-      navigation.replace("Welcome");
+    if (booting) return;
+    if (!sessionToken) {
+      navigation.replace("Login");
       return;
     }
 
@@ -5029,8 +8607,12 @@ function ChurchLifeScreen({ navigation, route }) {
     setError("");
 
     try {
+      const queuedSync = await flushChurchLifeOfflineQueue();
       const statusRes = await getChurchLifeStatus();
       setStatus(statusRes || { active: false, memberId: null, subscription: null });
+      if (queuedSync.flushed > 0) {
+        setFeedback(`Synced ${queuedSync.flushed} saved Church Life action${queuedSync.flushed === 1 ? "" : "s"}.`);
+      }
 
       if (!statusRes?.active) {
         setServices([]);
@@ -5109,7 +8691,15 @@ function ChurchLifeScreen({ navigation, route }) {
           throw err;
         }),
       ]);
-      setServices(Array.isArray(servicesRes?.services) ? servicesRes.services : []);
+      const todayServiceIso = new Date().toISOString().slice(0, 10);
+      const serviceRows = Array.isArray(servicesRes?.services) ? servicesRes.services : [];
+      const visibleServiceRows = sortChurchLifeServicesAscending(
+        serviceRows.filter((service) => {
+          const serviceDateKey = getChurchLifeServiceDateKey(service);
+          return !serviceDateKey || serviceDateKey >= todayServiceIso;
+        })
+      );
+      setServices(visibleServiceRows);
       setEvents(Array.isArray(eventsRes?.events) ? eventsRes.events : []);
       setGroups(Array.isArray(groupsRes?.groups) ? groupsRes.groups : []);
       setVolunteerTerms(Array.isArray(volunteerTermsRes?.volunteerTerms) ? volunteerTermsRes.volunteerTerms : []);
@@ -5135,7 +8725,7 @@ function ChurchLifeScreen({ navigation, route }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [navigation, profile?.organizationId || profile?.churchId, shouldIgnoreChurchLifeModuleError, token]);
+  }, [booting, flushChurchLifeOfflineQueue, navigation, profile?.organizationId || profile?.churchId, sessionToken, shouldIgnoreChurchLifeModuleError]);
 
   useEffect(() => {
     loadChurchLife();
@@ -5213,6 +8803,19 @@ function ChurchLifeScreen({ navigation, route }) {
       await loadChurchLife({ silent: true });
     } catch (err) {
       recentCheckInSubmissionsRef.current.delete(throttleKey);
+      if (isLikelyNetworkError(err)) {
+        await enqueueChurchLifeOfflineAction({
+          type: "checkin",
+          payload: {
+            serviceId,
+            method: checkInMethod,
+            notes: String(checkInNotes || "").trim() || undefined,
+          },
+        });
+        setCheckInNotes("");
+        setFeedback("No connection. Check-in saved and will sync automatically.");
+        return;
+      }
       throw err;
     } finally {
       const cutoff = now - CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS * 6;
@@ -5227,32 +8830,75 @@ function ChurchLifeScreen({ navigation, route }) {
   const submitApology = async () => {
     const serviceId = String(selectedService?.id || "").trim();
     if (!serviceId) throw new Error("Select a service first.");
-    const reason = String(apologyReason || "").trim();
+    const reason = String(apologyReason === "Other" ? apologyCustomReason : apologyReason || "").trim();
     const message = String(apologyMessage || "").trim();
     if (!reason && !message) throw new Error("Add a reason or short message.");
-    const response = await createChurchLifeApology({
-      serviceId,
-      reason: reason || undefined,
-      message: message || undefined,
-    });
-    setApologyMessage("");
-    setFeedback(`Apology submitted for ${response?.service?.serviceName || "service"}.`);
-    await loadChurchLife({ silent: true });
+    try {
+      const response = await createChurchLifeApology({
+        serviceId,
+        reason: reason || undefined,
+        message: message || undefined,
+      });
+      setApologyReason("");
+      setApologyCustomReason("");
+      setApologyMessage("");
+      setFeedback(`Apology submitted for ${response?.service?.serviceName || "service"}.`);
+      await loadChurchLife({ silent: true });
+    } catch (err) {
+      if (isLikelyNetworkError(err)) {
+        await enqueueChurchLifeOfflineAction({
+          type: "apology",
+          payload: {
+            serviceId,
+            reason: reason || undefined,
+            message: message || undefined,
+          },
+        });
+        setApologyReason("");
+        setApologyCustomReason("");
+        setApologyMessage("");
+        setFeedback("No connection. Apology saved and will sync automatically.");
+        return;
+      }
+      throw err;
+    }
   };
 
   const submitPrayer = async () => {
     const message = String(prayerMessage || "").trim();
     if (!message) throw new Error("Prayer message is required.");
-    await createChurchLifePrayerRequest({
-      category: prayerCategory,
-      visibility: prayerVisibility,
-      subject: String(prayerSubject || "").trim() || undefined,
-      message,
-    });
-    setPrayerSubject("");
-    setPrayerMessage("");
-    setFeedback("Prayer request sent to your church team.");
-    await loadChurchLife({ silent: true });
+    const subject = String(prayerSubject || "").trim();
+    try {
+      await createChurchLifePrayerRequest({
+        category: prayerCategory,
+        visibility: prayerVisibility,
+        subject: prayerUrgency === "URGENT" && subject ? `URGENT • ${subject}` : subject || undefined,
+        message,
+      });
+      setPrayerSubject("");
+      setPrayerMessage("");
+      setPrayerUrgency("NORMAL");
+      setFeedback("Prayer request sent to your church team.");
+      await loadChurchLife({ silent: true });
+    } catch (err) {
+      if (isLikelyNetworkError(err)) {
+        await enqueueChurchLifeOfflineAction({
+          type: "prayer",
+          payload: {
+            category: prayerCategory,
+            visibility: prayerVisibility,
+            subject: prayerUrgency === "URGENT" && subject ? `URGENT • ${subject}` : subject || undefined,
+            message,
+          },
+        });
+        setPrayerSubject("");
+        setPrayerMessage("");
+        setPrayerUrgency("NORMAL");
+        setFeedback("No connection. Prayer request saved and will sync automatically.");
+        return;
+      }
+      throw err;
+    }
   };
 
   const searchFamilyMembers = async () => {
@@ -5452,10 +9098,11 @@ function ChurchLifeScreen({ navigation, route }) {
           eventTitle: title,
           paymentIntentId,
           mPaymentId,
+          provider: checkout?.provider || null,
           recipientChurchName: profile?.churchName || null,
         },
       });
-      await Linking.openURL(checkoutUrl);
+      await openIntegratedCheckout(checkoutUrl, { provider: checkout?.provider });
       setFeedback(`Opening ticket checkout for ${title}.`);
       return;
     }
@@ -5544,6 +9191,19 @@ function ChurchLifeScreen({ navigation, route }) {
       .filter(Boolean);
     return parts.length ? parts.join(", ") : "";
   };
+  const getChurchLifeServiceDateKey = (service) => {
+    const raw = String(service?.serviceDate || service?.startsAt || "").trim();
+    return raw ? raw.slice(0, 10) : "";
+  };
+  const sortChurchLifeServicesAscending = (rows) =>
+    [...(Array.isArray(rows) ? rows : [])].sort((left, right) => {
+      const leftStartsAt = Date.parse(String(left?.startsAt || left?.serviceDate || ""));
+      const rightStartsAt = Date.parse(String(right?.startsAt || right?.serviceDate || ""));
+      if (Number.isFinite(leftStartsAt) && Number.isFinite(rightStartsAt) && leftStartsAt !== rightStartsAt) {
+        return leftStartsAt - rightStartsAt;
+      }
+      return getChurchLifeServiceDateKey(left).localeCompare(getChurchLifeServiceDateKey(right));
+    });
   const activeEventTicket = eventTicketData?.ticket || null;
   const activeEventTicketEvent = eventTicketData?.event || activeEventTicket?.event || null;
   const activeEventTicketRegistration = eventTicketData?.registration || null;
@@ -5555,46 +9215,711 @@ function ChurchLifeScreen({ navigation, route }) {
   const eventTicketHolderEmail = String(activeEventTicket?.holderEmail || activeEventTicketRegistration?.memberEmail || "").trim();
   const eventTicketHolderPhone = String(activeEventTicket?.holderPhone || activeEventTicketRegistration?.memberPhone || "").trim();
   const eventTicketIsMember = String(activeEventTicket?.kind || "").trim().toUpperCase() === "MEMBER";
+  const churchLifePrimaryHeadingStyle = {
+    color: palette.text,
+    fontFamily: Brand.fonts.display,
+    fontSize: typography.h2,
+    lineHeight: 20,
+    letterSpacing: -0.32,
+  };
+  const churchLifeCardHeadingStyle = {
+    color: palette.text,
+    fontFamily: Brand.fonts.display,
+    fontSize: 15,
+    lineHeight: 18,
+    letterSpacing: -0.24,
+  };
+  const renderSheetTextAreaStyle = (minimumHeight = 96) => ({
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderRadius: radius.md,
+    backgroundColor: palette.card,
+    color: palette.text,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: minimumHeight,
+    textAlignVertical: "top",
+    fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+    fontSize: 14,
+  });
+  if (!loading && status?.active && churchLifeActionOpen) {
+    return (
+      <Screen
+        backgroundColor={memberPalette.background}
+        horizontalPadding={16}
+        verticalPadding={12}
+        sectionGap={16}
+        contentContainerStyle={{ paddingBottom: spacing.xl }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.md,
+            minHeight: 42,
+            marginBottom: spacing.md,
+          }}
+        >
+          <Pressable
+            onPress={closeChurchLifeSheet}
+            style={({ pressed }) => ({
+              width: 38,
+              height: 38,
+              borderRadius: 19,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: memberPalette.card,
+              opacity: pressed ? 0.72 : 1,
+            })}
+          >
+            <Ionicons name="chevron-back" size={19} color={memberPalette.muted} />
+          </Pressable>
+          <Text
+            style={{
+              color: memberPalette.text,
+              fontFamily: Brand.fonts.display,
+              fontSize: 18,
+              lineHeight: 22,
+              letterSpacing: -0.54,
+              textAlign: "center",
+            }}
+          >
+            {activeActionLabel}
+          </Text>
+          <View style={{ width: 38 }} />
+        </View>
+
+        {hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
+          <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.md}>
+            <Text style={churchLifeCardHeadingStyle}>Volunteer terms pending</Text>
+            <PrimaryButton label="Open volunteer" onPress={() => openChurchLifeAction("volunteer")} disabled={busy} />
+          </Card>
+        ) : null}
+
+        {(activeAction === "checkin" || activeAction === "apologies") ? (
+          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            <View style={{ gap: spacing.xs }}>
+              <Text style={churchLifePrimaryHeadingStyle}>Select service</Text>
+            </View>
+
+            {services.length ? (
+              <>
+                <ChoicePillRow
+                  options={services.map((service) => ({
+                    value: service.id,
+                    label: `${service.serviceName || "Service"} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
+                  }))}
+                  value={selectedService?.id || ""}
+                  onChange={setSelectedServiceId}
+                  mapLabel={(option) => option.label}
+                />
+                <Card
+                  style={{
+                    gap: spacing.xs,
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    backgroundColor: palette.focus,
+                  }}
+                  padding={spacing.md}
+                >
+                  <Text style={{ color: palette.text, fontWeight: "700" }}>{formatServiceLabel(selectedService)}</Text>
+                  {selectedService?.startsAt ? <Body>Starts: {formatDateTimeLabel(selectedService.startsAt)}</Body> : null}
+                  {activeServiceStatus?.checkedInAt ? (
+                    <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>
+                      Checked in: {formatDateTimeLabel(activeServiceStatus.checkedInAt)}
+                    </Text>
+                  ) : null}
+                  {activeServiceStatus?.checkInMethod ? (
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                      Mode: {formatTokenLabel(activeServiceStatus.checkInMethod)}
+                    </Text>
+                  ) : null}
+                  {activeServiceStatus?.apologyStatus ? (
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                      Apology: {String(activeServiceStatus.apologyStatus).toUpperCase()}
+                    </Text>
+                  ) : null}
+                </Card>
+              </>
+            ) : (
+              <EmptyStateCard icon="church" title="No published services" />
+            )}
+          </Card>
+        ) : null}
+
+        {activeAction === "checkin" ? (
+          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            <SectionTitle title="Check in" />
+            <TextField
+              label="Notes (optional)"
+              value={checkInNotes}
+              onChangeText={setCheckInNotes}
+              placeholder="Optional check-in note"
+            />
+            <PrimaryButton label={busy ? "Checking in..." : "Check in now"} onPress={() => performAction(submitCheckIn)} disabled={busy || !selectedService} />
+          </Card>
+        ) : null}
+
+        {activeAction === "apologies" ? (
+          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            <SectionTitle title="Submit apology" />
+            <ChoicePillRow
+              options={CHURCH_LIFE_APOLOGY_REASONS.map((reason) => ({ value: reason, label: reason }))}
+              value={apologyReason || ""}
+              onChange={(next) => {
+                const nextReason = String(next || "");
+                setApologyReason(nextReason);
+                if (nextReason !== "Other") setApologyCustomReason("");
+              }}
+            />
+            {apologyReason === "Other" ? (
+              <TextField
+                label="Other reason"
+                value={apologyCustomReason}
+                onChangeText={setApologyCustomReason}
+                placeholder="Type your reason"
+              />
+            ) : null}
+            <View style={{ gap: spacing.xs }}>
+              <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "600" }}>Message (optional)</Text>
+              <TextInput
+                value={apologyMessage}
+                onChangeText={setApologyMessage}
+                multiline
+                numberOfLines={4}
+                placeholder="Add a short message"
+                placeholderTextColor={palette.muted}
+                style={renderSheetTextAreaStyle(96)}
+              />
+            </View>
+            <PrimaryButton label={busy ? "Submitting..." : "Submit apology"} onPress={() => performAction(submitApology)} disabled={busy || !selectedService} />
+          </Card>
+        ) : null}
+
+        {activeAction === "prayer" ? (
+          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            <SectionTitle title="Prayer request" />
+            <ChoicePillRow
+              options={[
+                { value: "NORMAL", label: "Normal" },
+                { value: "URGENT", label: "Urgent" },
+              ]}
+              value={prayerUrgency}
+              onChange={(next) => setPrayerUrgency(String(next || "NORMAL"))}
+            />
+            {prayerUrgency === "URGENT" ? (
+              <Text style={{ color: palette.primary, fontSize: typography.small, lineHeight: 18 }}>Urgent</Text>
+            ) : null}
+            <ChoicePillRow
+              options={CHURCH_LIFE_PRAYER_CATEGORIES.map((category) => ({
+                value: category,
+                label: category.replaceAll("_", " "),
+              }))}
+              value={prayerCategory}
+              onChange={(next) => setPrayerCategory(String(next))}
+              mapLabel={(option) => option.label}
+            />
+            <ChoicePillRow
+              options={CHURCH_LIFE_PRAYER_VISIBILITIES.map((visibility) => ({
+                value: visibility,
+                label: visibility.replaceAll("_", " "),
+              }))}
+              value={prayerVisibility}
+              onChange={(next) => setPrayerVisibility(String(next))}
+              mapLabel={(option) => option.label}
+            />
+            <TextField
+              label="Subject (optional)"
+              value={prayerSubject}
+              onChangeText={setPrayerSubject}
+              placeholder="Short subject"
+            />
+            <View style={{ gap: spacing.xs }}>
+              <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "600" }}>Prayer message</Text>
+              <TextInput
+                value={prayerMessage}
+                onChangeText={setPrayerMessage}
+                multiline
+                numberOfLines={5}
+                placeholder="Share your prayer request"
+                placeholderTextColor={palette.muted}
+                style={renderSheetTextAreaStyle(120)}
+              />
+            </View>
+            <PrimaryButton label={busy ? "Sending..." : "Send prayer request"} onPress={() => performAction(submitPrayer)} disabled={busy} />
+          </Card>
+        ) : null}
+
+        {activeAction === "events" ? (
+          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            <SectionTitle title="Upcoming events" />
+            {events.length ? (
+              <View style={{ gap: spacing.md }}>
+                {events.map((event) => {
+                  const posterUri = String(event?.posterUrl || event?.posterDataUrl || "").trim();
+                  const registrationStatus = String(event?.myRegistrationStatus || "").trim().toUpperCase();
+                  const isRegistered = registrationStatus === "REGISTERED";
+                  const isCheckedIn = registrationStatus === "CHECKED_IN";
+                  const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
+                  const capacityRaw = Number(event?.capacity || 0);
+                  const hasCapacity = Number.isFinite(capacityRaw) && capacityRaw > 0;
+                  const registrationsCount = Math.max(0, Number(event?.registrationsCount || 0));
+                  const availableSpots = hasCapacity
+                    ? Math.max(Number.isFinite(Number(event?.availableSpots)) ? Number(event?.availableSpots) : capacityRaw - registrationsCount, 0)
+                    : null;
+                  const isFull = hasCapacity ? event?.isFull === true || availableSpots <= 0 : false;
+                  const canRegister = !isRegistered && !isCheckedIn && !isFull;
+                  return (
+                    <Card key={String(event?.id)} style={{ gap: spacing.sm }} padding={spacing.md}>
+                      {posterUri ? (
+                        <Pressable
+                          onPress={() => openEventPosterPreview(event)}
+                          style={{
+                            borderRadius: radius.md,
+                            borderWidth: 1,
+                            borderColor: palette.border,
+                            backgroundColor: palette.card,
+                            overflow: "hidden",
+                            width: "100%",
+                          }}
+                        >
+                          <Image source={{ uri: posterUri }} style={{ width: "100%", height: 240, backgroundColor: palette.card }} resizeMode="contain" />
+                        </Pressable>
+                      ) : null}
+                      <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "800" }}>{event?.title || "Event"}</Text>
+                      <Body>{formatDateTimeLabel(event?.startsAt)}</Body>
+                      {event?.venue ? <Body>{event.venue}</Body> : null}
+                      {event?.isTicketed && Number.isFinite(Number(event?.price)) ? <Body>Ticket: {money(event?.price)}</Body> : null}
+                      {hasCapacity ? (
+                        <Body>Seats: {registrationsCount}/{Math.trunc(capacityRaw)}{isFull ? " (Full)" : ""}</Body>
+                      ) : (
+                        <Body>Registrations: {registrationsCount}</Body>
+                      )}
+                      {registrationStatus ? (
+                        <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                          Your status: {registrationStatus.replace(/_/g, " ")}
+                        </Text>
+                      ) : null}
+                      {event?.description ? <Text style={{ color: palette.muted }}>{event.description}</Text> : null}
+                      {(isRegistered || isCheckedIn) ? (
+                        <View style={{ gap: spacing.xs }}>
+                          <PrimaryButton
+                            label={busy || eventTicketLoading ? "Loading..." : "View ticket"}
+                            variant="secondary"
+                            onPress={() => performAction(() => openMemberEventTicketModal({ eventId: event?.id }))}
+                            disabled={busy || eventTicketLoading}
+                          />
+                          {isRegistered ? (
+                            <PrimaryButton
+                              label={busy ? "Saving..." : "Cancel registration"}
+                              variant="ghost"
+                              onPress={() => performAction(() => submitEventRegistrationCancel(event))}
+                              disabled={busy}
+                            />
+                          ) : null}
+                        </View>
+                      ) : (
+                        <View style={{ gap: spacing.xs }}>
+                          <PrimaryButton
+                            label={busy ? "Saving..." : isTicketed ? "Buy ticket" : "Register"}
+                            onPress={() => performAction(() => submitEventRegistration(event))}
+                            disabled={busy || !canRegister}
+                          />
+                        </View>
+                      )}
+                    </Card>
+                  );
+                })}
+              </View>
+            ) : (
+              <EmptyStateCard icon="calendar" title="No events right now" />
+            )}
+          </Card>
+        ) : null}
+
+        {activeAction === "volunteer" ? (
+          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            <SectionTitle title="Volunteer ministry" />
+            {volunteerTerms.length ? (
+              <View style={{ gap: spacing.sm }}>
+                {volunteerTerms.map((term) => {
+                  const ministryName = String(term?.ministryName || "Ministry").trim() || "Ministry";
+                  const roleName = String(term?.ministryRoleName || "Role").trim() || "Role";
+                  const statusText = String(term?.status || "ACTIVE").trim().toUpperCase();
+                  return (
+                    <Card key={String(term?.id || `${ministryName}-${roleName}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
+                      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                        <Text style={churchLifeCardHeadingStyle}>{`${ministryName} (${roleName})`}</Text>
+                        <StatusChip label={statusText} active={statusText === "ACTIVE" || statusText === "REVIEW_DUE"} />
+                      </View>
+                      {term?.termsAcceptancePending ? (
+                        <PrimaryButton
+                          label={acceptingVolunteerTermId === String(term?.id || "") && busy ? "Accepting..." : "Accept department terms"}
+                          onPress={() => performAction(() => submitVolunteerTermsAcceptance(term))}
+                          disabled={busy || acceptingVolunteerTermId === String(term?.id || "")}
+                        />
+                      ) : null}
+                    </Card>
+                  );
+                })}
+              </View>
+            ) : (
+              <EmptyStateCard icon="handshake" title="No volunteer roles yet" />
+            )}
+            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+              <Text style={churchLifeCardHeadingStyle}>Today&apos;s rota</Text>
+              {todayVolunteerSchedules.length ? (
+                <View style={{ gap: spacing.sm }}>
+                  {todayVolunteerSchedules.map((row) => (
+                    <Card key={String(row?.id || "")} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                      <Text style={{ color: palette.text, fontWeight: "700" }}>{String(row?.title || row?.ministryName || "Schedule")}</Text>
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        {`${formatDateLabel(row?.scheduleDate)} · ${String(row?.ministryName || "Ministry")}`}
+                      </Text>
+                    </Card>
+                  ))}
+                </View>
+              ) : (
+                <Body muted>No rota assignments yet.</Body>
+              )}
+            </Card>
+          </Card>
+        ) : null}
+
+        {activeAction === "children" ? (
+          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            <SectionTitle title="Children pickup" />
+            {childrenCheckIns.length ? (
+              <View style={{ gap: spacing.sm }}>
+                {childrenCheckIns.map((row) => {
+                  const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
+                  const childLabel = row?.childName || row?.childMemberId || "Child";
+                  return (
+                    <Card key={String(row?.id || `${row?.childMemberId || "child"}-${row?.checkedInAt || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
+                      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                        <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{childLabel}</Text>
+                        <StatusChip label={checkedOut ? "CHECKED OUT" : "CHECKED IN"} active={!checkedOut} />
+                      </View>
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        Checked in: {formatDateTimeLabel(row?.checkedInAt)}
+                      </Text>
+                      {!checkedOut ? (
+                        <PrimaryButton
+                          label={busy ? "Confirming..." : "Confirm pickup"}
+                          onPress={() => performAction(() => submitChildPickup(row?.id, childLabel))}
+                          disabled={busy || !row?.id}
+                        />
+                      ) : null}
+                    </Card>
+                  );
+                })}
+              </View>
+            ) : (
+              <EmptyStateCard icon="child" title="No children to collect" />
+            )}
+          </Card>
+        ) : null}
+
+        {activeAction === "family" ? (
+          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            <SectionTitle title="Family Tree" />
+            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+              <Text style={churchLifeCardHeadingStyle}>Current family network</Text>
+              {familyRelationships.length ? (
+                <ScrollView
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator
+                  style={{ maxHeight: Math.min(320, viewportHeight * 0.32) }}
+                  contentContainerStyle={{ gap: spacing.sm, paddingRight: spacing.xs }}
+                >
+                  {familyRelationships.map((relationship) => {
+                    const related = relationship?.relatedMember || {};
+                    const relatedName = String(related?.fullName || related?.memberId || "").trim() || "Family member";
+                    return (
+                      <Card key={String(relationship?.id || relatedName)} style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }} padding={spacing.sm}>
+                        <Text style={{ color: palette.text, fontWeight: "700" }}>{relatedName}</Text>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {formatTokenLabel(relationship?.relationshipType || "OTHER")}
+                        </Text>
+                        <PrimaryButton
+                          label={busy ? "Updating..." : "Remove from tree"}
+                          variant="secondary"
+                          onPress={() => performAction(() => submitFamilyRelationshipRemove(relationship))}
+                          disabled={busy || !relationship?.id}
+                        />
+                      </Card>
+                    );
+                  })}
+                </ScrollView>
+              ) : (
+                <Body muted>No family members linked yet.</Body>
+              )}
+            </Card>
+            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+              <Text style={churchLifeCardHeadingStyle}>Add member from CRM</Text>
+              <TextField
+                label="Member search"
+                value={familySearch}
+                onChangeText={setFamilySearch}
+                placeholder="Member ID, phone, email, or name"
+                autoCapitalize="none"
+              />
+              <ChoicePillRow
+                options={CHURCH_FAMILY_RELATIONSHIP_OPTIONS}
+                value={familyRelationshipType}
+                onChange={(next) => setFamilyRelationshipType(String(next || "OTHER"))}
+              />
+              <PrimaryButton
+                label={familySearching ? "Searching..." : "Search CRM"}
+                variant="secondary"
+                onPress={() => {
+                  setError("");
+                  setFeedback("");
+                  searchFamilyMembers().catch((err) => setError(err?.message || "Could not search family candidates."));
+                }}
+                disabled={familySearching || busy || !String(familySearch || "").trim()}
+              />
+              {familyCandidates.length ? (
+                <ScrollView
+                  nestedScrollEnabled
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator
+                  style={{ maxHeight: Math.min(280, viewportHeight * 0.28) }}
+                  contentContainerStyle={{ gap: spacing.sm, paddingRight: spacing.xs }}
+                >
+                  {familyCandidates.map((member) => {
+                    const memberPk = String(member?.memberPk || "").trim();
+                    const memberLabel = String(member?.fullName || member?.memberId || "").trim() || "Member";
+                    return (
+                      <Card key={memberPk || memberLabel} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                        <Text style={{ color: palette.text, fontWeight: "700" }}>{memberLabel}</Text>
+                        <PrimaryButton
+                          label={busy ? "Saving..." : "Add to family tree"}
+                          onPress={() => performAction(() => submitFamilyRelationshipAdd(member))}
+                          disabled={busy || !memberPk || member?.alreadyRelated === true}
+                        />
+                      </Card>
+                    );
+                  })}
+                </ScrollView>
+              ) : null}
+            </Card>
+          </Card>
+        ) : null}
+
+        {activeAction === "household" ? (
+          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            <SectionTitle title="Household from CRM" />
+            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+              <Text style={churchLifeCardHeadingStyle}>Current household members</Text>
+              {householdChildren.length ? (
+                <View style={{ gap: spacing.sm }}>
+                  {householdChildren.map((child) => {
+                    const childId = String(child?.id || "").trim();
+                    const isEditingChild = childId && childId === editingHouseholdChildId;
+                    const childLabel = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || "Household member";
+                    return (
+                      <Card key={String(child?.id || childLabel)} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                        <Text style={{ color: palette.text, fontWeight: "700" }}>{childLabel}</Text>
+                        {isEditingChild ? (
+                          <View style={{ gap: spacing.xs }}>
+                            <TextField
+                              label="Child name"
+                              value={editingHouseholdChildName}
+                              onChangeText={setEditingHouseholdChildName}
+                              placeholder="Child name"
+                              autoCapitalize="words"
+                            />
+                            <View style={{ flexDirection: "row", gap: spacing.xs }}>
+                              <PrimaryButton
+                                label={busy ? "Saving..." : "Save name"}
+                                onPress={() => performAction(() => submitHouseholdChildEdit(child))}
+                                disabled={busy || !String(editingHouseholdChildName || "").trim()}
+                                style={{ flex: 1 }}
+                              />
+                              <PrimaryButton label="Cancel" variant="ghost" onPress={cancelHouseholdChildEdit} disabled={busy} style={{ flex: 1 }} />
+                            </View>
+                          </View>
+                        ) : (
+                          <View style={{ flexDirection: "row", gap: spacing.xs }}>
+                            <PrimaryButton
+                              label="Edit name"
+                              variant="secondary"
+                              onPress={() => {
+                                setError("");
+                                setFeedback("");
+                                startHouseholdChildEdit(child);
+                              }}
+                              disabled={busy || !childId}
+                              style={{ flex: 1 }}
+                            />
+                            <PrimaryButton
+                              label="Remove"
+                              variant="ghost"
+                              onPress={() => confirmHouseholdChildRemove(child)}
+                              disabled={busy || !childId}
+                              style={{ flex: 1 }}
+                            />
+                          </View>
+                        )}
+                      </Card>
+                    );
+                  })}
+                </View>
+              ) : (
+                <Body muted>No household members added yet.</Body>
+              )}
+            </Card>
+            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+              <Text style={churchLifeCardHeadingStyle}>Add from CRM</Text>
+              <TextField
+                label="Member search"
+                value={householdSearch}
+                onChangeText={setHouseholdSearch}
+                placeholder="Member ID, phone, email, or name"
+                autoCapitalize="none"
+              />
+              <ChoicePillRow
+                options={[
+                  { value: "CHILD", label: "Child" },
+                  { value: "SPOUSE", label: "Spouse" },
+                  { value: "SIBLING", label: "Sibling" },
+                  { value: "PARENT", label: "Parent" },
+                  { value: "OTHER", label: "Other" },
+                ]}
+                value={householdRelationship}
+                onChange={(next) => setHouseholdRelationship(String(next || "CHILD"))}
+              />
+              <PrimaryButton
+                label={householdSearching ? "Loading..." : String(householdSearch || "").trim() ? "Search CRM" : "Load CRM list"}
+                variant="secondary"
+                onPress={() => {
+                  setError("");
+                  setFeedback("");
+                  searchHouseholdMembers({ allowEmpty: true }).catch((err) => setError(err?.message || "Could not load CRM members."));
+                }}
+                disabled={householdSearching || busy}
+              />
+              {householdCandidates.length ? (
+                <View style={{ gap: spacing.sm }}>
+                  {householdCandidates.map((member) => {
+                    const memberPk = String(member?.memberPk || "").trim();
+                    const memberLabel = String(member?.fullName || member?.memberId || "").trim() || "Member";
+                    return (
+                      <Card key={memberPk || memberLabel} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                        <Text style={{ color: palette.text, fontWeight: "700" }}>{memberLabel}</Text>
+                        <PrimaryButton
+                          label={busy ? "Saving..." : "Add to household"}
+                          onPress={() => performAction(() => submitHouseholdMemberAdd(member))}
+                          disabled={busy || !memberPk || member?.alreadyLinked === true}
+                        />
+                      </Card>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </Card>
+          </Card>
+        ) : null}
+
+        {activeAction === "groups" ? (
+          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            <SectionTitle title="My groups" />
+            {groups.length ? (
+              <View style={{ gap: spacing.md }}>
+                <ChoicePillRow
+                  options={groups.map((group) => ({ value: group.id, label: group.name || "Group" }))}
+                  value={selectedGroup?.id || ""}
+                  onChange={setSelectedGroupId}
+                  mapLabel={(option) => option.label}
+                />
+                {groupMeetings.length ? (
+                  <View style={{ gap: spacing.sm }}>
+                    {groupMeetings.slice(0, 8).map((meeting) => (
+                      <Card key={String(meeting?.id || `${meeting?.meetingDate || ""}-${meeting?.status || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
+                        <Text style={{ color: palette.text, fontWeight: "700" }}>{formatDateLabel(meeting?.meetingDate || meeting?.startsAt)}</Text>
+                        {meeting?.location ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{meeting.location}</Text> : null}
+                      </Card>
+                    ))}
+                  </View>
+                ) : (
+                  <EmptyStateCard icon="people" title="No group meetings yet" />
+                )}
+              </View>
+            ) : (
+              <EmptyStateCard icon="people" title="No group assignment yet" />
+            )}
+          </Card>
+        ) : null}
+      </Screen>
+    );
+  }
 
   return (
     <Screen
-      footer={<PrimaryButton label="Open giving" variant="ghost" onPress={() => navigation.navigate("Give")} />}
-      contentContainerStyle={{ paddingBottom: spacing.xl }}
+      contentContainerStyle={{ paddingBottom: spacing.xl, flexGrow: 1 }}
       footerContainerStyle={{ paddingTop: spacing.sm }}
+      disableKeyboardAvoiding
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="ChurchLife" profile={profile} /> : null}
+      backgroundColor={memberPalette.background}
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={16}
     >
-      <BrandHeader />
-      <TopHeroHeader
-        tone="member"
-        badge="ChurPay Home"
-        title="Home"
-        subtitle="Check in, send apologies, manage family, and stay close to church life."
-        churchName={profile?.churchName}
-        actions={[
-          ...(canOpenStaffDesk ? [{ label: "Check-ins desk", onPress: () => navigation.navigate("AdminCheckIns") }] : []),
-          { label: "Giving", onPress: () => navigation.navigate("Give") },
-          { label: "History", onPress: () => navigation.navigate("MemberTransactions") },
-          { label: "Alerts", onPress: () => navigation.navigate("Notifications") },
-          { label: "Profile", onPress: () => navigation.navigate("Profile") },
-        ]}
-      />
-
-      <Card style={{ gap: spacing.sm }} padding={spacing.lg}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-          <View style={{ flex: 1, gap: spacing.xs }}>
-            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Your church hub</Text>
-            <Text style={{ color: palette.muted }}>
-              {status?.active ? "Your church home is ready with check-in, family, events, and prayer tools." : churchLifeAccessMessage(status)}
+      <View
+        style={{
+          minHeight: 36,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: spacing.sm,
+        }}
+      >
+        <Pressable
+          onPress={() => navigation.goBack?.()}
+          style={({ pressed }) => ({
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: memberPalette.card,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Ionicons name="chevron-back" size={18} color={memberPalette.muted} />
+        </Pressable>
+        <View style={{ flex: 1, alignItems: "center", gap: 2, paddingHorizontal: spacing.sm }}>
+          <Text
+            style={{
+              color: memberPalette.text,
+              fontFamily: Brand.fonts.display,
+              fontSize: 16,
+              lineHeight: 20,
+              letterSpacing: -0.48,
+            }}
+          >
+            Church Life
+          </Text>
+          {profile?.churchName ? (
+            <Text
+              numberOfLines={1}
+              style={{
+                color: memberPalette.muted,
+                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                fontSize: 11,
+                lineHeight: 14,
+                maxWidth: "100%",
+              }}
+            >
+              {profile.churchName}
             </Text>
-            {status?.memberId ? (
-              <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>Member ID: {status.memberId}</Text>
-            ) : null}
-            <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>{memberVolunteerRoleSummary}</Text>
-          </View>
-          <StatusChip label={status?.active ? "ACTIVE" : "LOCKED"} active={!!status?.active} />
+          ) : null}
         </View>
-        <PrimaryButton label={refreshing ? "Refreshing..." : "Refresh"} variant="secondary" onPress={onRefresh} disabled={refreshing} />
-      </Card>
+        <View style={{ width: 36 }} />
+      </View>
 
       <ErrorBanner message={error} />
 
@@ -5613,107 +9938,165 @@ function ChurchLifeScreen({ navigation, route }) {
 
       {!loading && !status?.active ? (
         <EmptyStateCard
-          icon="🔒"
+          icon="lock"
           title="Church Life is locked"
-          subtitle="Your church needs ACTIVE ChurPay Growth access. Giving still works normally."
           actionLabel="Go to giving"
           onAction={() => navigation.navigate("Give")}
         />
       ) : null}
 
       {!loading && status?.active ? (
-        <>
-          {memberHomeShortcuts.length ? (
-            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <View style={{ gap: spacing.xs }}>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Quick actions</Text>
-                <Text style={{ color: palette.muted }}>Start with the things most members do every week.</Text>
-              </View>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                {memberHomeShortcuts.map((shortcut) => (
-                  <Pressable
-                    key={shortcut.key}
-                    onPress={shortcut.onPress}
-                    style={({ pressed }) => ({
-                      flexBasis: "48%",
-                      flexGrow: 1,
-                      minHeight: 92,
-                      borderRadius: radius.md,
-                      borderWidth: 1,
-                      borderColor: shortcut.highlight ? palette.primary : palette.border,
-                      backgroundColor: shortcut.highlight ? palette.focus : palette.card,
-                      paddingVertical: spacing.md,
-                      paddingHorizontal: spacing.md,
-                      gap: spacing.xs,
-                      opacity: pressed ? 0.88 : 1,
-                    })}
-                  >
-                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{shortcut.label}</Text>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{shortcut.meta}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </Card>
-          ) : null}
-
-          {homeWorkspaceCards.length ? (
-            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <View style={{ gap: spacing.xs }}>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Choose a space</Text>
-                <Text style={{ color: palette.muted }}>Open one focused part of church life at a time instead of everything at once.</Text>
-              </View>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                {homeWorkspaceCards.map((workspace) => (
-                  <Pressable
-                    key={workspace.key}
-                    onPress={() => {
-                      setActiveWorkspace(workspace.key);
-                      if (workspace.defaultAction) setActiveAction(String(workspace.defaultAction));
-                    }}
-                    style={({ pressed }) => ({
-                      flexBasis: homeWorkspaceCards.length === 1 ? "100%" : "48%",
-                      flexGrow: 1,
-                      minHeight: 130,
-                      borderRadius: radius.md,
-                      borderWidth: 1,
-                      borderColor: workspace.selected ? palette.primary : palette.border,
-                      backgroundColor: workspace.selected ? palette.focus : palette.card,
-                      paddingVertical: spacing.md,
-                      paddingHorizontal: spacing.md,
-                      gap: spacing.sm,
-                      opacity: pressed ? 0.88 : 1,
-                    })}
-                  >
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                      <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{workspace.label}</Text>
-                      <StatusChip
-                        label={`${workspace.actionKeys.length} tool${workspace.actionKeys.length === 1 ? "" : "s"}`}
-                        active={workspace.selected}
-                      />
-                    </View>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{workspace.description}</Text>
-                    <Text style={{ color: workspace.selected ? palette.primary : palette.text, fontWeight: "700", fontSize: typography.small }}>
-                      {workspace.summary}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              {activeWorkspaceActions.length ? (
-                <View style={{ gap: spacing.xs }}>
-                  <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>{`${activeWorkspaceLabel} tools`}</Text>
-                  <ChoicePillRow
-                    options={activeWorkspaceActions.map((item) => ({ value: item.key, label: item.label }))}
-                    value={activeAction}
-                    onChange={(next) => setActiveAction(String(next))}
-                  />
+        <View
+          style={{
+            minHeight: Math.max(520, viewportHeight - (showMemberTabs ? 220 : 150)),
+            justifyContent: "center",
+            gap: spacing.xl + spacing.md,
+            paddingTop: spacing.lg,
+            paddingBottom: spacing.xl,
+          }}
+        >
+          <View style={{ gap: spacing.xl + spacing.sm }}>
+          <View style={{ gap: spacing.lg }}>
+            <Text
+              style={{
+                color: memberPalette.muted,
+                fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                fontSize: 10,
+                letterSpacing: 1.6,
+                textTransform: "uppercase",
+                paddingHorizontal: spacing.lg,
+              }}
+            >
+              Actions
+            </Text>
+            {canCheckInFromHome ? (
+              <Pressable
+                onPress={() => openChurchLifeAction("checkin")}
+                style={({ pressed }) => ({
+	                  minHeight: 64,
+                  borderRadius: radius.pill,
+                  backgroundColor: memberPalette.primary,
+                  paddingHorizontal: spacing.lg,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  opacity: pressed ? 0.86 : 1,
+                })}
+              >
+                <Text
+                  style={{
+                    color: memberPalette.onPrimary,
+                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+	                  fontSize: 16,
+                  }}
+                >
+                  Check in
+                </Text>
+                <View
+                  style={{
+	                    width: 28,
+	                    height: 28,
+	                    borderRadius: 14,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: memberPalette.focus,
+                  }}
+                >
+	                  <Ionicons name="arrow-forward" size={16} color={memberPalette.onPrimary} />
                 </View>
-              ) : null}
-            </Card>
-          ) : null}
+              </Pressable>
+            ) : null}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+              {churchLifeSecondaryActions.map((item) => (
+                <Pressable
+                  key={item.key}
+                  onPress={() => openChurchLifeAction(item.key)}
+                  style={({ pressed }) => ({
+	                    minHeight: 56,
+                    width: "48.8%",
+                    borderRadius: radius.pill,
+                    borderWidth: 1,
+                    borderColor: memberPalette.border,
+                    backgroundColor: memberPalette.card,
+                    paddingHorizontal: spacing.md,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: spacing.xs,
+                    opacity: pressed ? 0.72 : 1,
+                  })}
+                >
+	                  <Ionicons name={item.icon} size={16} color={memberPalette.primary} />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: memberPalette.text,
+                      fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+	                      fontSize: 14.5,
+                    }}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
 
-          {hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
+	          <View style={{ gap: spacing.md }}>
+            <Text
+              style={{
+                color: memberPalette.muted,
+                fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                fontSize: 10,
+                letterSpacing: 1.6,
+                textTransform: "uppercase",
+                paddingHorizontal: spacing.lg,
+              }}
+            >
+              This Sunday
+            </Text>
+            <Pressable
+              onPress={() => openChurchLifeAction("checkin")}
+              style={({ pressed }) => ({
+                borderRadius: radius.md,
+                borderWidth: 1,
+                borderColor: memberPalette.border,
+                backgroundColor: memberPalette.card,
+	                minHeight: 82,
+	                paddingVertical: spacing.lg,
+                paddingHorizontal: spacing.lg,
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: spacing.md,
+                opacity: pressed ? 0.82 : 1,
+              })}
+            >
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text
+                  style={{
+                    color: memberPalette.text,
+                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+	                    fontSize: 15,
+                  }}
+                >
+                  {sundayCardLabel}
+                </Text>
+                {selectedService?.startsAt ? (
+	                  <Text style={{ color: memberPalette.muted, fontSize: 12, fontFamily: Brand.fonts.body }}>
+                    {formatDateTimeLabel(selectedService.startsAt)}
+                  </Text>
+                ) : null}
+              </View>
+              <StatusChip label={sundayStatus.label} active={sundayStatus.active} />
+            </Pressable>
+          </View>
+
+          </View>
+
+          {false && hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.md}>
-              <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>
+              <Text style={churchLifeCardHeadingStyle}>
                 Volunteer terms pending
               </Text>
               <Text style={{ color: palette.muted, fontSize: typography.small }}>
@@ -5723,9 +10106,9 @@ function ChurchLifeScreen({ navigation, route }) {
             </Card>
           ) : null}
 
-          {activeAction === "events" ? (
+          {shouldShowChurchLifeDetails && activeAction === "events" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Upcoming events" subtitle="Published events from your church." />
+              <SectionTitle title="Upcoming events" />
               {events.length ? (
                 <View style={{ gap: spacing.md }}>
                   {events.map((event) => {
@@ -5782,7 +10165,7 @@ function ChurchLifeScreen({ navigation, route }) {
                           : null}
                         {isTicketed ? (
                           <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                            Ticketed event. Tap Buy ticket to pay with PayFast.
+                            Ticketed event
                           </Text>
                         ) : null}
                         {hasCapacity ? (
@@ -5861,14 +10244,14 @@ function ChurchLifeScreen({ navigation, route }) {
                   })}
                 </View>
               ) : (
-                <EmptyStateCard icon="📅" title="No events right now" subtitle="Your church will post events here." />
+                <EmptyStateCard icon="calendar" title="No events right now" />
               )}
             </Card>
           ) : null}
 
-          {activeAction === "groups" ? (
+          {shouldShowChurchLifeDetails && activeAction === "groups" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="My groups" subtitle="Track your group role and meeting attendance." />
+              <SectionTitle title="My groups" />
               {groups.length ? (
                 <View style={{ gap: spacing.md }}>
                   <ChoicePillRow
@@ -5888,7 +10271,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       }}
                       padding={spacing.md}
                     >
-                      <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
+                      <Text style={churchLifeCardHeadingStyle}>
                         {selectedGroup?.name || "Group"}
                       </Text>
                       <Text style={{ color: palette.muted, fontSize: typography.small }}>
@@ -5947,22 +10330,22 @@ function ChurchLifeScreen({ navigation, route }) {
                       ))}
                     </View>
                   ) : (
-                    <EmptyStateCard icon="👥" title="No group meetings yet" subtitle="Your leader will publish upcoming meetings here." />
+                    <EmptyStateCard icon="people" title="No group meetings yet" />
                   )}
                 </View>
               ) : (
-                <EmptyStateCard icon="👥" title="No group assignment yet" subtitle="Ask your church admin to assign you to a group." />
+                <EmptyStateCard icon="people" title="No group assignment yet" />
               )}
             </Card>
           ) : null}
 
-          {activeAction === "volunteer" ? (
+          {shouldShowChurchLifeDetails && activeAction === "volunteer" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Volunteer ministry" subtitle="See your current roles and rota assignments." />
+              <SectionTitle title="Volunteer ministry" />
 
               {hasPendingVolunteerTerms ? (
                 <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.md}>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
+                  <Text style={churchLifeCardHeadingStyle}>
                     Terms acceptance required
                   </Text>
                   <Text style={{ color: palette.muted, fontSize: typography.small }}>
@@ -5993,7 +10376,7 @@ function ChurchLifeScreen({ navigation, route }) {
                         padding={spacing.md}
                       >
                         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
+                          <Text style={churchLifeCardHeadingStyle}>
                             {`${ministryName} (${roleName})`}
                           </Text>
                           <StatusChip label={statusText} active={statusText === "ACTIVE" || statusText === "REVIEW_DUE"} />
@@ -6041,15 +10424,14 @@ function ChurchLifeScreen({ navigation, route }) {
                 </View>
               ) : (
                 <EmptyStateCard
-                  icon="🤝"
+                  icon="handshake"
                   title="No volunteer roles yet"
-                  subtitle="Your pastor/admin will assign ministry roles here."
                 />
               )}
 
               {volunteerLocationSummary.length ? (
                 <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-                  <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Where you are serving</Text>
+                  <Text style={churchLifeCardHeadingStyle}>Where you are serving</Text>
                   {volunteerLocationSummary.map((item) => (
                     <Text key={item} style={{ color: palette.muted, fontSize: typography.small }}>
                       {`• ${item}`}
@@ -6059,7 +10441,7 @@ function ChurchLifeScreen({ navigation, route }) {
               ) : null}
 
               <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Today&apos;s rota</Text>
+                <Text style={churchLifeCardHeadingStyle}>Today&apos;s rota</Text>
                 {todayVolunteerSchedules.length ? (
                   <View style={{ gap: spacing.sm }}>
                     {todayVolunteerSchedules.map((row) => (
@@ -6115,10 +10497,10 @@ function ChurchLifeScreen({ navigation, route }) {
             </Card>
           ) : null}
 
-          {activeAction === "checkin" || activeAction === "apologies" ? (
+          {shouldShowChurchLifeDetails && (activeAction === "checkin" || activeAction === "apologies") ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
               <View style={{ gap: spacing.xs }}>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Select service</Text>
+                <Text style={churchLifePrimaryHeadingStyle}>Select service</Text>
                 <Text style={{ color: palette.muted }}>Check-in and apologies are tied to one service.</Text>
               </View>
 
@@ -6162,14 +10544,14 @@ function ChurchLifeScreen({ navigation, route }) {
                   </Card>
                 </>
               ) : (
-                <EmptyStateCard icon="⛪" title="No published services" subtitle="Ask your church admin to publish at least one service." />
+                <EmptyStateCard icon="church" title="No published services" />
               )}
             </Card>
           ) : null}
 
-          {activeAction === "children" ? (
+          {shouldShowChurchLifeDetails && activeAction === "children" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Children pickup" subtitle="Collect your checked-in children after service." />
+              <SectionTitle title="Children pickup" />
               {childrenCheckIns.length ? (
                 <View style={{ gap: spacing.sm }}>
                   {childrenCheckIns.map((row) => {
@@ -6205,24 +10587,20 @@ function ChurchLifeScreen({ navigation, route }) {
                 </View>
               ) : (
                 <EmptyStateCard
-                  icon="🧒"
+                  icon="child"
                   title="No children to collect"
-                  subtitle="When a teacher checks in your child, pickup will appear here."
                 />
               )}
             </Card>
           ) : null}
 
-          {activeAction === "family" ? (
+          {shouldShowChurchLifeDetails && activeAction === "family" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle
-                title="Family Tree"
-                subtitle="Build your real family network from church CRM profiles, even when relatives live at different addresses."
-              />
+              <SectionTitle title="Family Tree" />
 
               <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                  <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Current family network</Text>
+                  <Text style={churchLifeCardHeadingStyle}>Current family network</Text>
                   <StatusChip
                     label={`${familySummary.total} link${familySummary.total === 1 ? "" : "s"}`}
                     active={familySummary.total > 0}
@@ -6240,9 +10618,12 @@ function ChurchLifeScreen({ navigation, route }) {
                     {familyLaneGroups.map((lane) => (
                       <Card key={lane.key} style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.sm}>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>
-                            {`${lane.icon} ${lane.label}`}
-                          </Text>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, flex: 1 }}>
+                            <Ionicons name={lane.icon} size={15} color={palette.primary} />
+                            <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>
+                              {lane.label}
+                            </Text>
+                          </View>
                           <StatusChip
                             label={`${lane.rows.length} ${lane.rows.length === 1 ? "member" : "members"}`}
                             active
@@ -6293,8 +10674,7 @@ function ChurchLifeScreen({ navigation, route }) {
               </Card>
 
               <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Add member from CRM</Text>
-                <Body muted>Only members in your church can be linked. Use exact member ID or phone for faster match.</Body>
+                <Text style={churchLifeCardHeadingStyle}>Add member from CRM</Text>
                 <TextField
                   label="Member search"
                   value={familySearch}
@@ -6359,21 +10739,18 @@ function ChurchLifeScreen({ navigation, route }) {
                     })}
                   </View>
                 ) : (
-                  <Body muted>Search CRM to find church members and build your family tree.</Body>
+                  <Body muted>No matches yet.</Body>
                 )}
               </Card>
             </Card>
           ) : null}
 
-          {activeAction === "household" ? (
+          {shouldShowChurchLifeDetails && activeAction === "household" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle
-                title="Household from CRM"
-                subtitle="Household is for members who live at the same address. Use Family Tree for relatives living elsewhere."
-              />
+              <SectionTitle title="Household from CRM" />
 
               <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Current household members</Text>
+                <Text style={churchLifeCardHeadingStyle}>Current household members</Text>
                 {householdChildren.length ? (
                   <View style={{ gap: spacing.sm }}>
                     {householdChildren.map((child) => {
@@ -6459,8 +10836,7 @@ function ChurchLifeScreen({ navigation, route }) {
               </Card>
 
               <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>Add from CRM</Text>
-                <Body muted>Children are prioritized. Search by name, phone, email, or member ID if needed.</Body>
+                <Text style={churchLifeCardHeadingStyle}>Add from CRM</Text>
                 <TextField
                   label="Member search"
                   value={householdSearch}
@@ -6529,15 +10905,15 @@ function ChurchLifeScreen({ navigation, route }) {
                     })}
                   </View>
                 ) : (
-                  <Body muted>Use search or load CRM list to choose children you can add to your household.</Body>
+                  <Body muted>No matches yet.</Body>
                 )}
               </Card>
             </Card>
           ) : null}
 
-          {activeAction === "checkin" ? (
+          {shouldShowChurchLifeDetails && activeAction === "checkin" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Check in" subtitle="Track in-person attendance quickly." />
+              <SectionTitle title="Check in" />
               <TextField
                 label="Notes (optional)"
                 value={checkInNotes}
@@ -6548,20 +10924,26 @@ function ChurchLifeScreen({ navigation, route }) {
             </Card>
           ) : null}
 
-          {activeAction === "apologies" ? (
+          {shouldShowChurchLifeDetails && activeAction === "apologies" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Submit apology" subtitle="Tell your church if you cannot attend this service." />
+              <SectionTitle title="Submit apology" />
               <ChoicePillRow
                 options={CHURCH_LIFE_APOLOGY_REASONS.map((reason) => ({ value: reason, label: reason }))}
-                value={apologyReason}
-                onChange={(next) => setApologyReason(String(next))}
+                value={apologyReason || ""}
+                onChange={(next) => {
+                  const nextReason = String(next || "");
+                  setApologyReason(nextReason);
+                  if (nextReason !== "Other") setApologyCustomReason("");
+                }}
               />
-              <TextField
-                label="Reason (optional)"
-                value={apologyReason}
-                onChangeText={setApologyReason}
-                placeholder="Reason"
-              />
+              {apologyReason === "Other" ? (
+                <TextField
+                  label="Other reason"
+                  value={apologyCustomReason}
+                  onChangeText={setApologyCustomReason}
+                  placeholder="Type your reason"
+                />
+              ) : null}
               <View style={{ gap: spacing.xs }}>
                 <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "600" }}>Message (optional)</Text>
                 <TextInput
@@ -6592,9 +10974,20 @@ function ChurchLifeScreen({ navigation, route }) {
             </Card>
           ) : null}
 
-          {activeAction === "prayer" ? (
+          {shouldShowChurchLifeDetails && activeAction === "prayer" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Prayer request" subtitle="Sensitive categories default to restricted visibility." />
+              <SectionTitle title="Prayer request" />
+              <ChoicePillRow
+                options={[
+                  { value: "NORMAL", label: "Normal" },
+                  { value: "URGENT", label: "Urgent" },
+                ]}
+                value={prayerUrgency}
+                onChange={(next) => setPrayerUrgency(String(next || "NORMAL"))}
+              />
+              {prayerUrgency === "URGENT" ? (
+                <Text style={{ color: palette.primary, fontSize: typography.small, lineHeight: 18 }}>Urgent</Text>
+              ) : null}
               <ChoicePillRow
                 options={CHURCH_LIFE_PRAYER_CATEGORIES.map((category) => ({
                   value: category,
@@ -6648,7 +11041,7 @@ function ChurchLifeScreen({ navigation, route }) {
               />
 
               <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>My recent requests</Text>
+                <Text style={churchLifeCardHeadingStyle}>My recent requests</Text>
                 {prayerRequests.length ? (
                   <View style={{ gap: spacing.sm }}>
                     {prayerRequests.slice(0, 5).map((item) => (
@@ -6680,7 +11073,7 @@ function ChurchLifeScreen({ navigation, route }) {
               </Card>
             </Card>
           ) : null}
-        </>
+        </View>
       ) : null}
 
       <Modal
@@ -6718,11 +11111,20 @@ function ChurchLifeScreen({ navigation, route }) {
             ) : eventTicketData?.error ? (
               <View style={{ gap: spacing.sm }}>
                 <ErrorBanner message={eventTicketData.error} />
-                <PrimaryButton
-                  label="Close"
-                  variant="secondary"
+                <Pressable
                   onPress={closeEventTicketModal}
-                />
+                  style={({ pressed }) => ({
+                    alignSelf: "center",
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: pressed ? palette.border : "transparent",
+                  })}
+                >
+                  <Text style={{ color: palette.muted, fontSize: 18, lineHeight: 20 }}>✕</Text>
+                </Pressable>
               </View>
             ) : activeEventTicket ? (
               <View style={{ gap: spacing.sm }}>
@@ -6836,17 +11238,40 @@ function ChurchLifeScreen({ navigation, route }) {
                   }
                   disabled={eventTicketSubmitting || eventTicketLoading}
                 />
-                <PrimaryButton
-                  label="Close"
-                  variant="secondary"
+                <Pressable
                   onPress={closeEventTicketModal}
                   disabled={eventTicketSubmitting}
-                />
+                  style={({ pressed }) => ({
+                    alignSelf: "center",
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: pressed ? palette.border : "transparent",
+                    opacity: eventTicketSubmitting ? 0.4 : 1,
+                  })}
+                >
+                  <Text style={{ color: palette.muted, fontSize: 18, lineHeight: 20 }}>✕</Text>
+                </Pressable>
               </View>
             ) : (
               <View style={{ gap: spacing.sm }}>
                 <Text style={{ color: palette.muted }}>No ticket data yet.</Text>
-                <PrimaryButton label="Close" variant="secondary" onPress={closeEventTicketModal} />
+                <Pressable
+                  onPress={closeEventTicketModal}
+                  style={({ pressed }) => ({
+                    alignSelf: "center",
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: pressed ? palette.border : "transparent",
+                  })}
+                >
+                  <Text style={{ color: palette.muted, fontSize: 18, lineHeight: 20 }}>✕</Text>
+                </Pressable>
               </View>
             )}
           </Card>
@@ -6901,7 +11326,20 @@ function ChurchLifeScreen({ navigation, route }) {
                 />
               ) : null}
             </View>
-            <PrimaryButton label="Close" variant="secondary" onPress={closeEventPosterPreview} />
+            <Pressable
+              onPress={closeEventPosterPreview}
+              style={({ pressed }) => ({
+                alignSelf: "center",
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: pressed ? palette.border : "transparent",
+              })}
+            >
+              <Text style={{ color: palette.muted, fontSize: 18, lineHeight: 20 }}>✕</Text>
+            </Pressable>
           </Card>
         </View>
       </Modal>
@@ -6910,11 +11348,14 @@ function ChurchLifeScreen({ navigation, route }) {
 }
 
 function ConfirmScreen({ navigation, route }) {
-  const { spacing, palette, typography } = useTheme();
+  const { spacing, palette, typography, radius } = useTheme();
   const { profile } = useContext(AuthContext);
   const [submitting, setSubmitting] = useState(false);
   const [cashSubmitting, setCashSubmitting] = useState(false);
+  const [recurringSubmitting, setRecurringSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [otherOptionsOpen, setOtherOptionsOpen] = useState(false);
+  const [activeOptionTab, setActiveOptionTab] = useState("card");
   const fund = route.params?.fund;
   const amount = route.params?.amount;
   const externalGiving = route.params?.externalGiving || null;
@@ -6935,9 +11376,62 @@ function ConfirmScreen({ navigation, route }) {
   const [recurringFrequency, setRecurringFrequency] = useState("monthly");
   const [recurringCycles, setRecurringCycles] = useState("0");
   const [recurringBillingDate, setRecurringBillingDate] = useState(formatDateInput(new Date()));
-  const [recurringSubmitting, setRecurringSubmitting] = useState(false);
   const canSaveCard = Boolean(profile?.email) && !isExternalGiving;
   const hasSavedCard = Boolean(profile?.hasSavedCard) && !isExternalGiving;
+  const preferredPaymentProvider = String(process.env.EXPO_PUBLIC_PAYMENT_PROVIDER || "").trim().toLowerCase();
+  const paymentProviderLabel = preferredPaymentProvider === "paystack" ? "Paystack" : "secure checkout";
+  const primaryPaymentLabel = preferredPaymentProvider === "paystack" ? "Pay with Paystack" : "Pay securely";
+  const openingPaymentLabel = preferredPaymentProvider === "paystack" ? "Opening Paystack..." : "Opening payment...";
+  const savedMethodProviderLabel = preferredPaymentProvider === "paystack" ? "Paystack" : "payment provider";
+  const savedMethodBrandRaw =
+    profile?.savedCardBrand ||
+    profile?.cardBrand ||
+    profile?.paymentCardBrand ||
+    profile?.paystackCardBrand ||
+    profile?.payfastCardBrand ||
+    "";
+  const savedMethodLast4 = String(
+    profile?.savedCardLast4 ||
+      profile?.cardLast4 ||
+      profile?.paymentCardLast4 ||
+      profile?.paystackCardLast4 ||
+      profile?.payfastCardLast4 ||
+      ""
+  )
+    .replace(/\D/g, "")
+    .slice(-4);
+  const savedMethodBrand = (() => {
+    const normalized = String(savedMethodBrandRaw || "").trim().toLowerCase();
+    if (normalized.includes("master")) return "Mastercard";
+    if (normalized.includes("visa")) return "Visa";
+    return hasSavedCard ? "Card" : "Card";
+  })();
+  const savedMethodLabel = hasSavedCard
+    ? `${savedMethodBrand}${savedMethodLast4 ? ` ending ${savedMethodLast4}` : ""}`
+    : canSaveCard
+      ? `Save a ${savedMethodProviderLabel} method during checkout`
+      : "No saved method";
+  const optionTabs = useMemo(
+    () => [
+      ...(hasSavedCard || canSaveCard
+        ? [{ key: "card", label: "Saved\nmethod", icon: "card-outline", iconActive: "card" }]
+        : []),
+      ...(!isExternalGiving
+        ? [{ key: "recurring", label: "Recurring", icon: "sync-outline", iconActive: "sync" }]
+        : []),
+      { key: "cash", label: "Record\ncash", icon: "cash-outline", iconActive: "cash" },
+      ...(!isExternalGiving
+        ? [{ key: "link", label: "Share\nlink", icon: "share-social-outline", iconActive: "share-social" }]
+        : []),
+    ],
+    [canSaveCard, hasSavedCard, isExternalGiving]
+  );
+
+  useEffect(() => {
+    if (!otherOptionsOpen) return;
+    if (optionTabs.some((tab) => tab.key === activeOptionTab)) return;
+    setActiveOptionTab(optionTabs[0]?.key || "cash");
+  }, [activeOptionTab, optionTabs, otherOptionsOpen]);
 
   const createIntent = async ({ useSavedCard = false } = {}) => {
     try {
@@ -6959,21 +11453,26 @@ function ConfirmScreen({ navigation, route }) {
       const payload = res?.data || res || {};
       const checkoutUrl = payload?.checkoutUrl || payload?.paymentUrl;
       if (checkoutUrl) {
-        navigation.navigate("Pending", {
-          intent: {
-            ...payload,
-            paymentIntentId: payload?.paymentIntentId || payload?.id || null,
-            mPaymentId: payload?.mPaymentId || payload?.m_payment_id || null,
-            fundName: payload?.fund?.name || fund?.name || null,
-            recipientChurchName: payload?.church?.name || recipientChurchName || null,
-            pricing: payload?.pricing || {
-              donationAmount: Number(payload?.amount || pricing.donationAmount),
-              churpayFee: Number(payload?.processingFee || pricing.churpayFee),
-              totalCharged: Number(payload?.totalCharged || pricing.totalCharged),
-            },
+        const intent = {
+          ...payload,
+          provider: payload?.provider || payload?.meta?.provider || preferredPaymentProvider || null,
+          mode: payload?.mode || payload?.meta?.mode || null,
+          credentialSource: payload?.credentialSource || payload?.meta?.credentialSource || null,
+          paymentIntentId: payload?.paymentIntentId || payload?.id || null,
+          mPaymentId: payload?.mPaymentId || payload?.m_payment_id || null,
+          fundName: payload?.fund?.name || fund?.name || null,
+          recipientChurchName: payload?.church?.name || recipientChurchName || null,
+          pricing: payload?.pricing || {
+            donationAmount: Number(payload?.amount || pricing.donationAmount),
+            churpayFee: Number(payload?.processingFee || pricing.churpayFee),
+            totalCharged: Number(payload?.totalCharged || pricing.totalCharged),
           },
+        };
+        navigation.navigate("PaymentCheckout", {
+          checkoutUrl,
+          provider: intent.provider,
+          intent,
         });
-        await Linking.openURL(checkoutUrl);
       } else {
         throw new Error("Checkout link missing");
       }
@@ -7012,12 +11511,16 @@ function ConfirmScreen({ navigation, route }) {
       const checkoutUrl = data?.checkoutUrl || res?.checkoutUrl || data?.paymentUrl || res?.paymentUrl;
       const setupPaymentIntentId = data?.setupPaymentIntentId || res?.setupPaymentIntentId;
       const mPaymentId = data?.mPaymentId || res?.mPaymentId;
+      const checkoutProvider = data?.provider || data?.meta?.provider || res?.provider || preferredPaymentProvider || null;
+
+      setOtherOptionsOpen(false);
 
       if (setupPaymentIntentId || mPaymentId) {
         navigation.navigate("Pending", {
           intent: {
             paymentIntentId: setupPaymentIntentId,
             mPaymentId,
+            provider: checkoutProvider,
             pricing: data?.pricing || pricing,
             amount: Number(amount),
           },
@@ -7025,7 +11528,7 @@ function ConfirmScreen({ navigation, route }) {
       }
 
       if (checkoutUrl) {
-        await Linking.openURL(checkoutUrl);
+        await openIntegratedCheckout(checkoutUrl, { provider: checkoutProvider });
       } else {
         throw new Error("Recurring checkout link missing");
       }
@@ -7057,6 +11560,7 @@ function ConfirmScreen({ navigation, route }) {
             serviceDate,
             notes: notes?.trim() ? notes.trim() : undefined,
           });
+      setOtherOptionsOpen(false);
       navigation.replace("CashReceipt", { cash: res });
     } catch (e) {
       setError(e?.message || "Could not save cash giving");
@@ -7065,215 +11569,673 @@ function ConfirmScreen({ navigation, route }) {
     }
   };
 
-  return (
-    <Screen
-      footer={
-        <View style={{ gap: spacing.md }}>
-          {hasSavedCard ? (
-            <PrimaryButton
-              label={submitting ? "Opening saved card..." : "Pay with saved card"}
-              onPress={() => createIntent({ useSavedCard: true })}
-              disabled={submitting || cashSubmitting || recurringSubmitting}
-            />
-          ) : null}
-          <PrimaryButton
-            label={submitting ? "Opening PayFast..." : saveCard ? "Pay with PayFast (save card)" : "Pay with PayFast"}
-            onPress={() => createIntent({ useSavedCard: false })}
-            disabled={submitting || cashSubmitting || recurringSubmitting}
-          />
-          {!isExternalGiving ? (
-            <PrimaryButton
-              label={recurringSubmitting ? "Opening recurring setup..." : "Set up recurring with PayFast"}
-              variant="secondary"
-              onPress={createRecurring}
-              disabled={submitting || cashSubmitting || recurringSubmitting}
-            />
-          ) : null}
-          {!isExternalGiving ? (
-            <PrimaryButton
-              label="Share a giving link (someone else pays)"
-              variant="ghost"
-              onPress={() =>
-                navigation.navigate("GivingLink", {
-                  fund,
-                  amount: Number(amount),
-                })
-              }
-              disabled={submitting || cashSubmitting || recurringSubmitting}
-            />
-          ) : null}
-          <PrimaryButton
-            label={cashSubmitting ? "Saving cash record..." : "Record as Cash (now)"}
-            variant="secondary"
-            onPress={() => saveCash("recorded")}
-            disabled={submitting || cashSubmitting || recurringSubmitting}
-          />
-          <PrimaryButton
-            label={cashSubmitting ? "Saving..." : "Prepare Cash (for service)"}
-            variant="ghost"
-            onPress={() => saveCash("prepared")}
-            disabled={submitting || cashSubmitting || recurringSubmitting}
-          />
-          <PrimaryButton label="Back" variant="ghost" onPress={() => navigation.goBack()} />
-        </View>
-      }
-    >
-      <BrandHeader />
-      <SectionTitle
-        title={isExternalGiving ? "Confirm external payment" : "Confirm payment"}
-        subtitle={
-          isExternalGiving
-            ? "You are giving to another church as a donor. Review details before PayFast."
-            : "Review your giving details before redirecting to PayFast."
-        }
-        churchName={recipientChurchName}
-      />
-      <Card style={{ gap: spacing.md }}>
-        {isExternalGiving ? (
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <Text style={{ color: palette.muted }}>Recipient church</Text>
-            <Text style={{ color: palette.text, fontWeight: "700", maxWidth: "65%", textAlign: "right" }}>
-              {recipientChurchName}
-            </Text>
-          </View>
-        ) : null}
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.muted }}>Fund</Text>
-          <Text style={{ color: palette.text, fontWeight: "700", maxWidth: "65%", textAlign: "right" }}>{fund?.name || "-"}</Text>
-        </View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.muted }}>Donation</Text>
-          <Text style={{ color: palette.text, fontWeight: "700" }}>{money(pricing.donationAmount)}</Text>
-        </View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.muted }}>Churpay fee</Text>
-          <Text style={{ color: palette.text, fontWeight: "700" }}>{money(pricing.churpayFee)}</Text>
-        </View>
-        <View style={{ height: 1, backgroundColor: palette.border }} />
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.text, fontWeight: "700" }}>Total today</Text>
-          <Text style={{ color: palette.text, fontWeight: "800" }}>{money(pricing.totalCharged)}</Text>
-        </View>
-        <Text style={{ color: palette.muted, fontSize: typography.small }}>You will be redirected securely to PayFast to complete this payment.</Text>
-        <View style={{ height: 1, backgroundColor: palette.border }} />
-        {canSaveCard ? (
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <View style={{ flex: 1, paddingRight: spacing.md }}>
-              <Text style={{ color: palette.text, fontWeight: "700" }}>Save card for next time</Text>
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                PayFast will remember your card so you can check out faster next time.
-              </Text>
-            </View>
-            <Switch
-              value={!!saveCard}
-              onValueChange={setSaveCard}
-              disabled={submitting || cashSubmitting || recurringSubmitting}
-              trackColor={{ false: "#334155", true: palette.primary }}
-              thumbColor={saveCard ? "#ffffff" : "#cbd5e1"}
-            />
-          </View>
-        ) : (
-          <Text style={{ color: palette.muted, fontSize: typography.small }}>
-            {isExternalGiving ? "Saved-card checkout is only available for your own church." : "Add an email in Profile to enable saved card checkouts."}
+  if (otherOptionsOpen) {
+    const activeOption = optionTabs.find((tab) => tab.key === activeOptionTab) || optionTabs[0] || null;
+    return (
+      <Screen
+        horizontalPadding={28}
+        verticalPadding={18}
+        sectionGap={spacing.lg}
+        backgroundColor={Brand.colors.light.background}
+      >
+        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Pressable
+            onPress={() => setOtherOptionsOpen(false)}
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: Brand.colors.light.card,
+              opacity: pressed ? 0.72 : 1,
+            })}
+          >
+            <Ionicons name="chevron-back" size={18} color={Brand.colors.light.muted} />
+          </Pressable>
+          <Text
+            style={{
+              color: Brand.colors.light.text,
+              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+              fontSize: 16,
+              lineHeight: 20,
+            }}
+          >
+            Other options
           </Text>
-        )}
-      </Card>
+          <View style={{ width: 36 }} />
+        </View>
 
-      {!isExternalGiving ? (
-      <Card style={{ gap: spacing.md }}>
-        <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Recurring setup</Text>
-          <Text style={{ color: palette.muted }}>
-            Set this amount to repeat automatically via PayFast. You will approve once now to activate it.
+        <View style={{ gap: spacing.sm }}>
+          <Text
+            style={{
+              color: Brand.colors.light.muted,
+              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+              fontSize: 10,
+              letterSpacing: 1.7,
+              textTransform: "uppercase",
+            }}
+          >
+            {fund?.name || "Giving"}
+          </Text>
+          <Text
+            style={{
+              color: Brand.colors.light.text,
+              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+              fontSize: 28,
+              lineHeight: 32,
+              letterSpacing: -0.8,
+            }}
+          >
+            {money(Number(amount || 0))}
           </Text>
         </View>
-        <View style={{ flexDirection: "row", gap: spacing.xs, flexWrap: "wrap" }}>
-          {RECURRING_FREQUENCY_OPTIONS.map((option) => {
-            const active = recurringFrequency === option.code;
+
+        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          {optionTabs.map((tab) => {
+            const isActive = activeOptionTab === tab.key;
             return (
               <Pressable
-                key={option.code}
-                onPress={() => setRecurringFrequency(option.code)}
-                style={{
-                  paddingVertical: spacing.xs,
-                  paddingHorizontal: spacing.md,
-                  borderRadius: 999,
+                key={tab.key}
+                onPress={() => setActiveOptionTab(tab.key)}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  minHeight: 58,
+                  borderRadius: radius.lg,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 5,
+                  backgroundColor: isActive ? Brand.colors.light.text : Brand.colors.light.card,
                   borderWidth: 1,
-                  borderColor: active ? palette.primary : palette.border,
-                  backgroundColor: active ? palette.focus : palette.card,
-                }}
+                  borderColor: isActive ? Brand.colors.light.text : Brand.colors.light.border,
+                  opacity: pressed ? 0.76 : 1,
+                })}
               >
-                <Text style={{ color: active ? palette.primary : palette.text, fontWeight: "700", fontSize: typography.small }}>
-                  {option.label}
+                <Ionicons
+                  name={isActive ? tab.iconActive : tab.icon}
+                  size={18}
+                  color={isActive ? Brand.colors.light.background : palette.primary}
+                />
+                <Text
+                  numberOfLines={2}
+                  style={{
+                    color: isActive ? Brand.colors.light.background : Brand.colors.light.muted,
+                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                    fontSize: 10.5,
+                    lineHeight: 13,
+                    textAlign: "center",
+                  }}
+                >
+                  {String(tab.label || "").replace("\n", " ")}
                 </Text>
               </Pressable>
             );
           })}
         </View>
-        <TextField
-          label="Start billing date (YYYY-MM-DD)"
-          value={recurringBillingDate}
-          onChangeText={setRecurringBillingDate}
-          placeholder={formatDateInput(new Date())}
-          autoCapitalize="none"
-        />
-        <TextField
-          label="Cycles (0 = ongoing)"
-          value={recurringCycles}
-          onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))}
-          placeholder="0"
-          keyboardType="number-pad"
-        />
-        <Text style={{ color: palette.muted, fontSize: typography.small }}>
-          You can view and cancel plans anytime from the Recurring screen.
+
+        <ErrorBanner message={error} />
+
+        {activeOption?.key === "card" && (hasSavedCard || canSaveCard) ? (
+          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.colors.light.border }}>
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+              Saved method
+            </Text>
+            {canSaveCard ? (
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
+                    Save {savedMethodProviderLabel} method
+                  </Text>
+                </View>
+                <Switch
+                  value={!!saveCard}
+                  onValueChange={setSaveCard}
+                  disabled={submitting || cashSubmitting || recurringSubmitting}
+                  trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
+                  thumbColor={saveCard ? Brand.colors.light.card : Brand.colors.light.muted}
+                />
+              </View>
+            ) : null}
+            {hasSavedCard ? (
+              <PrimaryButton
+                label={submitting ? "Opening saved method..." : "Pay with saved method"}
+                onPress={() => createIntent({ useSavedCard: true })}
+                disabled={submitting || cashSubmitting || recurringSubmitting}
+              />
+            ) : null}
+          </View>
+        ) : null}
+
+        {activeOption?.key === "recurring" && !isExternalGiving ? (
+          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.colors.light.border }}>
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+              Recurring gift
+            </Text>
+            <ChoicePillRow
+              options={RECURRING_FREQUENCY_OPTIONS.map((option) => ({ value: option.code, label: option.label }))}
+              value={recurringFrequency}
+              onChange={setRecurringFrequency}
+              activeFillColor={Brand.colors.light.text}
+              activeTextColor={Brand.colors.light.background}
+              activeBorderColor={Brand.colors.light.text}
+              inactiveFillColor={Brand.colors.light.card}
+              inactiveTextColor={Brand.colors.light.text}
+              inactiveBorderColor={Brand.colors.light.border}
+            />
+            <TextField label="Start date" value={recurringBillingDate} onChangeText={setRecurringBillingDate} placeholder={formatDateInput(new Date())} autoCapitalize="none" />
+            <TextField label="Cycles (0 = ongoing)" value={recurringCycles} onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))} placeholder="0" keyboardType="number-pad" />
+            <PrimaryButton label={recurringSubmitting ? "Opening recurring setup..." : "Set up recurring"} onPress={createRecurring} disabled={submitting || cashSubmitting || recurringSubmitting} />
+          </View>
+        ) : null}
+
+        {activeOption?.key === "cash" ? (
+          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.colors.light.border }}>
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+              Cash giving
+            </Text>
+            <TextField label="Service date" value={serviceDate} onChangeText={setServiceDate} placeholder={nextSundayIso()} autoCapitalize="none" />
+            <TextField label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Notes" />
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Amount</Text>
+              <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>{money(cashPricing.donationAmount)}</Text>
+            </View>
+            <PrimaryButton label={cashSubmitting ? "Saving cash record..." : "Record cash"} onPress={() => saveCash("recorded")} disabled={submitting || cashSubmitting || recurringSubmitting} />
+            <PrimaryButton label={cashSubmitting ? "Saving..." : "Prepare for service"} variant="secondary" onPress={() => saveCash("prepared")} disabled={submitting || cashSubmitting || recurringSubmitting} />
+          </View>
+        ) : null}
+
+        {activeOption?.key === "link" && !isExternalGiving ? (
+          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.colors.light.border }}>
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+              Giving link
+            </Text>
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
+              Create a link that someone can use to give this amount.
+            </Text>
+            <PrimaryButton
+              label="Create giving link"
+              onPress={() => {
+                setOtherOptionsOpen(false);
+                navigation.navigate("GivingLink", { fund, amount: Number(amount) });
+              }}
+              disabled={submitting || cashSubmitting || recurringSubmitting}
+            />
+          </View>
+        ) : null}
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={Brand.colors.light.background}>
+      <View style={{ gap: 4 }}>
+        <Text
+          style={{
+            color: palette.text,
+            fontFamily: Brand.fonts.display,
+            fontSize: 22,
+            lineHeight: 24,
+            letterSpacing: -0.66,
+          }}
+        >
+          Confirm giving
+        </Text>
+        <Text
+          style={{
+            color: palette.primary,
+            fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+            fontSize: 12,
+            lineHeight: 16,
+            marginTop: 4,
+          }}
+        >
+          {recipientChurchName}
+        </Text>
+      </View>
+      <Card
+        style={{ alignItems: "center", gap: spacing.sm }}
+        padding={16}
+      >
+        <Text
+          style={{
+            color: palette.muted,
+            fontSize: 11,
+            textTransform: "uppercase",
+            letterSpacing: 1.1,
+            fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+          }}
+        >
+          You're giving
+        </Text>
+        <Text
+          style={{
+            color: palette.primary,
+            fontFamily: Brand.fonts.display,
+            fontSize: 42,
+            lineHeight: 44,
+            letterSpacing: -1.2,
+          }}
+        >
+          {money(pricing.donationAmount)}
+        </Text>
+        <Text
+          style={{
+            color: palette.muted,
+            fontFamily: Brand.fonts.body,
+            fontSize: 13,
+            lineHeight: 18,
+          }}
+        >
+          to {fund?.name || "-"}
         </Text>
       </Card>
-      ) : null}
 
-      <Card style={{ gap: spacing.md }}>
-        <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Cash giving (no in-app payment)</Text>
-          <Text style={{ color: palette.muted }}>
-            {isExternalGiving
-              ? "Record external donor cash giving for recipient church records. You will not be charged in the app."
-              : "Record your cash giving for receipts and church records. You will not be charged in the app."}
+      <Card style={{ gap: spacing.sm }} padding={16}>
+        <Text
+          style={{
+            color: palette.text,
+            fontFamily: Brand.fonts.display,
+            fontSize: 16,
+            lineHeight: 20,
+            letterSpacing: -0.32,
+          }}
+        >
+          Payment breakdown
+        </Text>
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Donation amount</Text>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{money(pricing.donationAmount)}</Text>
+        </View>
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Processing fee</Text>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{money(pricing.churpayFee)}</Text>
+        </View>
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Church receives</Text>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
+            {money(pricing.donationAmount)}
           </Text>
         </View>
+        <View style={{ height: 1, backgroundColor: palette.border, marginTop: 4 }} />
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Total charged</Text>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{money(pricing.totalCharged)}</Text>
+        </View>
+      </Card>
 
-        <TextField
-          label="Service date (YYYY-MM-DD)"
-          value={serviceDate}
-          onChangeText={setServiceDate}
-          placeholder={nextSundayIso()}
-          autoCapitalize="none"
-        />
-        <TextField
-          label="Notes (optional)"
-          value={notes}
-          onChangeText={setNotes}
-          placeholder="e.g. Sunday service giving"
-        />
-
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.muted }}>Cash amount</Text>
-          <Text style={{ color: palette.text, fontWeight: "700" }}>{money(cashPricing.donationAmount)}</Text>
+      <Card style={{ gap: spacing.xs, backgroundColor: palette.elevated || palette.card }} padding={16}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+          <View
+            style={{
+              width: 18,
+              height: 18,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+              <Path d="M5.5 11h13v9h-13z" stroke={palette.primary} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+              <Path d="M8.5 11V8.5a3.5 3.5 0 1 1 7 0V11" stroke={palette.primary} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </View>
+          <Text
+            style={{
+              color: palette.text,
+              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+              fontSize: 12,
+              lineHeight: 16,
+            }}
+          >
+            {preferredPaymentProvider === "paystack" ? "Secure Paystack payment" : "Secure payment"}
+          </Text>
         </View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.muted }}>Churpay record fee</Text>
-          <Text style={{ color: palette.text, fontWeight: "700" }}>{money(cashPricing.churpayFee)}</Text>
-        </View>
-        <View style={{ height: 1, backgroundColor: palette.border }} />
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.text, fontWeight: "700" }}>Total (cash)</Text>
-          <Text style={{ color: palette.text, fontWeight: "800" }}>{money(cashPricing.totalCharged)}</Text>
-        </View>
-        <Text style={{ color: palette.muted, fontSize: typography.small }}>
-          {isExternalGiving
-            ? "Prepared cash records can be confirmed by the recipient church admin after counting."
-            : "Prepared cash records can be confirmed by your church admin after counting."}
-        </Text>
+        {!isExternalGiving ? (
+          <View
+            style={{
+              marginTop: spacing.sm,
+              paddingTop: spacing.sm,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: palette.border,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: spacing.md,
+            }}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text
+                style={{
+                  color: palette.text,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 12,
+                  lineHeight: 16,
+                }}
+              >
+                Saved method
+              </Text>
+              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 11, lineHeight: 16 }}>
+                {savedMethodLabel}
+              </Text>
+            </View>
+            {hasSavedCard ? (
+              <View
+                style={{
+                  paddingVertical: 6,
+                  paddingHorizontal: 10,
+                  borderRadius: 10,
+                  backgroundColor: palette.text,
+                }}
+              >
+                <Text style={{ color: palette.background, fontSize: 10, fontWeight: "900" }}>{savedMethodBrand}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </Card>
       <ErrorBanner message={error} />
+      <PrimaryButton
+        label={submitting ? openingPaymentLabel : primaryPaymentLabel}
+        onPress={() => createIntent({ useSavedCard: false })}
+        disabled={submitting || cashSubmitting || recurringSubmitting}
+      />
+      <PrimaryButton
+        label="Other options"
+        variant="ghost"
+        onPress={() => setOtherOptionsOpen(true)}
+        disabled={submitting || cashSubmitting || recurringSubmitting}
+      />
+      <PrimaryButton label="Cancel" variant="ghost" onPress={() => navigation.goBack()} disabled={submitting || cashSubmitting || recurringSubmitting} />
+
+      <Modal
+        visible={otherOptionsOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setOtherOptionsOpen(false)}
+      >
+        <Pressable
+          onPress={() => setOtherOptionsOpen(false)}
+          style={{
+            flex: 1,
+            justifyContent: "flex-end",
+            backgroundColor: "rgba(0,0,0,0.48)",
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              borderWidth: 1,
+              borderColor: palette.border,
+              backgroundColor: palette.card,
+              paddingHorizontal: 16,
+              paddingTop: 18,
+              paddingBottom: 20,
+              maxHeight: "86%",
+            }}
+          >
+            <View
+              style={{
+                width: 44,
+                height: 4,
+                alignSelf: "center",
+                borderRadius: 999,
+                backgroundColor: palette.border,
+                marginBottom: 14,
+              }}
+            />
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.sm }}>
+              <View style={{ gap: 4 }}>
+                <Text
+                  style={{
+                    color: palette.text,
+                    fontFamily: Brand.fonts.display,
+                    fontSize: 18,
+                    lineHeight: 20,
+                    letterSpacing: -0.4,
+                  }}
+                >
+                  Other options
+                </Text>
+              </View>
+
+              {/* Quick-action icon grid */}
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                {optionTabs.map((tab) => {
+                  const isActive = activeOptionTab === tab.key;
+                  return (
+                    <Pressable
+                      key={tab.key}
+                      onPress={() => setActiveOptionTab(tab.key)}
+                      style={{
+                        flex: 1,
+                        alignItems: "center",
+                        gap: 8,
+                        paddingVertical: 14,
+                        paddingHorizontal: 8,
+                        borderRadius: 14,
+                        borderWidth: 1,
+                        borderColor: isActive ? palette.primary : palette.border,
+                        backgroundColor: isActive ? (palette.focus || "rgba(11,168,150,0.06)") : "transparent",
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 10,
+                          backgroundColor: isActive ? (palette.focus || "rgba(11,168,150,0.12)") : "rgba(11,168,150,0.1)",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Ionicons
+                          name={isActive ? tab.iconActive : tab.icon}
+                          size={18}
+                          color={isActive ? palette.primary : palette.muted}
+                        />
+                      </View>
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          color: isActive ? palette.primary : palette.muted,
+                          fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                          fontWeight: isActive ? "600" : "500",
+                          textAlign: "center",
+                          lineHeight: 14,
+                        }}
+                      >
+                        {tab.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              {/* Saved card tab */}
+              {activeOptionTab === "card" && (hasSavedCard || canSaveCard) ? (
+                <Card style={{ gap: spacing.sm, backgroundColor: palette.elevated || palette.card }} padding={16}>
+                  {canSaveCard ? (
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                          Save {savedMethodProviderLabel} method
+                        </Text>
+                      </View>
+                      <Switch
+                        value={!!saveCard}
+                        onValueChange={setSaveCard}
+                        disabled={submitting || cashSubmitting || recurringSubmitting}
+                        trackColor={{ false: "#334155", true: palette.primary }}
+                        thumbColor={saveCard ? "#ffffff" : "#cbd5e1"}
+                      />
+                    </View>
+                  ) : null}
+                  {canSaveCard && hasSavedCard ? (
+                    <View style={{ height: 1, backgroundColor: palette.border }} />
+                  ) : null}
+                  {hasSavedCard ? (
+                    <PrimaryButton
+                      label={submitting ? "Opening saved method..." : "Pay with saved method"}
+                      onPress={() => createIntent({ useSavedCard: true })}
+                      disabled={submitting || cashSubmitting || recurringSubmitting}
+                    />
+                  ) : null}
+                </Card>
+              ) : null}
+
+              {/* Recurring tab */}
+              {activeOptionTab === "recurring" && !isExternalGiving ? (
+                <Card style={{ gap: spacing.sm }} padding={16}>
+                  <View style={{ flexDirection: "row", gap: spacing.xs, flexWrap: "wrap" }}>
+                    {RECURRING_FREQUENCY_OPTIONS.map((option) => {
+                      const active = recurringFrequency === option.code;
+                      return (
+                        <Pressable
+                          key={option.code}
+                          onPress={() => setRecurringFrequency(option.code)}
+                          style={{
+                            paddingVertical: spacing.xs,
+                            paddingHorizontal: spacing.md,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            borderColor: active ? palette.primary : palette.border,
+                            backgroundColor: active ? palette.focus : palette.card,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: active ? palette.primary : palette.text,
+                              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                              fontSize: typography.small,
+                            }}
+                          >
+                            {option.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <TextField
+                    label="Start date"
+                    value={recurringBillingDate}
+                    onChangeText={setRecurringBillingDate}
+                    placeholder={formatDateInput(new Date())}
+                    autoCapitalize="none"
+                  />
+                  <TextField
+                    label="Cycles (0 = ongoing)"
+                    value={recurringCycles}
+                    onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))}
+                    placeholder="0"
+                    keyboardType="number-pad"
+                  />
+                  <PrimaryButton
+                    label={recurringSubmitting ? "Opening recurring setup..." : "Set up recurring"}
+                    variant="secondary"
+                    onPress={createRecurring}
+                    disabled={submitting || cashSubmitting || recurringSubmitting}
+                  />
+                </Card>
+              ) : null}
+
+              {/* Cash tab */}
+              {activeOptionTab === "cash" ? (
+                <Card style={{ gap: spacing.sm }} padding={16}>
+                  <TextField
+                    label="Service date"
+                    value={serviceDate}
+                    onChangeText={setServiceDate}
+                    placeholder={nextSundayIso()}
+                    autoCapitalize="none"
+                  />
+                  <TextField
+                    label="Notes (optional)"
+                    value={notes}
+                    onChangeText={setNotes}
+                    placeholder="Notes"
+                  />
+                  <View style={{ height: 1, backgroundColor: palette.border }} />
+                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                    <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13 }}>Amount</Text>
+                    <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                      {money(cashPricing.donationAmount)}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                    <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13 }}>Record fee</Text>
+                    <Text style={{ color: cashPricing.churpayFee === 0 ? palette.primary : palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                      {cashPricing.churpayFee === 0 ? "Free" : money(cashPricing.churpayFee)}
+                    </Text>
+                  </View>
+                  <View style={{ height: 1, backgroundColor: palette.border }} />
+                  <PrimaryButton
+                    label={cashSubmitting ? "Saving cash record..." : "Record cash"}
+                    variant="secondary"
+                    onPress={() => saveCash("recorded")}
+                    disabled={submitting || cashSubmitting || recurringSubmitting}
+                  />
+                  <Pressable
+                    onPress={() => saveCash("prepared")}
+                    disabled={submitting || cashSubmitting || recurringSubmitting}
+                    style={{ alignItems: "center", paddingVertical: 8 }}
+                  >
+                    <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12 }}>
+                      {cashSubmitting ? "Saving..." : "Prepare for service"}
+                    </Text>
+                  </Pressable>
+                </Card>
+              ) : null}
+
+              {/* Share link tab */}
+              {activeOptionTab === "link" && !isExternalGiving ? (
+                <Card style={{ gap: spacing.sm, alignItems: "center", paddingVertical: 24 }} padding={16}>
+                  <View
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 14,
+                      backgroundColor: "rgba(11,168,150,0.1)",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <AppLineIcon name="link" color={palette.primary} size={22} />
+                  </View>
+                  <PrimaryButton
+                    label="Create giving link"
+                    onPress={() => {
+                      setOtherOptionsOpen(false);
+                      navigation.navigate("GivingLink", {
+                        fund,
+                        amount: Number(amount),
+                      });
+                    }}
+                    disabled={submitting || cashSubmitting || recurringSubmitting}
+                    style={{ marginTop: 4 }}
+                  />
+                </Card>
+              ) : null}
+
+              <Pressable
+                onPress={() => setOtherOptionsOpen(false)}
+                style={({ pressed }) => ({
+                  alignSelf: "center",
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: pressed ? palette.border : "transparent",
+                  marginTop: spacing.sm,
+                })}
+              >
+                <Text style={{ color: palette.muted, fontSize: 18, lineHeight: 20 }}>✕</Text>
+              </Pressable>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -7383,7 +12345,6 @@ function GivingLinkScreen({ navigation, route }) {
       <BrandHeader />
       <SectionTitle
         title="Share a giving link"
-        subtitle="Let someone give on your behalf. They can open a link or scan a QR code to pay with PayFast."
         churchName={profile?.churchName}
       />
 
@@ -7397,7 +12358,6 @@ function GivingLinkScreen({ navigation, route }) {
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flex: 1, paddingRight: spacing.md }}>
             <Text style={{ color: palette.text, fontWeight: "700" }}>Allow payer to choose amount</Text>
-            <Text style={{ color: palette.muted, fontSize: typography.small }}>If enabled, the payer can enter any amount.</Text>
           </View>
           <Switch value={allowOpenAmount} onValueChange={setAllowOpenAmount} />
         </View>
@@ -7427,17 +12387,11 @@ function GivingLinkScreen({ navigation, route }) {
           </View>
         </View>
 
-        <Text style={{ color: palette.muted, fontSize: typography.small }}>
-          This creates a secure link that expires automatically. It can be used up to the max uses you set.
-        </Text>
       </Card>
 
       {result ? (
         <Card style={{ alignItems: "center", gap: spacing.md }}>
           <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Scan QR to pay</Text>
-          <Text style={{ color: palette.muted, textAlign: "center" }}>
-            The payer can scan this QR code to open the link and pay with PayFast. No login required.
-          </Text>
           <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}>
             <QRCode value={shareUrl} size={200} />
           </View>
@@ -7452,6 +12406,146 @@ function GivingLinkScreen({ navigation, route }) {
   );
 }
 
+function PaymentCheckoutScreen({ navigation, route }) {
+  const { spacing, palette, typography, radius } = useTheme();
+  const checkoutUrl = String(route?.params?.checkoutUrl || "").trim();
+  const intent = route?.params?.intent || {};
+  const provider = String(route?.params?.provider || intent?.provider || "").trim().toLowerCase();
+  const providerLabel = provider === "paystack" ? "Paystack" : provider === "payfast" ? "PayFast" : "payment";
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const handledRef = useRef(false);
+
+  const goPending = useCallback(
+    (reason = "return") => {
+      if (handledRef.current) return;
+      handledRef.current = true;
+      navigation.replace("Pending", {
+        intent: {
+          ...intent,
+          checkoutReturnReason: reason,
+        },
+      });
+    },
+    [intent, navigation]
+  );
+
+  const shouldHandleUrl = useCallback(
+    (rawUrl) => {
+      const value = String(rawUrl || "").trim();
+      if (!value) return true;
+      if (value.startsWith("churpaydemo://")) {
+        goPending(value.includes("/cancel") ? "cancel" : "return");
+        return false;
+      }
+      try {
+        const parsed = new URL(value);
+        const path = String(parsed.pathname || "").toLowerCase();
+        if (path.includes("/payfast/return") || path.includes("/paystack/return")) {
+          goPending("return");
+          return false;
+        }
+        if (path.includes("/payfast/cancel") || path.includes("/paystack/cancel")) {
+          goPending("cancel");
+          return false;
+        }
+      } catch (_err) {
+        // Let normal checkout resources load.
+      }
+      return true;
+    },
+    [goPending]
+  );
+
+  if (!checkoutUrl) {
+    return (
+      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={Brand.colors.light.background}>
+        <SectionTitle title="Payment unavailable" align="center" />
+        <PrimaryButton label="Back" variant="secondary" onPress={() => navigation.goBack()} />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen
+      disableScroll
+      disableKeyboardAvoiding
+      horizontalPadding={0}
+      verticalPadding={0}
+      contentContainerStyle={{ paddingTop: 0, paddingBottom: 0, gap: 0 }}
+    >
+      <View
+        style={{
+          paddingHorizontal: spacing.lg,
+          paddingVertical: spacing.md,
+          borderBottomWidth: 1,
+          borderBottomColor: palette.border,
+          backgroundColor: palette.background,
+          gap: spacing.xs,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "800" }}>
+              Pay with {providerLabel}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => goPending("closed")}
+            style={({ pressed }) => ({
+              paddingVertical: spacing.xs,
+              paddingHorizontal: spacing.md,
+              borderRadius: radius.pill,
+              backgroundColor: pressed ? palette.focus : palette.card,
+              borderWidth: 1,
+              borderColor: palette.border,
+            })}
+          >
+            <Text style={{ color: palette.primary, fontWeight: "800" }}>Close</Text>
+          </Pressable>
+        </View>
+      </View>
+      <View style={{ flex: 1, backgroundColor: palette.background }}>
+        <WebView
+          source={{ uri: checkoutUrl }}
+          originWhitelist={["*"]}
+          javaScriptEnabled
+          domStorageEnabled
+          startInLoadingState
+          onLoadStart={() => setLoading(true)}
+          onLoadEnd={() => setLoading(false)}
+          onError={(event) => setError(event?.nativeEvent?.description || "Could not load payment page.")}
+          onShouldStartLoadWithRequest={(request) => shouldHandleUrl(request?.url)}
+          onNavigationStateChange={(navState) => {
+            shouldHandleUrl(navState?.url);
+          }}
+          style={{ flex: 1, backgroundColor: palette.background }}
+        />
+        {loading ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              paddingTop: spacing.lg,
+              alignItems: "center",
+            }}
+          >
+            <ActivityIndicator color={palette.primary} />
+          </View>
+        ) : null}
+        {error ? (
+          <View style={{ position: "absolute", left: spacing.lg, right: spacing.lg, bottom: spacing.lg }}>
+            <ErrorBanner message={error} />
+          </View>
+        ) : null}
+      </View>
+    </Screen>
+  );
+}
+
 function PendingScreen({ navigation, route }) {
   const { spacing, palette, radius, typography } = useTheme();
   const { profile } = useContext(AuthContext);
@@ -7459,15 +12553,22 @@ function PendingScreen({ navigation, route }) {
   const recipientChurchName = intent?.recipientChurchName || intent?.church?.name || profile?.churchName;
   const paymentIntentId = intent?.paymentIntentId || intent?.id || null;
   const fallbackRef = intent?.mPaymentId || intent?.m_payment_id || null;
+  const [intentContext, setIntentContext] = useState(null);
+  const fundName = String(intentContext?.fundName || intentContext?.fund?.name || intent?.fundName || intent?.fund?.name || "").trim();
+  const providerName = String(intentContext?.provider || intent?.provider || "").trim().toLowerCase();
+  const providerLabel = providerName === "paystack" ? "Paystack" : providerName === "payfast" ? "PayFast" : "payment";
   const [status, setStatus] = useState("PENDING");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [secondsWaiting, setSecondsWaiting] = useState(0);
 
   const checkStatus = useCallback(async () => {
     if (!paymentIntentId) return;
     try {
       setChecking(true);
       const latest = await getPaymentIntent(paymentIntentId);
+      setIntentContext(latest || null);
       const nextStatus = String(latest?.status || "PENDING").toUpperCase();
       setStatus(nextStatus);
 
@@ -7509,66 +12610,138 @@ function PendingScreen({ navigation, route }) {
     return () => clearInterval(timer);
   }, [checkStatus, paymentIntentId]);
 
+  useEffect(() => {
+    if (status !== "PENDING") return undefined;
+    const timer = setInterval(() => {
+      setSecondsWaiting((current) => current + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [status]);
+
   const onCopyReference = async () => {
     if (!fallbackRef) return;
     await Clipboard.setStringAsync(fallbackRef);
-    Alert.alert("Copied", "Payment reference copied.");
+    setNotice("Payment reference copied.");
+  };
+
+  const onCancelAndReturn = () => {
+    navigation.navigate(resolveMemberHomeRoute(profile));
   };
 
   return (
-    <Screen
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label={checking ? "Checking..." : "Refresh status"} onPress={checkStatus} disabled={checking || !paymentIntentId} />
-          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
-        </View>
-      }
-    >
-      <BrandHeader />
-      <SectionTitle
-        title="Payment pending"
-        subtitle="Waiting for PayFast confirmation. Keep this screen open while payment completes."
-        churchName={recipientChurchName}
-      />
-      <Card style={{ alignItems: "center", gap: spacing.md }}>
-        <View
-          style={{
-            width: 104,
-            height: 104,
-            borderRadius: 52,
+    <Screen horizontalPadding={28} verticalPadding={18} sectionGap={spacing.lg} backgroundColor={Brand.colors.light.background}>
+      <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Pressable
+          onPress={onCancelAndReturn}
+          style={({ pressed }) => ({
+            width: 36,
+            height: 36,
+            borderRadius: 18,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: palette.focus,
+            backgroundColor: Brand.colors.light.card,
+            opacity: pressed ? 0.72 : 1,
+          })}
+        >
+          <Ionicons name="chevron-back" size={18} color={Brand.colors.light.muted} />
+        </Pressable>
+        <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
+          Payment
+        </Text>
+        <View style={{ width: 36 }} />
+      </View>
+      <View style={{ flex: 1, justifyContent: "center", gap: spacing.lg }}>
+        <View
+          style={{
+            width: 86,
+            height: 86,
+            borderRadius: 43,
+            alignItems: "center",
+            justifyContent: "center",
+            alignSelf: "center",
+            backgroundColor: Brand.colors.light.card,
             borderWidth: 1,
-            borderColor: palette.border,
+            borderColor: Brand.colors.light.border,
           }}
         >
-          <Text style={{ color: palette.primary, fontSize: 44 }}>⏳</Text>
+          <Svg width={36} height={36} viewBox="0 0 24 24" fill="none">
+            <Circle cx="12" cy="12" r="8" stroke={palette.primary} strokeWidth={1.85} />
+            <Line x1="12" y1="12" x2="12" y2="8" stroke={palette.primary} strokeWidth={1.85} strokeLinecap="round" />
+            <Line x1="12" y1="12" x2="15" y2="14" stroke={palette.primary} strokeWidth={1.85} strokeLinecap="round" />
+          </Svg>
         </View>
-        <StatusChip label={status} active={status === "PAID" || status === "PENDING"} />
-        <Text style={{ color: palette.muted, textAlign: "center" }}>
-          {status === "PENDING" ? "Waiting for PayFast confirmation" : `Payment ${status.toLowerCase()}`}
-        </Text>
+        <View style={{ alignItems: "center", gap: spacing.sm }}>
+          <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 26, lineHeight: 30, letterSpacing: -0.7, textAlign: "center" }}>
+            {status === "PENDING" ? `Confirming ${providerLabel}` : `Payment ${status.toLowerCase()}`}
+          </Text>
+          <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 19, textAlign: "center" }}>
+            {recipientChurchName || "ChurPay"}
+          </Text>
+        </View>
+        {fundName ? (
+          <View style={{ paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Brand.colors.light.border, gap: spacing.sm }}>
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+              Fund
+            </Text>
+            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
+              {fundName}
+            </Text>
+          </View>
+        ) : null}
         {fallbackRef ? (
+          <Pressable
+            onPress={onCopyReference}
+            style={({ pressed }) => ({
+              paddingVertical: spacing.lg,
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderColor: Brand.colors.light.border,
+              gap: spacing.sm,
+              opacity: pressed ? 0.72 : 1,
+            })}
+          >
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+              Reference
+            </Text>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md, alignItems: "center" }}>
+              <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14, flex: 1 }}>
+                {fallbackRef}
+              </Text>
+              <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
+                Copy
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
+        <ErrorBanner message={error} />
+        {notice ? (
           <View
             style={{
-              width: "100%",
-              paddingHorizontal: spacing.lg,
-              paddingVertical: spacing.sm,
-              borderRadius: radius.md,
-              backgroundColor: palette.focus,
+              borderRadius: radius.lg,
+              backgroundColor: Brand.colors.light.card,
               borderWidth: 1,
-              borderColor: palette.border,
+              borderColor: Brand.colors.light.border,
+              paddingVertical: spacing.md,
+              paddingHorizontal: spacing.lg,
+              flexDirection: "row",
+              alignItems: "center",
               gap: spacing.sm,
             }}
           >
-            <Text style={{ color: palette.muted, fontSize: typography.small }}>Reference</Text>
-            <Text style={{ color: palette.text, fontWeight: "700" }}>{fallbackRef}</Text>
-            <PrimaryButton label="Copy reference" variant="ghost" onPress={onCopyReference} />
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: palette.primary }} />
+            <Text style={{ flex: 1, color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
+              {notice}
+            </Text>
           </View>
         ) : null}
-      </Card>
-      <ErrorBanner message={error} />
+        {status === "PENDING" && secondsWaiting >= 30 ? (
+          <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
+            Still waiting for payment confirmation.
+          </Text>
+        ) : null}
+      </View>
+      <View style={{ gap: spacing.sm }}>
+        <PrimaryButton label={checking ? "Checking..." : "Refresh status"} onPress={checkStatus} disabled={checking || !paymentIntentId} />
+      </View>
     </Screen>
   );
 }
@@ -7577,16 +12750,17 @@ function SuccessScreen({ navigation, route }) {
   const { spacing, palette, radius, typography } = useTheme();
   const { profile } = useContext(AuthContext);
   const intent = route.params?.intent || {};
-  const recipientChurchName = intent?.recipientChurchName || intent?.church?.name || profile?.churchName;
+  const recipientChurchName = intent?.recipientChurchName || intent?.churchName || intent?.church?.name || profile?.churchName;
+  const fundName = intent?.fundName || intent?.fund?.name || "";
   const isPaid = String(intent?.status || "").toUpperCase() === "PAID";
-  const paymentRef = intent?.mPaymentId || intent?.m_payment_id || null;
+  const paymentRef = intent?.mPaymentId || intent?.m_payment_id || intent?.reference || intent?.provider_intent_ref || null;
   const isEventTicket = String(intent?.receiptKind || intent?.purpose || intent?.source || "").trim().toUpperCase() === "EVENT_TICKET";
   const eventTitle = String(intent?.eventTitle || intent?.event?.title || "").trim() || "Event";
   const onShareReceipt = async () => {
     const message = [
       isEventTicket ? "Churpay event ticket receipt" : "Churpay receipt",
       `Amount: ${money(intent?.amount || 0)}`,
-      isEventTicket ? `Event: ${eventTitle}` : intent?.fundName ? `Fund: ${intent.fundName}` : null,
+      isEventTicket ? `Event: ${eventTitle}` : fundName ? `Fund: ${fundName}` : null,
       paymentRef ? `Reference: ${paymentRef}` : null,
       recipientChurchName ? `Church: ${recipientChurchName}` : null,
     ]
@@ -7597,12 +12771,16 @@ function SuccessScreen({ navigation, route }) {
 
   return (
     <Screen
+      horizontalPadding={28}
+      verticalPadding={18}
+      sectionGap={spacing.lg}
+      backgroundColor={Brand.colors.light.background}
       footer={
         <View style={{ gap: spacing.sm }}>
           <PrimaryButton label="Back home" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
           <PrimaryButton
             label="View transactions"
-            variant="ghost"
+            variant="secondary"
             onPress={() => {
               if (isStaffRole(profile?.role, profile)) {
                 navigation.navigate("AdminTransactions");
@@ -7611,48 +12789,85 @@ function SuccessScreen({ navigation, route }) {
               }
             }}
           />
-          <PrimaryButton label="Share receipt" variant="secondary" onPress={onShareReceipt} />
+          <PrimaryButton label="Share receipt" variant="ghost" onPress={onShareReceipt} />
         </View>
       }
     >
-      <BrandHeader />
-      <SectionTitle
-        title={isEventTicket ? "Ticket payment complete" : "Thank you for giving"}
-        subtitle={isEventTicket ? "Your ticket purchase was confirmed." : "Your generosity makes a difference."}
-        churchName={recipientChurchName}
-      />
-      <Card style={{ alignItems: "center", gap: spacing.md }}>
+      <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <View style={{ width: 36 }} />
+        <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
+          Receipt
+        </Text>
+        <View style={{ width: 36 }} />
+      </View>
+      <View style={{ flex: 1, justifyContent: "center", gap: spacing.lg }}>
         <View
           style={{
-            width: 104,
-            height: 104,
-            borderRadius: 52,
+            width: 86,
+            height: 86,
+            borderRadius: 43,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: palette.focus,
+            alignSelf: "center",
+            backgroundColor: Brand.colors.light.card,
             borderWidth: 1,
-            borderColor: palette.border,
+            borderColor: Brand.colors.light.border,
           }}
         >
-          <Text style={{ color: palette.primary, fontSize: 48 }}>❤</Text>
+          <BrandMark size={38} />
         </View>
-        <Body muted>
-          {isPaid ? (isEventTicket ? "Ticket and registration confirmed" : "Payment confirmed") : "Payment created"}
-        </Body>
-        {isEventTicket ? <Text style={{ color: palette.text, fontWeight: "700" }}>{eventTitle}</Text> : null}
+        <View style={{ alignItems: "center", gap: spacing.sm }}>
+          <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 28, lineHeight: 32, letterSpacing: -0.8, textAlign: "center" }}>
+            {isEventTicket ? "Ticket complete" : "Thank you for giving"}
+          </Text>
+          <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 19, textAlign: "center" }}>
+            {isPaid ? (isEventTicket ? "Ticket and registration confirmed" : "Payment confirmed") : "Payment created"}
+          </Text>
+        </View>
+        <View style={{ paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Brand.colors.light.border, gap: spacing.md }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Amount</Text>
+            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>{money(intent?.amount || 0)}</Text>
+          </View>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>{isEventTicket ? "Event" : "Fund"}</Text>
+            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15, maxWidth: "62%", textAlign: "right" }}>
+              {isEventTicket ? eventTitle : fundName || "-"}
+            </Text>
+          </View>
+          {!isEventTicket ? (
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
+              <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Fee</Text>
+              <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
+                {money(intent?.pricing?.churpayFee || intent?.processingFee || 0)}
+              </Text>
+            </View>
+          ) : null}
+          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
+            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
+              {isEventTicket ? "Total paid" : "Total charged"}
+            </Text>
+            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
+              {money(intent?.pricing?.totalCharged || intent?.totalCharged || intent?.amount || 0)}
+            </Text>
+          </View>
+        </View>
         {paymentRef ? (
-          <View
-            style={{
-              paddingHorizontal: spacing.lg,
-              paddingVertical: spacing.sm,
-              borderRadius: radius.pill,
-              backgroundColor: palette.focus,
-            }}
-          >
-            <Text style={{ color: palette.text }}>Ref: {paymentRef}</Text>
+          <View style={{ gap: spacing.xs }}>
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+              Reference
+            </Text>
+            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
+              {paymentRef}
+            </Text>
           </View>
         ) : null}
-      </Card>
+        {recipientChurchName ? (
+          <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
+            {recipientChurchName}
+          </Text>
+        ) : null}
+      </View>
     </Screen>
   );
 }
@@ -7704,7 +12919,6 @@ function CashReceiptScreen({ navigation, route }) {
       <BrandHeader />
       <SectionTitle
         title="Cash giving saved"
-        subtitle="Recorded for receipts and church records."
         churchName={receiptChurchName}
       />
       <Card style={{ alignItems: "center", gap: spacing.md }}>
@@ -7720,16 +12934,9 @@ function CashReceiptScreen({ navigation, route }) {
             borderColor: palette.border,
           }}
         >
-          <Text style={{ color: palette.primary, fontSize: 46 }}>💵</Text>
+          <AppLineIcon name="cash" color={palette.primary} size={44} />
         </View>
         <StatusChip label={statusLabel} active={status !== "REJECTED"} />
-        <Body muted>
-          {status === "PREPARED"
-            ? "This is a prepared record. Your church admin can confirm it after counting."
-            : status === "REJECTED"
-              ? "This cash record was rejected by an admin."
-              : "Cash giving recorded."}
-        </Body>
 
         <View
           style={{
@@ -7770,7 +12977,7 @@ function CashReceiptScreen({ navigation, route }) {
 }
 
 function MemberTransactionsScreen({ navigation }) {
-  const { spacing, palette, typography, radius } = useTheme();
+  const { spacing, palette } = useTheme();
   const { profile, token, logout } = useContext(AuthContext);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -7778,7 +12985,7 @@ function MemberTransactionsScreen({ navigation }) {
 
   const load = useCallback(async () => {
     if (!token) {
-      navigation.replace("Welcome");
+      navigation.replace("Login");
       return;
     }
     if (!(profile?.organizationId || profile?.churchId)) {
@@ -7809,25 +13016,50 @@ function MemberTransactionsScreen({ navigation }) {
 
   return (
     <Screen
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label={loading ? "Refreshing..." : "Refresh"} onPress={load} disabled={loading} />
-          <PrimaryButton label="Recurring plans" variant="secondary" onPress={() => navigation.navigate("RecurringGivings")} />
-          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
-        </View>
-      }
+      horizontalPadding={28}
+      verticalPadding={18}
+      sectionGap={spacing.lg}
+      backgroundColor={Brand.colors.light.background}
+      bottomBar={<MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} />}
     >
-      <BrandHeader />
-      <SectionTitle title="Your giving history" subtitle="PayFast and Cash records for receipts and church records." churchName={profile?.churchName} />
+      <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          style={({ pressed }) => ({
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: Brand.colors.light.card,
+            opacity: pressed ? 0.72 : 1,
+          })}
+        >
+          <Ionicons name="chevron-back" size={18} color={Brand.colors.light.muted} />
+        </Pressable>
+        <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
+          Giving
+        </Text>
+        <View style={{ width: 36 }} />
+      </View>
+      <View style={{ gap: spacing.sm }}>
+        <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+          {profile?.churchName || "ChurPay"}
+        </Text>
+        <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 28, lineHeight: 32, letterSpacing: -0.8 }}>
+          Giving history
+        </Text>
+      </View>
       {loading ? <LoadingCards count={3} /> : null}
       {!loading && txns.length ? (
-        <View style={{ gap: spacing.sm }}>
-          {txns.map((t) => {
+        <View style={{ gap: 0 }}>
+          {txns.map((t, index) => {
             const status = String(t.status || "").toUpperCase();
             const provider = String(t.provider || "").toLowerCase();
             const isCash = provider === "cash";
+            const statusToneActive = ["PAID", "CONFIRMED", "COMPLETED"].includes(status);
             const persona = resolveTransactionPersona(t);
-            const badge = isCash
+            const title = isCash
               ? status === "PREPARED"
                 ? "Cash (Prepared)"
                 : status === "CONFIRMED"
@@ -7835,43 +13067,112 @@ function MemberTransactionsScreen({ navigation }) {
                   : status === "REJECTED"
                     ? "Cash (Rejected)"
                     : "Cash (Recorded)"
-              : "PayFast";
+              : status === "PENDING"
+                ? `${t.fundName || t.fundCode || "Fund"} (Pending)`
+                : t.fundName || t.fundCode || "Fund";
             const when = t.serviceDate || t.createdAt;
+            const providerLabel = isCash ? "Cash" : provider === "paystack" ? "Paystack" : provider === "payfast" ? "PayFast" : provider ? provider.toUpperCase() : "Payment";
+            const dateLabel = formatDateLabel(when);
+            const reference = String(t.reference || t.mPaymentId || t.m_payment_id || t.providerIntentRef || t.provider_intent_ref || "").trim();
+            const meta = [];
+            if (String(t.paymentSource || "").toUpperCase() === "EXTERNAL_GIVE" && t.churchName) {
+              meta.push(`Given to ${t.churchName}`);
+            }
+            if (persona.onBehalf) {
+              meta.push(`Paid for ${persona.beneficiaryLabel}`);
+            } else if (persona.visitor) {
+              meta.push(`Visitor ${persona.payerLabel}`);
+            }
+            if (reference) {
+              meta.push(`Ref ${reference}`);
+            }
 
             return (
-              <Card key={t.id} style={{ gap: spacing.xs }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>{t.fundName || t.fundCode || "Fund"}</Text>
-                  <View style={{ paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: palette.focus, borderWidth: 1, borderColor: palette.border }}>
-                    <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>{badge}</Text>
+              <View
+                key={t.id}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing.md,
+                  paddingVertical: 18,
+                  borderBottomWidth: index === txns.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                  borderBottomColor: Brand.colors.light.border,
+                }}
+              >
+                <View
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: statusToneActive ? palette.primary : Brand.colors.light.border,
+                  }}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ gap: 3 }}>
+                    <Text
+                      style={{
+                        color: Brand.colors.light.text,
+                        fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                        fontSize: 15,
+                        lineHeight: 20,
+                        letterSpacing: -0.2,
+                      }}
+                    >
+                      {title}
+                    </Text>
                   </View>
+                  {meta.length ? (
+                    <Text
+                      style={{
+                        color: Brand.colors.light.muted,
+                        fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                        fontSize: 12,
+                        lineHeight: 16,
+                      }}
+                    >
+                      {dateLabel} · {providerLabel} · {meta.join(" · ")}
+                    </Text>
+                  ) : (
+                    <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12, lineHeight: 16 }}>
+                      {dateLabel} · {providerLabel}
+                    </Text>
+                  )}
                 </View>
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                  {when ? String(when).slice(0, 10) : "-"} • Ref: {t.reference}
+                <Text
+                  style={{
+                    color: Brand.colors.light.text,
+                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                    fontSize: 17,
+                    lineHeight: 20,
+                    letterSpacing: -0.34,
+                  }}
+                >
+                  {money(t.amount || 0)}
                 </Text>
-                {String(t.paymentSource || "").toUpperCase() === "EXTERNAL_GIVE" && t.churchName ? (
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                    Given to: {t.churchName}
-                  </Text>
-                ) : null}
-                {persona.onBehalf ? (
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                    Paid for {persona.beneficiaryLabel} • Payer: {persona.payerLabel}
-                  </Text>
-                ) : persona.visitor ? (
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Visitor: {persona.payerLabel}</Text>
-                ) : null}
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <StatusChip label={status || "UNKNOWN"} active={status === "PAID" || status === "RECORDED" || status === "CONFIRMED" || status === "PREPARED"} />
-                  <Text style={{ color: palette.text, fontWeight: "800" }}>{money(t.amount || 0)}</Text>
-                </View>
-              </Card>
+              </View>
             );
           })}
         </View>
       ) : null}
       {!loading && !txns.length ? (
-        <EmptyStateCard icon="📜" title="No records yet" subtitle="Your PayFast and cash records will appear here." actionLabel="Refresh" onAction={load} />
+        <View style={{ gap: spacing.sm, paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Brand.colors.light.border }}>
+          <Text
+            style={{
+              color: Brand.colors.light.text,
+              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+              fontSize: 16,
+              lineHeight: 20,
+              letterSpacing: -0.32,
+            }}
+          >
+            No records yet
+          </Text>
+          <View style={{ paddingTop: spacing.xs }}>
+            <ActionPill label={loading ? "Refreshing..." : "Refresh"} onPress={load} disabled={loading} />
+          </View>
+        </View>
       ) : null}
       <ErrorBanner message={error} />
     </Screen>
@@ -7888,7 +13189,7 @@ function RecurringGivingsScreen({ navigation }) {
 
   const load = useCallback(async () => {
     if (!token) {
-      navigation.replace("Welcome");
+      navigation.replace("Login");
       return;
     }
     if (!(profile?.organizationId || profile?.churchId)) {
@@ -7943,17 +13244,17 @@ function RecurringGivingsScreen({ navigation }) {
 
   return (
     <Screen
+      bottomBar={<MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} />}
       footer={
         <View style={{ gap: spacing.sm }}>
           <PrimaryButton label={loading ? "Refreshing..." : "Refresh"} onPress={load} disabled={loading || !!cancelingId} />
-          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
+          <PrimaryButton label="Back to profile" variant="ghost" onPress={() => navigation.navigate("Profile")} />
         </View>
       }
     >
       <BrandHeader />
       <SectionTitle
         title="Recurring plans"
-        subtitle="Manage automatic PayFast donations."
         churchName={profile?.churchName}
       />
       {loading ? <LoadingCards count={3} /> : null}
@@ -7970,7 +13271,16 @@ function RecurringGivingsScreen({ navigation }) {
             return (
               <Card key={row.id} style={{ gap: spacing.xs }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
-                  <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2, flex: 1 }}>
+                  <Text
+                    style={{
+                      color: palette.text,
+                      fontFamily: Brand.fonts.display,
+                      fontSize: 16,
+                      lineHeight: 20,
+                      letterSpacing: -0.32,
+                      flex: 1,
+                    }}
+                  >
                     {row?.fundName || row?.fundCode || "Fund"}
                   </Text>
                   <StatusChip label={status || "UNKNOWN"} active={isRecurringStatusActive(status)} />
@@ -8008,9 +13318,8 @@ function RecurringGivingsScreen({ navigation }) {
       ) : null}
       {!loading && !items.length ? (
         <EmptyStateCard
-          icon="🔁"
+          icon="refresh"
           title="No recurring plans yet"
-          subtitle="Create your first recurring plan from the Confirm payment screen."
           actionLabel="Back to giving"
           onAction={() => navigation.navigate("Give")}
         />
@@ -8022,24 +13331,36 @@ function RecurringGivingsScreen({ navigation }) {
 
 function NotificationsScreen({ navigation }) {
   const { spacing, palette, typography, radius } = useTheme();
-  const { token, logout, profile, notificationsEnabled, notificationsSettingsLoading, pushActiveTokenCount } = useContext(AuthContext);
+  const memberPalette = Brand.colors.light;
+  const {
+    token,
+    logout,
+    profile,
+    notificationsEnabled,
+    notificationsSettingsLoading,
+    pushActiveTokenCount,
+    refreshUnreadNotificationCount,
+  } = useContext(AuthContext);
+  const showMemberTabs = !isKioskMode(profile);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [openedNotification, setOpenedNotification] = useState(null);
+  const liveDotPulse = useRef(new Animated.Value(1)).current;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ silent = false } = {}) => {
     if (notificationsSettingsLoading) {
-      setLoading(true);
+      if (!silent) setLoading(true);
       return;
     }
     if (!token) {
-      navigation.replace("Welcome");
+      navigation.replace("Login");
       return;
     }
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError("");
       const [countRes, listRes] = await Promise.all([
         safe(getUnreadNotificationCount()),
@@ -8056,20 +13377,51 @@ function NotificationsScreen({ navigation }) {
       }
       setError(message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [logout, navigation, notificationsEnabled, notificationsSettingsLoading, token]);
 
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
   useEffect(() => {
     load();
-    const unsub = navigation.addListener("focus", load);
+    const unsub = navigation.addListener("focus", () => load({ silent: true }));
     return unsub;
   }, [load, navigation]);
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(liveDotPulse, {
+          toValue: 0.32,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(liveDotPulse, {
+          toValue: 1,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [liveDotPulse]);
 
   const onMarkAllRead = async () => {
     try {
       setError("");
       await markAllNotificationsRead();
+      await safe(refreshUnreadNotificationCount?.());
       await load();
     } catch (e) {
       setError(e?.message || "Could not mark all as read");
@@ -8085,178 +13437,647 @@ function NotificationsScreen({ navigation }) {
           prev.map((it) => (it.id === n.id ? { ...it, readAt: new Date().toISOString() } : it))
         );
         setUnreadCount((c) => Math.max(0, Number(c || 0) - 1));
+        await safe(refreshUnreadNotificationCount?.());
       }
       const title = n?.title || "Alert";
       const body = n?.body || "";
       setOpenedNotification({
         id: n?.id || null,
+        type: n?.type || null,
         title,
         body: body || " ",
+        data: notificationDataFor(n),
         createdAt: n?.createdAt || null,
+        readAt: n?.readAt || null,
       });
     } catch (e) {
       setError(e?.message || "Could not open alert");
     }
   };
 
+  const notificationStatusCard = useMemo(() => {
+    if (!notificationsEnabled) {
+      return {
+        title: "Push alerts are off",
+      };
+    }
+    if (Number(pushActiveTokenCount || 0) === 0) {
+      return {
+        title: "Push setup pending",
+      };
+    }
+    return null;
+  }, [notificationsEnabled, pushActiveTokenCount]);
+
+  const notificationDataFor = useCallback((notification) => {
+    const raw = notification?.data;
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) return raw;
+    if (typeof raw === "string") {
+      try {
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      } catch (_err) {
+        return {};
+      }
+    }
+    return {};
+  }, []);
+
+  const serviceActionForNotification = useCallback(
+    (notification) => {
+      const data = notificationDataFor(notification);
+      const serviceId = String(data?.serviceId || "").trim();
+      if (!UUID_REGEX.test(serviceId)) return null;
+
+      const type = String(notification?.type || data?.type || "").trim().toUpperCase();
+      const kind = String(data?.kind || "").trim().toLowerCase();
+      const category = String(data?.categoryIdentifier || data?.categoryId || "").trim();
+      const isServiceAction =
+        category === SERVICE_ACTION_NOTIFICATION_CATEGORY ||
+        [
+          "SUNDAY_SERVICE_REMINDER",
+          "CHECKIN_APOLOGY_REMINDER",
+          "SERVICE_LIVE_CHECKIN",
+        ].includes(type) ||
+        [
+          "sunday_service_reminder",
+          "checkin_apology_reminder",
+          "service_live_checkin",
+        ].includes(kind);
+
+      if (!isServiceAction) return null;
+      return {
+        serviceId,
+        serviceDate: data?.serviceDate || null,
+        startsAt: data?.startsAt || null,
+      };
+    },
+    [notificationDataFor]
+  );
+
+  const serviceActionLabelsForNotification = useCallback(
+    (notification) => {
+      const data = notificationDataFor(notification);
+      const labels = data?.actionLabels && typeof data.actionLabels === "object" && !Array.isArray(data.actionLabels)
+        ? data.actionLabels
+        : {};
+      return {
+        checkin: String(labels.checkin || labels.checkIn || "Check in").trim() || "Check in",
+        apologies: String(labels.apologies || labels.apology || labels.cantAttend || "Can't attend").trim() || "Can't attend",
+      };
+    },
+    [notificationDataFor]
+  );
+
+  const notificationRelativeTime = useCallback((value) => {
+    const ts = Date.parse(value || "");
+    if (!Number.isFinite(ts)) return "";
+    const diffMs = Date.now() - ts;
+    const minute = 60 * 1000;
+    const hour = 60 * minute;
+    const day = 24 * hour;
+    if (diffMs < minute) return "just now";
+    if (diffMs < hour) return `${Math.max(1, Math.floor(diffMs / minute))}m ago`;
+    if (diffMs < day) return `${Math.max(1, Math.floor(diffMs / hour))}h ago`;
+    if (diffMs < 7 * day) return `${Math.max(1, Math.floor(diffMs / day))}d ago`;
+    return formatDateLabel(value);
+  }, []);
+
+  const notificationBuckets = useMemo(() => {
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    const buckets = [
+      { key: "today", label: "TODAY", rows: [] },
+      { key: "week", label: "THIS WEEK", rows: [] },
+      { key: "earlier", label: "EARLIER", rows: [] },
+    ];
+    (items || []).forEach((notification) => {
+      const ts = Date.parse(notification?.createdAt || "");
+      const age = Number.isFinite(ts) ? now - ts : Number.POSITIVE_INFINITY;
+      if (age <= day) buckets[0].rows.push(notification);
+      else if (age <= 7 * day) buckets[1].rows.push(notification);
+      else buckets[2].rows.push(notification);
+    });
+    return buckets.filter((bucket) => bucket.rows.length > 0);
+  }, [items]);
+
+  const senderDetailsForNotification = useCallback(
+    (notification) => {
+      const data = notificationDataFor(notification);
+      const senderType = String(notification?.senderType || data?.senderType || "").trim().toLowerCase();
+      const systemTypes = new Set(["system", "churpay", "receipt", "tax", "payment"]);
+      const isSystem =
+        systemTypes.has(senderType) ||
+        String(notification?.type || data?.type || "")
+          .trim()
+          .toLowerCase()
+          .includes("receipt");
+      if (isSystem) {
+        return { label: "ChurPay", initial: "C", system: true };
+      }
+      const churchName = String(notification?.senderName || data?.senderName || profile?.churchName || "Church").trim();
+      return {
+        label: churchName,
+        initial: churchName.slice(0, 1).toUpperCase() || "C",
+        system: false,
+      };
+    },
+    [notificationDataFor, profile?.churchName]
+  );
+
+  const markNotificationReadLocally = useCallback(
+    async (notification) => {
+      if (!notification?.id || notification?.readAt) return;
+      await markNotificationRead(notification.id);
+      const readAt = new Date().toISOString();
+      setItems((prev) => prev.map((it) => (it.id === notification.id ? { ...it, readAt } : it)));
+      setUnreadCount((c) => Math.max(0, Number(c || 0) - 1));
+      await safe(refreshUnreadNotificationCount?.());
+    },
+    [refreshUnreadNotificationCount]
+  );
+
+  const openServiceNotificationAction = useCallback(
+    async (notification, action) => {
+      try {
+        setError("");
+        const serviceAction = serviceActionForNotification(notification);
+        if (!serviceAction?.serviceId) return;
+        await markNotificationReadLocally(notification);
+        setOpenedNotification(null);
+        const openAction = normalizeServiceNotificationAction(action);
+        navigation.navigate("ChurchLife", {
+          openAction,
+          serviceId: serviceAction.serviceId,
+          source: openAction === "apologies" ? "notification_apology_action" : "notification_checkin_action",
+        });
+      } catch (e) {
+        setError(e?.message || "Could not open service action");
+      }
+    },
+    [markNotificationReadLocally, navigation, serviceActionForNotification]
+  );
+
+  if (openedNotification) {
+    const openedSender = senderDetailsForNotification(openedNotification);
+    const openedServiceAction = serviceActionForNotification(openedNotification);
+    const openedActionLabels = openedServiceAction ? serviceActionLabelsForNotification(openedNotification) : null;
+    return (
+      <Screen
+        backgroundColor={memberPalette.background}
+        horizontalPadding={16}
+        verticalPadding={12}
+        sectionGap={16}
+        contentContainerStyle={{ paddingBottom: spacing.xl, flexGrow: 1 }}
+      >
+        <View
+          style={{
+            minHeight: 42,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.md,
+            marginBottom: spacing.lg,
+          }}
+        >
+          <Pressable
+            onPress={() => setOpenedNotification(null)}
+            style={({ pressed }) => ({
+              width: 38,
+              height: 38,
+              borderRadius: 19,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: memberPalette.card,
+              opacity: pressed ? 0.72 : 1,
+            })}
+          >
+            <Ionicons name="chevron-back" size={19} color={memberPalette.muted} />
+          </Pressable>
+          <View style={{ flex: 1, alignItems: "center", gap: 2 }}>
+            <Text
+              style={{
+                color: memberPalette.text,
+                fontFamily: Brand.fonts.display,
+                fontSize: 18,
+                lineHeight: 22,
+                letterSpacing: -0.54,
+              }}
+            >
+              Alert
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{
+                color: memberPalette.muted,
+                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                fontSize: 11,
+                lineHeight: 14,
+                maxWidth: "100%",
+              }}
+            >
+              {openedSender.label}
+            </Text>
+          </View>
+          <View style={{ width: 38 }} />
+        </View>
+
+        <View style={{ flex: 1, justifyContent: "center", gap: spacing.xl, paddingBottom: spacing.xl }}>
+          <View style={{ alignItems: "center", gap: spacing.md }}>
+            <View
+              style={{
+                width: 58,
+                height: 58,
+                borderRadius: 29,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: openedSender.system ? memberPalette.text : memberPalette.card,
+                borderWidth: openedSender.system ? 0 : 1,
+                borderColor: memberPalette.border,
+              }}
+            >
+              <Text
+                style={{
+                  color: openedSender.system ? memberPalette.card : memberPalette.text,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 18,
+                }}
+              >
+                {openedSender.initial}
+              </Text>
+            </View>
+            <View style={{ gap: spacing.xs, alignItems: "center" }}>
+              <Text
+                style={{
+                  color: memberPalette.muted,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 10,
+                  letterSpacing: 1.6,
+                  textTransform: "uppercase",
+                }}
+              >
+                {notificationRelativeTime(openedNotification.createdAt)}
+              </Text>
+              <Text
+                style={{
+                  color: memberPalette.text,
+                  fontFamily: Brand.fonts.display,
+                  fontSize: 28,
+                  lineHeight: 32,
+                  letterSpacing: -1.12,
+                  textAlign: "center",
+                }}
+              >
+                {openedNotification?.title || "Alert"}
+              </Text>
+            </View>
+          </View>
+
+          {openedNotification?.body ? (
+            <Text
+              style={{
+                color: memberPalette.muted,
+                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                fontSize: 16,
+                lineHeight: 24,
+                textAlign: "center",
+              }}
+            >
+              {openedNotification.body}
+            </Text>
+          ) : null}
+
+          {openedServiceAction ? (
+            <View style={{ gap: spacing.sm }}>
+              <Pressable
+                onPress={() => openServiceNotificationAction(openedNotification, "checkin")}
+                style={({ pressed }) => ({
+                  minHeight: 58,
+                  borderRadius: radius.pill,
+                  backgroundColor: memberPalette.primary,
+                  paddingHorizontal: spacing.lg,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: pressed ? 0.82 : 1,
+                })}
+              >
+                <Text
+                  style={{
+                    color: memberPalette.onPrimary,
+                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                    fontSize: 15,
+                  }}
+                >
+                  {openedActionLabels.checkin}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => openServiceNotificationAction(openedNotification, "apologies")}
+                style={({ pressed }) => ({
+                  minHeight: 54,
+                  borderRadius: radius.pill,
+                  backgroundColor: memberPalette.card,
+                  borderWidth: 1,
+                  borderColor: memberPalette.border,
+                  paddingHorizontal: spacing.lg,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: pressed ? 0.72 : 1,
+                })}
+              >
+                <Text
+                  style={{
+                    color: memberPalette.text,
+                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                    fontSize: 15,
+                  }}
+                >
+                  {openedActionLabels.apologies}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label={loading ? "Refreshing..." : "Refresh"} onPress={load} disabled={loading} variant="secondary" />
-          <PrimaryButton
-            label={unreadCount ? `Mark all read (${unreadCount})` : "Mark all read"}
-            onPress={onMarkAllRead}
-            disabled={loading || !unreadCount}
-            variant="secondary"
-          />
-          {!notificationsEnabled ? (
-            <PrimaryButton label="Enable push alerts" onPress={() => navigation.navigate("Profile")} variant="secondary" />
-          ) : null}
-          <PrimaryButton label="Back home" variant="ghost" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
-        </View>
-      }
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
+      bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Notifications" profile={profile} /> : null}
+      backgroundColor={memberPalette.background}
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={16}
+      contentContainerStyle={{ paddingBottom: spacing.xl }}
     >
-      <BrandHeader />
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
-        <View style={{ flex: 1 }}>
-          <SectionTitle title="Alerts" subtitle="Updates about your giving and account." />
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing.md,
+          minHeight: 42,
+          paddingVertical: spacing.xs,
+        }}
+      >
+        <View style={{ width: 52 }} />
+        <View style={{ flex: 1, alignItems: "center", gap: 2 }}>
+          <Text
+            style={{
+              color: memberPalette.text,
+              fontFamily: Brand.fonts.display,
+              fontSize: 18,
+              lineHeight: 22,
+              letterSpacing: -0.54,
+            }}
+          >
+            Alerts
+          </Text>
+          {profile?.churchName ? (
+            <Text
+              numberOfLines={1}
+              style={{
+                color: memberPalette.muted,
+                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                fontSize: 11,
+                lineHeight: 14,
+                maxWidth: "100%",
+              }}
+            >
+              {profile.churchName}
+            </Text>
+          ) : null}
         </View>
-        {unreadCount ? <StatusChip label={`${unreadCount} new`} active /> : null}
+        <Pressable onPress={onMarkAllRead} disabled={loading || !items.length}>
+          <Text
+            style={{
+              color: memberPalette.primary,
+              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+              fontSize: 12,
+              opacity: loading || !items.length ? 0.45 : 1,
+            }}
+          >
+            Read all
+          </Text>
+        </Pressable>
       </View>
 
       {loading ? <LoadingCards count={3} /> : null}
 
+      {!loading && notificationStatusCard ? (
+        <Card style={{ gap: spacing.sm, backgroundColor: memberPalette.card, borderColor: memberPalette.border }} padding={spacing.md}>
+          <Text
+            style={{
+              color: memberPalette.text,
+              fontFamily: Brand.fonts.display,
+              fontSize: 16,
+              lineHeight: 20,
+              letterSpacing: -0.32,
+            }}
+          >
+            {notificationStatusCard.title}
+          </Text>
+          <PrimaryButton
+            label="Open profile"
+            onPress={() => navigation.navigate("Profile")}
+            variant="secondary"
+          />
+        </Card>
+      ) : null}
+
       {!loading && items?.length ? (
-        <View style={{ gap: spacing.sm }}>
-          {items.map((n) => {
-            const isUnread = !n.readAt;
-            const when = n.createdAt ? new Date(n.createdAt).toLocaleString() : "";
-            return (
-              <Pressable key={n.id} onPress={() => openNotification(n)} style={{ opacity: 0.98 }}>
-                <Card
-                  style={{
-                    gap: spacing.xs,
-                    borderColor: isUnread ? palette.primary : palette.border,
-                    borderWidth: 1,
-                    backgroundColor: isUnread ? palette.focus : palette.card,
-                  }}
-                >
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.sm }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{n.title}</Text>
-                      {when ? <Text style={{ color: palette.muted, fontSize: typography.small, marginTop: 2 }}>{when}</Text> : null}
+        <View>
+          {notificationBuckets.map((bucket) => (
+            <View key={bucket.key}>
+	              <Text
+	                style={{
+	                  color: memberPalette.muted,
+	                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+	                  fontSize: 10,
+	                  letterSpacing: 1.7,
+	                  textTransform: "uppercase",
+	                  paddingTop: spacing.lg,
+	                  paddingBottom: spacing.sm,
+	                }}
+	              >
+                {bucket.label}
+              </Text>
+              {bucket.rows.map((n, index) => {
+                const isUnread = !n.readAt && n.read !== true;
+                const serviceAction = serviceActionForNotification(n);
+                const serviceActionLabels = serviceAction ? serviceActionLabelsForNotification(n) : null;
+                const data = notificationDataFor(n);
+                const typeKey = String(n?.type || data?.type || data?.kind || "").trim().toLowerCase();
+                const isLiveService = Boolean(serviceAction) && typeKey.includes("live");
+                const isLast = index === bucket.rows.length - 1;
+                const previewText = String(n.body || "").trim();
+                return (
+                  <Pressable
+                    key={String(n.id || `${bucket.key}-${index}`)}
+                    onPress={() => openNotification(n)}
+                    style={({ pressed }) => ({
+	                      flexDirection: "row",
+	                      gap: spacing.md,
+	                      paddingTop: 20,
+	                      paddingBottom: 20,
+	                      borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
+	                      borderBottomColor: memberPalette.border,
+	                      opacity: pressed ? 0.68 : 1,
+	                    })}
+	                  >
+	                    <View style={{ width: 10, alignItems: "center", paddingTop: 7 }}>
+	                      {isUnread ? (
+	                        <Animated.View
+	                          style={{
+	                            width: 8,
+	                            height: 8,
+	                            borderRadius: 4,
+	                            backgroundColor: memberPalette.text,
+	                            opacity: isLiveService ? liveDotPulse : 1,
+	                          }}
+	                        />
+	                      ) : (
+	                        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(5,5,5,0.16)" }} />
+	                      )}
+	                    </View>
+	                    <View style={{ flex: 1, gap: 6 }}>
+	                      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm }}>
+	                        <View style={{ flex: 1, gap: 5 }}>
+	                          <Text
+	                            numberOfLines={2}
+	                            style={{
+	                              color: isUnread ? memberPalette.text : memberPalette.muted,
+	                              fontFamily: isUnread ? Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body : Brand.fonts.bodyMedium || Brand.fonts.body,
+	                              fontSize: 15.5,
+	                              lineHeight: 20,
+	                              letterSpacing: -0.25,
+	                            }}
+	                          >
+	                            {n.title || "Notification"}
+	                          </Text>
+	                          {previewText ? (
+	                            <Text
+	                              numberOfLines={2}
+	                              style={{
+	                                color: memberPalette.muted,
+	                                opacity: isUnread ? 0.82 : 0.58,
+	                                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+	                                fontSize: 12.5,
+	                                lineHeight: 17,
+	                              }}
+	                            >
+	                              {previewText}
+	                            </Text>
+	                          ) : null}
+	                        </View>
+	                        <Text
+	                          numberOfLines={1}
+	                          style={{
+	                            color: memberPalette.muted,
+	                            fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+	                            fontSize: 11.5,
+	                            lineHeight: 16,
+	                            paddingTop: 2,
+	                          }}
+	                        >
+	                          {notificationRelativeTime(n.createdAt)}
+	                        </Text>
+	                      </View>
+                      {serviceAction ? (
+	                        <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.md }}>
+	                          <Pressable
+	                            onPress={() => openServiceNotificationAction(n, "checkin")}
+	                            style={({ pressed }) => ({
+	                              minHeight: 42,
+	                              borderRadius: radius.pill,
+	                              backgroundColor: memberPalette.primary,
+	                              paddingVertical: 9,
+	                              paddingHorizontal: 16,
+	                              alignItems: "center",
+	                              justifyContent: "center",
+	                              opacity: pressed ? 0.82 : 1,
+                            })}
+                          >
+                            <Text
+                              style={{
+                                color: memberPalette.onPrimary,
+                                fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+	                                fontSize: 13,
+	                              }}
+	                            >
+                              {serviceActionLabels.checkin}
+                            </Text>
+                          </Pressable>
+	                          <Pressable
+	                            onPress={() => openServiceNotificationAction(n, "apologies")}
+	                            style={({ pressed }) => ({
+	                              minHeight: 42,
+	                              borderRadius: radius.pill,
+	                              backgroundColor: memberPalette.card,
+	                              borderWidth: 1,
+	                              borderColor: memberPalette.border,
+	                              paddingVertical: 9,
+	                              paddingHorizontal: 16,
+	                              alignItems: "center",
+	                              justifyContent: "center",
+	                              opacity: pressed ? 0.72 : 1,
+                            })}
+                          >
+                            <Text
+                              style={{
+	                                color: memberPalette.text,
+	                                fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+	                                fontSize: 13,
+	                              }}
+                            >
+                              Send apology
+                            </Text>
+                          </Pressable>
+                        </View>
+                      ) : null}
                     </View>
-                    {isUnread ? (
-                      <View style={{ paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: palette.primary }}>
-                        <Text style={{ color: palette.onPrimary, fontWeight: "800", fontSize: typography.small }}>NEW</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  {n.body ? <Text style={{ color: palette.muted, fontSize: typography.body, lineHeight: 20 }}>{n.body}</Text> : null}
-                </Card>
-              </Pressable>
-            );
-          })}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
         </View>
       ) : null}
 
-      {!loading && !notificationsEnabled ? (
-        <Card style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Push alerts are off</Text>
-          <Text style={{ color: palette.muted }}>
-            In-app alerts still work. Enable push in Profile if you want phone notifications.
-          </Text>
-        </Card>
-      ) : null}
-
-      {!loading && notificationsEnabled && Number(pushActiveTokenCount || 0) === 0 ? (
-        <Card style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Push setup pending</Text>
-          <Text style={{ color: palette.muted }}>
-            Alerts are enabled but this device is not registered yet. Open Profile and tap Retry push setup.
-          </Text>
-        </Card>
-      ) : null}
-
       {!loading && !items?.length ? (
-        <EmptyStateCard
-          icon="🔔"
-          title="No alerts yet"
-          subtitle="When something happens, you’ll see it here."
-          actionLabel="Refresh"
-          onAction={load}
-        />
+        <Card style={{ gap: spacing.sm, alignItems: "flex-start", backgroundColor: memberPalette.card, borderColor: memberPalette.border }} padding={spacing.lg}>
+          <Text
+            style={{
+              color: memberPalette.text,
+              fontFamily: Brand.fonts.display,
+              fontSize: 16,
+              lineHeight: 20,
+              letterSpacing: -0.32,
+            }}
+          >
+            No alerts yet
+          </Text>
+          <PrimaryButton label="Refresh" onPress={load} variant="secondary" />
+        </Card>
       ) : null}
 
       <ErrorBanner message={error} />
 
-      <Modal
-        transparent
-        animationType="fade"
-        visible={!!openedNotification}
-        onRequestClose={() => setOpenedNotification(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Card padding={0} style={{ width: "100%", maxWidth: 760, maxHeight: "94%", flex: 1, overflow: "hidden" }}>
-            <View
-              style={{
-                paddingHorizontal: spacing.lg,
-                paddingVertical: spacing.md,
-                borderBottomWidth: 1,
-                borderBottomColor: palette.border,
-                gap: spacing.sm,
-              }}
-            >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.md }}>
-                <View style={{ flex: 1, gap: spacing.xs }}>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h1 }}>
-                    {openedNotification?.title || "Alert"}
-                  </Text>
-                  {openedNotification?.createdAt ? (
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                      {new Date(openedNotification.createdAt).toLocaleString()}
-                    </Text>
-                  ) : null}
-                </View>
-                <Pressable onPress={() => setOpenedNotification(null)} style={{ paddingVertical: 6, paddingHorizontal: spacing.sm }}>
-                  <Text style={{ color: palette.primary, fontWeight: "800" }}>Close</Text>
-                </Pressable>
-              </View>
-              <Text style={{ color: palette.muted }}>
-                Read the full message below without leaving the alerts screen.
-              </Text>
-            </View>
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
-              <Text style={{ color: palette.text, lineHeight: 28, fontSize: typography.body }}>
-                {openedNotification?.body || " "}
-              </Text>
-            </ScrollView>
-            <View
-              style={{
-                paddingHorizontal: spacing.lg,
-                paddingVertical: spacing.md,
-                borderTopWidth: 1,
-                borderTopColor: palette.border,
-              }}
-            >
-              <PrimaryButton label="Close message" onPress={() => setOpenedNotification(null)} />
-            </View>
-          </Card>
-        </View>
-      </Modal>
     </Screen>
   );
 }
 
 function ProfileScreen({ navigation, route }) {
-  const { spacing, palette, typography } = useTheme();
+  const { spacing, palette, typography, radius } = useTheme();
   const {
     profile,
     refreshProfile,
     setProfile,
     logout,
     token,
+    booting,
     notificationsEnabled,
     notificationsSettingsLoading,
     updateNotificationsEnabled,
@@ -8268,9 +14089,11 @@ function ProfileScreen({ navigation, route }) {
     pushLastSeenAt,
     pushDiagnosticsLoading,
   } = useContext(AuthContext);
+  const sessionToken = token || getToken();
   const initialNameParts = useMemo(() => splitNameParts(profile?.fullName || ""), [profile?.fullName]);
   const [firstName, setFirstName] = useState(initialNameParts.firstName);
   const [lastName, setLastName] = useState(initialNameParts.lastName);
+  const [profilePhotoDataUrl, setProfilePhotoDataUrl] = useState(profile?.profilePhotoDataUrl || "");
   const [phone, setPhone] = useState(profile?.phone || "");
   const [email, setEmail] = useState(profile?.email || "");
   const [dateOfBirth, setDateOfBirth] = useState(profile?.dateOfBirth || "");
@@ -8289,6 +14112,7 @@ function ProfileScreen({ navigation, route }) {
   const [emergencyContactPhone, setEmergencyContactPhone] = useState(profile?.emergencyContactPhone || "");
   const [emergencyContactRelation, setEmergencyContactRelation] = useState(profile?.emergencyContactRelation || "");
   const [biometricSupported, setBiometricSupported] = useState(false);
+  const [biometricSupportReason, setBiometricSupportReason] = useState("");
   const [biometricEnabled, setBiometricEnabledState] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(true);
   const [notificationsSaving, setNotificationsSaving] = useState(false);
@@ -8303,11 +14127,14 @@ function ProfileScreen({ navigation, route }) {
     consentUpdatedAt: null,
   });
   const [loading, setLoading] = useState(false);
+  const [profilePhotoLoading, setProfilePhotoLoading] = useState(false);
   const [error, setError] = useState("");
+  const [profileNotice, setProfileNotice] = useState("");
+  const [deleteAccountConfirmOpen, setDeleteAccountConfirmOpen] = useState(false);
+  const requireCompletion = route?.params?.requireCompletion === true;
   const [completionAcceptTerms, setCompletionAcceptTerms] = useState(profile?.termsAcceptedAt ? true : false);
   const [completionAcceptCookies, setCompletionAcceptCookies] = useState(profile?.cookieConsentAt ? true : false);
-  const [profileWorkspace, setProfileWorkspace] = useState("details");
-  const requireCompletion = route?.params?.requireCompletion === true;
+  const [profileWorkspace, setProfileWorkspace] = useState(() => (route?.params?.requireCompletion === true ? "details" : "overview"));
   const isStaff = isStaffRole(profile?.role, profile);
   const isChurchAdmin = isAdminRole(profile?.role);
   const canOpenStaffDesk = isStaffMemberCheckInRole(profile?.role, profile) || isStaffChildrenCheckInRole(profile?.role, profile);
@@ -8354,13 +14181,19 @@ function ProfileScreen({ navigation, route }) {
   );
 
   useEffect(() => {
-    if (!profile) navigation.replace("Welcome");
-  }, [navigation, profile]);
+    if (booting) return;
+    if (!sessionToken) {
+      navigation.replace("Login");
+      return;
+    }
+    if (!profile) return;
+  }, [navigation, profile, sessionToken, booting]);
 
   useEffect(() => {
     const nextParts = splitNameParts(profile?.fullName || "");
     setFirstName(nextParts.firstName);
     setLastName(nextParts.lastName);
+    setProfilePhotoDataUrl(profile?.profilePhotoDataUrl || "");
     setPhone(profile?.phone || "");
     setEmail(profile?.email || "");
     setDateOfBirth(profile?.dateOfBirth || "");
@@ -8383,6 +14216,25 @@ function ProfileScreen({ navigation, route }) {
   }, [profile]);
 
   useEffect(() => {
+    if (requireCompletion && profileWorkspace === "overview") {
+      setProfileWorkspace("details");
+    }
+  }, [profileWorkspace, requireCompletion]);
+
+  const onPickProfilePhoto = async () => {
+    try {
+      setProfilePhotoLoading(true);
+      setError("");
+      const nextValue = await pickProfilePhotoDataUrl();
+      if (nextValue) setProfilePhotoDataUrl(nextValue);
+    } catch (e) {
+      setError(e?.message || "Could not load the selected photo.");
+    } finally {
+      setProfilePhotoLoading(false);
+    }
+  };
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
@@ -8391,6 +14243,7 @@ function ProfileScreen({ navigation, route }) {
         const enabled = await getBiometricEnabled().catch(() => false);
         if (!cancelled) {
           setBiometricSupported(!!capability?.ok);
+          setBiometricSupportReason(capability?.ok ? "" : String(capability?.reason || "").trim());
           setBiometricEnabledState(!!enabled);
         }
       } finally {
@@ -8444,16 +14297,12 @@ function ProfileScreen({ navigation, route }) {
   const onToggleBiometrics = async (nextValue) => {
     try {
       setError("");
+      setProfileNotice("");
       setBiometricLoading(true);
       const next = !!nextValue;
       const updated = await setBiometricEnabled(next);
       setBiometricEnabledState(!!updated);
-      Alert.alert(
-        "Biometric unlock",
-        next
-          ? "Enabled. Next time you open Churpay, you'll be prompted to unlock your session."
-          : "Disabled. You can sign in with your password as normal."
-      );
+      setProfileNotice(next ? "Biometric unlock enabled." : "Biometric unlock disabled.");
     } catch (e) {
       setBiometricEnabledState(false);
       setError(e?.message || "Could not update biometric settings");
@@ -8465,15 +14314,11 @@ function ProfileScreen({ navigation, route }) {
   const onToggleNotifications = async (nextValue) => {
     try {
       setError("");
+      setProfileNotice("");
       setNotificationsSaving(true);
       const next = !!nextValue;
       await updateNotificationsEnabled(next);
-      Alert.alert(
-        "Notifications",
-        next
-          ? "Alerts enabled. If you do not receive push notifications, use Retry push setup below."
-          : "Alerts disabled. You can re-enable them anytime from Profile."
-      );
+      setProfileNotice(next ? "Alerts enabled." : "Alerts disabled.");
     } catch (e) {
       setError(e?.message || "Could not update notification settings");
     } finally {
@@ -8484,11 +14329,12 @@ function ProfileScreen({ navigation, route }) {
   const onRetryPushSetup = async () => {
     try {
       setError("");
+      setProfileNotice("");
       retryPushRegistration?.();
       setPushStatusRefreshing(true);
       await safe(new Promise((resolve) => setTimeout(resolve, 800)));
       await safe(refreshPushTokenState?.());
-      Alert.alert("Push setup", "Retry started. If needed, open device settings and allow notifications.");
+      setProfileNotice("Push setup retry started.");
     } catch (e) {
       setError(e?.message || "Could not retry push setup");
     } finally {
@@ -8499,8 +14345,10 @@ function ProfileScreen({ navigation, route }) {
   const onRefreshPushStatus = async () => {
     try {
       setError("");
+      setProfileNotice("");
       setPushStatusRefreshing(true);
       await refreshPushTokenState?.();
+      setProfileNotice("Push status refreshed.");
     } catch (e) {
       setError(e?.message || "Could not refresh push status");
     } finally {
@@ -8511,6 +14359,7 @@ function ProfileScreen({ navigation, route }) {
   const onSaveWhatsAppConsent = async () => {
     try {
       setError("");
+      setProfileNotice("");
       setWhatsAppConsentSaving(true);
       const res = await updateWhatsAppConsent({
         whatsappOptIn: whatsAppConsent.whatsappOptIn === true,
@@ -8536,7 +14385,7 @@ function ProfileScreen({ navigation, route }) {
             : current
         );
         setWhatsAppConsentUnavailable(false);
-        Alert.alert("WhatsApp consent updated");
+        setProfileNotice("WhatsApp consent updated.");
         return;
       }
       if (res?.unavailable) {
@@ -8555,6 +14404,7 @@ function ProfileScreen({ navigation, route }) {
     try {
       setLoading(true);
       setError("");
+      setProfileNotice("");
       const updates = {};
 
       const currentNameParts = splitNameParts(profile?.fullName || "");
@@ -8569,6 +14419,8 @@ function ProfileScreen({ navigation, route }) {
       const nextFullName = combineNameParts(nextFirstName, nextLastName);
       const nextPhone = String(phone || "").trim();
       const nextEmail = String(email || "").trim();
+      const nextProfilePhotoDataUrl = String(profilePhotoDataUrl || "").trim();
+      const currentProfilePhotoDataUrl = String(profile?.profilePhotoDataUrl || "").trim();
 
       const nextAddressLine1 = String(addressLine1 || "").trim();
       const nextAddressLine2 = String(addressLine2 || "").trim();
@@ -8588,6 +14440,9 @@ function ProfileScreen({ navigation, route }) {
       if (nextFullName !== String(profile?.fullName || "").trim()) updates.fullName = nextFullName;
       if (nextPhone !== String(profile?.phone || "").trim()) updates.phone = nextPhone;
       if (nextEmail !== String(profile?.email || "").trim()) updates.email = nextEmail;
+      if (nextProfilePhotoDataUrl !== currentProfilePhotoDataUrl) {
+        updates.profilePhotoDataUrl = nextProfilePhotoDataUrl || null;
+      }
 
       const dobRaw = String(dateOfBirth || "").trim();
       const currentDob = String(profile?.dateOfBirth || "").trim();
@@ -8674,18 +14529,40 @@ function ProfileScreen({ navigation, route }) {
           });
           if (!completionMissingNoChange.length) {
             await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY).catch(() => {});
-            Alert.alert("Profile completed", "Your account setup is complete.");
+            setProfileNotice("Profile completed.");
             navigation.replace(memberHomeRoute);
             return;
           }
           throw new Error("Complete all required fields before continuing.");
         }
-        Alert.alert("No changes", "Nothing to update.");
+        setProfileNotice("No changes to save.");
         return;
       }
 
       const res = await updateProfile(updates);
-      if (res?.member || res?.profile) setProfile(res.member || res.profile);
+      const responseProfile = res?.member || res?.profile || null;
+      const hasExplicitProfilePhotoChange = nextProfilePhotoDataUrl !== currentProfilePhotoDataUrl;
+      if (responseProfile) {
+        const normalizedResponseProfile = normalizeProfileOrganizationAliases(responseProfile);
+        const nextProfileState = hasExplicitProfilePhotoChange
+          ? {
+              ...normalizedResponseProfile,
+              profilePhotoDataUrl: nextProfilePhotoDataUrl || null,
+              profile_photo_data_url: nextProfilePhotoDataUrl || null,
+            }
+          : preserveKnownProfilePhoto(normalizedResponseProfile, profile);
+        setProfile(nextProfileState);
+      } else if (hasExplicitProfilePhotoChange) {
+        setProfile((current) =>
+          current
+            ? {
+                ...current,
+                profilePhotoDataUrl: nextProfilePhotoDataUrl || null,
+                profile_photo_data_url: nextProfilePhotoDataUrl || null,
+              }
+            : current
+        );
+      }
       const refreshedProfile = await refreshProfile();
       if (requireCompletion) {
         const missingAfterSave = getMissingRequiredProfileKeys(refreshedProfile || res?.member || res?.profile || {});
@@ -8694,11 +14571,11 @@ function ProfileScreen({ navigation, route }) {
           throw new Error(`${fieldLabel} is still missing.`);
         }
         await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY).catch(() => {});
-        Alert.alert("Profile completed", "Your account setup is complete.");
+        setProfileNotice("Profile completed.");
         navigation.replace(memberHomeRoute);
         return;
       }
-      Alert.alert("Profile updated");
+      setProfileNotice("Profile updated.");
     } catch (e) {
       setError(e?.message || "Could not update profile");
     } finally {
@@ -8708,7 +14585,17 @@ function ProfileScreen({ navigation, route }) {
 
   const onLogout = async () => {
     await logout();
-    navigation.reset({ index: 0, routes: [{ name: "Welcome" }] });
+    navigation.reset({ index: 0, routes: [{ name: "Login" }] });
+  };
+
+  const onOpenPasswordReset = () => {
+    navigation.navigate("PasswordReset", {
+      identifier: String(email || phone || profile?.email || profile?.phone || "").trim(),
+    });
+  };
+
+  const onOpenDeleteAccount = () => {
+    setDeleteAccountConfirmOpen(true);
   };
 
   const pushStatusSummary = useMemo(() => {
@@ -8742,7 +14629,7 @@ function ProfileScreen({ navigation, route }) {
     if (!pushLastSeenAt) return "";
     const timestamp = new Date(pushLastSeenAt);
     if (Number.isNaN(timestamp.getTime())) return "";
-    return timestamp.toLocaleString();
+    return formatDateTimeLabel(pushLastSeenAt);
   }, [pushLastSeenAt]);
 
   const needsPushRetry =
@@ -8750,94 +14637,372 @@ function ProfileScreen({ navigation, route }) {
     !notificationsSettingsLoading &&
     (pushRegistrationStatus !== "registered" || Number(pushActiveTokenCount || 0) === 0);
 
+  const profileDisplayName = combineNameParts(firstName, lastName) || profile?.fullName || "Member";
+  const profileRoleLabel = isChurchAdmin ? "Admin" : isStaff ? "Volunteer" : "Member";
+  const profileSummaryRows = [
+    { label: "Phone", value: profile?.phone || phone || "Not set", active: false },
+    { label: "Church", value: profile?.churchName || "Not joined", active: !!(profile?.churchName || profile?.organizationId || profile?.churchId) },
+    { label: "Alerts", value: notificationsEnabled ? "On" : "Off", active: !!notificationsEnabled },
+    {
+      label: "Biometrics",
+      value: biometricSupported ? (biometricEnabled ? "Enabled" : "Off") : "Unavailable",
+      active: biometricSupported && biometricEnabled,
+    },
+  ];
+  const profileAccountTools = [
+    {
+      key: "details",
+      title: "Edit details",
+      onPress: () => setProfileWorkspace("details"),
+    },
+    {
+      key: "history",
+      title: "Giving history",
+      onPress: () => navigation.navigate("MemberTransactions"),
+    },
+    {
+      key: "recurring",
+      title: "Recurring",
+      onPress: () => navigation.navigate("RecurringGivings"),
+    },
+    {
+      key: "notifications",
+      title: "Notifications",
+      onPress: () => setProfileWorkspace("communications"),
+    },
+    {
+      key: "security",
+      title: "Security",
+      onPress: () => setProfileWorkspace("security"),
+    },
+  ];
+  const profileWorkspaceTools = [
+    ...(isChurchAdmin
+      ? [{ key: "church-settings", title: "Church settings", onPress: () => navigation.navigate("AdminChurch") }]
+      : []),
+    ...(isChurchAdmin
+      ? [{ key: "admin-transactions", title: "Admin transactions", onPress: () => navigation.navigate("AdminTransactions") }]
+      : []),
+    ...(!isChurchAdmin && canOpenStaffDesk
+      ? [{ key: "checkins-desk", title: "Check-ins desk", onPress: () => navigation.navigate("AdminCheckIns") }]
+      : []),
+    ...(!isChurchAdmin
+      ? [
+          {
+            key: "church-access",
+            title: profile?.organizationId || profile?.churchId ? "Switch church" : "Join church",
+            onPress: () =>
+              navigation.navigate("JoinChurch", {
+                mode: profile?.organizationId || profile?.churchId ? "switch" : "join",
+              }),
+          },
+        ]
+      : []),
+  ];
+  const profileFooter = requireCompletion ? (
+    <View style={{ gap: spacing.sm }}>
+      <PrimaryButton
+        label={loading ? "Saving..." : "Complete profile"}
+        onPress={onSave}
+        disabled={loading}
+      />
+      <PrimaryButton label="Log out" variant="ghost" onPress={onLogout} />
+    </View>
+  ) : profileWorkspace === "details" ? (
+    <View style={{ gap: spacing.sm }}>
+      <PrimaryButton
+        label={loading ? "Saving..." : "Save changes"}
+        onPress={onSave}
+        disabled={loading}
+      />
+      <PrimaryButton label="Back to profile" variant="secondary" onPress={() => setProfileWorkspace("overview")} />
+    </View>
+  ) : profileWorkspace === "communications" || profileWorkspace === "security" ? (
+    <View style={{ gap: spacing.sm }}>
+      <PrimaryButton label="Back to profile" variant="secondary" onPress={() => setProfileWorkspace("overview")} />
+    </View>
+  ) : null;
+  const ProfileSurface = isChurchAdmin ? Card : View;
+  const profileInk = isChurchAdmin ? palette.text : Brand.colors.light.text;
+  const profileMuted = isChurchAdmin ? palette.muted : Brand.colors.light.muted;
+  const profileFontStrong = Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body;
+  const profileFontMedium = Brand.fonts.bodyMedium || Brand.fonts.body;
+  const ProfilePanel = ({ children, style }) =>
+    isChurchAdmin ? (
+      <Card style={style}>{children}</Card>
+    ) : (
+      <View
+        style={[
+          {
+            gap: spacing.md,
+            paddingVertical: spacing.lg,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: Brand.colors.light.border,
+          },
+          style,
+        ]}
+      >
+        {children}
+      </View>
+    );
+  const profileSectionLabelStyle = {
+    color: profileMuted,
+    fontFamily: profileFontStrong,
+    fontSize: 10,
+    letterSpacing: 1.7,
+    textTransform: "uppercase",
+  };
+  const profileWorkspaceTitle = {
+    color: profileInk,
+    fontFamily: profileFontStrong,
+    fontSize: 18,
+    lineHeight: 22,
+    letterSpacing: -0.35,
+  };
+  const ProfileWorkspaceHeader = ({ title, meta }) => (
+    <View style={{ gap: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.md }}>
+      {!requireCompletion ? (
+        <Pressable
+          onPress={() => setProfileWorkspace("overview")}
+          style={({ pressed }) => ({
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: Brand.colors.light.card,
+            opacity: pressed ? 0.72 : 1,
+          })}
+        >
+          <Ionicons name="chevron-back" size={18} color={Brand.colors.light.muted} />
+        </Pressable>
+      ) : null}
+      <Text style={profileWorkspaceTitle}>{title}</Text>
+      {meta ? (
+        <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>
+          {meta}
+        </Text>
+      ) : null}
+    </View>
+  );
+  const ProfileNotice = () =>
+    profileNotice ? (
+      <View
+        style={{
+          borderRadius: radius.lg,
+          backgroundColor: Brand.colors.light.card,
+          borderWidth: 1,
+          borderColor: Brand.colors.light.border,
+          paddingVertical: spacing.md,
+          paddingHorizontal: spacing.lg,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.sm,
+        }}
+      >
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: palette.primary }} />
+        <Text style={{ flex: 1, color: profileInk, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>
+          {profileNotice}
+        </Text>
+      </View>
+    ) : null;
+
+  if (deleteAccountConfirmOpen) {
+    return (
+      <Screen
+        horizontalPadding={28}
+        verticalPadding={18}
+        sectionGap={spacing.lg}
+        backgroundColor={Brand.colors.light.background}
+      >
+        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Pressable
+            onPress={() => setDeleteAccountConfirmOpen(false)}
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: Brand.colors.light.card,
+              opacity: pressed ? 0.72 : 1,
+            })}
+          >
+            <Ionicons name="chevron-back" size={18} color={Brand.colors.light.muted} />
+          </Pressable>
+          <Text style={{ color: Brand.colors.light.text, fontFamily: profileFontStrong, fontSize: 16, lineHeight: 20 }}>
+            Account
+          </Text>
+          <View style={{ width: 36 }} />
+        </View>
+        <View style={{ flex: 1, justifyContent: "center", gap: spacing.lg }}>
+          <View style={{ alignItems: "center", gap: spacing.md }}>
+            <View
+              style={{
+                width: 76,
+                height: 76,
+                borderRadius: 38,
+                backgroundColor: Brand.colors.light.card,
+                alignItems: "center",
+                justifyContent: "center",
+                borderWidth: 1,
+                borderColor: Brand.colors.light.border,
+              }}
+            >
+              <Ionicons name="trash-outline" size={28} color={palette.danger || "#EF4444"} />
+            </View>
+            <Text style={{ color: Brand.colors.light.text, fontFamily: profileFontStrong, fontSize: 24, lineHeight: 28, textAlign: "center" }}>
+              Delete account
+            </Text>
+            <Text style={{ color: Brand.colors.light.muted, fontFamily: profileFontMedium, fontSize: 14, lineHeight: 20, textAlign: "center" }}>
+              This opens the secure account deletion request page in your browser.
+            </Text>
+          </View>
+          <View style={{ gap: spacing.sm }}>
+            <PrimaryButton
+              label="Continue"
+              onPress={() => {
+                setDeleteAccountConfirmOpen(false);
+                void Linking.openURL("https://churpay.com/delete-account");
+              }}
+            />
+            <PrimaryButton label="Cancel" variant="secondary" onPress={() => setDeleteAccountConfirmOpen(false)} />
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton
-            label={loading ? "Saving..." : requireCompletion ? "Complete profile" : "Save changes"}
-            onPress={onSave}
-            disabled={loading}
-          />
-          {!requireCompletion && isChurchAdmin ? (
-            <View style={{ gap: spacing.xs }}>
-              <PrimaryButton label="Church settings" variant="secondary" onPress={() => navigation.navigate("AdminChurch")} />
-            </View>
-          ) : null}
-          {!requireCompletion && canOpenStaffDesk ? (
-            <PrimaryButton label="Check-ins desk" variant="secondary" onPress={() => navigation.navigate("AdminCheckIns")} />
-          ) : null}
-          {!requireCompletion && canOpenMemberHome ? (
-            <PrimaryButton label="Home" variant="ghost" onPress={() => navigation.navigate(memberHomeRoute)} />
-          ) : null}
-          <PrimaryButton label="Log out" variant="ghost" onPress={onLogout} />
-        </View>
-      }
+      footer={profileFooter}
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} /> : null}
+      backgroundColor={!isChurchAdmin ? Brand.colors.light.background : undefined}
     >
-      <BrandHeader />
-      <TopHeroHeader
-        tone={isChurchAdmin ? "admin" : "member"}
-        badge={isChurchAdmin ? "Admin Workspace" : isStaff ? "Volunteer Workspace" : "Member Account"}
-        title={requireCompletion ? "Complete your profile" : "Your profile"}
-        subtitle={
-          requireCompletion
-            ? "Please finish required details so your account setup is complete."
-            : "Manage your details and church."
-        }
-        churchName={profile?.churchName}
-        actions={
-          requireCompletion
-            ? []
-            : isChurchAdmin
-            ? [
-                { label: "Church settings", onPress: () => navigation.navigate("AdminChurch") },
-                { label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") },
-                ...(canOpenMemberHome ? [{ label: "Home", onPress: () => navigation.navigate(memberHomeRoute) }] : []),
-              ]
-            : isStaff
-              ? [
-                  ...(canOpenStaffDesk ? [{ label: "Check-ins desk", onPress: () => navigation.navigate("AdminCheckIns") }] : []),
-                  ...(canOpenMemberHome ? [{ label: "Home", onPress: () => navigation.navigate(memberHomeRoute) }] : []),
-                  { label: "Giving", onPress: () => navigation.navigate("Give") },
-                ]
-            : [
-                { label: "History", onPress: () => navigation.navigate("MemberTransactions") },
-                {
-                  label: profile?.organizationId || profile?.churchId ? "Switch church" : "Join church",
-                  onPress: () => navigation.navigate("JoinChurch", { mode: profile?.organizationId || profile?.churchId ? "switch" : "join" }),
-                },
-              ]
-        }
-      />
+      {isChurchAdmin ? (
+        <TopHeroHeader
+          tone="admin"
+          badge={requireCompletion ? "Complete profile" : "Profile"}
+          title={requireCompletion ? "Complete your profile" : "Profile"}
+          churchName={profile?.churchName}
+          actions={[]}
+        />
+      ) : (
+        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View style={{ width: 36 }} />
+          <Text style={{ color: Brand.colors.light.text, fontFamily: profileFontStrong, fontSize: 18, lineHeight: 22 }}>
+            {requireCompletion ? "Complete profile" : "Profile"}
+          </Text>
+          <View style={{ width: 36 }} />
+        </View>
+      )}
       {isChurchAdmin ? <AdminTabBar navigation={navigation} activeTab="profile" /> : null}
       <ErrorBanner message={error} />
-      <Card style={{ gap: spacing.sm }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Profile sections</Text>
-        <Body muted>Switch sections instead of scrolling through one long profile page.</Body>
-        <ChoicePillRow
-          options={PROFILE_WORKSPACE_OPTIONS}
-          value={profileWorkspace}
-          onChange={(next) => setProfileWorkspace(String(next || "details"))}
-        />
-        <Body muted>{PROFILE_WORKSPACE_HELPERS[profileWorkspace] || PROFILE_WORKSPACE_HELPERS.details}</Body>
-      </Card>
+      <ProfileNotice />
+      {!requireCompletion && profileWorkspace === "overview" ? (
+        <>
+          <ProfileSurface style={{ gap: spacing.md, alignItems: "center", paddingVertical: spacing.lg }}>
+            <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl || profile?.profilePhotoDataUrl} fullName={profileDisplayName} size={88} />
+            <View style={{ gap: 4, alignItems: "center" }}>
+              <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 22, lineHeight: 26, letterSpacing: -0.35 }}>
+                {profileDisplayName}
+              </Text>
+              <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: typography.body, textAlign: "center" }}>
+                {profile?.churchName || profile?.organizationName || "No church linked"}
+              </Text>
+            </View>
+            <Text
+              style={{
+                color: profileMuted,
+                fontFamily: profileFontStrong,
+                fontSize: 11,
+                letterSpacing: 1.4,
+                textTransform: "uppercase",
+              }}
+            >
+              {profileRoleLabel}
+            </Text>
+          </ProfileSurface>
+
+          <ProfileSurface style={{ gap: 0, paddingTop: spacing.md }}>
+            {profileSummaryRows.map((item, index) => (
+              <View key={item.label}>
+                <ProfileSummaryRow
+                  label={item.label}
+                  value={item.value}
+                  active={item.active}
+                  last={index === profileSummaryRows.length - 1}
+                  face={!isChurchAdmin}
+                />
+              </View>
+            ))}
+          </ProfileSurface>
+
+          <ProfileSurface style={{ gap: spacing.sm, paddingTop: spacing.lg }}>
+            <Text style={profileSectionLabelStyle}>Account</Text>
+            <View style={{ gap: spacing.sm }}>
+              {profileAccountTools.map((tool) => (
+                <ProfileToolButton key={tool.key} title={tool.title} meta={tool.meta} onPress={tool.onPress} face={!isChurchAdmin} />
+              ))}
+            </View>
+          </ProfileSurface>
+
+          {profileWorkspaceTools.length ? (
+            <ProfileSurface style={{ gap: spacing.sm, paddingTop: spacing.lg }}>
+              <Text style={profileSectionLabelStyle}>Church</Text>
+              <View style={{ gap: spacing.sm }}>
+                {profileWorkspaceTools.map((tool) => (
+                  <ProfileToolButton key={tool.key} title={tool.title} meta={tool.meta} onPress={tool.onPress} face={!isChurchAdmin} />
+                ))}
+              </View>
+            </ProfileSurface>
+          ) : null}
+
+          <View style={{ gap: spacing.sm }}>
+            <PrimaryButton label="Log out" variant="ghost" onPress={onLogout} />
+          </View>
+        </>
+      ) : null}
       {profileWorkspace === "details" ? (
         <>
-      {requireCompletion ? (
-        <Card style={{ gap: spacing.sm }}>
-          <Body muted>Required for account setup</Body>
-          {completionMissingLabels.length ? (
-            <>
-              <Body>Complete these fields to continue:</Body>
-              <Body muted>{completionMissingLabels.join(", ")}</Body>
-            </>
-          ) : (
-            <Body muted>All required fields captured. Save to continue.</Body>
-          )}
-        </Card>
+      {!requireCompletion ? (
+        <ProfileWorkspaceHeader title="Personal details" meta="Update the information your church keeps on your profile." />
       ) : null}
-      <Card style={{ gap: spacing.md }}>
+      {requireCompletion ? (
+        <ProfilePanel style={{ gap: spacing.sm }}>
+          {completionMissingLabels.length ? (
+            <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>{completionMissingLabels.join(", ")}</Text>
+          ) : (
+            <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>Ready to save</Text>
+          )}
+        </ProfilePanel>
+      ) : null}
+      <ProfilePanel style={{ gap: spacing.md }}>
+        <Text style={profileSectionLabelStyle}>Photo optional</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+          <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl} fullName={`${firstName} ${lastName}`.trim() || profile?.fullName} size={84} />
+          <View style={{ flex: 1, gap: spacing.sm }}>
+            <PrimaryButton
+              label={profilePhotoLoading ? "Opening photos..." : profilePhotoDataUrl ? "Change photo" : "Add photo"}
+              onPress={onPickProfilePhoto}
+              disabled={profilePhotoLoading || loading}
+              variant="secondary"
+            />
+            {profilePhotoDataUrl ? (
+              <Pressable
+                onPress={() => setProfilePhotoDataUrl("")}
+                style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1, alignSelf: "flex-start" })}
+              >
+                <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: typography.small }}>
+                  Remove photo
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      </ProfilePanel>
+      <ProfilePanel style={{ gap: spacing.md }}>
+        <Text style={profileSectionLabelStyle}>Basics</Text>
         <TextField label="Name" value={firstName} onChangeText={setFirstName} />
         <TextField label="Surname" value={lastName} onChangeText={setLastName} />
         <TextField
@@ -8846,102 +15011,96 @@ function ProfileScreen({ navigation, route }) {
           onChangeText={setDateOfBirth}
           placeholder="YYYY-MM-DD (or DD-MM-YYYY)"
         />
-        <Body muted>
-          {requireCompletion
-            ? "Date of birth is required to complete account setup."
-            : "We use this to wish you a happy birthday message. Leave blank if you prefer."}
-        </Body>
         <TextField label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
         <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
-      </Card>
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Address details</Text>
+      </ProfilePanel>
+      <ProfilePanel style={{ gap: spacing.md }}>
+        <Text style={profileSectionLabelStyle}>Address</Text>
         <TextField
-          label={`Address line 1${requireCompletion ? " (required)" : ""}`}
+          label="Address line 1"
           value={addressLine1}
           onChangeText={setAddressLine1}
           placeholder="Street and number"
         />
         <TextField label="Address line 2" value={addressLine2} onChangeText={setAddressLine2} placeholder="Apartment, unit, building" />
         <TextField
-          label={`Suburb${requireCompletion ? " (required)" : ""}`}
+          label="Suburb"
           value={suburb}
           onChangeText={setSuburb}
           placeholder="e.g. Morningside"
         />
-        <TextField label={`City${requireCompletion ? " (required)" : ""}`} value={city} onChangeText={setCity} placeholder="e.g. Johannesburg" />
+        <TextField label="City" value={city} onChangeText={setCity} placeholder="e.g. Johannesburg" />
         <TextField
-          label={`Province${requireCompletion ? " (required)" : ""}`}
+          label="Province"
           value={province}
           onChangeText={setProvince}
           placeholder="e.g. Gauteng"
         />
         <TextField
-          label={`Postal code${requireCompletion ? " (required)" : ""}`}
+          label="Postal code"
           value={postalCode}
           onChangeText={setPostalCode}
           keyboardType="numbers-and-punctuation"
           placeholder="e.g. 2000"
         />
         <TextField
-          label={`Country${requireCompletion ? " (required)" : ""}`}
+          label="Country"
           value={country}
           onChangeText={setCountry}
           placeholder="e.g. South Africa"
         />
-      </Card>
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Contact and care details</Text>
+      </ProfilePanel>
+      <ProfilePanel style={{ gap: spacing.md }}>
+        <Text style={profileSectionLabelStyle}>Contact and care</Text>
         <TextField label="WhatsApp number" value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="phone-pad" />
         <TextField label="Alternate phone" value={alternatePhone} onChangeText={setAlternatePhone} keyboardType="phone-pad" />
         <TextField
-          label={`Occupation${requireCompletion ? " (required)" : ""}`}
+          label="Occupation"
           value={occupation}
           onChangeText={setOccupation}
           placeholder="e.g. Teacher"
         />
         <TextField
-          label={`Emergency contact name${requireCompletion ? " (required)" : ""}`}
+          label="Emergency contact name"
           value={emergencyContactName}
           onChangeText={setEmergencyContactName}
           placeholder="e.g. Nomusa Dlamini"
         />
         <TextField
-          label={`Emergency contact phone${requireCompletion ? " (required)" : ""}`}
+          label="Emergency contact phone"
           value={emergencyContactPhone}
           onChangeText={setEmergencyContactPhone}
           placeholder="e.g. 0712345678"
           keyboardType="phone-pad"
         />
         <TextField
-          label={`Emergency contact relationship${requireCompletion ? " (required)" : ""}`}
+          label="Emergency contact relationship"
           value={emergencyContactRelation}
           onChangeText={setEmergencyContactRelation}
           placeholder="e.g. Sister"
         />
-      </Card>
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Church life</Text>
+      </ProfilePanel>
+      <ProfilePanel style={{ gap: spacing.md }}>
+        <Text style={profileSectionLabelStyle}>Church life</Text>
         <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>Have you been baptized?</Text>
+          <Text style={{ color: profileMuted, fontFamily: profileFontStrong, fontSize: typography.small }}>Have you been baptized?</Text>
           <ChoicePillRow
             options={BAPTISM_STATUS_OPTIONS}
             value={baptismStatus}
             onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
           />
-          <Body muted>This answer is stored on your church CRM profile.</Body>
         </View>
-      </Card>
+      </ProfilePanel>
         </>
       ) : null}
       {profileWorkspace === "communications" ? (
         <>
+      {!requireCompletion ? (
+        <ProfileWorkspaceHeader title="Notifications" meta="Manage alerts, push status, and WhatsApp consent." />
+      ) : null}
       {requireCompletion ? (
-        <Card style={{ gap: spacing.sm }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Terms & Privacy</Text>
-          <Text style={{ color: palette.muted }}>
-            Final step: confirm consent after completing all required profile details.
-          </Text>
+        <ProfilePanel style={{ gap: spacing.sm }}>
+          <Text style={profileSectionLabelStyle}>Terms and privacy</Text>
           <Pressable
             onPress={() => Linking.openURL("https://churpay.com/legal/terms")}
             style={({ pressed }) => ({
@@ -8949,10 +15108,10 @@ function ProfileScreen({ navigation, route }) {
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Text style={{ color: palette.primary, fontWeight: "800" }}>View Terms and Conditions</Text>
+            <Text style={{ color: palette.primary, fontFamily: profileFontStrong }}>View Terms and Conditions</Text>
           </Pressable>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-            <Text style={{ color: palette.text, flex: 1 }}>
+            <Text style={{ color: profileInk, fontFamily: profileFontMedium, flex: 1 }}>
               I agree to the Terms and Conditions
             </Text>
             <Switch value={completionAcceptTerms} onValueChange={(value) => setCompletionAcceptTerms(!!value)} />
@@ -8964,34 +15123,39 @@ function ProfileScreen({ navigation, route }) {
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Text style={{ color: palette.primary, fontWeight: "800" }}>View Privacy Policy</Text>
+            <Text style={{ color: palette.primary, fontFamily: profileFontStrong }}>View Privacy Policy</Text>
           </Pressable>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-            <Text style={{ color: palette.text, flex: 1 }}>
+            <Text style={{ color: profileInk, fontFamily: profileFontMedium, flex: 1 }}>
               I agree to cookie consent and the Privacy Policy
             </Text>
             <Switch value={completionAcceptCookies} onValueChange={(value) => setCompletionAcceptCookies(!!value)} />
           </View>
-        </Card>
+        </ProfilePanel>
       ) : null}
-      <Card style={{ gap: spacing.sm, marginTop: spacing.md }}>
-        <Body muted>Notifications</Body>
+      <ProfilePanel style={{ gap: spacing.md }}>
+        <Text style={profileSectionLabelStyle}>Alerts</Text>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Body>Alerts & push notifications</Body>
-            <Body muted>Turn updates on or off for giving and account activity.</Body>
+            <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 14 }}>Push notifications</Text>
+            <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{pushStatusSummary}</Text>
           </View>
           <Switch
             value={!!notificationsEnabled}
             disabled={notificationsSaving}
             onValueChange={onToggleNotifications}
-            trackColor={{ false: "#334155", true: palette.primary }}
-            thumbColor={notificationsEnabled ? "#ffffff" : "#cbd5e1"}
+            trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
+            thumbColor={notificationsEnabled ? Brand.colors.light.card : Brand.colors.light.muted}
           />
         </View>
-        <Body muted>{pushStatusSummary}</Body>
-        {pushLastSeenLabel ? <Body muted>Last token heartbeat: {pushLastSeenLabel}</Body> : null}
-        {pushRegistrationMessage && pushRegistrationStatus === "error" ? <Body muted>{pushRegistrationMessage}</Body> : null}
+        {pushLastSeenLabel ? (
+          <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 17 }}>
+            Last token heartbeat: {pushLastSeenLabel}
+          </Text>
+        ) : null}
+        {pushRegistrationMessage && pushRegistrationStatus === "error" ? (
+          <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 17 }}>{pushRegistrationMessage}</Text>
+        ) : null}
         {needsPushRetry ? (
           <PrimaryButton
             label={pushStatusRefreshing || pushDiagnosticsLoading ? "Retrying push setup..." : "Retry push setup"}
@@ -9015,46 +15179,43 @@ function ProfileScreen({ navigation, route }) {
             variant="ghost"
           />
         ) : null}
-      </Card>
-      <Card style={{ gap: spacing.sm, marginTop: spacing.md }}>
-        <Body muted>WhatsApp messaging consent</Body>
+      </ProfilePanel>
+      <ProfilePanel style={{ gap: spacing.md }}>
+        <Text style={profileSectionLabelStyle}>WhatsApp</Text>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Body>WhatsApp updates</Body>
-            <Body muted>Allow church updates via WhatsApp.</Body>
+            <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 14 }}>WhatsApp updates</Text>
           </View>
           <Switch
             value={!!whatsAppConsent.whatsappOptIn}
             disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
             onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, whatsappOptIn: !!nextValue }))}
-            trackColor={{ false: "#334155", true: palette.primary }}
-            thumbColor={whatsAppConsent.whatsappOptIn ? "#ffffff" : "#cbd5e1"}
+            trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
+            thumbColor={whatsAppConsent.whatsappOptIn ? Brand.colors.light.card : Brand.colors.light.muted}
           />
         </View>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Body>Contact consent</Body>
-            <Body muted>Allow church contact for care/follow-up.</Body>
+            <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 14 }}>Contact consent</Text>
           </View>
           <Switch
             value={!!whatsAppConsent.consentContact}
             disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
             onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentContact: !!nextValue }))}
-            trackColor={{ false: "#334155", true: palette.primary }}
-            thumbColor={whatsAppConsent.consentContact ? "#ffffff" : "#cbd5e1"}
+            trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
+            thumbColor={whatsAppConsent.consentContact ? Brand.colors.light.card : Brand.colors.light.muted}
           />
         </View>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Body>Data consent</Body>
-            <Body muted>Allow processing for personalized church communication.</Body>
+            <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 14 }}>Data consent</Text>
           </View>
           <Switch
             value={!!whatsAppConsent.consentData}
             disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
             onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentData: !!nextValue }))}
-            trackColor={{ false: "#334155", true: palette.primary }}
-            thumbColor={whatsAppConsent.consentData ? "#ffffff" : "#cbd5e1"}
+            trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
+            thumbColor={whatsAppConsent.consentData ? Brand.colors.light.card : Brand.colors.light.muted}
           />
         </View>
         <PrimaryButton
@@ -9063,44 +15224,49 @@ function ProfileScreen({ navigation, route }) {
           disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
           variant="secondary"
         />
-        <Body muted>
-          {whatsAppConsentLoading
-            ? "Checking WhatsApp consent..."
-            : whatsAppConsentUnavailable
-              ? "WhatsApp consent settings are currently unavailable."
-              : whatsAppConsent.whatsappOptIn && whatsAppConsent.consentContact && whatsAppConsent.consentData
-                ? "WhatsApp delivery is enabled for your member profile."
-                : "Enable all three consent toggles to receive WhatsApp church updates."}
-        </Body>
-        <Body muted>Your contact and data consent choices are synced to your church CRM profile.</Body>
-      </Card>
+      </ProfilePanel>
         </>
       ) : null}
       {profileWorkspace === "security" ? (
         <>
-      <Card style={{ gap: spacing.sm, marginTop: spacing.md }}>
-        <Body muted>Security</Body>
+      {!requireCompletion ? (
+        <ProfileWorkspaceHeader title="Security" meta="Password, biometrics, and account access." />
+      ) : null}
+      <ProfilePanel style={{ gap: spacing.md }}>
+        <Text style={profileSectionLabelStyle}>Unlock</Text>
         {biometricSupported ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
             <View style={{ flex: 1, paddingRight: spacing.md }}>
-              <Body>Biometric unlock</Body>
-              <Body muted>Use Face ID / Touch ID / fingerprint to unlock your saved session on launch or from sign-in.</Body>
+              <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 14 }}>Biometric unlock</Text>
+              <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 17, marginTop: 2 }}>
+                Use your device biometrics when opening ChurPay.
+              </Text>
             </View>
             <Switch
               value={biometricEnabled}
               disabled={biometricLoading}
               onValueChange={onToggleBiometrics}
-              trackColor={{ false: "#334155", true: palette.primary }}
-              thumbColor={biometricEnabled ? "#ffffff" : "#cbd5e1"}
+              trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
+              thumbColor={biometricEnabled ? Brand.colors.light.card : Brand.colors.light.muted}
             />
           </View>
         ) : (
-          <Body muted>{biometricLoading ? "Checking device biometrics..." : "Biometric unlock is not available on this device."}</Body>
+          <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>
+            {biometricLoading
+              ? "Checking device biometrics..."
+              : biometricSupportReason || "Biometric unlock is not available on this device."}
+          </Text>
         )}
-      </Card>
-      <Card style={{ gap: spacing.sm, marginTop: spacing.md }}>
-        <Body muted>Church</Body>
-        <Body>{profile?.churchName || "Not joined"}</Body>
+        {!requireCompletion ? (
+          <>
+            <PrimaryButton label="Change password" variant="ghost" onPress={onOpenPasswordReset} />
+            <PrimaryButton label="Delete my account" variant="ghost" onPress={onOpenDeleteAccount} />
+          </>
+        ) : null}
+      </ProfilePanel>
+      <ProfilePanel style={{ gap: spacing.md }}>
+        <Text style={profileSectionLabelStyle}>Church</Text>
+        <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 15 }}>{profile?.churchName || "Not joined"}</Text>
         {isChurchAdmin ? (
           <PrimaryButton label="Church settings" variant="ghost" onPress={() => navigation.navigate("AdminChurch")} />
         ) : canOpenStaffDesk ? (
@@ -9112,1556 +15278,18 @@ function ProfileScreen({ navigation, route }) {
             onPress={() => navigation.navigate("JoinChurch", { mode: profile?.organizationId || profile?.churchId ? "switch" : "join" })}
           />
         )}
-      </Card>
-      <Card style={{ gap: spacing.sm, marginTop: spacing.md }}>
-        <Body muted>App build</Body>
-        <Body muted>
+      </ProfilePanel>
+      <ProfilePanel style={{ gap: spacing.md }}>
+        <Text style={profileSectionLabelStyle}>App build</Text>
+        <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 18 }}>
           {`Channel: ${Updates.channel || "-"}`}{`\n`}
           {`Runtime: ${Updates.runtimeVersion || "-"}`}{`\n`}
           {`Update ID: ${Updates.updateId || "-"}`}{`\n`}
           {`Embedded: ${Updates.isEmbeddedLaunch ? "yes" : "no"}`}
-        </Body>
-      </Card>
+        </Text>
+      </ProfilePanel>
         </>
       ) : null}
-    </Screen>
-  );
-}
-
-function PastorCenterScreen({ navigation }) {
-  const { spacing, palette, typography, radius } = useTheme();
-  const { width: viewportWidth } = useWindowDimensions();
-  const { profile } = useContext(AuthContext);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
-  const [pastorOverview, setPastorOverview] = useState({
-    attention: {},
-    snapshot: {},
-    trend: { weeks: [] },
-    generatedAt: null,
-    church: null,
-    unavailable: false,
-  });
-  const [insights, setInsights] = useState({ overview: {}, weeklyTrend: [], unavailable: false });
-  const [services, setServices] = useState([]);
-  const [followups, setFollowups] = useState([]);
-  const [prayerRequests, setPrayerRequests] = useState([]);
-  const [broadcasts, setBroadcasts] = useState([]);
-  const [broadcastSegments, setBroadcastSegments] = useState(PASTOR_BROADCAST_SEGMENT_FALLBACK);
-  const [announcementModalOpen, setAnnouncementModalOpen] = useState(false);
-  const [announcementSending, setAnnouncementSending] = useState(false);
-  const [announcementError, setAnnouncementError] = useState("");
-  const [announcementTitle, setAnnouncementTitle] = useState("");
-  const [announcementBody, setAnnouncementBody] = useState("");
-  const [announcementSegmentKey, setAnnouncementSegmentKey] = useState("ALL_MEMBERS");
-  const [announcementSegmentTag, setAnnouncementSegmentTag] = useState("");
-  const [volunteerAttention, setVolunteerAttention] = useState({ summary: {}, overloadMembers: [], unavailable: false });
-  const [schedules, setSchedules] = useState([]);
-  const [drillIn, setDrillIn] = useState({ visible: false, title: "", subtitle: "", items: [] });
-  const [activeTab, setActiveTab] = useState("overview");
-  const [privacyMode, setPrivacyMode] = useState(false);
-  const [followupFilter, setFollowupFilter] = useState("");
-  const [prayerFilter, setPrayerFilter] = useState("");
-  const showMemberTabs = !isKioskMode(profile);
-  const isWideLayout = viewportWidth >= 900;
-  const pastorTabs = useMemo(
-    () => [
-      { value: "overview", label: "Overview" },
-      { value: "insights", label: "Insights" },
-      { value: "services", label: "Services" },
-      { value: "followups", label: "Follow-ups" },
-      { value: "prayer", label: "Prayer" },
-      { value: "broadcasts", label: "Broadcasts" },
-      { value: "volunteers", label: "Volunteers" },
-      { value: "schedules", label: "Schedules" },
-    ],
-    []
-  );
-
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
-  const pastorDataLoadedAtRef = useRef({
-    overview: 0,
-    insights: 0,
-    services: 0,
-    followups: 0,
-    prayer: 0,
-    broadcasts: 0,
-    volunteers: 0,
-    schedules: 0,
-  });
-  const pastorDataInFlightRef = useRef({});
-
-  const safeRead = useCallback(async (reader, fallback) => {
-    try {
-      return await reader();
-    } catch (err) {
-      const statusCode = Number(err?.status || 0);
-      if (statusCode === 403 || statusCode === 404 || statusCode === 429 || statusCode === 503) {
-        return { ...fallback, unavailable: true };
-      }
-      throw err;
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    AsyncStorage.getItem("churpay.pastor.privacyMode")
-      .then((value) => {
-        if (cancelled) return;
-        setPrivacyMode(value === "1");
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const togglePrivacyMode = useCallback(async () => {
-    const next = !privacyMode;
-    setPrivacyMode(next);
-    try {
-      await AsyncStorage.setItem("churpay.pastor.privacyMode", next ? "1" : "0");
-    } catch (_) {
-      // Ignore storage failures.
-    }
-  }, [privacyMode]);
-
-  const resolvePastorLoadScope = useCallback((tabName) => {
-    const tab = String(tabName || "overview").trim().toLowerCase();
-    if (tab === "overview" || tab === "insights") return ["overview", "insights"];
-    if (tab === "services") return ["overview", "services"];
-    if (tab === "followups") return ["overview", "followups"];
-    if (tab === "prayer") return ["overview", "prayer"];
-    if (tab === "broadcasts") return ["overview", "broadcasts"];
-    if (tab === "volunteers") return ["overview", "volunteers"];
-    if (tab === "schedules") return ["overview", "schedules"];
-    return ["overview"];
-  }, []);
-
-  const loadPastorDataset = useCallback(
-    async (key, { force = false } = {}) => {
-      const datasetKey = String(key || "").trim().toLowerCase();
-      if (!datasetKey) return;
-
-      const now = Date.now();
-      const loadedAt = Number(pastorDataLoadedAtRef.current[datasetKey] || 0);
-      if (!force && loadedAt > 0 && now - loadedAt < PASTOR_CENTER_DATA_STALE_MS) {
-        return;
-      }
-
-      const active = pastorDataInFlightRef.current[datasetKey];
-      if (active) {
-        await active;
-        return;
-      }
-
-      const request = (async () => {
-        if (datasetKey === "overview") {
-          const pastorOverviewRes = await safeRead(() => getPastorOverview(), {
-            attention: {},
-            snapshot: {},
-            trend: { weeks: [] },
-            generatedAt: null,
-            church: null,
-          });
-          setPastorOverview({
-            attention: pastorOverviewRes?.attention || {},
-            snapshot: pastorOverviewRes?.snapshot || {},
-            trend: pastorOverviewRes?.trend || { weeks: [] },
-            generatedAt: pastorOverviewRes?.generatedAt || null,
-            church: pastorOverviewRes?.church || null,
-            unavailable: pastorOverviewRes?.unavailable === true,
-          });
-          pastorDataLoadedAtRef.current.overview = Date.now();
-          return;
-        }
-
-        if (datasetKey === "insights") {
-          const insightsRes = await safeRead(() => getAdminOperationsInsights({ weeks: 8, serviceLimit: 20 }), {
-            overview: {},
-            weeklyTrend: [],
-          });
-          setInsights(insightsRes || { overview: {}, weeklyTrend: [], unavailable: false });
-          pastorDataLoadedAtRef.current.insights = Date.now();
-          return;
-        }
-
-        if (datasetKey === "services") {
-          const servicesRes = await safeRead(() => listAdminChurchLifeServices({ limit: 40 }), { services: [] });
-          setServices(Array.isArray(servicesRes?.services) ? servicesRes.services : []);
-          pastorDataLoadedAtRef.current.services = Date.now();
-          return;
-        }
-
-        if (datasetKey === "followups") {
-          const followupsRes = await safeRead(() => listAdminChurchLifeFollowups({ limit: 80 }), { followups: [] });
-          setFollowups(Array.isArray(followupsRes?.followups) ? followupsRes.followups : []);
-          pastorDataLoadedAtRef.current.followups = Date.now();
-          return;
-        }
-
-        if (datasetKey === "prayer") {
-          const prayersRes = await safeRead(() => listAdminChurchLifePrayerRequests({ limit: 80 }), { prayerRequests: [] });
-          setPrayerRequests(Array.isArray(prayersRes?.prayerRequests) ? prayersRes.prayerRequests : []);
-          pastorDataLoadedAtRef.current.prayer = Date.now();
-          return;
-        }
-
-        if (datasetKey === "broadcasts") {
-          const [broadcastsRes, segmentsRes] = await Promise.all([
-            safeRead(() => listAdminChurchLifeBroadcasts({ limit: 20 }), { broadcasts: [] }),
-            safeRead(() => listAdminChurchLifeBroadcastSegments(), { segments: PASTOR_BROADCAST_SEGMENT_FALLBACK }),
-          ]);
-          setBroadcasts(Array.isArray(broadcastsRes?.broadcasts) ? broadcastsRes.broadcasts : []);
-          setBroadcastSegments(normalizePastorBroadcastSegments(segmentsRes?.segments));
-          pastorDataLoadedAtRef.current.broadcasts = Date.now();
-          return;
-        }
-
-        if (datasetKey === "volunteers") {
-          const volunteerRes = await safeRead(() => getAdminChurchLifeVolunteerTermAttention({ days: 30 }), {
-            summary: {},
-            overloadMembers: [],
-          });
-          setVolunteerAttention(volunteerRes || { summary: {}, overloadMembers: [], unavailable: false });
-          pastorDataLoadedAtRef.current.volunteers = Date.now();
-          return;
-        }
-
-        if (datasetKey === "schedules") {
-          const schedulesRes = await safeRead(() => listAdminChurchLifeSchedules({ limit: 40, fromDate: todayIso }), {
-            schedules: [],
-          });
-          setSchedules(Array.isArray(schedulesRes?.schedules) ? schedulesRes.schedules : []);
-          pastorDataLoadedAtRef.current.schedules = Date.now();
-        }
-      })();
-
-      pastorDataInFlightRef.current[datasetKey] = request;
-      try {
-        await request;
-      } finally {
-        if (pastorDataInFlightRef.current[datasetKey] === request) {
-          delete pastorDataInFlightRef.current[datasetKey];
-        }
-      }
-    },
-    [safeRead, todayIso]
-  );
-
-  const loadCenter = useCallback(
-    async ({ silent = false, force = false, tabOverride } = {}) => {
-      if (!isPastorLeadershipRole(profile?.role)) return;
-      const scope = resolvePastorLoadScope(tabOverride || activeTab);
-      try {
-        if (!silent) setLoading(true);
-        setError("");
-        await Promise.all(scope.map((key) => loadPastorDataset(key, { force })));
-      } catch (e) {
-        setError(e?.message || "Could not load Pastor Center");
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    [activeTab, loadPastorDataset, profile?.role, resolvePastorLoadScope]
-  );
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await loadCenter({ silent: true, force: true });
-    setRefreshing(false);
-  }, [loadCenter]);
-
-  useEffect(() => {
-    if (!profile) {
-      navigation.replace("Welcome");
-      return;
-    }
-    if (!isPastorLeadershipRole(profile?.role)) {
-      navigation.replace(resolveStaffHomeRoute(profile));
-      return;
-    }
-    loadCenter({ tabOverride: activeTab });
-    const unsubscribe = navigation.addListener("focus", () => {
-      loadCenter({ silent: true, tabOverride: activeTab });
-    });
-    return unsubscribe;
-  }, [activeTab, loadCenter, navigation, profile]);
-
-  const weeklySnapshot = useMemo(() => {
-    const rows = Array.isArray(insights?.weeklyTrend) ? insights.weeklyTrend : [];
-    const sorted = [...rows].sort((a, b) => String(a?.weekStart || "").localeCompare(String(b?.weekStart || "")));
-    const currentWeek = sorted.length ? sorted[sorted.length - 1] : null;
-    const previousWeek = sorted.length > 1 ? sorted[sorted.length - 2] : null;
-    return { currentWeek, previousWeek };
-  }, [insights?.weeklyTrend]);
-
-  const upcomingServices = useMemo(() => {
-    const rows = Array.isArray(services) ? services : [];
-    const upcoming = rows
-      .filter((row) => String(row?.serviceDate || "") >= todayIso)
-      .sort((a, b) => String(a?.serviceDate || "").localeCompare(String(b?.serviceDate || "")));
-    const source = upcoming.length ? upcoming : [...rows].sort((a, b) => String(b?.serviceDate || "").localeCompare(String(a?.serviceDate || "")));
-    return source.slice(0, 4);
-  }, [services, todayIso]);
-
-  const followupSummary = useMemo(() => {
-    const rows = Array.isArray(followups) ? followups : [];
-    let openCount = 0;
-    let urgentCount = 0;
-    let assignedToMe = 0;
-    for (const row of rows) {
-      const status = String(row?.status || "").trim().toUpperCase();
-      const priority = String(row?.priority || "").trim().toUpperCase();
-      if (!["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"].includes(status)) openCount += 1;
-      if (priority === "URGENT" || priority === "HIGH") urgentCount += 1;
-      if (String(row?.assignedMemberId || "") === String(profile?.id || "")) assignedToMe += 1;
-    }
-    return { openCount, urgentCount, assignedToMe };
-  }, [followups, profile?.id]);
-
-  const prayerSummary = useMemo(() => {
-    const rows = Array.isArray(prayerRequests) ? prayerRequests : [];
-    let newCount = 0;
-    let inProgressCount = 0;
-    let closedCount = 0;
-    let assignedToMeCount = 0;
-    for (const row of rows) {
-      const status = String(row?.status || "").trim().toUpperCase();
-      if (status === "NEW") newCount += 1;
-      if (status === "IN_PROGRESS" || status === "ASSIGNED") inProgressCount += 1;
-      if (status === "CLOSED") closedCount += 1;
-      if (String(row?.assignedToUserId || "") === String(profile?.id || "")) assignedToMeCount += 1;
-    }
-    return { newCount, inProgressCount, closedCount, assignedToMeCount };
-  }, [prayerRequests, profile?.id]);
-
-  const todayScheduleSummary = useMemo(() => {
-    const rows = (Array.isArray(schedules) ? schedules : []).filter((row) => String(row?.scheduleDate || "") === todayIso);
-    return rows.reduce(
-      (acc, row) => {
-        acc.todaySchedules += 1;
-        acc.assignments += Number(row?.assignmentCount || 0);
-        acc.served += Number(row?.servedCount || 0);
-        acc.noShow += Number(row?.noShowCount || 0);
-        return acc;
-      },
-      { todaySchedules: 0, assignments: 0, served: 0, noShow: 0 }
-    );
-  }, [schedules, todayIso]);
-
-  const attention = pastorOverview?.attention || {};
-  const snapshot = pastorOverview?.snapshot || {};
-  const trend = pastorOverview?.trend || { weeks: [] };
-  const trendWeeks = Array.isArray(trend?.weeks) ? trend.weeks : [];
-
-  const lastUpdatedLabel = useMemo(() => {
-    const generatedAt = pastorOverview?.generatedAt;
-    if (!generatedAt) return "Last updated: --";
-    const diffMs = Date.now() - new Date(generatedAt).getTime();
-    const minutes = Math.max(0, Math.round(diffMs / 60000));
-    if (minutes < 1) return "Last updated: just now";
-    return `Last updated: ${minutes} min ago`;
-  }, [pastorOverview?.generatedAt]);
-
-  const headerSubtitle = useMemo(() => {
-    const parts = [];
-    if (profile?.churchName) parts.push(profile.churchName);
-    if (lastUpdatedLabel) parts.push(lastUpdatedLabel);
-    return parts.join(" · ");
-  }, [lastUpdatedLabel, profile?.churchName]);
-
-  const openFollowupsDue = useCallback(() => {
-    setFollowupFilter("due");
-    setPrayerFilter("");
-    setActiveTab("followups");
-  }, []);
-
-  const openFirstTimeGuests = useCallback(() => {
-    setFollowupFilter("first_time");
-    setPrayerFilter("");
-    setActiveTab("followups");
-  }, []);
-
-  const openMissedThreeWeeks = useCallback(() => {
-    setFollowupFilter("");
-    setPrayerFilter("");
-    setActiveTab("insights");
-  }, []);
-
-  const openUrgentPrayer = useCallback(() => {
-    setPrayerFilter("urgent");
-    setFollowupFilter("");
-    setActiveTab("prayer");
-  }, []);
-
-  useEffect(() => {
-    if (activeTab !== "followups" && followupFilter) setFollowupFilter("");
-    if (activeTab !== "prayer" && prayerFilter) setPrayerFilter("");
-  }, [activeTab, followupFilter, prayerFilter]);
-
-  const filteredFollowups = useMemo(() => {
-    const rows = Array.isArray(followups) ? followups : [];
-    if (!followupFilter) return rows;
-    if (followupFilter === "first_time") {
-      return rows.filter((row) => String(row?.followupType || "").toUpperCase() === "VISITOR_CALL");
-    }
-    if (followupFilter === "due") {
-      const now = new Date();
-      return rows.filter((row) => {
-        const status = String(row?.status || "").trim().toUpperCase();
-        if (["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"].includes(status)) return false;
-        if (!row?.dueAt) return false;
-        const dueAt = new Date(row.dueAt);
-        return Number.isFinite(dueAt.getTime()) ? dueAt <= now : false;
-      });
-    }
-    return rows;
-  }, [followups, followupFilter]);
-
-  const filteredPrayerRequests = useMemo(() => {
-    const rows = Array.isArray(prayerRequests) ? prayerRequests : [];
-    if (prayerFilter !== "urgent") return rows;
-    return rows.filter((row) => {
-      const status = String(row?.status || "").trim().toUpperCase();
-      const category = String(row?.category || "").trim().toUpperCase();
-      return status === "NEW" && CHURCH_LIFE_PRAYER_URGENT_CATEGORIES.has(category);
-    });
-  }, [prayerRequests, prayerFilter]);
-
-  const attentionRows = useMemo(
-    () => [
-      { key: "followups", label: "Follow-ups due", count: Number(attention?.followupsDue || 0), onPress: openFollowupsDue },
-      { key: "first_time", label: "First-time guests", count: Number(attention?.firstTimeGuests || 0), onPress: openFirstTimeGuests },
-      { key: "missed", label: "Missed 3 weeks", count: Number(attention?.missedThreeWeeks || 0), onPress: openMissedThreeWeeks },
-      { key: "urgent_prayer", label: "Urgent prayer", count: Number(attention?.urgentPrayer || 0), onPress: openUrgentPrayer },
-    ],
-    [attention?.followupsDue, attention?.firstTimeGuests, attention?.missedThreeWeeks, attention?.urgentPrayer, openFollowupsDue, openFirstTimeGuests, openMissedThreeWeeks, openUrgentPrayer]
-  );
-
-  const maskSensitive = useCallback(
-    (value, index, fallback = "Member") => {
-      if (!privacyMode) return String(value || fallback || "").trim() || fallback;
-      return `${fallback} #${index + 1}`;
-    },
-    [privacyMode]
-  );
-
-  const closeDrillIn = useCallback(() => {
-    setDrillIn((current) => ({ ...current, visible: false }));
-  }, []);
-
-  const openDrillIn = useCallback(
-    (section) => {
-      const base = { visible: true, title: "Details", subtitle: "", items: [] };
-      if (section === "insights") {
-        const rows = Array.isArray(insights?.weeklyTrend) ? insights.weeklyTrend : [];
-        setDrillIn({
-          ...base,
-          title: "Weekly Insights Trend",
-          subtitle: "Admin operations insights endpoint",
-          items: rows
-            .slice(-8)
-            .reverse()
-            .map((row, index) => ({
-              id: `${row?.weekStart || "week"}-${index}`,
-              title: `${formatDateLabel(row?.weekStart)} · Giving ${money(row?.givingAmount || 0)}`,
-              subtitle: `Attendees ${Number(row?.uniqueAttendees || 0)} · Donors ${Number(row?.donorCount || 0)}`,
-            })),
-        });
-        return;
-      }
-      if (section === "services") {
-        setDrillIn({
-          ...base,
-          title: "Services",
-          subtitle: "Admin church-life services endpoint",
-          items: (Array.isArray(services) ? services : []).map((row, index) => ({
-            id: row?.id || `service-${index}`,
-            title: `${String(row?.serviceName || "Service").trim() || "Service"} · ${formatDateLabel(row?.serviceDate)}`,
-            subtitle: row?.campusName ? `Campus ${row.campusName}` : "Campus Main / Unassigned",
-          })),
-        });
-        return;
-      }
-      if (section === "followups") {
-        const rows = (Array.isArray(followups) ? followups : []).slice(0, 60);
-        setDrillIn({
-          ...base,
-          title: "Follow-up Inbox",
-          subtitle: "Admin church-life follow-ups endpoint",
-          items: rows.map((row, index) => ({
-            id: row?.id || `followup-${index}`,
-            title: `${maskSensitive(row?.title || row?.personName || "Follow-up", index, "Follow-up")} · ${String(row?.status || "OPEN").toUpperCase()}`,
-            subtitle: `${maskSensitive(row?.personName || row?.visitorName || row?.memberName || "Member", index, "Member")} · Due ${formatDateTimeLabel(
-              row?.dueAt || row?.createdAt
-            )}`,
-          })),
-        });
-        return;
-      }
-      if (section === "prayer") {
-        const rows = (Array.isArray(prayerRequests) ? prayerRequests : []).slice(0, 60);
-        const resolveAssignedLabel = (row, index) => {
-          if (privacyMode) return "Assigned";
-          return String(row?.assignedToUserName || row?.assignedTeam || "Unassigned").trim() || "Unassigned";
-        };
-        setDrillIn({
-          ...base,
-          title: "Prayer Inbox",
-          subtitle: "Admin church-life prayer requests endpoint",
-          items: rows.map((row, index) => ({
-            id: row?.id || `prayer-${index}`,
-            title: `${maskSensitive(row?.subject || row?.memberName || "Prayer request", index, "Prayer request")} · ${String(
-              row?.status || "NEW"
-            ).toUpperCase()}`,
-            subtitle: `${maskSensitive(row?.memberName || row?.memberId || "Member", index, "Member")} · ${resolveAssignedLabel(row, index)}`,
-          })),
-        });
-        return;
-      }
-      if (section === "broadcasts") {
-        const rows = (Array.isArray(broadcasts) ? broadcasts : []).slice(0, 40);
-        setDrillIn({
-          ...base,
-          title: "Broadcast History",
-          subtitle: "Admin church-life broadcasts endpoint",
-          items: rows.map((row, index) => ({
-            id: row?.id || `broadcast-${index}`,
-            title: `${String(row?.title || "Broadcast").trim() || "Broadcast"} · ${String(row?.status || "QUEUED").toUpperCase()}`,
-            subtitle: `Audience ${Number(row?.audienceCount || 0)} · Sent ${formatDateTimeLabel(row?.sentAt || row?.createdAt)}`,
-          })),
-        });
-        return;
-      }
-      if (section === "volunteers") {
-        const overloadRows = Array.isArray(volunteerAttention?.overloadMembers) ? volunteerAttention.overloadMembers : [];
-        const todayRows = (Array.isArray(schedules) ? schedules : []).filter((row) => String(row?.scheduleDate || "") === todayIso);
-        const items = [
-          ...overloadRows.map((row, index) => ({
-            id: row?.memberPk || `overload-${index}`,
-            title: `${maskSensitive(row?.memberName || row?.memberId || "Volunteer", index, "Volunteer")} · load ${Number(
-              row?.activeRoles || 0
-            )}`,
-            subtitle: "High load alert from volunteer attention endpoint",
-          })),
-          ...todayRows.map((row, index) => ({
-            id: row?.id || `schedule-${index}`,
-            title: `${String(row?.title || row?.ministryName || "Schedule").trim() || "Schedule"} · today`,
-            subtitle: `Assignments ${Number(row?.assignmentCount || 0)} · Served ${Number(row?.servedCount || 0)} · No-show ${Number(
-              row?.noShowCount || 0
-            )}`,
-          })),
-        ];
-        setDrillIn({
-          ...base,
-          title: "Volunteer Governance",
-          subtitle: "Volunteer attention + schedules endpoints",
-          items,
-        });
-      }
-    },
-    [broadcasts, followups, insights?.weeklyTrend, maskSensitive, prayerRequests, schedules, todayIso, volunteerAttention?.overloadMembers, privacyMode]
-  );
-
-  const formatDelta = useCallback((currentValue, previousValue) => {
-    const currentNum = Number(currentValue || 0);
-    const previousNum = Number(previousValue || 0);
-    if (!Number.isFinite(currentNum) || !Number.isFinite(previousNum) || previousNum === 0) return "n/a";
-    const deltaPct = ((currentNum - previousNum) / Math.abs(previousNum)) * 100;
-    const sign = deltaPct >= 0 ? "+" : "";
-    return `${sign}${deltaPct.toFixed(1)}%`;
-  }, []);
-
-  const MetricTile = ({ label, value }) => (
-    <View
-      style={{
-        flexBasis: "48%",
-        flexGrow: 1,
-        borderWidth: 1,
-        borderColor: palette.border,
-        borderRadius: radius.md,
-        paddingVertical: spacing.sm,
-        paddingHorizontal: spacing.sm,
-        backgroundColor: palette.focus,
-        gap: spacing.xs,
-      }}
-    >
-      <Text style={{ color: palette.muted, fontSize: typography.small }}>{label}</Text>
-      <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "800" }}>{value}</Text>
-    </View>
-  );
-
-  const SnapshotTile = ({ label, value, valueColor, onPress = null, meta = "" }) => {
-    const baseStyle = {
-      flexBasis: "48%",
-      flexGrow: 1,
-      borderWidth: 1,
-      borderColor: palette.border,
-      borderRadius: radius.md,
-      paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.sm,
-      backgroundColor: palette.focus,
-      gap: spacing.xs,
-      minHeight: 92,
-    };
-    if (typeof onPress === "function") {
-      return (
-        <Pressable
-          onPress={onPress}
-          style={({ pressed }) => ({
-            ...baseStyle,
-            opacity: pressed ? 0.86 : 1,
-          })}
-        >
-          <Text style={{ color: palette.muted, fontSize: typography.small }}>{label}</Text>
-          <Text style={{ color: valueColor || palette.text, fontSize: typography.h2, fontWeight: "800" }}>{value}</Text>
-          <Text style={{ color: palette.muted, fontSize: typography.small }}>{meta || "Open"}</Text>
-        </Pressable>
-      );
-    }
-    return (
-      <View style={baseStyle}>
-        <Text style={{ color: palette.muted, fontSize: typography.small }}>{label}</Text>
-        <Text style={{ color: valueColor || palette.text, fontSize: typography.h2, fontWeight: "800" }}>{value}</Text>
-        {meta ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{meta}</Text> : null}
-      </View>
-    );
-  };
-
-  const TrendChart = ({ data = [] }) => {
-    const rows = Array.isArray(data) ? data : [];
-    if (!rows.length) {
-      return <Body muted>No attendance data yet.</Body>;
-    }
-    const values = rows.map((row) => Number(row?.attendance || 0));
-    const max = Math.max(...values, 1);
-    const min = Math.min(0, ...values);
-    const span = max - min || 1;
-    const chartLeft = 15;
-    const chartRight = 4;
-    const chartTop = 8;
-    const chartBottom = 14;
-    const chartWidth = 100 - chartLeft - chartRight;
-    const chartHeight = 100 - chartTop - chartBottom;
-    const pointRows = values.map((value, index) => {
-      const x = chartLeft + (chartWidth * index) / Math.max(values.length - 1, 1);
-      const y = chartTop + chartHeight * (1 - (value - min) / span);
-      return { x, y, value };
-    });
-    const polylinePoints = pointRows.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(" ");
-    const tickIndices = [...new Set([0, Math.floor((rows.length - 1) / 2), rows.length - 1])]
-      .filter((index) => index >= 0 && index < rows.length)
-      .sort((a, b) => a - b);
-    const formatTickLabel = (row, index) => {
-      const weekStart = String(row?.weekStart || "").trim();
-      if (!weekStart) return `W${index + 1}`;
-      const weekDate = new Date(`${weekStart}T00:00:00`);
-      if (Number.isNaN(weekDate.getTime())) return `W${index + 1}`;
-      return weekDate.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    };
-    const formatAxisLabel = (value) => {
-      const n = Number(value || 0);
-      if (!Number.isFinite(n)) return "0";
-      if (Math.abs(n) >= 1000) {
-        const scaled = n / 1000;
-        const fixed = Math.abs(scaled) >= 100 ? scaled.toFixed(0) : scaled.toFixed(1);
-        return `${fixed.replace(/\.0$/, "")}k`;
-      }
-      return String(Math.round(n));
-    };
-    const averageValue = values.reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0) / Math.max(values.length, 1);
-    const averageY = chartTop + chartHeight * (1 - (averageValue - min) / span);
-    const gridSteps = 4;
-
-    return (
-      <View style={{ gap: spacing.xs }}>
-        <View
-          style={{
-            height: 210,
-            borderWidth: 1,
-            borderColor: palette.border,
-            borderRadius: radius.lg,
-            backgroundColor: palette.focus,
-            paddingVertical: 4,
-            paddingHorizontal: 4,
-          }}
-        >
-          <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
-            {Array.from({ length: gridSteps + 1 }, (_, index) => {
-              const ratio = index / gridSteps;
-              const y = chartTop + chartHeight * ratio;
-              const tickValue = max - span * ratio;
-              return (
-                <React.Fragment key={`grid-${index}`}>
-                  <Line
-                    x1={chartLeft}
-                    y1={y}
-                    x2={100 - chartRight}
-                    y2={y}
-                    stroke={palette.border}
-                    strokeWidth={0.45}
-                    strokeDasharray="2 2"
-                  />
-                  <SvgText
-                    x={chartLeft - 1}
-                    y={y + 1}
-                    fill={palette.muted}
-                    fontSize="3"
-                    textAnchor="end"
-                  >
-                    {formatAxisLabel(tickValue)}
-                  </SvgText>
-                </React.Fragment>
-              );
-            })}
-            <SvgText
-              x="3"
-              y="52"
-              fill={palette.muted}
-              fontSize="3"
-              textAnchor="middle"
-              transform="rotate(-90 3 52)"
-            >
-              Attendees
-            </SvgText>
-            <Line
-              x1={chartLeft}
-              y1={averageY}
-              x2={100 - chartRight}
-              y2={averageY}
-              stroke={palette.muted}
-              strokeWidth={0.4}
-              strokeDasharray="2 2"
-            />
-            <Polyline points={polylinePoints} fill="none" stroke={palette.primary} strokeWidth="1.4" />
-            {pointRows.map((point, index) => (
-              <Circle
-                key={`point-${index}`}
-                cx={point.x}
-                cy={point.y}
-                r={index === pointRows.length - 1 ? 1.55 : 1}
-                fill={index === pointRows.length - 1 ? palette.primary : palette.focus}
-                stroke={palette.primary}
-                strokeWidth={index === pointRows.length - 1 ? 1 : 0.75}
-              />
-            ))}
-            {tickIndices.map((index) => {
-              const point = pointRows[index];
-              const anchor = index === 0 ? "start" : index === rows.length - 1 ? "end" : "middle";
-              const x = anchor === "start" ? chartLeft : anchor === "end" ? 100 - chartRight : point.x;
-              return (
-                <SvgText
-                  key={`x-${index}`}
-                  x={x}
-                  y={99}
-                  fill={palette.muted}
-                  fontSize="3"
-                  textAnchor={anchor}
-                >
-                  {formatTickLabel(rows[index], index)}
-                </SvgText>
-              );
-            })}
-          </Svg>
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-          <View
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: 99,
-              backgroundColor: palette.primary,
-            }}
-          />
-          <Text style={{ color: palette.muted, fontSize: typography.small }}>Attendance</Text>
-        </View>
-      </View>
-    );
-  };
-
-  const QuickActionButton = ({ label, meta, onPress }) => (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexBasis: "48%",
-        flexGrow: 1,
-        borderWidth: 1,
-        borderColor: palette.border,
-        borderRadius: radius.md,
-        paddingVertical: spacing.md,
-        paddingHorizontal: spacing.md,
-        alignItems: "flex-start",
-        justifyContent: "center",
-        backgroundColor: palette.card,
-        gap: spacing.xs,
-        opacity: pressed ? 0.88 : 1,
-      })}
-    >
-      <Text style={{ color: palette.text, fontWeight: "700" }}>{label}</Text>
-      <Text style={{ color: palette.muted, fontSize: typography.small }}>{meta}</Text>
-    </Pressable>
-  );
-
-  const MiniActionRow = ({ actions = [] }) => (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs, paddingBottom: 2 }}>
-      {actions.map((action) => (
-        <Pressable
-          key={action.label}
-          onPress={action.onPress}
-          style={({ pressed }) => ({
-            paddingVertical: 7,
-            paddingHorizontal: spacing.md,
-            borderRadius: radius.pill,
-            borderWidth: 1,
-            borderColor: action.highlight ? palette.primary : palette.border,
-            backgroundColor: action.highlight ? palette.focus : palette.card,
-            opacity: pressed ? 0.88 : 1,
-          })}
-        >
-          <Text style={{ color: palette.text, fontSize: typography.small, fontWeight: "700" }}>{action.label}</Text>
-        </Pressable>
-      ))}
-    </ScrollView>
-  );
-
-  const latestBroadcast = broadcasts.length ? broadcasts[0] : null;
-  const canOpenFinanceScreens = isAdminRole(profile?.role);
-  const attentionActiveRows = attentionRows.filter((row) => row.count > 0).slice(0, 4);
-  const retentionValue = Number(trend?.retention4w || 0);
-  const retentionPct = `${Math.round(retentionValue * 100)}%`;
-  const returningCount = Number(trend?.returningCount || 0);
-  const firstTimeCount = Number(trend?.firstTimeCount || 0);
-  const growthPulse = useMemo(() => {
-    const attendanceSeries = trendWeeks.slice(-8).map((row) => Number(row?.attendance || 0));
-    const recentAttendance = attendanceSeries.slice(-4).reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
-    const previousAttendance = attendanceSeries
-      .slice(0, Math.max(0, attendanceSeries.length - 4))
-      .reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
-    const attendanceDeltaPct = previousAttendance > 0 ? ((recentAttendance - previousAttendance) / previousAttendance) * 100 : null;
-
-    const insightRows = Array.isArray(insights?.weeklyTrend) ? insights.weeklyTrend : [];
-    const sortedInsightRows = [...insightRows]
-      .filter((row) => row && row.weekStart)
-      .sort((a, b) => String(a.weekStart).localeCompare(String(b.weekStart)));
-    const recentFirstTime = sortedInsightRows
-      .slice(-4)
-      .reduce((sum, row) => sum + Number(row?.firstTimeVisitors || 0), 0);
-    const previousFirstTime = sortedInsightRows
-      .slice(-8, -4)
-      .reduce((sum, row) => sum + Number(row?.firstTimeVisitors || 0), 0);
-    const firstTimeDeltaPct = previousFirstTime > 0 ? ((recentFirstTime - previousFirstTime) / previousFirstTime) * 100 : null;
-
-    let key = "STABLE";
-    if ((Number.isFinite(attendanceDeltaPct) && attendanceDeltaPct >= 8) || retentionValue >= 0.62) key = "UP";
-    if ((Number.isFinite(attendanceDeltaPct) && attendanceDeltaPct <= -8) || retentionValue <= 0.4) key = "DOWN";
-
-    return {
-      key,
-      attendanceDeltaPct,
-      firstTimeDeltaPct,
-    };
-  }, [insights?.weeklyTrend, retentionValue, trendWeeks]);
-  const growthPulseLabel = growthPulse.key === "UP" ? "Growing" : growthPulse.key === "DOWN" ? "Needs focus" : "Stable";
-  const growthPulseColor =
-    growthPulse.key === "UP" ? palette.primary : growthPulse.key === "DOWN" ? palette.danger : palette.muted;
-  const attendancePulseLabel = Number.isFinite(growthPulse.attendanceDeltaPct)
-    ? `${growthPulse.attendanceDeltaPct >= 0 ? "+" : ""}${growthPulse.attendanceDeltaPct.toFixed(1)}%`
-    : "n/a";
-  const visitorMomentumLabel = Number.isFinite(growthPulse.firstTimeDeltaPct)
-    ? `${growthPulse.firstTimeDeltaPct >= 0 ? "+" : ""}${growthPulse.firstTimeDeltaPct.toFixed(1)}%`
-    : "n/a";
-  const pulseSummary = Number.isFinite(growthPulse.attendanceDeltaPct)
-    ? `Attendance ${growthPulse.attendanceDeltaPct >= 0 ? "up" : "down"} ${Math.abs(growthPulse.attendanceDeltaPct).toFixed(1)}% vs prior 4 weeks.`
-    : "Keep recording attendance weekly to unlock trend movement.";
-  const visitorSummary = Number.isFinite(growthPulse.firstTimeDeltaPct)
-    ? `First-time momentum ${growthPulse.firstTimeDeltaPct >= 0 ? "improving" : "softening"} (${visitorMomentumLabel}).`
-    : "First-time momentum appears once enough weekly data is captured.";
-  const followupFilterLabel =
-    followupFilter === "first_time" ? "First-time guests" : followupFilter === "due" ? "Follow-ups due" : "";
-  const prayerFilterLabel = prayerFilter === "urgent" ? "Urgent prayer" : "";
-  const upcomingScheduleRows = useMemo(() => {
-    const rows = Array.isArray(schedules) ? schedules : [];
-    const upcoming = rows
-      .filter((row) => String(row?.scheduleDate || "") >= todayIso)
-      .sort((a, b) => String(a?.scheduleDate || "").localeCompare(String(b?.scheduleDate || "")));
-    return upcoming.slice(0, 6);
-  }, [schedules, todayIso]);
-  const openPlanService = useCallback(() => {
-    setFollowupFilter("");
-    setPrayerFilter("");
-    setActiveTab("services");
-  }, []);
-  const openRecordGuest = useCallback(() => {
-    setPrayerFilter("");
-    setFollowupFilter("first_time");
-    setActiveTab("followups");
-  }, []);
-  const announcementSegment = useMemo(() => {
-    const key = String(announcementSegmentKey || "").trim().toUpperCase() || "ALL_MEMBERS";
-    return (
-      (Array.isArray(broadcastSegments) ? broadcastSegments : []).find((row) => String(row?.key || "").trim().toUpperCase() === key) ||
-      { key, label: key, requiresTag: key === "TAG" }
-    );
-  }, [announcementSegmentKey, broadcastSegments]);
-  const announcementRequiresTag = announcementSegment?.requiresTag === true;
-  const resetAnnouncementComposer = useCallback(() => {
-    setAnnouncementError("");
-    setAnnouncementTitle("");
-    setAnnouncementBody("");
-    setAnnouncementSegmentKey("ALL_MEMBERS");
-    setAnnouncementSegmentTag("");
-  }, []);
-  const closeAnnouncementModal = useCallback(() => {
-    if (announcementSending) return;
-    setAnnouncementModalOpen(false);
-  }, [announcementSending]);
-  const openSendAnnouncement = useCallback(() => {
-    setFollowupFilter("");
-    setPrayerFilter("");
-    setActiveTab("broadcasts");
-    resetAnnouncementComposer();
-    setAnnouncementModalOpen(true);
-  }, [resetAnnouncementComposer]);
-  const submitAnnouncement = useCallback(async () => {
-    const title = String(announcementTitle || "").trim().slice(0, 140);
-    const body = String(announcementBody || "").trim().slice(0, 2000);
-    const segmentKey = String(announcementSegmentKey || "ALL_MEMBERS")
-      .trim()
-      .toUpperCase();
-    const segmentTag = String(announcementSegmentTag || "").trim().slice(0, 120);
-
-    if (!title) {
-      setAnnouncementError("Title is required.");
-      return;
-    }
-    if (!body) {
-      setAnnouncementError("Message is required.");
-      return;
-    }
-    if (announcementRequiresTag && !segmentTag) {
-      setAnnouncementError("Tag is required for custom-tag audience.");
-      return;
-    }
-
-    try {
-      setAnnouncementSending(true);
-      setAnnouncementError("");
-      await createAdminChurchLifeBroadcast({
-        title,
-        body,
-        segmentKey,
-        segmentTag: announcementRequiresTag ? segmentTag : "",
-        data: {
-          source: "PASTOR_CENTER_MOBILE",
-          generatedAt: new Date().toISOString(),
-        },
-      });
-      setAnnouncementModalOpen(false);
-      resetAnnouncementComposer();
-      await loadPastorDataset("broadcasts", { force: true });
-      Alert.alert("Announcement sent", "Your message was delivered to the selected audience.");
-    } catch (err) {
-      setAnnouncementError(err?.message || "Could not send announcement.");
-    } finally {
-      setAnnouncementSending(false);
-    }
-  }, [
-    announcementBody,
-    announcementRequiresTag,
-    announcementSegmentKey,
-    announcementSegmentTag,
-    announcementTitle,
-    loadPastorDataset,
-    resetAnnouncementComposer,
-  ]);
-
-  return (
-    <Screen
-      bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="PastorCenter" profile={profile} /> : null}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
-    >
-      <BrandHeader />
-      <View style={{ gap: spacing.sm }}>
-        <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.md }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={{ color: palette.text, fontSize: typography.h1, fontWeight: "800" }}>Pastor</Text>
-            <Text style={{ color: palette.muted }}>{headerSubtitle || "Last updated: --"}</Text>
-          </View>
-          <View style={{ alignItems: "flex-end", gap: 4 }}>
-            <Text style={{ color: palette.muted, fontSize: typography.small }}>Privacy mode</Text>
-            <Switch
-              value={privacyMode}
-              onValueChange={togglePrivacyMode}
-              trackColor={{ false: "#334155", true: palette.primary }}
-              thumbColor={privacyMode ? palette.onPrimary : "#f4f4f5"}
-            />
-          </View>
-        </View>
-        <ChoicePillRow
-          options={pastorTabs}
-          value={activeTab}
-          onChange={(next) => setActiveTab(String(next || "overview"))}
-          mapLabel={(option) => option.label}
-        />
-      </View>
-
-      {loading ? (
-        <LoadingCards count={4} />
-      ) : (
-        <View style={{ gap: spacing.md }}>
-          {activeTab === "overview" ? (
-            <View style={{ gap: spacing.md }}>
-              {pastorOverview?.unavailable ? (
-                <Card style={{ gap: spacing.xs }}>
-                  <Text style={{ color: palette.text, fontWeight: "700" }}>Pastor overview is unavailable</Text>
-                  <Body muted>Run the pastor overview migrations to enable church leadership analytics.</Body>
-                </Card>
-              ) : null}
-              <Card
-                style={{
-                  gap: spacing.sm,
-                  borderColor: growthPulse.key === "UP" ? palette.primary : growthPulse.key === "DOWN" ? palette.danger : palette.border,
-                  backgroundColor: palette.focus,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.md }}>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>Church pulse</Text>
-                    <Text style={{ color: growthPulseColor, fontWeight: "800", fontSize: typography.h1 }}>{growthPulseLabel}</Text>
-                    <Text style={{ color: palette.text }}>{pulseSummary}</Text>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{visitorSummary}</Text>
-                  </View>
-                  <View
-                    style={{
-                      borderRadius: radius.md,
-                      borderWidth: 1,
-                      borderColor: palette.border,
-                      backgroundColor: palette.card,
-                      paddingVertical: spacing.sm,
-                      paddingHorizontal: spacing.md,
-                      gap: 2,
-                      minWidth: 120,
-                    }}
-                  >
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>4-week retention</Text>
-                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{retentionPct}</Text>
-                  </View>
-                </View>
-              </Card>
-
-              <View style={{ flexDirection: isWideLayout ? "row" : "column", gap: spacing.md }}>
-                <View style={{ flex: 1, gap: spacing.md }}>
-                  <Card style={{ gap: spacing.sm }}>
-                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Needs attention today</Text>
-                    {!attentionActiveRows.length ? (
-                      <Body muted>No urgent items. You're up to date.</Body>
-                    ) : (
-                      attentionActiveRows.map((row, index) => (
-                        <Pressable
-                          key={row.key}
-                          onPress={row.onPress}
-                          style={({ pressed }) => ({
-                            flexDirection: "row",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: spacing.sm,
-                            paddingVertical: spacing.sm,
-                            borderBottomWidth: index === attentionActiveRows.length - 1 ? 0 : 1,
-                            borderColor: palette.border,
-                            opacity: pressed ? 0.85 : 1,
-                          })}
-                        >
-                          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flex: 1 }}>
-                            <View
-                              style={{
-                                width: 32,
-                                height: 32,
-                                borderRadius: 16,
-                                alignItems: "center",
-                                justifyContent: "center",
-                                backgroundColor: palette.focus,
-                                borderWidth: 1,
-                                borderColor: palette.border,
-                              }}
-                            >
-                              <Text style={{ color: palette.primary, fontWeight: "800" }}>!</Text>
-                            </View>
-                            <Text style={{ color: palette.text, fontWeight: "700" }}>{row.label}</Text>
-                          </View>
-                          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-                            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{row.count}</Text>
-                            <Text style={{ color: palette.muted, fontSize: typography.h2 }}>{">"}</Text>
-                          </View>
-                        </Pressable>
-                      ))
-                    )}
-                  </Card>
-
-                  <Card style={{ gap: spacing.sm }}>
-                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Quick actions</Text>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                      <QuickActionButton label="Plan a service" meta="Set date, team, and flow" onPress={openPlanService} />
-                      <QuickActionButton label="Record a guest" meta="Capture first-time visitor care" onPress={openRecordGuest} />
-                      <QuickActionButton label="Send announcement" meta="Broadcast to members" onPress={openSendAnnouncement} />
-                      <QuickActionButton
-                        label="Open check-in desk"
-                        meta="Launch live service check-ins"
-                        onPress={() => navigation.navigate("AdminCheckIns")}
-                      />
-                    </View>
-                  </Card>
-                </View>
-
-                <View style={{ flex: 1, gap: spacing.md }}>
-                  <Card style={{ gap: spacing.sm }}>
-                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>This Sunday snapshot</Text>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                      <SnapshotTile
-                        label="Attendance"
-                        value={String(Number(snapshot?.attendanceThisSunday || 0))}
-                        onPress={() => setActiveTab("insights")}
-                        meta="Open growth insights"
-                      />
-                      <SnapshotTile
-                        label="New people"
-                        value={String(Number(snapshot?.newPeopleThisSunday || 0))}
-                        onPress={openRecordGuest}
-                        meta="Open follow-up flow"
-                      />
-                      <SnapshotTile
-                        label="Services today"
-                        value={String(Number(snapshot?.servicesToday || 0))}
-                        onPress={openPlanService}
-                        meta="Open services"
-                      />
-                      <SnapshotTile
-                        label="Church pulse"
-                        value={growthPulseLabel}
-                        valueColor={growthPulseColor}
-                        onPress={() => setActiveTab("insights")}
-                        meta="Open insights"
-                      />
-                    </View>
-                  </Card>
-
-                  <Card style={{ gap: spacing.sm }}>
-                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Attendance trend</Text>
-                    <TrendChart data={trendWeeks} />
-                    <View style={{ gap: 4 }}>
-                      <Text style={{ color: palette.muted }}>4-week retention: {retentionPct}</Text>
-                      <Text style={{ color: palette.muted }}>
-                        Returning vs first-time: {returningCount} / {firstTimeCount}
-                      </Text>
-                      <Text style={{ color: palette.muted }}>Attendance vs prior 4w: {attendancePulseLabel}</Text>
-                    </View>
-                  </Card>
-                </View>
-              </View>
-            </View>
-          ) : null}
-
-          {activeTab === "insights" ? (
-            <View style={{ gap: spacing.md }}>
-              <Card style={{ gap: spacing.sm }}>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Growth insights (week-to-date)</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                  <MetricTile label="Attendees this week" value={String(Number(weeklySnapshot.currentWeek?.uniqueAttendees || 0))} />
-                  <MetricTile label="First-time this week" value={String(Number(weeklySnapshot.currentWeek?.firstTimeVisitors || 0))} />
-                  <MetricTile label="Returning this week" value={String(Number(weeklySnapshot.currentWeek?.returningVisitors || 0))} />
-                  <MetricTile
-                    label="Attendance vs last week"
-                    value={formatDelta(weeklySnapshot.currentWeek?.uniqueAttendees || 0, weeklySnapshot.previousWeek?.uniqueAttendees || 0)}
-                  />
-                </View>
-                <Body muted>
-                  Donor participation: {`${Number(weeklySnapshot.currentWeek?.donorParticipationRatePct || 0).toFixed(1)}%`} · This week giving:{" "}
-                  {money(weeklySnapshot.currentWeek?.givingAmount || 0)}
-                </Body>
-                <MiniActionRow
-                  actions={[
-                    ...(canOpenFinanceScreens ? [{ label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") }] : []),
-                    { label: "Insights details", onPress: () => openDrillIn("insights") },
-                  ]}
-                />
-                {insights?.unavailable ? <Body muted>Insights are temporarily unavailable for this role or church setup.</Body> : null}
-              </Card>
-            </View>
-          ) : null}
-
-          {activeTab === "services" ? (
-            <View style={{ gap: spacing.md }}>
-              <Card style={{ gap: spacing.sm }}>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Services</Text>
-                {upcomingServices.length ? (
-                  upcomingServices.map((row) => (
-                    <View key={row.id} style={{ gap: 2, paddingVertical: 2 }}>
-                      <Text style={{ color: palette.text, fontWeight: "700" }}>
-                        {String(row?.serviceName || "Service").trim() || "Service"} · {formatDateLabel(row?.serviceDate)}
-                      </Text>
-                      <Body muted>{row?.campusName ? `Campus: ${row.campusName}` : "Campus: Main / Unassigned"}</Body>
-                    </View>
-                  ))
-                ) : (
-                  <Body muted>No published services found yet.</Body>
-                )}
-                <MiniActionRow
-                  actions={[
-                    { label: "Plan a service", onPress: () => navigation.navigate("ChurchLife") },
-                    { label: "Services details", onPress: () => openDrillIn("services") },
-                  ]}
-                />
-              </Card>
-            </View>
-          ) : null}
-
-          {activeTab === "followups" ? (
-            <View style={{ gap: spacing.md }}>
-              <Card style={{ gap: spacing.sm }}>
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Follow-ups</Text>
-                  {followupFilterLabel ? <StatusChip label={followupFilterLabel} /> : null}
-                </View>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                  <MetricTile label="Open tasks" value={String(followupSummary.openCount)} />
-                  <MetricTile label="Urgent tasks" value={String(followupSummary.urgentCount)} />
-                  <MetricTile label="Assigned to me" value={String(followupSummary.assignedToMe)} />
-                </View>
-                {filteredFollowups.length ? (
-                  filteredFollowups.slice(0, 4).map((row, index) => (
-                    <View key={row.id || `followup-${index}`} style={{ gap: 2, paddingVertical: 2 }}>
-                      <Text style={{ color: palette.text, fontWeight: "700" }}>
-                        {maskSensitive(row?.title || row?.personName || "Follow-up", index, "Follow-up")}
-                      </Text>
-                      <Body muted>
-                        {maskSensitive(row?.personName || row?.visitorName || row?.memberName || "Member", index, "Member")} · Due{" "}
-                        {formatDateTimeLabel(row?.dueAt || row?.createdAt)}
-                      </Body>
-                    </View>
-                  ))
-                ) : (
-                  <Body muted>No follow-ups waiting right now.</Body>
-                )}
-                <MiniActionRow
-                  actions={[
-                    { label: "View all", onPress: () => openDrillIn("followups") },
-                    { label: "Home", onPress: () => navigation.navigate("ChurchLife") },
-                    ...(followupFilter ? [{ label: "Clear filter", onPress: () => setFollowupFilter("") }] : []),
-                  ]}
-                />
-              </Card>
-            </View>
-          ) : null}
-
-          {activeTab === "prayer" ? (
-            <View style={{ gap: spacing.md }}>
-              <Card style={{ gap: spacing.sm }}>
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Prayer inbox</Text>
-                  {prayerFilterLabel ? <StatusChip label={prayerFilterLabel} /> : null}
-                </View>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                  <MetricTile label="New" value={String(prayerSummary.newCount)} />
-                  <MetricTile label="In progress" value={String(prayerSummary.inProgressCount)} />
-                  <MetricTile label="Assigned to me" value={String(prayerSummary.assignedToMeCount)} />
-                  <MetricTile label="Closed" value={String(prayerSummary.closedCount)} />
-                </View>
-                {filteredPrayerRequests.length ? (
-                  filteredPrayerRequests.slice(0, 4).map((row, index) => (
-                    <View key={row.id || `prayer-${index}`} style={{ gap: 2, paddingVertical: 2 }}>
-                      <Text style={{ color: palette.text, fontWeight: "700" }}>
-                        {maskSensitive(row?.subject || row?.memberName || "Prayer request", index, "Prayer request")}
-                      </Text>
-                      <Body muted>
-                        {maskSensitive(row?.memberName || row?.memberId || "Member", index, "Member")} ·{" "}
-                        {String(row?.status || "NEW").toUpperCase()}
-                      </Body>
-                    </View>
-                  ))
-                ) : (
-                  <Body muted>No prayer requests right now.</Body>
-                )}
-                <MiniActionRow
-                  actions={[
-                    { label: "View all", onPress: () => openDrillIn("prayer") },
-                    { label: "Home", onPress: () => navigation.navigate("ChurchLife") },
-                    ...(prayerFilter ? [{ label: "Clear filter", onPress: () => setPrayerFilter("") }] : []),
-                  ]}
-                />
-              </Card>
-            </View>
-          ) : null}
-
-          {activeTab === "broadcasts" ? (
-            <View style={{ gap: spacing.md }}>
-              <Card style={{ gap: spacing.sm }}>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Broadcasts</Text>
-                {latestBroadcast ? (
-                  <>
-                    <Text style={{ color: palette.text, fontWeight: "700" }}>
-                      {String(latestBroadcast?.title || "Latest broadcast").trim() || "Latest broadcast"}
-                    </Text>
-                    <Body muted>
-                      {String(latestBroadcast?.status || "queued").toUpperCase()} · Audience {Number(latestBroadcast?.audienceCount || 0)} · Sent{" "}
-                      {formatDateTimeLabel(latestBroadcast?.sentAt || latestBroadcast?.createdAt)}
-                    </Body>
-                  </>
-                ) : (
-                  <Body muted>No broadcast history yet.</Body>
-                )}
-                {broadcasts.slice(1, 3).map((row, index) => (
-                  <View key={row.id || `broadcast-${index}`} style={{ gap: 2, paddingVertical: 2 }}>
-                    <Text style={{ color: palette.text, fontWeight: "700" }}>{String(row?.title || "Broadcast").trim() || "Broadcast"}</Text>
-                    <Body muted>
-                      {String(row?.status || "queued").toUpperCase()} · Audience {Number(row?.audienceCount || 0)} · Sent{" "}
-                      {formatDateTimeLabel(row?.sentAt || row?.createdAt)}
-                    </Body>
-                  </View>
-                ))}
-                <MiniActionRow
-                  actions={[
-                    { label: "Broadcast history", onPress: () => openDrillIn("broadcasts") },
-                    { label: "Send announcement", onPress: openSendAnnouncement },
-                  ]}
-                />
-              </Card>
-            </View>
-          ) : null}
-
-          {activeTab === "volunteers" ? (
-            <View style={{ gap: spacing.md }}>
-              <Card style={{ gap: spacing.sm }}>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Volunteers</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                  <MetricTile label="Open terms" value={String(Number(volunteerAttention?.summary?.openTerms || 0))} />
-                  <MetricTile label="Reviews due (30d)" value={String(Number(volunteerAttention?.summary?.reviewsDue || 0))} />
-                  <MetricTile label="High load" value={String(Number(volunteerAttention?.summary?.highLoadMembers || 0))} />
-                  <MetricTile label="Overload" value={String(Number(volunteerAttention?.summary?.overloadMembers || 0))} />
-                </View>
-                <Body muted>
-                  Today schedules: {todayScheduleSummary.todaySchedules} · Assignments: {todayScheduleSummary.assignments} · Served:{" "}
-                  {todayScheduleSummary.served} · No-show: {todayScheduleSummary.noShow}
-                </Body>
-                {Array.isArray(volunteerAttention?.overloadMembers) && volunteerAttention.overloadMembers.length ? (
-                  volunteerAttention.overloadMembers.slice(0, 3).map((row, index) => (
-                    <View key={row?.memberPk || `overload-${index}`} style={{ gap: 2, paddingVertical: 2 }}>
-                      <Text style={{ color: palette.text, fontWeight: "700" }}>
-                        {maskSensitive(row?.memberName || row?.memberId || "Volunteer", index, "Volunteer")}
-                      </Text>
-                      <Body muted>Active roles: {Number(row?.activeRoles || 0)}</Body>
-                    </View>
-                  ))
-                ) : (
-                  <Body muted>No volunteer load alerts right now.</Body>
-                )}
-                <MiniActionRow
-                  actions={[
-                    { label: "Volunteer details", onPress: () => openDrillIn("volunteers") },
-                    { label: "Check-ins", onPress: () => navigation.navigate("AdminCheckIns") },
-                  ]}
-                />
-                {volunteerAttention?.unavailable ? (
-                  <Body muted>Volunteer governance metrics are temporarily unavailable for this role or church setup.</Body>
-                ) : null}
-              </Card>
-            </View>
-          ) : null}
-
-          {activeTab === "schedules" ? (
-            <View style={{ gap: spacing.md }}>
-              <Card style={{ gap: spacing.sm }}>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Schedules</Text>
-                <Body muted>
-                  Today schedules: {todayScheduleSummary.todaySchedules} · Assignments: {todayScheduleSummary.assignments} · Served:{" "}
-                  {todayScheduleSummary.served} · No-show: {todayScheduleSummary.noShow}
-                </Body>
-                {upcomingScheduleRows.length ? (
-                  upcomingScheduleRows.map((row, index) => (
-                    <View key={row?.id || `schedule-${index}`} style={{ gap: 2, paddingVertical: 2 }}>
-                      <Text style={{ color: palette.text, fontWeight: "700" }}>
-                        {String(row?.title || row?.ministryName || "Schedule").trim() || "Schedule"} · {formatDateLabel(row?.scheduleDate)}
-                      </Text>
-                      <Body muted>
-                        Assignments {Number(row?.assignmentCount || 0)} · Served {Number(row?.servedCount || 0)} · No-show{" "}
-                        {Number(row?.noShowCount || 0)}
-                      </Body>
-                    </View>
-                  ))
-                ) : (
-                  <Body muted>No upcoming schedules found.</Body>
-                )}
-                <MiniActionRow
-                  actions={[
-                    { label: "Schedule details", onPress: () => openDrillIn("volunteers") },
-                    { label: "Home", onPress: () => navigation.navigate("ChurchLife") },
-                  ]}
-                />
-              </Card>
-            </View>
-          ) : null}
-        </View>
-      )}
-
-      <ErrorBanner message={error} />
-
-      <Modal transparent animationType="fade" visible={announcementModalOpen} onRequestClose={closeAnnouncementModal}>
-        <View style={styles.modalBackdrop}>
-          <Card padding={0} style={{ width: "100%", maxWidth: 860, maxHeight: "94%", flex: 1, overflow: "hidden" }}>
-            <View
-              style={{
-                paddingHorizontal: spacing.lg,
-                paddingVertical: spacing.md,
-                borderBottomWidth: 1,
-                borderBottomColor: palette.border,
-                gap: spacing.sm,
-              }}
-            >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.md }}>
-                <View style={{ flex: 1, gap: spacing.xs }}>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h1 }}>Send announcement</Text>
-                  <Text style={{ color: palette.muted }}>Compose and deliver a message to the selected church audience.</Text>
-                </View>
-                <Pressable onPress={closeAnnouncementModal} style={{ paddingVertical: 6, paddingHorizontal: spacing.sm }}>
-                  <Text style={{ color: palette.primary, fontWeight: "800" }}>Close</Text>
-                </Pressable>
-              </View>
-            </View>
-
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: spacing.sm, padding: spacing.lg }}>
-              <TextField
-                label="Title"
-                value={announcementTitle}
-                onChangeText={setAnnouncementTitle}
-                placeholder="Sunday service update"
-                maxLength={140}
-              />
-
-              <View style={{ gap: spacing.xs }}>
-                <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>Audience</Text>
-                <ChoicePillRow
-                  options={broadcastSegments}
-                  value={announcementSegmentKey}
-                  onChange={(next) => {
-                    const key = String(next || "ALL_MEMBERS")
-                      .trim()
-                      .toUpperCase();
-                    setAnnouncementSegmentKey(key || "ALL_MEMBERS");
-                    if (key !== "TAG") setAnnouncementSegmentTag("");
-                  }}
-                  mapLabel={(option) => option?.label || option?.key || "Audience"}
-                />
-              </View>
-
-              {announcementRequiresTag ? (
-                <TextField
-                  label="Custom tag"
-                  value={announcementSegmentTag}
-                  onChangeText={setAnnouncementSegmentTag}
-                  placeholder="e.g. ushers"
-                  autoCapitalize="none"
-                  maxLength={120}
-                />
-              ) : null}
-
-              <View style={{ gap: spacing.xs }}>
-                <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>Message</Text>
-                <TextInput
-                  value={announcementBody}
-                  onChangeText={setAnnouncementBody}
-                  multiline
-                  numberOfLines={6}
-                  maxLength={2000}
-                  placeholder="Write your church announcement..."
-                  placeholderTextColor={palette.muted}
-                  style={{
-                    borderWidth: 1,
-                    borderColor: palette.border,
-                    borderRadius: radius.md,
-                    backgroundColor: palette.card,
-                    color: palette.text,
-                    paddingHorizontal: spacing.md,
-                    paddingVertical: spacing.sm,
-                    minHeight: 140,
-                    textAlignVertical: "top",
-                  }}
-                />
-              </View>
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                Selected audience: {announcementSegment?.label || "All members"}
-              </Text>
-            </ScrollView>
-
-            <View
-              style={{
-                paddingHorizontal: spacing.lg,
-                paddingVertical: spacing.md,
-                borderTopWidth: 1,
-                borderTopColor: palette.border,
-                gap: spacing.sm,
-              }}
-            >
-              <ErrorBanner message={announcementError} />
-              <PrimaryButton
-                label={announcementSending ? "Sending..." : "Send announcement"}
-                onPress={submitAnnouncement}
-                disabled={announcementSending}
-              />
-              <PrimaryButton
-                label="Cancel"
-                variant="secondary"
-                onPress={closeAnnouncementModal}
-                disabled={announcementSending}
-              />
-            </View>
-          </Card>
-        </View>
-      </Modal>
-
-      <Modal transparent animationType="fade" visible={!!drillIn?.visible} onRequestClose={closeDrillIn}>
-        <View style={styles.modalBackdrop}>
-          <Card style={{ width: "100%", maxWidth: 680, maxHeight: "85%", gap: spacing.md }}>
-            <View style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{drillIn?.title || "Details"}</Text>
-              {drillIn?.subtitle ? <Text style={{ color: palette.muted }}>{drillIn.subtitle}</Text> : null}
-            </View>
-
-            <ScrollView
-              style={{ maxHeight: 420 }}
-              contentContainerStyle={{
-                gap: spacing.xs,
-                paddingBottom: spacing.sm,
-              }}
-            >
-              {(Array.isArray(drillIn?.items) ? drillIn.items : []).length ? (
-                (Array.isArray(drillIn?.items) ? drillIn.items : []).map((item, index) => (
-                  <View
-                    key={item?.id || `item-${index}`}
-                    style={{
-                      borderWidth: 1,
-                      borderColor: palette.border,
-                      borderRadius: radius.md,
-                      backgroundColor: palette.focus,
-                      paddingVertical: spacing.sm,
-                      paddingHorizontal: spacing.sm,
-                      gap: spacing.xs,
-                    }}
-                  >
-                    <Text style={{ color: palette.text, fontWeight: "700" }}>{String(item?.title || "Item").trim() || "Item"}</Text>
-                    {item?.subtitle ? <Text style={{ color: palette.muted }}>{String(item.subtitle)}</Text> : null}
-                  </View>
-                ))
-              ) : (
-                <Body muted>No rows to display for this endpoint right now.</Body>
-              )}
-            </ScrollView>
-
-            <View style={{ gap: spacing.sm }}>
-              <PrimaryButton label="Close" variant="secondary" onPress={closeDrillIn} />
-            </View>
-          </Card>
-        </View>
-      </Modal>
     </Screen>
   );
 }
@@ -10671,9 +15299,11 @@ function AdminChurchScreen({ navigation }) {
   const { profile, setProfile, refreshProfile } = useContext(AuthContext);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [logoPicking, setLogoPicking] = useState(false);
   const [churchExists, setChurchExists] = useState(false);
   const [name, setName] = useState("");
   const [joinCode, setJoinCode] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
   const [error, setError] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -10698,16 +15328,19 @@ function AdminChurchScreen({ navigation }) {
         setChurchExists(false);
         setName("");
         setJoinCode("");
+        setLogoUrl("");
         return;
       }
       setChurchExists(true);
       setName(church.name || "");
       setJoinCode(church.joinCode || "");
+      setLogoUrl(getChurchLogoUri(church));
     } catch (e) {
       if (String(e?.message || "").includes("No church assigned") || String(e?.message || "").includes("HTTP 404")) {
         setChurchExists(false);
         setName("");
         setJoinCode("");
+        setLogoUrl("");
       } else {
         setError(e?.message || "Could not load church profile");
       }
@@ -10718,7 +15351,7 @@ function AdminChurchScreen({ navigation }) {
 
   useEffect(() => {
     if (!profile) {
-      navigation.replace("Welcome");
+      navigation.replace("Login");
       return;
     }
     if (!isAdmin) {
@@ -10734,17 +15367,32 @@ function AdminChurchScreen({ navigation }) {
     return unsubscribe;
   }, [isAdmin, loadChurch, navigation, profile, refreshUnreadCount]);
 
+  const onPickChurchLogo = async () => {
+    try {
+      setLogoPicking(true);
+      setError("");
+      const dataUrl = await pickProfilePhotoDataUrl();
+      if (dataUrl) setLogoUrl(dataUrl);
+    } catch (e) {
+      setError(e?.message || "Could not choose church logo");
+    } finally {
+      setLogoPicking(false);
+    }
+  };
+
   const onSave = async () => {
     try {
       setSaving(true);
       setError("");
       const payload = { name: String(name || "").trim() };
       const normalizedJoinCode = String(joinCode || "").trim().toUpperCase();
+      const normalizedLogoUrl = String(logoUrl || "").trim();
       if (!payload.name) throw new Error("Church name is required");
       if (normalizedJoinCode) payload.joinCode = normalizedJoinCode;
+      payload.logoUrl = normalizedLogoUrl;
 
       const res = churchExists ? await updateMyChurchProfile(payload) : await createMyChurchProfile(payload);
-      if (res?.member) setProfile(res.member);
+      if (res?.member) setProfile((current) => preserveKnownProfilePhoto(res.member, current));
       await refreshProfile();
       await loadChurch();
       Alert.alert(churchExists ? "Church updated" : "Church created");
@@ -10758,10 +15406,7 @@ function AdminChurchScreen({ navigation }) {
   return (
     <Screen
       footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label={saving ? "Saving..." : churchExists ? "Save church profile" : "Create church"} onPress={onSave} disabled={saving} />
-          <PrimaryButton label="Back" variant="ghost" onPress={() => navigation.goBack()} />
-        </View>
+        <PrimaryButton label={saving ? "Saving..." : churchExists ? "Save church profile" : "Create church"} onPress={onSave} disabled={saving} />
       }
     >
       <BrandHeader />
@@ -10769,7 +15414,6 @@ function AdminChurchScreen({ navigation }) {
         tone="admin"
         badge="Admin Workspace"
         title="Church profile"
-        subtitle="Set your church name. Join code can be auto-generated from your church name."
         churchName={profile?.churchName}
         actions={[
           {
@@ -10786,9 +15430,25 @@ function AdminChurchScreen({ navigation }) {
         <LoadingCards count={2} />
       ) : (
         <Card style={{ gap: spacing.md }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+            <ChurchLogoAvatar profile={{ logoUrl }} size={56} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.text, fontWeight: "800" }}>Church logo</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <PrimaryButton label={logoPicking ? "Opening..." : "Upload logo"} variant="secondary" onPress={onPickChurchLogo} disabled={logoPicking || saving} />
+            </View>
+            {logoUrl ? (
+              <View style={{ flex: 1 }}>
+                <PrimaryButton label="Remove logo" variant="ghost" onPress={() => setLogoUrl("")} disabled={logoPicking || saving} />
+              </View>
+            ) : null}
+          </View>
           <TextField label="Church name" value={name} onChangeText={setName} placeholder="Great Commission Church of Christ" />
           <TextField label="Join code (optional)" value={joinCode} onChangeText={setJoinCode} placeholder="Auto from name (e.g. GCCOC-1234)" autoCapitalize="characters" />
-          <Body muted>Members join with this code. Leave blank to auto-generate from church abbreviation.</Body>
+          <TextField label="Church logo URL (optional)" value={logoUrl} onChangeText={setLogoUrl} placeholder="https://example.com/church-logo.png" autoCapitalize="none" />
         </Card>
       )}
       <ErrorBanner message={error} />
@@ -10850,7 +15510,7 @@ function AdminFundsScreen({ navigation }) {
         lastDonationAt: recentRes?.transactions?.[0]?.createdAt || null,
       });
     } catch (e) {
-      setError(e?.message || "Could not load funds");
+      setError(e?.message || "We could not load funds right now. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -10864,11 +15524,11 @@ function AdminFundsScreen({ navigation }) {
 
   useEffect(() => {
     if (!profile) {
-      navigation.replace("Welcome");
+      navigation.replace("Login");
       return;
     }
     if (!isAdmin) {
-          navigation.replace(resolveMemberHomeRoute(nextProfile));
+      navigation.replace(resolveMemberHomeRoute(profile));
       return;
     }
     loadFunds();
@@ -10940,18 +15600,12 @@ function AdminFundsScreen({ navigation }) {
 
   return (
     <Screen
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label="Church settings" variant="ghost" onPress={() => navigation.navigate("AdminChurch")} />
-        </View>
-      }
     >
       <BrandHeader />
       <TopHeroHeader
         tone="admin"
         badge="Admin Workspace"
         title="Funds"
-        subtitle="Create, edit and control giving funds."
         churchName={profile?.churchName}
         actions={[
           {
@@ -10976,7 +15630,7 @@ function AdminFundsScreen({ navigation }) {
           <View style={{ flex: 1 }}>
             <Text style={{ color: palette.muted, fontSize: typography.small }}>Last donation</Text>
             <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.body }}>
-              {summary.lastDonationAt ? new Date(summary.lastDonationAt).toLocaleDateString() : "--"}
+              {summary.lastDonationAt ? formatDateLabel(summary.lastDonationAt) : "--"}
             </Text>
           </View>
         </View>
@@ -11016,7 +15670,7 @@ function AdminFundsScreen({ navigation }) {
                   <QRCode value={fundGiveLink} size={112} />
                 ) : (
                   <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
-                    Set church join code in Church settings to generate a scannable QR link.
+                    Set church join code in Church settings.
                   </Text>
                 )}
                 <View style={{ width: "100%", flexDirection: "row", gap: spacing.xs }}>
@@ -11034,7 +15688,7 @@ function AdminFundsScreen({ navigation }) {
             </Card>
           ))}
           {funds.length === 0 ? (
-            <EmptyStateCard icon="💸" title="No funds yet" subtitle="Create your first fund to start receiving donations." />
+            <EmptyStateCard icon="funds" title="No funds yet" />
           ) : null}
         </ScrollView>
       )}
@@ -11044,10 +15698,14 @@ function AdminFundsScreen({ navigation }) {
 }
 
 function AdminCheckInsScreen({ navigation, route }) {
-  const { spacing, palette, typography, radius } = useTheme();
+  const { spacing, palette, typography, radius, fonts } = useTheme();
+  const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const { profile, logout } = useContext(AuthContext);
   const roleKey = normalizeStaffRole(profile?.role);
   const kioskMode = isKioskMode(profile);
+  const kioskTeal = Brand.colors.dark.primary;
+  const kioskTealText = Brand.colors.dark.onPrimary;
+  const kioskLandscape = kioskMode && viewportWidth > viewportHeight && viewportWidth >= 700;
   const memberHomeRoute = resolveMemberHomeRoute(profile);
   const kioskDeviceMode = normalizeDeviceMode(
     profile?.capabilities?.deviceMode || profile?.deviceMode || profile?.device_mode || ""
@@ -11079,9 +15737,12 @@ function AdminCheckInsScreen({ navigation, route }) {
     : canProvisionMembers
     ? "register"
     : "members";
+  const operationsHomeEnabled = !kioskMode && (roleKey === "admin" || roleKey === "super");
+  const roleSurface = kioskMode ? "kiosk" : roleKey === "teacher" ? "children" : operationsHomeEnabled ? "admin" : "desk";
   const [services, setServices] = useState([]);
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [activeMode, setActiveMode] = useState(defaultCheckInMode);
+  const [operationsView, setOperationsView] = useState(operationsHomeEnabled ? "overview" : "desk");
   const [checkInSubject, setCheckInSubject] = useState("member");
   const [visitorDetailsExpanded, setVisitorDetailsExpanded] = useState(false);
   const [memberRef, setMemberRef] = useState("");
@@ -11093,8 +15754,33 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [visitorCameWith, setVisitorCameWith] = useState("");
   const [visitorHeardAbout, setVisitorHeardAbout] = useState("");
   const [notes, setNotes] = useState("");
+  const [memberSearchQuery, setMemberSearchQuery] = useState("");
+  const [memberSearchResults, setMemberSearchResults] = useState([]);
+  const [memberSearchLoading, setMemberSearchLoading] = useState(false);
+  const [selectedDoorMember, setSelectedDoorMember] = useState(null);
+  const memberSearchSeqRef = useRef(0);
+  const [doorCashFunds, setDoorCashFunds] = useState([]);
+  const [doorGivingMode, setDoorGivingMode] = useState("none");
+  const [doorCashAmount, setDoorCashAmount] = useState("");
+  const [doorCashFundId, setDoorCashFundId] = useState("");
+  const [doorCashFlow, setDoorCashFlow] = useState("received");
   const [liveRows, setLiveRows] = useState([]);
-  const [summary, setSummary] = useState({ total: 0, tapCount: 0, qrCount: 0, usherCount: 0, lastCheckInAt: null });
+  const [summary, setSummary] = useState({
+    total: 0,
+    tapCount: 0,
+    qrCount: 0,
+    usherCount: 0,
+    givingCashAmount: 0,
+    givingCashCount: 0,
+    givingDigitalNotedCount: 0,
+    lastCheckInAt: null,
+  });
+  const [operationsOverview, setOperationsOverview] = useState({
+    summary: {},
+    attendance: {},
+    meta: {},
+    unavailable: false,
+  });
   const [eventDeskEvents, setEventDeskEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState("");
   const [eventTicketValue, setEventTicketValue] = useState("");
@@ -11133,15 +15819,28 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [childrenSubmitting, setChildrenSubmitting] = useState(false);
   const [eventSubmitting, setEventSubmitting] = useState(false);
   const [registerSubmitting, setRegisterSubmitting] = useState(false);
-  const [registerFirstName, setRegisterFirstName] = useState("");
-  const [registerLastName, setRegisterLastName] = useState("");
+  const [registerFullName, setRegisterFullName] = useState("");
   const [registerPhone, setRegisterPhone] = useState("");
   const [registerEmail, setRegisterEmail] = useState("");
   const [registerDateOfBirth, setRegisterDateOfBirth] = useState("");
+  const [registerAddressLine1, setRegisterAddressLine1] = useState("");
+  const [registerSuburb, setRegisterSuburb] = useState("");
+  const [registerCity, setRegisterCity] = useState("");
+  const [registerProvince, setRegisterProvince] = useState("");
+  const [registerPostalCode, setRegisterPostalCode] = useState("");
+  const [registerCountry, setRegisterCountry] = useState("");
+  const [registerEmergencyContactName, setRegisterEmergencyContactName] = useState("");
+  const [registerEmergencyContactPhone, setRegisterEmergencyContactPhone] = useState("");
+  const [registerEmergencyContactRelation, setRegisterEmergencyContactRelation] = useState("");
+  const [registerWhatsappNumber, setRegisterWhatsappNumber] = useState("");
+  const [registerAlternatePhone, setRegisterAlternatePhone] = useState("");
+  const [registerOccupation, setRegisterOccupation] = useState("");
+  const [registerBaptismStatus, setRegisterBaptismStatus] = useState("UNKNOWN");
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
   const todayIso = useMemo(() => formatDateInput(new Date()), []);
+  const checkInsScrollRef = useRef(null);
   const recentMemberCheckInSubmissionsRef = useRef(new Map());
   const recentChildCheckInSubmissionsRef = useRef(new Map());
   const handledDeskRouteTicketRef = useRef("");
@@ -11183,7 +15882,16 @@ function AdminCheckInsScreen({ navigation, route }) {
   );
   const resetLiveState = useCallback(() => {
     setLiveRows([]);
-    setSummary({ total: 0, tapCount: 0, qrCount: 0, usherCount: 0, lastCheckInAt: null });
+    setSummary({
+      total: 0,
+      tapCount: 0,
+      qrCount: 0,
+      usherCount: 0,
+      givingCashAmount: 0,
+      givingCashCount: 0,
+      givingDigitalNotedCount: 0,
+      lastCheckInAt: null,
+    });
   }, []);
   const resetChildrenState = useCallback(() => {
     setChildrenRows([]);
@@ -11203,6 +15911,48 @@ function AdminCheckInsScreen({ navigation, route }) {
     setEventCheckInResult(null);
     setEventScannerVisible(false);
     setEventScannerLocked(false);
+  }, []);
+  const resetOperationsOverview = useCallback(() => {
+    setOperationsOverview({
+      summary: {},
+      attendance: {},
+      meta: {},
+      unavailable: false,
+    });
+  }, []);
+  const runDoorMemberSearch = useCallback(
+    async (query) => {
+      const q = String(query || "").trim();
+      const searchSeq = memberSearchSeqRef.current + 1;
+      memberSearchSeqRef.current = searchSeq;
+      setMemberSearchQuery(q);
+      setSelectedDoorMember(null);
+      setMemberRef("");
+      if (q.length < 2) {
+        setMemberSearchResults([]);
+        return;
+      }
+      setMemberSearchLoading(true);
+      try {
+        const res = await searchAdminChurchLifeCheckInMembers({ search: q, limit: 12 });
+        if (memberSearchSeqRef.current !== searchSeq) return;
+        setMemberSearchResults(Array.isArray(res?.members) ? res.members : []);
+      } catch (err) {
+        if (memberSearchSeqRef.current !== searchSeq) return;
+        setMemberSearchResults([]);
+        setError(err?.message || "Could not search members.");
+      } finally {
+        if (memberSearchSeqRef.current === searchSeq) setMemberSearchLoading(false);
+      }
+    },
+    []
+  );
+  const selectDoorMember = useCallback((member) => {
+    const ref = String(member?.id || member?.memberId || member?.phone || member?.email || "").trim();
+    setSelectedDoorMember(member || null);
+    setMemberRef(ref);
+    setMemberSearchQuery(String(member?.fullName || member?.memberId || ref || "").trim());
+    setMemberSearchResults([]);
   }, []);
   const isPermissionDeniedError = useCallback((err) => {
     const status = Number(err?.status || 0);
@@ -11239,6 +15989,12 @@ function AdminCheckInsScreen({ navigation, route }) {
   ]);
 
   useEffect(() => {
+    if (!operationsHomeEnabled && operationsView !== "desk") {
+      setOperationsView("desk");
+    }
+  }, [operationsHomeEnabled, operationsView]);
+
+  useEffect(() => {
     if (checkInSubject !== "visitor" && visitorDetailsExpanded) {
       setVisitorDetailsExpanded(false);
     }
@@ -11266,6 +16022,7 @@ function AdminCheckInsScreen({ navigation, route }) {
 
     if (requestedTicket && canEventDeskCheckIn && handledDeskRouteTicketRef.current !== requestedTicket) {
       handledDeskRouteTicketRef.current = requestedTicket;
+      setOperationsView("desk");
       setActiveMode("events");
       setEventTicketValue(requestedTicket);
       setFeedback("Ticket loaded. Confirm the event, then tap Check in ticket.");
@@ -11279,6 +16036,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       if (canChildrenCheckIn) allowedModes.push("children");
       if (canProvisionMembers) allowedModes.push("register");
       if (allowedModes.includes(requestedMode) && requestedMode !== activeMode) {
+        setOperationsView("desk");
         setActiveMode(requestedMode);
         shouldClearParams = true;
       }
@@ -11322,7 +16080,16 @@ function AdminCheckInsScreen({ navigation, route }) {
       const finalServiceId = String(serviceId || "").trim();
       if (!finalServiceId) {
         setLiveRows([]);
-        setSummary({ total: 0, tapCount: 0, qrCount: 0, usherCount: 0, lastCheckInAt: null });
+        setSummary({
+          total: 0,
+          tapCount: 0,
+          qrCount: 0,
+          usherCount: 0,
+          givingCashAmount: 0,
+          givingCashCount: 0,
+          givingDigitalNotedCount: 0,
+          lastCheckInAt: null,
+        });
         return;
       }
       const res = await listAdminChurchLifeLiveCheckIns({ serviceId: finalServiceId, limit: 150 });
@@ -11332,6 +16099,9 @@ function AdminCheckInsScreen({ navigation, route }) {
         tapCount: Number(res?.summary?.tapCount || 0),
         qrCount: Number(res?.summary?.qrCount || 0),
         usherCount: Number(res?.summary?.usherCount || 0),
+        givingCashAmount: Number(res?.summary?.givingCashAmount || 0),
+        givingCashCount: Number(res?.summary?.givingCashCount || 0),
+        givingDigitalNotedCount: Number(res?.summary?.givingDigitalNotedCount || 0),
         lastCheckInAt: res?.summary?.lastCheckInAt || null,
       });
     },
@@ -11441,6 +16211,28 @@ function AdminCheckInsScreen({ navigation, route }) {
       const nextServiceId = keepCurrent ? String(selectedServiceId || "") : fallbackServiceId;
       setSelectedServiceId(nextServiceId);
       const tasks = [];
+      if (canMemberCheckIn) {
+        tasks.push(
+          listFunds(true)
+            .then((res) => {
+              const rows = Array.isArray(res?.funds) ? res.funds : [];
+              setDoorCashFunds(rows);
+              setDoorCashFundId((prev) => {
+                if (prev && rows.some((fund) => String(fund?.id || "") === String(prev))) return prev;
+                return String(rows.find((fund) => fund?.active !== false)?.id || rows[0]?.id || "");
+              });
+            })
+            .catch((err) => {
+              if (!isPermissionDeniedError(err)) {
+                setDoorCashFunds([]);
+                setDoorCashFundId("");
+              }
+            })
+        );
+      } else {
+        setDoorCashFunds([]);
+        setDoorCashFundId("");
+      }
       if (canMemberLive) {
         tasks.push(
           loadLiveCheckIns(nextServiceId).catch((err) => {
@@ -11504,12 +16296,40 @@ function AdminCheckInsScreen({ navigation, route }) {
       } else {
         resetEventDeskState();
       }
+      if (operationsHomeEnabled) {
+        tasks.push(
+          getAdminOperationsOverview()
+            .then((res) => {
+              setOperationsOverview({
+                summary: res?.summary && typeof res.summary === "object" ? res.summary : {},
+                attendance: res?.attendance && typeof res.attendance === "object" ? res.attendance : {},
+                meta: res?.meta && typeof res.meta === "object" ? res.meta : {},
+                unavailable: false,
+              });
+            })
+            .catch((err) => {
+              if (isPermissionDeniedError(err)) {
+                setOperationsOverview({
+                  summary: {},
+                  attendance: {},
+                  meta: {},
+                  unavailable: true,
+                });
+                return;
+              }
+              throw err;
+            })
+        );
+      } else {
+        resetOperationsOverview();
+      }
       if (tasks.length) await Promise.all(tasks);
     } catch (e) {
       setError(e?.message || "Could not load check-ins");
       resetLiveState();
       resetChildrenState();
       resetEventDeskState();
+      resetOperationsOverview();
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -11520,6 +16340,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     childrenParentRef,
     childrenRosterMode,
     canEventDeskCheckIn,
+    canMemberCheckIn,
     canMemberLive,
     childrenStatusFilter,
     isCheckInOpenService,
@@ -11528,19 +16349,21 @@ function AdminCheckInsScreen({ navigation, route }) {
     loadChildrenHouseholdRoster,
     loadChildrenCheckIns,
     loadLiveCheckIns,
+    operationsHomeEnabled,
     resetChildrenState,
     resetEventDeskState,
     resetLiveState,
+    resetOperationsOverview,
     selectedServiceId,
   ]);
 
   useEffect(() => {
     if (!profile) {
-      navigation.replace("Welcome");
+      navigation.replace("Login");
       return;
     }
     if (!canAccessStaffPortal) {
-        navigation.replace(resolveMemberHomeRoute(nextProfile));
+      navigation.replace(resolveMemberHomeRoute(profile));
       return;
     }
     if (!(profile?.organizationId || profile?.churchId)) {
@@ -11631,9 +16454,27 @@ function AdminCheckInsScreen({ navigation, route }) {
         if (!visitorDateOfBirthValue) throw new Error("Visitor date of birth is required (DD-MM-YYYY).");
         throttleKey = `${serviceId}:visitor:${visitorNameValue.toLowerCase()}:${visitorPhoneValue.toLowerCase()}:${visitorEmailValue}`;
       } else {
-        if (!member) throw new Error("Member reference is required.");
-        throttleKey = `${serviceId}:member:${member.toLowerCase()}`;
+        const typedLookup = String(memberSearchQuery || "").trim();
+        if (!member && typedLookup) {
+          setMemberRef(typedLookup);
+        }
+        if (!member && !typedLookup) throw new Error("Search and select a member first.");
+        if (doorGivingMode === "cash" && !canSubmitDoorCash) {
+          throw new Error("Choose a fund and valid cash amount, or switch giving to none.");
+        }
+        throttleKey = `${serviceId}:member:${String(member || typedLookup).toLowerCase()}`;
       }
+      const givingCapture =
+        doorGivingMode === "alreadyDigital"
+          ? { mode: "ALREADY_DIGITAL", alreadyGaveDigitally: true }
+          : doorGivingMode === "cash"
+          ? {
+              mode: doorCashFlow === "expected" ? "CASH_EXPECTED" : "CASH_RECEIVED",
+              fundId: selectedDoorCashFund?.id,
+              amount: doorCashAmountValue,
+              notes: `Captured at ${kioskMode ? kioskModeLabel : "door desk"} during check-in.`,
+            }
+          : undefined;
       submittedAt = Date.now();
       const previous = Number(recentMemberCheckInSubmissionsRef.current.get(throttleKey) || 0);
       if (previous && submittedAt - previous < CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS) {
@@ -11644,7 +16485,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       const res = await createAdminChurchLifeUsherCheckIn({
         serviceId,
         checkInSubject: visitorMode ? "VISITOR" : "MEMBER",
-        memberRef: visitorMode ? undefined : member,
+        memberRef: visitorMode ? undefined : member || typedLookup,
         visitorName: visitorMode ? visitorNameValue : undefined,
         visitorPhone: visitorMode ? visitorPhoneValue || undefined : undefined,
         visitorEmail: visitorMode ? visitorEmailValue || undefined : undefined,
@@ -11653,12 +16494,23 @@ function AdminCheckInsScreen({ navigation, route }) {
         visitorCameWith: visitorMode ? visitorCameWithValue || undefined : undefined,
         visitorHeardAbout: visitorMode ? visitorHeardAboutValue || undefined : undefined,
         notes: String(notes || "").trim() || undefined,
+        givingCapture,
       });
       if (kioskMode) {
         if (visitorMode) {
           setFeedback(res?.idempotent ? "Visitor was already checked in." : "Visitor checked in successfully.");
         } else {
-          setFeedback(res?.idempotent ? "Check-in already exists for this member." : "Member checked in successfully.");
+          const cashGiving = res?.givingCapture?.cashGiving;
+          const digitalNote = res?.givingCapture?.alreadyGaveDigitally;
+          setFeedback(
+            cashGiving
+              ? `Member checked in. Cash ${money(cashGiving.amount)} saved for admin verification.`
+              : digitalNote
+              ? "Member checked in. Digital giving noted without creating a duplicate cash record."
+              : res?.idempotent
+              ? "Check-in already exists for this member."
+              : "Member checked in successfully."
+          );
         }
       } else {
         if (visitorMode) {
@@ -11668,7 +16520,15 @@ function AdminCheckInsScreen({ navigation, route }) {
         } else {
           const memberLabel = formatChurchLifeMemberLabel(res?.checkIn, member);
           const actionLabel = res?.idempotent ? "was already checked in (existing record reused)" : "checked in successfully";
-          setFeedback(`${memberLabel} ${actionLabel}.`);
+          const cashGiving = res?.givingCapture?.cashGiving;
+          const digitalNote = res?.givingCapture?.alreadyGaveDigitally;
+          setFeedback(
+            cashGiving
+              ? `${memberLabel} ${actionLabel}. Cash ${money(cashGiving.amount)} saved for admin verification.`
+              : digitalNote
+              ? `${memberLabel} ${actionLabel}. Digital giving noted without a duplicate cash record.`
+              : `${memberLabel} ${actionLabel}.`
+          );
         }
       }
       setMemberRef("");
@@ -11680,6 +16540,12 @@ function AdminCheckInsScreen({ navigation, route }) {
       setVisitorCameWith("");
       setVisitorHeardAbout("");
       setNotes("");
+      setMemberSearchQuery("");
+      setMemberSearchResults([]);
+      setSelectedDoorMember(null);
+      setDoorGivingMode("none");
+      setDoorCashAmount("");
+      setDoorCashFlow("received");
       if (canMemberLive) {
         await loadLiveCheckIns(serviceId);
       }
@@ -11704,16 +16570,31 @@ function AdminCheckInsScreen({ navigation, route }) {
       setError("");
       setFeedback("");
       if (!canProvisionMembers) throw new Error("This kiosk cannot register members.");
-      const firstName = String(registerFirstName || "").trim();
-      const lastName = String(registerLastName || "").trim();
-      const fullName = combineNameParts(firstName, lastName);
+      const fullName = String(registerFullName || "").trim();
       const phone = String(registerPhone || "").trim();
       const email = String(registerEmail || "").trim().toLowerCase();
       const normalizedDateOfBirth = normalizeBirthDateInput(registerDateOfBirth);
-      if (!firstName) throw new Error("Name is required.");
-      if (!lastName) throw new Error("Surname is required.");
+      const addressLine1 = String(registerAddressLine1 || "").trim();
+      const suburb = String(registerSuburb || "").trim();
+      const city = String(registerCity || "").trim();
+      const province = String(registerProvince || "").trim();
+      const postalCode = String(registerPostalCode || "").trim();
+      const country = String(registerCountry || "").trim();
+      const emergencyContactName = String(registerEmergencyContactName || "").trim();
+      const emergencyContactPhone = String(registerEmergencyContactPhone || "").trim();
+      const emergencyContactRelation = String(registerEmergencyContactRelation || "").trim();
+      const whatsappNumber = String(registerWhatsappNumber || "").trim();
+      const alternatePhone = String(registerAlternatePhone || "").trim();
+      const occupation = String(registerOccupation || "").trim();
+      const baptismStatus = normalizeBaptismStatus(registerBaptismStatus, "UNKNOWN");
+      if (!fullName) throw new Error("Full name is required.");
       if (!phone && !email) throw new Error("Phone or email is required.");
       if (!normalizedDateOfBirth) throw new Error("Date of birth is required (DD-MM-YYYY).");
+      if (!country) throw new Error("Country is required.");
+      if (!emergencyContactName) throw new Error("Emergency contact name is required.");
+      if (!emergencyContactPhone) throw new Error("Emergency contact phone is required.");
+      if (!emergencyContactRelation) throw new Error("Emergency contact relationship is required.");
+      if (!occupation) throw new Error("Occupation is required.");
 
       setRegisterSubmitting(true);
       const response = await registerAdminChurchLifeMember({
@@ -11721,6 +16602,19 @@ function AdminCheckInsScreen({ navigation, route }) {
         phone: phone || undefined,
         email: email || undefined,
         dateOfBirth: normalizedDateOfBirth,
+        addressLine1: addressLine1 || undefined,
+        suburb: suburb || undefined,
+        city: city || undefined,
+        province: province || undefined,
+        postalCode: postalCode || undefined,
+        country,
+        whatsappNumber: whatsappNumber || phone || undefined,
+        alternatePhone: alternatePhone || undefined,
+        occupation,
+        emergencyContactName,
+        emergencyContactPhone,
+        emergencyContactRelation,
+        baptismStatus,
       });
       const memberLabel =
         String(response?.member?.fullName || response?.member?.memberId || fullName).trim() || "Member";
@@ -11729,11 +16623,23 @@ function AdminCheckInsScreen({ navigation, route }) {
           ? `${memberLabel} already existed. Profile refreshed and ready for app activation.`
           : `${memberLabel} captured successfully. Ask them to create password in the app and verify email.`
       );
-      setRegisterFirstName("");
-      setRegisterLastName("");
+      setRegisterFullName("");
       setRegisterPhone("");
       setRegisterEmail("");
       setRegisterDateOfBirth("");
+      setRegisterAddressLine1("");
+      setRegisterSuburb("");
+      setRegisterCity("");
+      setRegisterProvince("");
+      setRegisterPostalCode("");
+      setRegisterCountry("");
+      setRegisterEmergencyContactName("");
+      setRegisterEmergencyContactPhone("");
+      setRegisterEmergencyContactRelation("");
+      setRegisterWhatsappNumber("");
+      setRegisterAlternatePhone("");
+      setRegisterOccupation("");
+      setRegisterBaptismStatus("UNKNOWN");
     } catch (e) {
       setError(e?.message || "Could not register member");
     } finally {
@@ -11994,7 +16900,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           formatPersonName(e?.data?.checkIn?.childName || e?.data?.checkIn?.childMemberId || "Child") || "Child";
         setFeedback(`${duplicateLabel} is already checked in for this service.`);
         if (selectedServiceId) {
-          await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {});
+          await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => { /* best-effort refresh after duplicate — feedback already shown */ });
         }
         return;
       }
@@ -12032,7 +16938,95 @@ function AdminCheckInsScreen({ navigation, route }) {
 
   const selectedService = services.find((service) => String(service?.id || "") === String(selectedServiceId || "")) || null;
   const selectedEvent = eventDeskEvents.find((event) => String(event?.id || "") === String(selectedEventId || "")) || null;
+  const recordedServiceAttendanceTotal = Math.max(
+    Number(selectedService?.attendanceTotal || selectedService?.attendanceCount || 0),
+    Number(selectedService?.checkInsCount || 0),
+    0
+  );
+  const recordedServiceChildrenTotal = Math.max(
+    Number(selectedService?.attendanceChildrenCount || selectedService?.childrenCount || 0),
+    Number(selectedService?.childrenCheckInsCount || 0),
+    0
+  );
+  const effectiveAttendanceTotal = Math.max(Number(summary.total || 0), recordedServiceAttendanceTotal, 0);
+  const effectiveChildrenTotal = Math.max(Number(childrenSummary.checkedInCount || 0), recordedServiceChildrenTotal, 0);
+  const activeDoorCashFunds = useMemo(
+    () => doorCashFunds.filter((fund) => fund?.active !== false),
+    [doorCashFunds]
+  );
+  const selectedDoorCashFund =
+    activeDoorCashFunds.find((fund) => String(fund?.id || "") === String(doorCashFundId || "")) || activeDoorCashFunds[0] || null;
+  const doorCashAmountValue = Number(String(doorCashAmount || "").replace(",", "."));
+  const canSubmitDoorCash =
+    doorGivingMode === "cash" && !!selectedDoorCashFund && Number.isFinite(doorCashAmountValue) && doorCashAmountValue > 0;
   const roleBadge = roleKey === "teacher" ? "Teacher Workspace" : "Staff Workspace";
+  const pickupPendingCount = Math.max(effectiveChildrenTotal - Number(childrenSummary.checkedOutCount || 0), 0);
+  const operationsSummary = operationsOverview?.summary && typeof operationsOverview.summary === "object" ? operationsOverview.summary : {};
+  const operationsAttendance = operationsOverview?.attendance && typeof operationsOverview.attendance === "object" ? operationsOverview.attendance : {};
+  const operationsPeriodDays = Number(operationsOverview?.meta?.periodDays || operationsSummary?.periodDays || 30);
+  const trackedServicesCount = Math.max(
+    Number(operationsAttendance?.servicesTracked || 0),
+    Number(operationsSummary?.servicesLast30Days || 0),
+    Number(services.length || 0)
+  );
+  const operationsCheckInsCount = Math.max(Number(operationsSummary?.checkInsLast30Days || 0), effectiveAttendanceTotal);
+  const operationsChildrenCount = Math.max(
+    Number(operationsSummary?.childrenCheckInsLast30Days || 0),
+    effectiveChildrenTotal
+  );
+  const latestAttendanceValue = Math.max(Number(operationsAttendance?.latestAttendance || 0), effectiveAttendanceTotal);
+  const givingTotalLastWindow = Number(operationsSummary?.givingTotalLast30Days || 0);
+  const givingTotalLabel = `R${Math.round(givingTotalLastWindow || 0).toLocaleString("en-ZA")}`;
+  const adminOverviewStats = [
+    { label: "Services tracked", value: String(trackedServicesCount) },
+    { label: `Check-ins (${operationsPeriodDays}d)`, value: String(operationsCheckInsCount) },
+    { label: `Children (${operationsPeriodDays}d)`, value: String(operationsChildrenCount) },
+  ];
+  const adminCurrentTaskRows = [
+    {
+      key: "door",
+      title: "Live attendance ready",
+      meta: selectedService
+        ? `${formatServiceLabel(selectedService)} · ${effectiveAttendanceTotal} arrivals`
+        : trackedServicesCount > 0
+        ? `Latest attendance ${latestAttendanceValue} · Avg last 8 ${Math.round(
+            Number(operationsAttendance?.avgLast8Services || 0)
+          ).toLocaleString("en-ZA")}`
+        : "Choose a service for arrivals and live attendance.",
+      value: selectedService ? "Open" : "Setup",
+    },
+    {
+      key: "children",
+      title: "Children and apologies",
+      meta:
+        operationsChildrenCount || Number(operationsSummary?.apologiesLast30Days || 0)
+          ? `${operationsChildrenCount} child check-ins · ${Number(
+              operationsSummary?.apologiesLast30Days || 0
+            )} apologies in ${operationsPeriodDays} days`
+          : `${effectiveChildrenTotal} checked in now · ${pickupPendingCount} pickups pending`,
+      value: String(
+        Math.max(
+          Number(operationsSummary?.childrenUniqueAttendeesLast30Days || 0),
+          Number(pickupPendingCount || 0)
+        )
+      ),
+    },
+    {
+      key: "registration",
+      title: canProvisionMembers ? "Registration and events" : "Event desk ready",
+      meta:
+        canProvisionMembers
+          ? `Capture new member details without leaving the desk${Number(operationsSummary?.uniqueGiversLast30Days || 0) ? ` · ${Number(operationsSummary?.uniqueGiversLast30Days || 0)} givers in ${operationsPeriodDays} days` : ""}.`
+          : `${Number(eventDeskEvents.length || 0)} published event${Number(eventDeskEvents.length || 0) === 1 ? "" : "s"} available for scanning.`,
+      value: canProvisionMembers && Number(operationsSummary?.transactionsLast30Days || 0) ? givingTotalLabel : "Open",
+    },
+  ];
+  const deskModeOptions = [
+    ...(canMemberMode ? [{ value: "members", label: "Members" }] : []),
+    ...(canEventDeskCheckIn ? [{ value: "events", label: "Events" }] : []),
+    ...(canChildrenCheckIn ? [{ value: "children", label: roleSurface === "children" ? "Children" : "Children" }] : []),
+    ...(canProvisionMembers ? [{ value: "register", label: "Register" }] : []),
+  ];
   const deskCards = useMemo(
     () =>
       [
@@ -12040,20 +17034,20 @@ function AdminCheckInsScreen({ navigation, route }) {
           ? [
               {
                 key: "members",
-                label: canMemberCheckIn ? (kioskVisitorOnly ? "Visitor desk" : "Door desk") : "Live attendance",
+                label: canMemberCheckIn ? (kioskVisitorOnly ? "Visitor desk" : "Live attendance") : "Live attendance",
                 description: canMemberCheckIn
                   ? kioskVisitorOnly
                     ? "Capture visitors quickly and keep the line moving."
-                    : "Check members and visitors in for the active service."
+                    : "Record members, visitors, and giving for the active service."
                   : "Watch member attendance update in real time.",
                 summary: selectedService
                   ? formatServiceLabel(selectedService)
                   : canMemberCheckIn
                   ? "Choose a service for arrivals."
-                  : `${summary.total} checked in so far`,
-                heroTitle: canMemberCheckIn ? (kioskVisitorOnly ? "Visitor desk" : "Door desk") : "Live attendance",
+                  : `${effectiveAttendanceTotal} arrivals`,
+                heroTitle: canMemberCheckIn ? (kioskVisitorOnly ? "Visitor desk" : "Live attendance") : "Live attendance",
                 heroSubtitle: canMemberCheckIn
-                  ? "Run arrivals, capture visitors, and keep service entry flowing."
+                  ? "Arrivals, visitors, and giving in one flow."
                   : "Keep an eye on live service attendance without opening extra tools.",
               },
             ]
@@ -12082,7 +17076,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 description: "Check children in safely and complete pickup from one desk.",
                 summary: selectedService
                   ? formatServiceLabel(selectedService)
-                  : `${childrenSummary.checkedInCount} child${childrenSummary.checkedInCount === 1 ? "" : "ren"} checked in`,
+                  : `${effectiveChildrenTotal} child${effectiveChildrenTotal === 1 ? "" : "ren"} checked in`,
                 heroTitle: "Kids desk",
                 heroSubtitle: "Run children check-in and pickup with one focused workflow.",
               },
@@ -12107,12 +17101,12 @@ function AdminCheckInsScreen({ navigation, route }) {
       canMemberCheckIn,
       canMemberMode,
       canProvisionMembers,
-      childrenSummary.checkedInCount,
+      effectiveChildrenTotal,
       eventDeskEvents.length,
       kioskVisitorOnly,
       selectedEvent,
       selectedService,
-      summary.total,
+      effectiveAttendanceTotal,
     ]
   );
   const activeDeskCard = deskCards.find((desk) => desk.key === activeMode) || deskCards[0] || null;
@@ -12240,154 +17234,926 @@ function AdminCheckInsScreen({ navigation, route }) {
   const childrenProfiledFlowActive = childrenDeskFlow === "PROFILED";
   const childrenWalkInFlowActive = childrenDeskFlow === "WALK_IN";
   const childrenPickupFlowActive = childrenDeskFlow === "PICKUP";
+  const childrenSurfaceValue = childrenPickupFlowActive ? "pickup" : "checkin";
   const childrenProfiledRosterVisible = childrenProfiledFlowActive && childrenRosterMode === "HOUSEHOLD";
   const childrenWalkInRosterVisible = childrenWalkInFlowActive && childrenRosterMode === "WALK_IN";
   const selectedRosterChild =
     filteredChildrenHousehold.find(
       (child) => String(child?.selectionKey || child?.id || "").trim() === String(selectedHouseholdChildId || "").trim()
     ) || null;
+  const checkInsNoticeMessage = operationsView !== "overview" ? String(error || feedback || "").trim() : "";
+  const checkInsNoticeIsError = !!error;
+  const checkInsNoticeOverlay = checkInsNoticeMessage ? (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: spacing.sm,
+        left: spacing.md,
+        right: spacing.md,
+        alignItems: "center",
+        zIndex: 50,
+      }}
+    >
+      <View
+        style={{
+          width: "100%",
+          maxWidth: kioskLandscape ? Math.max(720, viewportWidth - spacing.md * 2) : 520,
+          borderWidth: 1,
+          borderColor: checkInsNoticeIsError ? withAlpha(palette.danger, 0.7) : withAlpha(palette.primary, 0.72),
+          backgroundColor: checkInsNoticeIsError ? withAlpha(palette.danger, 0.12) : palette.focus,
+          borderRadius: radius.lg,
+          paddingVertical: spacing.md,
+          paddingHorizontal: spacing.md,
+          shadowColor: "#000",
+          shadowOpacity: 0.18,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 10 },
+        }}
+      >
+        <Text
+          style={{
+            color: checkInsNoticeIsError ? palette.danger : palette.primary,
+            fontWeight: "800",
+            fontSize: typography.small,
+            lineHeight: 18,
+          }}
+        >
+          {checkInsNoticeMessage}
+        </Text>
+      </View>
+    </View>
+  ) : null;
+
+  useEffect(() => {
+    if (operationsView === "overview" || (!error && !feedback)) return;
+    const timer = setTimeout(() => {
+      checkInsScrollRef.current?.scrollTo?.({ y: 0, animated: true });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [error, feedback, operationsView]);
 
   return (
     <Screen
+      scrollViewRef={checkInsScrollRef}
+      horizontalPadding={kioskLandscape ? spacing.md : undefined}
+      verticalPadding={kioskLandscape ? spacing.sm : undefined}
+      sectionGap={kioskLandscape ? spacing.sm : undefined}
+      maxWidth={kioskLandscape ? Math.max(720, viewportWidth - spacing.md * 2) : undefined}
+      footerAvoidsKeyboard={!kioskMode}
+      footerContainerStyle={kioskLandscape ? { paddingVertical: spacing.sm } : undefined}
+      overlay={checkInsNoticeOverlay}
       footer={
-        <View style={{ gap: spacing.sm }}>
-          {kioskMode ? <PrimaryButton label="Sign out tablet" variant="ghost" onPress={() => void signOutTablet()} /> : null}
-          <PrimaryButton
+        kioskMode ? null : (
+          <View style={{ gap: spacing.sm }}>
+            <PrimaryButton
               label={refreshing ? "Refreshing..." : "Refresh"}
               onPress={onRefresh}
               disabled={refreshing || submitting || childrenSubmitting || eventSubmitting || registerSubmitting}
               variant="secondary"
             />
-          {!kioskMode ? (
-            <PrimaryButton
-              label={isAdminRole(profile?.role) ? "Church settings" : "Profile"}
-              variant="ghost"
-              onPress={() => navigation.navigate(isAdminRole(profile?.role) ? "AdminChurch" : "Profile")}
-            />
-          ) : null}
-          {canOpenMemberHome ? (
-            <PrimaryButton label="Home" variant="ghost" onPress={() => navigation.navigate(memberHomeRoute)} />
-          ) : null}
-        </View>
+          </View>
+        )
       }
     >
-      <BrandHeader />
-      <TopHeroHeader
-        tone="admin"
-        badge={kioskMode ? kioskModeLabel : roleBadge}
-        title={activeDeskCard?.heroTitle || "Check-ins"}
-        subtitle={
-          kioskMode
-            ? `Tablet kiosk mode for ${String(activeDeskCard?.label || "one desk").toLowerCase()}. Access is scoped to this device role with redacted identities where required.`
-            : activeDeskCard?.heroSubtitle || "Check in members, scan event tickets, manage the kids desk, and complete pickup."
-        }
-        churchName={profile?.churchName}
-        actions={[
-          ...(kioskMode
-            ? []
-            : [
-                {
-                  label: unreadCount ? `Alerts (${unreadCount})` : "Alerts",
-                  highlight: !!unreadCount,
-                  onPress: () => navigation.navigate("Notifications"),
-                },
-                ...(isAdminRole(profile?.role) ? [{ label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") }] : []),
-                ...(profile?.organizationId || profile?.churchId ? [{ label: "Home", onPress: () => navigation.navigate(memberHomeRoute) }] : []),
-                { label: "Profile", onPress: () => navigation.navigate("Profile") },
-              ]),
-        ]}
-      />
-      {!kioskMode ? <AdminTabBar navigation={navigation} activeTab="checkins" /> : null}
+      {!kioskMode ? (
+        <TopHeroHeader
+          tone="admin"
+          badge={
+            roleSurface === "admin"
+              ? "Admin Workspace"
+              : roleSurface === "children"
+              ? "Kids Desk"
+              : roleBadge
+          }
+          title={
+            roleSurface === "admin" && operationsView === "overview"
+              ? "Today in church life"
+              : roleSurface === "children"
+              ? "Today’s children flow"
+              : activeDeskCard?.heroTitle || "Check-ins"
+          }
+          subtitle={
+            roleSurface === "admin" && operationsView === "overview"
+              ? "Service, check-ins, children, and registration."
+              : roleSurface === "children"
+              ? "Check-in, pickup, and roster at a glance."
+              : activeDeskCard?.heroSubtitle || "Members, event tickets, kids desk, and pickup."
+          }
+          churchName={profile?.churchName}
+          actions={[]}
+        />
+      ) : null}
+      {!kioskMode && roleSurface === "admin" ? <AdminTabBar navigation={navigation} activeTab="checkins" /> : null}
 
-      {deskCards.length ? (
-        <Card style={{ gap: spacing.md }}>
-          <SectionTitle
-            title={deskCards.length > 1 ? "Choose workspace" : "Current workspace"}
-            subtitle={
-              deskCards.length > 1
-                ? "Open the desk that matches the serving job in front of you."
-                : "This screen is already focused on one serving job."
-            }
-          />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            {deskCards.map((desk) => (
-              <Pressable
-                key={desk.key}
-                onPress={() => setActiveMode(desk.key)}
-                disabled={desk.key === activeMode}
-                style={({ pressed }) => ({
-                  flexBasis: deskCards.length === 1 ? "100%" : "48%",
-                  flexGrow: 1,
-                  minHeight: 128,
+      {roleSurface === "admin" && operationsView === "overview" ? (
+        <View style={{ gap: spacing.md }}>
+          <RoleStatRow items={adminOverviewStats} />
+
+          <Card style={{ gap: spacing.sm }}>
+            <SectionTitle title="Current task" />
+            <View style={{ gap: spacing.md }}>
+              <RoleListRow
+                icon={
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Rect x="4" y="4" width="16" height="16" rx="2.5" stroke={palette.primary} strokeWidth={1.8} />
+                    <Path d="M8 9h8M8 13h8M8 17h5" stroke={palette.primary} strokeWidth={1.8} strokeLinecap="round" />
+                  </Svg>
+                }
+                title={adminCurrentTaskRows[0].title}
+                meta={adminCurrentTaskRows[0].meta}
+                value={adminCurrentTaskRows[0].value}
+                onPress={() => setOperationsView("desk")}
+              />
+              <RoleListRow
+                icon={
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="M12 3v18" stroke={palette.primary} strokeWidth={1.8} strokeLinecap="round" />
+                    <Path d="M3 12h18" stroke={palette.primary} strokeWidth={1.8} strokeLinecap="round" />
+                  </Svg>
+                }
+                title={adminCurrentTaskRows[1].title}
+                meta={adminCurrentTaskRows[1].meta}
+                value={adminCurrentTaskRows[1].value}
+                onPress={() => {
+                  setOperationsView("desk");
+                  setActiveMode("children");
+                }}
+              />
+              <RoleListRow
+                icon={
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="M3 5h18M3 12h18M3 19h10" stroke={palette.primary} strokeWidth={1.8} strokeLinecap="round" />
+                  </Svg>
+                }
+                title={adminCurrentTaskRows[2].title}
+                meta={adminCurrentTaskRows[2].meta}
+                value={adminCurrentTaskRows[2].value}
+                onPress={() => {
+                  setOperationsView("desk");
+                  setActiveMode(canProvisionMembers ? "register" : "events");
+                }}
+              />
+            </View>
+          </Card>
+
+          <Card style={{ gap: spacing.sm }}>
+            <SectionTitle title="Quick tools" />
+            <RoleActionRow
+              actions={[
+                { label: "Create service", onPress: () => navigation.navigate("ChurchLife") },
+                { label: "Open desk", onPress: () => setOperationsView("desk") },
+              ]}
+            />
+          </Card>
+        </View>
+      ) : null}
+
+      {roleSurface === "kiosk" ? (
+        <View style={{ gap: spacing.md }}>
+          <View
+            style={{
+              flexDirection: kioskLandscape ? "row" : "column",
+              alignItems: kioskLandscape ? "center" : "stretch",
+              justifyContent: "space-between",
+              gap: spacing.md,
+              paddingHorizontal: spacing.sm,
+              paddingTop: spacing.xs,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flex: 1 }}>
+              <View
+                style={{
+                  width: 46,
+                  height: 46,
                   borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: desk.key === activeMode ? palette.primary : palette.border,
-                  backgroundColor: desk.key === activeMode ? palette.focus : palette.card,
-                  paddingVertical: spacing.md,
+                  backgroundColor: palette.text,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={{ color: palette.primary, fontFamily: Brand.fonts.display, fontSize: 24 }}>C</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: palette.text,
+                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                    fontSize: kioskLandscape ? 26 : 22,
+                    fontWeight: "800",
+                    letterSpacing: -0.4,
+                  }}
+                >
+                  {profile?.churchName || "Church check-in"}
+                </Text>
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  {selectedService ? formatServiceLabel(selectedService) : "Select today’s service"}
+                </Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <Pressable
+                onPress={onRefresh}
+                disabled={refreshing || submitting || childrenSubmitting || eventSubmitting || registerSubmitting}
+                style={({ pressed }) => ({
+                  minHeight: 42,
                   paddingHorizontal: spacing.md,
-                  gap: spacing.sm,
-                  opacity: pressed ? 0.88 : 1,
+                  borderRadius: radius.pill,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                  backgroundColor: pressed ? palette.focus : palette.card,
+                  opacity: refreshing ? 0.7 : 1,
                 })}
               >
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{desk.label}</Text>
-                  <StatusChip label={desk.key === activeMode ? "OPEN" : "DESK"} active={desk.key === activeMode} />
-                </View>
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>{desk.description}</Text>
-                <Text style={{ color: desk.key === activeMode ? palette.primary : palette.text, fontSize: typography.small, fontWeight: "700" }}>
-                  {desk.summary}
+                <Text style={{ color: palette.text, fontWeight: "800", fontSize: 12 }}>
+                  {refreshing ? "Refreshing" : "Refresh"}
                 </Text>
               </Pressable>
-            ))}
+              <Pressable
+                onPress={() => void signOutTablet()}
+                style={({ pressed }) => ({
+                  minHeight: 42,
+                  paddingHorizontal: spacing.md,
+                  borderRadius: radius.pill,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: pressed ? withAlpha(palette.danger, 0.16) : withAlpha(palette.danger, 0.1),
+                })}
+              >
+                <Text style={{ color: palette.danger, fontWeight: "800", fontSize: 12 }}>Sign out</Text>
+              </Pressable>
+            </View>
           </View>
-        </Card>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.lg, paddingHorizontal: spacing.sm }}>
+            {deskModeOptions.map((option) => {
+              const active = String(option.value) === String(activeMode);
+              return (
+                <Pressable
+                  key={String(option.value)}
+                  onPress={() => setActiveMode(String(option.value || defaultCheckInMode))}
+                  style={({ pressed }) => ({
+                    paddingVertical: spacing.sm,
+                    borderBottomWidth: 2,
+                    borderBottomColor: active ? palette.primary : "transparent",
+                    opacity: pressed ? 0.72 : 1,
+                  })}
+                >
+                  <Text
+                    style={{
+                      color: active ? palette.text : palette.muted,
+                      fontSize: 13,
+                      fontWeight: "900",
+                      letterSpacing: 0.2,
+                    }}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       ) : null}
 
-      {activeMode === "members" || activeMode === "children" ? (
-        <Card style={{ gap: spacing.md }}>
-          <SectionTitle
-            title={activeMode === "children" ? "Select kids service" : "Select service"}
-            subtitle={activeMode === "children" ? "Kids check-in and pickup are tied to one service." : "Door check-ins are tied to one service."}
+      {roleSurface === "children" && !(operationsView !== "overview" && activeMode === "children") ? (
+        <View style={{ gap: spacing.md }}>
+          <ChoicePillRow
+            options={[
+              { value: "checkin", label: "Child check-in" },
+              { value: "pickup", label: "Pickup" },
+            ]}
+            value={childrenSurfaceValue}
+            onChange={(next) => {
+              const value = String(next || "checkin");
+              setChildrenDeskFlow(value === "pickup" ? "PICKUP" : "PROFILED");
+              setActiveMode("children");
+            }}
           />
-          {services.length ? (
-            <>
-              <ChoicePillRow
-                options={services.map((service) => ({
-                  value: service.id,
-                  label: `${service.serviceName || "Service"} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
-                }))}
-                value={selectedServiceId}
-                onChange={(next) => setSelectedServiceId(String(next || ""))}
-                mapLabel={(item) => item.label}
+          <RoleStatRow
+            items={[
+              { label: "Checked in", value: String(Number(childrenSummary.checkedInCount || 0)) },
+              { label: "Pickup pending", value: String(pickupPendingCount) },
+              { label: "Walk-ins", value: String(Number(visibleWalkInChildrenCount || 0)) },
+            ]}
+          />
+          <Card style={{ gap: spacing.sm }}>
+            <SectionTitle title="Current service roster" />
+            <View style={{ gap: spacing.md }}>
+              <RoleListRow
+                icon={
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Circle cx="12" cy="8" r="4" stroke={palette.primary} strokeWidth={1.8} />
+                    <Path d="M5 21a7 7 0 0 1 14 0" stroke={palette.primary} strokeWidth={1.8} strokeLinecap="round" />
+                  </Svg>
+                }
+                title={selectedService ? formatServiceLabel(selectedService) : "No active kids service"}
+                meta={`Checked in now ${effectiveChildrenTotal} · Picked up ${Number(childrenSummary.checkedOutCount || 0)}`}
+                value={selectedService ? "Live" : "Setup"}
               />
-              {selectedService ? (
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                  Active service: {formatServiceLabel(selectedService)}
-                </Text>
-              ) : null}
-            </>
-          ) : (
-            <EmptyStateCard
-              icon="⛪"
-              title="No active services"
-              subtitle="Past services are closed automatically. Create/publish a new service for check-in."
+            </View>
+          </Card>
+          <Card style={{ gap: spacing.sm }}>
+            <SectionTitle title="Desk actions" />
+            <RoleActionRow
+              actions={[
+                {
+                  label: "Add child",
+                  onPress: () => {
+                    setOperationsView("desk");
+                    setChildrenDeskFlow("PROFILED");
+                    setActiveMode("children");
+                  },
+                },
+                {
+                  label: "Record pickup",
+                  onPress: () => {
+                    setOperationsView("desk");
+                    setChildrenDeskFlow("PICKUP");
+                    setActiveMode("children");
+                  },
+                },
+              ]}
             />
-          )}
+          </Card>
+        </View>
+      ) : null}
+
+      {operationsView !== "overview" && deskModeOptions.length && roleSurface !== "kiosk" && roleSurface !== "children" ? (
+        <Card style={{ gap: spacing.md }}>
+          <SectionTitle title="Desk mode" />
+          {roleSurface === "admin" ? <ActionPill label="Back to overview" onPress={() => setOperationsView("overview")} /> : null}
+          <ChoicePillRow options={deskModeOptions} value={activeMode} onChange={(next) => setActiveMode(String(next || defaultCheckInMode))} />
         </Card>
       ) : null}
 
-      {activeMode === "members" ? (
-        <>
-          {canMemberCheckIn ? (
-            <Card style={{ gap: spacing.md }}>
-              <SectionTitle
-                title={kioskVisitorOnly ? "Visitor desk" : "Door desk"}
-                subtitle={
-                  checkInSubject === "visitor"
-                    ? "Capture the essentials first, then open extra visitor details only if you have time."
-                    : "Look up a member by member ID, phone, email, or UUID."
-                }
-              />
+      {operationsView !== "overview" && activeMode === "members" && kioskMode ? (
+        <View
+          style={
+            kioskLandscape
+              ? { flexDirection: "row", gap: spacing.md, alignItems: "stretch" }
+              : { gap: spacing.md }
+          }
+        >
+          <View style={kioskLandscape ? { flex: 1.35, minWidth: 0, gap: spacing.md } : { gap: spacing.md }}>
+            {canMemberCheckIn ? (
+              <View
+                style={{
+                  padding: kioskLandscape ? spacing.lg : spacing.md,
+                  gap: spacing.lg,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1.6 }}>
+                      ATTENDANCE
+                    </Text>
+                    <Text
+                      style={{
+                        color: palette.text,
+                        fontSize: kioskLandscape ? 30 : 24,
+                        fontWeight: "900",
+                        letterSpacing: -0.7,
+                        marginTop: 2,
+                      }}
+                    >
+                      {checkInSubject === "visitor" ? "Visitor" : "Find member"}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: "row", gap: spacing.md }}>
+                    {(kioskVisitorOnly
+                      ? [{ value: "visitor", label: "Visitor" }]
+                      : [
+                          { value: "member", label: "Member" },
+                          { value: "visitor", label: "Visitor" },
+                        ]
+                    ).map((option) => {
+                      const active = String(checkInSubject) === option.value;
+                      return (
+                        <Pressable
+                          key={option.value}
+                          onPress={() => setCheckInSubject(option.value)}
+                          style={({ pressed }) => ({
+                            paddingVertical: spacing.xs,
+                            borderBottomWidth: 2,
+                            borderBottomColor: active ? palette.primary : "transparent",
+                            opacity: pressed ? 0.72 : 1,
+                          })}
+                        >
+                          <Text style={{ color: active ? palette.text : palette.muted, fontSize: 13, fontWeight: "900" }}>
+                            {option.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {checkInSubject === "visitor" ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
+                      <View style={{ flex: 1 }}>
+                        <TextField label="Visitor name" value={visitorName} onChangeText={setVisitorName} placeholder="Full name" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <TextField
+                          label="Date of birth"
+                          value={visitorDateOfBirth}
+                          onChangeText={setVisitorDateOfBirth}
+                          placeholder="DD-MM-YYYY"
+                          keyboardType="numbers-and-punctuation"
+                        />
+                      </View>
+                    </View>
+                    <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
+                      <View style={{ flex: 1 }}>
+                        <TextField
+                          label="Phone"
+                          value={visitorPhone}
+                          onChangeText={setVisitorPhone}
+                          placeholder="0820000000"
+                          keyboardType="phone-pad"
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <TextField
+                          label="Email"
+                          value={visitorEmail}
+                          onChangeText={setVisitorEmail}
+                          placeholder="name@email.com"
+                          autoCapitalize="none"
+                        />
+                      </View>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={{ gap: spacing.sm }}>
+                    <View
+                      style={{
+                        minHeight: 58,
+                        borderWidth: 1,
+                        borderColor: selectedDoorMember ? withAlpha(palette.primary, 0.55) : palette.border,
+                        borderRadius: radius.pill,
+                        backgroundColor: palette.background,
+                        paddingHorizontal: spacing.md,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: spacing.sm,
+                      }}
+                    >
+                      <Ionicons name="search-outline" size={22} color={palette.primary} />
+                      <TextInput
+                        value={memberSearchQuery}
+                        onChangeText={runDoorMemberSearch}
+                        placeholder="Search by name, phone, or email"
+                        placeholderTextColor={palette.muted}
+                        autoCapitalize="none"
+                        style={{
+                          flex: 1,
+                          minHeight: 54,
+                          color: palette.text,
+                          fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                          fontSize: kioskLandscape ? 19 : typography.body,
+                        }}
+                      />
+                      {memberSearchLoading ? <ActivityIndicator size="small" color={palette.primary} /> : null}
+                    </View>
+
+                    {selectedDoorMember ? (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: spacing.md,
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          borderBottomWidth: StyleSheet.hairlineWidth,
+                          borderColor: palette.border,
+                          paddingVertical: spacing.md,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 56,
+                            height: 56,
+                            borderRadius: radius.lg,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            backgroundColor: palette.primary,
+                          }}
+                        >
+                          <Text style={{ color: palette.onPrimary, fontSize: 18, fontWeight: "900" }}>
+                            {getProfilePhotoInitials(selectedDoorMember?.fullName || selectedDoorMember?.memberId)}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: palette.text, fontSize: 20, fontWeight: "900" }}>
+                            {selectedDoorMember?.fullName || "Selected member"}
+                          </Text>
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            {selectedDoorMember?.phone || selectedDoorMember?.email || selectedDoorMember?.memberId || "Profile linked"}
+                          </Text>
+                        </View>
+                        <Pressable onPress={() => selectDoorMember(null)} hitSlop={12}>
+                          <Ionicons name="close" size={24} color={palette.muted} />
+                        </Pressable>
+                      </View>
+                    ) : null}
+
+                    {memberSearchResults.length ? (
+                      <View style={{ gap: spacing.xs }}>
+                        {memberSearchResults.slice(0, kioskLandscape ? 5 : 4).map((member) => (
+                          <Pressable
+                          key={String(member?.id || member?.memberId || member?.phone || member?.email)}
+                          onPress={() => selectDoorMember(member)}
+                          style={({ pressed }) => ({
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: spacing.sm,
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                            borderBottomColor: palette.border,
+                            backgroundColor: pressed ? palette.focus : "transparent",
+                            paddingVertical: spacing.sm,
+                            paddingHorizontal: spacing.xs,
+                          })}
+                        >
+                            <View
+                              style={{
+                                width: 36,
+                                height: 36,
+                                borderRadius: radius.md,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                backgroundColor: palette.focus,
+                              }}
+                            >
+                              <Text style={{ color: palette.primary, fontWeight: "900" }}>
+                                {getProfilePhotoInitials(member?.fullName || member?.memberId)}
+                              </Text>
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ color: palette.text, fontWeight: "800" }}>{member?.fullName || "Member"}</Text>
+                              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                                {member?.phone || member?.email || member?.memberId || ""}
+                              </Text>
+                            </View>
+                            <Ionicons name="arrow-forward" size={18} color={palette.primary} />
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : memberSearchQuery.length >= 2 && !memberSearchLoading && !selectedDoorMember ? (
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>No matching member yet.</Text>
+                    ) : null}
+                  </View>
+                )}
+
+                <View
+                  style={{
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    borderTopColor: palette.border,
+                    paddingTop: spacing.md,
+                    gap: spacing.sm,
+                  }}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
+                    <Text style={{ color: palette.text, fontSize: 20, fontWeight: "900" }}>Giving</Text>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                      {doorGivingMode === "cash" ? money(doorCashAmountValue || 0) : doorGivingMode === "alreadyDigital" ? "Noted" : "None"}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.lg }}>
+                    {[
+                      { value: "none", label: "Attendance only" },
+                      { value: "cash", label: "Cash" },
+                      { value: "alreadyDigital", label: "Already gave" },
+                    ].map((option) => {
+                      const active = doorGivingMode === option.value;
+                      return (
+                        <Pressable
+                          key={option.value}
+                          onPress={() => setDoorGivingMode(option.value)}
+                          style={({ pressed }) => ({
+                            paddingVertical: spacing.sm,
+                            borderBottomWidth: 2,
+                            borderBottomColor: active ? palette.primary : "transparent",
+                            opacity: pressed ? 0.72 : 1,
+                          })}
+                        >
+                          <Text style={{ color: active ? palette.text : palette.muted, fontSize: 13, fontWeight: "900" }}>
+                            {option.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {doorGivingMode === "cash" ? (
+                    <View style={{ gap: spacing.sm }}>
+                      <View style={{ flexDirection: "row", gap: spacing.lg }}>
+                        {[
+                          { value: "received", label: "Received" },
+                          { value: "expected", label: "Will give" },
+                        ].map((option) => {
+                          const active = doorCashFlow === option.value;
+                          return (
+                            <Pressable
+                              key={option.value}
+                              onPress={() => setDoorCashFlow(option.value)}
+                              style={({ pressed }) => ({
+                                paddingVertical: spacing.xs,
+                                borderBottomWidth: 2,
+                                borderBottomColor: active ? palette.primary : "transparent",
+                                opacity: pressed ? 0.72 : 1,
+                              })}
+                            >
+                              <Text style={{ color: active ? palette.text : palette.muted, fontSize: 13, fontWeight: "900" }}>
+                                {option.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                        {["50", "100", "200"].map((amountOption) => {
+                          const active = String(doorCashAmount || "") === amountOption;
+                          return (
+                            <Pressable
+                              key={amountOption}
+                              onPress={() => setDoorCashAmount(amountOption)}
+                              style={{
+                                flex: 1,
+                                minHeight: 54,
+                                borderRadius: radius.lg,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                backgroundColor: active ? palette.text : palette.background,
+                              }}
+                            >
+                              <Text style={{ color: active ? palette.background : palette.text, fontSize: 18, fontWeight: "900" }}>
+                                R {amountOption}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      <TextField
+                        label="Amount"
+                        value={doorCashAmount}
+                        onChangeText={setDoorCashAmount}
+                        placeholder="e.g. 150"
+                        keyboardType="decimal-pad"
+                      />
+                      {activeDoorCashFunds.length ? (
+                        <View style={{ gap: spacing.xs }}>
+                          <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>FUND</Text>
+                          {activeDoorCashFunds.map((fund) => {
+                            const active = String(selectedDoorCashFund?.id || "") === String(fund.id);
+                            return (
+                              <Pressable
+                                key={String(fund.id)}
+                                onPress={() => setDoorCashFundId(String(fund.id || ""))}
+                                style={({ pressed }) => ({
+                                  flexDirection: "row",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  paddingVertical: spacing.sm,
+                                  borderBottomWidth: StyleSheet.hairlineWidth,
+                                  borderBottomColor: palette.border,
+                                  opacity: pressed ? 0.72 : 1,
+                                })}
+                              >
+                                <Text style={{ color: active ? palette.text : palette.muted, fontSize: 14, fontWeight: "900" }}>
+                                  {fund.name || fund.code || "Fund"}
+                                </Text>
+                                {active ? <Ionicons name="checkmark" size={18} color={palette.primary} /> : null}
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      ) : (
+                        <Text style={{ color: palette.danger, fontSize: typography.small }}>No active funds available.</Text>
+                      )}
+                    </View>
+                  ) : null}
+                </View>
+
+                <Pressable
+                  onPress={onCheckIn}
+                  disabled={
+                    submitting ||
+                    !selectedServiceId ||
+                    (doorGivingMode === "cash" && !canSubmitDoorCash) ||
+                    (checkInSubject === "visitor"
+                      ? !String(visitorName || "").trim() || !normalizeBirthDateInput(visitorDateOfBirth)
+                      : !String(memberRef || memberSearchQuery || "").trim())
+                  }
+                  style={({ pressed }) => ({
+                    minHeight: 58,
+                    borderRadius: radius.pill,
+                    backgroundColor:
+                      submitting ||
+                      !selectedServiceId ||
+                      (doorGivingMode === "cash" && !canSubmitDoorCash) ||
+                      (checkInSubject === "visitor"
+                        ? !String(visitorName || "").trim() || !normalizeBirthDateInput(visitorDateOfBirth)
+                        : !String(memberRef || memberSearchQuery || "").trim())
+                        ? withAlpha(palette.primary, 0.42)
+                        : pressed
+                        ? withAlpha(palette.primary, 0.82)
+                        : palette.primary,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    paddingHorizontal: spacing.lg,
+                  })}
+                >
+                  <Text style={{ color: palette.onPrimary, fontSize: 17, fontWeight: "900" }}>
+                    {submitting
+                      ? "Saving"
+                      : doorGivingMode === "cash"
+                      ? `Save with ${money(doorCashAmountValue || 0)}`
+                      : checkInSubject === "visitor"
+                      ? "Save visitor"
+                      : "Save check-in"}
+                  </Text>
+                  <View
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: radius.pill,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: withAlpha(palette.onPrimary, 0.18),
+                    }}
+                  >
+                    <Ionicons name="arrow-forward" size={18} color={palette.onPrimary} />
+                  </View>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={kioskLandscape ? { width: 330, gap: spacing.md } : { gap: spacing.md }}>
+            <View
+              style={{
+                borderRadius: 34,
+                backgroundColor: palette.text,
+                padding: spacing.lg,
+                gap: spacing.md,
+              }}
+            >
+              <Text style={{ color: withAlpha(palette.background, 0.62), fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>
+                LIVE ATTENDANCE
+              </Text>
+              <Text style={{ color: palette.background, fontSize: kioskLandscape ? 58 : 48, fontWeight: "900", letterSpacing: -2 }}>
+                {effectiveAttendanceTotal}
+              </Text>
+              <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                {[
+                  { label: "Usher", value: summary.usherCount },
+                  { label: "Tap", value: summary.tapCount + summary.qrCount },
+                ].map((item) => (
+                  <View key={item.label} style={{ flex: 1, gap: 4 }}>
+                    <Text style={{ color: withAlpha(palette.background, 0.56), fontSize: 11, fontWeight: "800" }}>{item.label}</Text>
+                    <Text style={{ color: palette.background, fontSize: 24, fontWeight: "900" }}>{item.value}</Text>
+                  </View>
+                ))}
+              </View>
+              <View
+                style={{
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: withAlpha(palette.background, 0.18),
+                  paddingTop: spacing.md,
+                  gap: 4,
+                }}
+              >
+                <Text style={{ color: withAlpha(palette.background, 0.56), fontSize: 11, fontWeight: "800" }}>Giving</Text>
+                <Text style={{ color: palette.primary, fontSize: 28, fontWeight: "900" }}>
+                  {Number(summary.givingCashAmount || 0) > 0
+                    ? money(summary.givingCashAmount)
+                    : Number(summary.givingDigitalNotedCount || 0) > 0
+                    ? `${summary.givingDigitalNotedCount} noted`
+                    : doorGivingMode === "cash"
+                    ? money(doorCashAmountValue || 0)
+                    : doorGivingMode === "alreadyDigital"
+                    ? "Noted"
+                    : "-"}
+                </Text>
+              </View>
+            </View>
+
+            <View
+              style={{
+                paddingHorizontal: spacing.sm,
+                paddingVertical: spacing.md,
+                gap: spacing.sm,
+              }}
+            >
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.6 }}>SERVICE</Text>
+              {services.length ? (
+                <View style={{ gap: spacing.xs }}>
+                  {services.slice(0, 4).map((service) => {
+                    const active = String(selectedServiceId || "") === String(service.id || "");
+                    return (
+                      <Pressable
+                        key={String(service.id)}
+                        onPress={() => setSelectedServiceId(String(service.id || ""))}
+                        style={({ pressed }) => ({
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          paddingVertical: spacing.sm,
+                          borderBottomWidth: StyleSheet.hairlineWidth,
+                          borderBottomColor: palette.border,
+                          opacity: pressed ? 0.72 : 1,
+                        })}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: active ? palette.text : palette.muted, fontSize: 14, fontWeight: "900" }}>
+                            {service.serviceName || "Service"}
+                          </Text>
+                          <Text style={{ color: palette.muted, fontSize: 11 }}>
+                            {formatDateLabel(service.serviceDate || service.startsAt)}
+                          </Text>
+                        </View>
+                        {active ? <Ionicons name="checkmark" size={18} color={palette.primary} /> : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : (
+                <EmptyStateCard icon="church" title="No active services" />
+              )}
+              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                Last check-in: {summary.lastCheckInAt ? formatDateTimeLabel(summary.lastCheckInAt) : "-"}
+              </Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {operationsView !== "overview" && activeMode === "members" && !kioskMode ? (
+        <View
+          style={
+            kioskLandscape
+              ? { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" }
+              : { gap: spacing.md }
+          }
+        >
+          <View style={kioskLandscape ? { flex: 1.25, minWidth: 0 } : { gap: spacing.md }}>
+            {canMemberCheckIn ? (
+            <Card
+              style={[
+                { gap: spacing.md },
+                kioskMode
+                  ? {
+                      borderRadius: 30,
+                      borderColor: withAlpha(palette.primary, 0.22),
+                      backgroundColor: palette.card,
+                      shadowColor: "#000",
+                      shadowOpacity: 0.28,
+                      shadowRadius: 24,
+                      shadowOffset: { width: 0, height: 14 },
+                    }
+                  : null,
+              ]}
+            >
+              {kioskMode ? (
+                <>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2 }}>
+                        {selectedService ? formatServiceLabel(selectedService) : "Select service"}
+                      </Text>
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        Attendance and giving
+                      </Text>
+                    </View>
+                    <View
+                      style={{
+                        borderRadius: radius.pill,
+                        paddingVertical: spacing.xs,
+                        paddingHorizontal: spacing.md,
+                        backgroundColor: palette.focus,
+                      }}
+                    >
+                      <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
+                        {checkInSubject === "visitor" ? "Visitor" : "Member"}
+                      </Text>
+                    </View>
+                  </View>
+
+                </>
+              ) : (
+                <SectionTitle
+                  title={kioskVisitorOnly ? "Visitor desk" : "Live attendance"}
+                  subtitle={
+                    checkInSubject === "visitor"
+                      ? "Name and date of birth required."
+                      : "Search by member ID, phone, or email."
+                  }
+                />
+              )}
               <ChoicePillRow
                 options={
                   kioskVisitorOnly
@@ -12399,6 +18165,11 @@ function AdminCheckInsScreen({ navigation, route }) {
                 }
                 value={checkInSubject}
                 onChange={(next) => setCheckInSubject(String(next || "member"))}
+                activeFillColor={kioskMode ? kioskTeal : undefined}
+                activeTextColor={kioskMode ? kioskTealText : undefined}
+                activeBorderColor={kioskMode ? kioskTeal : undefined}
+                inactiveFillColor={kioskMode ? palette.elevated : undefined}
+                inactiveTextColor={kioskMode ? palette.text : undefined}
               />
               {checkInSubject === "visitor" ? (
                 <>
@@ -12459,41 +18230,322 @@ function AdminCheckInsScreen({ navigation, route }) {
                   ) : null}
                 </>
               ) : (
-                <TextField
-                  label="Member reference"
-                  value={memberRef}
-                  onChangeText={setMemberRef}
-                  placeholder="TGCC003757-00011 or 0658760444"
-                  autoCapitalize="none"
-                />
+                <View style={{ gap: spacing.sm }}>
+                  <View
+                    style={{
+                      borderWidth: 1,
+                      borderColor: selectedDoorMember ? withAlpha(palette.primary, 0.45) : palette.border,
+                      borderRadius: kioskMode ? 22 : radius.lg,
+                      backgroundColor: kioskMode ? palette.elevated : palette.card,
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: spacing.sm,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: spacing.sm,
+                    }}
+                  >
+                    <Ionicons name="search-outline" size={20} color={palette.primary} />
+                    <TextInput
+                      value={memberSearchQuery}
+                      onChangeText={runDoorMemberSearch}
+                      placeholder="Search name, phone, or email"
+                      placeholderTextColor={palette.muted}
+                      autoCapitalize="none"
+                      style={{
+                        flex: 1,
+                        minHeight: 42,
+                        color: palette.text,
+                        fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                        fontSize: typography.body,
+                      }}
+                    />
+                    {memberSearchLoading ? <ActivityIndicator size="small" color={palette.primary} /> : null}
+                  </View>
+
+                  {selectedDoorMember ? (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: spacing.sm,
+                        borderWidth: 1,
+                        borderColor: withAlpha(palette.primary, 0.28),
+                        borderRadius: radius.lg,
+                        backgroundColor: palette.focus,
+                        padding: spacing.md,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 44,
+                          height: 44,
+                          borderRadius: radius.md,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          backgroundColor: palette.primary,
+                        }}
+                      >
+                        <Text style={{ color: palette.onPrimary, fontWeight: "800" }}>
+                          {getProfilePhotoInitials(selectedDoorMember?.fullName || selectedDoorMember?.memberId)}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.body }}>
+                          {selectedDoorMember?.fullName || "Selected member"}
+                        </Text>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {selectedDoorMember?.phone || selectedDoorMember?.email || selectedDoorMember?.memberId || "Profile linked"}
+                        </Text>
+                      </View>
+                      <Pressable onPress={() => selectDoorMember(null)} hitSlop={12}>
+                        <Ionicons name="close-circle" size={24} color={palette.muted} />
+                      </Pressable>
+                    </View>
+                  ) : null}
+
+                  {memberSearchResults.length ? (
+                    <View style={{ gap: spacing.xs }}>
+                      {memberSearchResults.map((member) => (
+                        <Pressable
+                          key={String(member?.id || member?.memberId || member?.phone || member?.email)}
+                          onPress={() => selectDoorMember(member)}
+                          style={({ pressed }) => ({
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: spacing.sm,
+                            borderWidth: 1,
+                            borderColor: palette.border,
+                            borderRadius: radius.lg,
+                            backgroundColor: pressed ? palette.focus : kioskMode ? palette.elevated : palette.card,
+                            padding: spacing.md,
+                          })}
+                        >
+                          <View
+                            style={{
+                              width: 38,
+                              height: 38,
+                              borderRadius: radius.md,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              backgroundColor: palette.focus,
+                            }}
+                          >
+                            <Text style={{ color: palette.primary, fontWeight: "800" }}>
+                              {getProfilePhotoInitials(member?.fullName || member?.memberId)}
+                            </Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ color: palette.text, fontWeight: "700" }}>{member?.fullName || "Member"}</Text>
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                              {member?.phone || member?.email || member?.memberId || "Tap to select"}
+                            </Text>
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color={palette.muted} />
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : memberSearchQuery.length >= 2 && !memberSearchLoading && !selectedDoorMember ? (
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>No matching member yet.</Text>
+                  ) : null}
+                </View>
               )}
-              <TextField
-                label="Notes (optional)"
-                value={notes}
-                onChangeText={setNotes}
-                placeholder="Optional usher note"
-              />
+              <View style={{ gap: spacing.sm }}>
+                {kioskMode ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2 }}>
+                        Giving
+                      </Text>
+                    </View>
+                    <Ionicons name="cash-outline" size={24} color={palette.primary} />
+                  </View>
+                ) : (
+                  <SectionTitle title="Giving" />
+                )}
+                <ChoicePillRow
+                  options={[
+                    { value: "none", label: "Attendance only" },
+                    { value: "cash", label: "Cash giving" },
+                    { value: "alreadyDigital", label: "Already gave" },
+                  ]}
+                  value={doorGivingMode}
+                  onChange={(next) => setDoorGivingMode(String(next || "none"))}
+                  activeFillColor={kioskMode ? kioskTeal : undefined}
+                  activeTextColor={kioskMode ? kioskTealText : undefined}
+                  activeBorderColor={kioskMode ? kioskTeal : undefined}
+                  inactiveFillColor={kioskMode ? palette.elevated : undefined}
+                  inactiveTextColor={kioskMode ? palette.text : undefined}
+                />
+                {doorGivingMode === "cash" ? (
+                  <View
+                    style={{
+                      gap: spacing.sm,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      borderRadius: kioskMode ? 24 : radius.lg,
+                      backgroundColor: kioskMode ? palette.elevated : palette.focus,
+                      padding: kioskMode ? spacing.lg : spacing.md,
+                    }}
+                  >
+                    <ChoicePillRow
+                      options={[
+                        { value: "received", label: "Cash received" },
+                        { value: "expected", label: "Will give cash" },
+                      ]}
+                      value={doorCashFlow}
+                      onChange={(next) => setDoorCashFlow(String(next || "received"))}
+                      activeFillColor={kioskMode ? kioskTeal : undefined}
+                      activeTextColor={kioskMode ? kioskTealText : undefined}
+                      activeBorderColor={kioskMode ? kioskTeal : undefined}
+                      inactiveFillColor={kioskMode ? palette.card : undefined}
+                      inactiveTextColor={kioskMode ? palette.text : undefined}
+                    />
+                    <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                      {["50", "100", "200"].map((amountOption) => {
+                        const active = String(doorCashAmount || "") === amountOption;
+                        return (
+                          <Pressable
+                            key={amountOption}
+                            onPress={() => setDoorCashAmount(amountOption)}
+                            style={{
+                              flex: 1,
+                              minHeight: 44,
+                              borderRadius: radius.md,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              backgroundColor: active ? kioskTeal : palette.card,
+                              borderWidth: 1,
+                              borderColor: active ? kioskTeal : palette.border,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                color: active ? kioskTealText : palette.text,
+                                fontFamily: Brand.fonts.display,
+                                fontSize: typography.body,
+                              }}
+                            >
+                              R {amountOption}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <TextField
+                      label="Custom amount"
+                      value={doorCashAmount}
+                      onChangeText={setDoorCashAmount}
+                      placeholder="e.g. 150"
+                      keyboardType="decimal-pad"
+                    />
+                    {activeDoorCashFunds.length ? (
+                      <View style={{ gap: spacing.xs }}>
+                        <Text style={{ color: palette.muted, fontSize: typography.small, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
+                          Fund
+                        </Text>
+                        <ChoicePillRow
+                          options={activeDoorCashFunds.map((fund) => ({ value: fund.id, label: fund.name || fund.code || "Fund" }))}
+                          value={selectedDoorCashFund?.id || ""}
+                          onChange={(next) => setDoorCashFundId(String(next || ""))}
+                          activeFillColor={kioskMode ? kioskTeal : undefined}
+                          activeTextColor={kioskMode ? kioskTealText : undefined}
+                          activeBorderColor={kioskMode ? kioskTeal : undefined}
+                        />
+                      </View>
+                    ) : (
+                      <Text style={{ color: palette.danger, fontSize: typography.small, fontFamily: Brand.fonts.body }}>
+                        No active funds available.
+                      </Text>
+                    )}
+                    <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" }}>
+                      <Ionicons name="shield-checkmark-outline" size={18} color={palette.primary} />
+                      <Text style={{ flex: 1, color: palette.muted, fontSize: typography.small, lineHeight: 18, fontFamily: Brand.fonts.body }}>
+                        Pending finance check.
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+                {doorGivingMode === "alreadyDigital" ? (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      gap: spacing.sm,
+                      alignItems: "flex-start",
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      borderRadius: radius.lg,
+                      backgroundColor: palette.focus,
+                      padding: spacing.md,
+                    }}
+                  >
+                    <Ionicons name="checkmark-circle-outline" size={20} color={palette.primary} />
+                    <Text style={{ flex: 1, color: palette.text, fontSize: typography.small, lineHeight: 18, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
+                      Noted. No cash record.
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
               <PrimaryButton
-                label={submitting ? "Checking in..." : checkInSubject === "visitor" ? "Check in visitor" : "Check in member"}
+                label={
+                  submitting
+                    ? "Saving..."
+                    : doorGivingMode === "cash"
+                    ? `Save + ${money(doorCashAmountValue || 0)} cash`
+                    : doorGivingMode === "alreadyDigital"
+                    ? "Save + digital giving"
+                    : checkInSubject === "visitor"
+                    ? "Save visitor"
+                    : "Save member"
+                }
                 onPress={onCheckIn}
                 disabled={
                   submitting ||
                   !selectedServiceId ||
+                  (doorGivingMode === "cash" && !canSubmitDoorCash) ||
                   (checkInSubject === "visitor"
                     ? !String(visitorName || "").trim() || !normalizeBirthDateInput(visitorDateOfBirth)
-                    : !String(memberRef || "").trim())
+                    : !String(memberRef || memberSearchQuery || "").trim())
                 }
               />
             </Card>
-          ) : null}
+            ) : null}
+          </View>
+
+          <View style={kioskLandscape ? { flex: 1, minWidth: 0, gap: spacing.md } : { gap: spacing.md }}>
+          <Card style={{ gap: kioskLandscape ? spacing.sm : spacing.md }}>
+            <SectionTitle title="Select service" />
+            {services.length ? (
+              <>
+                <ChoicePillRow
+                  options={services.map((service) => ({
+                    value: service.id,
+                    label: `${service.serviceName || "Service"} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
+                  }))}
+                  value={selectedServiceId}
+                  onChange={(next) => setSelectedServiceId(String(next || ""))}
+                  mapLabel={(item) => item.label}
+                  activeFillColor={kioskMode ? kioskTeal : undefined}
+                  activeTextColor={kioskMode ? kioskTealText : undefined}
+                  activeBorderColor={kioskMode ? kioskTeal : undefined}
+                />
+                {selectedService ? (
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                    Active service: {formatServiceLabel(selectedService)}
+                  </Text>
+                ) : null}
+              </>
+            ) : (
+              <EmptyStateCard icon="church" title="No active services" />
+            )}
+          </Card>
 
           {canMemberLive ? (
-            <Card style={{ gap: spacing.md }}>
+            <Card style={{ gap: kioskLandscape ? spacing.sm : spacing.md }}>
               <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Live attendance</Text>
-              <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
                 <View
                   style={{
-                    flex: 1,
+                    width: "48%",
                     borderWidth: 1,
                     borderColor: palette.border,
                     borderRadius: radius.md,
@@ -12503,11 +18555,11 @@ function AdminCheckInsScreen({ navigation, route }) {
                   }}
                 >
                   <Text style={{ color: palette.muted, fontSize: typography.small }}>Total</Text>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{summary.total}</Text>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{effectiveAttendanceTotal}</Text>
                 </View>
                 <View
                   style={{
-                    flex: 1,
+                    width: "48%",
                     borderWidth: 1,
                     borderColor: palette.border,
                     borderRadius: radius.md,
@@ -12521,7 +18573,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 </View>
                 <View
                   style={{
-                    flex: 1,
+                    width: "48%",
                     borderWidth: 1,
                     borderColor: palette.border,
                     borderRadius: radius.md,
@@ -12535,19 +18587,240 @@ function AdminCheckInsScreen({ navigation, route }) {
                     {summary.tapCount + summary.qrCount}
                   </Text>
                 </View>
+                <View
+                  style={{
+                    width: "48%",
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    borderRadius: radius.md,
+                    backgroundColor: palette.focus,
+                    padding: spacing.sm,
+                    gap: 4,
+                  }}
+                >
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Giving</Text>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
+                    {Number(summary.givingCashAmount || 0) > 0
+                      ? money(summary.givingCashAmount)
+                      : Number(summary.givingDigitalNotedCount || 0) > 0
+                      ? `${summary.givingDigitalNotedCount} noted`
+                      : doorGivingMode === "cash"
+                      ? money(doorCashAmountValue || 0)
+                      : doorGivingMode === "alreadyDigital"
+                      ? "Noted"
+                      : "-"}
+                  </Text>
+                </View>
               </View>
               <Text style={{ color: palette.muted, fontSize: typography.small }}>
                 Last check-in: {summary.lastCheckInAt ? formatDateTimeLabel(summary.lastCheckInAt) : "-"}
               </Text>
             </Card>
           ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      {operationsView !== "overview" && activeMode === "events" && kioskMode ? (
+        <>
+          <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.md, alignItems: "stretch" } : { gap: spacing.md }}>
+            <View style={kioskLandscape ? { flex: 1.35, minWidth: 0, padding: spacing.lg, gap: spacing.lg } : { padding: spacing.md, gap: spacing.lg }}>
+              <View>
+                <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>EVENTS</Text>
+                <Text style={{ color: palette.text, fontSize: kioskLandscape ? 30 : 24, fontWeight: "900", letterSpacing: -0.7, marginTop: 2 }}>
+                  Ticket check-in
+                </Text>
+              </View>
+
+              <View style={{ gap: spacing.xs }}>
+                <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>SELECT EVENT</Text>
+                {eventDeskEvents.length ? (
+                  eventDeskEvents.slice(0, 5).map((event) => {
+                    const active = String(selectedEventId || "") === String(event.id || "");
+                    return (
+                      <Pressable
+                        key={String(event.id)}
+                        onPress={() => {
+                          setSelectedEventId(String(event.id || ""));
+                          setEventCheckInResult(null);
+                        }}
+                        style={({ pressed }) => ({
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          paddingVertical: spacing.sm,
+                          borderBottomWidth: StyleSheet.hairlineWidth,
+                          borderBottomColor: palette.border,
+                          opacity: pressed ? 0.72 : 1,
+                        })}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: active ? palette.text : palette.muted, fontSize: 15, fontWeight: "900" }}>
+                            {event.title || "Event"}
+                          </Text>
+                          <Text style={{ color: palette.muted, fontSize: 11 }}>{formatDateLabel(event?.startsAt)}</Text>
+                        </View>
+                        {active ? <Ionicons name="checkmark" size={18} color={palette.primary} /> : null}
+                      </Pressable>
+                    );
+                  })
+                ) : (
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>No published events available.</Text>
+                )}
+              </View>
+
+              <View style={{ gap: spacing.sm }}>
+                <TextField
+                  label="Ticket link / QR value"
+                  value={eventTicketValue}
+                  onChangeText={setEventTicketValue}
+                  placeholder="Paste full URL or ticket token"
+                  autoCapitalize="none"
+                />
+                <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <PrimaryButton
+                      label={eventScannerBusy ? "Opening camera..." : "Scan QR"}
+                      variant="secondary"
+                      onPress={() => {
+                        void onOpenEventScanner();
+                      }}
+                      disabled={eventScannerBusy || eventSubmitting}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <TextField
+                      label="Registration id"
+                      value={eventRegistrationIdInput}
+                      onChangeText={setEventRegistrationIdInput}
+                      placeholder="Optional fallback"
+                      autoCapitalize="none"
+                    />
+                  </View>
+                </View>
+                <View style={{ flexDirection: "row", gap: spacing.lg }}>
+                  {[
+                    { value: "MEMBER", label: "Member" },
+                    { value: "EXTERNAL", label: "External" },
+                  ].map((option) => {
+                    const active = eventRegistrationKind === option.value;
+                    return (
+                      <Pressable
+                        key={option.value}
+                        onPress={() => setEventRegistrationKind(option.value)}
+                        style={({ pressed }) => ({
+                          paddingVertical: spacing.xs,
+                          borderBottomWidth: 2,
+                          borderBottomColor: active ? palette.primary : "transparent",
+                          opacity: pressed ? 0.72 : 1,
+                        })}
+                      >
+                        <Text style={{ color: active ? palette.text : palette.muted, fontSize: 13, fontWeight: "900" }}>
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <Pressable
+                onPress={onEventDeskCheckIn}
+                disabled={eventSubmitting || !selectedEventId || (!String(eventTicketValue || "").trim() && !String(eventRegistrationIdInput || "").trim())}
+                style={({ pressed }) => ({
+                  minHeight: 58,
+                  borderRadius: radius.pill,
+                  backgroundColor:
+                    eventSubmitting || !selectedEventId || (!String(eventTicketValue || "").trim() && !String(eventRegistrationIdInput || "").trim())
+                      ? withAlpha(palette.primary, 0.42)
+                      : pressed
+                      ? withAlpha(palette.primary, 0.82)
+                      : palette.primary,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  paddingHorizontal: spacing.lg,
+                })}
+              >
+                <Text style={{ color: palette.onPrimary, fontSize: 17, fontWeight: "900" }}>
+                  {eventSubmitting ? "Checking in" : "Check in ticket"}
+                </Text>
+                <Ionicons name="arrow-forward" size={18} color={palette.onPrimary} />
+              </Pressable>
+            </View>
+
+            <View style={kioskLandscape ? { width: 330, gap: spacing.md } : { gap: spacing.md }}>
+              <View style={{ borderRadius: 34, backgroundColor: palette.text, padding: spacing.lg, gap: spacing.sm }}>
+                <Text style={{ color: withAlpha(palette.background, 0.62), fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>
+                  EVENT STATUS
+                </Text>
+                <Text style={{ color: palette.background, fontSize: 28, fontWeight: "900" }}>
+                  {selectedEvent?.title || "No event"}
+                </Text>
+                <Text style={{ color: withAlpha(palette.background, 0.66), fontSize: typography.small }}>
+                  {selectedEvent ? formatDateTimeLabel(selectedEvent?.startsAt) : "Select an event to begin."}
+                </Text>
+                {selectedEvent ? (
+                  <Text style={{ color: palette.primary, fontSize: 22, fontWeight: "900", marginTop: spacing.sm }}>
+                    {Number(selectedEvent?.totalRegistrationCount || selectedEvent?.registrationsCount || 0)} registrations
+                  </Text>
+                ) : null}
+              </View>
+
+              {eventCheckInResult?.ticket ? (
+                <View style={{ paddingHorizontal: spacing.sm, paddingVertical: spacing.md, gap: spacing.sm }}>
+                  <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.6 }}>CONFIRMED</Text>
+                  <Text style={{ color: palette.text, fontSize: 20, fontWeight: "900" }}>Attendee confirmed</Text>
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                    Code: {eventCheckInResult?.ticket?.ticketCode || "-"}
+                  </Text>
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                    {formatDateTimeLabel(eventCheckInResult?.ticket?.checkedInAt || eventCheckInResult?.registration?.checkedInAt)}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+
+          <Modal transparent animationType="slide" visible={eventScannerVisible} onRequestClose={onCloseEventScanner}>
+            <View style={styles.modalBackdrop}>
+              <Card style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
+                <SectionTitle title="Scan event ticket QR" />
+                {ExpoCameraView ? (
+                  <View
+                    style={{
+                      height: 340,
+                      borderRadius: radius.md,
+                      overflow: "hidden",
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      backgroundColor: "#000000",
+                    }}
+                  >
+                    <ExpoCameraView
+                      style={{ flex: 1 }}
+                      facing={EXPO_CAMERA_FACING_BACK}
+                      type={EXPO_CAMERA_FACING_BACK}
+                      barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                      barCodeScannerSettings={{ barCodeTypes: ["qr"] }}
+                      onBarcodeScanned={eventScannerLocked ? undefined : onEventQrScanned}
+                      onBarCodeScanned={eventScannerLocked ? undefined : onEventQrScanned}
+                    />
+                  </View>
+                ) : (
+                  <Body muted>Camera scanner unavailable in this build. Update the app to the latest version.</Body>
+                )}
+                <PrimaryButton label="Close scanner" variant="ghost" onPress={onCloseEventScanner} />
+              </Card>
+            </View>
+          </Modal>
         </>
       ) : null}
 
-      {activeMode === "events" ? (
+      {operationsView !== "overview" && activeMode === "events" && !kioskMode ? (
         <>
           <Card style={{ gap: spacing.md }}>
-            <SectionTitle title="Event desk" subtitle="Scan or paste a ticket value to check attendees in quickly." />
+            <SectionTitle title="Event desk" />
             {eventDeskEvents.length ? (
               <ChoicePillRow
                 options={eventDeskEvents.map((event) => ({
@@ -12604,7 +18877,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               label="Registration id (optional fallback)"
               value={eventRegistrationIdInput}
               onChangeText={setEventRegistrationIdInput}
-              placeholder="UUID"
+              placeholder="Registration ID"
               autoCapitalize="none"
             />
             <ChoicePillRow
@@ -12667,7 +18940,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           <Modal transparent animationType="slide" visible={eventScannerVisible} onRequestClose={onCloseEventScanner}>
             <View style={styles.modalBackdrop}>
               <Card style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
-                <SectionTitle title="Scan event ticket QR" subtitle="Point camera at attendee ticket QR code." />
+                <SectionTitle title="Scan event ticket QR" />
                 {ExpoCameraView ? (
                   <View
                     style={{
@@ -12699,84 +18972,16 @@ function AdminCheckInsScreen({ navigation, route }) {
         </>
       ) : null}
 
-      {activeMode === "children" ? (
+      {operationsView !== "overview" && activeMode === "children" ? (
         <>
-          <Card style={{ gap: spacing.md }}>
-            <SectionTitle
-              title="Kids desk"
-              subtitle="Open one workflow at a time so check-in and pickup stay calm at the desk."
-            />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-              {[
-                {
-                  key: "PROFILED",
-                  label: "Profiled child",
-                  meta: "Find a child already linked to the kids desk and check them in safely.",
-                },
-                {
-                  key: "WALK_IN",
-                  label: "Walk-in child",
-                  meta: "Capture a child quickly even if the adult only knows a name right now.",
-                },
-                {
-                  key: "PICKUP",
-                  label: "Pickup",
-                  meta: "See who is still waiting, search quickly, and check children out.",
-                },
-              ].map((tile) => {
-                const active = childrenDeskFlow === tile.key;
-                return (
-                  <Pressable
-                    key={tile.key}
-                    onPress={() => {
-                      setChildrenDeskFlow(tile.key);
-                      setError("");
-                      setFeedback("");
-                      setChildrenRosterSearch("");
-                      if (tile.key === "PROFILED") {
-                        setSelectedHouseholdChildId("");
-                        setWalkInChildName("");
-                        setWalkInGuardianName("");
-                        setWalkInGuardianPhone("");
-                        void onFindChildrenHousehold("HOUSEHOLD");
-                      } else if (tile.key === "WALK_IN") {
-                        setSelectedHouseholdChildId("");
-                        void onFindChildrenHousehold("WALK_IN");
-                      }
-                    }}
-                    style={({ pressed }) => ({
-                      flexBasis: "31%",
-                      flexGrow: 1,
-                      minHeight: 124,
-                      borderRadius: radius.md,
-                      borderWidth: 1,
-                      borderColor: active ? palette.primary : palette.border,
-                      backgroundColor: active ? palette.focus : palette.card,
-                      paddingVertical: spacing.md,
-                      paddingHorizontal: spacing.md,
-                      gap: spacing.xs,
-                      opacity: pressed ? 0.88 : 1,
-                    })}
-                  >
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                      <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{tile.label}</Text>
-                      <StatusChip label={active ? "OPEN" : "VIEW"} active={active} />
-                    </View>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{tile.meta}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </Card>
-
           {(childrenProfiledFlowActive || childrenWalkInFlowActive) ? (
             <Card style={{ gap: spacing.md }}>
               <SectionTitle
                 title={childrenProfiledFlowActive ? "Profiled child" : "Walk-in child"}
                 subtitle={
                   childrenProfiledFlowActive
-                    ? "Find an existing child profile first, then choose the child you want to check in."
-                    : "Capture a new walk-in quickly or reuse a recent walk-in from history."
+                    ? "Find a child profile, then check in."
+                    : "Add a new child or reuse a recent walk-in."
                 }
               />
               {childrenProfiledFlowActive ? (
@@ -13123,47 +19328,268 @@ function AdminCheckInsScreen({ navigation, route }) {
                   })}
                 </View>
               ) : (
-                <EmptyStateCard
-                  icon="🧒"
-                  title="No children check-ins yet"
-                  subtitle="Children checked in for this service will appear here."
-                />
+                <EmptyStateCard icon="child" title="No children check-ins yet" />
               )}
             </Card>
           ) : null}
+
+          <Card style={{ gap: spacing.md }}>
+            <SectionTitle title="Kids desk" />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+              {[
+                {
+                  key: "PROFILED",
+                  label: "Profiled child",
+                  meta: "Check in a child with an existing profile.",
+                },
+                {
+                  key: "WALK_IN",
+                  label: "Walk-in child",
+                  meta: "Add a child by name only.",
+                },
+                {
+                  key: "PICKUP",
+                  label: "Pickup",
+                  meta: "View and check out children.",
+                },
+              ].map((tile) => {
+                const active = childrenDeskFlow === tile.key;
+                return (
+                  <Pressable
+                    key={tile.key}
+                    onPress={() => {
+                      setChildrenDeskFlow(tile.key);
+                      setError("");
+                      setFeedback("");
+                      setChildrenRosterSearch("");
+                      if (tile.key === "PROFILED") {
+                        setSelectedHouseholdChildId("");
+                        setWalkInChildName("");
+                        setWalkInGuardianName("");
+                        setWalkInGuardianPhone("");
+                        void onFindChildrenHousehold("HOUSEHOLD");
+                      } else if (tile.key === "WALK_IN") {
+                        setSelectedHouseholdChildId("");
+                        void onFindChildrenHousehold("WALK_IN");
+                      }
+                    }}
+                    style={({ pressed }) => ({
+                      flexBasis: "31%",
+                      flexGrow: 1,
+                      minHeight: 124,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: active ? palette.primary : palette.border,
+                      backgroundColor: active ? palette.focus : palette.card,
+                      paddingVertical: spacing.md,
+                      paddingHorizontal: spacing.md,
+                      gap: spacing.xs,
+                      opacity: pressed ? 0.88 : 1,
+                    })}
+                  >
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                      <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{tile.label}</Text>
+                      <StatusChip label={active ? "OPEN" : "VIEW"} active={active} />
+                    </View>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{tile.meta}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+
+          <Card style={{ gap: spacing.md }}>
+            <SectionTitle title="Select kids service" />
+            {services.length ? (
+              <>
+                <ChoicePillRow
+                  options={services.map((service) => ({
+                    value: service.id,
+                    label: `${service.serviceName || "Service"} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
+                  }))}
+                  value={selectedServiceId}
+                  onChange={(next) => setSelectedServiceId(String(next || ""))}
+                  mapLabel={(item) => item.label}
+                />
+                {selectedService ? (
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                    Active service: {formatServiceLabel(selectedService)}
+                  </Text>
+                ) : null}
+              </>
+            ) : (
+              <EmptyStateCard icon="church" title="No active services" />
+            )}
+          </Card>
         </>
       ) : null}
 
-      {activeMode === "register" ? (
+      {operationsView !== "overview" && activeMode === "register" && kioskMode ? (
+        <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" } : { gap: spacing.md }}>
+          <View style={kioskLandscape ? { flex: 1, minWidth: 0, padding: spacing.lg, gap: spacing.lg } : { padding: spacing.md, gap: spacing.lg }}>
+            <View>
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>REGISTER</Text>
+              <Text style={{ color: palette.text, fontSize: kioskLandscape ? 30 : 24, fontWeight: "900", letterSpacing: -0.7, marginTop: 2 }}>
+                New person
+              </Text>
+            </View>
+
+            <View style={{ gap: spacing.sm }}>
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>ACCOUNT</Text>
+              <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <TextField label="Full name" value={registerFullName} onChangeText={setRegisterFullName} placeholder="Thabo Mkhize" autoCapitalize="words" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <TextField label="Date of birth" value={registerDateOfBirth} onChangeText={setRegisterDateOfBirth} placeholder="DD-MM-YYYY" keyboardType="numbers-and-punctuation" />
+                </View>
+              </View>
+              <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <TextField label="Phone" value={registerPhone} onChangeText={setRegisterPhone} placeholder="063 000 0000" keyboardType="phone-pad" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <TextField label="Email" value={registerEmail} onChangeText={setRegisterEmail} placeholder="thabo@gmail.com" autoCapitalize="none" keyboardType="email-address" />
+                </View>
+              </View>
+            </View>
+
+            <View style={{ gap: spacing.sm }}>
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>ADDRESS</Text>
+              <TextField label="Address line 1" value={registerAddressLine1} onChangeText={setRegisterAddressLine1} placeholder="Street address" autoCapitalize="words" />
+              <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <TextField label="Suburb" value={registerSuburb} onChangeText={setRegisterSuburb} placeholder="Suburb" autoCapitalize="words" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <TextField label="City" value={registerCity} onChangeText={setRegisterCity} placeholder="City" autoCapitalize="words" />
+                </View>
+              </View>
+              <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <TextField label="Province" value={registerProvince} onChangeText={setRegisterProvince} placeholder="Province" autoCapitalize="words" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <TextField label="Country" value={registerCountry} onChangeText={setRegisterCountry} placeholder="South Africa" autoCapitalize="words" />
+                </View>
+              </View>
+            </View>
+          </View>
+
+          <View style={kioskLandscape ? { width: 360, padding: spacing.lg, gap: spacing.lg } : { padding: spacing.md, gap: spacing.lg }}>
+            <View style={{ borderRadius: 34, backgroundColor: palette.text, padding: spacing.lg, gap: spacing.sm }}>
+              <Text style={{ color: withAlpha(palette.background, 0.62), fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>
+                PROFILE
+              </Text>
+              <Text style={{ color: palette.background, fontSize: 28, fontWeight: "900" }}>
+                {registerFullName || "New member"}
+              </Text>
+              <Text style={{ color: withAlpha(palette.background, 0.66), fontSize: typography.small }}>
+                {registerPhone || registerEmail || "Phone or email required"}
+              </Text>
+            </View>
+
+            <View style={{ gap: spacing.sm }}>
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>EMERGENCY</Text>
+              <TextField label="Contact name" value={registerEmergencyContactName} onChangeText={setRegisterEmergencyContactName} placeholder="Nomusa Dlamini" autoCapitalize="words" />
+              <TextField label="Contact phone" value={registerEmergencyContactPhone} onChangeText={setRegisterEmergencyContactPhone} placeholder="0712345678" keyboardType="phone-pad" />
+              <TextField label="Relationship" value={registerEmergencyContactRelation} onChangeText={setRegisterEmergencyContactRelation} placeholder="Sister" autoCapitalize="words" />
+              <TextField label="Occupation" value={registerOccupation} onChangeText={setRegisterOccupation} placeholder="Teacher" autoCapitalize="words" />
+            </View>
+
+            <View style={{ gap: spacing.xs }}>
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>BAPTISM</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.lg }}>
+                {BAPTISM_STATUS_OPTIONS.map((option) => {
+                  const value = typeof option === "string" ? option : option.value;
+                  const label = typeof option === "string" ? option : option.label;
+                  const normalized = normalizeBaptismStatus(value, "UNKNOWN");
+                  const active = registerBaptismStatus === normalized;
+                  return (
+                    <Pressable
+                      key={String(value)}
+                      onPress={() => setRegisterBaptismStatus(normalized)}
+                      style={({ pressed }) => ({
+                        paddingVertical: spacing.xs,
+                        borderBottomWidth: 2,
+                        borderBottomColor: active ? palette.primary : "transparent",
+                        opacity: pressed ? 0.72 : 1,
+                      })}
+                    >
+                      <Text style={{ color: active ? palette.text : palette.muted, fontSize: 13, fontWeight: "900" }}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <Pressable
+              onPress={onRegisterDeskMember}
+              disabled={
+                registerSubmitting ||
+                !String(registerFullName || "").trim() ||
+                !normalizeBirthDateInput(registerDateOfBirth) ||
+                !String(registerCountry || "").trim() ||
+                !String(registerEmergencyContactName || "").trim() ||
+                !String(registerEmergencyContactPhone || "").trim() ||
+                !String(registerEmergencyContactRelation || "").trim() ||
+                !String(registerOccupation || "").trim() ||
+                (!String(registerPhone || "").trim() && !String(registerEmail || "").trim())
+              }
+              style={({ pressed }) => ({
+                minHeight: 58,
+                borderRadius: radius.pill,
+                backgroundColor:
+                  registerSubmitting ||
+                  !String(registerFullName || "").trim() ||
+                  !normalizeBirthDateInput(registerDateOfBirth) ||
+                  !String(registerCountry || "").trim() ||
+                  !String(registerEmergencyContactName || "").trim() ||
+                  !String(registerEmergencyContactPhone || "").trim() ||
+                  !String(registerEmergencyContactRelation || "").trim() ||
+                  !String(registerOccupation || "").trim() ||
+                  (!String(registerPhone || "").trim() && !String(registerEmail || "").trim())
+                    ? withAlpha(palette.primary, 0.42)
+                    : pressed
+                    ? withAlpha(palette.primary, 0.82)
+                    : palette.primary,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: spacing.lg,
+              })}
+            >
+              <Text style={{ color: palette.onPrimary, fontSize: 17, fontWeight: "900" }}>
+                {registerSubmitting ? "Saving" : "Save profile"}
+              </Text>
+              <Ionicons name="arrow-forward" size={18} color={palette.onPrimary} />
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {operationsView !== "overview" && activeMode === "register" && !kioskMode ? (
         <Card style={{ gap: spacing.md }}>
-          <SectionTitle
-            title="Registration desk"
-            subtitle="Capture unregistered members here. They complete activation in the app by setting password and verifying email."
+          <SectionTitle title="Registration desk" />
+          <TextField
+            label="Full name"
+            value={registerFullName}
+            onChangeText={setRegisterFullName}
+            placeholder="Thabo Mkhize"
+            autoCapitalize="words"
           />
           <TextField
-            label="Name"
-            value={registerFirstName}
-            onChangeText={setRegisterFirstName}
-            placeholder="e.g. Thandi"
-          />
-          <TextField
-            label="Surname"
-            value={registerLastName}
-            onChangeText={setRegisterLastName}
-            placeholder="e.g. Dlamini"
-          />
-          <TextField
-            label="Phone (recommended)"
+            label="Phone"
             value={registerPhone}
             onChangeText={setRegisterPhone}
-            placeholder="e.g. 0712345678"
+            placeholder="063 000 0000"
             keyboardType="phone-pad"
           />
           <TextField
-            label="Email (recommended)"
+            label="Email"
             value={registerEmail}
             onChangeText={setRegisterEmail}
-            placeholder="member@email.com"
+            placeholder="thabo@gmail.com"
             autoCapitalize="none"
             keyboardType="email-address"
           />
@@ -13174,50 +19600,142 @@ function AdminCheckInsScreen({ navigation, route }) {
             placeholder="DD-MM-YYYY"
             keyboardType="numbers-and-punctuation"
           />
+          <TextField
+            label="Address line 1"
+            value={registerAddressLine1}
+            onChangeText={setRegisterAddressLine1}
+            placeholder="Street address"
+            autoCapitalize="words"
+          />
+          <TextField
+            label="Suburb"
+            value={registerSuburb}
+            onChangeText={setRegisterSuburb}
+            placeholder="Suburb"
+            autoCapitalize="words"
+          />
+          <TextField
+            label="City"
+            value={registerCity}
+            onChangeText={setRegisterCity}
+            placeholder="City"
+            autoCapitalize="words"
+          />
+          <TextField
+            label="Province"
+            value={registerProvince}
+            onChangeText={setRegisterProvince}
+            placeholder="Province"
+            autoCapitalize="words"
+          />
+          <TextField
+            label="Postal code"
+            value={registerPostalCode}
+            onChangeText={setRegisterPostalCode}
+            placeholder="Postal code"
+            keyboardType="numbers-and-punctuation"
+          />
+          <TextField
+            label="Country (required)"
+            value={registerCountry}
+            onChangeText={setRegisterCountry}
+            placeholder="e.g. South Africa"
+            autoCapitalize="words"
+          />
+          <TextField
+            label="Emergency contact name (required)"
+            value={registerEmergencyContactName}
+            onChangeText={setRegisterEmergencyContactName}
+            placeholder="e.g. Nomusa Dlamini"
+            autoCapitalize="words"
+          />
+          <TextField
+            label="Emergency contact phone (required)"
+            value={registerEmergencyContactPhone}
+            onChangeText={setRegisterEmergencyContactPhone}
+            placeholder="e.g. 0712345678"
+            keyboardType="phone-pad"
+          />
+          <TextField
+            label="Emergency contact relationship (required)"
+            value={registerEmergencyContactRelation}
+            onChangeText={setRegisterEmergencyContactRelation}
+            placeholder="e.g. Sister"
+            autoCapitalize="words"
+          />
+          <TextField
+            label="WhatsApp number"
+            value={registerWhatsappNumber}
+            onChangeText={setRegisterWhatsappNumber}
+            placeholder="Defaults to mobile number if empty"
+            keyboardType="phone-pad"
+          />
+          <TextField
+            label="Alternate phone"
+            value={registerAlternatePhone}
+            onChangeText={setRegisterAlternatePhone}
+            placeholder="Optional"
+            keyboardType="phone-pad"
+          />
+          <TextField
+            label="Occupation (required)"
+            value={registerOccupation}
+            onChangeText={setRegisterOccupation}
+            placeholder="e.g. Teacher"
+            autoCapitalize="words"
+          />
+          <View style={{ gap: spacing.xs }}>
+            <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>
+              Have you been baptized?
+            </Text>
+            <ChoicePillRow
+              options={BAPTISM_STATUS_OPTIONS}
+              value={registerBaptismStatus}
+              onChange={(next) => setRegisterBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
+            />
+          </View>
           <PrimaryButton
             label={registerSubmitting ? "Saving..." : "Save member profile"}
             onPress={onRegisterDeskMember}
             disabled={
               registerSubmitting ||
-              !String(registerFirstName || "").trim() ||
-              !String(registerLastName || "").trim() ||
+              !String(registerFullName || "").trim() ||
               !normalizeBirthDateInput(registerDateOfBirth) ||
+              !String(registerCountry || "").trim() ||
+              !String(registerEmergencyContactName || "").trim() ||
+              !String(registerEmergencyContactPhone || "").trim() ||
+              !String(registerEmergencyContactRelation || "").trim() ||
+              !String(registerOccupation || "").trim() ||
               (!String(registerPhone || "").trim() && !String(registerEmail || "").trim())
             }
           />
         </Card>
       ) : null}
 
-      {feedback ? (
-        <Card style={{ borderColor: palette.primary, backgroundColor: palette.focus }}>
-          <Text style={{ color: palette.primary, fontWeight: "700" }}>{feedback}</Text>
-        </Card>
-      ) : null}
-
-      {loading ? (
+      {operationsView !== "overview" && loading ? (
         <LoadingCards count={2} />
-      ) : activeMode === "members" && canMemberLive && liveRows.length ? (
+      ) : operationsView !== "overview" && activeMode === "members" && canMemberLive && !kioskMode && liveRows.length ? (
         <View style={{ gap: spacing.sm }}>
           {liveRows.map((row, index) => (
             <Card key={row.id} style={{ gap: spacing.xs }}>
               <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
-                {kioskMode ? redactKioskLabel(formatChurchLifeMemberLabel(row, "Member"), index, "Member") : formatChurchLifeMemberLabel(row, "Member")}
+                {formatChurchLifeMemberLabel(row, "Member")}
               </Text>
               <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                {kioskMode ? "Member ID redacted" : row?.memberId || "No member ID"} • {String(row?.method || "USHER").toUpperCase()}
+                {row?.memberId || "No member ID"} • {String(row?.method || "USHER").toUpperCase()}
               </Text>
               <Text style={{ color: palette.muted, fontSize: typography.small }}>
                 Checked in: {formatDateTimeLabel(row?.checkedInAt)}
               </Text>
-              {!kioskMode && row?.notes ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{row.notes}</Text> : null}
+              {row?.notes ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{row.notes}</Text> : null}
             </Card>
           ))}
         </View>
-      ) : activeMode === "members" && canMemberLive ? (
-        <EmptyStateCard icon="✅" title="No check-ins yet" subtitle="Once you check in members, they appear here in real time." />
+      ) : operationsView !== "overview" && activeMode === "members" && canMemberLive && !kioskMode ? (
+        <EmptyStateCard icon="check" title="No check-ins yet" />
       ) : null}
 
-      <ErrorBanner message={error} />
+      {operationsView === "overview" ? <ErrorBanner message={error} /> : null}
     </Screen>
   );
 }
@@ -13260,7 +19778,7 @@ function AdminQrScreen({ navigation }) {
         setSelectedFundId(rows[0].id);
       }
     } catch (e) {
-      setError(e?.message || "Could not load funds");
+      setError(e?.message || "We could not load funds right now. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -13268,7 +19786,7 @@ function AdminQrScreen({ navigation }) {
 
   useEffect(() => {
     if (!profile) {
-      navigation.replace("Welcome");
+      navigation.replace("Login");
       return;
     }
     if (!isAdmin) {
@@ -13318,18 +19836,12 @@ function AdminQrScreen({ navigation }) {
 
   return (
     <Screen
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label="Church settings" variant="ghost" onPress={() => navigation.navigate("AdminChurch")} />
-        </View>
-      }
     >
       <BrandHeader />
       <TopHeroHeader
         tone="admin"
         badge="Admin Workspace"
         title="QR Codes"
-        subtitle="Generate QR donation links in three quick steps."
         churchName={profile?.churchName}
         actions={[
           {
@@ -13360,7 +19872,7 @@ function AdminQrScreen({ navigation }) {
                   backgroundColor: selectedFundId === f.id ? palette.primary : palette.focus,
                 }}
               >
-                <Text style={{ color: selectedFundId === f.id ? "#fff" : palette.text, fontWeight: "600" }}>
+                <Text style={{ color: selectedFundId === f.id ? palette.onPrimary : palette.text, fontWeight: "600" }}>
                   {f.name}
                 </Text>
               </Pressable>
@@ -13383,7 +19895,7 @@ function AdminQrScreen({ navigation }) {
           </View>
           <View style={{ width: "100%", gap: spacing.xs }}>
             <PrimaryButton label="Share QR link" variant="secondary" onPress={shareLink} />
-            <PrimaryButton label="Copy payload" variant="ghost" onPress={() => copyValue("Payload", JSON.stringify(qrPayload || {}))} />
+            <PrimaryButton label="Copy QR data" variant="ghost" onPress={() => copyValue("QR data", JSON.stringify(qrPayload || {}))} />
             <PrimaryButton label="Copy web link" variant="ghost" onPress={() => copyValue("Web link", webLink)} />
           </View>
           {deepLink ? (
@@ -13395,7 +19907,7 @@ function AdminQrScreen({ navigation }) {
       ) : null}
 
       {funds.length === 0 && !loading ? (
-        <EmptyStateCard icon="📱" title="No active funds" subtitle="Create and enable at least one fund before generating QR codes." />
+        <EmptyStateCard icon="phone" title="No active funds" />
       ) : null}
       <ErrorBanner message={error} />
     </Screen>
@@ -13420,6 +19932,7 @@ function AdminTransactionsScreen({ navigation }) {
   const [cashActionLoading, setCashActionLoading] = useState(false);
   const [rejectCashOpen, setRejectCashOpen] = useState(false);
   const [rejectCashNote, setRejectCashNote] = useState("");
+  const [rejectCashTxn, setRejectCashTxn] = useState(null);
 
   const isAdmin = isAdminRole(profile?.role);
 
@@ -13466,7 +19979,7 @@ function AdminTransactionsScreen({ navigation }) {
 
   useEffect(() => {
     if (!profile) {
-      navigation.replace("Welcome");
+      navigation.replace("Login");
       return;
     }
     if (!isAdmin) {
@@ -13540,7 +20053,7 @@ function AdminTransactionsScreen({ navigation }) {
     if (!selectedTxn) return;
     const paymentIntentId = selectedTxn.paymentIntentId || selectedTxn.payment_intent_id || null;
     if (!paymentIntentId) {
-      Alert.alert("Missing record id", "This cash record is missing a payment intent id. Refresh and try again.");
+      Alert.alert("Record not found", "Could not find this record. Refresh and try again.");
       return;
     }
     try {
@@ -13558,16 +20071,30 @@ function AdminTransactionsScreen({ navigation }) {
   };
 
   const onOpenRejectCash = () => {
+    if (!selectedTxn) return;
     setRejectCashNote("");
+    setRejectCashTxn(selectedTxn);
+    setSelectedTxn(null);
     setRejectCashOpen(true);
   };
 
+  const closeSelectedTxn = () => {
+    setSelectedTxn(null);
+  };
+
+  const closeRejectCash = () => {
+    setRejectCashOpen(false);
+    setRejectCashTxn(null);
+    setRejectCashNote("");
+  };
+
   const onRejectCash = async () => {
-    if (!selectedTxn) return;
-    const paymentIntentId = selectedTxn.paymentIntentId || selectedTxn.payment_intent_id || null;
+    const targetTxn = rejectCashTxn || selectedTxn || null;
+    if (!targetTxn) return;
+    const paymentIntentId = targetTxn.paymentIntentId || targetTxn.payment_intent_id || null;
     const note = String(rejectCashNote || "").trim();
     if (!paymentIntentId) {
-      Alert.alert("Missing record id", "This cash record is missing a payment intent id. Refresh and try again.");
+      Alert.alert("Record not found", "Could not find this record. Refresh and try again.");
       return;
     }
     if (!note) {
@@ -13580,6 +20107,7 @@ function AdminTransactionsScreen({ navigation }) {
       await rejectAdminCashGiving(paymentIntentId, note);
       Alert.alert("Rejected", "Cash record rejected.");
       setRejectCashOpen(false);
+      setRejectCashTxn(null);
       setSelectedTxn(null);
       await loadData();
     } catch (e) {
@@ -13592,10 +20120,7 @@ function AdminTransactionsScreen({ navigation }) {
   return (
     <Screen
       footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label={exporting ? "Exporting..." : "Export CSV (share)"} variant="secondary" onPress={onExportCsv} disabled={exporting} />
-          <PrimaryButton label="Church settings" variant="ghost" onPress={() => navigation.navigate("AdminChurch")} />
-        </View>
+        <PrimaryButton label={exporting ? "Exporting..." : "Export CSV (share)"} variant="secondary" onPress={onExportCsv} disabled={exporting} />
       }
     >
       <BrandHeader />
@@ -13603,7 +20128,6 @@ function AdminTransactionsScreen({ navigation }) {
         tone="admin"
         badge="Admin Workspace"
         title="Transactions"
-        subtitle="Review received donations and filter by period or fund."
         churchName={profile?.churchName}
         actions={[
           {
@@ -13633,8 +20157,8 @@ function AdminTransactionsScreen({ navigation }) {
           <QuickAmountChip label="7 days" active={hasQuickRange(7)} onPress={() => applyQuickRange(7)} />
           <QuickAmountChip label="30 days" active={hasQuickRange(30)} onPress={() => applyQuickRange(30)} />
         </ScrollView>
-        <TextField label="From date (YYYY-MM-DD)" value={fromDate} onChangeText={setFromDate} placeholder="2026-02-01" />
-        <TextField label="To date (YYYY-MM-DD)" value={toDate} onChangeText={setToDate} placeholder="2026-02-29" />
+        <TextField label="From date" value={fromDate} onChangeText={setFromDate} placeholder="2026-02-01" />
+        <TextField label="To date" value={toDate} onChangeText={setToDate} placeholder="2026-02-29" />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
           <Pressable
             onPress={() => setFundId("")}
@@ -13645,7 +20169,7 @@ function AdminTransactionsScreen({ navigation }) {
               backgroundColor: fundId ? palette.focus : palette.primary,
             }}
           >
-            <Text style={{ color: fundId ? palette.text : "#fff", fontWeight: "600" }}>All funds</Text>
+            <Text style={{ color: fundId ? palette.text : palette.onPrimary, fontWeight: "600" }}>All funds</Text>
           </Pressable>
           {funds.map((f) => (
             <Pressable
@@ -13658,7 +20182,7 @@ function AdminTransactionsScreen({ navigation }) {
                 backgroundColor: fundId === f.id ? palette.primary : palette.focus,
               }}
             >
-              <Text style={{ color: fundId === f.id ? "#fff" : palette.text, fontWeight: "600" }}>{f.name}</Text>
+              <Text style={{ color: fundId === f.id ? palette.onPrimary : palette.text, fontWeight: "600" }}>{f.name}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -13692,21 +20216,23 @@ function AdminTransactionsScreen({ navigation }) {
                   return <Text style={{ color: palette.muted }}>{persona.payerLabel}</Text>;
                 })()}
                 <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                  {String(t.provider || t.channel || "app").toUpperCase()} • {new Date(t.createdAt).toLocaleString()}
+                  {String(t.provider || t.channel || "app").toUpperCase()} • {formatDateTimeLabel(t.createdAt)}
                 </Text>
                 <Text style={{ color: palette.muted, fontSize: typography.small }}>{t.reference}</Text>
               </Card>
             </Pressable>
           ))}
           {txns.length === 0 ? (
-            <EmptyStateCard icon="📥" title="No transactions found" subtitle="Adjust filters or check again later." actionLabel="Clear fund filter" onAction={() => setFundId("")} />
+            <EmptyStateCard icon="inbox" title="No transactions found" actionLabel="Clear fund filter" onAction={() => setFundId("")} />
           ) : null}
         </ScrollView>
       )}
       <ErrorBanner message={error} />
 
-      <Modal transparent animationType="fade" visible={!!selectedTxn} onRequestClose={() => setSelectedTxn(null)}>
+      {selectedTxn ? (
+      <Modal transparent animationType="fade" visible onRequestClose={closeSelectedTxn}>
         <View style={styles.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeSelectedTxn} />
           <Card style={{ gap: spacing.md, width: "92%" }}>
             <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700" }}>
               {selectedTxn ? resolveTransactionPersona(selectedTxn).tag : "Transaction details"}
@@ -13725,7 +20251,7 @@ function AdminTransactionsScreen({ navigation }) {
             )}
             <Body>Provider: {String(selectedTxn?.provider || selectedTxn?.channel || "app").toUpperCase()}</Body>
             <Body>Status: {String(selectedTxn?.status || "PAID").toUpperCase()}</Body>
-            <Body>Created: {selectedTxn?.createdAt ? new Date(selectedTxn.createdAt).toLocaleString() : "-"}</Body>
+            <Body>Created: {formatDateTimeLabel(selectedTxn?.createdAt)}</Body>
             <Body>Reference: {selectedTxn?.reference || "-"}</Body>
             {selectedTxn && isCashPending(selectedTxn) ? (
               <Card style={{ gap: spacing.sm, borderColor: palette.border }}>
@@ -13756,17 +20282,38 @@ function AdminTransactionsScreen({ navigation }) {
                 <PrimaryButton label="Copy reference" variant="secondary" onPress={() => copyReference(selectedTxn?.reference)} />
               </View>
               <View style={{ flex: 1 }}>
-                <PrimaryButton label="Close" variant="ghost" onPress={() => setSelectedTxn(null)} />
+                <Pressable
+                  onPress={closeSelectedTxn}
+                  style={({ pressed }) => ({
+                    alignSelf: "center",
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: pressed ? palette.border : "transparent",
+                  })}
+                >
+                  <Text style={{ color: palette.muted, fontSize: 18, lineHeight: 20 }}>✕</Text>
+                </Pressable>
               </View>
             </View>
           </Card>
         </View>
       </Modal>
+      ) : null}
 
-      <Modal transparent animationType="fade" visible={rejectCashOpen} onRequestClose={() => setRejectCashOpen(false)}>
+      {rejectCashOpen ? (
+      <Modal transparent animationType="fade" visible onRequestClose={closeRejectCash}>
         <View style={styles.modalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={cashActionLoading ? undefined : closeRejectCash} />
           <Card style={{ gap: spacing.md, width: "92%" }}>
             <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700" }}>Reject cash record</Text>
+            {rejectCashTxn ? (
+              <Body muted>
+                {money(rejectCashTxn?.amount)} • {rejectCashTxn?.fundName || rejectCashTxn?.fundCode || "Fund"}
+              </Body>
+            ) : null}
             <Body muted>Provide a short note so the member understands what to fix.</Body>
             <TextField
               label="Rejection note"
@@ -13785,12 +20332,18 @@ function AdminTransactionsScreen({ navigation }) {
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <PrimaryButton label="Cancel" variant="ghost" onPress={() => setRejectCashOpen(false)} disabled={cashActionLoading} />
+                <PrimaryButton
+                  label="Cancel"
+                  variant="ghost"
+                  onPress={closeRejectCash}
+                  disabled={cashActionLoading}
+                />
               </View>
             </View>
           </Card>
         </View>
       </Modal>
+      ) : null}
     </Screen>
   );
 }
@@ -13833,11 +20386,13 @@ const styles = StyleSheet.create({
 function RootNavigator() {
   const { palette, spacing, typography } = useTheme();
   const { token, profile, booting, logout } = useContext(AuthContext);
+  const sessionToken = token || getToken();
   const navigationRef = useRef(null);
   const pendingGiveLinkRef = useRef(null);
   const pendingCheckInLinkRef = useRef(null);
   const pendingEventLinkRef = useRef(null);
   const pendingEventTicketLinkRef = useRef(null);
+  const handledNotificationResponseRef = useRef("");
   const inactivityTimerRef = useRef(null);
   const inactivityWarningTimerRef = useRef(null);
   const kioskLockTimerRef = useRef(null);
@@ -13857,11 +20412,11 @@ function RootNavigator() {
   const [kioskPinError, setKioskPinError] = useState("");
   const [googleSignupCompletionPending, setGoogleSignupCompletionPending] = useState(false);
   const isPrivilegedSession = isStaffRole(profile?.role, profile);
-  const kioskSession = !!token && isKioskMode(profile);
+  const kioskSession = !!sessionToken && isKioskMode(profile);
   const profileCompletionMissing = useMemo(() => getMissingRequiredProfileKeys(profile || {}), [profile]);
   const memberHasChurch = !!(profile?.organizationId || profile?.churchId);
   const requiresGoogleProfileCompletionGate =
-    !!token &&
+    !!sessionToken &&
     googleSignupCompletionPending &&
     !kioskSession &&
     !isStaffRole(profile?.role, profile) &&
@@ -13889,7 +20444,7 @@ function RootNavigator() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!token) {
+    if (!sessionToken) {
       setGoogleSignupCompletionPending(false);
       return () => {
         cancelled = true;
@@ -13910,9 +20465,9 @@ function RootNavigator() {
     return () => {
       cancelled = true;
     };
-  }, [token, profile?.id]);
+  }, [sessionToken, profile?.id]);
 
-  const initialRoute = token
+  const initialRoute = sessionToken
     ? kioskSession
       ? "AdminCheckIns"
       : requiresGoogleProfileCompletionGate
@@ -13924,9 +20479,9 @@ function RootNavigator() {
       : memberHasChurch
         ? resolveMemberHomeRoute(profile)
         : "JoinChurch"
-    : "Welcome";
+    : "Login";
 
-  const navKey = token
+  const navKey = sessionToken
     ? kioskSession
       ? "kiosk"
       : requiresGoogleProfileCompletionGate
@@ -13938,7 +20493,7 @@ function RootNavigator() {
       : memberHasChurch
         ? "home"
         : "join"
-    : "welcome";
+    : "auth";
 
   useEffect(() => {
     if (!token) return;
@@ -13982,7 +20537,7 @@ function RootNavigator() {
     memberHasChurch,
     profile,
     profile?.role,
-    token,
+    sessionToken,
   ]);
 
   const applyGiveLink = useCallback((payload) => {
@@ -13993,7 +20548,7 @@ function RootNavigator() {
     const fundCode = payload.fundCode ? String(payload.fundCode).trim() : "";
     const amount = payload.amount;
 
-    if (!token) {
+    if (!sessionToken) {
       pendingGiveLinkRef.current = { joinCode, fundCode: fundCode || null, amount: amount || null };
       navigationRef.current.navigate("Login");
       return true;
@@ -14001,10 +20556,14 @@ function RootNavigator() {
 
     if (joinCode) {
       pendingGiveLinkRef.current = null;
-      navigationRef.current.navigate("ExternalGiving", {
-        joinCode: joinCode || undefined,
-        fundCode: fundCode || undefined,
-        amount: amount || undefined,
+      navigationRef.current.navigate("MemberTabs", {
+        screen: "Give",
+        params: {
+          givingMode: "EXTERNAL",
+          joinCode: joinCode || undefined,
+          fundCode: fundCode || undefined,
+          amount: amount || undefined,
+        },
       });
       return true;
     }
@@ -14022,33 +20581,34 @@ function RootNavigator() {
       amount: amount || undefined,
     });
     return true;
-  }, [kioskSession, profile?.organizationId || profile?.churchId, token]);
+  }, [kioskSession, profile?.organizationId || profile?.churchId, sessionToken]);
 
-  const applyCheckInLink = useCallback((payload) => {
+  const applyServiceActionLink = useCallback((payload) => {
     if (!payload || !navigationRef.current) return false;
     const serviceId = String(payload.serviceId || "").trim();
+    const normalizedAction = normalizeServiceNotificationAction(payload.openAction || payload.action || "checkin");
     if (!UUID_REGEX.test(serviceId)) return false;
 
-    if (!token) {
-      pendingCheckInLinkRef.current = { serviceId };
+    if (!sessionToken) {
+      pendingCheckInLinkRef.current = { serviceId, openAction: normalizedAction };
       navigationRef.current.navigate("Login");
       return true;
     }
 
     if (!(profile?.organizationId || profile?.churchId)) {
-      pendingCheckInLinkRef.current = { serviceId };
+      pendingCheckInLinkRef.current = { serviceId, openAction: normalizedAction };
       navigationRef.current.navigate("JoinChurch", { mode: "join" });
       return true;
     }
 
     pendingCheckInLinkRef.current = null;
     navigationRef.current.navigate("ChurchLife", {
-      openAction: "checkin",
+      openAction: normalizedAction,
       serviceId,
-      source: "service_checkin_link",
+      source: normalizedAction === "apologies" ? "service_apology_link" : "service_checkin_link",
     });
     return true;
-  }, [profile?.organizationId || profile?.churchId, token]);
+  }, [profile?.organizationId || profile?.churchId, sessionToken]);
 
   const applyEventLink = useCallback((payload) => {
     if (!payload || !navigationRef.current) return false;
@@ -14056,7 +20616,7 @@ function RootNavigator() {
     const eventId = String(payload.eventId || "").trim();
     if (!UUID_REGEX.test(eventId)) return false;
 
-    if (!token) {
+    if (!sessionToken) {
       pendingEventLinkRef.current = { eventId };
       navigationRef.current.navigate("Login");
       return true;
@@ -14075,7 +20635,7 @@ function RootNavigator() {
       source: "event_link",
     });
     return true;
-  }, [profile?.organizationId || profile?.churchId, token]);
+  }, [profile?.organizationId || profile?.churchId, sessionToken]);
 
   const applyEventTicketLink = useCallback((payload) => {
     if (!payload || !navigationRef.current) return false;
@@ -14083,7 +20643,7 @@ function RootNavigator() {
     const ticket = extractEventTicketTokenFromValue(payload.ticket || payload.ticketToken || payload.value || "");
     if (!ticket) return false;
 
-    if (!token) {
+    if (!sessionToken) {
       pendingEventTicketLinkRef.current = { ticket };
       navigationRef.current.navigate("Login");
       return true;
@@ -14114,7 +20674,7 @@ function RootNavigator() {
       source: "event_ticket_link",
     });
     return true;
-  }, [profile, profile?.organizationId || profile?.churchId, profile?.role, token]);
+  }, [profile, profile?.organizationId || profile?.churchId, profile?.role, sessionToken]);
 
   const handleIncomingUrl = useCallback((url) => {
     if (!url || !navigationRef.current) return;
@@ -14140,6 +20700,7 @@ function RootNavigator() {
 
       const paymentIntentId = parsed.searchParams.get("pi");
       const mPaymentId = parsed.searchParams.get("mp");
+      const provider = host.includes("paystack") || path.includes("/paystack/") ? "paystack" : "payfast";
       const isCancel = path.endsWith("/cancel") || path === "/cancel";
 
       if (isCancel) {
@@ -14152,6 +20713,7 @@ function RootNavigator() {
           intent: {
             paymentIntentId,
             mPaymentId: mPaymentId || null,
+            provider,
           },
         });
       }
@@ -14204,7 +20766,8 @@ function RootNavigator() {
       );
     const checkInServiceId = String(parsed.searchParams.get("serviceId") || parsed.searchParams.get("service") || "").trim();
     if ((isCustomCheckInLink || isUniversalCheckInLink) && UUID_REGEX.test(checkInServiceId)) {
-      applyCheckInLink({ serviceId: checkInServiceId });
+      const checkInAction = String(parsed.searchParams.get("openAction") || parsed.searchParams.get("action") || "checkin").trim().toLowerCase();
+      applyServiceActionLink({ serviceId: checkInServiceId, openAction: checkInAction });
       return;
     }
 
@@ -14229,7 +20792,7 @@ function RootNavigator() {
       fundCode: fundCode || null,
       amount: Number.isFinite(amount) && amount > 0 ? amount : null,
     });
-  }, [applyCheckInLink, applyEventLink, applyEventTicketLink, applyGiveLink, token]);
+  }, [applyEventLink, applyEventTicketLink, applyGiveLink, applyServiceActionLink, token]);
 
   useEffect(() => {
     const processIncomingUrl = (url) => {
@@ -14239,11 +20802,63 @@ function RootNavigator() {
 
     Linking.getInitialURL()
       .then((url) => processIncomingUrl(url))
-      .catch(() => {});
+      .catch(() => { /* best-effort: deep link unavailable on this platform/build — app opens normally */ });
 
     const sub = Linking.addEventListener("url", ({ url }) => processIncomingUrl(url));
     return () => sub.remove();
   }, [handleIncomingUrl]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let subscription = null;
+
+    const routeNotificationResponse = (response) => {
+      const notification = response?.notification;
+      const requestId = String(notification?.request?.identifier || response?.actionIdentifier || "").trim();
+      const payload = notification?.request?.content?.data || {};
+      const serviceId = String(payload?.serviceId || "").trim();
+      const actionIdentifier = String(response?.actionIdentifier || "").trim();
+      let openAction = String(payload?.openAction || payload?.action || "checkin").trim().toLowerCase();
+      if (actionIdentifier === SERVICE_NOTIFICATION_ACTION_CHECKIN) openAction = "checkin";
+      if (actionIdentifier === SERVICE_NOTIFICATION_ACTION_APOLOGY) openAction = "apologies";
+      if (!UUID_REGEX.test(serviceId)) return false;
+
+      openAction = normalizeServiceNotificationAction(openAction);
+      const actionDeepLinks = payload?.actionDeepLinks && typeof payload.actionDeepLinks === "object" && !Array.isArray(payload.actionDeepLinks)
+        ? payload.actionDeepLinks
+        : {};
+      const actionDeepLink = String(actionDeepLinks?.[openAction] || "").trim();
+      const dedupeKey = `${requestId}:${serviceId}:${openAction}`;
+      if (handledNotificationResponseRef.current === dedupeKey) return true;
+      handledNotificationResponseRef.current = dedupeKey;
+      if (actionDeepLink) {
+        setTimeout(() => handleIncomingUrl(actionDeepLink), 0);
+        return true;
+      }
+      return applyServiceActionLink({ serviceId, openAction });
+    };
+
+    (async () => {
+      const mods = await loadNotificationModules();
+      if (cancelled || !mods?.Notifications) return;
+      const { Notifications } = mods;
+      await ensureServiceNotificationCategory(Notifications);
+      if (typeof Notifications.addNotificationResponseReceivedListener === "function") {
+        subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+          routeNotificationResponse(response);
+        });
+      }
+      if (typeof Notifications.getLastNotificationResponseAsync === "function") {
+        const response = await Notifications.getLastNotificationResponseAsync().catch(() => null);
+        if (!cancelled && response) routeNotificationResponse(response);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (subscription?.remove) subscription.remove();
+    };
+  }, [applyServiceActionLink]);
 
   useEffect(() => {
     if (!token) return;
@@ -14272,11 +20887,11 @@ function RootNavigator() {
     if (!pendingCheckInLinkRef.current) return;
     const t = setTimeout(() => {
       if (pendingCheckInLinkRef.current) {
-        applyCheckInLink(pendingCheckInLinkRef.current);
+        applyServiceActionLink(pendingCheckInLinkRef.current);
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [applyCheckInLink, profile?.organizationId || profile?.churchId, profile?.role, token]);
+  }, [applyServiceActionLink, profile?.organizationId || profile?.churchId, profile?.role, token]);
 
   useEffect(() => {
     if (!token) return;
@@ -14628,20 +21243,23 @@ function RootNavigator() {
                 : undefined
             }
           />
-          <Stack.Screen name="Give" component={GiveScreen} />
-          <Stack.Screen name="ExternalGiving" component={ExternalGivingScreen} />
-          <Stack.Screen name="ChurchLife" component={ChurchLifeScreen} />
+          <Stack.Screen name="MemberTabs" component={MemberTabsNavigator} options={{ animation: GIVING_MODE_ROUTE_ANIMATION }} />
+          <Stack.Screen name="Give" component={MemberTabRedirectScreen} options={{ animation: GIVING_MODE_ROUTE_ANIMATION }} />
+          <Stack.Screen name="ExternalGiving" component={ExternalGivingScreen} options={{ animation: GIVING_MODE_ROUTE_ANIMATION }} />
+          <Stack.Screen name="ChurchLife" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen name="Confirm" component={ConfirmScreen} />
           <Stack.Screen name="GivingLink" component={GivingLinkScreen} />
+          <Stack.Screen name="PaymentCheckout" component={PaymentCheckoutScreen} options={{ headerShown: false, animation: "slide_from_bottom" }} />
           <Stack.Screen name="Pending" component={PendingScreen} />
           <Stack.Screen name="Success" component={SuccessScreen} />
           <Stack.Screen name="CashReceipt" component={CashReceiptScreen} />
           <Stack.Screen name="MemberTransactions" component={MemberTransactionsScreen} />
           <Stack.Screen name="RecurringGivings" component={RecurringGivingsScreen} />
-          <Stack.Screen name="Notifications" component={NotificationsScreen} />
+          <Stack.Screen name="Notifications" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen
             name="Profile"
-            component={ProfileScreen}
+            component={MemberTabRedirectScreen}
+            options={{ animation: "fade" }}
             initialParams={
               requiresGoogleProfileCompletionGate && memberHasChurch
                 ? {
@@ -14652,7 +21270,14 @@ function RootNavigator() {
                 : undefined
             }
           />
-          <Stack.Screen name="PastorCenter" component={PastorCenterScreen} />
+          <Stack.Screen name="PastorHome" component={PastorHomeScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="PastorServices" component={PastorServicesScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="PastorCare" component={PastorCareScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="PastorComms" component={PastorCommsScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="PastorMore" component={PastorMoreScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="ServiceComposerScreen" component={ServiceComposerScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="BroadcastComposerScreen" component={BroadcastComposerScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="CareDetailScreen" component={CareDetailScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="AdminChurch" component={AdminChurchScreen} />
           <Stack.Screen name="AdminFunds" component={AdminFundsScreen} />
           <Stack.Screen name="AdminCheckIns" component={AdminCheckInsScreen} />
@@ -14761,8 +21386,21 @@ function RootNavigator() {
 }
 
 export default function App() {
-  console.log("[boot] App render");
+  if (__DEV__) console.log("[boot] App render");
 
+  const [fontsLoaded] = useFonts({
+    // Brand — Codec Pro full family.
+    // Codec Pro names are non-standard: "Bold" is 500, "ExtraBold" is 600,
+    // "Heavy" is 700 (the real bold used for headings), and "Fat" is 900
+    // (the wordmark weight). Keys below match OS/2 weight class.
+    CodecPro_400Regular:  require("./assets/fonts/CodecPro-Regular.ttf"),
+    CodecPro_400Italic:   require("./assets/fonts/CodecPro-Italic.ttf"),
+    CodecPro_500Medium:   require("./assets/fonts/CodecPro-Bold.ttf"),
+    CodecPro_600SemiBold: require("./assets/fonts/CodecPro-ExtraBold.ttf"),
+    CodecPro_700Bold:     require("./assets/fonts/CodecPro-Heavy.ttf"),
+    CodecPro_700BoldItalic: require("./assets/fonts/CodecPro-HeavyItalic.ttf"),
+    CodecPro_900Black:    require("./assets/fonts/CodecPro-Fat.ttf"),
+  });
   const [showBoot, setShowBoot] = useState(true);
   const otaSyncRef = useRef({
     running: false,
@@ -14771,7 +21409,7 @@ export default function App() {
   });
 
   const runOtaSync = useCallback(async ({ force = false } = {}) => {
-    if (__DEV__ || !Updates?.isEnabled) return;
+    if (__DEV__ || Constants?.appOwnership === "expo" || !Updates?.isEnabled) return;
 
     const now = Date.now();
     const state = otaSyncRef.current;
@@ -14797,14 +21435,14 @@ export default function App() {
       state.appliedUpdateId = nextUpdateId || String(now);
       await Updates.reloadAsync();
     } catch (err) {
-      console.log("[ota] sync skipped", err?.message || err);
+      if (__DEV__) console.log("[ota] sync skipped", err?.message || err);
     } finally {
       state.running = false;
     }
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => setShowBoot(false), 1800);
+    const t = setTimeout(() => setShowBoot(false), 3000);
     return () => clearTimeout(t);
   }, []);
 
@@ -14820,17 +21458,19 @@ export default function App() {
     };
   }, [runOtaSync]);
 
-  if (showBoot) {
+  if (showBoot || !fontsLoaded) {
     return <BootScreen />;
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <AuthProvider>
-          <RootNavigator />
-        </AuthProvider>
-      </SafeAreaProvider>
-    </View>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <AuthProvider>
+            <RootNavigator />
+          </AuthProvider>
+        </SafeAreaProvider>
+      </View>
+    </GestureHandlerRootView>
   );
 }

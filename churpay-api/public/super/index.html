@@ -3,42 +3,84 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="Churpay super admin portal" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Churpay Super" />
   <title>Churpay Super Admin Portal</title>
   <script>
     (function () {
-      const THEME_KEY = "churpay.admin.theme";
+      const THEME_KEY = "churpay.admin.theme.vessel";
       const systemThemeQuery = "(prefers-color-scheme: dark)";
       const media = window.matchMedia ? window.matchMedia(systemThemeQuery) : null;
       try {
-        const rawPreference = String(window.localStorage.getItem(THEME_KEY) || "system").toLowerCase();
-        const preference = rawPreference === "light" || rawPreference === "dark" || rawPreference === "system"
-          ? rawPreference
-          : "system";
-        const resolvedTheme = preference === "system"
-          ? (media && media.matches ? "dark" : "light")
-          : preference;
+        const rawPreference = String(window.localStorage.getItem(THEME_KEY) || "light").toLowerCase();
+        const preference = rawPreference === "dark" ? "dark" : "light";
+        const resolvedTheme = preference;
         document.documentElement.setAttribute("data-theme", resolvedTheme);
       } catch (_err) {
-        const fallbackTheme = media && media.matches ? "dark" : "light";
-        document.documentElement.setAttribute("data-theme", fallbackTheme);
+        document.documentElement.setAttribute("data-theme", "light");
       }
     })();
   </script>
-  <link rel="icon" type="image/svg+xml" href="/assets/brand/churpay-logo.svg?v=20260216e" />
-  <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260314f" />
+  <link rel="icon" type="image/png" href="/favicon.png?v=20260509favicon2" />
+  <link rel="shortcut icon" href="/favicon.png?v=20260509favicon2" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260509favicon2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <style>
+    /* Brand — Codec Pro full family. Local files, served from /super/fonts.
+       Codec's naming is non-standard: "Bold" is 500, "Heavy" is 700, "Fat" is 900. */
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/super/fonts/CodecPro-Regular.ttf") format("truetype");
+      font-weight: 400; font-style: normal; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/super/fonts/CodecPro-Italic.ttf") format("truetype");
+      font-weight: 400; font-style: italic; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/super/fonts/CodecPro-Bold.ttf") format("truetype");
+      font-weight: 500; font-style: normal; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/super/fonts/CodecPro-ExtraBold.ttf") format("truetype");
+      font-weight: 600; font-style: normal; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/super/fonts/CodecPro-Heavy.ttf") format("truetype");
+      font-weight: 700; font-style: normal; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/super/fonts/CodecPro-HeavyItalic.ttf") format("truetype");
+      font-weight: 700; font-style: italic; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/super/fonts/CodecPro-Fat.ttf") format("truetype");
+      font-weight: 900; font-style: normal; font-display: swap;
+    }
+  </style>
+  <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260509transparent1" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
-    <img src="/assets/brand/churpay-logo.svg?v=20260216e" alt="Churpay" class="loading-logo" data-logo />
-    <p>Loading super admin portal...</p>
+    <img src="/assets/brand/churpay-mark.png?v=20260509transparent1" alt="Churpay" class="loading-logo loading-logo-mark" data-logo />
   </div>
 
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <dialog id="confirmDialog" class="confirm-dialog">
+  <dialog id="confirmDialog" class="confirm-dialog confirm-dialog-wide workspace-prompt-dialog">
     <form method="dialog" class="confirm-card dialog-form">
       <div class="dialog-head">
         <h3 id="confirmTitle">Confirm action</h3>
@@ -51,16 +93,18 @@
     </form>
   </dialog>
 
-  <dialog id="promptDialog" class="confirm-dialog">
+  <dialog id="promptDialog" class="confirm-dialog confirm-dialog-wide workspace-prompt-dialog">
     <form method="dialog" class="confirm-card dialog-form">
       <div class="dialog-head">
         <h3 id="promptTitle">Enter details</h3>
         <p id="promptBody" class="confirm-copy">Please enter a value.</p>
       </div>
       <div class="dialog-body">
+        <div id="promptDetail" class="confirm-detail hidden"></div>
         <label class="field">
           <span id="promptLabel">Value</span>
           <input id="promptInput" type="text" placeholder="Type here..." />
+          <textarea id="promptTextarea" class="hidden" rows="6" placeholder="Type here..."></textarea>
         </label>
       </div>
       <menu class="dialog-foot">
@@ -70,7 +114,7 @@
     </form>
   </dialog>
 
-  <dialog id="messageDialog" class="confirm-dialog">
+  <dialog id="messageDialog" class="confirm-dialog confirm-dialog-wide workspace-prompt-dialog">
     <form method="dialog" class="confirm-card dialog-form">
       <div class="dialog-head">
         <h3 id="messageTitle">Message</h3>
@@ -92,22 +136,10 @@
         <div class="super-form-head-copy">
           <p class="form-kicker">Church profile</p>
           <h3 id="churchDialogTitle">Create church</h3>
-          <p id="churchDialogMeta" class="meta-line">Set up the church identity here, then continue into bank accounts and access from the workspace detail panel.</p>
+          <p id="churchDialogMeta" class="meta-line">Set up the church's name, join code, and status.</p>
         </div>
       </div>
       <div class="dialog-body super-form-body">
-        <aside class="super-form-aside">
-          <div class="super-form-aside-copy">
-            <p class="form-kicker">Why this form</p>
-            <h4>Use a full surface for church setup</h4>
-            <p>Church records are operational profiles, so this form gives identity and activation state enough room to be reviewed calmly before saving.</p>
-          </div>
-          <ul class="super-form-aside-list">
-            <li>Name and join code stay together as the core identity pair.</li>
-            <li>Activation remains visible without being cramped into the same small dialog rhythm as confirm flows.</li>
-            <li>Advanced profile tools like bank accounts and accountant access remain in the main church workspace after save.</li>
-          </ul>
-        </aside>
         <div class="super-form-main">
           <section class="super-form-section">
             <div class="super-form-section-head">
@@ -115,7 +147,6 @@
                 <p class="form-kicker">Identity</p>
                 <h4>Church details</h4>
               </div>
-              <p class="meta-line">Keep the public-facing church name and internal join code aligned.</p>
             </div>
             <div class="form-grid super-form-grid">
               <label class="field">
@@ -134,14 +165,14 @@
                 <p class="form-kicker">Platform state</p>
                 <h4>Activation</h4>
               </div>
-              <p class="meta-line">Use this state to control whether the church is live in the portfolio.</p>
+              <p class="meta-line">Controls whether this church appears as active.</p>
             </div>
             <div class="super-form-toggle-card">
               <label class="field field-checkbox super-form-toggle">
                 <input id="churchDialogActive" type="checkbox" checked />
                 <span>Active</span>
               </label>
-              <p class="meta-line">Disabled churches remain visible in Super but should not be treated as active operating churches.</p>
+              <p class="meta-line">Inactive churches remain visible but won't operate.</p>
             </div>
           </section>
         </div>
@@ -153,6 +184,42 @@
     </form>
   </dialog>
 
+  <dialog id="adminInviteDialog" class="confirm-dialog confirm-dialog-wide super-form-dialog">
+    <form method="dialog" class="confirm-card dialog-form super-form-card church-form-card" id="adminInviteDialogForm">
+      <div class="dialog-head super-form-head">
+        <div class="super-form-head-copy">
+          <p class="form-kicker">Church admin</p>
+          <h3 id="adminInviteDialogTitle">Invite admin</h3>
+          <p id="adminInviteDialogMeta" class="meta-line">Add an admin to this church. A temporary password will be issued.</p>
+        </div>
+      </div>
+      <div class="dialog-body super-form-body">
+        <section class="super-form-section">
+          <div class="form-grid super-form-grid">
+            <label class="field field-full-span">
+              <span>Full name *</span>
+              <input id="adminInviteFullName" type="text" placeholder="Jane Smith" required />
+            </label>
+            <label class="field">
+              <span>Phone</span>
+              <input id="adminInvitePhone" type="tel" placeholder="+27 81 234 5678" />
+            </label>
+            <label class="field">
+              <span>Email</span>
+              <input id="adminInviteEmail" type="email" placeholder="jane@church.org" />
+            </label>
+          </div>
+          <p class="meta-line">Phone or email is required. Both may be provided.</p>
+        </section>
+        <div id="adminInviteResult" class="super-invite-result"></div>
+      </div>
+      <menu class="dialog-foot super-form-foot">
+        <button type="submit" value="cancel" class="btn ghost">Cancel</button>
+        <button id="adminInviteSaveBtn" type="submit" value="ok" class="btn primary">Send invite</button>
+      </menu>
+    </form>
+  </dialog>
+
   <dialog id="churchBankDialog" class="confirm-dialog confirm-dialog-wide">
     <form method="dialog" class="confirm-card dialog-form" id="churchBankDialogForm" style="width:100%;">
       <div class="dialog-head">
@@ -160,7 +227,7 @@
         <p id="churchBankDialogMeta" class="meta-line">Update bank account details for payouts.</p>
       </div>
       <div class="dialog-body">
-        <div id="churchBankAccountsList" class="meta-stack" style="gap:14px;"></div>
+        <div id="churchBankAccountsList" class="meta-stack meta-stack-lg"></div>
         <button id="churchBankAddAccountBtn" type="button" class="btn ghost full">Add bank account</button>
       </div>
       <menu class="dialog-foot">
@@ -194,15 +261,15 @@
             <span>Admin phone</span>
             <input id="onboardingEditAdminPhone" type="text" required />
           </label>
-          <label class="field" style="grid-column: 1 / -1;">
+          <label class="field field-full-span">
             <span>Admin email</span>
             <input id="onboardingEditAdminEmail" type="email" required />
           </label>
         </div>
-        <div class="meta-stack" style="gap:10px;">
-          <h4 style="margin:0;">Bank accounts</h4>
-          <p class="meta-line" style="margin:0;">Add up to 5 accounts. Choose one primary account.</p>
-          <div id="onboardingBankAccountsList" class="meta-stack" style="gap:14px;"></div>
+        <div class="meta-stack meta-stack-sm dialog-section-head">
+          <h4>Bank accounts</h4>
+          <p class="meta-line">Add up to 5 accounts. Choose one primary account.</p>
+          <div id="onboardingBankAccountsList" class="meta-stack meta-stack-lg"></div>
           <button id="onboardingAddBankAccountBtn" type="button" class="btn ghost full">Add bank account</button>
         </div>
       </div>
@@ -215,7 +282,10 @@
 
   <dialog id="qrDialog" class="confirm-dialog">
     <form method="dialog" class="confirm-card">
-      <h3>Fund QR</h3>
+      <div class="dialog-head">
+        <h3 id="qrDialogTitle">Fund QR</h3>
+        <button type="submit" value="cancel" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
+      </div>
       <div class="meta-stack">
         <label class="field">
           <span>Church</span>
@@ -226,11 +296,11 @@
           <input id="qrFundName" type="text" readonly />
         </label>
         <label class="field">
-          <span>Payload</span>
+          <span>QR data</span>
           <textarea id="qrPayload" rows="3" readonly></textarea>
         </label>
         <label class="field">
-          <span>Deep link</span>
+          <span>App link</span>
           <input id="qrDeepLink" type="text" readonly />
         </label>
         <label class="field">
@@ -239,24 +309,25 @@
         </label>
       </div>
       <menu>
-        <button id="copyQrPayloadBtn" type="button" class="btn ghost">Copy payload</button>
+        <button id="copyQrPayloadBtn" type="button" class="btn ghost">Copy QR data</button>
         <button id="copyQrWebBtn" type="button" class="btn ghost">Copy web link</button>
-        <button type="submit" value="cancel" class="btn primary">Close</button>
       </menu>
     </form>
   </dialog>
 
   <dialog id="documentPreviewDialog" class="confirm-dialog confirm-dialog-wide">
     <form method="dialog" class="confirm-card" style="width:100%;">
-      <h3 id="documentPreviewTitle">Document preview</h3>
+      <div class="dialog-head">
+        <h3 id="documentPreviewTitle">Document preview</h3>
+        <button type="submit" value="cancel" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
+      </div>
       <div class="meta-stack">
         <p id="documentPreviewMeta" class="meta-line">Loading document...</p>
-        <div id="documentPreviewContainer" style="min-height:65vh;border:1px solid var(--cp-line, rgba(255,255,255,.2));border-radius:12px;overflow:hidden;background:rgba(255,255,255,.02);"></div>
+        <div id="documentPreviewContainer" class="document-preview-frame"></div>
       </div>
       <menu>
         <a id="documentPreviewOpenNewTab" class="btn ghost" href="#" target="_blank" rel="noopener noreferrer">Open in new tab</a>
         <a id="documentPreviewDownloadLink" class="btn ghost" href="#" download>Download</a>
-        <button type="submit" value="cancel" class="btn primary">Close</button>
       </menu>
     </form>
   </dialog>
@@ -313,7 +384,10 @@
           <h3 id="memberActionsTitle">Member actions</h3>
           <p id="memberActionsMeta" class="meta-line">Choose what you want to update.</p>
         </div>
-        <span id="memberActionsRoleBadge" class="member-edit-role-chip">MEMBER</span>
+        <div class="member-actions-header-actions">
+          <span id="memberActionsRoleBadge" class="member-edit-role-chip">MEMBER</span>
+          <button type="submit" value="cancel" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
+        </div>
       </header>
       <div class="member-actions-grid">
         <button id="memberActionsEditBtn" type="button" class="btn ghost">Edit details</button>
@@ -322,9 +396,6 @@
         <button id="memberActionsResetBtn" type="button" class="btn ghost">Reset password</button>
         <button id="memberActionsDeleteBtn" type="button" class="btn danger">Delete inactive member</button>
       </div>
-      <menu>
-        <button type="submit" value="cancel" class="btn primary">Close</button>
-      </menu>
     </form>
   </dialog>
 
@@ -355,7 +426,7 @@
     <form method="dialog" class="confirm-card member-input-card dialog-form" id="memberDobDialogForm">
       <div class="dialog-head">
         <h3 id="memberDobDialogTitle">Edit DOB</h3>
-        <p id="memberDobDialogMeta" class="meta-line">Set date of birth in YYYY-MM-DD format.</p>
+        <p id="memberDobDialogMeta" class="meta-line">Set or update date of birth.</p>
       </div>
       <div class="dialog-body">
         <label class="field">
@@ -402,32 +473,34 @@
 
   <section id="appView" class="app-shell hidden">
     <div id="sidebarOverlay" class="sidebar-overlay"></div>
-    <aside id="sidebar" class="sidebar">
+    <aside id="sidebar" class="sidebar sb">
       <a href="/super/" class="sidebar-logo" aria-label="Churpay super admin home">
-        <img src="/assets/brand/churpay-logo.svg?v=20260216e" alt="Churpay" class="logo-full" data-logo />
+        <span class="sidebar-brand-lockup sb-lock">
+          <img src="/assets/brand/churpay-logo-light.svg?v=20260509transparent1" alt="Churpay" class="sidebar-wordmark sidebar-wordmark-image sb-wm" data-logo />
+        </span>
       </a>
-      <div class="sidebar-divider"></div>
+      <div class="sidebar-divider sb-div"></div>
       <nav id="navTabs" class="sidebar-nav" aria-label="Super admin navigation">
-        <p class="meta-line" style="margin:0 0 6px; padding:0 14px; font-size:11px; letter-spacing:0.08em; text-transform:uppercase;">Core</p>
-        <button class="nav-link active" data-tab="dashboard" type="button">Overview</button>
-        <button class="nav-link" data-tab="analytics" type="button">Revenue</button>
-        <button class="nav-link" data-tab="churches" type="button">Churches</button>
-        <button class="nav-link" data-tab="onboarding" type="button">
+        <div class="sb-label">Core</div>
+        <button class="nav-link ni active" data-tab="dashboard" type="button">Overview</button>
+        <button class="nav-link ni" data-tab="analytics" type="button">Revenue</button>
+        <button class="nav-link ni" data-tab="churches" type="button">Churches</button>
+        <button class="nav-link ni" data-tab="onboarding" type="button">
           <span>Onboarding</span>
           <span id="onboardingPendingBadge" class="nav-count-badge hidden" aria-live="polite">0</span>
         </button>
-        <button class="nav-link" data-tab="bookings" type="button">Growth Ops</button>
-        <button class="nav-link" data-tab="settings" type="button">Platform</button>
-        <div class="sidebar-divider" style="margin:6px 0 4px;"></div>
-        <p class="meta-line" style="margin:0 0 6px; padding:0 14px; font-size:11px; letter-spacing:0.08em; text-transform:uppercase;">Tools</p>
-        <button class="nav-link" data-tab="transactions" type="button">Transactions</button>
-        <button class="nav-link" data-tab="funds" type="button">Funds</button>
-        <button class="nav-link" data-tab="jobs" type="button">Jobs</button>
-        <button class="nav-link" data-tab="members" type="button">Members</button>
-        <button class="nav-link" data-tab="audit" type="button">Audit Logs</button>
+        <button class="nav-link ni" data-tab="bookings" type="button">Growth Ops</button>
+        <button class="nav-link ni" data-tab="settings" type="button">Settings</button>
+        <div class="sidebar-divider"></div>
+        <div class="sb-label">Tools</div>
+        <button class="nav-link ni" data-tab="transactions" type="button">Transactions</button>
+        <button class="nav-link ni" data-tab="funds" type="button">Funds</button>
+        <button class="nav-link ni" data-tab="jobs" type="button">Jobs</button>
+        <button class="nav-link ni" data-tab="members" type="button">Members</button>
+        <button class="nav-link ni" data-tab="audit" type="button">Audit Logs</button>
       </nav>
-      <div class="sidebar-footer">
-        <button id="themeToggleBtn" type="button" class="btn ghost full">Switch to light mode</button>
+      <div class="sidebar-footer sb-ft">
+        <span>v2.0 · Super Admin</span>
       </div>
     </aside>
 
@@ -439,7 +512,6 @@
             <span></span>
             <span></span>
           </button>
-          <img src="/assets/brand/churpay-logo.svg?v=20260216e" alt="Churpay" class="topbar-logo" data-logo />
           <div>
             <p id="pageKicker" class="page-kicker">Super Admin Portal</p>
             <h1 id="pageTitle">Overview</h1>
@@ -450,21 +522,13 @@
             <div id="superName" class="identity-main">Super Admin</div>
             <div id="superMeta" class="identity-sub">Platform-wide control</div>
           </div>
+          <button id="themeToggleBtn" class="btn ghost" type="button">Switch to dark mode</button>
           <button id="refreshBtn" class="btn ghost" type="button">Refresh</button>
           <button id="logoutBtn" class="btn danger" type="button">Log out</button>
         </div>
       </header>
 
       <div id="statusInline" class="status-inline hidden"></div>
-      <section id="workspaceDock" class="workspace-dock hidden" aria-label="Workspace shortcuts">
-        <div class="workspace-dock-head">
-          <div>
-            <p id="workspaceDockLabel" class="meta-line">Workspace flow</p>
-            <h2 id="workspaceDockTitle" class="workspace-dock-title">Core workspaces</h2>
-          </div>
-        </div>
-        <div id="workspaceDockActions" class="workspace-tab-strip"></div>
-      </section>
 
       <main class="content">
         <section id="panel-dashboard" class="panel super-overview-panel">
@@ -474,50 +538,58 @@
               <div class="card-head super-overview-header">
                 <div>
                   <h2>Overview</h2>
-                  <p class="meta-line">System health and activity across all churches, without turning the platform into a noisy analytics wall.</p>
+                  <p class="meta-line">Platform health and activity at a glance.</p>
                 </div>
               </div>
             </div>
-            <div class="filter-grid compact-grid super-overview-filter-grid">
-              <label class="field">
-                <span>Church</span>
-                <select id="dashChurchSelect"><option value="">All churches</option></select>
-              </label>
-              <label class="field">
-                <span>From</span>
-                <input id="dashFromInput" type="date" />
-              </label>
-              <label class="field">
-                <span>To</span>
-                <input id="dashToInput" type="date" />
-              </label>
-              <button id="applyDashFiltersBtn" class="btn primary" type="button">Apply</button>
-            </div>
-            <p class="meta-line super-overview-kpi-line">Today: <strong id="statTodayTotal">R 0.00</strong> | 7-day: <strong id="statWeekTotal">R 0.00</strong></p>
+            <p class="meta-line super-overview-kpi-line">Platform giving, subscriptions, and church activity at a glance.</p>
+            <details class="super-overview-tools">
+              <summary>Overview tools</summary>
+              <div class="super-overview-tools-body">
+                <div class="filter-grid compact-grid super-overview-filter-grid">
+                  <label class="field">
+                    <span>Church</span>
+                    <select id="dashChurchSelect"><option value="">All churches</option></select>
+                  </label>
+                  <label class="field">
+                    <span>From</span>
+                    <input id="dashFromInput" type="date" />
+                  </label>
+                  <label class="field">
+                    <span>To</span>
+                    <input id="dashToInput" type="date" />
+                  </label>
+                  <button id="applyDashFiltersBtn" class="btn primary" type="button">Apply</button>
+                </div>
+                <div class="super-overview-tools-meta">
+                  <span>Today <strong id="statTodayTotal">R 0.00</strong></span>
+                  <span>7-day <strong id="statWeekTotal">R 0.00</strong></span>
+                </div>
+              </div>
+            </details>
           </div>
 
           <div class="card card-grid super-overview-stat-grid">
-            <article class="stat-card"><p>Donations (30 days)</p><h3 id="statMonthTotal">R 0.00</h3></article>
-            <article class="stat-card"><p>Total processed</p><h3 id="statTotalProcessed">R 0.00</h3></article>
-            <article class="stat-card"><p>Net platform revenue</p><h3 id="statNetPlatformRevenue">R 0.00</h3></article>
-            <article class="stat-card"><p>Active churches</p><h3 id="statChurches">0</h3></article>
-            <article class="stat-card"><p>Active funds</p><h3 id="statFunds">0</h3></article>
-            <article class="stat-card"><p>Failed payments</p><h3 id="statFailed">0</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="transactions" title="Open transactions"><p>Donations (30 days)</p><h3 id="statMonthTotal">R 0.00</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="transactions" title="Open transactions"><p>Total processed</p><h3 id="statTotalProcessed">R 0.00</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="transactions" title="Open transactions"><p>Net platform revenue</p><h3 id="statNetPlatformRevenue">R 0.00</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="churches" title="Open churches"><p>Active churches</p><h3 id="statChurches">0</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="funds" title="Open funds"><p>Active funds</p><h3 id="statFunds">0</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="transactions" data-dashboard-status="FAILED" title="Open failed payments"><p>Failed payments</p><h3 id="statFailed">0</h3></article>
           </div>
 
           <div class="card card-grid super-overview-stat-grid">
-            <article class="stat-card"><p>Growth active</p><h3 id="statActiveSubscriptions">0</h3></article>
-            <article class="stat-card"><p>Growth trialing</p><h3 id="statTrialingSubscriptions">0</h3></article>
-            <article class="stat-card"><p>Growth past due</p><h3 id="statPastDueSubscriptions">0</h3></article>
-            <article class="stat-card"><p>Projected MRR</p><h3 id="statProjectedMrr">R 0.00</h3></article>
-            <article class="stat-card"><p>Projected ARR</p><h3 id="statProjectedArr">R 0.00</h3></article>
-            <article class="stat-card"><p>Renewals next 30d</p><h3 id="statRenewalsNext30Days">0</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="churches" title="Open churches"><p>Growth active</p><h3 id="statActiveSubscriptions">0</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="churches" title="Open churches"><p>Growth trialing</p><h3 id="statTrialingSubscriptions">0</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="churches" title="Open churches"><p>Growth past due</p><h3 id="statPastDueSubscriptions">0</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="churches" title="Open churches"><p>Projected MRR</p><h3 id="statProjectedMrr">R 0.00</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="churches" title="Open churches"><p>Projected ARR</p><h3 id="statProjectedArr">R 0.00</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="churches" title="Open churches"><p>Renewals next 30d</p><h3 id="statRenewalsNext30Days">0</h3></article>
           </div>
 
           <div class="card super-overview-detail-grid super-overview-grid">
-            <section class="super-overview-section super-overview-left">
+            <section class="super-overview-section super-overview-left" role="button" tabindex="0" data-dashboard-target="transactions" title="Open transactions">
               <div class="card-head super-overview-section-head"><h2>Revenue breakdown</h2></div>
-              <p class="meta-line">Keep the full money picture visible without repeating shortcut tiles in every panel.</p>
               <div class="inline-metric-list">
                 <article class="inline-metric"><span>Fees collected</span><strong id="statTotalFeesCollected">R 0.00</strong></article>
                 <article class="inline-metric"><span>PayFast fees</span><strong id="statTotalPayfastFees">R 0.00</strong></article>
@@ -527,11 +599,11 @@
               </div>
             </section>
 
-            <section class="super-overview-section super-overview-right">
+            <section class="super-overview-section super-overview-right" role="button" tabindex="0" data-dashboard-target="transactions" title="Open transactions">
               <div class="card-head super-overview-section-head"><h2>Recent platform transactions</h2></div>
               <div class="table-wrap super-overview-table-wrap">
                 <table>
-                  <thead><tr><th>Reference</th><th>Donation</th><th>Fee</th><th>Total charged</th><th>Super cut</th><th>Church</th><th>Fund</th><th>Status</th><th>Date</th></tr></thead>
+                  <thead><tr><th>Reference</th><th>Donation</th><th>Fee</th><th>Church</th><th>Status</th><th>Date</th></tr></thead>
                   <tbody id="dashboardRecentBody"></tbody>
                 </table>
               </div>
@@ -622,8 +694,9 @@
             <div class="filter-grid compact-grid super-churches-filter-grid">
               <label class="field"><span>Search</span><input id="churchSearchInput" type="text" placeholder="Church name or join code" /></label>
               <label class="field"><span>Limit</span><input id="churchLimitInput" type="number" min="1" max="200" value="50" /></label>
-              <button id="applyChurchFiltersBtn" class="btn ghost" type="button">Apply</button>
+              <button id="applyChurchFiltersBtn" class="btn primary" type="button">Apply</button>
             </div>
+            <div id="churchesMeta" class="meta-line super-workspace-summary super-churches-summary">Loading...</div>
             <div class="table-wrap super-churches-table-wrap">
               <table>
                 <thead><tr><th>Church</th><th>Join code</th><th>Status</th><th>Growth</th><th>Created</th><th>Actions</th></tr></thead>
@@ -645,7 +718,8 @@
             </div>
             <div class="filter-grid compact-grid super-churches-action-grid">
               <button id="inviteChurchAdminBtn" class="btn ghost" type="button">Invite admin</button>
-              <button id="markChurchGrowthPastDueBtn" class="btn ghost" type="button">Mark growth past due</button>
+              <button id="startChurchGrowthTrialBtn" class="btn ghost" type="button">Start 30-day trial</button>
+              <button id="markChurchGrowthPastDueBtn" class="btn ghost" type="button">Start 30-day grace</button>
               <button id="cancelChurchGrowthBtn" class="btn danger ghost" type="button">Cancel growth</button>
             </div>
             <div id="churchGrowthActionMeta" class="meta-line super-churches-action-meta">Select a church to manage Growth access and admin setup.</div>
@@ -733,7 +807,7 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Church onboarding requests</h2>
-                  <p class="meta-line">Review documents, fix details, and approve churches from one calmer activation queue.</p>
+                  <p class="meta-line">Review and approve church applications.</p>
                 </div>
               </div>
             </div>
@@ -802,6 +876,7 @@
                 <button id="onboardingEditBtn" class="btn ghost" type="button">Edit details</button>
                 <button id="onboardingReplaceCipcBtn" class="btn ghost" type="button">Replace CIPC</button>
                 <button id="onboardingReplaceBankBtn" class="btn ghost" type="button">Replace bank letter</button>
+                <button id="onboardingConfirmBankProofBtn" class="btn ghost" type="button">Confirm bank proof</button>
               </div>
               <div class="filter-grid compact-grid super-workspace-action-grid super-workspace-action-grid--decision">
                 <button id="onboardingApproveBtn" class="btn primary" type="button">Approve</button>
@@ -820,12 +895,12 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Growth Ops & CRM</h2>
-                  <p class="meta-line">Keep demos, onboarding momentum, and at-risk churches inside one quieter operating rail.</p>
+                  <p class="meta-line">Track demos, leads, and church activation.</p>
                 </div>
                 <button id="refreshBookingsBtn" class="btn ghost" type="button">Refresh growth ops</button>
               </div>
             </div>
-            <p id="bookingsMeta" class="meta-line super-workspace-summary">Run demos from one clean queue, then jump straight into the next growth action.</p>
+            <p id="bookingsMeta" class="meta-line super-workspace-summary">Active demo bookings and pipeline.</p>
           </div>
 
           <div class="card card-grid super-workspace-stat-grid">
@@ -918,7 +993,7 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Job adverts</h2>
-                  <p class="meta-line">Keep the advert queue readable, with creation and publishing controls anchored in one place.</p>
+                  <p class="meta-line">Create and manage job adverts.</p>
                 </div>
                 <button id="openCreateJobBtn" class="btn primary" type="button">Create advert</button>
               </div>
@@ -1055,7 +1130,7 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Transactions</h2>
-                  <p class="meta-line">Review the live ledger, narrow it with filters, and export the same view without crowding the revenue flow.</p>
+                  <p class="meta-line">Filter and export platform transactions.</p>
                 </div>
                 <button id="exportTxBtn" class="btn ghost" type="button">Export CSV</button>
               </div>
@@ -1088,7 +1163,7 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Funds</h2>
-                  <p class="meta-line">Maintain fund records, QR access, and availability without crowding the revenue workspace.</p>
+                  <p class="meta-line">View and manage funds across all churches.</p>
                 </div>
               </div>
             </div>
@@ -1114,7 +1189,7 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Members</h2>
-                  <p class="meta-line">Review accounts, church assignment, and recovery actions from one calmer member control surface.</p>
+                  <p class="meta-line">Manage member accounts and church assignments.</p>
                 </div>
               </div>
             </div>
@@ -1137,11 +1212,11 @@
         <section id="panel-settings" class="panel hidden super-workspace-panel super-platform-panel">
           <div class="card super-workspace-shell-card">
             <div class="super-workspace-shell-intro">
-              <span class="super-workspace-chip">Platform Control</span>
+              <span class="super-workspace-chip">Settings</span>
               <div class="card-head super-workspace-header">
                 <div>
-                  <h2>Platform settings</h2>
-                  <p class="meta-line">Keep environment, rate-limit, and maintenance visibility in one calmer control surface without changing the operating model.</p>
+                  <h2>Settings & legal</h2>
+                  <p class="meta-line">Manage platform settings, privacy policy, terms, and public legal copy from one control surface.</p>
                 </div>
               </div>
             </div>
@@ -1181,8 +1256,8 @@
           <div class="card super-workspace-surface-card">
             <div class="card-head super-workspace-section-head">
               <div>
-                <h2>Legal & content</h2>
-                <p class="meta-line">Review public legal copy and use row actions to edit the live documents.</p>
+                <h2>Privacy, terms & content</h2>
+                <p class="meta-line">Review and edit the live privacy policy, terms, and other public legal documents.</p>
               </div>
             </div>
             <p id="legalDocsMeta" class="meta-line super-workspace-summary">Loading legal documents…</p>
@@ -1202,11 +1277,10 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Audit logs</h2>
-                  <p class="meta-line">Keep the latest super-admin activity visible in one quieter compliance surface.</p>
+                  <p class="meta-line">Recent super admin activity.</p>
                 </div>
               </div>
             </div>
-            <p class="meta-line super-workspace-summary">This table keeps the existing audit trail unchanged and surfaces the latest actor, action, and timestamp records.</p>
             <div class="table-wrap super-workspace-table-wrap">
               <table>
                 <thead><tr><th>Time</th><th>Actor</th><th>Action</th></tr></thead>
@@ -1218,12 +1292,12 @@
       </main>
 
       <footer class="powered-by">
-        <img src="/assets/brand/churpay-logo.svg?v=20260216e" alt="Churpay" class="powered-logo" data-logo />
+        <img src="/assets/brand/churpay-logo-light.svg?v=20260509transparent1" alt="Churpay" class="powered-logo" data-logo />
         <span>Powered by Churpay</span>
       </footer>
     </div>
   </section>
 
-  <script src="/super/app.js?v=20260314j"></script>
+  <script src="/super/app.js?v=20260509transparent1"></script>
 </body>
 </html>

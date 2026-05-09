@@ -1,44 +1,96 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="Churpay church admin portal" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Churpay Admin" />
   <title>Churpay Admin Portal</title>
   <script>
     (function () {
-      const THEME_KEY = "churpay.admin.theme";
+      const THEME_KEY = "churpay.admin.theme.vessel";
       const systemThemeQuery = "(prefers-color-scheme: dark)";
       const media = window.matchMedia ? window.matchMedia(systemThemeQuery) : null;
       try {
-        const rawPreference = String(window.localStorage.getItem(THEME_KEY) || "system").toLowerCase();
-        const preference = rawPreference === "light" || rawPreference === "dark" || rawPreference === "system"
-          ? rawPreference
-          : "system";
-        const resolvedTheme = preference === "system"
-          ? (media && media.matches ? "dark" : "light")
-          : preference;
+        const rawPreference = String(window.localStorage.getItem(THEME_KEY) || "light").toLowerCase();
+        const preference = rawPreference === "dark" ? "dark" : "light";
+        const resolvedTheme = preference;
         document.documentElement.setAttribute("data-theme", resolvedTheme);
       } catch (_err) {
-        const fallbackTheme = media && media.matches ? "dark" : "light";
-        document.documentElement.setAttribute("data-theme", fallbackTheme);
+        document.documentElement.setAttribute("data-theme", "light");
       }
     })();
   </script>
-  <link rel="icon" type="image/svg+xml" href="/assets/brand/churpay-logo.svg?v=20260216e" />
-  <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260326g" />
+  <link rel="icon" type="image/png" href="/favicon.png?v=20260509favicon2" />
+  <link rel="shortcut icon" href="/favicon.png?v=20260509favicon2" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260509favicon2" />
+  <link rel="manifest" href="/admin/manifest.webmanifest?v=20260509favicon2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <style>
+    /* Brand — Codec Pro full family. Local files, served from /admin/fonts.
+       Codec's naming is non-standard: "Bold" is 500, "Heavy" is 700, "Fat" is 900. */
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/admin/fonts/CodecPro-Regular.ttf") format("truetype");
+      font-weight: 400; font-style: normal; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/admin/fonts/CodecPro-Italic.ttf") format("truetype");
+      font-weight: 400; font-style: italic; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/admin/fonts/CodecPro-Bold.ttf") format("truetype");
+      font-weight: 500; font-style: normal; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/admin/fonts/CodecPro-ExtraBold.ttf") format("truetype");
+      font-weight: 600; font-style: normal; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/admin/fonts/CodecPro-Heavy.ttf") format("truetype");
+      font-weight: 700; font-style: normal; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/admin/fonts/CodecPro-HeavyItalic.ttf") format("truetype");
+      font-weight: 700; font-style: italic; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/admin/fonts/CodecPro-Fat.ttf") format("truetype");
+      font-weight: 900; font-style: normal; font-display: swap;
+    }
+  </style>
+  <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260509transparent1" />
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/admin/sw.js?v=20260509transparent1", { scope: "/admin/" }).catch(function () {
+          // Ignore service worker errors so admin login flow stays unaffected.
+        });
+      });
+    }
+  </script>
 </head>
-<body>
+  <body>
   <div id="loadingScreen" class="loading-screen">
-    <img src="/assets/brand/churpay-logo.svg?v=20260216e" alt="Churpay" class="loading-logo" data-logo />
-    <p>Loading admin portal...</p>
+    <img src="/assets/brand/churpay-mark.png?v=20260509transparent1" alt="Churpay" class="loading-logo loading-logo-mark" data-logo />
   </div>
 
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <dialog id="confirmDialog" class="confirm-dialog">
+  <dialog id="confirmDialog" class="confirm-dialog confirm-dialog-wide workspace-prompt-dialog" aria-labelledby="confirmTitle">
     <form method="dialog" class="confirm-card dialog-form">
       <div class="dialog-head">
         <h3 id="confirmTitle">Confirm action</h3>
@@ -51,16 +103,18 @@
     </form>
   </dialog>
 
-  <dialog id="promptDialog" class="confirm-dialog">
+  <dialog id="promptDialog" class="confirm-dialog confirm-dialog-wide workspace-prompt-dialog" aria-labelledby="promptTitle">
     <form method="dialog" class="confirm-card dialog-form">
       <div class="dialog-head">
         <h3 id="promptTitle">Enter details</h3>
         <p id="promptBody" class="confirm-copy">Please enter a value.</p>
       </div>
       <div class="dialog-body">
+        <div id="promptDetail" class="confirm-detail hidden"></div>
         <label class="field">
           <span id="promptLabel">Value</span>
           <input id="promptInput" type="text" placeholder="Type here..." />
+          <textarea id="promptTextarea" class="hidden" rows="6" placeholder="Type here..."></textarea>
         </label>
       </div>
       <menu class="dialog-foot">
@@ -70,11 +124,12 @@
     </form>
   </dialog>
 
-  <dialog id="payfastConnectDialog" class="confirm-dialog">
+  <dialog id="payfastConnectDialog" class="confirm-dialog" aria-labelledby="payfastConnectTitle">
     <form method="dialog" class="confirm-card payfast-connect-card dialog-form">
       <div class="dialog-head">
-        <h3>Activate Payments (Powered by PayFast)</h3>
+        <h3 id="payfastConnectTitle">Activate Payments (Powered by PayFast)</h3>
         <p class="meta-line">Connect your church PayFast merchant credentials. Churpay does not hold donor funds.</p>
+        <button id="payfastModalCloseBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
       </div>
 
       <div class="dialog-body">
@@ -109,30 +164,29 @@
       </div>
 
       <menu class="payfast-connect-actions dialog-foot">
-        <button id="payfastModalCloseBtn" type="button" class="btn ghost">Close</button>
         <button id="payfastDisconnectBtn" type="button" class="btn danger">Disconnect</button>
         <button id="payfastConnectSubmitBtn" type="button" class="btn primary">Test &amp; Connect</button>
       </menu>
     </form>
   </dialog>
 
-  <dialog id="memberRecordDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog people-record-dialog">
+  <dialog id="memberRecordDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog people-record-dialog" aria-labelledby="memberDetailTitle">
     <div class="confirm-card dialog-form portal-form-card people-record-card">
       <div class="dialog-head portal-form-head people-record-head">
         <div>
           <p class="meta-line">Member record</p>
           <h3 id="memberDetailTitle">Member record</h3>
-          <p id="memberDetailMeta" class="meta-line">Open the full registered member record from the list below.</p>
+          <p id="memberDetailMeta" class="meta-line">View member details.</p>
         </div>
-        <button id="memberRecordCloseBtn" type="button" class="btn ghost">Close</button>
+        <button id="memberRecordCloseBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
       </div>
       <div id="memberDetailBody" class="dialog-body portal-form-body people-member-detail-body empty-state">
-        Select a member row to open contact details, address, household, children, and church activity in a full member record form.
+        Select a member to view their details.
       </div>
     </div>
   </dialog>
 
-  <dialog id="operationsServiceDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-service-dialog">
+  <dialog id="operationsServiceDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-service-dialog" aria-labelledby="operationsServiceDialogTitle">
     <div class="confirm-card dialog-form portal-form-card operations-service-card">
       <div class="dialog-head portal-form-head operations-service-head">
         <div>
@@ -140,7 +194,7 @@
           <h3 id="operationsServiceDialogTitle">New service</h3>
           <p id="operationsServiceDialogMeta" class="meta-line">Create or update service details before check-in begins.</p>
         </div>
-        <button id="operationsServiceDialogCloseBtn" type="button" class="btn ghost">Close</button>
+        <button id="operationsServiceDialogCloseBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
       </div>
       <div class="dialog-body portal-form-body operations-service-body">
         <form id="operationsServiceForm" class="operations-service-form">
@@ -152,7 +206,7 @@
                 <p class="meta-line">Service details</p>
                 <h4>Identity and schedule</h4>
               </div>
-              <p class="meta-line">Keep this aligned with the service name, date, time, and location your team will actually use on the day.</p>
+              <p class="meta-line">Enter the service details as they will appear to your team.</p>
             </div>
             <div class="filter-grid compact-grid">
               <label class="field">
@@ -192,7 +246,7 @@
                 <h4>Where this service appears</h4>
               </div>
             </div>
-            <p class="meta-line">Published services appear in Door, Registration, Events, and Kids Desk. Draft services stay here until your team is ready.</p>
+            <p class="meta-line">Published services are visible across all desks. Drafts stay hidden.</p>
           </section>
 
           <menu class="dialog-foot portal-form-foot operations-service-foot">
@@ -204,7 +258,7 @@
     </div>
   </dialog>
 
-  <dialog id="operationsEventDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-event-dialog">
+  <dialog id="operationsEventDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-event-dialog" aria-labelledby="operationsEventDialogTitle">
     <div class="confirm-card dialog-form portal-form-card operations-event-card">
       <div class="dialog-head portal-form-head operations-event-head">
         <div>
@@ -212,7 +266,7 @@
           <h3 id="operationsEventDialogTitle">Create event</h3>
           <p id="operationsEventDialogMeta" class="meta-line">Manage event details, posters, tickets, and public sharing in one place.</p>
         </div>
-        <button id="operationsEventDialogCloseBtn" type="button" class="btn ghost">Close</button>
+        <button id="operationsEventDialogCloseBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
       </div>
       <div class="dialog-body portal-form-body operations-event-body">
         <form id="operationsEventForm" class="form-grid operations-events-form">
@@ -294,7 +348,7 @@
                 <p class="meta-line">Poster</p>
                 <h4>Poster image</h4>
               </div>
-              <p class="meta-line">Choose an image up to 20MB. ChurPay will optimize it for the event poster view, or you can add a poster URL.</p>
+              <p class="meta-line">Choose an image up to 20MB. Churpay will optimize it for the event poster view, or you can add a poster URL.</p>
             </div>
             <div class="filter-grid compact-grid">
               <label class="field">
@@ -319,7 +373,7 @@
                 <p class="meta-line">Public sharing</p>
                 <h4>Share event link</h4>
               </div>
-              <p id="operationsEventShareMeta" class="meta-line">Save the event first. Published events expose a public registration and ticket link for external guests.</p>
+              <p id="operationsEventShareMeta" class="meta-line">Save and publish to generate a shareable link.</p>
             </div>
             <div class="portal-form-inline-actions operations-event-share-actions">
               <button id="operationsEventShareBtn" class="btn ghost" type="button">Share public link</button>
@@ -350,7 +404,7 @@
     </div>
   </dialog>
 
-  <dialog id="operationsChildrenDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-children-dialog">
+  <dialog id="operationsChildrenDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-children-dialog" aria-labelledby="operationsChildrenEditorTitle">
     <div id="operationsChildrenEditorCard" class="confirm-card dialog-form portal-form-card operations-children-card">
       <div class="dialog-head portal-form-head operations-children-editor-head">
         <div>
@@ -358,7 +412,7 @@
           <h3 id="operationsChildrenEditorTitle">Open a child form</h3>
           <p id="operationsChildrenEditorMeta" class="meta-line">Use this form to manage household child profiles and walk-in records.</p>
         </div>
-        <button id="operationsChildrenEditorCancelBtn" type="button" class="btn ghost">Close</button>
+        <button id="operationsChildrenEditorCancelBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
       </div>
       <div class="dialog-body portal-form-body operations-children-body">
         <div id="operationsChildrenEditorContext" class="operations-children-editor-context">
@@ -371,12 +425,12 @@
                 <p class="meta-line">Parent context</p>
                 <h4>Find the household</h4>
               </div>
-              <p class="meta-line">Use the parent phone, email, or member ID already stored in ChurPay.</p>
+              <p class="meta-line">Search by phone, email, or name.</p>
             </div>
             <div class="operations-children-lookup-row">
               <label class="field">
                 <span>Parent lookup</span>
-                <input id="operationsChildrenParentRefInput" type="text" placeholder="Phone, email, or member ID" />
+                <input id="operationsChildrenParentRefInput" type="text" placeholder="Phone, email, or name" />
               </label>
               <button id="operationsChildrenParentLookupBtn" class="btn ghost" type="button">Find household</button>
             </div>
@@ -389,7 +443,7 @@
                 <p class="meta-line">Child profile</p>
                 <h4>Profile details</h4>
               </div>
-              <p class="meta-line">These fields match the child profile details already used in ChurPay.</p>
+              <p class="meta-line">These fields match the child profile details already used in Churpay.</p>
             </div>
             <div class="filter-grid operations-children-editor-grid">
               <label class="field">
@@ -423,7 +477,7 @@
                 <p class="meta-line">Walk-in contact</p>
                 <h4>Parent details</h4>
               </div>
-              <p class="meta-line">Walk-in rows support the current returning-child contact cleanup fields only.</p>
+              <p class="meta-line">Enter parent contact details for walk-in children.</p>
             </div>
             <div class="filter-grid operations-children-editor-grid">
               <label class="field">
@@ -450,15 +504,15 @@
     </div>
   </dialog>
 
-  <dialog id="operationsGroupDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-group-dialog">
+  <dialog id="operationsGroupDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog operations-group-dialog" aria-labelledby="operationsGroupDialogTitle">
     <div class="confirm-card dialog-form portal-form-card operations-group-card">
       <div class="dialog-head portal-form-head operations-group-head">
         <div>
           <p id="operationsGroupDialogLabel" class="meta-line">Create group</p>
           <h3 id="operationsGroupDialogTitle">New group</h3>
-          <p id="operationsGroupDialogMeta" class="meta-line">Keep the group name, type, notes, and usual meeting location together in one form.</p>
+          <p id="operationsGroupDialogMeta" class="meta-line">Group details</p>
         </div>
-        <button id="operationsGroupDialogCloseBtn" type="button" class="btn ghost">Close</button>
+        <button id="operationsGroupDialogCloseBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
       </div>
       <div class="dialog-body portal-form-body operations-group-body">
         <form id="operationsGroupForm" class="form-grid operations-group-form">
@@ -498,7 +552,7 @@
                 <p class="meta-line">Group notes</p>
                 <h4>Description</h4>
               </div>
-              <p class="meta-line">Use this to explain the kind of group, who it is for, and how the team should use it.</p>
+              <p class="meta-line">Optional notes about this group.</p>
             </div>
             <label class="field">
               <span>Description</span>
@@ -515,12 +569,224 @@
     </div>
   </dialog>
 
+  <dialog id="communicationsBroadcastDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog" aria-labelledby="communicationsBroadcastDialogTitle">
+    <div class="confirm-card dialog-form portal-form-card">
+      <div class="dialog-head portal-form-head">
+        <div>
+          <p class="meta-line">Comms composer</p>
+          <h3 id="communicationsBroadcastDialogTitle">Send broadcast</h3>
+          <p id="communicationsBroadcastDialogMeta" class="meta-line">Build the message, choose the audience, and send it from one place.</p>
+        </div>
+        <button id="communicationsBroadcastDialogCloseBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
+      </div>
+      <div class="dialog-body portal-form-body">
+        <form id="communicationsBroadcastForm">
+          <section class="portal-form-section">
+            <div class="portal-form-section-head">
+              <div>
+                <p class="meta-line">Message setup</p>
+                <h4>What members will receive</h4>
+              </div>
+              <p class="meta-line">Choose a saved template or compose a message from scratch.</p>
+            </div>
+            <div class="filter-grid compact-grid">
+              <label class="field">
+                <span>Template (optional)</span>
+                <select id="communicationsBroadcastTemplateSelect">
+                  <option value="">No template</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Saved audience (optional)</span>
+                <select id="communicationsBroadcastAudienceSelect">
+                  <option value="">No saved audience</option>
+                </select>
+              </label>
+              <label class="field field-full-span">
+                <span>Title</span>
+                <input id="communicationsBroadcastTitleInput" type="text" placeholder="Weekend service reminder" required />
+              </label>
+              <label class="field field-full-span">
+                <span>Message</span>
+                <textarea id="communicationsBroadcastBodyInput" rows="6" placeholder="See you at service this Sunday at 09:00." required></textarea>
+              </label>
+            </div>
+          </section>
+
+          <section class="portal-form-section">
+            <div class="portal-form-section-head">
+              <div>
+                <p class="meta-line">Audience targeting</p>
+                <h4>Where the message should go</h4>
+              </div>
+              <p class="meta-line">Use a saved audience or choose a direct segment for this send.</p>
+            </div>
+            <div class="filter-grid compact-grid">
+              <label class="field">
+                <span>Segment key</span>
+                <select id="communicationsBroadcastSegmentKeySelect">
+                  <option value="ALL_MEMBERS">All members</option>
+                  <option value="FIRST_TIME_VISITORS">First-time visitors</option>
+                  <option value="MISSED_3_WEEKS">Missed 3 weeks</option>
+                  <option value="AT_RISK_PREDICTED_HIGH">At-risk predicted high</option>
+                  <option value="NEW_MEMBERS_30D">New members 30D</option>
+                  <option value="CHILDREN">Children</option>
+                  <option value="YOUTH">Youth</option>
+                  <option value="ADULTS">Adults</option>
+                  <option value="SENIORS">Seniors</option>
+                  <option value="WOMEN">Women</option>
+                  <option value="TAG">Tag</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Segment tag (only for TAG)</span>
+                <input id="communicationsBroadcastSegmentTagInput" type="text" placeholder="visitors" />
+              </label>
+            </div>
+          </section>
+
+          <menu class="dialog-foot portal-form-foot">
+            <button id="communicationsBroadcastCancelBtn" class="btn ghost" type="button">Cancel</button>
+            <button id="communicationsBroadcastSubmitBtn" class="btn primary" type="submit">Send broadcast</button>
+          </menu>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="communicationsAudienceDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog" aria-labelledby="communicationsAudienceDialogTitle">
+    <div class="confirm-card dialog-form portal-form-card">
+      <div class="dialog-head portal-form-head">
+        <div>
+          <p class="meta-line">Saved audience</p>
+          <h3 id="communicationsAudienceDialogTitle">New audience</h3>
+          <p class="meta-line">Create a reusable audience that staff can target without rebuilding the filters each time.</p>
+        </div>
+        <button id="communicationsAudienceDialogCloseBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
+      </div>
+      <div class="dialog-body portal-form-body">
+        <form id="communicationsAudienceForm">
+          <section class="portal-form-section">
+            <div class="portal-form-section-head">
+              <div>
+                <p class="meta-line">Audience details</p>
+                <h4>Name and targeting</h4>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid">
+              <label class="field">
+                <span>Name</span>
+                <input id="communicationsAudienceNameInput" type="text" placeholder="First-time visitors" required />
+              </label>
+              <label class="field">
+                <span>Segment key</span>
+                <select id="communicationsAudienceSegmentKeySelect">
+                  <option value="ALL_MEMBERS">All members</option>
+                  <option value="FIRST_TIME_VISITORS">First-time visitors</option>
+                  <option value="MISSED_3_WEEKS">Missed 3 weeks</option>
+                  <option value="AT_RISK_PREDICTED_HIGH">At-risk predicted high</option>
+                  <option value="NEW_MEMBERS_30D">New members 30D</option>
+                  <option value="CHILDREN">Children</option>
+                  <option value="YOUTH">Youth</option>
+                  <option value="ADULTS">Adults</option>
+                  <option value="SENIORS">Seniors</option>
+                  <option value="WOMEN">Women</option>
+                  <option value="TAG">Tag</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Segment tag (only for TAG)</span>
+                <input id="communicationsAudienceSegmentTagInput" type="text" placeholder="visitors" />
+              </label>
+              <label class="field field-full-span">
+                <span>Description</span>
+                <textarea id="communicationsAudienceDescriptionInput" rows="4" placeholder="People who visited in the last 30 days."></textarea>
+              </label>
+            </div>
+          </section>
+          <menu class="dialog-foot portal-form-foot">
+            <button id="communicationsAudienceCancelBtn" class="btn ghost" type="button">Cancel</button>
+            <button id="communicationsAudienceSubmitBtn" class="btn primary" type="submit">Save audience</button>
+          </menu>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="communicationsTemplateDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog" aria-labelledby="communicationsTemplateDialogTitle">
+    <div class="confirm-card dialog-form portal-form-card">
+      <div class="dialog-head portal-form-head">
+        <div>
+          <p class="meta-line">Broadcast template</p>
+          <h3 id="communicationsTemplateDialogTitle">New template</h3>
+          <p class="meta-line">Save repeatable message content so your team can reuse the same communication cleanly.</p>
+        </div>
+        <button id="communicationsTemplateDialogCloseBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
+      </div>
+      <div class="dialog-body portal-form-body">
+        <form id="communicationsTemplateForm">
+          <section class="portal-form-section">
+            <div class="portal-form-section-head">
+              <div>
+                <p class="meta-line">Template details</p>
+                <h4>Saved content and default audience</h4>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid">
+              <label class="field">
+                <span>Name</span>
+                <input id="communicationsTemplateNameInput" type="text" placeholder="Sunday reminder" required />
+              </label>
+              <label class="field">
+                <span>Default segment key</span>
+                <select id="communicationsTemplateSegmentKeySelect">
+                  <option value="ALL_MEMBERS">All members</option>
+                  <option value="FIRST_TIME_VISITORS">First-time visitors</option>
+                  <option value="MISSED_3_WEEKS">Missed 3 weeks</option>
+                  <option value="AT_RISK_PREDICTED_HIGH">At-risk predicted high</option>
+                  <option value="NEW_MEMBERS_30D">New members 30D</option>
+                  <option value="CHILDREN">Children</option>
+                  <option value="YOUTH">Youth</option>
+                  <option value="ADULTS">Adults</option>
+                  <option value="SENIORS">Seniors</option>
+                  <option value="WOMEN">Women</option>
+                  <option value="TAG">Tag</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Default segment tag (only for TAG)</span>
+                <input id="communicationsTemplateSegmentTagInput" type="text" placeholder="visitors" />
+              </label>
+              <label class="field field-full-span">
+                <span>Title</span>
+                <input id="communicationsTemplateTitleInput" type="text" placeholder="See you this Sunday" required />
+              </label>
+              <label class="field field-full-span">
+                <span>Message</span>
+                <textarea id="communicationsTemplateBodyInput" rows="6" placeholder="Join us this Sunday at 09:00. We would love to worship with you." required></textarea>
+              </label>
+            </div>
+          </section>
+          <menu class="dialog-foot portal-form-foot">
+            <button id="communicationsTemplateCancelBtn" class="btn ghost" type="button">Cancel</button>
+            <button id="communicationsTemplateSubmitBtn" class="btn primary" type="submit">Save template</button>
+          </menu>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <a class="skip-link" href="#mainContent">Skip to content</a>
+
   <section id="authView" class="auth-view">
     <div class="auth-card">
-      <img src="/assets/brand/churpay-logo-bold.svg?v=20260216e" alt="Churpay" class="auth-logo" data-logo />
-      <p class="auth-slogan">Giving made easy</p>
-      <h1>Welcome back</h1>
-      <p class="auth-sub">Sign in with your admin or accountant phone/email.</p>
+      <div class="auth-brand-lockup">
+        <img src="/assets/brand/churpay-logo.svg?v=20260509whiteauth1" alt="Churpay" class="auth-logo auth-logo-lockup" data-logo />
+      </div>
+      <div class="auth-copy">
+        <h1>Sign in</h1>
+        <p class="auth-sub">Welcome back to your church.</p>
+      </div>
       <form id="loginForm" class="form-grid">
         <div id="credentialFields" class="form-grid">
           <label class="field">
@@ -531,6 +797,7 @@
             <span>Password</span>
             <input id="passwordInput" type="password" autocomplete="current-password" placeholder="Enter your password" required />
           </label>
+          <button id="forgotPasswordBtn" type="button" class="btn ghost full auth-secondary-action">Forgot password?</button>
         </div>
         <div id="twoFactorFields" class="form-grid hidden">
           <p id="twoFactorHint" class="auth-sub">Enter the 6-digit sign-in code.</p>
@@ -540,29 +807,32 @@
           </label>
           <button id="twoFactorBackBtn" type="button" class="btn ghost full">Use another account</button>
         </div>
-        <button id="loginBtn" type="submit" class="btn primary full">Sign in</button>
+        <div id="authError" class="inline-error hidden" aria-live="assertive"></div>
+        <div id="authStatus" class="inline-note hidden" aria-live="polite"></div>
+        <button id="loginBtn" type="submit" class="btn primary full auth-submit">Sign in</button>
       </form>
-      <div id="authError" class="inline-error hidden"></div>
     </div>
   </section>
 
   <section id="appView" class="app-shell hidden">
     <div id="sidebarOverlay" class="sidebar-overlay"></div>
-    <aside id="sidebar" class="sidebar">
+    <aside id="sidebar" class="sidebar sb">
       <a href="/admin/" class="sidebar-logo" aria-label="Churpay admin home">
-        <img src="/assets/brand/churpay-logo.svg?v=20260216e" alt="Churpay" class="logo-full" data-logo />
+        <span class="sidebar-brand-lockup sb-lock">
+          <img src="/assets/brand/churpay-logo-light.svg?v=20260509transparent1" alt="Churpay" class="sidebar-wordmark sidebar-wordmark-image sb-wm" data-logo />
+        </span>
       </a>
-      <div class="sidebar-divider"></div>
+      <div class="sidebar-divider sb-div"></div>
       <nav id="navTabs" class="sidebar-nav" aria-label="Admin navigation">
-        <button class="nav-link active" data-tab="dashboard" type="button">Home</button>
-        <button class="nav-link" data-tab="finance" type="button">Finance</button>
-        <button class="nav-link" data-tab="members" type="button">People</button>
-        <button class="nav-link" data-tab="operations" type="button">Church Life</button>
-        <button class="nav-link" data-tab="communications" type="button">Comms</button>
-        <button class="nav-link" data-tab="settings" type="button">Setup</button>
+        <button class="nav-link ni active a" data-tab="dashboard" type="button">Home</button>
+        <button class="nav-link ni" data-tab="finance" type="button">Finance</button>
+        <button class="nav-link ni" data-tab="members" type="button">People</button>
+        <button class="nav-link ni" data-tab="operations" type="button">Church Life</button>
+        <button class="nav-link ni" data-tab="communications" type="button">Comms</button>
+        <button class="nav-link ni" data-tab="settings" type="button">Setup</button>
       </nav>
-      <div class="sidebar-footer">
-        <button id="themeToggleBtn" type="button" class="btn ghost full">Switch to light mode</button>
+      <div class="sidebar-footer sb-ft">
+        <button id="themeToggleBtn" type="button" class="btn ghost full">Switch to dark mode</button>
       </div>
     </aside>
 
@@ -574,7 +844,7 @@
             <span></span>
             <span></span>
           </button>
-          <img src="/assets/brand/churpay-logo.svg?v=20260216e" alt="Churpay" class="topbar-logo" data-logo />
+          <img src="/assets/brand/churpay-logo-light.svg?v=20260509transparent1" alt="Churpay" class="topbar-logo" data-logo />
           <div>
             <p id="pageKicker" class="page-kicker">Admin Portal</p>
             <h1 id="pageTitle">Home</h1>
@@ -601,209 +871,85 @@
         <div id="workspaceDockActions" class="workspace-tab-strip"></div>
       </section>
 
-      <main class="content">
+      <main id="mainContent" class="content" tabindex="-1">
         <section id="panel-dashboard" class="panel home-panel">
-          <div class="home-shell-grid">
-            <div class="card home-hero-card">
-              <div class="home-hero-copy">
-                <div class="home-hero-topline">
-                  <span class="home-chip is-primary">Today</span>
-                  <span id="homeGrowthStatusBadge" class="home-chip home-growth-badge inactive">Growth locked</span>
-                </div>
-                <h2 id="homeHeroTitle">Today at your church</h2>
-                <p id="homeHeroSummary" class="home-hero-summary">Loading your live ministry snapshot...</p>
-                <p id="homeHeroLead" class="home-hero-lead">Open Church Life to run the service, Comms for follow-ups, and Finance for giving.</p>
-                <div class="home-hero-meta">
-                  <span id="homeHeroContext" class="home-meta-pill">Loading church context...</span>
-                  <span id="homeHeroDateLine" class="home-meta-pill">Loading today's service context...</span>
-                  <span id="homeHeroState" class="home-meta-pill">Loading church direction...</span>
-                </div>
-              </div>
-              <div class="home-hero-actions">
-                <button class="btn primary" type="button" data-home-launch="operations:services">Start Check-in</button>
-                <button class="btn ghost" type="button" data-home-launch="operations:services">Manage Service</button>
-              </div>
+          <div class="card admin-vessel-home-hero">
+            <div class="admin-vessel-home-copy">
+              <p class="admin-vessel-section-kicker">ADMIN PORTAL</p>
+              <h2 id="homeHeroTitle">The Great Commission</h2>
+              <p id="homeHeroSummary" class="admin-vessel-home-summary">Manage giving, view transactions, check members in, and share your QR code.</p>
             </div>
-
-            <aside class="card home-readiness-card home-service-card">
-              <span class="home-service-chip">Current service</span>
-              <h2 id="homeReadinessTitle">Loading current service...</h2>
-              <p id="homeReadinessSummary" class="home-card-note">Loading today's service status...</p>
-              <div class="home-service-progress-head">
-                <span id="homeReadinessService" class="home-service-progress-label">Status</span>
-                <span id="homeReadinessSchedule" class="home-service-progress-value">Loading status...</span>
-              </div>
-              <div class="home-service-progress" aria-hidden="true">
-                <span id="homeReadinessProgressBar"></span>
-              </div>
-              <p id="homeReadinessStatus" class="home-service-note">Waiting for today's service details.</p>
-              <p id="homeReadinessVolunteer" class="home-service-subnote">Use Church Life for the service and Comms for follow-up work.</p>
-              <button id="homeReadinessBtn" class="btn primary" type="button" data-jump-tab="operations">Manage Service</button>
-            </aside>
-          </div>
-
-          <div class="home-secondary-grid">
-            <section class="card home-quick-actions-card">
-              <div class="card-head home-card-head">
-                <div>
-                  <h2>Quick Actions</h2>
-                </div>
-              </div>
-              <div class="home-quick-actions-grid">
-                <button class="home-action-card" type="button" data-home-launch="operations:services">
-                  <span class="home-action-mark" aria-hidden="true">S</span>
-                  <span class="home-action-copy">
-                    <strong>Create Service</strong>
-                    <p>Set up the next service in Church Life.</p>
-                  </span>
-                </button>
-                <button class="home-action-card" type="button" data-home-launch="communications:broadcasts">
-                  <span class="home-action-mark" aria-hidden="true">B</span>
-                  <span class="home-action-copy">
-                    <strong>Send Broadcast</strong>
-                    <p>Open Comms and send a message to the congregation.</p>
-                  </span>
-                </button>
-                <button class="home-action-card" type="button" data-home-launch="communications:visitors">
-                  <span class="home-action-mark" aria-hidden="true">V</span>
-                  <span class="home-action-copy">
-                    <strong>Add Visitor</strong>
-                    <p>Capture a new visitor record and follow-up context.</p>
-                  </span>
-                </button>
-              </div>
-            </section>
-
-            <section class="card home-finance-strip home-giving-card">
-              <div class="card-head home-card-head">
-                <div>
-                  <h2>Giving summary</h2>
-                </div>
-              </div>
-              <div class="home-giving-summary-list">
-                <article class="home-giving-summary-row">
-                  <div class="home-giving-summary-head">
-                    <span>Today</span>
-                    <strong id="statTodayTotal">R 0.00</strong>
-                  </div>
-                  <div class="home-giving-summary-bar" aria-hidden="true">
-                    <span id="homeGivingTodayBar"></span>
-                  </div>
-                </article>
-                <article class="home-giving-summary-row">
-                  <div class="home-giving-summary-head">
-                    <span>This Month</span>
-                    <strong id="statMonthTotal">R 0.00</strong>
-                  </div>
-                  <div class="home-giving-summary-bar" aria-hidden="true">
-                    <span id="homeGivingMonthBar"></span>
-                  </div>
-                </article>
-              </div>
-              <p id="homeGivingTopFund" class="home-card-note">Top fund momentum will appear here.</p>
-              <div class="hidden" aria-hidden="true">
-                <span id="statWeekTotal">R 0.00</span>
-                <span id="statDonors">0</span>
-                <span id="statTransactions">0</span>
-              </div>
-            </section>
-          </div>
-
-          <div class="home-dashboard-grid">
-            <section class="card home-ministry-card">
-              <div class="card-head home-card-head">
-                <div>
-                  <h2>Ministry overview</h2>
-                </div>
-              </div>
-              <div class="card-grid home-ministry-grid">
-                <article class="stat-card home-mini-stat">
-                  <p>Attendance</p>
-                  <h3 id="homeMinistryAttendance">n/a</h3>
-                  <span class="home-mini-stat-note">In the room</span>
-                </article>
-                <article class="stat-card home-mini-stat">
-                  <p>Children</p>
-                  <h3 id="homeMinistryChildren">n/a</h3>
-                  <span class="home-mini-stat-note">Checked in</span>
-                </article>
-                <article class="stat-card home-mini-stat">
-                  <p>First-time visitors</p>
-                  <h3 id="homeMinistryVisitors">n/a</h3>
-                  <span class="home-mini-stat-note">Need welcome</span>
-                </article>
-              </div>
-              <div class="hidden" aria-hidden="true">
-                <span id="homeMinistryFollowupsDue">n/a</span>
-              </div>
-              <div class="home-followup-block">
-                <div class="home-followup-head">
-                  <h3>Needs follow-up</h3>
-                  <button class="btn ghost" type="button" data-home-launch="communications:followups">Review follow-ups</button>
-                </div>
-              </div>
-              <div id="homeFollowupQueue" class="home-followup-list"></div>
-            </section>
-
-            <section class="card home-health-card">
-              <div class="card-head home-card-head">
-                <div>
-                  <h2>Church health</h2>
-                </div>
-              </div>
-              <p id="homeHealthNote" class="home-card-note">Growth-aware churches see a simple health read here. Non-Growth churches get an upgrade path instead.</p>
-              <div id="homeHealthSignals" class="home-health-signal-list"></div>
-            </section>
-          </div>
-
-          <div class="card home-chart-card">
-            <div class="card-head home-card-head">
-              <div>
-                <p class="home-section-kicker">Growth direction</p>
-                <h2>Giving movement</h2>
-              </div>
-              <select id="chartRangeSelect" class="compact-select">
-                <option value="14">Last 14 days</option>
-                <option value="30">Last 30 days</option>
-              </select>
+            <div class="admin-vessel-pill-row">
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Code</button>
+              <button class="btn ghost workspace-tab" type="button" data-home-launch="operations:services">Check-in</button>
             </div>
-            <p id="homeChartNote" class="home-card-note">A quieter trend view supporting the live dashboard above.</p>
-            <div id="chartSkeleton" class="skeleton-chart"></div>
-            <div id="homeChartState" class="hidden"></div>
-            <div id="donationChart" class="chart-bars hidden"></div>
           </div>
 
-          <div class="card two-col-grid home-data-card">
-            <section class="home-table-section">
-              <div class="card-head home-card-head">
-                <div>
-                  <p class="home-section-kicker">Finance activity</p>
-                  <h2>Recent transactions</h2>
-                </div>
+          <div class="admin-vessel-stat-grid">
+            <article class="stat-card">
+              <p>THIS MONTH</p>
+              <h3 id="statMonthTotal">R 0.00</h3>
+            </article>
+            <article class="stat-card">
+              <p>ALL TIME</p>
+              <h3 id="statWeekTotal">R 0.00</h3>
+            </article>
+            <article class="stat-card">
+              <p>MEMBERS</p>
+              <h3 id="statDonors">0</h3>
+            </article>
+            <article class="stat-card">
+              <p>ACTIVE FUNDS</p>
+              <h3 id="statTransactions">0</h3>
+            </article>
+          </div>
+
+          <div class="admin-vessel-action-grid">
+            <button class="home-action-card" type="button" data-home-launch="operations:services">
+              <span class="home-action-copy">
+                <strong>Create service</strong>
+                <p>Start a new Sunday or midweek service.</p>
+              </span>
+            </button>
+            <button class="home-action-card" type="button" data-home-launch="communications:broadcasts">
+              <span class="home-action-copy">
+                <strong>Send broadcast</strong>
+                <p>Message your members via SMS or email.</p>
+              </span>
+            </button>
+            <button class="home-action-card" type="button" data-home-launch="communications:visitors">
+              <span class="home-action-copy">
+                <strong>Add visitor</strong>
+                <p>Register a first-time guest quickly.</p>
+              </span>
+            </button>
+          </div>
+
+          <div class="admin-vessel-home-table-grid">
+            <section class="home-table-card">
+              <div class="home-table-head">
+                <h2>Recent transactions</h2>
+                <span id="dashboardRecentCount" class="home-table-count hidden"></span>
               </div>
-              <p class="home-card-note">Recent activity, kept present but visually demoted.</p>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Reference</th>
+                      <th>Member</th>
                       <th>Amount</th>
                       <th>Fund</th>
-                      <th>Date</th>
+                      <th>Status</th>
                     </tr>
                   </thead>
                   <tbody id="dashboardRecentBody"></tbody>
                 </table>
               </div>
             </section>
-            <section class="home-table-section">
-              <div class="card-head home-card-head">
-                <div>
-                  <p class="home-section-kicker">Fund mix</p>
-                  <h2>Fund totals</h2>
-                </div>
+            <section class="home-table-card">
+              <div class="home-table-head">
+                <h2>Fund totals</h2>
               </div>
-              <p class="home-card-note">Fund mix, available when you need it without competing with the top half.</p>
               <div class="table-wrap">
                 <table>
                   <thead>
@@ -818,62 +964,81 @@
               </div>
             </section>
           </div>
+
+          <div class="hidden" aria-hidden="true">
+            <span id="homeGrowthStatusBadge" class="home-chip home-growth-badge inactive">Growth locked</span>
+            <span id="homeHeroLead"></span>
+            <span id="homeHeroContext"></span>
+            <span id="homeHeroDateLine"></span>
+            <span id="homeHeroState"></span>
+            <span id="homeReadinessTitle"></span>
+            <span id="homeReadinessSummary"></span>
+            <span id="homeReadinessService"></span>
+            <span id="homeReadinessSchedule"></span>
+            <span id="homeReadinessStatus"></span>
+            <span id="homeReadinessVolunteer"></span>
+            <button id="homeReadinessBtn" type="button"></button>
+            <span id="homeMinistryAttendance"></span>
+            <span id="homeMinistryChildren"></span>
+            <span id="homeMinistryVisitors"></span>
+            <span id="homeMinistryFollowupsDue"></span>
+            <div id="homeFollowupQueue"></div>
+            <span id="homeGivingTopFund"></span>
+            <span id="homeHealthNote"></span>
+            <div id="homeHealthSignals"></div>
+            <span id="homeGivingTodayBar"></span>
+            <span id="homeGivingMonthBar"></span>
+            <div id="chartSkeleton"></div>
+            <div id="homeChartState"></div>
+            <div id="donationChart"></div>
+            <select id="chartRangeSelect">
+              <option value="14">Last 14 days</option>
+              <option value="30">Last 30 days</option>
+            </select>
+            <span id="homeChartNote"></span>
+          </div>
         </section>
 
         <section id="panel-finance" class="panel hidden finance-panel">
-          <div class="card finance-shell-card">
-            <div class="finance-shell-intro">
-              <span class="finance-shell-chip">Finance</span>
-              <div class="card-head finance-shell-header">
-                <div>
-                  <h2>Finance</h2>
-                  <p id="financeMeta" class="meta-line">Review giving, then open the finance tool you need.</p>
-                </div>
-                <button id="refreshFinanceBtn" class="btn ghost" type="button">Refresh finance</button>
+          <div class="card finance-hero-card admin-vessel-shell-card">
+            <div class="finance-hero-copy">
+              <h2>Review giving</h2>
+              <p id="financeMeta" class="meta-line">Reconcile PayFast, Paystack, cash, anonymous giving, expenses, donors, and statements from one finance workspace.</p>
+              <div class="admin-vessel-pill-row finance-tool-grid">
+                <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
+                <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
+                <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
+                <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
               </div>
-              <div class="filter-grid compact-grid finance-filter-grid">
-                <label class="field">
-                  <span>Trend window</span>
-                  <select id="financeWeeksSelect">
-                    <option value="4">Last 4 weeks</option>
-                    <option value="8">Last 8 weeks</option>
-                    <option value="12" selected>Last 12 weeks</option>
-                    <option value="24">Last 24 weeks</option>
-                  </select>
-                </label>
+              <div id="financeReconcileStrip" class="finance-reconcile-strip" aria-label="Finance reconciliation coverage">
+                <span>PayFast loading</span>
+                <span>Paystack loading</span>
+                <span>Cash loading</span>
+                <span>Anonymous loading</span>
               </div>
-              <p class="meta-line finance-shell-note">Use Finance for giving visibility, donors, transactions, statements, funds, and QR operations.</p>
+            </div>
+            <div class="finance-toolbar-inline">
+              <button id="refreshFinanceBtn" class="btn ghost" type="button">Refresh</button>
+              <button id="connectPaystackBtn" class="btn ghost" type="button">Connect Paystack</button>
+              <button id="recordManualDonationBtn" class="btn primary" type="button">Record donation</button>
+              <button id="recordExpenseBtn" class="btn ghost" type="button">Record expense</button>
+              <button id="importStatementBtn" class="btn ghost" type="button">Import statement</button>
+              <input id="statementImportFileInput" class="hidden" type="file" accept=".csv,text/csv" />
+              <label class="field">
+                <span>Trend window</span>
+                <select id="financeWeeksSelect">
+                  <option value="4">Last 4 weeks</option>
+                  <option value="8">Last 8 weeks</option>
+                  <option value="12" selected>Last 12 weeks</option>
+                  <option value="24">Last 24 weeks</option>
+                  <option value="26">Last 26 weeks</option>
+                  <option value="52">Last 52 weeks</option>
+                </select>
+              </label>
             </div>
           </div>
 
-          <div class="card finance-tools-card">
-            <div class="card-head finance-section-head">
-              <div>
-                <h2>Finance tools</h2>
-                <p class="meta-line">Open the finance tool you need from here.</p>
-              </div>
-            </div>
-            <div class="finance-tool-grid">
-              <button class="finance-tool-button" type="button" data-jump-tab="transactions">
-                <h3>Your giving history</h3>
-                <p>Open PayFast and Cash records, filter transactions, and handle pending cash actions.</p>
-              </button>
-              <button class="finance-tool-button" type="button" data-jump-tab="statements">
-                <h3>Statements</h3>
-                <p>Generate reconciliation summaries, printable views, and exports for the selected period.</p>
-              </button>
-              <button class="finance-tool-button" type="button" data-jump-tab="funds">
-                <h3>Funds</h3>
-                <p>Create, edit, enable, and organize the giving funds your church uses.</p>
-              </button>
-              <button class="finance-tool-button" type="button" data-jump-tab="qr">
-                <h3>QR Codes</h3>
-                <p>Generate donation QR links for active funds and share them with your church quickly.</p>
-              </button>
-            </div>
-          </div>
-
-          <div class="card card-grid finance-stat-grid">
+          <div class="admin-vessel-stat-grid finance-stat-grid">
             <article class="stat-card">
               <p>This month</p>
               <h3 id="financeThisMonthAmount">R 0.00</h3>
@@ -894,12 +1059,23 @@
               <h3 id="financeThisMonthTransactions">0</h3>
               <div id="financeTransactionChange" class="meta-line">-</div>
             </article>
+            <article class="stat-card">
+              <p>Expenses this month</p>
+              <h3 id="financeThisMonthExpenses">R 0.00</h3>
+              <div id="financeExpenseChange" class="meta-line">-</div>
+            </article>
+            <article class="stat-card">
+              <p>Net this month</p>
+              <h3 id="financeThisMonthNet">R 0.00</h3>
+              <div id="financeNetChange" class="meta-line">-</div>
+            </article>
           </div>
 
-          <div class="card two-col-grid finance-detail-grid">
-            <section class="finance-section">
-              <div class="card-head finance-section-head">
+          <div class="finance-two-col-grid">
+            <section class="home-table-card finance-section">
+              <div class="home-table-head">
                 <h2>Giving trend</h2>
+                <span id="financeTrendCount" class="home-table-count">Last 12 weeks</span>
               </div>
               <div class="table-wrap finance-table-wrap">
                 <table>
@@ -914,13 +1090,9 @@
                 </table>
               </div>
             </section>
-            <section class="finance-section">
-              <div class="card-head finance-section-head">
-                <div>
-                  <h2>Recent giving records</h2>
-                  <p class="meta-line">Use Transactions for the full record list and cash confirmation actions.</p>
-                </div>
-                <button class="btn ghost" type="button" data-jump-tab="transactions">Open Transactions</button>
+            <section class="home-table-card finance-section">
+              <div class="home-table-head">
+                <h2>Recent giving</h2>
               </div>
               <div class="table-wrap finance-table-wrap">
                 <table>
@@ -938,32 +1110,30 @@
             </section>
           </div>
 
-          <div class="card two-col-grid finance-ops-grid">
-            <section class="finance-section">
-              <div class="card-head finance-section-head">
-                <div>
-                  <h2>Church donors</h2>
-                  <p id="financeDonorsMeta" class="meta-line">Review donor records already tracked for this church.</p>
-                </div>
-                <button id="applyFinanceDonorFiltersBtn" class="btn ghost" type="button">Refresh donors</button>
-              </div>
-              <div class="filter-grid finance-ops-filter-grid">
-                <label class="field">
-                  <span>Search</span>
-                  <input id="financeDonorSearchInput" type="text" placeholder="Name, email, or phone" />
-                </label>
-                <label class="field">
-                  <span>Source</span>
-                  <select id="financeDonorSourceSelect">
-                    <option value="">All sources</option>
-                    <option value="PUBLIC_GIVE">Public give</option>
-                    <option value="SHARE_LINK">Share link</option>
-                    <option value="EXTERNAL_GIVE">External give</option>
-                  </select>
-                </label>
-              </div>
+          <section class="home-table-card finance-donor-card">
+            <div class="home-table-head">
+              <h2>Church donors</h2>
+              <span id="financeDonorsMeta" class="home-table-count">0 active</span>
+            </div>
+            <div class="fb finance-sample-filter-bar">
+              <label class="fl">
+                Search
+                <input id="financeDonorSearchInput" class="fi" type="text" placeholder="Name or email" />
+              </label>
+              <label class="field">
+                <span>Source</span>
+                <select id="financeDonorSourceSelect">
+                  <option value="">All sources</option>
+                  <option value="PUBLIC_GIVE">Public give</option>
+                  <option value="SHARE_LINK">Share link</option>
+                  <option value="EXTERNAL_GIVE">External give</option>
+                </select>
+              </label>
+              <button id="applyFinanceDonorFiltersBtn" class="btn ghost" type="button">Apply</button>
+            </div>
               <div class="table-wrap finance-table-wrap">
                 <table>
+                  <caption class="sr-only">Church donors table</caption>
                   <thead>
                     <tr>
                       <th>Donor</th>
@@ -975,16 +1145,65 @@
                   <tbody id="financeDonorsBody"></tbody>
                 </table>
               </div>
-            </section>
-          </div>
+              <div class="pager-row">
+                <button id="financeDonorPrevBtn" class="btn ghost" type="button">Previous</button>
+                <span id="financeDonorPageLabel" class="home-table-count">Page 1</span>
+                <button id="financeDonorNextBtn" class="btn ghost" type="button">Next</button>
+              </div>
+          </section>
+
+          <section class="home-table-card finance-donor-card">
+            <div class="home-table-head">
+              <h2>Recent expenses</h2>
+              <span id="financeExpensesMeta" class="home-table-count">0 recorded</span>
+            </div>
+            <div class="table-wrap finance-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Payee / category</th>
+                    <th>Amount</th>
+                    <th>Source</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody id="financeExpensesBody"></tbody>
+              </table>
+            </div>
+          </section>
         </section>
 
-        <section id="panel-transactions" class="panel hidden">
-          <div class="card">
-            <div class="card-head">
-              <h2>Transactions</h2>
-              <button class="btn ghost" type="button" data-jump-tab="finance">Back to Finance</button>
-              <button id="exportTxBtn" class="btn ghost" type="button">Export CSV</button>
+        <section id="panel-transactions" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
+          <div class="card super-workspace-shell-card admin-finance-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Finance</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Transactions</h2>
+                  <p class="meta-line super-workspace-summary">View and export giving transactions.</p>
+                </div>
+                <button id="exportTxBtn" class="btn ghost" type="button">Export CSV</button>
+              </div>
+            </div>
+            <div class="admin-vessel-pill-row admin-finance-subnav">
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
+              <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="transactions">Transactions</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
+            </div>
+          </div>
+
+          <div class="card super-workspace-surface-card admin-finance-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Transaction workspace</h2>
+                <p id="txMeta" class="meta-line super-workspace-summary">Loading transactions...</p>
+              </div>
+              <div class="admin-finance-header-actions">
+                <button id="txRecordManualDonationBtn" class="btn primary" type="button">Record donation</button>
+                <button id="txRecordExpenseBtn" class="btn ghost" type="button">Record expense</button>
+              </div>
             </div>
 
             <div class="filter-grid">
@@ -997,13 +1216,16 @@
                 <select id="txFundSelect"><option value="">All funds</option></select>
               </label>
               <label class="field">
-                <span>Channel</span>
+                <span>Method / channel</span>
                 <select id="txChannelSelect">
-                  <option value="">All channels</option>
+                  <option value="">All methods</option>
                   <option value="app">App</option>
+                  <option value="door_kiosk">Door/Kiosk</option>
                   <option value="payfast">PayFast</option>
+                  <option value="paystack">Paystack</option>
+                  <option value="cash">Cash</option>
                   <option value="manual">Manual</option>
-                  <option value="simulated">Simulated</option>
+                  <option value="simulated">Test</option>
                 </select>
               </label>
               <label class="field">
@@ -1038,8 +1260,6 @@
               </div>
             </div>
 
-            <div id="txMeta" class="meta-line">Loading...</div>
-
             <div class="table-wrap">
               <table>
                 <thead>
@@ -1067,18 +1287,48 @@
           </div>
         </section>
 
-        <section id="panel-statements" class="panel hidden">
-          <div class="card">
-            <div class="card-head">
-              <h2>Statements</h2>
-              <button class="btn ghost" type="button" data-jump-tab="finance">Back to Finance</button>
-              <button id="openStatementPrintBtn" class="btn ghost" type="button">Open printable (PDF)</button>
-              <button id="downloadStatementBtn" class="btn ghost" type="button">Download CSV</button>
+        <section id="panel-statements" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
+          <div class="card super-workspace-shell-card admin-finance-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Finance</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Statements</h2>
+                  <p class="meta-line super-workspace-summary">Generate giving statements for reconciliation and reporting.</p>
+                </div>
+                <div class="admin-finance-header-actions">
+                  <button id="openStatementPrintBtn" class="btn ghost" type="button">Open printable (PDF)</button>
+                  <button id="downloadStatementBtn" class="btn ghost" type="button">Download CSV</button>
+                </div>
+              </div>
+            </div>
+            <div class="admin-vessel-pill-row admin-finance-subnav">
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
+              <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="statements">Statements</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
+            </div>
+          </div>
+
+          <div class="card super-workspace-surface-card admin-finance-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Statement workspace</h2>
+              </div>
             </div>
 
             <p class="muted" style="margin:0 0 12px;">
-              Generate a giving statement for reconciliation and reporting. Default includes finalized records only (PayFast PAID + Cash CONFIRMED).
+              Generate a giving statement for reconciliation and reporting. Includes confirmed payments only by default.
             </p>
+
+            <div class="admin-vessel-pill-row statement-presets">
+              <button class="btn ghost workspace-tab" type="button" data-statement-preset="this-month">This Month</button>
+              <button class="btn ghost workspace-tab" type="button" data-statement-preset="last-month">Last Month</button>
+              <button class="btn ghost workspace-tab" type="button" data-statement-preset="this-quarter">This Quarter</button>
+              <button class="btn ghost workspace-tab" type="button" data-statement-preset="ytd">YTD</button>
+              <button class="btn ghost workspace-tab" type="button" data-statement-preset="last-year">Last Year</button>
+            </div>
 
             <div class="filter-grid compact-grid">
               <label class="field">
@@ -1098,11 +1348,14 @@
 
             <div class="card card-grid" style="margin-top:12px;">
               <article class="stat-card"><p>Donation total</p><h3 id="statementDonationTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>Processing fee (Churpay)</p><h3 id="statementFeeTotal">R 0.00</h3></article>
+              <article class="stat-card"><p>Churpay fee</p><h3 id="statementFeeTotal">R 0.00</h3></article>
               <article class="stat-card"><p>PayFast fees (church cost)</p><h3 id="statementPayfastFeeTotal">R 0.00</h3></article>
               <article class="stat-card"><p>Net received</p><h3 id="statementNetReceivedTotal">R 0.00</h3></article>
               <article class="stat-card"><p>Total charged</p><h3 id="statementTotalCharged">R 0.00</h3></article>
               <article class="stat-card"><p>Transactions</p><h3 id="statementTxCount">0</h3></article>
+              <article class="stat-card"><p>Expenses</p><h3 id="statementExpenseTotal">R 0.00</h3></article>
+              <article class="stat-card"><p>Net after expenses</p><h3 id="statementNetAfterExpenses">R 0.00</h3></article>
+              <article class="stat-card"><p>Expense records</p><h3 id="statementExpenseCount">0</h3></article>
             </div>
 
             <div id="statementMeta" class="meta-line">Choose a date range and load the statement.</div>
@@ -1114,7 +1367,7 @@
               <p id="statementTicketsMeta" class="meta-line">Ticket sales in this statement range.</p>
               <div class="card card-grid" style="margin-top:12px;">
                 <article class="stat-card"><p>Ticket sales</p><h3 id="statementTicketsDonationTotal">R 0.00</h3></article>
-                <article class="stat-card"><p>Processing fee (Churpay)</p><h3 id="statementTicketsFeeTotal">R 0.00</h3></article>
+                <article class="stat-card"><p>Churpay fee</p><h3 id="statementTicketsFeeTotal">R 0.00</h3></article>
                 <article class="stat-card"><p>PayFast fees</p><h3 id="statementTicketsPayfastFeeTotal">R 0.00</h3></article>
                 <article class="stat-card"><p>Net received</p><h3 id="statementTicketsNetReceivedTotal">R 0.00</h3></article>
                 <article class="stat-card"><p>Total charged</p><h3 id="statementTicketsTotalCharged">R 0.00</h3></article>
@@ -1142,15 +1395,63 @@
                 </div>
               </section>
             </div>
+
+            <section style="margin-top:16px;">
+              <div class="card-head">
+                <h3>Expenses</h3>
+              </div>
+              <p id="statementExpensesMeta" class="meta-line">Expenses for this statement period.</p>
+              <div class="two-col-grid" style="margin-top:12px;">
+                <section>
+                  <h3 style="margin:0 0 10px;">By category</h3>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th>Category</th><th>Amount</th><th>Count</th></tr></thead>
+                      <tbody id="statementExpenseByCategoryBody"></tbody>
+                    </table>
+                  </div>
+                </section>
+                <section>
+                  <h3 style="margin:0 0 10px;">Recent expenses</h3>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th>Payee / category</th><th>Amount</th><th>Source</th><th>Date</th></tr></thead>
+                      <tbody id="statementExpenseRowsBody"></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </section>
           </div>
         </section>
 
-        <section id="panel-funds" class="panel hidden">
-          <div class="card">
-            <div class="card-head">
-              <h2>Funds</h2>
-              <button class="btn ghost" type="button" data-jump-tab="finance">Back to Finance</button>
-              <button id="refreshFundsBtn" class="btn ghost" type="button">Refresh</button>
+        <section id="panel-funds" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
+          <div class="card super-workspace-shell-card admin-finance-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Finance</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Funds</h2>
+                  <p class="meta-line super-workspace-summary">Manage giving funds.</p>
+                </div>
+                <button id="refreshFundsBtn" class="btn ghost" type="button">Refresh</button>
+              </div>
+            </div>
+            <div class="admin-vessel-pill-row admin-finance-subnav">
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
+              <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="funds">Funds</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
+            </div>
+          </div>
+
+          <div class="card super-workspace-surface-card admin-finance-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Funds workspace</h2>
+                <p class="meta-line super-workspace-summary">Manage your active giving funds.</p>
+              </div>
             </div>
 
             <form id="createFundForm" class="inline-form">
@@ -1186,12 +1487,33 @@
           </div>
         </section>
 
-        <section id="panel-qr" class="panel hidden">
-          <div class="card two-col-grid">
+        <section id="panel-qr" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
+          <div class="card super-workspace-shell-card admin-finance-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Finance</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>QR Codes</h2>
+                  <p class="meta-line super-workspace-summary">Generate and share donation QR codes.</p>
+                </div>
+              </div>
+            </div>
+            <div class="admin-vessel-pill-row admin-finance-subnav">
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
+              <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="qr">QR Codes</button>
+            </div>
+          </div>
+
+          <div class="card two-col-grid super-workspace-surface-card admin-finance-surface-card">
             <section>
-              <div class="card-head">
-                <h2>Generate donation QR</h2>
-                <button class="btn ghost" type="button" data-jump-tab="finance">Back to Finance</button>
+              <div class="card-head super-workspace-section-head">
+                <div>
+                  <h2>Generate donation QR</h2>
+                  <p class="meta-line super-workspace-summary">Select a fund and generate a QR code.</p>
+                </div>
               </div>
               <form id="qrForm" class="form-grid">
                 <label class="field">
@@ -1207,7 +1529,7 @@
                 <button id="generateQrBtn" class="btn primary" type="submit">Generate QR</button>
               </form>
               <div class="qr-actions">
-                <button id="copyPayloadBtn" class="btn ghost" type="button">Copy payload</button>
+                <button id="copyPayloadBtn" class="btn ghost" type="button">Copy QR data</button>
                 <button id="copyWebLinkBtn" class="btn ghost" type="button">Copy web link</button>
                 <button id="shareQrBtn" class="btn ghost" type="button">Share link</button>
                 <a id="downloadQrBtn" class="btn ghost" download="churpay-qr.png">Download PNG</a>
@@ -1220,11 +1542,11 @@
               </div>
               <div class="meta-stack">
                 <label class="field">
-                  <span>QR payload</span>
+                  <span>QR data</span>
                   <textarea id="qrPayloadValue" rows="3" readonly></textarea>
                 </label>
                 <label class="field">
-                  <span>App deep link</span>
+                  <span>App link</span>
                   <input id="qrDeepLink" type="text" readonly />
                 </label>
                 <label class="field">
@@ -1237,87 +1559,86 @@
         </section>
 
         <section id="panel-members" class="panel hidden people-panel">
-          <div class="card people-shell-card">
-            <div class="people-shell-intro">
-              <span class="people-shell-chip">People</span>
-              <div class="card-head people-shell-header">
-                <div>
-                  <h2>People</h2>
-                  <p class="meta-line">Keep member records, roles, and search in one calm church workspace.</p>
-                </div>
+          <div class="card people-intro-card">
+            <h2>People</h2>
+            <p class="meta-line">Keep member records, roles, and search in one calm workspace.</p>
+          </div>
+
+          <div class="home-table-card people-members-card">
+            <div class="home-table-head">
+              <h2>Members</h2>
+              <div class="actions-cell">
+                <span id="memberMeta" class="home-table-count">0 total</span>
+                <button id="exportMembersBtn" class="btn ghost" type="button">Export CSV</button>
+              </div>
+            </div>
+
+            <div class="fb people-sample-filter-bar">
+              <label class="fl">
+                Search
+                <input id="memberSearchInput" class="fi" type="text" placeholder="Name, email or phone" />
+              </label>
+              <label class="fl">
+                Role
+                <select id="memberRoleSelect" class="fi">
+                  <option value="">All roles</option>
+                  <option value="admin">Admin</option>
+                  <option value="pastor">Pastor</option>
+                  <option value="member">Member</option>
+                  <option value="accountant">Account</option>
+                </select>
+              </label>
+              <button id="applyMemberFiltersBtn" class="btn ghost" type="button">Apply</button>
+              <div class="hidden" aria-hidden="true">
+                <input id="memberLimitInput" type="number" min="1" max="200" value="50" />
                 <button id="refreshMembersBtn" class="btn ghost" type="button">Refresh</button>
               </div>
             </div>
 
-            <div class="filter-grid compact-grid people-filter-grid">
-              <label class="field">
-                <span>Search</span>
-                <input id="memberSearchInput" type="text" placeholder="Name, email or phone" />
-              </label>
-              <label class="field">
-                <span>Role</span>
-                <select id="memberRoleSelect">
-                  <option value="">All roles</option>
-                  <option value="admin">Admin</option>
-                  <option value="accountant">Accountant</option>
-                  <option value="member">Member</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Limit</span>
-                <input id="memberLimitInput" type="number" min="1" max="200" value="50" />
-              </label>
-              <button id="applyMemberFiltersBtn" class="btn primary" type="button">Apply</button>
-            </div>
-
-            <div id="memberMeta" class="meta-line people-meta-line">Loading...</div>
-
             <div class="table-wrap people-table-wrap">
               <table>
+                <caption class="sr-only">Church members table</caption>
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Phone</th>
-                    <th>Email</th>
-                    <th>Date of birth</th>
-                    <th>Role</th>
-                    <th>Joined</th>
+                    <th><button class="table-sort" type="button" data-member-sort="fullName">Name</button></th>
+                    <th><button class="table-sort" type="button" data-member-sort="phone">Phone</button></th>
+                    <th><button class="table-sort" type="button" data-member-sort="email">Email</button></th>
+                    <th>Profile</th>
+                    <th><button class="table-sort" type="button" data-member-sort="role">Role</button></th>
+                    <th><button class="table-sort" type="button" data-member-sort="createdAt">Joined</button></th>
+                    <th class="member-actions-header-col">Details</th>
                   </tr>
                 </thead>
                 <tbody id="membersBody"></tbody>
               </table>
             </div>
-
-            <div class="card people-member-launch-card">
-              <h3>Member records</h3>
-              <p class="meta-line">Click any member row to open and update the registered member record.</p>
+            <div class="pager-row">
+              <button id="memberPrevBtn" class="btn ghost" type="button">Previous</button>
+              <span id="memberPageLabel" class="home-table-count">Page 1</span>
+              <button id="memberNextBtn" class="btn ghost" type="button">Next</button>
             </div>
           </div>
         </section>
 
         <section id="panel-operations" class="panel hidden">
           <div class="card operations-shell-card">
-            <div class="operations-shell-intro">
-              <span id="operationsShellChip" class="operations-shell-chip">Church Life</span>
-              <div class="card-head operations-shell-header">
-                <div>
-                  <h2 id="operationsTitle">Church Life</h2>
-                  <p id="operationsMeta" class="meta-line">Keep today's ministry work clear and easy to act on.</p>
-                </div>
-                <button id="refreshOperationsBtn" class="btn ghost" type="button">Refresh Church Life</button>
+            <div class="card-head operations-shell-header">
+              <div>
+                <p class="admin-vessel-section-kicker">Church Life</p>
+                <h2 id="operationsTitle">Overview</h2>
               </div>
+              <button id="refreshOperationsBtn" class="btn ghost" type="button">Refresh</button>
             </div>
-            <div class="workspace-tab-strip operations-shell-tabs" role="tablist" aria-label="Church Life tabs">
-              <button class="btn ghost workspace-tab is-active" type="button" data-operations-view="overview">Overview</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="attendance">Attendance</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="insights">Insights</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="services">Services &amp; Check-ins</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="children">Children&apos;s Church</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="prayer">Prayer</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="events">Events</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="volunteers">Volunteers &amp; Rotas</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="followups">Care</button>
-              <button class="btn ghost workspace-tab" type="button" data-operations-view="groups">Groups</button>
+            <div class="workspace-tab-strip operations-shell-tabs tabs" role="tablist" aria-label="Church Life tabs">
+              <button class="btn ghost workspace-tab tab is-active a" type="button" data-operations-view="overview">Overview</button>
+              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="attendance">Attendance</button>
+              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="insights">Insights</button>
+              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="services">Services</button>
+              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="followups">Care</button>
+              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="prayer">Prayer</button>
+              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="events">Events</button>
+              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="broadcasts">Broadcasts</button>
+              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="children">Children</button>
             </div>
           </div>
 
@@ -1325,7 +1646,7 @@
             <div class="card-head">
               <div>
                 <h2>Comms</h2>
-                <p class="meta-line">Use Comms for visitor intake, member follow-ups, broadcasts, and saved audiences. Use Church Life for services, prayer, volunteers, children, and events.</p>
+                <p class="meta-line">Use Comms for visitor intake, member follow-ups, broadcasts, and saved audiences. Use Church Life for services, prayer, children, and events.</p>
               </div>
             </div>
             <div class="filter-grid compact-grid">
@@ -1337,88 +1658,68 @@
           </div>
 
           <section id="operationsViewOverview" class="operations-view">
-            <div class="card two-col-grid operations-overview-top-grid">
-              <section class="operations-overview-focus-card">
-                <div class="card-head operations-overview-focus-head">
-                  <div>
-                    <p class="meta-line">Today in Church Life</p>
-                    <h2 id="operationsOverviewServiceTitle">No service scheduled yet</h2>
-                    <p id="operationsOverviewServiceMeta" class="meta-line">Create the next service, then move straight into the desk flows when the team is ready.</p>
-                  </div>
-                  <span id="operationsOverviewServiceBadge" class="badge pending">No service</span>
-                </div>
-                <p id="operationsOverviewServiceNote" class="meta-line">Use Services &amp; Check-ins for live church flow, then open Attendance once the service totals are ready.</p>
-                <div class="filter-actions operations-overview-focus-actions">
-                  <button id="operationsOverviewPrimaryBtn" class="btn primary" type="button">Open services</button>
-                  <button id="operationsOverviewSecondaryBtn" class="btn ghost" type="button">Open attendance</button>
-                </div>
-              </section>
-              <section class="operations-overview-actions-card">
-                <div class="card-head operations-overview-actions-head">
-                  <div>
-                    <h2>Next actions</h2>
-                    <p id="operationsOverviewActionsMeta" class="meta-line">Choose the next ministry task instead of hunting through the rest of Church Life.</p>
-                  </div>
-                </div>
-                <div class="operations-overview-action-grid">
-                  <button id="operationsOverviewServicesBtn" class="btn ghost" type="button">Services &amp; Check-ins</button>
-                  <button id="operationsOverviewKidsBtn" class="btn ghost" type="button">Open kids desk</button>
-                  <button id="operationsOverviewCareBtn" class="btn ghost" type="button">Open Care</button>
-                  <button id="operationsOverviewCommsBtn" class="btn ghost" type="button">Open Comms</button>
-                </div>
-              </section>
+            <div class="card operations-overview-focus-card operations-overview-hero-card">
+              <h2 id="operationsOverviewServiceTitle">Sunday Morning Service</h2>
+              <p id="operationsOverviewServiceMeta" class="meta-line">Today's ministry at a glance.</p>
+              <div class="hidden" aria-hidden="true">
+                <span id="operationsOverviewServiceBadge" class="badge pending">No service</span>
+                <p id="operationsOverviewServiceNote" class="meta-line">Review attendance, manage children, and keep the service moving.</p>
+                <button id="operationsOverviewPrimaryBtn" class="btn primary" type="button">Start check-in</button>
+                <button id="operationsOverviewSecondaryBtn" class="btn ghost" type="button">Manage service</button>
+                <button id="operationsOverviewServicesBtn" class="btn ghost" type="button">Services</button>
+                <button id="operationsOverviewKidsBtn" class="btn ghost" type="button">Kids desk</button>
+                <button id="operationsOverviewCareBtn" class="btn ghost" type="button">Care</button>
+                <p id="operationsOverviewActionsMeta" class="meta-line">Jump into the operational block you need without clutter.</p>
+              </div>
             </div>
 
-            <div class="card card-grid">
+            <div class="admin-vessel-stat-grid operations-overview-stat-grid">
               <article class="stat-card">
-                <p>Attendance</p>
+                <p>LAST ATTENDANCE</p>
                 <h3 id="operationsAttendance">No data yet</h3>
-                <p id="operationsAttendanceDelta" class="meta-line">No previous data</p>
+                <p id="operationsAttendanceDelta" class="meta-line hidden">No previous data</p>
               </article>
               <article class="stat-card">
-                <p>Children</p>
+                <p>OPEN CARE CASES</p>
                 <h3 id="operationsChildren">No data yet</h3>
-                <p id="operationsChildrenDelta" class="meta-line">No previous data</p>
+                <p id="operationsChildrenDelta" class="meta-line hidden">No previous data</p>
               </article>
               <article class="stat-card">
-                <p>First-time visitors</p>
+                <p>ACTIVE GROUPS</p>
                 <h3 id="operationsVisitors">No data yet</h3>
-                <p id="operationsVisitorsDelta" class="meta-line">No previous data</p>
+                <p id="operationsVisitorsDelta" class="meta-line hidden">No previous data</p>
               </article>
               <article class="stat-card">
-                <p>Still need follow-up</p>
+                <p>PRAYER REQUESTS</p>
                 <h3 id="operationsVisitorFollowups">No data yet</h3>
-                <p id="operationsVisitorFollowupsMeta" class="meta-line">Open visitor calls will show here</p>
+                <p id="operationsVisitorFollowupsMeta" class="meta-line hidden">Open visitor calls will show here</p>
               </article>
             </div>
 
-            <div class="card two-col-grid">
-              <section>
-                <div class="card-head">
-                  <div>
-                    <h2>Recent services</h2>
-                    <p id="operationsOverviewRecentMeta" class="meta-line">Keep the latest service totals close, then open Attendance to correct or complete them.</p>
-                  </div>
+            <div class="finance-two-col-grid operations-overview-table-grid">
+              <section class="home-table-card">
+                <div class="home-table-head">
+                  <h2>Recent services</h2>
                 </div>
-                <div id="operationsTrendChart" class="empty-state">No attendance history yet</div>
+                <div id="operationsTrendChart" class="empty-state hidden">No attendance history yet</div>
                 <div class="table-wrap">
                   <table>
                     <thead>
                       <tr>
                         <th>Service</th>
+                        <th>Date</th>
                         <th>Attendance</th>
+                        <th>Status</th>
                       </tr>
                     </thead>
                     <tbody id="operationsTrendBody"></tbody>
                   </table>
                 </div>
               </section>
-              <section>
-                <div class="card-head">
-                  <div>
-                    <h2>Care needing attention</h2>
-                    <p id="operationsOverviewQueueMeta" class="meta-line">Use Care for ministry context and Comms for the live follow-up queue.</p>
-                  </div>
+              <section class="home-table-card">
+                <div class="home-table-head">
+                  <h2>Care needing attention</h2>
+                  <span id="operationsOverviewQueueMeta" class="home-table-count">0 open</span>
                 </div>
                 <div class="table-wrap">
                   <table>
@@ -1437,42 +1738,77 @@
           </section>
 
           <section id="operationsViewAttendance" class="operations-view hidden">
-            <div class="card">
-              <div class="card-head">
-                <div>
-                  <h2>Attendance Tracker</h2>
-                  <p id="operationsAttendanceMeta" class="meta-line">Track attendance against real services or manual dates from the same Church Life workspace.</p>
-                </div>
-                <button id="refreshOperationsAttendanceBtn" class="btn ghost" type="button">Refresh attendance</button>
+            <div class="card operations-attendance-intro-card">
+              <div class="operations-attendance-intro-copy">
+                <h2>Attendance overview</h2>
+                <p id="operationsAttendanceMeta" class="meta-line">Select a service to view attendance records and trends.</p>
+              </div>
+              <div class="operations-attendance-select-row">
+                <label class="field">
+                  <span>Service</span>
+                  <select id="operationsAttendanceServiceSelect"></select>
+                </label>
+                <button id="refreshOperationsAttendanceBtn" class="btn ghost hidden" type="button">Refresh attendance</button>
               </div>
             </div>
 
-            <div class="card card-grid">
+            <div class="admin-vessel-stat-grid operations-attendance-stat-grid">
               <article class="stat-card">
-                <p>Services tracked</p>
+                <p>THIS WEEK</p>
                 <h3 id="operationsAttendanceTracked">0</h3>
               </article>
               <article class="stat-card">
-                <p>Average (last 8)</p>
-                <h3 id="operationsAttendanceAverage">0</h3>
-              </article>
-              <article class="stat-card">
-                <p>Peak attendance</p>
+                <p>LAST WEEK</p>
                 <h3 id="operationsAttendancePeak">0</h3>
               </article>
               <article class="stat-card">
-                <p>Latest service</p>
-                <h3 id="operationsAttendanceLatest">No data yet</h3>
+                <p>4-WEEK AVERAGE</p>
+                <h3 id="operationsAttendanceAverage">0</h3>
               </article>
             </div>
 
-            <div class="card">
+            <div class="card operations-attendance-trend-card">
+              <div class="card-head">
+                <div>
+                  <h2>Attendance trend</h2>
+                  <p id="operationsAttendanceTrendMeta" class="meta-line">Latest service movement stays visible here.</p>
+                </div>
+              </div>
+              <div id="operationsAttendanceTrendChart" class="operations-attendance-chart-placeholder">
+              </div>
+              <p id="operationsAttendanceLatest" class="meta-line operations-attendance-latest">No data yet</p>
+            </div>
+
+            <section class="home-table-card operations-attendance-records-card">
+              <div class="home-table-head">
+                <h2>Attendance records</h2>
+                <span id="operationsAttendanceRecordsMeta" class="home-table-count">0 records</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Service</th>
+                      <th>Date</th>
+                      <th>Total</th>
+                      <th>Guests</th>
+                      <th>Updated</th>
+                    </tr>
+                  </thead>
+                  <tbody id="operationsAttendanceHistoryBody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="card operations-attendance-advanced-card operations-attendance-manage-card">
+              <div class="card-head">
+                <div>
+                  <h2>Manage attendance</h2>
+                  <p class="meta-line">Capture or correct service totals here without leaving the Attendance page.</p>
+                </div>
+              </div>
               <form id="operationsAttendanceForm" class="form-grid operations-attendance-form">
                 <div class="filter-grid compact-grid">
-                  <label class="field">
-                    <span>Service (optional)</span>
-                    <select id="operationsAttendanceServiceSelect"></select>
-                  </label>
                   <label class="field">
                     <span>Service date</span>
                     <input id="operationsAttendanceDateInput" type="date" />
@@ -1506,67 +1842,29 @@
                   <button id="operationsAttendanceSubmitBtn" class="btn primary" type="submit">Save attendance</button>
                 </div>
               </form>
-            </div>
-
-            <div class="card">
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Service date</th>
-                      <th>Service</th>
-                      <th>Total</th>
-                      <th>Adults</th>
-                      <th>Youth</th>
-                      <th>Children</th>
-                      <th>Guests</th>
-                      <th>Notes</th>
-                      <th>Updated</th>
-                    </tr>
-                  </thead>
-                  <tbody id="operationsAttendanceHistoryBody"></tbody>
-                </table>
-              </div>
-            </div>
+            </section>
           </section>
 
           <section id="operationsViewInsights" class="operations-view hidden">
-            <div class="card">
-              <div class="card-head">
-                <h2>Growth insights</h2>
-              </div>
-              <p id="operationsInsightsMeta" class="meta-line">Use recent ministry movement to decide where Care or Comms needs attention next.</p>
+            <div class="card operations-insights-hero-card">
+              <h2>Ministry insights</h2>
+              <p id="operationsInsightsMeta" class="meta-line">Patterns in attendance, engagement, and pastoral care that help you lead.</p>
             </div>
 
-            <div class="card operations-tab-focus-card">
-              <div class="card-head operations-tab-focus-head">
-                <div>
-                  <p id="operationsInsightsFocusKicker" class="meta-line">Growth direction</p>
-                  <h2 id="operationsInsightsFocusTitle">Review this week&apos;s ministry movement</h2>
-                  <p id="operationsInsightsFocusMeta" class="meta-line">Use these signals to decide whether the next step belongs in Care or Comms.</p>
-                </div>
-                <span id="operationsInsightsFocusBadge" class="badge pending">Growth active</span>
-              </div>
-              <p id="operationsInsightsFocusContext" class="meta-line">No growth summary yet.</p>
-              <div class="filter-actions operations-tab-focus-actions">
-                <button id="operationsInsightsCareBtn" class="btn ghost" type="button">Open Care</button>
-                <button id="operationsInsightsCommsBtn" class="btn ghost" type="button">Open Comms</button>
-              </div>
+            <div class="admin-vessel-stat-grid operations-insights-stat-grid">
+              <article class="stat-card"><p>ATTENDANCE GROWTH</p><h3 id="operationsInsightsAttendanceDelta">n/a</h3></article>
+              <article class="stat-card"><p>RETENTION RATE</p><h3 id="operationsInsightsRetention">0%</h3></article>
+              <article class="stat-card"><p>AVG ATTENDANCE</p><h3 id="operationsInsightsAvgAttendance">0</h3></article>
+              <article class="stat-card"><p>AVG FIRST-TIME</p><h3 id="operationsInsightsAvgFirstTime">0</h3></article>
             </div>
 
-            <div class="card card-grid">
-              <article class="stat-card"><p>Attendees this week</p><h3 id="operationsInsightsAttendees">0</h3></article>
-              <article class="stat-card"><p>First-time this week</p><h3 id="operationsInsightsFirstTime">0</h3></article>
-              <article class="stat-card"><p>Returning this week</p><h3 id="operationsInsightsReturning">0</h3></article>
-              <article class="stat-card"><p>Attendance vs last week</p><h3 id="operationsInsightsAttendanceDelta">n/a</h3></article>
-              <article class="stat-card"><p>Donor participation</p><h3 id="operationsInsightsParticipation">0%</h3></article>
-              <article class="stat-card"><p>Giving this week</p><h3 id="operationsInsightsGiving">R 0.00</h3></article>
-            </div>
-
-            <div class="card two-col-grid">
-              <section>
+            <div class="finance-two-col-grid operations-insights-main-grid">
+              <section class="card operations-insights-panel-card">
                 <div class="card-head">
-                  <h2>Weekly trend</h2>
+                  <div>
+                    <h2>Engagement trend</h2>
+                    <p class="meta-line">Weekly active members over the last 8 weeks.</p>
+                  </div>
                 </div>
                 <div class="table-wrap">
                   <table>
@@ -1583,9 +1881,29 @@
                   </table>
                 </div>
               </section>
-              <section>
-                <div class="card-head">
-                  <h2>At-risk members</h2>
+
+              <section class="card operations-insights-panel-card operations-insights-journey-card">
+                <div class="card-head operations-insights-journey-head">
+                  <div>
+                    <h2 id="operationsInsightsFocusTitle">Visitor journey</h2>
+                    <p id="operationsInsightsFocusMeta" class="meta-line">Signals that help you decide whether Care or Comms should move next.</p>
+                  </div>
+                  <span id="operationsInsightsFocusBadge" class="home-table-count">Growth active</span>
+                </div>
+                <p id="operationsInsightsFocusContext" class="meta-line operations-insights-journey-context">No growth summary yet.</p>
+                <div class="operations-insights-inline-grid">
+                  <div class="operations-insights-inline-metric">
+                    <span>Returning visitors</span>
+                    <strong id="operationsInsightsReturning">0</strong>
+                  </div>
+                  <div class="operations-insights-inline-metric">
+                    <span>Donor participation</span>
+                    <strong id="operationsInsightsParticipation">0%</strong>
+                  </div>
+                  <div class="operations-insights-inline-metric">
+                    <span>Giving this week</span>
+                    <strong id="operationsInsightsGiving">R 0.00</strong>
+                  </div>
                 </div>
                 <div class="table-wrap">
                   <table>
@@ -1600,491 +1918,629 @@
                     <tbody id="operationsInsightsRiskBody"></tbody>
                   </table>
                 </div>
+                <div class="filter-actions operations-insights-journey-actions">
+                  <button id="operationsInsightsCareBtn" class="btn ghost" type="button">Open Care</button>
+                  <button id="operationsInsightsCommsBtn" class="btn ghost" type="button">Open Comms</button>
+                </div>
               </section>
+            </div>
+
+            <div class="card operations-insights-heatmap-card">
+              <div class="card-head">
+                <div>
+                  <h2>Attendance heatmap</h2>
+                  <p id="operationsInsightsFocusKicker" class="meta-line">Which weeks show the strongest engagement right now.</p>
+                </div>
+              </div>
+              <div class="operations-insights-heatmap-placeholder"></div>
             </div>
           </section>
 
           <section id="operationsViewServices" class="operations-view hidden">
-            <div class="card">
-              <div class="card-head">
-                <h2>Services &amp; Check-ins</h2>
-                <div class="filter-actions">
-                  <button id="createServiceBtn" class="btn ghost" type="button">Add service</button>
-                  <button id="registerDoorPersonBtn" class="btn ghost" type="button">Register member</button>
-                </div>
-              </div>
-              <p id="operationsServicesMeta" class="meta-line">Pick the service, then open the desk that matches the next Sunday task in front of you.</p>
-            </div>
-
-            <div id="operationsCheckinDeskCard" class="card operations-desk-card">
+            <div class="card operations-services-intro-card">
               <div class="card-head">
                 <div>
-                  <h2 id="operationsDeskTitle">Check-in Desk</h2>
-                  <p id="operationsDeskMeta" class="meta-line">Keep door, registration, event, and kids work together without opening another workspace.</p>
+                  <h2>Service management</h2>
+                  <p id="operationsServicesMeta" class="meta-line">Create and manage services, check-in desk configuration, and door modes.</p>
                 </div>
                 <div class="filter-actions">
-                  <button id="operationsDeskResetBtn" class="btn ghost" type="button">Clear desk</button>
+                  <button id="createServiceBtn" class="btn primary" type="button">Add service</button>
                 </div>
-              </div>
-
-              <div class="operations-desk-toolbar">
-                <label class="field">
-                  <span>Service</span>
-                  <select id="operationsDeskServiceSelect"></select>
-                </label>
-                <button id="operationsDeskLiveRefreshBtn" class="btn ghost" type="button">Refresh service snapshot</button>
-              </div>
-
-              <section class="operations-desk-focus">
-                <div class="operations-desk-focus-copy">
-                  <p id="operationsDeskFocusKicker" class="operations-desk-focus-kicker">Current task</p>
-                  <h3 id="operationsDeskFocusTitle">Welcome members into the selected service</h3>
-                  <p id="operationsDeskFocusMeta" class="meta-line">Use the door desk when the team is checking people in as they arrive.</p>
-                </div>
-                <div class="operations-desk-focus-context">
-                  <span id="operationsDeskFocusBadge" class="badge pending">Service check-in</span>
-                  <p id="operationsDeskFocusContext" class="meta-line">Select a service to start.</p>
-                </div>
-              </section>
-
-              <div class="workspace-tab-strip operations-desk-mode-strip" role="tablist" aria-label="Check-in desk modes">
-                <button class="btn ghost workspace-tab is-active" type="button" data-checkin-desk-mode="door">Door desk</button>
-                <button class="btn ghost workspace-tab" type="button" data-checkin-desk-mode="registration">Registration desk</button>
-                <button class="btn ghost workspace-tab" type="button" data-checkin-desk-mode="event">Event desk</button>
-                <button class="btn ghost workspace-tab" type="button" data-checkin-desk-mode="kids">Kids desk</button>
-              </div>
-
-              <div class="operations-desk-layout">
-                <div class="operations-desk-main">
-                  <section id="operationsDeskDoorPanel" class="operations-desk-panel">
-                    <div class="workspace-tab-strip operations-desk-submode-strip" role="tablist" aria-label="Door desk modes">
-                      <button class="btn ghost workspace-tab is-active" type="button" data-checkin-door-mode="member">Member</button>
-                      <button class="btn ghost workspace-tab" type="button" data-checkin-door-mode="visitor">Visitor</button>
-                    </div>
-
-                    <form id="operationsDeskDoorMemberForm" class="form-grid operations-desk-form">
-                      <div id="operationsDeskDoorMemberPanel" class="operations-desk-subpanel">
-                        <div class="operations-desk-panel-copy">
-                          <h3>Member check-in</h3>
-                          <p class="meta-line">Search by phone, email, or member ID and move the person straight into the selected service.</p>
-                        </div>
-                        <div class="filter-grid">
-                          <label class="field">
-                            <span>Phone, email, or member ID</span>
-                            <input id="operationsDeskMemberRefInput" type="text" placeholder="0710000000" />
-                          </label>
-                          <label class="field">
-                            <span>Notes</span>
-                            <input id="operationsDeskDoorMemberNotesInput" type="text" placeholder="Optional usher note" />
-                          </label>
-                        </div>
-                        <div class="operations-desk-actions">
-                          <button id="operationsDeskDoorMemberSubmitBtn" class="btn primary" type="submit">Check in member</button>
-                        </div>
-                      </div>
-                    </form>
-
-                    <form id="operationsDeskDoorVisitorForm" class="form-grid operations-desk-form hidden">
-                      <div id="operationsDeskDoorVisitorPanel" class="operations-desk-subpanel">
-                        <div class="operations-desk-panel-copy">
-                          <h3>Visitor check-in</h3>
-                          <p class="meta-line">Capture a first-time guest quickly so the team can greet them and follow up later.</p>
-                        </div>
-                        <div class="filter-grid">
-                          <label class="field">
-                            <span>Visitor name</span>
-                            <input id="operationsDeskVisitorNameInput" type="text" placeholder="Guest name" />
-                          </label>
-                          <label class="field">
-                            <span>Phone</span>
-                            <input id="operationsDeskVisitorPhoneInput" type="text" placeholder="0710000000" />
-                          </label>
-                          <label class="field">
-                            <span>Email</span>
-                            <input id="operationsDeskVisitorEmailInput" type="email" placeholder="guest@example.com" />
-                          </label>
-                          <label class="field">
-                            <span>Date of birth</span>
-                            <input id="operationsDeskVisitorDateOfBirthInput" type="date" />
-                          </label>
-                          <label class="field">
-                            <span>Home address</span>
-                            <input id="operationsDeskVisitorAddressInput" type="text" placeholder="Optional" />
-                          </label>
-                          <label class="field">
-                            <span>Came with</span>
-                            <input id="operationsDeskVisitorCameWithInput" type="text" placeholder="Optional" />
-                          </label>
-                          <label class="field">
-                            <span>Heard about</span>
-                            <input id="operationsDeskVisitorHeardAboutInput" type="text" placeholder="Optional" />
-                          </label>
-                          <label class="field">
-                            <span>Notes</span>
-                            <input id="operationsDeskVisitorNotesInput" type="text" placeholder="Optional usher note" />
-                          </label>
-                        </div>
-                        <div class="operations-desk-actions">
-                          <button id="operationsDeskDoorVisitorSubmitBtn" class="btn primary" type="submit">Check in visitor</button>
-                        </div>
-                      </div>
-                    </form>
-                  </section>
-
-                  <section id="operationsDeskRegistrationPanel" class="operations-desk-panel hidden">
-                    <form id="operationsDeskRegistrationForm" class="form-grid operations-desk-form operations-desk-registration-form">
-                      <div class="operations-desk-form-copy">
-                        <p class="meta-line">Create or refresh a member profile using the same core registration fields already supported in the app and desk flow.</p>
-                      </div>
-                      <section class="operations-desk-form-section">
-                        <div class="operations-desk-form-section-head">
-                          <h3>Member details</h3>
-                          <p class="meta-line">Full name, phone or email, and date of birth are required to complete the member profile.</p>
-                        </div>
-                        <div class="filter-grid">
-                          <label class="field">
-                            <span>Full name</span>
-                            <input id="operationsDeskRegisterFullNameInput" type="text" placeholder="Member full name" autocomplete="name" />
-                          </label>
-                          <label class="field">
-                            <span>Phone</span>
-                            <input id="operationsDeskRegisterPhoneInput" type="text" placeholder="0710000000" autocomplete="tel" inputmode="tel" />
-                          </label>
-                          <label class="field">
-                            <span>Email</span>
-                            <input id="operationsDeskRegisterEmailInput" type="email" placeholder="member@example.com" autocomplete="email" />
-                          </label>
-                          <label class="field">
-                            <span>Date of birth</span>
-                            <input id="operationsDeskRegisterDateOfBirthInput" type="date" autocomplete="bday" />
-                          </label>
-                        </div>
-                      </section>
-                      <section class="operations-desk-form-section">
-                        <div class="operations-desk-form-section-head">
-                          <h3>Address</h3>
-                          <p class="meta-line">Optional, but useful for family linking and follow-up context.</p>
-                        </div>
-                        <div class="filter-grid">
-                          <label class="field">
-                            <span>Address line 1</span>
-                            <input id="operationsDeskRegisterAddressLine1Input" type="text" placeholder="Optional" autocomplete="address-line1" />
-                          </label>
-                          <label class="field">
-                            <span>Suburb</span>
-                            <input id="operationsDeskRegisterSuburbInput" type="text" placeholder="Optional" autocomplete="address-level2" />
-                          </label>
-                          <label class="field">
-                            <span>City</span>
-                            <input id="operationsDeskRegisterCityInput" type="text" placeholder="Optional" autocomplete="address-level1" />
-                          </label>
-                          <label class="field">
-                            <span>Province</span>
-                            <input id="operationsDeskRegisterProvinceInput" type="text" placeholder="Optional" autocomplete="address-level1" />
-                          </label>
-                          <label class="field">
-                            <span>Postal code</span>
-                            <input id="operationsDeskRegisterPostalCodeInput" type="text" placeholder="Optional" autocomplete="postal-code" />
-                          </label>
-                          <label class="field">
-                            <span>Country</span>
-                            <input id="operationsDeskRegisterCountryInput" type="text" placeholder="Optional" autocomplete="country-name" />
-                          </label>
-                        </div>
-                      </section>
-                      <div class="operations-desk-actions">
-                        <button id="operationsDeskRegistrationSubmitBtn" class="btn primary" type="submit">Register member</button>
-                      </div>
-                    </form>
-                  </section>
-
-                  <section id="operationsDeskEventPanel" class="operations-desk-panel hidden">
-                    <form id="operationsDeskEventForm" class="form-grid operations-desk-form">
-                      <div class="operations-desk-form-copy">
-                        <p class="meta-line">Use the event desk for public registrations and ticket scans on the day of the event.</p>
-                      </div>
-                      <div class="operations-desk-toolbar">
-                        <label class="field">
-                          <span>Published event</span>
-                          <select id="operationsDeskEventSelect"></select>
-                        </label>
-                        <button id="operationsDeskEventRefreshBtn" class="btn ghost" type="button">Refresh events</button>
-                      </div>
-                      <div class="filter-grid">
-                        <label class="field">
-                          <span>Ticket token or QR value</span>
-                          <input id="operationsDeskEventTicketTokenInput" type="text" placeholder="Paste ticket token or link" />
-                        </label>
-                        <label class="field">
-                          <span>Registration ID</span>
-                          <input id="operationsDeskEventRegistrationIdInput" type="text" placeholder="Optional" />
-                        </label>
-                        <label class="field">
-                          <span>Registration kind</span>
-                          <select id="operationsDeskEventRegistrationKindSelect">
-                            <option value="">Auto-detect</option>
-                            <option value="MEMBER">Member</option>
-                            <option value="EXTERNAL">External</option>
-                          </select>
-                        </label>
-                      </div>
-                      <div class="operations-desk-actions">
-                        <button id="operationsDeskEventSubmitBtn" class="btn primary" type="submit">Check in ticket</button>
-                      </div>
-                    </form>
-                  </section>
-
-                  <section id="operationsDeskKidsPanel" class="operations-desk-panel hidden">
-                    <div class="workspace-tab-strip operations-desk-submode-strip" role="tablist" aria-label="Kids desk actions">
-                      <button class="btn ghost workspace-tab is-active" type="button" data-checkin-kids-action="checkin">Check in</button>
-                      <button class="btn ghost workspace-tab" type="button" data-checkin-kids-action="pickup">Pickup</button>
-                    </div>
-
-                    <form id="operationsDeskKidsCheckinForm" class="form-grid operations-desk-form">
-                      <div id="operationsDeskKidsCheckinPanel" class="operations-desk-subpanel">
-                        <div class="operations-desk-panel-copy">
-                          <h3>Child check-in</h3>
-                          <p class="meta-line">Load the household, choose the child profile, or register a walk-in child for today’s class.</p>
-                        </div>
-                        <div class="operations-desk-toolbar">
-                          <label class="field">
-                            <span>Roster source</span>
-                            <select id="operationsDeskKidsSourceSelect">
-                              <option value="HOUSEHOLD">Household</option>
-                              <option value="ALL">All profiles</option>
-                              <option value="WALK_IN">Walk-ins</option>
-                            </select>
-                          </label>
-                          <label class="field">
-                            <span>Parent lookup</span>
-                            <input id="operationsDeskKidsParentRefInput" type="text" placeholder="Phone, email, or member ID" />
-                          </label>
-                          <button id="operationsDeskKidsLookupBtn" class="btn ghost" type="button">Find household</button>
-                        </div>
-                        <p id="operationsDeskKidsRosterMeta" class="meta-line">Load a household roster or fall back to a walk-in child entry.</p>
-                        <div class="filter-grid">
-                          <label class="field">
-                            <span>Saved child profile</span>
-                            <select id="operationsDeskKidsChildSelect"></select>
-                          </label>
-                          <label class="field">
-                            <span>Check-in method</span>
-                            <select id="operationsDeskKidsCheckInMethodSelect">
-                              <option value="TEACHER">Teacher</option>
-                              <option value="USHER">Usher</option>
-                              <option value="KIOSK">Kiosk</option>
-                              <option value="MANUAL">Manual</option>
-                              <option value="QR">QR</option>
-                            </select>
-                          </label>
-                          <label class="field">
-                            <span>Child name</span>
-                            <input id="operationsDeskKidsChildNameInput" type="text" placeholder="Leave blank when using a saved child" />
-                          </label>
-                          <label class="field">
-                            <span>Parent name</span>
-                            <input id="operationsDeskKidsParentNameInput" type="text" placeholder="Optional" />
-                          </label>
-                          <label class="field">
-                            <span>Parent phone</span>
-                            <input id="operationsDeskKidsParentPhoneInput" type="text" placeholder="Optional" />
-                          </label>
-                          <label class="field">
-                            <span>Parent email</span>
-                            <input id="operationsDeskKidsParentEmailInput" type="email" placeholder="Optional" />
-                          </label>
-                          <label class="field">
-                            <span>Check-in notes</span>
-                            <input id="operationsDeskKidsCheckInNotesInput" type="text" placeholder="Optional" />
-                          </label>
-                        </div>
-                        <div class="operations-desk-actions">
-                          <button id="operationsDeskKidsCheckinSubmitBtn" class="btn primary" type="submit">Check in child</button>
-                        </div>
-                      </div>
-                    </form>
-
-                    <form id="operationsDeskKidsPickupForm" class="form-grid operations-desk-form hidden">
-                      <div id="operationsDeskKidsPickupPanel" class="operations-desk-subpanel">
-                        <div class="operations-desk-panel-copy">
-                          <h3>Child pickup</h3>
-                          <p class="meta-line">Use the open check-in record below to complete pickup and keep the class roster current.</p>
-                        </div>
-                        <div class="filter-grid">
-                          <label class="field">
-                            <span>Open child check-in</span>
-                            <select id="operationsDeskKidsPickupSelect"></select>
-                          </label>
-                          <label class="field">
-                            <span>Checkout method</span>
-                            <select id="operationsDeskKidsCheckoutMethodSelect">
-                              <option value="PARENT">Parent</option>
-                              <option value="TEACHER">Teacher</option>
-                              <option value="USHER">Usher</option>
-                              <option value="KIOSK">Kiosk</option>
-                              <option value="MANUAL">Manual</option>
-                            </select>
-                          </label>
-                          <label class="field">
-                            <span>Checkout notes</span>
-                            <input id="operationsDeskKidsCheckoutNotesInput" type="text" placeholder="Optional" />
-                          </label>
-                        </div>
-                        <div class="operations-desk-actions">
-                          <button id="operationsDeskKidsPickupSubmitBtn" class="btn primary" type="submit">Record pickup</button>
-                        </div>
-                      </div>
-                    </form>
-                  </section>
-                </div>
-
-                <aside class="operations-desk-side">
-                  <section class="operations-desk-context">
-                    <div class="card-head operations-desk-context-head">
-                      <div>
-                        <h3>Latest desk outcome</h3>
-                        <p class="meta-line">Keep the latest result visible while the next person steps up.</p>
-                      </div>
-                    </div>
-                    <div id="operationsDeskResult" class="empty-state">Choose a desk flow or use a row action below to prefill the next step.</div>
-                  </section>
-
-                  <section class="operations-desk-context">
-                    <div class="card-head operations-desk-context-head">
-                      <div>
-                        <h3>Live service snapshot</h3>
-                        <p id="operationsDeskLiveMeta" class="meta-line">Select a service to load live attendance context.</p>
-                      </div>
-                    </div>
-                    <div id="operationsDeskLiveSummary" class="card-grid operations-desk-summary-grid"></div>
-                    <div class="table-wrap operations-desk-live-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Person</th>
-                            <th>Method</th>
-                            <th>Checked in</th>
-                          </tr>
-                        </thead>
-                        <tbody id="operationsDeskLiveBody"></tbody>
-                      </table>
-                    </div>
-                  </section>
-                </aside>
               </div>
             </div>
 
-            <div class="card">
+            <section class="home-table-card operations-services-table-card">
+              <div class="home-table-head">
+                <h2>Services</h2>
+                <span id="operationsServicesCount" class="home-table-count">0 total</span>
+              </div>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Service</th>
-                      <th>Date</th>
-                      <th>Campus</th>
+                      <th>Name</th>
+                      <th>Day</th>
+                      <th>Time</th>
+                      <th>Check-in</th>
                       <th>Status</th>
-                      <th>Check-ins</th>
-                      <th>Children</th>
-                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody id="operationsServicesBody"></tbody>
                 </table>
               </div>
+            </section>
+
+            <div class="finance-two-col-grid operations-services-main-grid">
+              <section class="card operations-services-summary-card">
+                <div class="card-head">
+                  <div>
+                    <h2>Check-in desk</h2>
+                    <p class="meta-line">Configure which service the desk is active for and open the full desk when needed.</p>
+                  </div>
+                </div>
+                <div class="operations-services-summary-controls">
+                  <label class="field">
+                    <span>Active service</span>
+                    <select id="operationsDeskServiceSelect"></select>
+                  </label>
+                  <label class="field">
+                    <span>Desk mode</span>
+                    <select id="operationsServicesModeSelect">
+                      <option value="door-member">Door · Member</option>
+                      <option value="door-visitor">Door · Visitor</option>
+                      <option value="registration">Registration</option>
+                      <option value="event">Event</option>
+                      <option value="kids-checkin">Kids · Check-in</option>
+                      <option value="kids-pickup">Kids · Pickup</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="filter-actions operations-services-summary-actions">
+                  <button id="operationsServicesDeskOpenBtn" class="btn primary" type="button">Open check-in desk</button>
+                </div>
+              </section>
+
+              <section class="card operations-services-quick-card">
+                <div class="card-head">
+                  <div>
+                    <h2>Quick stats</h2>
+                    <p id="operationsServicesQuickMeta" class="meta-line">Current service session.</p>
+                  </div>
+                  <button id="operationsDeskLiveRefreshBtn" class="btn ghost" type="button">Refresh</button>
+                </div>
+                <div class="operations-services-quick-grid">
+                  <article class="stat-card">
+                    <p>Checked in</p>
+                    <h3 id="operationsServicesQuickPrimary">0</h3>
+                  </article>
+                  <article class="stat-card">
+                    <p>Children</p>
+                    <h3 id="operationsServicesQuickSecondary">0</h3>
+                  </article>
+                </div>
+              </section>
             </div>
+
+            <details id="operationsServicesAdvancedDetails" class="operations-advanced-details">
+              <summary>Advanced desk tools</summary>
+              <div id="operationsCheckinDeskCard" class="card operations-desk-card">
+                <div class="card-head">
+                  <div>
+                    <h2 id="operationsDeskTitle">Check-in Desk</h2>
+                    <p id="operationsDeskMeta" class="meta-line">Manage check-in across all desks.</p>
+                  </div>
+                  <div class="filter-actions">
+                    <button id="registerDoorPersonBtn" class="btn ghost" type="button">Register member</button>
+                    <button id="operationsDeskResetBtn" class="btn ghost" type="button">Clear desk</button>
+                  </div>
+                </div>
+
+                <section class="operations-desk-focus">
+                  <div class="operations-desk-focus-copy">
+                    <p id="operationsDeskFocusKicker" class="operations-desk-focus-kicker">Current task</p>
+                    <h3 id="operationsDeskFocusTitle">Welcome members into the selected service</h3>
+                    <p id="operationsDeskFocusMeta" class="meta-line">Use the door desk when the team is checking people in as they arrive.</p>
+                  </div>
+                  <div class="operations-desk-focus-context">
+                    <span id="operationsDeskFocusBadge" class="badge pending">Service check-in</span>
+                    <p id="operationsDeskFocusContext" class="meta-line">Select a service to start.</p>
+                  </div>
+                </section>
+
+                <div class="workspace-tab-strip operations-desk-mode-strip tabs" role="tablist" aria-label="Check-in desk modes">
+                  <button class="btn ghost workspace-tab tab is-active a" type="button" data-checkin-desk-mode="door">Door desk</button>
+                  <button class="btn ghost workspace-tab tab" type="button" data-checkin-desk-mode="registration">Registration desk</button>
+                  <button class="btn ghost workspace-tab tab" type="button" data-checkin-desk-mode="event">Event desk</button>
+                  <button class="btn ghost workspace-tab tab" type="button" data-checkin-desk-mode="kids">Kids desk</button>
+                </div>
+
+                <div class="operations-desk-layout">
+                  <div class="operations-desk-main">
+                    <section id="operationsDeskDoorPanel" class="operations-desk-panel">
+                      <div class="workspace-tab-strip operations-desk-submode-strip tabs" role="tablist" aria-label="Door desk modes">
+                        <button class="btn ghost workspace-tab tab is-active a" type="button" data-checkin-door-mode="member">Member</button>
+                        <button class="btn ghost workspace-tab tab" type="button" data-checkin-door-mode="visitor">Visitor</button>
+                      </div>
+
+                      <form id="operationsDeskDoorMemberForm" class="form-grid operations-desk-form">
+                        <div id="operationsDeskDoorMemberPanel" class="operations-desk-subpanel">
+                          <div class="operations-desk-panel-copy">
+                            <h3>Member check-in</h3>
+                            <p class="meta-line">Search by phone, email, or member ID and move the person straight into the selected service.</p>
+                          </div>
+                          <div class="filter-grid">
+                            <label class="field">
+                              <span>Phone, email, or name</span>
+                              <input id="operationsDeskMemberRefInput" type="text" placeholder="0710000000" />
+                            </label>
+                            <label class="field">
+                              <span>Notes</span>
+                              <input id="operationsDeskDoorMemberNotesInput" type="text" placeholder="Optional usher note" />
+                            </label>
+                          </div>
+                          <div class="operations-desk-actions">
+                            <button id="operationsDeskDoorMemberSubmitBtn" class="btn primary" type="submit">Check in member</button>
+                          </div>
+                        </div>
+                      </form>
+
+                      <form id="operationsDeskDoorVisitorForm" class="form-grid operations-desk-form hidden">
+                        <div id="operationsDeskDoorVisitorPanel" class="operations-desk-subpanel">
+                          <div class="operations-desk-panel-copy">
+                            <h3>Visitor check-in</h3>
+                            <p class="meta-line">Capture a first-time guest quickly so the team can greet them and follow up later.</p>
+                          </div>
+                          <div class="filter-grid">
+                            <label class="field">
+                              <span>Visitor name</span>
+                              <input id="operationsDeskVisitorNameInput" type="text" placeholder="Guest name" />
+                            </label>
+                            <label class="field">
+                              <span>Phone</span>
+                              <input id="operationsDeskVisitorPhoneInput" type="text" placeholder="0710000000" />
+                            </label>
+                            <label class="field">
+                              <span>Email</span>
+                              <input id="operationsDeskVisitorEmailInput" type="email" placeholder="guest@example.com" />
+                            </label>
+                            <label class="field">
+                              <span>Date of birth</span>
+                              <input id="operationsDeskVisitorDateOfBirthInput" type="date" />
+                            </label>
+                            <label class="field">
+                              <span>Home address</span>
+                              <input id="operationsDeskVisitorAddressInput" type="text" placeholder="Optional" />
+                            </label>
+                            <label class="field">
+                              <span>Came with</span>
+                              <input id="operationsDeskVisitorCameWithInput" type="text" placeholder="Optional" />
+                            </label>
+                            <label class="field">
+                              <span>Heard about</span>
+                              <input id="operationsDeskVisitorHeardAboutInput" type="text" placeholder="Optional" />
+                            </label>
+                            <label class="field">
+                              <span>Notes</span>
+                              <input id="operationsDeskVisitorNotesInput" type="text" placeholder="Optional usher note" />
+                            </label>
+                          </div>
+                          <div class="operations-desk-actions">
+                            <button id="operationsDeskDoorVisitorSubmitBtn" class="btn primary" type="submit">Check in visitor</button>
+                          </div>
+                        </div>
+                      </form>
+                    </section>
+
+                    <section id="operationsDeskRegistrationPanel" class="operations-desk-panel hidden">
+                      <form id="operationsDeskRegistrationForm" class="form-grid operations-desk-form operations-desk-registration-form">
+                        <div class="operations-desk-form-copy">
+                          <p class="meta-line">Register or update a member profile.</p>
+                        </div>
+                        <section class="operations-desk-form-section">
+                          <div class="operations-desk-form-section-head">
+                            <h3>Member details</h3>
+                            <p class="meta-line">Full name, phone or email, and date of birth are required to complete the member profile.</p>
+                          </div>
+                          <div class="filter-grid">
+                            <label class="field">
+                              <span>Full name</span>
+                              <input id="operationsDeskRegisterFullNameInput" type="text" placeholder="Member full name" autocomplete="name" />
+                            </label>
+                            <label class="field">
+                              <span>Phone</span>
+                              <input id="operationsDeskRegisterPhoneInput" type="text" placeholder="0710000000" autocomplete="tel" inputmode="tel" />
+                            </label>
+                            <label class="field">
+                              <span>Email</span>
+                              <input id="operationsDeskRegisterEmailInput" type="email" placeholder="member@example.com" autocomplete="email" />
+                            </label>
+                            <label class="field">
+                              <span>Date of birth</span>
+                              <input id="operationsDeskRegisterDateOfBirthInput" type="date" autocomplete="bday" />
+                            </label>
+                          </div>
+                        </section>
+                        <section class="operations-desk-form-section">
+                          <div class="operations-desk-form-section-head">
+                            <h3>Address</h3>
+                            <p class="meta-line">Optional, but useful for family linking and follow-up context.</p>
+                          </div>
+                          <div class="filter-grid">
+                            <label class="field">
+                              <span>Address line 1</span>
+                              <input id="operationsDeskRegisterAddressLine1Input" type="text" placeholder="Optional" autocomplete="address-line1" />
+                            </label>
+                            <label class="field">
+                              <span>Suburb</span>
+                              <input id="operationsDeskRegisterSuburbInput" type="text" placeholder="Optional" autocomplete="address-level2" />
+                            </label>
+                            <label class="field">
+                              <span>City</span>
+                              <input id="operationsDeskRegisterCityInput" type="text" placeholder="Optional" autocomplete="address-level1" />
+                            </label>
+                            <label class="field">
+                              <span>Province</span>
+                              <input id="operationsDeskRegisterProvinceInput" type="text" placeholder="Optional" autocomplete="address-level1" />
+                            </label>
+                            <label class="field">
+                              <span>Postal code</span>
+                              <input id="operationsDeskRegisterPostalCodeInput" type="text" placeholder="Optional" autocomplete="postal-code" />
+                            </label>
+                            <label class="field">
+                              <span>Country</span>
+                              <input id="operationsDeskRegisterCountryInput" type="text" placeholder="Optional" autocomplete="country-name" />
+                            </label>
+                          </div>
+                        </section>
+                        <div class="operations-desk-actions">
+                          <button id="operationsDeskRegistrationSubmitBtn" class="btn primary" type="submit">Register member</button>
+                        </div>
+                      </form>
+                    </section>
+
+                    <section id="operationsDeskEventPanel" class="operations-desk-panel hidden">
+                      <form id="operationsDeskEventForm" class="form-grid operations-desk-form">
+                        <div class="operations-desk-form-copy">
+                          <p class="meta-line">Use the event desk for public registrations and ticket scans on the day of the event.</p>
+                        </div>
+                        <div class="operations-desk-toolbar">
+                          <label class="field">
+                            <span>Published event</span>
+                            <select id="operationsDeskEventSelect"></select>
+                          </label>
+                          <button id="operationsDeskEventRefreshBtn" class="btn ghost" type="button">Refresh events</button>
+                        </div>
+                        <div class="filter-grid">
+                          <label class="field">
+                            <span>Ticket code</span>
+                            <input id="operationsDeskEventTicketTokenInput" type="text" placeholder="Paste ticket token or link" />
+                          </label>
+                          <label class="field">
+                            <span>Registration ID</span>
+                            <input id="operationsDeskEventRegistrationIdInput" type="text" placeholder="Optional" />
+                          </label>
+                          <label class="field">
+                            <span>Registration kind</span>
+                            <select id="operationsDeskEventRegistrationKindSelect">
+                              <option value="">Auto-detect</option>
+                              <option value="MEMBER">Member</option>
+                              <option value="EXTERNAL">External</option>
+                            </select>
+                          </label>
+                        </div>
+                        <div class="operations-desk-actions">
+                          <button id="operationsDeskEventSubmitBtn" class="btn primary" type="submit">Check in ticket</button>
+                        </div>
+                      </form>
+                    </section>
+
+                    <section id="operationsDeskKidsPanel" class="operations-desk-panel hidden">
+                      <div class="workspace-tab-strip operations-desk-submode-strip tabs" role="tablist" aria-label="Kids desk actions">
+                        <button class="btn ghost workspace-tab tab is-active a" type="button" data-checkin-kids-action="checkin">Check in</button>
+                        <button class="btn ghost workspace-tab tab" type="button" data-checkin-kids-action="pickup">Pickup</button>
+                      </div>
+
+                      <form id="operationsDeskKidsCheckinForm" class="form-grid operations-desk-form">
+                        <div id="operationsDeskKidsCheckinPanel" class="operations-desk-subpanel">
+                          <div class="operations-desk-panel-copy">
+                            <h3>Child check-in</h3>
+                            <p class="meta-line">Load the household, choose the child profile, or register a walk-in child for today’s class.</p>
+                          </div>
+                          <div class="operations-desk-toolbar">
+                            <label class="field">
+                              <span>Roster source</span>
+                              <select id="operationsDeskKidsSourceSelect">
+                                <option value="HOUSEHOLD">Household</option>
+                                <option value="ALL">All profiles</option>
+                                <option value="WALK_IN">Walk-ins</option>
+                              </select>
+                            </label>
+                            <label class="field">
+                              <span>Parent lookup</span>
+                              <input id="operationsDeskKidsParentRefInput" type="text" placeholder="Phone, email, or name" />
+                            </label>
+                            <button id="operationsDeskKidsLookupBtn" class="btn ghost" type="button">Find household</button>
+                          </div>
+                          <p id="operationsDeskKidsRosterMeta" class="meta-line">Load a household roster or fall back to a walk-in child entry.</p>
+                          <div class="filter-grid">
+                            <label class="field">
+                              <span>Saved child profile</span>
+                              <select id="operationsDeskKidsChildSelect"></select>
+                            </label>
+                            <label class="field">
+                              <span>Check-in method</span>
+                              <select id="operationsDeskKidsCheckInMethodSelect">
+                                <option value="TEACHER">Teacher</option>
+                                <option value="USHER">Usher</option>
+                                <option value="KIOSK">Kiosk</option>
+                                <option value="MANUAL">Manual</option>
+                                <option value="QR">QR</option>
+                              </select>
+                            </label>
+                            <label class="field">
+                              <span>Child name</span>
+                              <input id="operationsDeskKidsChildNameInput" type="text" placeholder="Leave blank when using a saved child" />
+                            </label>
+                            <label class="field">
+                              <span>Parent name</span>
+                              <input id="operationsDeskKidsParentNameInput" type="text" placeholder="Optional" />
+                            </label>
+                            <label class="field">
+                              <span>Parent phone</span>
+                              <input id="operationsDeskKidsParentPhoneInput" type="text" placeholder="Optional" />
+                            </label>
+                            <label class="field">
+                              <span>Parent email</span>
+                              <input id="operationsDeskKidsParentEmailInput" type="email" placeholder="Optional" />
+                            </label>
+                            <label class="field">
+                              <span>Check-in notes</span>
+                              <input id="operationsDeskKidsCheckInNotesInput" type="text" placeholder="Optional" />
+                            </label>
+                          </div>
+                          <div class="operations-desk-actions">
+                            <button id="operationsDeskKidsCheckinSubmitBtn" class="btn primary" type="submit">Check in child</button>
+                          </div>
+                        </div>
+                      </form>
+
+                      <form id="operationsDeskKidsPickupForm" class="form-grid operations-desk-form hidden">
+                        <div id="operationsDeskKidsPickupPanel" class="operations-desk-subpanel">
+                          <div class="operations-desk-panel-copy">
+                            <h3>Child pickup</h3>
+                            <p class="meta-line">Use the open check-in record below to complete pickup and keep the class roster current.</p>
+                          </div>
+                          <div class="filter-grid">
+                            <label class="field">
+                              <span>Open child check-in</span>
+                              <select id="operationsDeskKidsPickupSelect"></select>
+                            </label>
+                            <label class="field">
+                              <span>Checkout method</span>
+                              <select id="operationsDeskKidsCheckoutMethodSelect">
+                                <option value="PARENT">Parent</option>
+                                <option value="TEACHER">Teacher</option>
+                                <option value="USHER">Usher</option>
+                                <option value="KIOSK">Kiosk</option>
+                                <option value="MANUAL">Manual</option>
+                              </select>
+                            </label>
+                            <label class="field">
+                              <span>Checkout notes</span>
+                              <input id="operationsDeskKidsCheckoutNotesInput" type="text" placeholder="Optional" />
+                            </label>
+                          </div>
+                          <div class="operations-desk-actions">
+                            <button id="operationsDeskKidsPickupSubmitBtn" class="btn primary" type="submit">Record pickup</button>
+                          </div>
+                        </div>
+                      </form>
+                    </section>
+                  </div>
+
+                  <aside class="operations-desk-side">
+                    <section class="operations-desk-context">
+                      <div class="card-head operations-desk-context-head">
+                        <div>
+                          <h3>Latest desk outcome</h3>
+                          <p class="meta-line">Keep the latest result visible while the next person steps up.</p>
+                        </div>
+                      </div>
+                      <div id="operationsDeskResult" class="empty-state">Choose a desk flow or use a row action below to prefill the next step.</div>
+                    </section>
+
+                    <section class="operations-desk-context">
+                      <div class="card-head operations-desk-context-head">
+                        <div>
+                          <h3>Live service snapshot</h3>
+                          <p id="operationsDeskLiveMeta" class="meta-line">Select a service to load live attendance context.</p>
+                        </div>
+                      </div>
+                      <div id="operationsDeskLiveSummary" class="card-grid operations-desk-summary-grid"></div>
+                      <div class="table-wrap operations-desk-live-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Person</th>
+                              <th>Method</th>
+                              <th>Checked in</th>
+                            </tr>
+                          </thead>
+                          <tbody id="operationsDeskLiveBody"></tbody>
+                        </table>
+                      </div>
+                    </section>
+                  </aside>
+                </div>
+              </div>
+            </details>
           </section>
 
           <section id="operationsViewFollowups" class="operations-view hidden">
             <div id="communicationsFollowupsStack" class="operations-substack">
-              <div id="communicationsFollowupsCard" class="card">
+              <div id="communicationsFollowupsCard" class="card operations-care-intro-card">
                 <div class="card-head">
-                  <h2 id="operationsFollowupsTitle">Care</h2>
-                  <button id="createFollowupBtn" class="btn ghost" type="button">Create care follow-up</button>
+                  <div>
+                    <h2 id="operationsFollowupsTitle">Pastoral care</h2>
+                    <p id="operationsFollowupsMeta" class="meta-line">Review pastoral care context here. Use Comms for visitor follow-up execution, broadcasts, and messaging.</p>
+                  </div>
+                  <button id="createFollowupBtn" class="btn primary" type="button">New case</button>
                 </div>
-                <p id="operationsFollowupsMeta" class="meta-line">Review the pastoral care queue here. Use Comms for visitor follow-up, broadcasts, and messaging.</p>
               </div>
 
-              <div class="card card-grid">
-                <article class="stat-card"><p>Open queue</p><h3 id="operationsFollowupsOpen">0</h3></article>
-                <article class="stat-card"><p>Urgent now</p><h3 id="operationsFollowupsUrgent">0</h3></article>
-                <article class="stat-card"><p>Assigned to you</p><h3 id="operationsFollowupsMine">0</h3></article>
+              <div class="admin-vessel-stat-grid operations-care-stat-grid">
+                <article class="stat-card"><p>Open cases</p><h3 id="operationsFollowupsOpen">0</h3></article>
+                <article class="stat-card"><p>Overdue</p><h3 id="operationsFollowupsUrgent">0</h3></article>
+                <article class="stat-card"><p>Closed this month</p><h3 id="operationsFollowupsClosedMonth">0</h3></article>
+                <article class="stat-card"><p>Avg. days to close</p><h3 id="operationsFollowupsAvgCloseDays">0</h3></article>
               </div>
 
-              <div class="card">
+              <section class="home-table-card operations-care-table-card">
+                <div class="home-table-head">
+                  <h2 id="operationsFollowupsTableTitle">Care cases</h2>
+                  <div class="filter-actions">
+                    <button id="operationsFollowupCloseBtn" class="btn ghost hidden" type="button">Close selected case</button>
+                    <span id="operationsFollowupsCount" class="home-table-count">0 open</span>
+                  </div>
+                </div>
+                <div id="operationsFollowupFilterStrip" class="admin-vessel-pill-row operations-followup-filter-strip">
+                  <button id="operationsFollowupFilterOpenBtn" class="btn ghost workspace-tab is-active" type="button">Open</button>
+                  <button id="operationsFollowupFilterClosedBtn" class="btn ghost workspace-tab" type="button">Closed</button>
+                  <button id="operationsFollowupFilterAllBtn" class="btn ghost workspace-tab" type="button">All</button>
+                </div>
                 <div class="table-wrap">
                   <table class="operations-followups-table">
                     <thead>
                       <tr>
-                        <th>Follow-up</th>
-                        <th>Care record</th>
-                        <th>Assignment</th>
+                        <th>Person</th>
+                        <th>Type</th>
+                        <th>Title</th>
+                        <th>Assigned</th>
                         <th>Status</th>
-                        <th>Due & context</th>
+                        <th>Due</th>
                       </tr>
                     </thead>
                     <tbody id="operationsFollowupsBody"></tbody>
                   </table>
                 </div>
-              </div>
+                <p id="operationsFollowupsVisibleMeta" class="meta-line">Showing the open care queue here.</p>
+                <div id="operationsFollowupsPager" class="pager-row hidden">
+                  <button id="operationsFollowupsPrevBtn" class="btn ghost" type="button" aria-label="Previous care cases">&larr; Previous</button>
+                  <span id="operationsFollowupsPageLabel">Page 1 of 1</span>
+                  <button id="operationsFollowupsNextBtn" class="btn ghost" type="button" aria-label="Next care cases">Next &rarr;</button>
+                </div>
+              </section>
 
-              <div id="operationsFollowupMembersCard" class="card operations-followup-members-card">
-                <div class="card-head">
-                  <div>
-                    <h2>Church members in follow-up</h2>
-                    <p id="operationsFollowupMembersMeta" class="meta-line">Member-linked care records appear here so the team can work from real people, not only tasks.</p>
+              <div id="operationsFollowupsAdvancedDetails" class="operations-followups-workflow-stack">
+                <div class="operations-followups-main-grid">
+                <div class="card operations-followup-create-card">
+                  <div class="card-head">
+                    <div>
+                      <h2>Create care case</h2>
+                      <p class="meta-line">Open a new pastoral care case for a member or visitor without leaving Church Life.</p>
+                    </div>
+                  </div>
+                  <form id="operationsFollowupCreateForm" class="filter-grid operations-followup-create-form">
+                    <label class="field">
+                      <span>Case title</span>
+                      <input id="operationsFollowupCreateTitleInput" type="text" placeholder="Hospital visit follow-up" />
+                    </label>
+                    <label class="field">
+                      <span>Member ref</span>
+                      <input id="operationsFollowupCreateMemberRefInput" type="text" placeholder="Phone, email, or name" />
+                    </label>
+                    <label class="field">
+                      <span>Visitor name</span>
+                      <input id="operationsFollowupCreateVisitorNameInput" type="text" placeholder="Use if there is no member ref" />
+                    </label>
+                    <label class="field">
+                      <span>Due date</span>
+                      <input id="operationsFollowupCreateDueAtInput" type="datetime-local" />
+                    </label>
+                    <label class="field">
+                      <span>Notes</span>
+                      <textarea id="operationsFollowupCreateDetailsInput" rows="3" placeholder="Optional case notes"></textarea>
+                    </label>
+                    <div class="filter-actions operations-followup-create-actions">
+                      <button id="operationsFollowupCreateSubmitBtn" class="btn primary" type="submit">Create case</button>
+                    </div>
+                  </form>
+                </div>
+
+                <div class="card operations-followup-detail-card">
+                  <div class="card-head">
+                    <div>
+                      <h2 id="operationsFollowupDetailTitle">Selected care record</h2>
+                      <p id="operationsFollowupDetailMeta" class="meta-line">Select a follow-up row to see the member or visitor context needed for action.</p>
+                    </div>
+                    <div class="filter-actions">
+                      <button id="operationsFollowupOpenPeopleBtn" class="btn ghost hidden" type="button">Open People</button>
+                    </div>
+                  </div>
+                  <div id="operationsFollowupDetailBody" class="operations-followup-detail-body empty-state">
+                    Select a follow-up row to load member contact, family, and care context here.
                   </div>
                 </div>
-                <div class="table-wrap">
-                  <table class="operations-followup-members-table">
-                    <thead>
-                      <tr>
-                        <th>Member</th>
-                        <th>Contact</th>
-                        <th>Open follow-ups</th>
-                        <th>Next due</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsFollowupMembersBody"></tbody>
-                  </table>
                 </div>
-              </div>
 
-              <div class="card operations-followup-detail-card">
-                <div class="card-head">
-                  <div>
-                    <h2 id="operationsFollowupDetailTitle">Selected care record</h2>
-                    <p id="operationsFollowupDetailMeta" class="meta-line">Select a follow-up row to see the member or visitor context needed for action.</p>
+                <div id="operationsFollowupMembersCard" class="card operations-followup-members-card hidden">
+                  <div class="card-head">
+                    <div>
+                      <h2>Church members in follow-up</h2>
+                      <p id="operationsFollowupMembersMeta" class="meta-line">Member-linked care records appear here so the team can work from real people, not only tasks.</p>
+                    </div>
                   </div>
-                  <button id="operationsFollowupOpenPeopleBtn" class="btn ghost hidden" type="button">Open People</button>
+                  <div class="table-wrap">
+                    <table class="operations-followup-members-table">
+                      <thead>
+                        <tr>
+                          <th>Member</th>
+                          <th>Contact</th>
+                          <th>Open follow-ups</th>
+                          <th>Next due</th>
+                        </tr>
+                      </thead>
+                      <tbody id="operationsFollowupMembersBody"></tbody>
+                    </table>
+                  </div>
                 </div>
-                <div id="operationsFollowupDetailBody" class="operations-followup-detail-body empty-state">
-                  Select a follow-up row to load member contact, family, and care context here.
-                </div>
-              </div>
-            </div>
 
-            <div id="communicationsVisitorsCard" class="card">
-              <div class="card-head">
-                <div>
-                  <p id="operationsVisitorsContext" class="meta-line hidden">Comms > Visitors</p>
-                  <h2 id="operationsVisitorsTitle">Visitor signals</h2>
+                <div class="card operations-care-timeline-card">
+                  <div class="card-head">
+                    <div>
+                      <h2>Care timeline</h2>
+                      <p class="meta-line">Recent pastoral activity</p>
+                    </div>
+                  </div>
+                  <div id="operationsCareTimelineBody" class="operations-care-timeline-list empty-state">
+                    Recent care activity will appear here.
+                  </div>
                 </div>
-                <button id="runAutoFollowupsBtn" class="btn ghost" type="button">Open Comms</button>
-              </div>
-              <p id="operationsVisitorsIntro" class="meta-line hidden">Start here for new guests, visitor follow-up candidates, and the next step after a first touch.</p>
-              <p id="operationsAutoFollowupsMeta" class="meta-line">Preview visitor and care signals here. Open Comms to work the visitor follow-up queue.</p>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Rule</th>
-                      <th>Person</th>
-                      <th>Contact</th>
-                      <th>Signal</th>
-                    </tr>
-                  </thead>
-                  <tbody id="operationsAutoFollowupsBody"></tbody>
-                </table>
+
+                <div id="communicationsVisitorsCard" class="card">
+                  <div class="card-head">
+                    <div>
+                      <p id="operationsVisitorsContext" class="meta-line hidden">Comms > Visitors</p>
+                      <h2 id="operationsVisitorsTitle">Visitor signals</h2>
+                    </div>
+                    <button id="runAutoFollowupsBtn" class="btn ghost" type="button">Open Comms</button>
+                  </div>
+                  <p id="operationsVisitorsIntro" class="meta-line hidden">Start here for new guests, visitor follow-up candidates, and the next step after a first touch.</p>
+                  <p id="operationsAutoFollowupsMeta" class="meta-line">Preview visitor and care signals here. Open Comms to work the visitor follow-up queue.</p>
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Rule</th>
+                          <th>Person</th>
+                          <th>Contact</th>
+                          <th>Signal</th>
+                        </tr>
+                      </thead>
+                      <tbody id="operationsAutoFollowupsBody"></tbody>
+                    </table>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
@@ -2107,9 +2563,6 @@
                 <span id="operationsPrayerFocusBadge" class="badge pending">Prayer queue</span>
               </div>
               <p id="operationsPrayerFocusContext" class="meta-line">No prayer requests loaded yet.</p>
-              <div class="filter-actions operations-tab-focus-actions">
-                <button id="operationsPrayerCareBtn" class="btn ghost" type="button">Open Care</button>
-              </div>
             </div>
 
             <div class="card card-grid">
@@ -2119,7 +2572,26 @@
               <article class="stat-card"><p>Closed</p><h3 id="operationsPrayerClosed">0</h3></article>
             </div>
 
-            <div class="card">
+            <div class="operations-workflow-grid">
+              <section class="card operations-workflow-card">
+                <p class="meta-line">Primary workflow</p>
+                <h3>Move urgent requests into pastoral care</h3>
+                <p class="meta-line">Work the inbox here, then hand longer follow-up to Care without losing the request context.</p>
+                <div class="filter-actions operations-workflow-actions">
+                  <button id="operationsPrayerCareBtn" class="btn primary" type="button">Open Care</button>
+                </div>
+              </section>
+              <section class="card operations-workflow-card">
+                <p class="meta-line">Visible queue</p>
+                <h3>Keep the prayer queue in view</h3>
+                <p class="meta-line">Use the live table below as the working queue for what still needs a response, assignment, or closure.</p>
+                <div class="filter-actions operations-workflow-actions">
+                  <button id="operationsPrayerListBtn" class="btn ghost" type="button">View prayer queue</button>
+                </div>
+              </section>
+            </div>
+
+            <div id="operationsPrayerTableCard" class="card">
               <div class="card-head">
                 <h2>Prayer needing attention</h2>
               </div>
@@ -2134,6 +2606,41 @@
                     </tr>
                   </thead>
                   <tbody id="operationsPrayerBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section id="operationsViewApologies" class="operations-view hidden">
+            <div class="card">
+              <div class="card-head">
+                <h2>Apologies</h2>
+              </div>
+              <p id="operationsApologiesMeta" class="meta-line">Keep service apologies visible for pastors, ushers, and service planning.</p>
+            </div>
+
+            <div class="card card-grid">
+              <article class="stat-card"><p>Open</p><h3 id="operationsApologiesOpen">0</h3></article>
+              <article class="stat-card"><p>New today</p><h3 id="operationsApologiesToday">0</h3></article>
+              <article class="stat-card"><p>Resolved</p><h3 id="operationsApologiesResolved">0</h3></article>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Recent apologies</h2>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>Service</th>
+                      <th>Reason</th>
+                      <th>Status</th>
+                      <th>Submitted</th>
+                    </tr>
+                  </thead>
+                  <tbody id="operationsApologiesBody"></tbody>
                 </table>
               </div>
             </div>
@@ -2163,10 +2670,6 @@
                 <span id="operationsEventsFocusBadge" class="badge pending">Events ready</span>
               </div>
               <p id="operationsEventsFocusContext" class="meta-line">No event summary yet.</p>
-              <div class="filter-actions operations-tab-focus-actions">
-                <button id="operationsEventsDeskBtn" class="btn ghost" type="button">Open event desk</button>
-                <button id="openOperationsEventLaunchBtn" class="btn ghost" type="button">Open event form</button>
-              </div>
             </div>
 
             <div class="card card-grid">
@@ -2174,6 +2677,26 @@
               <article class="stat-card"><p>Published</p><h3 id="operationsEventsPublishedTotal">0</h3></article>
               <article class="stat-card"><p>Ticketed</p><h3 id="operationsEventsTicketedTotal">0</h3></article>
               <article class="stat-card"><p>Desk ready</p><h3 id="operationsEventsDeskReadyTotal">0</h3></article>
+            </div>
+
+            <div class="operations-workflow-grid">
+              <section class="card operations-workflow-card">
+                <p class="meta-line">Primary workflow</p>
+                <h3>Create, update, and publish one event record</h3>
+                <p class="meta-line">Manage all event details in one form.</p>
+                <div class="filter-actions operations-workflow-actions">
+                  <button id="openOperationsEventLaunchBtn" class="btn primary" type="button">Open event form</button>
+                </div>
+              </section>
+              <section class="card operations-workflow-card">
+                <p class="meta-line">Live operations</p>
+                <h3>Run the event desk from the same workspace</h3>
+                <p class="meta-line">Use the live desk for published events, then return to the table for the wider event picture.</p>
+                <div class="filter-actions operations-workflow-actions">
+                  <button id="operationsEventsDeskBtn" class="btn ghost" type="button">Open event desk</button>
+                  <button id="operationsEventsTableBtn" class="btn ghost" type="button">View event list</button>
+                </div>
+              </section>
             </div>
 
             <div class="card">
@@ -2186,7 +2709,7 @@
               </div>
             </div>
 
-            <div class="card">
+            <div id="operationsEventsTableCard" class="card">
               <div class="table-wrap">
                 <table>
                   <thead>
@@ -2210,19 +2733,37 @@
               <div id="communicationsBroadcastsCard" class="card">
                 <div class="card-head">
                   <h2 id="operationsBroadcastsTitle">Broadcasts</h2>
-                  <button id="sendBroadcastBtn" class="btn ghost" type="button">Send broadcast</button>
                 </div>
-                <p id="operationsBroadcastsMeta" class="meta-line">Keep communication history close to the rest of Church Life, without turning this screen into a marketing dashboard.</p>
+                <p id="operationsBroadcastsMeta" class="meta-line">View broadcast history and send new messages.</p>
               </div>
 
               <div class="card card-grid">
-                <article class="stat-card"><p>Recent broadcasts</p><h3 id="operationsBroadcastsTotal">0</h3></article>
+                <article class="stat-card"><p>Broadcasts</p><h3 id="operationsBroadcastsTotal">0</h3></article>
                 <article class="stat-card"><p>Audience reached</p><h3 id="operationsBroadcastsAudience">0</h3></article>
                 <article class="stat-card"><p>Sent</p><h3 id="operationsBroadcastsSent">0</h3></article>
                 <article class="stat-card"><p>Failed</p><h3 id="operationsBroadcastsFailed">0</h3></article>
               </div>
 
-              <div class="card">
+              <div class="operations-workflow-grid">
+                <section class="card operations-workflow-card">
+                  <p class="meta-line">Primary workflow</p>
+                  <h3>Send a church-wide message from here</h3>
+                  <p class="meta-line">Keep outgoing messaging close to Church Life so leaders can communicate without jumping into a separate campaign tool.</p>
+                  <div class="filter-actions operations-workflow-actions">
+                    <button id="sendBroadcastBtn" class="btn primary" type="button">Send broadcast</button>
+                  </div>
+                </section>
+                <section class="card operations-workflow-card">
+                  <p class="meta-line">Reusable tools</p>
+                  <h3>Use saved audiences and templates below</h3>
+                  <p class="meta-line">The message history, reusable audiences, and templates stay on this page so the full workflow remains visible.</p>
+                  <div class="filter-actions operations-workflow-actions">
+                    <button id="operationsBroadcastLibraryBtn" class="btn ghost" type="button">View library tools</button>
+                  </div>
+                </section>
+              </div>
+
+              <div id="operationsBroadcastHistoryCard" class="card">
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -2243,6 +2784,9 @@
               <section>
                 <div class="card-head">
                   <h2 id="operationsMessagingAudiencesTitle">Saved audiences</h2>
+                  <div class="filter-actions">
+                    <button id="operationsBroadcastAudienceCreateBtn" class="btn ghost" type="button">New audience</button>
+                  </div>
                 </div>
                 <div class="table-wrap">
                   <table>
@@ -2260,6 +2804,9 @@
               <section>
                 <div class="card-head">
                   <h2 id="operationsMessagingTemplatesTitle">Templates</h2>
+                  <div class="filter-actions">
+                    <button id="operationsBroadcastTemplateCreateBtn" class="btn ghost" type="button">New template</button>
+                  </div>
                 </div>
                 <div class="table-wrap">
                   <table>
@@ -2295,9 +2842,6 @@
                 <span id="operationsVolunteersFocusBadge" class="badge pending">Volunteer view</span>
               </div>
               <p id="operationsVolunteersFocusContext" class="meta-line">No volunteer summary yet.</p>
-              <div class="filter-actions operations-tab-focus-actions">
-                <button id="operationsVolunteersSchedulesBtn" class="btn ghost" type="button">Open rota schedules</button>
-              </div>
             </div>
 
             <div class="card card-grid">
@@ -2307,8 +2851,29 @@
               <article class="stat-card"><p>Overload</p><h3 id="operationsVolunteersOverload">0</h3></article>
             </div>
 
+            <div class="operations-workflow-grid">
+              <section class="card operations-workflow-card">
+                <p class="meta-line">Primary workflow</p>
+                <h3>Run today&apos;s rota and staffing review</h3>
+                <p class="meta-line">Move from today&apos;s run sheet into the full rota view without hiding the ministry schedule behind another section.</p>
+                <div class="filter-actions operations-workflow-actions">
+                  <button id="operationsVolunteersSchedulesBtn" class="btn primary" type="button">Open rota schedules</button>
+                  <button id="operationsVolunteersRunSheetBtn" class="btn ghost" type="button">View run sheet</button>
+                </div>
+              </section>
+              <section class="card operations-workflow-card">
+                <p class="meta-line">Setup and governance</p>
+                <h3>Keep setup, reviews, and audit visible</h3>
+                <p class="meta-line">Ministry setup, role setup, term reviews, and recent activity stay on the page instead of being hidden behind admin-only flows.</p>
+                <div class="filter-actions operations-workflow-actions">
+                  <button id="operationsVolunteersSetupBtn" class="btn ghost" type="button">View setup</button>
+                  <button id="operationsVolunteersReviewsBtn" class="btn ghost" type="button">View reviews</button>
+                </div>
+              </section>
+            </div>
+
             <div class="card two-col-grid">
-              <section>
+              <section id="operationsVolunteersSupportSection">
                 <div class="card-head">
                   <h2>Who needs support</h2>
                 </div>
@@ -2325,7 +2890,7 @@
                   </table>
                 </div>
               </section>
-              <section>
+              <section id="operationsVolunteersRunSheetSection">
                 <div class="card-head">
                   <h2>Today&apos;s run sheet</h2>
                 </div>
@@ -2345,7 +2910,7 @@
               </section>
             </div>
 
-            <div class="card two-col-grid">
+            <div id="operationsVolunteersSetupSection" class="card two-col-grid">
               <section>
                 <div class="card-head">
                   <h2>Ministry setup</h2>
@@ -2384,7 +2949,7 @@
               </section>
             </div>
 
-            <div class="card two-col-grid">
+            <div id="operationsVolunteersReviewsSection" class="card two-col-grid">
               <section>
                 <div class="card-head">
                   <h2>Term reviews due</h2>
@@ -2424,80 +2989,88 @@
           </section>
 
           <section id="operationsViewGroups" class="operations-view hidden">
-            <div class="card">
+            <div class="card operations-groups-intro-card">
               <div class="card-head">
-                <h2>Groups</h2>
+                <div>
+                  <h2>Groups</h2>
+                  <p id="operationsGroupsMeta" class="meta-line">Keep groups, leaders, members, and meetings together without mixing them into care follow-ups.</p>
+                </div>
                 <button id="createGroupBtn" class="btn ghost" type="button">New group</button>
               </div>
-              <p id="operationsGroupsMeta" class="meta-line">Bring small groups, leaders, members, and meetings back into one working flow.</p>
             </div>
 
-            <div class="card card-grid">
+            <div class="card card-grid operations-groups-stat-grid">
               <article class="stat-card"><p>Total groups</p><h3 id="operationsGroupsTotal">0</h3></article>
-              <article class="stat-card"><p>Active groups</p><h3 id="operationsGroupsActive">0</h3></article>
-              <article class="stat-card"><p>Members in groups</p><h3 id="operationsGroupsMembers">0</h3></article>
+              <article class="stat-card"><p>Active</p><h3 id="operationsGroupsActive">0</h3></article>
+              <article class="stat-card"><p>Total members</p><h3 id="operationsGroupsMembers">0</h3></article>
               <article class="stat-card"><p>Meetings loaded</p><h3 id="operationsGroupsMeetings">0</h3></article>
             </div>
 
-            <div class="card two-col-grid">
-              <section>
-                <div class="card-head">
-                  <h2>Group list</h2>
-                </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Leader</th>
-                        <th>Type</th>
-                        <th>Members</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsGroupsBody"></tbody>
-                  </table>
-                </div>
-              </section>
-              <section>
-                <div class="card-head">
-                  <h2>Selected group</h2>
-                </div>
-                <p id="operationsGroupDetailMeta" class="meta-line">Select a group to see members and meetings.</p>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Member</th>
-                        <th>Role</th>
-                        <th>Contact</th>
-                        <th>Joined</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsGroupMembersBody"></tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
-
-            <div class="card">
+            <div class="card operations-groups-table-card">
               <div class="card-head">
-                <h2>Recent meetings</h2>
+                <h2>All groups</h2>
+                <span id="operationsGroupsCount" class="count-pill">0 groups</span>
               </div>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Date</th>
-                      <th>Location</th>
+                      <th>Group</th>
+                      <th>Leader</th>
+                      <th>Members</th>
+                      <th>Meets</th>
                       <th>Status</th>
-                      <th>Attendance</th>
                     </tr>
                   </thead>
-                  <tbody id="operationsGroupMeetingsBody"></tbody>
+                  <tbody id="operationsGroupsBody"></tbody>
                 </table>
               </div>
             </div>
+
+            <details id="operationsGroupsAdvancedDetails" class="operations-advanced-details">
+              <summary>Advanced group tools</summary>
+              <div class="operations-groups-advanced-grid">
+                <section class="card">
+                  <div class="card-head">
+                    <h2>Selected group</h2>
+                    <button id="operationsGroupToggleBtn" class="btn ghost" type="button">Pause group</button>
+                  </div>
+                  <p id="operationsGroupDetailMeta" class="meta-line">Select a group to see members and meetings.</p>
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Member</th>
+                          <th>Role</th>
+                          <th>Contact</th>
+                          <th>Joined</th>
+                        </tr>
+                      </thead>
+                      <tbody id="operationsGroupMembersBody"></tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section class="card">
+                  <div class="card-head">
+                    <h2>Recent meetings</h2>
+                  </div>
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Location</th>
+                          <th>Status</th>
+                          <th>Attendance</th>
+                        </tr>
+                      </thead>
+                      <tbody id="operationsGroupMeetingsBody"></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </details>
           </section>
 
           <section id="operationsViewChildren" class="operations-view hidden">
@@ -2516,26 +3089,49 @@
                       <p id="operationsChildrenFocusKicker" class="meta-line">Today&apos;s children flow</p>
                       <h2 id="operationsChildrenFocusTitle">Open the kids desk for check-in</h2>
                       <p id="operationsChildrenFocusMeta" class="meta-line">Use the kids desk for household lookup, walk-ins, and child pickup during the current service.</p>
-                    </div>
-                    <span id="operationsChildrenFocusBadge" class="badge pending">Desk ready</span>
-                  </div>
-                  <p id="operationsChildrenFocusContext" class="meta-line">No live service roster yet.</p>
-                  <div class="filter-actions operations-children-focus-actions">
-                    <button id="walkInChildCheckinBtn" class="btn primary" type="button">Open kids desk</button>
-                    <button id="operationsChildrenPickupBtn" class="btn ghost" type="button">Record pickup</button>
-                    <button id="addChildProfileBtn" class="btn ghost" type="button">Add child profile</button>
-                  </div>
                 </div>
+                <span id="operationsChildrenFocusBadge" class="badge pending">Desk ready</span>
+              </div>
+              <p id="operationsChildrenFocusContext" class="meta-line">No live service roster yet.</p>
+            </div>
 
-                <div class="card card-grid">
-                  <article class="stat-card"><p>Children in list</p><h3 id="operationsChildrenProfiles">0</h3></article>
-                  <article class="stat-card"><p>Household profiles</p><h3 id="operationsChildrenHousehold">0</h3></article>
-                  <article class="stat-card"><p>Walk-ins</p><h3 id="operationsChildrenWalkIns">0</h3></article>
-                  <article class="stat-card"><p>Checked in now</p><h3 id="operationsChildrenOpenCheckins">0</h3></article>
+            <div class="card card-grid">
+              <article class="stat-card"><p>Children in list</p><h3 id="operationsChildrenProfiles">0</h3></article>
+              <article class="stat-card"><p>Household profiles</p><h3 id="operationsChildrenHousehold">0</h3></article>
+              <article class="stat-card"><p>Walk-ins</p><h3 id="operationsChildrenWalkIns">0</h3></article>
+              <article class="stat-card"><p>Checked in now</p><h3 id="operationsChildrenOpenCheckins">0</h3></article>
+            </div>
+
+                <div class="operations-workflow-grid operations-workflow-grid-three">
+                  <section class="card operations-workflow-card">
+                    <p class="meta-line">Primary workflow</p>
+                    <h3>Open the kids desk for live movement</h3>
+                    <p class="meta-line">Use the live desk for household lookup, walk-ins, and class arrivals during the active service.</p>
+                    <div class="filter-actions operations-workflow-actions">
+                      <button id="walkInChildCheckinBtn" class="btn primary" type="button">Open kids desk</button>
+                    </div>
+                  </section>
+                  <section class="card operations-workflow-card">
+                    <p class="meta-line">Saved records</p>
+                    <h3>Keep child profiles clean from the same page</h3>
+                    <p class="meta-line">Use Add child profile or Edit on a row to keep household child records current without leaving Church Life.</p>
+                    <div class="filter-actions operations-workflow-actions">
+                      <button id="addChildProfileBtn" class="btn ghost" type="button">Add child profile</button>
+                    </div>
+                  </section>
+                  <section class="card operations-workflow-card">
+                    <p class="meta-line">Roster and pickup</p>
+                    <h3>Track what is live and record pickup safely</h3>
+                    <p class="meta-line">Keep pickup visible and jump to the live roster when you need to see the children still in class.</p>
+                    <div class="filter-actions operations-workflow-actions">
+                      <button id="operationsChildrenPickupBtn" class="btn ghost" type="button">Record pickup</button>
+                      <button id="operationsChildrenRosterBtn" class="btn ghost" type="button">View live roster</button>
+                    </div>
+                  </section>
                 </div>
 
                 <div class="card two-col-grid">
-                  <section>
+                  <section id="operationsChildrenListSection">
                     <div class="card-head">
                       <div>
                         <h2>Children list</h2>
@@ -2574,7 +3170,7 @@
                       </table>
                     </div>
                   </section>
-                  <section>
+                  <section id="operationsChildrenRosterSection">
                     <div class="card-head">
                       <div>
                         <h2>Current service roster</h2>
@@ -2607,7 +3203,7 @@
                   </div>
                 </div>
                 <p class="meta-line">Use the kids desk for live check-in and pickup, then use Add child profile or Edit on a row to keep saved child records clean.</p>
-                <button id="operationsChildrenLaunchBtn" class="btn ghost" type="button">Open kids desk</button>
+                <button id="operationsChildrenLaunchBtn" class="btn ghost" type="button">View live roster</button>
               </aside>
             </div>
           </section>
@@ -2662,6 +3258,14 @@
                   <span>Join code (optional)</span>
                   <input id="joinCodeInput" type="text" placeholder="Auto-generated if blank" />
                 </label>
+                <label class="field">
+                  <span>Public giving link</span>
+                  <input id="churchGivingLinkInput" type="text" readonly placeholder="Saved once your church is linked" />
+                </label>
+                <div class="actions-cell">
+                  <button id="copyChurchGivingLinkBtn" class="btn ghost" type="button">Copy giving link</button>
+                  <button id="openChurchGivingLinkBtn" class="btn ghost" type="button">Open giving page</button>
+                </div>
                 <button id="saveChurchBtn" class="btn primary" type="submit">Save church</button>
               </form>
             </section>
@@ -2686,6 +3290,10 @@
                 <label class="field">
                   <span>New password (optional)</span>
                   <input id="adminPasswordInput" type="password" placeholder="Leave blank to keep current" />
+                </label>
+                <label class="field">
+                  <span>Confirm new password</span>
+                  <input id="adminPasswordConfirmInput" type="password" placeholder="Repeat the new password" />
                 </label>
                 <button id="saveAdminProfileBtn" class="btn primary" type="submit">Update profile</button>
               </form>
@@ -2785,7 +3393,7 @@
 
           <div id="growthSubscriptionCard" class="card">
             <div class="card-head">
-              <h2>ChurPay Growth</h2>
+              <h2>Churpay Growth</h2>
               <span id="growthSubscriptionStatusBadge" class="badge inactive">Locked</span>
             </div>
             <p id="growthSubscriptionMeta" class="meta-line">Manage the Growth subscription that powers Church Life and church communications.</p>
@@ -2800,7 +3408,7 @@
               <div>
                 <span id="growthPlanHint" class="meta-line">Monthly billing selected: R499 per month.</span>
               </div>
-              <button id="requestGrowthActivationBtn" class="btn primary" type="button">Activate ChurPay Growth</button>
+              <button id="requestGrowthActivationBtn" class="btn primary" type="button">Activate Churpay Growth</button>
               <button id="refreshGrowthSubscriptionBtn" class="btn ghost" type="button">Refresh status</button>
             </div>
           </div>
@@ -2855,12 +3463,14 @@
       </main>
 
       <footer class="powered-by">
-        <img src="/assets/brand/churpay-logo.svg?v=20260216e" alt="Churpay" class="powered-logo" data-logo />
+        <span class="powered-lockup">
+          <img src="/assets/brand/churpay-logo-light.svg?v=20260509transparent1" alt="Churpay" class="powered-logo" data-logo />
+        </span>
         <span>Powered by Churpay</span>
       </footer>
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260326g"></script>
+  <script src="/admin/app.js?v=20260509transparent1"></script>
 </body>
 </html>
