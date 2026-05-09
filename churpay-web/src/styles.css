@@ -27,10 +27,22 @@
   src: url("/assets/fonts/CodecPro-Heavy.ttf") format("truetype");
   font-weight: 700; font-style: normal; font-display: swap;
 }
+/* font-weight: 800 also resolves to Heavy (Codec has no 800 file in the shipped
+   set; Fat 900 is reserved for wordmark / hero only) */
+@font-face {
+  font-family: "Codec Pro";
+  src: url("/assets/fonts/CodecPro-Heavy.ttf") format("truetype");
+  font-weight: 800; font-style: normal; font-display: swap;
+}
 @font-face {
   font-family: "Codec Pro";
   src: url("/assets/fonts/CodecPro-HeavyItalic.ttf") format("truetype");
   font-weight: 700; font-style: italic; font-display: swap;
+}
+@font-face {
+  font-family: "Codec Pro";
+  src: url("/assets/fonts/CodecPro-HeavyItalic.ttf") format("truetype");
+  font-weight: 800; font-style: italic; font-display: swap;
 }
 @font-face {
   font-family: "Codec Pro";

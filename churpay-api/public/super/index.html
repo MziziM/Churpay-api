@@ -29,8 +29,9 @@
   <link rel="icon" type="image/png" href="/favicon.png?v=20260509favicon2" />
   <link rel="shortcut icon" href="/favicon.png?v=20260509favicon2" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260509favicon2" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Google Fonts preconnects removed — Codec Pro is local now (see @font-face below). -->
+  <link rel="preload" href="/super/fonts/CodecPro-Regular.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="preload" href="/super/fonts/CodecPro-Heavy.ttf" as="font" type="font/ttf" crossorigin />
   <style>
     /* Brand — Codec Pro full family. Local files, served from /super/fonts.
        Codec's naming is non-standard: "Bold" is 500, "Heavy" is 700, "Fat" is 900. */
@@ -59,10 +60,22 @@
       src: url("/super/fonts/CodecPro-Heavy.ttf") format("truetype");
       font-weight: 700; font-style: normal; font-display: swap;
     }
+    /* font-weight: 800 also resolves to Heavy (no 800 file shipped;
+       Fat 900 is reserved for wordmark / hero only) */
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/super/fonts/CodecPro-Heavy.ttf") format("truetype");
+      font-weight: 800; font-style: normal; font-display: swap;
+    }
     @font-face {
       font-family: "Codec Pro";
       src: url("/super/fonts/CodecPro-HeavyItalic.ttf") format("truetype");
       font-weight: 700; font-style: italic; font-display: swap;
+    }
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("/super/fonts/CodecPro-HeavyItalic.ttf") format("truetype");
+      font-weight: 800; font-style: italic; font-display: swap;
     }
     @font-face {
       font-family: "Codec Pro";
