@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="description" content="Churpay church admin portal" />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -13,83 +13,48 @@
   <title>Churpay Admin Portal</title>
   <script>
     (function () {
-      const THEME_KEY = "churpay.admin.theme.vessel";
-      const systemThemeQuery = "(prefers-color-scheme: dark)";
-      const media = window.matchMedia ? window.matchMedia(systemThemeQuery) : null;
       try {
-        const rawPreference = String(window.localStorage.getItem(THEME_KEY) || "light").toLowerCase();
-        const preference = rawPreference === "dark" ? "dark" : "light";
-        const resolvedTheme = preference;
-        document.documentElement.setAttribute("data-theme", resolvedTheme);
+        window.localStorage.setItem("churpay.admin.theme.vessel", "light");
       } catch (_err) {
-        document.documentElement.setAttribute("data-theme", "light");
       }
+      document.documentElement.setAttribute("data-theme", "light");
     })();
   </script>
-  <link rel="icon" type="image/png" href="/favicon.png?v=20260509favicon2" />
-  <link rel="shortcut icon" href="/favicon.png?v=20260509favicon2" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260509favicon2" />
-  <link rel="manifest" href="/admin/manifest.webmanifest?v=20260509favicon2" />
-  <!-- Google Fonts preconnects removed — Codec Pro is local now (see @font-face below). -->
+  <link rel="icon" type="image/png" href="/favicon.png?v=20260510transparentfavicon1" />
+  <link rel="shortcut icon" href="/favicon.png?v=20260510transparentfavicon1" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260510transparentfavicon1" />
+  <link rel="manifest" href="/admin/manifest.webmanifest?v=20260510transparentfavicon1" />
+  <!-- Codec Pro is local now (see @font-face below). -->
   <link rel="preload" href="/admin/fonts/CodecPro-Regular.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="preload" href="/admin/fonts/CodecPro-Heavy.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="preload" href="/admin/fonts/CodecPro-ExtraBold.ttf" as="font" type="font/ttf" crossorigin />
   <style>
-    /* Brand — Codec Pro full family. Local files, served from /admin/fonts.
-       Codec's naming is non-standard: "Bold" is 500, "Heavy" is 700, "Fat" is 900. */
-    @font-face {
-      font-family: "Codec Pro";
-      src: url("/admin/fonts/CodecPro-Regular.ttf") format("truetype");
-      font-weight: 400; font-style: normal; font-display: swap;
-    }
-    @font-face {
-      font-family: "Codec Pro";
-      src: url("/admin/fonts/CodecPro-Italic.ttf") format("truetype");
-      font-weight: 400; font-style: italic; font-display: swap;
-    }
-    @font-face {
-      font-family: "Codec Pro";
-      src: url("/admin/fonts/CodecPro-Bold.ttf") format("truetype");
-      font-weight: 500; font-style: normal; font-display: swap;
-    }
-    @font-face {
-      font-family: "Codec Pro";
-      src: url("/admin/fonts/CodecPro-ExtraBold.ttf") format("truetype");
-      font-weight: 600; font-style: normal; font-display: swap;
-    }
-    @font-face {
-      font-family: "Codec Pro";
-      src: url("/admin/fonts/CodecPro-Heavy.ttf") format("truetype");
-      font-weight: 700; font-style: normal; font-display: swap;
-    }
-    /* font-weight: 800 also resolves to Heavy (Codec has no 800 file in the
-       shipped set; Fat 900 is reserved for wordmark / hero only) */
-    @font-face {
-      font-family: "Codec Pro";
-      src: url("/admin/fonts/CodecPro-Heavy.ttf") format("truetype");
-      font-weight: 800; font-style: normal; font-display: swap;
-    }
-    @font-face {
-      font-family: "Codec Pro";
-      src: url("/admin/fonts/CodecPro-HeavyItalic.ttf") format("truetype");
-      font-weight: 700; font-style: italic; font-display: swap;
-    }
-    @font-face {
-      font-family: "Codec Pro";
-      src: url("/admin/fonts/CodecPro-HeavyItalic.ttf") format("truetype");
-      font-weight: 800; font-style: italic; font-display: swap;
-    }
-    @font-face {
-      font-family: "Codec Pro";
-      src: url("/admin/fonts/CodecPro-Fat.ttf") format("truetype");
-      font-weight: 900; font-style: normal; font-display: swap;
-    }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Thin.ttf") format("truetype"); font-weight: 100; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-ThinItalic.ttf") format("truetype"); font-weight: 100; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-ExtraLight.ttf") format("truetype"); font-weight: 200; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-ExtraLightItalic.ttf") format("truetype"); font-weight: 200; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Light.ttf") format("truetype"); font-weight: 300; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-LightItalic.ttf") format("truetype"); font-weight: 300; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Italic.ttf") format("truetype"); font-weight: 400; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-News.ttf") format("truetype"); font-weight: 500; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-NewsItalic.ttf") format("truetype"); font-weight: 500; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-BoldItalic.ttf") format("truetype"); font-weight: 700; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight: 800; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-ExtraBoldItalic.ttf") format("truetype"); font-weight: 800; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight: 900; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-HeavyItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Ultra.ttf") format("truetype"); font-weight: 950; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-UltraItalic.ttf") format("truetype"); font-weight: 950; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Codec Pro Fat"; src: url("/admin/fonts/CodecPro-Fat.ttf") format("truetype"); font-weight: 900; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro Fat"; src: url("/admin/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
   </style>
-  <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260509transparent1" />
+  <link rel="stylesheet" href="/brand/tokens.css?v=20260512nativeportal24" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260512nativeportal24" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
-        navigator.serviceWorker.register("/admin/sw.js?v=20260509transparent1", { scope: "/admin/" }).catch(function () {
+        navigator.serviceWorker.register("/admin/sw.js?v=20260512nativeportal24", { scope: "/admin/" }).catch(function () {
           // Ignore service worker errors so admin login flow stays unaffected.
         });
       });
@@ -98,7 +63,7 @@
 </head>
   <body>
   <div id="loadingScreen" class="loading-screen">
-    <img src="/assets/brand/churpay-mark.png?v=20260509transparent1" alt="Churpay" class="loading-logo loading-logo-mark" data-logo />
+    <img src="/assets/brand/churpay-portal-mark-1024x500.png?v=20260512portal1024b" alt="Churpay" class="loading-logo loading-logo-wordmark" data-logo />
   </div>
 
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
@@ -133,52 +98,6 @@
       <menu class="dialog-foot">
         <button id="promptCancelBtn" value="cancel" type="submit" class="btn ghost">Cancel</button>
         <button id="promptOkBtn" value="ok" type="submit" class="btn primary">Submit</button>
-      </menu>
-    </form>
-  </dialog>
-
-  <dialog id="payfastConnectDialog" class="confirm-dialog" aria-labelledby="payfastConnectTitle">
-    <form method="dialog" class="confirm-card payfast-connect-card dialog-form">
-      <div class="dialog-head">
-        <h3 id="payfastConnectTitle">Activate Payments (Powered by PayFast)</h3>
-        <p class="meta-line">Connect your church PayFast merchant credentials. Churpay does not hold donor funds.</p>
-        <button id="payfastModalCloseBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
-      </div>
-
-      <div class="dialog-body">
-        <ol class="payfast-step-list">
-          <li>Create a PayFast merchant account if you do not have one.</li>
-          <li>Copy your Merchant ID and Merchant Key from PayFast settings.</li>
-          <li>Paste credentials below and run a connection test.</li>
-        </ol>
-
-        <p class="meta-line">
-          Need a PayFast account?
-          <a href="https://www.payfast.co.za/" target="_blank" rel="noopener noreferrer">Open PayFast</a>
-        </p>
-
-        <div id="payfastConnectError" class="inline-error hidden"></div>
-        <p id="payfastMaskText" class="meta-line hidden"></p>
-
-        <div class="form-grid">
-          <label class="field">
-            <span>Merchant ID</span>
-            <input id="payfastMerchantIdInput" type="text" placeholder="e.g. 10000100" autocomplete="off" />
-          </label>
-          <label class="field">
-            <span>Merchant Key</span>
-            <input id="payfastMerchantKeyInput" type="text" placeholder="Paste merchant key" autocomplete="off" />
-          </label>
-          <label class="field">
-            <span>Passphrase (optional)</span>
-            <input id="payfastPassphraseInput" type="password" placeholder="Optional PayFast passphrase" autocomplete="off" />
-          </label>
-        </div>
-      </div>
-
-      <menu class="payfast-connect-actions dialog-foot">
-        <button id="payfastDisconnectBtn" type="button" class="btn danger">Disconnect</button>
-        <button id="payfastConnectSubmitBtn" type="button" class="btn primary">Test &amp; Connect</button>
       </menu>
     </form>
   </dialog>
@@ -794,7 +713,7 @@
   <section id="authView" class="auth-view">
     <div class="auth-card">
       <div class="auth-brand-lockup">
-        <img src="/assets/brand/churpay-logo.svg?v=20260509whiteauth1" alt="Churpay" class="auth-logo auth-logo-lockup" data-logo />
+        <img src="/assets/brand/churpay-brandheader.png?v=20260510header2" alt="Churpay" class="auth-logo auth-logo-lockup" data-logo />
       </div>
       <div class="auth-copy">
         <h1>Sign in</h1>
@@ -818,7 +737,7 @@
             <span>Verification code</span>
             <input id="twoFactorCodeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" />
           </label>
-          <button id="twoFactorBackBtn" type="button" class="btn ghost full">Use another account</button>
+          <button id="twoFactorResendBtn" type="button" class="btn ghost full">Resend code</button>
         </div>
         <div id="authError" class="inline-error hidden" aria-live="assertive"></div>
         <div id="authStatus" class="inline-note hidden" aria-live="polite"></div>
@@ -832,32 +751,24 @@
     <aside id="sidebar" class="sidebar sb">
       <a href="/admin/" class="sidebar-logo" aria-label="Churpay admin home">
         <span class="sidebar-brand-lockup sb-lock">
-          <img src="/assets/brand/churpay-logo-light.svg?v=20260509transparent1" alt="Churpay" class="sidebar-wordmark sidebar-wordmark-image sb-wm" data-logo />
+          <img src="/assets/brand/churpay-sidebar-wordmark-1024x500.png?v=20260513sidebar2" alt="Churpay" class="sidebar-wordmark sidebar-wordmark-image sb-wm" data-logo />
         </span>
       </a>
       <div class="sidebar-divider sb-div"></div>
       <nav id="navTabs" class="sidebar-nav" aria-label="Admin navigation">
-        <button class="nav-link ni active a" data-tab="dashboard" type="button">Home</button>
-        <button class="nav-link ni" data-tab="finance" type="button">Finance</button>
-        <button class="nav-link ni" data-tab="members" type="button">People</button>
-        <button class="nav-link ni" data-tab="operations" type="button">Church Life</button>
-        <button class="nav-link ni" data-tab="communications" type="button">Comms</button>
-        <button class="nav-link ni" data-tab="settings" type="button">Setup</button>
+        <button class="nav-link ni active a" data-tab="dashboard" data-icon="home" type="button">Home</button>
+        <button class="nav-link ni" data-tab="finance" data-icon="finance" type="button">Finance</button>
+        <button class="nav-link ni" data-tab="members" data-icon="people" type="button">People</button>
+        <button class="nav-link ni" data-tab="operations" data-icon="church" type="button">Church Life</button>
+        <button class="nav-link ni" data-tab="communications" data-icon="comms" type="button">Comms</button>
+        <button class="nav-link ni" data-tab="settings" data-icon="setup" type="button">Setup</button>
       </nav>
-      <div class="sidebar-footer sb-ft">
-        <button id="themeToggleBtn" type="button" class="btn ghost full">Switch to dark mode</button>
-      </div>
+      <div class="sidebar-footer sb-ft"></div>
     </aside>
 
     <div class="main-shell">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="sidebarToggleBtn" class="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="navTabs">
-            <span></span>
-            <span></span>
-            <span></span>
-          </button>
-          <img src="/assets/brand/churpay-logo-light.svg?v=20260509transparent1" alt="Churpay" class="topbar-logo" data-logo />
           <div>
             <p id="pageKicker" class="page-kicker">Admin Portal</p>
             <h1 id="pageTitle">Home</h1>
@@ -1015,8 +926,9 @@
         <section id="panel-finance" class="panel hidden finance-panel">
           <div class="card finance-hero-card admin-vessel-shell-card">
             <div class="finance-hero-copy">
+              <p class="admin-vessel-section-kicker">Finance</p>
               <h2>Review giving</h2>
-              <p id="financeMeta" class="meta-line">Reconcile PayFast, Paystack, cash, anonymous giving, expenses, donors, and statements from one finance workspace.</p>
+              <p id="financeMeta" class="meta-line">Reconcile Paystack, cash, anonymous giving, expenses, donors, and statements from one finance workspace.</p>
               <div class="admin-vessel-pill-row finance-tool-grid">
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
@@ -1024,7 +936,6 @@
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
               </div>
               <div id="financeReconcileStrip" class="finance-reconcile-strip" aria-label="Finance reconciliation coverage">
-                <span>PayFast loading</span>
                 <span>Paystack loading</span>
                 <span>Cash loading</span>
                 <span>Anonymous loading</span>
@@ -1032,26 +943,20 @@
             </div>
             <div class="finance-toolbar-inline">
               <button id="refreshFinanceBtn" class="btn ghost" type="button">Refresh</button>
-              <button id="connectPaystackBtn" class="btn ghost" type="button">Connect Paystack</button>
               <button id="recordManualDonationBtn" class="btn primary" type="button">Record donation</button>
               <button id="recordExpenseBtn" class="btn ghost" type="button">Record expense</button>
               <button id="importStatementBtn" class="btn ghost" type="button">Import statement</button>
               <input id="statementImportFileInput" class="hidden" type="file" accept=".csv,text/csv" />
-              <label class="field">
-                <span>Trend window</span>
-                <select id="financeWeeksSelect">
-                  <option value="4">Last 4 weeks</option>
-                  <option value="8">Last 8 weeks</option>
-                  <option value="12" selected>Last 12 weeks</option>
-                  <option value="24">Last 24 weeks</option>
-                  <option value="26">Last 26 weeks</option>
-                  <option value="52">Last 52 weeks</option>
-                </select>
-              </label>
+              <span id="financeTrendCount" class="meta-line">Last 12 months</span>
             </div>
           </div>
 
           <div class="admin-vessel-stat-grid finance-stat-grid">
+            <article class="stat-card">
+              <p>Today's giving</p>
+              <h3 id="financeTodayAmount">R 0.00</h3>
+              <div class="meta-line">Live</div>
+            </article>
             <article class="stat-card">
               <p>This month</p>
               <h3 id="financeThisMonthAmount">R 0.00</h3>
@@ -1087,16 +992,19 @@
           <div class="finance-two-col-grid">
             <section class="home-table-card finance-section">
               <div class="home-table-head">
-                <h2>Giving trend</h2>
-                <span id="financeTrendCount" class="home-table-count">Last 12 weeks</span>
+                <h2>Monthly income and expenses</h2>
+                <span id="financeTrendCount" class="home-table-count">Last 12 months</span>
               </div>
+              <div id="financeMonthlyGraph" class="finance-monthly-graph" aria-label="Monthly income and expenses graph"></div>
+              <p id="financeProjectionMeta" class="finance-projection-meta"></p>
               <div class="table-wrap finance-table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Week</th>
-                      <th>Amount</th>
-                      <th>Transactions</th>
+                      <th>Month</th>
+                      <th>Income</th>
+                      <th>Expenses</th>
+                      <th>Net</th>
                     </tr>
                   </thead>
                   <tbody id="financeWeeklyTrendBody"></tbody>
@@ -1234,7 +1142,6 @@
                   <option value="">All methods</option>
                   <option value="app">App</option>
                   <option value="door_kiosk">Door/Kiosk</option>
-                  <option value="payfast">PayFast</option>
                   <option value="paystack">Paystack</option>
                   <option value="cash">Cash</option>
                   <option value="manual">Manual</option>
@@ -1362,7 +1269,7 @@
             <div class="card card-grid" style="margin-top:12px;">
               <article class="stat-card"><p>Donation total</p><h3 id="statementDonationTotal">R 0.00</h3></article>
               <article class="stat-card"><p>Churpay fee</p><h3 id="statementFeeTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>PayFast fees (church cost)</p><h3 id="statementPayfastFeeTotal">R 0.00</h3></article>
+              <article class="stat-card"><p>Provider fees (church cost)</p><h3 id="statementPayfastFeeTotal">R 0.00</h3></article>
               <article class="stat-card"><p>Net received</p><h3 id="statementNetReceivedTotal">R 0.00</h3></article>
               <article class="stat-card"><p>Total charged</p><h3 id="statementTotalCharged">R 0.00</h3></article>
               <article class="stat-card"><p>Transactions</p><h3 id="statementTxCount">0</h3></article>
@@ -1381,7 +1288,7 @@
               <div class="card card-grid" style="margin-top:12px;">
                 <article class="stat-card"><p>Ticket sales</p><h3 id="statementTicketsDonationTotal">R 0.00</h3></article>
                 <article class="stat-card"><p>Churpay fee</p><h3 id="statementTicketsFeeTotal">R 0.00</h3></article>
-                <article class="stat-card"><p>PayFast fees</p><h3 id="statementTicketsPayfastFeeTotal">R 0.00</h3></article>
+                <article class="stat-card"><p>Provider fees</p><h3 id="statementTicketsPayfastFeeTotal">R 0.00</h3></article>
                 <article class="stat-card"><p>Net received</p><h3 id="statementTicketsNetReceivedTotal">R 0.00</h3></article>
                 <article class="stat-card"><p>Total charged</p><h3 id="statementTicketsTotalCharged">R 0.00</h3></article>
                 <article class="stat-card"><p>Ticket payments</p><h3 id="statementTicketsTxCount">0</h3></article>
@@ -1393,7 +1300,7 @@
                 <h3 style="margin:0 0 10px;">By fund</h3>
                 <div class="table-wrap">
                   <table>
-                    <thead><tr><th>Fund</th><th>Donation</th><th>Processing fee</th><th>PayFast fee</th><th>Net received</th><th>Total charged</th><th>Count</th></tr></thead>
+                    <thead><tr><th>Fund</th><th>Donation</th><th>Processing fee</th><th>Provider fee</th><th>Net received</th><th>Total charged</th><th>Count</th></tr></thead>
                     <tbody id="statementByFundBody"></tbody>
                   </table>
                 </div>
@@ -1402,7 +1309,7 @@
                 <h3 style="margin:0 0 10px;">By method</h3>
                 <div class="table-wrap">
                   <table>
-                    <thead><tr><th>Method</th><th>Donation</th><th>Processing fee</th><th>PayFast fee</th><th>Net received</th><th>Total charged</th><th>Count</th></tr></thead>
+                    <thead><tr><th>Method</th><th>Donation</th><th>Processing fee</th><th>Provider fee</th><th>Net received</th><th>Total charged</th><th>Count</th></tr></thead>
                     <tbody id="statementByMethodBody"></tbody>
                   </table>
                 </div>
@@ -1572,7 +1479,8 @@
         </section>
 
         <section id="panel-members" class="panel hidden people-panel">
-          <div class="card people-intro-card">
+          <div class="card people-intro-card admin-tab-hero-card">
+            <p class="admin-vessel-section-kicker">People</p>
             <h2>People</h2>
             <p class="meta-line">Keep member records, roles, and search in one calm workspace.</p>
           </div>
@@ -1639,6 +1547,7 @@
               <div>
                 <p class="admin-vessel-section-kicker">Church Life</p>
                 <h2 id="operationsTitle">Overview</h2>
+                <p id="operationsHeroMeta" class="meta-line">Plan services, attendance, care, prayer, children, events, and broadcasts.</p>
               </div>
               <button id="refreshOperationsBtn" class="btn ghost" type="button">Refresh</button>
             </div>
@@ -1674,7 +1583,7 @@
             <div class="card operations-overview-focus-card operations-overview-hero-card">
               <h2 id="operationsOverviewServiceTitle">Sunday Morning Service</h2>
               <p id="operationsOverviewServiceMeta" class="meta-line">Today's ministry at a glance.</p>
-              <div class="hidden" aria-hidden="true">
+              <div class="operations-overview-action-row" aria-label="Church Life quick actions">
                 <span id="operationsOverviewServiceBadge" class="badge pending">No service</span>
                 <p id="operationsOverviewServiceNote" class="meta-line">Review attendance, manage children, and keep the service moving.</p>
                 <button id="operationsOverviewPrimaryBtn" class="btn primary" type="button">Start check-in</button>
@@ -3256,6 +3165,12 @@
         </section>
 
         <section id="panel-settings" class="panel hidden">
+          <div class="card admin-tab-hero-card settings-hero-card">
+            <p class="admin-vessel-section-kicker">Setup</p>
+            <h2>Setup</h2>
+            <p class="meta-line">Manage church identity, admin access, devices, Paystack setup, and Growth subscription settings.</p>
+          </div>
+
           <div class="card two-col-grid">
             <section>
               <div class="card-head">
@@ -3271,6 +3186,23 @@
                   <span>Join code (optional)</span>
                   <input id="joinCodeInput" type="text" placeholder="Auto-generated if blank" />
                 </label>
+                <div class="church-logo-setup">
+                  <div class="church-logo-preview" id="churchLogoPreview" aria-label="Church logo preview">
+                    <img id="churchLogoPreviewImg" alt="Church logo preview" class="hidden" />
+                    <span id="churchLogoPreviewFallback">Logo</span>
+                  </div>
+                  <div class="church-logo-controls">
+                    <label class="field">
+                      <span>Church logo</span>
+                      <input id="churchLogoFileInput" type="file" accept="image/jpeg,image/png,image/webp" />
+                    </label>
+                    <label class="field">
+                      <span>Logo URL</span>
+                      <input id="churchLogoUrlInput" type="text" placeholder="Upload a logo or paste a logo URL" />
+                    </label>
+                    <p class="meta-line">Required. Use a clean square PNG, JPG, or WEBP so your church appears correctly in the app and website.</p>
+                  </div>
+                </div>
                 <label class="field">
                   <span>Public giving link</span>
                   <input id="churchGivingLinkInput" type="text" readonly placeholder="Saved once your church is linked" />
@@ -3422,19 +3354,41 @@
                 <span id="growthPlanHint" class="meta-line">Monthly billing selected: R499 per month.</span>
               </div>
               <button id="requestGrowthActivationBtn" class="btn primary" type="button">Activate Churpay Growth</button>
+              <button id="cancelGrowthSubscriptionBtn" class="btn ghost hidden" type="button">Cancel renewal</button>
               <button id="refreshGrowthSubscriptionBtn" class="btn ghost" type="button">Refresh status</button>
             </div>
           </div>
 
-          <div id="payfastSetupCard" class="card hidden">
+          <div id="paystackSetupCard" class="card paystack-setup-card">
             <div class="card-head">
-              <h2>Payments Setup</h2>
-              <span id="payfastStatusBadge" class="badge inactive">Not connected</span>
+              <div>
+                <h2>Paystack subaccount</h2>
+                <p id="paystackSetupMeta" class="meta-line">Connect this church's settlement bank account for Paystack payouts.</p>
+              </div>
+              <span id="paystackSetupBadge" class="badge inactive">Not connected</span>
             </div>
-            <p id="payfastStatusMeta" class="meta-line">Activate church-level PayFast credentials to start receiving payments directly.</p>
-            <div class="payfast-setup-actions">
-              <button id="openPayfastConnectBtn" class="btn primary" type="button">Activate Payments (Powered by PayFast)</button>
-              <button id="refreshPayfastStatusBtn" class="btn ghost" type="button">Refresh status</button>
+            <div class="filter-grid compact-grid paystack-setup-grid">
+              <label class="field">
+                <span>Paystack bank code</span>
+                <input id="paystackBankCodeInput" type="text" placeholder="e.g. 632005" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span>Settlement account number</span>
+                <input id="paystackAccountNumberInput" type="text" inputmode="numeric" placeholder="Account number" autocomplete="off" />
+              </label>
+              <div class="paystack-account-preview">
+                <span class="meta-line">Verified account</span>
+                <strong id="paystackAccountNameText">Not verified yet</strong>
+              </div>
+              <div class="paystack-account-preview">
+                <span class="meta-line">Payment methods</span>
+                <strong id="paystackPaymentMethodsText">Loading Paystack methods...</strong>
+              </div>
+              <div class="filter-actions paystack-setup-actions">
+                <button id="verifyPaystackAccountBtn" class="btn ghost" type="button">Verify account</button>
+                <button id="savePaystackSubaccountBtn" class="btn primary" type="button">Connect Paystack</button>
+                <button id="disconnectPaystackBtn" class="btn ghost" type="button">Disconnect</button>
+              </div>
             </div>
           </div>
 
@@ -3477,13 +3431,14 @@
 
       <footer class="powered-by">
         <span class="powered-lockup">
-          <img src="/assets/brand/churpay-logo-light.svg?v=20260509transparent1" alt="Churpay" class="powered-logo" data-logo />
+          <img src="/assets/brand/churpay-brandheader.png?v=20260510header2" alt="Churpay" class="powered-logo" data-logo />
         </span>
         <span>Powered by Churpay</span>
       </footer>
     </div>
   </section>
 
-  <script src="/admin/app.js?v=20260509transparent1"></script>
+  <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
+  <script src="/admin/app.js?v=20260512nativeportal24"></script>
 </body>
 </html>

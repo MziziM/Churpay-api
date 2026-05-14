@@ -2,12 +2,18 @@
   "use strict";
 
   const TOKEN_KEY = "churpay.admin.token";
-  const THEME_KEY = "churpay.admin.theme";
+  const THEME_KEY = "churpay.admin.theme.vessel";
   const LAST_ACTIVITY_KEY = "churpay.admin.lastActivityAt";
-  const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000;
+  const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
   const INACTIVITY_WARNING_BEFORE_MS = 60 * 1000;
   const ACTIVITY_EVENTS = ["pointerdown", "click", "keydown", "touchstart", "input", "wheel"];
   const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";
+  const ADMIN_MEMBER_ROLE_OPTIONS = [
+    ["admin", "Admin"],
+    ["pastor", "Pastor"],
+    ["member", "Member"],
+    ["accountant", "Account"],
+  ];
 
   const state = {
     token: "",
@@ -29,6 +35,7 @@
     church: null,
     funds: [],
     totals: [],
+    totalsSummary: { allTimeTotal: 0, currentMonthTotal: 0 },
     dashboardTransactions: [],
     homeVisitorFollowupPreview: null,
     homePrayerRequests: null,
@@ -36,6 +43,7 @@
     homeServicesData: null,
     homeChildrenCheckins: null,
     homeAttendanceData: null,
+    dashboardMemberCount: 0,
     chartDays: 14,
     financeWeeks: 12,
     financeDonorFilters: {
@@ -46,6 +54,8 @@
     },
     financeDonorRows: [],
     financeDonorMeta: { count: 0, returned: 0, limit: 12, offset: 0 },
+    financeExpenseRows: [],
+    financeExpenseMeta: { count: 0, returned: 0, limit: 8, offset: 0 },
     financeRecurringRows: [],
     financeRecurringMeta: { count: 0, returned: 0, limit: 12, offset: 0 },
     financeRecurringResult: null,
@@ -70,6 +80,8 @@
       search: "",
       role: "",
       limit: 50,
+      sortBy: "createdAt",
+      sortDirection: "desc",
     },
     currentTab: "dashboard",
     qr: null,
@@ -81,6 +93,7 @@
     },
     authTwoFactor: null,
     payfastStatus: null,
+    paystackStatus: null,
     growthSubscription: null,
     operationsView: "overview",
     communicationsEntry: "followups",
@@ -88,11 +101,20 @@
     operationsGroupRows: [],
     operationsFollowupRows: [],
     operationsFollowupSelectedId: "",
+    operationsFollowupFilter: "OPEN",
+    operationsFollowupPage: 1,
+    operationsFollowupPinnedRecord: null,
+    operationsFollowupLastClosedRecord: null,
+    operationsFollowupsData: null,
+    operationsAutoFollowupsPreview: null,
     operationsFollowupRecordCache: {},
     operationsAttendanceRows: [],
     operationsAttendanceSummary: null,
     operationsServiceRows: [],
     operationsEventRows: [],
+    operationsBroadcastRows: [],
+    operationsBroadcastAudienceRows: [],
+    operationsBroadcastTemplateRows: [],
     operationsChildrenRows: [],
     operationsChildrenCheckInRows: [],
     operationsChildrenService: null,
@@ -132,6 +154,8 @@
     communications: "Comms",
     settings: "Setup",
   };
+  const ENABLE_VOLUNTEERS_TIER = false;
+  const ENABLE_GROUPS_TIER = false;
 
   const CHURCH_LIFE_VIEWS = [
     "overview",
@@ -139,15 +163,17 @@
     "insights",
     "services",
     "followups",
-    "groups",
     "prayer",
+    "apologies",
     "events",
     "broadcasts",
-    "volunteers",
     "children",
   ];
+  if (ENABLE_GROUPS_TIER) CHURCH_LIFE_VIEWS.push("groups");
+  if (ENABLE_VOLUNTEERS_TIER) CHURCH_LIFE_VIEWS.push("volunteers");
   const CHURCH_LIFE_VIEW_ALIASES = {
-    schedules: "volunteers",
+    schedules: ENABLE_VOLUNTEERS_TIER ? "volunteers" : "services",
+    groups: ENABLE_GROUPS_TIER ? "groups" : "followups",
     crm: "followups",
     events: "events",
     attendance: "attendance",
@@ -156,14 +182,15 @@
     overview: "Overview",
     attendance: "Attendance",
     insights: "Insights",
-    services: "Services & Check-ins",
+    services: "Services",
     followups: "Care",
-    groups: "Groups",
+    ...(ENABLE_GROUPS_TIER ? { groups: "Groups" } : {}),
     prayer: "Prayer",
+    apologies: "Apologies",
     events: "Events",
     broadcasts: "Broadcasts",
-    volunteers: "Volunteers & Rotas",
-    children: "Children's Church",
+    ...(ENABLE_VOLUNTEERS_TIER ? { volunteers: "Volunteers" } : {}),
+    children: "Children",
   };
   const CHURCH_LIFE_VIEW_PANELS = {
     overview: ["operationsViewOverview"],
@@ -171,11 +198,12 @@
     insights: ["operationsViewInsights"],
     services: ["operationsViewServices"],
     followups: ["operationsViewFollowups"],
-    groups: ["operationsViewGroups"],
+    ...(ENABLE_GROUPS_TIER ? { groups: ["operationsViewGroups"] } : {}),
     prayer: ["operationsViewPrayer"],
+    apologies: ["operationsViewApologies"],
     events: ["operationsViewEvents"],
     broadcasts: ["operationsViewBroadcasts"],
-    volunteers: ["operationsViewVolunteers", "operationsViewSchedules"],
+    ...(ENABLE_VOLUNTEERS_TIER ? { volunteers: ["operationsViewVolunteers", "operationsViewSchedules"] } : {}),
     children: ["operationsViewChildren"],
   };
   const CHECKIN_DESK_MODES = ["door", "registration", "event", "kids"];
@@ -205,13 +233,16 @@
     authView: $("authView"),
     appView: $("appView"),
     authError: $("authError"),
+    authStatus: $("authStatus"),
     loginForm: $("loginForm"),
+    forgotPasswordBtn: $("forgotPasswordBtn"),
     credentialFields: $("credentialFields"),
     identifierInput: $("identifierInput"),
     passwordInput: $("passwordInput"),
     twoFactorFields: $("twoFactorFields"),
     twoFactorHint: $("twoFactorHint"),
     twoFactorCodeInput: $("twoFactorCodeInput"),
+    twoFactorResendBtn: $("twoFactorResendBtn"),
     twoFactorBackBtn: $("twoFactorBackBtn"),
     loginBtn: $("loginBtn"),
 
@@ -224,8 +255,10 @@
     promptDialog: $("promptDialog"),
     promptTitle: $("promptTitle"),
     promptBody: $("promptBody"),
+    promptDetail: $("promptDetail"),
     promptLabel: $("promptLabel"),
     promptInput: $("promptInput"),
+    promptTextarea: $("promptTextarea"),
     promptOkBtn: $("promptOkBtn"),
     promptCancelBtn: $("promptCancelBtn"),
 
@@ -282,9 +315,27 @@
     homeChartState: $("homeChartState"),
     donationChart: $("donationChart"),
     dashboardRecentBody: $("dashboardRecentBody"),
+    dashboardRecentCount: $("dashboardRecentCount"),
     dashboardTotalsBody: $("dashboardTotalsBody"),
     financeWeeksSelect: $("financeWeeksSelect"),
+    financeTrendCount: $("financeTrendCount"),
+    financeTodayAmount: $("financeTodayAmount"),
     refreshFinanceBtn: $("refreshFinanceBtn"),
+    connectPaystackBtn: $("connectPaystackBtn"),
+    paystackSetupCard: $("paystackSetupCard"),
+    paystackSetupMeta: $("paystackSetupMeta"),
+    paystackSetupBadge: $("paystackSetupBadge"),
+    paystackBankCodeInput: $("paystackBankCodeInput"),
+    paystackAccountNumberInput: $("paystackAccountNumberInput"),
+    paystackAccountNameText: $("paystackAccountNameText"),
+    paystackPaymentMethodsText: $("paystackPaymentMethodsText"),
+    verifyPaystackAccountBtn: $("verifyPaystackAccountBtn"),
+    savePaystackSubaccountBtn: $("savePaystackSubaccountBtn"),
+    disconnectPaystackBtn: $("disconnectPaystackBtn"),
+    recordManualDonationBtn: $("recordManualDonationBtn"),
+    recordExpenseBtn: $("recordExpenseBtn"),
+    importStatementBtn: $("importStatementBtn"),
+    statementImportFileInput: $("statementImportFileInput"),
     financeMeta: $("financeMeta"),
     financeThisMonthAmount: $("financeThisMonthAmount"),
     financePreviousMonthAmount: $("financePreviousMonthAmount"),
@@ -293,14 +344,26 @@
     financeDonorChange: $("financeDonorChange"),
     financeThisMonthTransactions: $("financeThisMonthTransactions"),
     financeTransactionChange: $("financeTransactionChange"),
+    financeThisMonthExpenses: $("financeThisMonthExpenses"),
+    financeExpenseChange: $("financeExpenseChange"),
+    financeThisMonthNet: $("financeThisMonthNet"),
+    financeNetChange: $("financeNetChange"),
     financeRecurringGross: $("financeRecurringGross"),
+    financeReconcileStrip: $("financeReconcileStrip"),
+    financeMonthlyGraph: $("financeMonthlyGraph"),
+    financeProjectionMeta: $("financeProjectionMeta"),
     financeWeeklyTrendBody: $("financeWeeklyTrendBody"),
     financeRecentBody: $("financeRecentBody"),
     financeDonorSearchInput: $("financeDonorSearchInput"),
     financeDonorSourceSelect: $("financeDonorSourceSelect"),
     applyFinanceDonorFiltersBtn: $("applyFinanceDonorFiltersBtn"),
+    financeDonorPrevBtn: $("financeDonorPrevBtn"),
+    financeDonorNextBtn: $("financeDonorNextBtn"),
+    financeDonorPageLabel: $("financeDonorPageLabel"),
     financeDonorsMeta: $("financeDonorsMeta"),
     financeDonorsBody: $("financeDonorsBody"),
+    financeExpensesMeta: $("financeExpensesMeta"),
+    financeExpensesBody: $("financeExpensesBody"),
     financeRecurringMeta: $("financeRecurringMeta"),
     financeRecurringBody: $("financeRecurringBody"),
     financeRecurringForm: $("financeRecurringForm"),
@@ -340,6 +403,8 @@
     applyTxFiltersBtn: $("applyTxFiltersBtn"),
     resetTxFiltersBtn: $("resetTxFiltersBtn"),
     exportTxBtn: $("exportTxBtn"),
+    txRecordManualDonationBtn: $("txRecordManualDonationBtn"),
+    txRecordExpenseBtn: $("txRecordExpenseBtn"),
     txMeta: $("txMeta"),
     transactionsBody: $("transactionsBody"),
     txPrevBtn: $("txPrevBtn"),
@@ -349,6 +414,7 @@
     statementFromInput: $("statementFromInput"),
     statementToInput: $("statementToInput"),
     statementAllStatusesInput: $("statementAllStatusesInput"),
+    statementPresetBtns: $$("[data-statement-preset]"),
     loadStatementBtn: $("loadStatementBtn"),
     openStatementPrintBtn: $("openStatementPrintBtn"),
     downloadStatementBtn: $("downloadStatementBtn"),
@@ -358,7 +424,11 @@
     statementNetReceivedTotal: $("statementNetReceivedTotal"),
     statementTotalCharged: $("statementTotalCharged"),
     statementTxCount: $("statementTxCount"),
+    statementExpenseTotal: $("statementExpenseTotal"),
+    statementNetAfterExpenses: $("statementNetAfterExpenses"),
+    statementExpenseCount: $("statementExpenseCount"),
     statementMeta: $("statementMeta"),
+    statementExpensesMeta: $("statementExpensesMeta"),
     statementTicketsSection: $("statementTicketsSection"),
     statementTicketsMeta: $("statementTicketsMeta"),
     statementTicketsDonationTotal: $("statementTicketsDonationTotal"),
@@ -369,6 +439,8 @@
     statementTicketsTxCount: $("statementTicketsTxCount"),
     statementByFundBody: $("statementByFundBody"),
     statementByMethodBody: $("statementByMethodBody"),
+    statementExpenseByCategoryBody: $("statementExpenseByCategoryBody"),
+    statementExpenseRowsBody: $("statementExpenseRowsBody"),
 
     refreshFundsBtn: $("refreshFundsBtn"),
     createFundForm: $("createFundForm"),
@@ -395,6 +467,11 @@
     memberRoleSelect: $("memberRoleSelect"),
     memberLimitInput: $("memberLimitInput"),
     applyMemberFiltersBtn: $("applyMemberFiltersBtn"),
+    exportMembersBtn: $("exportMembersBtn"),
+    memberPrevBtn: $("memberPrevBtn"),
+    memberNextBtn: $("memberNextBtn"),
+    memberPageLabel: $("memberPageLabel"),
+    memberSortButtons: $$("[data-member-sort]"),
     refreshMembersBtn: $("refreshMembersBtn"),
     memberMeta: $("memberMeta"),
     membersBody: $("membersBody"),
@@ -450,12 +527,38 @@
     operationsFollowupDetailTitle: $("operationsFollowupDetailTitle"),
     operationsFollowupDetailMeta: $("operationsFollowupDetailMeta"),
     operationsFollowupDetailBody: $("operationsFollowupDetailBody"),
+    operationsFollowupCloseBtn: $("operationsFollowupCloseBtn"),
     operationsFollowupOpenPeopleBtn: $("operationsFollowupOpenPeopleBtn"),
+    operationsFollowupCreateForm: $("operationsFollowupCreateForm"),
+    operationsFollowupCreateTitleInput: $("operationsFollowupCreateTitleInput"),
+    operationsFollowupCreateMemberRefInput: $("operationsFollowupCreateMemberRefInput"),
+    operationsFollowupCreateVisitorNameInput: $("operationsFollowupCreateVisitorNameInput"),
+    operationsFollowupCreateDueAtInput: $("operationsFollowupCreateDueAtInput"),
+    operationsFollowupCreateDetailsInput: $("operationsFollowupCreateDetailsInput"),
+    operationsFollowupCreateSubmitBtn: $("operationsFollowupCreateSubmitBtn"),
     operationsFollowupMembersCard: $("operationsFollowupMembersCard"),
     operationsFollowupMembersMeta: $("operationsFollowupMembersMeta"),
     operationsFollowupMembersBody: $("operationsFollowupMembersBody"),
+    operationsFollowupsClosedMonth: $("operationsFollowupsClosedMonth"),
+    operationsFollowupsAvgCloseDays: $("operationsFollowupsAvgCloseDays"),
+    operationsFollowupsTableTitle: $("operationsFollowupsTableTitle"),
+    operationsFollowupsCount: $("operationsFollowupsCount"),
+    operationsFollowupFilterStrip: $("operationsFollowupFilterStrip"),
+    operationsFollowupFilterOpenBtn: $("operationsFollowupFilterOpenBtn"),
+    operationsFollowupFilterClosedBtn: $("operationsFollowupFilterClosedBtn"),
+    operationsFollowupFilterAllBtn: $("operationsFollowupFilterAllBtn"),
+    operationsFollowupsVisibleMeta: $("operationsFollowupsVisibleMeta"),
+    operationsFollowupsPager: $("operationsFollowupsPager"),
+    operationsFollowupsPrevBtn: $("operationsFollowupsPrevBtn"),
+    operationsFollowupsPageLabel: $("operationsFollowupsPageLabel"),
+    operationsFollowupsNextBtn: $("operationsFollowupsNextBtn"),
+    operationsCareTimelineBody: $("operationsCareTimelineBody"),
+    operationsFollowupsAdvancedDetails: $("operationsFollowupsAdvancedDetails"),
     operationsAttendanceMeta: $("operationsAttendanceMeta"),
     refreshOperationsAttendanceBtn: $("refreshOperationsAttendanceBtn"),
+    operationsAttendanceTrendMeta: $("operationsAttendanceTrendMeta"),
+    operationsAttendanceTrendChart: $("operationsAttendanceTrendChart"),
+    operationsAttendanceRecordsMeta: $("operationsAttendanceRecordsMeta"),
     operationsAttendanceTracked: $("operationsAttendanceTracked"),
     operationsAttendanceAverage: $("operationsAttendanceAverage"),
     operationsAttendancePeak: $("operationsAttendancePeak"),
@@ -472,7 +575,15 @@
     operationsAttendanceSubmitBtn: $("operationsAttendanceSubmitBtn"),
     operationsAttendanceHistoryBody: $("operationsAttendanceHistoryBody"),
     operationsInsightsMeta: $("operationsInsightsMeta"),
+    operationsInsightsRetention: $("operationsInsightsRetention"),
     operationsServicesMeta: $("operationsServicesMeta"),
+    operationsServicesCount: $("operationsServicesCount"),
+    operationsServicesModeSelect: $("operationsServicesModeSelect"),
+    operationsServicesDeskOpenBtn: $("operationsServicesDeskOpenBtn"),
+    operationsServicesQuickMeta: $("operationsServicesQuickMeta"),
+    operationsServicesQuickPrimary: $("operationsServicesQuickPrimary"),
+    operationsServicesQuickSecondary: $("operationsServicesQuickSecondary"),
+    operationsServicesAdvancedDetails: $("operationsServicesAdvancedDetails"),
     createServiceBtn: $("createServiceBtn"),
     registerDoorPersonBtn: $("registerDoorPersonBtn"),
     operationsCheckinDeskCard: $("operationsCheckinDeskCard"),
@@ -554,6 +665,12 @@
     operationsPrayerFocusBadge: $("operationsPrayerFocusBadge"),
     operationsPrayerFocusContext: $("operationsPrayerFocusContext"),
     operationsPrayerCareBtn: $("operationsPrayerCareBtn"),
+    operationsPrayerListBtn: $("operationsPrayerListBtn"),
+    operationsApologiesMeta: $("operationsApologiesMeta"),
+    operationsApologiesOpen: $("operationsApologiesOpen"),
+    operationsApologiesToday: $("operationsApologiesToday"),
+    operationsApologiesResolved: $("operationsApologiesResolved"),
+    operationsApologiesBody: $("operationsApologiesBody"),
     operationsEventsMeta: $("operationsEventsMeta"),
     operationsEventsFocusKicker: $("operationsEventsFocusKicker"),
     operationsEventsFocusTitle: $("operationsEventsFocusTitle"),
@@ -568,6 +685,7 @@
     refreshOperationsEventsBtn: $("refreshOperationsEventsBtn"),
     openOperationsEventDialogBtn: $("openOperationsEventDialogBtn"),
     openOperationsEventLaunchBtn: $("openOperationsEventLaunchBtn"),
+    operationsEventsTableBtn: $("operationsEventsTableBtn"),
     operationsEventResetBtn: $("operationsEventResetBtn"),
     operationsEventForm: $("operationsEventForm"),
     operationsEventIdInput: $("operationsEventIdInput"),
@@ -596,10 +714,43 @@
     operationsBroadcastsMeta: $("operationsBroadcastsMeta"),
     sendBroadcastBtn: $("sendBroadcastBtn"),
     operationsBroadcastsTitle: $("operationsBroadcastsTitle"),
+    operationsBroadcastLibraryBtn: $("operationsBroadcastLibraryBtn"),
     operationsBroadcastAudiencesBody: $("operationsBroadcastAudiencesBody"),
+    operationsBroadcastAudienceCreateBtn: $("operationsBroadcastAudienceCreateBtn"),
     operationsMessagingAudiencesTitle: $("operationsMessagingAudiencesTitle"),
     operationsMessagingTemplatesTitle: $("operationsMessagingTemplatesTitle"),
     operationsBroadcastTemplatesBody: $("operationsBroadcastTemplatesBody"),
+    operationsBroadcastTemplateCreateBtn: $("operationsBroadcastTemplateCreateBtn"),
+    communicationsBroadcastDialog: $("communicationsBroadcastDialog"),
+    communicationsBroadcastDialogCloseBtn: $("communicationsBroadcastDialogCloseBtn"),
+    communicationsBroadcastForm: $("communicationsBroadcastForm"),
+    communicationsBroadcastTemplateSelect: $("communicationsBroadcastTemplateSelect"),
+    communicationsBroadcastAudienceSelect: $("communicationsBroadcastAudienceSelect"),
+    communicationsBroadcastTitleInput: $("communicationsBroadcastTitleInput"),
+    communicationsBroadcastBodyInput: $("communicationsBroadcastBodyInput"),
+    communicationsBroadcastSegmentKeySelect: $("communicationsBroadcastSegmentKeySelect"),
+    communicationsBroadcastSegmentTagInput: $("communicationsBroadcastSegmentTagInput"),
+    communicationsBroadcastCancelBtn: $("communicationsBroadcastCancelBtn"),
+    communicationsBroadcastSubmitBtn: $("communicationsBroadcastSubmitBtn"),
+    communicationsAudienceDialog: $("communicationsAudienceDialog"),
+    communicationsAudienceDialogCloseBtn: $("communicationsAudienceDialogCloseBtn"),
+    communicationsAudienceForm: $("communicationsAudienceForm"),
+    communicationsAudienceNameInput: $("communicationsAudienceNameInput"),
+    communicationsAudienceSegmentKeySelect: $("communicationsAudienceSegmentKeySelect"),
+    communicationsAudienceSegmentTagInput: $("communicationsAudienceSegmentTagInput"),
+    communicationsAudienceDescriptionInput: $("communicationsAudienceDescriptionInput"),
+    communicationsAudienceCancelBtn: $("communicationsAudienceCancelBtn"),
+    communicationsAudienceSubmitBtn: $("communicationsAudienceSubmitBtn"),
+    communicationsTemplateDialog: $("communicationsTemplateDialog"),
+    communicationsTemplateDialogCloseBtn: $("communicationsTemplateDialogCloseBtn"),
+    communicationsTemplateForm: $("communicationsTemplateForm"),
+    communicationsTemplateNameInput: $("communicationsTemplateNameInput"),
+    communicationsTemplateSegmentKeySelect: $("communicationsTemplateSegmentKeySelect"),
+    communicationsTemplateSegmentTagInput: $("communicationsTemplateSegmentTagInput"),
+    communicationsTemplateTitleInput: $("communicationsTemplateTitleInput"),
+    communicationsTemplateBodyInput: $("communicationsTemplateBodyInput"),
+    communicationsTemplateCancelBtn: $("communicationsTemplateCancelBtn"),
+    communicationsTemplateSubmitBtn: $("communicationsTemplateSubmitBtn"),
     operationsVolunteersMeta: $("operationsVolunteersMeta"),
     operationsVolunteersFocusKicker: $("operationsVolunteersFocusKicker"),
     operationsVolunteersFocusTitle: $("operationsVolunteersFocusTitle"),
@@ -607,6 +758,9 @@
     operationsVolunteersFocusBadge: $("operationsVolunteersFocusBadge"),
     operationsVolunteersFocusContext: $("operationsVolunteersFocusContext"),
     operationsVolunteersSchedulesBtn: $("operationsVolunteersSchedulesBtn"),
+    operationsVolunteersRunSheetBtn: $("operationsVolunteersRunSheetBtn"),
+    operationsVolunteersSetupBtn: $("operationsVolunteersSetupBtn"),
+    operationsVolunteersReviewsBtn: $("operationsVolunteersReviewsBtn"),
     operationsSchedulesMeta: $("operationsSchedulesMeta"),
     createGroupBtn: $("createGroupBtn"),
     operationsGroupsMeta: $("operationsGroupsMeta"),
@@ -614,8 +768,11 @@
     operationsGroupsActive: $("operationsGroupsActive"),
     operationsGroupsMembers: $("operationsGroupsMembers"),
     operationsGroupsMeetings: $("operationsGroupsMeetings"),
+    operationsGroupsCount: $("operationsGroupsCount"),
     operationsGroupsBody: $("operationsGroupsBody"),
+    operationsGroupsAdvancedDetails: $("operationsGroupsAdvancedDetails"),
     operationsGroupDetailMeta: $("operationsGroupDetailMeta"),
+    operationsGroupToggleBtn: $("operationsGroupToggleBtn"),
     operationsGroupMembersBody: $("operationsGroupMembersBody"),
     operationsGroupMeetingsBody: $("operationsGroupMeetingsBody"),
     operationsChildrenMeta: $("operationsChildrenMeta"),
@@ -640,6 +797,7 @@
     operationsChildrenCheckinsBody: $("operationsChildrenCheckinsBody"),
     operationsChildrenDialog: $("operationsChildrenDialog"),
     operationsChildrenLaunchBtn: $("operationsChildrenLaunchBtn"),
+    operationsChildrenRosterBtn: $("operationsChildrenRosterBtn"),
     operationsGroupDialog: $("operationsGroupDialog"),
     operationsGroupDialogLabel: $("operationsGroupDialogLabel"),
     operationsGroupDialogTitle: $("operationsGroupDialogTitle"),
@@ -684,7 +842,7 @@
     operationsTrendChart: $("operationsTrendChart"),
     operationsTrendBody: $("operationsTrendBody"),
     operationsQueueBody: $("operationsQueueBody"),
-    operationsInsightsAttendees: $("operationsInsightsAttendees"),
+    operationsInsightsAvgAttendance: $("operationsInsightsAvgAttendance"),
     operationsInsightsFocusKicker: $("operationsInsightsFocusKicker"),
     operationsInsightsFocusTitle: $("operationsInsightsFocusTitle"),
     operationsInsightsFocusMeta: $("operationsInsightsFocusMeta"),
@@ -692,7 +850,7 @@
     operationsInsightsFocusContext: $("operationsInsightsFocusContext"),
     operationsInsightsCareBtn: $("operationsInsightsCareBtn"),
     operationsInsightsCommsBtn: $("operationsInsightsCommsBtn"),
-    operationsInsightsFirstTime: $("operationsInsightsFirstTime"),
+    operationsInsightsAvgFirstTime: $("operationsInsightsAvgFirstTime"),
     operationsInsightsReturning: $("operationsInsightsReturning"),
     operationsInsightsAttendanceDelta: $("operationsInsightsAttendanceDelta"),
     operationsInsightsParticipation: $("operationsInsightsParticipation"),
@@ -734,12 +892,20 @@
     churchForm: $("churchForm"),
     churchNameInput: $("churchNameInput"),
     joinCodeInput: $("joinCodeInput"),
+    churchLogoFileInput: $("churchLogoFileInput"),
+    churchLogoUrlInput: $("churchLogoUrlInput"),
+    churchLogoPreviewImg: $("churchLogoPreviewImg"),
+    churchLogoPreviewFallback: $("churchLogoPreviewFallback"),
+    churchGivingLinkInput: $("churchGivingLinkInput"),
+    copyChurchGivingLinkBtn: $("copyChurchGivingLinkBtn"),
+    openChurchGivingLinkBtn: $("openChurchGivingLinkBtn"),
     saveChurchBtn: $("saveChurchBtn"),
     adminProfileForm: $("adminProfileForm"),
     adminFullNameInput: $("adminFullNameInput"),
     adminPhoneInput: $("adminPhoneInput"),
     adminEmailInput: $("adminEmailInput"),
     adminPasswordInput: $("adminPasswordInput"),
+    adminPasswordConfirmInput: $("adminPasswordConfirmInput"),
     saveAdminProfileBtn: $("saveAdminProfileBtn"),
     deviceAccountsMeta: $("deviceAccountsMeta"),
     refreshDeviceAccountsBtn: $("refreshDeviceAccountsBtn"),
@@ -790,6 +956,7 @@
     growthPlanSelect: $("growthPlanSelect"),
     growthPlanHint: $("growthPlanHint"),
     requestGrowthActivationBtn: $("requestGrowthActivationBtn"),
+    cancelGrowthSubscriptionBtn: $("cancelGrowthSubscriptionBtn"),
     refreshGrowthSubscriptionBtn: $("refreshGrowthSubscriptionBtn"),
 
     payfastConnectDialog: $("payfastConnectDialog"),
@@ -850,17 +1017,21 @@
     return `R ${n.toFixed(2)}`;
   }
 
-  function renderTransactionFundDisplay(tx) {
+  function createTransactionFundNode(tx) {
     const fundName = tx?.fundName || tx?.fundCode || "-";
     const source = String(tx?.paymentSource || "").toUpperCase();
     const note = source === "EVENT_TICKET" ? "Event ticket" : (tx?.fundCode && tx?.fundCode !== fundName ? String(tx.fundCode) : "");
-    if (!note) return escapeHtml(fundName);
-    return `
-      <div class="transaction-fund-cell">
-        <div class="transaction-fund-main">${escapeHtml(fundName)}</div>
-        <div class="transaction-fund-meta">${escapeHtml(note)}</div>
-      </div>
-    `;
+    if (!note) return document.createTextNode(String(fundName));
+    const wrapper = document.createElement("div");
+    wrapper.className = "transaction-fund-cell";
+    const main = document.createElement("div");
+    main.className = "transaction-fund-main";
+    main.textContent = String(fundName);
+    const meta = document.createElement("div");
+    meta.className = "transaction-fund-meta";
+    meta.textContent = String(note);
+    wrapper.append(main, meta);
+    return wrapper;
   }
 
   function formatMoneyFromCents(value) {
@@ -902,6 +1073,15 @@
     if (/^\d{4}-\d{2}-\d{2}$/.test(direct)) return direct;
     const parsed = new Date(direct);
     if (Number.isNaN(parsed.getTime())) return "";
+    return parsed.toISOString().slice(0, 10);
+  }
+
+  function weekStartFromIsoDate(value) {
+    const iso = toDateInputValue(value);
+    if (!iso) return "";
+    const parsed = new Date(`${iso}T00:00:00.000Z`);
+    if (Number.isNaN(parsed.getTime())) return "";
+    parsed.setUTCDate(parsed.getUTCDate() - parsed.getUTCDay());
     return parsed.toISOString().slice(0, 10);
   }
 
@@ -1088,6 +1268,7 @@
       updatedAt: profileRow?.updatedAt || row?.updatedAt || row?.updated_at || null,
     };
     const profile = {
+      profilePhotoDataUrl: profileRow?.profilePhotoDataUrl || null,
       householdName: profileRow?.householdName || null,
       householdRole: profileRow?.householdRole || null,
       addressLine1: profileRow?.addressLine1 || null,
@@ -1172,6 +1353,19 @@
       if (matchedProfile) {
         return buildMemberRecordFromProfileRow(rowLike, matchedProfile);
       }
+    }
+
+    if (
+      rowLike?.householdName ||
+      rowLike?.addressLine1 ||
+      rowLike?.suburb ||
+      rowLike?.city ||
+      rowLike?.whatsappNumber ||
+      rowLike?.emergencyContactName ||
+      rowLike?.occupation ||
+      rowLike?.baptismStatus
+    ) {
+      return buildMemberRecordFromProfileRow(rowLike, rowLike);
     }
 
     return primary;
@@ -1300,8 +1494,15 @@
     const provider = String(row?.provider || "").trim().toLowerCase();
     if (!provider) return "-";
     if (provider === "payfast") return "PAYFAST";
+    if (provider === "paystack") return "PAYSTACK";
     if (provider === "cash") return "CASH";
     return provider.toUpperCase();
+  }
+
+  function displayTransactionProvider(row) {
+    const provider = formatMethodDisplay(row);
+    if (provider && provider !== "-") return provider;
+    return formatChannelDisplay(row);
   }
 
   function formatChannelDisplay(row) {
@@ -1318,17 +1519,31 @@
     return !verified && (status === "PREPARED" || status === "RECORDED");
   }
 
-  function renderTransactionActions(row) {
+  function createTransactionActionsNode(row) {
     const paymentIntentId = row?.paymentIntentId || row?.payment_intent_id || "";
-    if (!paymentIntentId) return `<span class="muted">-</span>`;
-    if (!needsCashApproval(row)) return `<span class="muted">-</span>`;
+    if (!paymentIntentId || !needsCashApproval(row)) {
+      const span = document.createElement("span");
+      span.className = "muted";
+      span.textContent = "-";
+      return span;
+    }
 
-    return `
-      <div class="actions-cell">
-        <button class="btn primary" data-action="cash-confirm" data-id="${escapeHtml(paymentIntentId)}" type="button">Confirm cash</button>
-        <button class="btn danger" data-action="cash-reject" data-id="${escapeHtml(paymentIntentId)}" type="button">Reject</button>
-      </div>
-    `.trim();
+    const wrap = document.createElement("div");
+    wrap.className = "actions-cell";
+    const confirmBtn = document.createElement("button");
+    confirmBtn.className = "btn primary";
+    confirmBtn.type = "button";
+    confirmBtn.dataset.action = "cash-confirm";
+    confirmBtn.dataset.id = String(paymentIntentId);
+    confirmBtn.textContent = "Confirm cash";
+    const rejectBtn = document.createElement("button");
+    rejectBtn.className = "btn danger";
+    rejectBtn.type = "button";
+    rejectBtn.dataset.action = "cash-reject";
+    rejectBtn.dataset.id = String(paymentIntentId);
+    rejectBtn.textContent = "Reject";
+    wrap.append(confirmBtn, rejectBtn);
+    return wrap;
   }
 
   function buildQuery(params) {
@@ -1360,6 +1575,7 @@
     if (show) {
       setSidebarOpen(false);
       setAuthStep(null);
+      showAuthStatus("");
     }
   }
 
@@ -1498,7 +1714,7 @@
   function onStorageActivity(event) {
     if (!event) return;
     if (event.key === THEME_KEY) {
-      applyTheme(event.newValue || "system");
+      applyTheme("light");
       return;
     }
     if (!state.token) return;
@@ -1585,59 +1801,61 @@
     el.authError.textContent = message;
   }
 
+  function showAuthStatus(message) {
+    if (!el.authStatus) return;
+    if (!message) {
+      el.authStatus.classList.add("hidden");
+      el.authStatus.textContent = "";
+      return;
+    }
+    el.authStatus.classList.remove("hidden");
+    el.authStatus.textContent = message;
+  }
+
+  function debounce(fn, wait = 300) {
+    let timer = 0;
+    return (...args) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => fn(...args), wait);
+    };
+  }
+
   function normalizeThemePreference(theme) {
-    if (theme === "light" || theme === "dark" || theme === "system") return theme;
-    return "system";
+    return "light";
   }
 
   function systemTheme() {
-    if (!systemThemeMedia) return "dark";
-    return systemThemeMedia.matches ? "dark" : "light";
+    return "light";
   }
 
   function resolveTheme(themePreference) {
-    const preference = normalizeThemePreference(themePreference);
-    if (preference === "system") return systemTheme();
-    return preference;
+    return "light";
   }
 
   function currentThemePreference() {
-    return normalizeThemePreference(window.localStorage.getItem(THEME_KEY) || "system");
+    return "light";
   }
 
   function renderThemeToggleLabel(preference, resolvedTheme) {
     if (!el.themeToggleBtn) return;
-    if (preference === "system") {
-      el.themeToggleBtn.textContent = `Device mode: ${resolvedTheme === "dark" ? "Dark" : "Light"}`;
-      return;
-    }
-    el.themeToggleBtn.textContent = `Locked: ${resolvedTheme === "dark" ? "Dark" : "Light"} (use device mode)`;
+    el.themeToggleBtn.classList.add("hidden");
+    el.themeToggleBtn.setAttribute("hidden", "");
   }
 
   function applyTheme(themePreference) {
-    const preference = normalizeThemePreference(themePreference);
-    const resolvedTheme = resolveTheme(preference);
+    const preference = "light";
+    const resolvedTheme = "light";
     document.documentElement.setAttribute("data-theme", resolvedTheme);
     window.localStorage.setItem(THEME_KEY, preference);
     renderThemeToggleLabel(preference, resolvedTheme);
   }
 
   function startSystemThemeSync() {
-    if (!systemThemeMedia || systemThemeListening) return;
-    const onSystemThemeChange = () => {
-      if (currentThemePreference() !== "system") return;
-      applyTheme("system");
-    };
-    if (typeof systemThemeMedia.addEventListener === "function") {
-      systemThemeMedia.addEventListener("change", onSystemThemeChange);
-    } else if (typeof systemThemeMedia.addListener === "function") {
-      systemThemeMedia.addListener(onSystemThemeChange);
-    }
-    systemThemeListening = true;
+    applyTheme("light");
   }
 
   function currentTheme() {
-    return document.documentElement.getAttribute("data-theme") || "dark";
+    return "light";
   }
 
   function setSidebarOpen(open) {
@@ -1655,13 +1873,24 @@
   function installBrandLogoFallback() {
     const logos = Array.from(document.querySelectorAll("img[data-logo]"));
     logos.forEach((img) => {
+      const wantsMark =
+        img.classList.contains("loading-logo-mark") ||
+        img.classList.contains("sidebar-brand-mark");
+      const prefersDarkWordmark =
+        img.classList.contains("sidebar-wordmark-image") ||
+        img.classList.contains("topbar-logo") ||
+        img.classList.contains("auth-logo-lockup") ||
+        img.classList.contains("powered-logo");
+      const preferredWordmark = prefersDarkWordmark
+        ? "/assets/brand/churpay-brandheader.png?v=20260510header2"
+        : "/assets/brand/churpay-brandheader-light.png?v=20260510header1";
       const sources = [
         img.getAttribute("src"),
-        "/assets/brand/churpay-logo.svg",
-        "/assets/brand/churpay-logo-500x250.png",
-        "/assets/brand/churpay-logo.png",
-        "/assets/brand/churpay-mark.svg",
-        "/favicon.png",
+        wantsMark ? "/assets/brand/churpay-mark.png?v=20260509finalpng1" : preferredWordmark,
+        wantsMark ? "/assets/brand/churpay-mark.png?v=20260509finalpng1" : "/assets/brand/churpay-logo-light.png?v=20260509finalpng1",
+        wantsMark ? "/assets/brand/churpay-mark.png?v=20260509finalpng1" : "/assets/brand/churpay-logo.png?v=20260509finalpng1",
+        "/assets/brand/churpay-mark.png?v=20260509finalpng1",
+        "/favicon.png?v=20260510transparentfavicon1",
       ].filter(Boolean);
       const uniqueSources = Array.from(new Set(sources));
       img.dataset.logoSources = JSON.stringify(uniqueSources);
@@ -1689,6 +1918,10 @@
       if (["payfast", "manual", "simulated"].includes(String(tx.provider).toLowerCase())) return "PAID";
     }
     return "PAID";
+  }
+
+  function isVisibleFinanceTransactionStatus(status) {
+    return ["PAID", "CONFIRMED", "RECORDED", "PREPARED"].includes(String(status || "").toUpperCase());
   }
 
   function statusBadgeClass(status) {
@@ -1800,6 +2033,7 @@
 
   async function apiRequest(path, options = {}) {
     const headers = Object.assign({}, options.headers || {});
+    const wasAuthenticated = !!state.token;
     if (state.token) headers.Authorization = `Bearer ${state.token}`;
 
     let body;
@@ -1828,6 +2062,12 @@
       const err = new Error(msg);
       err.status = res.status;
       err.payload = json || text;
+      // Auto-logout when the server says the request is unauthenticated
+      // and we believed we were logged in. Covers token expiry, cleared
+      // sessions, or any scenario where the auth header was missing.
+      if (res.status === 401 && wasAuthenticated) {
+        void onLogout({ silent: true, reason: "Session expired. Please sign in again." });
+      }
       throw err;
     }
 
@@ -1863,12 +2103,14 @@
     title,
     body,
     label = "Value",
+    detail = "",
     placeholder = "",
     value = "",
     okLabel = "Submit",
     cancelLabel = "Cancel",
     okVariant = "primary", // "primary" | "danger"
     inputType = "text",
+    multiline = null,
   }) {
     const blockingDialogOpen =
       !!el.promptDialog &&
@@ -1880,12 +2122,30 @@
     }
 
     return new Promise((resolve) => {
+      const promptNeedsMultiline =
+        multiline === true ||
+        inputType === "textarea" ||
+        /message|body|details|description|note|reason|summary/i.test(`${title || ""} ${label || ""}`);
+      const activeInput = promptNeedsMultiline && el.promptTextarea ? el.promptTextarea : el.promptInput;
+      const inactiveInput = activeInput === el.promptInput ? el.promptTextarea : el.promptInput;
       el.promptTitle.textContent = title || "Enter details";
       el.promptBody.textContent = body || "Please enter a value.";
+      if (el.promptDetail) {
+        const extra = String(detail || "").trim();
+        el.promptDetail.textContent = extra;
+        el.promptDetail.classList.toggle("hidden", !extra);
+      }
       el.promptLabel.textContent = label || "Value";
-      el.promptInput.type = inputType || "text";
-      el.promptInput.placeholder = placeholder || "";
-      el.promptInput.value = value == null ? "" : String(value);
+      if (activeInput === el.promptInput) {
+        el.promptInput.type = inputType || "text";
+      }
+      activeInput.placeholder = placeholder || "";
+      activeInput.value = value == null ? "" : String(value);
+      activeInput.classList.remove("hidden");
+      if (inactiveInput) {
+        inactiveInput.value = "";
+        inactiveInput.classList.add("hidden");
+      }
       el.promptCancelBtn.textContent = cancelLabel || "Cancel";
       el.promptOkBtn.textContent = okLabel || "Submit";
       el.promptOkBtn.className = `btn ${okVariant === "danger" ? "danger" : "primary"}`;
@@ -1898,16 +2158,340 @@
 
       const onClose = () => {
         const accepted = el.promptDialog.returnValue === "ok";
-        const typed = accepted ? String(el.promptInput.value || "") : null;
-        el.promptInput.removeEventListener("keydown", onEnter);
+        const typed = accepted ? String(activeInput.value || "") : null;
+        if (activeInput === el.promptInput) {
+          el.promptInput.removeEventListener("keydown", onEnter);
+        }
         el.promptDialog.removeEventListener("close", onClose);
         resolve(typed);
       };
 
-      el.promptInput.addEventListener("keydown", onEnter);
+      if (activeInput === el.promptInput) {
+        el.promptInput.addEventListener("keydown", onEnter);
+      }
       el.promptDialog.addEventListener("close", onClose);
       el.promptDialog.showModal();
-      window.setTimeout(() => el.promptInput.focus(), 20);
+      window.setTimeout(() => activeInput.focus(), 20);
+    });
+  }
+
+  function parseCsvLine(line, delimiter = ",") {
+    const cells = [];
+    let current = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const char = line[i];
+      const next = line[i + 1];
+      if (char === '"') {
+        if (inQuotes && next === '"') {
+          current += '"';
+          i += 1;
+          continue;
+        }
+        inQuotes = !inQuotes;
+        continue;
+      }
+      if (char === delimiter && !inQuotes) {
+        cells.push(current);
+        current = "";
+        continue;
+      }
+      current += char;
+    }
+    cells.push(current);
+    return cells.map((cell) => String(cell || "").trim());
+  }
+
+  function normalizeStatementHeader(value) {
+    return String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  const STATEMENT_HEADER_ALIASES = {
+    date: [
+      "date",
+      "transaction date",
+      "trans date",
+      "txn date",
+      "posted date",
+      "posting date",
+      "post date",
+      "value date",
+      "effective date",
+      "entry date",
+      "processed date",
+      "booking date",
+    ],
+    description: [
+      "description",
+      "details",
+      "detail",
+      "narration",
+      "narrative",
+      "transaction details",
+      "transaction description",
+      "statement description",
+      "memo",
+      "remarks",
+      "particulars",
+      "beneficiary",
+      "merchant",
+      "type",
+    ],
+    reference: [
+      "reference",
+      "ref",
+      "transaction reference",
+      "transaction ref",
+      "reference number",
+      "ref number",
+      "transaction id",
+      "payment id",
+      "id",
+      "cheque number",
+      "our reference",
+      "your reference",
+    ],
+    debit: [
+      "debit",
+      "debits",
+      "withdrawal",
+      "withdrawals",
+      "money out",
+      "paid out",
+      "payment",
+      "payments",
+      "outflow",
+      "debit amount",
+      "withdrawal amount",
+      "charges",
+      "fee",
+      "fees",
+    ],
+    credit: [
+      "credit",
+      "credits",
+      "deposit",
+      "deposits",
+      "money in",
+      "paid in",
+      "receipt",
+      "receipts",
+      "inflow",
+      "credit amount",
+      "deposit amount",
+    ],
+    amount: [
+      "amount",
+      "transaction amount",
+      "value",
+      "net amount",
+      "movement",
+      "signed amount",
+      "amt",
+    ],
+    direction: [
+      "type",
+      "transaction type",
+      "entry type",
+      "dr cr",
+      "debit credit",
+      "debit or credit",
+      "sign",
+      "indicator",
+      "direction",
+    ],
+  };
+
+  const STATEMENT_BALANCE_HEADERS = ["balance", "running balance", "available balance", "closing balance", "ledger balance"];
+
+  function statementHeaderMatches(header, aliases) {
+    const normalizedAliases = aliases.map(normalizeStatementHeader).filter(Boolean);
+    return normalizedAliases.some((alias) => header === alias || header.includes(alias));
+  }
+
+  function findStatementColumnIndex(headers, aliases, { exclude = [] } = {}) {
+    const normalizedExcludes = exclude.map(normalizeStatementHeader).filter(Boolean);
+    return headers.findIndex((header) => {
+      if (!header) return false;
+      if (normalizedExcludes.some((label) => header === label || header.includes(label))) return false;
+      return statementHeaderMatches(header, aliases);
+    });
+  }
+
+  function detectCsvDelimiter(line) {
+    const candidates = [",", ";", "\t", "|"];
+    return candidates
+      .map((delimiter) => ({ delimiter, count: parseCsvLine(line, delimiter).length }))
+      .sort((a, b) => b.count - a.count)[0]?.delimiter || ",";
+  }
+
+  function findStatementHeaderRow(lines) {
+    const maxRows = Math.min(lines.length, 30);
+    let best = null;
+    for (let i = 0; i < maxRows; i += 1) {
+      const delimiter = detectCsvDelimiter(lines[i]);
+      const headers = parseCsvLine(lines[i], delimiter).map(normalizeStatementHeader);
+      const dateIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.date);
+      const debitIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.debit, { exclude: STATEMENT_BALANCE_HEADERS });
+      const creditIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.credit, { exclude: STATEMENT_BALANCE_HEADERS });
+      const amountIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.amount, { exclude: STATEMENT_BALANCE_HEADERS });
+      const descriptionIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.description);
+      const referenceIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.reference);
+      let score = 0;
+      if (dateIdx >= 0) score += 4;
+      if (debitIdx >= 0 || creditIdx >= 0 || amountIdx >= 0) score += 4;
+      if (debitIdx >= 0 && creditIdx >= 0) score += 2;
+      if (descriptionIdx >= 0) score += 1;
+      if (referenceIdx >= 0) score += 1;
+      if (headers.length > 2) score += 1;
+      if (!best || score > best.score) best = { index: i, delimiter, headers, score };
+    }
+    if (!best || best.score < 8) return null;
+    return best;
+  }
+
+  function parseStatementDate(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    let match = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (match) {
+      const [, day, month, year] = match;
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+    match = raw.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+    if (match) {
+      const [, year, month, day] = match;
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return "";
+    return parsed.toISOString().slice(0, 10);
+  }
+
+  function parseStatementAmount(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return 0;
+    const negative = /^\(.*\)$/.test(raw) || raw.includes("-") || /\bdr\b/i.test(raw);
+    let sanitized = raw.replace(/[()]/g, "").replace(/[^\d.,-]/g, "");
+    if (sanitized.includes(",") && !sanitized.includes(".")) {
+      const parts = sanitized.split(",");
+      const last = parts[parts.length - 1] || "";
+      sanitized = last.length === 2 ? `${parts.slice(0, -1).join("")}.${last}` : parts.join("");
+    } else {
+      sanitized = sanitized.replace(/,/g, "");
+    }
+    const num = Number(sanitized);
+    if (!Number.isFinite(num)) return 0;
+    return negative ? -Math.abs(num) : num;
+  }
+
+  function resolveStatementDirection(...values) {
+    const raw = values.map((value) => String(value || "").trim().toLowerCase()).filter(Boolean).join(" ");
+    if (!raw) return "";
+    if (/\b(cr|credit|deposit|receipt|receipts|paid in|money in|inflow)\b/.test(raw) || raw.includes("+")) return "credit";
+    if (/\b(dr|debit|withdrawal|withdrawals|payment|payments|paid out|money out|outflow|charge|charges|fee|fees)\b/.test(raw) || raw.includes("-") || /^\(.*\)$/.test(raw)) return "debit";
+    return "";
+  }
+
+  function parseStatementCsv(text) {
+    const lines = String(text || "")
+      .replace(/\r\n/g, "\n")
+      .replace(/\r/g, "\n")
+      .split("\n")
+      .filter((line) => line.trim());
+    if (lines.length < 2) {
+      throw new Error("The CSV needs a header row and at least one statement row.");
+    }
+
+    const headerRow = findStatementHeaderRow(lines);
+    if (!headerRow) {
+      throw new Error("We couldn't recognise this statement format. Use a CSV with date plus debit/credit or amount columns.");
+    }
+
+    const { headers, delimiter } = headerRow;
+    const dateIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.date);
+    const descriptionIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.description);
+    const referenceIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.reference);
+    const debitIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.debit, { exclude: STATEMENT_BALANCE_HEADERS });
+    const creditIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.credit, { exclude: STATEMENT_BALANCE_HEADERS });
+    const amountIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.amount, { exclude: STATEMENT_BALANCE_HEADERS });
+    const directionIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.direction);
+
+    if (dateIdx < 0 || (debitIdx < 0 && creditIdx < 0 && amountIdx < 0)) {
+      throw new Error("We couldn't recognise this statement format. Use a CSV with date plus debit/credit or amount columns.");
+    }
+
+    const rows = [];
+    for (let i = headerRow.index + 1; i < lines.length; i += 1) {
+      const cols = parseCsvLine(lines[i], delimiter);
+      const date = parseStatementDate(cols[dateIdx]);
+      if (!date) continue;
+      const description = descriptionIdx >= 0 ? String(cols[descriptionIdx] || "").trim() : "";
+      const reference = referenceIdx >= 0 ? String(cols[referenceIdx] || "").trim() : "";
+      const debit = debitIdx >= 0 ? Math.abs(parseStatementAmount(cols[debitIdx])) : 0;
+      const credit = creditIdx >= 0 ? Math.abs(parseStatementAmount(cols[creditIdx])) : 0;
+      let incomeAmount = 0;
+      let expenseAmount = 0;
+
+      if (credit > 0 || debit > 0) {
+        incomeAmount = credit;
+        expenseAmount = debit;
+      } else if (amountIdx >= 0) {
+        const amount = parseStatementAmount(cols[amountIdx]);
+        const direction = resolveStatementDirection(cols[directionIdx], cols[amountIdx]);
+        if (direction === "credit") incomeAmount = Math.abs(amount);
+        else if (direction === "debit") expenseAmount = Math.abs(amount);
+        else {
+          if (amount > 0) incomeAmount = amount;
+          if (amount < 0) expenseAmount = Math.abs(amount);
+        }
+      }
+
+      if (!incomeAmount && !expenseAmount) continue;
+      rows.push({
+        date,
+        description: description || reference,
+        reference,
+        incomeAmount,
+        expenseAmount,
+      });
+    }
+
+    const incomeTotal = rows.reduce((sum, row) => sum + Number(row.incomeAmount || 0), 0);
+    const expenseTotal = rows.reduce((sum, row) => sum + Number(row.expenseAmount || 0), 0);
+    return {
+      rows,
+      incomeCount: rows.filter((row) => Number(row.incomeAmount || 0) > 0).length,
+      expenseCount: rows.filter((row) => Number(row.expenseAmount || 0) > 0).length,
+      incomeTotal,
+      expenseTotal,
+    };
+  }
+
+  async function readFileAsText(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not read the statement file."));
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.readAsText(file);
+    });
+  }
+
+  async function readFileAsDataUrl(file, { label = "file", maxBytes = 2 * 1024 * 1024 } = {}) {
+    if (!(file instanceof File) || !file.size) return "";
+    if (file.size > maxBytes) {
+      throw new Error(`${label} is too large. Use an image smaller than ${Math.round(maxBytes / 1024 / 1024)}MB.`);
+    }
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error(`Could not read ${label}.`));
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.readAsDataURL(file);
     });
   }
 
@@ -2050,23 +2634,68 @@
     if (!tbody) return;
     const colsSafe = Math.max(1, Number(cols || 1));
     const rowsSafe = Math.max(1, Number(rows || 1));
-    let html = "";
+    const fragment = document.createDocumentFragment();
     for (let i = 0; i < rowsSafe; i += 1) {
-      html += `<tr class="skeleton-row">${"<td>&nbsp;</td>".repeat(colsSafe)}</tr>`;
+      const tr = document.createElement("tr");
+      tr.className = "skeleton-row";
+      for (let j = 0; j < colsSafe; j += 1) {
+        const td = document.createElement("td");
+        td.textContent = "\u00a0";
+        tr.appendChild(td);
+      }
+      fragment.appendChild(tr);
     }
-    tbody.innerHTML = html;
+    tbody.replaceChildren(fragment);
+  }
+
+  function renderRowsWithFragment(tbody, renderRow) {
+    if (!tbody) return;
+    const fragment = document.createDocumentFragment();
+    if (typeof renderRow === "function") {
+      renderRow(fragment);
+    } else if (Array.isArray(renderRow)) {
+      renderRow.forEach((row) => {
+        if (row instanceof Node) {
+          fragment.appendChild(row);
+        }
+      });
+    } else if (renderRow instanceof Node) {
+      fragment.appendChild(renderRow);
+    }
+    tbody.replaceChildren(fragment);
+  }
+
+  function createTableCell(content, className = "") {
+    const td = document.createElement("td");
+    if (className) td.className = className;
+    if (content instanceof Node) {
+      td.appendChild(content);
+      return td;
+    }
+    td.textContent = content == null ? "" : String(content);
+    return td;
   }
 
   function renderEmpty(tbody, cols, message, ctaLabel, ctaId) {
     if (!tbody) return;
-    const button = ctaLabel && ctaId ? `<button id="${ctaId}" class="btn ghost" type="button">${escapeHtml(ctaLabel)}</button>` : "";
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="${Number(cols || 1)}">
-          <div class="empty-state">${escapeHtml(message || "No records found.")} ${button}</div>
-        </td>
-      </tr>
-    `;
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = Number(cols || 1);
+    const wrapper = document.createElement("div");
+    wrapper.className = "empty-state";
+    wrapper.appendChild(document.createTextNode(message || "No records found."));
+    if (ctaLabel && ctaId) {
+      wrapper.appendChild(document.createTextNode(" "));
+      const button = document.createElement("button");
+      button.id = ctaId;
+      button.className = "btn ghost";
+      button.type = "button";
+      button.textContent = ctaLabel;
+      wrapper.appendChild(button);
+    }
+    td.appendChild(wrapper);
+    tr.appendChild(td);
+    tbody.replaceChildren(tr);
   }
 
   function createInitialOperationsDeskState() {
@@ -2161,6 +2790,8 @@
   function normalizeChurchLifeView(viewName) {
     const key = String(viewName || "overview").trim().toLowerCase();
     const canonical = CHURCH_LIFE_VIEW_ALIASES[key] || key;
+    if (!ENABLE_GROUPS_TIER && canonical === "groups") return "followups";
+    if (!ENABLE_VOLUNTEERS_TIER && canonical === "volunteers") return "services";
     return CHURCH_LIFE_VIEWS.includes(canonical) ? canonical : "overview";
   }
 
@@ -2282,11 +2913,13 @@
     const visitorsActive = commsActive && entry === "visitors";
     const broadcastsActive = commsActive && entry === "broadcasts";
     const messagingActive = commsActive && entry === "messaging";
-    if (el.operationsTitle) el.operationsTitle.textContent = commsActive ? "Comms" : "Church Life";
-    if (el.operationsShellChip) el.operationsShellChip.textContent = commsActive ? "Comms" : "Church Life";
-    if (el.refreshOperationsBtn) {
-      el.refreshOperationsBtn.textContent = commsActive ? "Refresh Comms" : "Refresh Church Life";
+    if (el.operationsTitle) {
+      el.operationsTitle.textContent = commsActive
+        ? "Comms"
+        : CHURCH_LIFE_VIEW_TITLE[String(state.operationsView || "overview").trim().toLowerCase()] || "Overview";
     }
+    if (el.operationsShellChip) el.operationsShellChip.textContent = commsActive ? "Comms" : "Church Life";
+    if (el.refreshOperationsBtn) el.refreshOperationsBtn.textContent = "Refresh";
     if (el.communicationsGuideCard) {
       el.communicationsGuideCard.classList.toggle("hidden", !commsActive);
     }
@@ -2295,13 +2928,14 @@
       const entry = String(button.getAttribute("data-communications-entry") || "").trim().toLowerCase();
       const active = commsActive && entry === String(state.communicationsEntry || "").trim().toLowerCase();
       button.classList.toggle("is-active", active);
+      button.classList.toggle("a", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
 
     if (el.operationsFollowupsTitle) {
-      el.operationsFollowupsTitle.textContent = commsActive ? "Member follow-ups" : "Care";
+      el.operationsFollowupsTitle.textContent = commsActive ? "Member follow-ups" : "Pastoral care";
     }
-    if (el.createFollowupBtn) el.createFollowupBtn.textContent = commsActive ? "Create follow-up" : "Create care task";
+    if (el.createFollowupBtn) el.createFollowupBtn.textContent = commsActive ? "Create follow-up" : "New case";
     if (el.operationsFollowupsMeta) {
       el.operationsFollowupsMeta.textContent = commsActive
         ? "Work the member care queue here. Use Visitor queue for guest intake and Broadcasts for outgoing messages."
@@ -2420,6 +3054,12 @@
     target.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  function scrollToOperationsSection(sectionId) {
+    const target = $(sectionId);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function syncCommunicationsEntryForView(viewName) {
     if (!isCommunicationsTab()) return;
     const view = normalizeChurchLifeView(viewName);
@@ -2509,6 +3149,15 @@
   function openHomeLaunch(targetName) {
     const target = String(targetName || "").trim().toLowerCase();
     if (!target) return;
+    if (target === "share-giving-link") {
+      const joinCode = String(state.church?.joinCode || "").trim().toUpperCase();
+      if (!joinCode) {
+        toast("Join code is not ready yet. Open Settings and finish church setup first.", "error");
+        return;
+      }
+      void copyToClipboard(`https://churpay.com/g/${encodeURIComponent(joinCode)}`, "Giving link copied for sharing.");
+      return;
+    }
     if (target === "communications" || target.startsWith("communications:")) {
       const entryName = target.includes(":") ? target.split(":")[1] || "followups" : "followups";
       const entry = ["visitors", "broadcasts", "messaging"].includes(entryName) ? entryName : "followups";
@@ -2535,6 +3184,7 @@
     $$("[data-operations-view]").forEach((button) => {
       const isActive = normalizeChurchLifeView(button.getAttribute("data-operations-view")) === currentView;
       button.classList.toggle("is-active", isActive);
+      button.classList.toggle("a", isActive);
       button.setAttribute("aria-selected", isActive ? "true" : "false");
     });
 
@@ -2585,32 +3235,8 @@
 
   function renderWorkspaceDock(tabName) {
     if (!el.workspaceDock || !el.workspaceDockActions || !el.workspaceDockLabel || !el.workspaceDockTitle) return;
-
-    const config = workspaceDockConfigForTab(tabName);
-    if (!config || !Array.isArray(config.tabs) || !config.tabs.length) {
-      el.workspaceDock.classList.add("hidden");
-      el.workspaceDockActions.innerHTML = "";
-      return;
-    }
-
-    el.workspaceDock.classList.remove("hidden");
-    el.workspaceDockLabel.textContent = config.label || "Workspace flow";
-    el.workspaceDockTitle.textContent = config.title || "";
-    el.workspaceDockActions.innerHTML = config.tabs
-      .map((tab) => {
-        const isActive = tab === tabName;
-        return `
-          <button
-            class="btn ghost workspace-tab${isActive ? " is-active" : ""}"
-            type="button"
-            data-jump-tab="${escapeHtml(tab)}"
-            aria-pressed="${isActive ? "true" : "false"}"
-          >
-            ${escapeHtml(TAB_TITLE[tab] || tab)}
-          </button>
-        `;
-      })
-      .join("");
+    el.workspaceDock.classList.add("hidden");
+    el.workspaceDockActions.replaceChildren();
   }
 
   function ensureStatementDateDefaults() {
@@ -2621,7 +3247,11 @@
   function handlePortalLoadError(err, fallbackMessage) {
     if (!err) return;
     if (err.status === 401) {
-      void onLogout({ silent: true, reason: "Session expired. Please sign in again." });
+      // apiRequest already called onLogout if the user was authenticated.
+      // Only call it here as a fallback for requests made without a token.
+      if (state.token) {
+        void onLogout({ silent: true, reason: "Session expired. Please sign in again." });
+      }
       return;
     }
     const message = err?.message || fallbackMessage || "Could not load this view.";
@@ -2654,42 +3284,58 @@
 
     if (!el.adminAlertsList) return;
     if (state.adminNotificationsUnavailable) {
-      el.adminAlertsList.innerHTML = `<div class="empty-state">Alerts are unavailable on this deploy right now.</div>`;
+      el.adminAlertsList.replaceChildren(createEmptyStateNode("Alerts are unavailable on this deploy right now."));
       return;
     }
     if (!items.length) {
-      el.adminAlertsList.innerHTML = `<div class="empty-state">When something happens, your account alerts will appear here.</div>`;
+      el.adminAlertsList.replaceChildren(createEmptyStateNode("When something happens, your account alerts will appear here."));
       return;
     }
 
-    el.adminAlertsList.innerHTML = items
-      .map((row) => {
-        const id = String(row?.id || "").trim();
-        const title = String(row?.title || "Alert").trim() || "Alert";
-        const body = String(row?.body || "").trim();
-        const type = labelizeToken(row?.type || "ALERT");
-        const isUnread = !row?.readAt;
-        return `
-          <article class="settings-alert-item${isUnread ? " is-unread" : ""}">
-            <div class="settings-alert-item-head">
-              <div>
-                <h3>${escapeHtml(title)}</h3>
-                <div class="table-note">${escapeHtml(type)}${row?.createdAt ? ` | ${escapeHtml(formatDate(row.createdAt))}` : ""}</div>
-              </div>
-              <span class="badge ${isUnread ? "pending" : "inactive"}">${isUnread ? "Unread" : "Read"}</span>
-            </div>
-            <p>${escapeHtml(body || "No additional message for this alert.")}</p>
-            <div class="settings-alert-item-actions">
-              ${
-                isUnread
-                  ? `<button class="btn ghost" type="button" data-admin-alert-action="read" data-id="${escapeHtml(id)}">Mark read</button>`
-                  : `<span class="table-note">Read ${escapeHtml(formatDate(row?.readAt || row?.createdAt || ""))}</span>`
-              }
-            </div>
-          </article>
-        `;
-      })
-      .join("");
+    const fragment = document.createDocumentFragment();
+    items.forEach((row) => {
+      const id = String(row?.id || "").trim();
+      const title = String(row?.title || "Alert").trim() || "Alert";
+      const body = String(row?.body || "").trim();
+      const type = labelizeToken(row?.type || "ALERT");
+      const isUnread = !row?.readAt;
+      const article = document.createElement("article");
+      article.className = `settings-alert-item${isUnread ? " is-unread" : ""}`;
+      const head = document.createElement("div");
+      head.className = "settings-alert-item-head";
+      const headCopy = document.createElement("div");
+      const h3 = document.createElement("h3");
+      h3.textContent = title;
+      const note = document.createElement("div");
+      note.className = "table-note";
+      note.textContent = `${type}${row?.createdAt ? ` | ${formatDate(row.createdAt)}` : ""}`;
+      headCopy.append(h3, note);
+      const badge = document.createElement("span");
+      badge.className = `badge ${isUnread ? "pending" : "inactive"}`;
+      badge.textContent = isUnread ? "Unread" : "Read";
+      head.append(headCopy, badge);
+      const para = document.createElement("p");
+      para.textContent = body || "No additional message for this alert.";
+      const actions = document.createElement("div");
+      actions.className = "settings-alert-item-actions";
+      if (isUnread) {
+        const button = document.createElement("button");
+        button.className = "btn ghost";
+        button.type = "button";
+        button.dataset.adminAlertAction = "read";
+        button.dataset.id = id;
+        button.textContent = "Mark read";
+        actions.appendChild(button);
+      } else {
+        const span = document.createElement("span");
+        span.className = "table-note";
+        span.textContent = `Read ${formatDate(row?.readAt || row?.createdAt || "")}`;
+        actions.appendChild(span);
+      }
+      article.append(head, para, actions);
+      fragment.appendChild(article);
+    });
+    el.adminAlertsList.replaceChildren(fragment);
   }
 
   function renderAdminPushTokens() {
@@ -2708,25 +3354,29 @@
 
     if (!el.adminPushTokensList) return;
     if (state.adminPushTokenMeta?.unavailable) {
-      el.adminPushTokensList.innerHTML = `<div class="empty-state">Push device status is unavailable on this deploy.</div>`;
+      el.adminPushTokensList.replaceChildren(createEmptyStateNode("Push device status is unavailable on this deploy."));
       return;
     }
     if (!tokens.length) {
-      el.adminPushTokensList.innerHTML = `<div class="empty-state">No linked mobile devices found.</div>`;
+      el.adminPushTokensList.replaceChildren(createEmptyStateNode("No linked mobile devices found."));
       return;
     }
 
-    el.adminPushTokensList.innerHTML = tokens
-      .map(
-        (row) => `
-          <div class="settings-device-item">
-            <strong>${escapeHtml(labelizeToken(row?.platform || "device"))}</strong>
-            <span>${escapeHtml(String(row?.tokenMasked || row?.deviceId || "Linked device").trim() || "Linked device")}</span>
-            <span class="table-note">${escapeHtml(formatDate(row?.lastSeenAt || row?.createdAt || ""))}</span>
-          </div>
-        `
-      )
-      .join("");
+    const fragment = document.createDocumentFragment();
+    tokens.forEach((row) => {
+      const item = document.createElement("div");
+      item.className = "settings-device-item";
+      const strong = document.createElement("strong");
+      strong.textContent = labelizeToken(row?.platform || "device");
+      const token = document.createElement("span");
+      token.textContent = String(row?.tokenMasked || row?.deviceId || "Linked device").trim() || "Linked device";
+      const meta = document.createElement("span");
+      meta.className = "table-note";
+      meta.textContent = formatDate(row?.lastSeenAt || row?.createdAt || "");
+      item.append(strong, token, meta);
+      fragment.appendChild(item);
+    });
+    el.adminPushTokensList.replaceChildren(fragment);
   }
 
   function labelizeDeviceMode(mode) {
@@ -2785,38 +3435,57 @@
 
     if (!el.deviceAccountsList) return;
     if (unavailable) {
-      el.deviceAccountsList.innerHTML = `<div class="empty-state">Desk device controls are unavailable on this deploy right now.</div>`;
+      el.deviceAccountsList.replaceChildren(createEmptyStateNode("Desk device controls are unavailable on this deploy right now."));
       return;
     }
     if (!rows.length) {
-      el.deviceAccountsList.innerHTML = `<div class="empty-state">No desk devices configured yet.</div>`;
+      el.deviceAccountsList.replaceChildren(createEmptyStateNode("No desk devices configured yet."));
       return;
     }
 
-    el.deviceAccountsList.innerHTML = rows
-      .map((row) => {
-        const accountId = String(row?.id || "").trim();
-        const memberId = String(row?.memberId || "").trim();
-        const identity = [String(row?.phone || "").trim(), String(row?.email || "").trim()].filter(Boolean).join(" | ") || "No phone or email";
-        const updatedAt = row?.updatedAt || row?.createdAt || "";
-        return `
-          <article class="settings-device-item">
-            <div class="settings-device-item-head">
-              <div>
-                <strong>${escapeHtml(labelizeDeviceMode(row?.deviceMode))}</strong>
-                <div class="table-note">${escapeHtml(String(row?.fullName || "").trim() || "Unnamed desk device")}</div>
-              </div>
-              <span class="badge inactive">${escapeHtml(labelizeDeviceMode(row?.deviceMode))}</span>
-            </div>
-            <div class="table-note">${escapeHtml(identity)}${memberId ? ` | ${escapeHtml(memberId)}` : ""}${updatedAt ? ` | Updated ${escapeHtml(formatDate(updatedAt))}` : ""}</div>
-            <div class="settings-device-item-actions">
-              <button class="btn ghost" type="button" data-device-account-action="reset" data-id="${escapeHtml(accountId)}">Reset password</button>
-              <button class="btn ghost" type="button" data-device-account-action="remove" data-id="${escapeHtml(accountId)}">Remove device</button>
-            </div>
-          </article>
-        `;
-      })
-      .join("");
+    const fragment = document.createDocumentFragment();
+    rows.forEach((row) => {
+      const accountId = String(row?.id || "").trim();
+      const memberId = String(row?.memberId || "").trim();
+      const identity = [String(row?.phone || "").trim(), String(row?.email || "").trim()].filter(Boolean).join(" | ") || "No phone or email";
+      const updatedAt = row?.updatedAt || row?.createdAt || "";
+      const article = document.createElement("article");
+      article.className = "settings-device-item";
+      const head = document.createElement("div");
+      head.className = "settings-device-item-head";
+      const headCopy = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = labelizeDeviceMode(row?.deviceMode);
+      const note = document.createElement("div");
+      note.className = "table-note";
+      note.textContent = String(row?.fullName || "").trim() || "Unnamed desk device";
+      headCopy.append(strong, note);
+      const badge = document.createElement("span");
+      badge.className = "badge inactive";
+      badge.textContent = labelizeDeviceMode(row?.deviceMode);
+      head.append(headCopy, badge);
+      const meta = document.createElement("div");
+      meta.className = "table-note";
+      meta.textContent = `${identity}${memberId ? ` | ${memberId}` : ""}${updatedAt ? ` | Updated ${formatDate(updatedAt)}` : ""}`;
+      const actions = document.createElement("div");
+      actions.className = "settings-device-item-actions";
+      const resetBtn = document.createElement("button");
+      resetBtn.className = "btn ghost";
+      resetBtn.type = "button";
+      resetBtn.dataset.deviceAccountAction = "reset";
+      resetBtn.dataset.id = accountId;
+      resetBtn.textContent = "Reset password";
+      const removeBtn = document.createElement("button");
+      removeBtn.className = "btn ghost";
+      removeBtn.type = "button";
+      removeBtn.dataset.deviceAccountAction = "remove";
+      removeBtn.dataset.id = accountId;
+      removeBtn.textContent = "Remove device";
+      actions.append(resetBtn, removeBtn);
+      article.append(head, meta, actions);
+      fragment.appendChild(article);
+    });
+    el.deviceAccountsList.replaceChildren(fragment);
   }
 
   function renderAdminWhatsAppConsent() {
@@ -2866,7 +3535,7 @@
   async function loadAdminAlerts() {
     if (el.adminAlertsMeta) el.adminAlertsMeta.textContent = "Loading alerts...";
     if (el.adminAlertsList) {
-      el.adminAlertsList.innerHTML = `<div class="empty-state">Loading alerts...</div>`;
+      el.adminAlertsList.replaceChildren(createEmptyStateNode("Loading alerts..."));
     }
 
     const [countData, notificationsData] = await Promise.all([
@@ -2941,7 +3610,7 @@
   async function loadSettingsDeviceAccounts() {
     if (el.deviceAccountsMeta) el.deviceAccountsMeta.textContent = "Loading desk devices...";
     if (el.deviceAccountsList) {
-      el.deviceAccountsList.innerHTML = `<div class="empty-state">Loading desk devices...</div>`;
+      el.deviceAccountsList.replaceChildren(createEmptyStateNode("Loading desk devices..."));
     }
 
     const data = await safeSettingsDeviceAccountsRequest(() => apiRequest("/api/admin/device-accounts"), {
@@ -3026,9 +3695,7 @@
   async function loadSettingsWorkspace() {
     const tasks = [loadGrowthSubscription(), loadAdminWhatsAppConsent(), loadAdminPushTokens(), loadSettingsDeviceAccounts()];
     if (isChurchAdminRole(state.profile?.role)) {
-      tasks.push(loadPayfastStatus());
-    } else {
-      showPayfastSetupCard(false);
+      tasks.push(loadPaystackSetupStatus());
     }
     await Promise.all(tasks);
   }
@@ -3194,6 +3861,13 @@
     $$(".nav-link[data-tab]").forEach((btn) => {
       const active = btn.getAttribute("data-tab") === activeNavTab;
       btn.classList.toggle("active", active);
+      btn.classList.toggle("a", active);
+    });
+    $$(".admin-finance-subnav [data-jump-tab]").forEach((btn) => {
+      const targetTab = String(btn.getAttribute("data-jump-tab") || "").trim();
+      const active = targetTab === resolved;
+      btn.classList.toggle("is-active", active);
+      btn.classList.toggle("a", active);
     });
 
     $$(".panel[id^='panel-']").forEach((panel) => {
@@ -3253,21 +3927,54 @@
     return json;
   }
 
+  async function resendAdminTwoFactor(challengeId) {
+    const res = await fetch("/api/auth/login/admin/resend-2fa", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ challengeId }),
+    });
+
+    const text = await res.text();
+    const json = parseJsonSafe(text);
+    if (!res.ok) {
+      throw new Error((json && json.error) || "Could not resend verification code");
+    }
+    if (!json || !json.requiresTwoFactor || !json.twoFactor?.challengeId) {
+      throw new Error("Could not resend verification code");
+    }
+    return json;
+  }
+
+  async function requestAdminPasswordReset(identifier) {
+    const res = await fetch("/api/auth/password-reset/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier }),
+    });
+
+    const text = await res.text();
+    const json = parseJsonSafe(text);
+    if (!res.ok) {
+      throw new Error((json && json.error) || "Could not start password reset");
+    }
+    return json;
+  }
+
   async function loadProfile() {
     const data = await apiRequest("/api/auth/me");
     const profile = data && (data.profile || data.member);
     ensureAdminProfile(profile);
     state.profile = profile;
 
-    el.adminIdentity.textContent = `${profile.fullName || profile.email || profile.phone || "Admin"} (${profile.role})`;
+    el.churchName.textContent = profile.fullName || profile.email || profile.phone || "Admin";
     el.adminFullNameInput.value = profile.fullName || "";
     el.adminPhoneInput.value = profile.phone || "";
     el.adminEmailInput.value = profile.email || "";
 
     if (profile.churchName) {
-      el.churchName.textContent = profile.churchName;
+      el.adminIdentity.textContent = profile.churchName;
     } else {
-      el.churchName.textContent = "No church linked";
+      el.adminIdentity.textContent = "No church linked";
     }
 
     const canManageFunds = isChurchAdminRole(profile.role);
@@ -3476,6 +4183,19 @@
     }
   }
 
+  async function loadPaystackSetupStatus() {
+    try {
+      const data = await apiRequest("/api/churches/paystack/status");
+      renderPaystackSetupStatus(data || {});
+    } catch (err) {
+      renderPaystackSetupStatus({
+        connected: false,
+        bankAccountCandidates: [],
+        lastAttemptError: err?.message || "Could not load Paystack status.",
+      });
+    }
+  }
+
   async function loadPortalSettings() {
     try {
       const data = await apiRequest("/api/admin/portal-settings");
@@ -3527,16 +4247,42 @@
     }
 
     if (state.church) {
+      const joinCode = String(state.church.joinCode || "").trim().toUpperCase();
+      const publicGivingUrl = joinCode ? `https://churpay.com/g/${encodeURIComponent(joinCode)}` : "";
       el.churchSummary.textContent = `Current: ${state.church.name} | Join code: ${state.church.joinCode || "-"}`;
       el.churchNameInput.value = state.church.name || "";
       el.joinCodeInput.value = state.church.joinCode || "";
+      if (el.churchLogoUrlInput) el.churchLogoUrlInput.value = state.church.logoUrl || "";
+      renderChurchLogoSetupPreview(state.church.logoUrl || "");
       el.saveChurchBtn.textContent = "Update church";
       el.churchName.textContent = state.church.name || el.churchName.textContent;
+      if (el.churchGivingLinkInput) el.churchGivingLinkInput.value = publicGivingUrl;
+      if (el.copyChurchGivingLinkBtn) el.copyChurchGivingLinkBtn.disabled = !publicGivingUrl;
+      if (el.openChurchGivingLinkBtn) el.openChurchGivingLinkBtn.disabled = !publicGivingUrl;
     } else {
       el.churchSummary.textContent = "No church linked yet. Create one below.";
       el.churchNameInput.value = "";
       el.joinCodeInput.value = "";
+      if (el.churchLogoUrlInput) el.churchLogoUrlInput.value = "";
+      renderChurchLogoSetupPreview("");
       el.saveChurchBtn.textContent = "Create church";
+      if (el.churchGivingLinkInput) el.churchGivingLinkInput.value = "";
+      if (el.copyChurchGivingLinkBtn) el.copyChurchGivingLinkBtn.disabled = true;
+      if (el.openChurchGivingLinkBtn) el.openChurchGivingLinkBtn.disabled = true;
+    }
+  }
+
+  function renderChurchLogoSetupPreview(logoUrl) {
+    const src = String(logoUrl || "").trim();
+    if (!el.churchLogoPreviewImg || !el.churchLogoPreviewFallback) return;
+    if (src) {
+      el.churchLogoPreviewImg.src = src;
+      el.churchLogoPreviewImg.classList.remove("hidden");
+      el.churchLogoPreviewFallback.classList.add("hidden");
+    } else {
+      el.churchLogoPreviewImg.removeAttribute("src");
+      el.churchLogoPreviewImg.classList.add("hidden");
+      el.churchLogoPreviewFallback.classList.remove("hidden");
     }
   }
 
@@ -3550,7 +4296,10 @@
     targets.forEach(({ select, placeholder }) => {
       if (!select) return;
       const current = select.value;
-      select.innerHTML = `<option value="">${escapeHtml(placeholder)}</option>`;
+      const firstOption = document.createElement("option");
+      firstOption.value = "";
+      firstOption.textContent = placeholder;
+      select.replaceChildren(firstOption);
       state.funds.forEach((fund) => {
         const option = document.createElement("option");
         option.value = fund.id;
@@ -3595,30 +4344,43 @@
     }
 
     const canManageFunds = isChurchAdminRole(state.profile?.role);
-    el.fundsBody.innerHTML = state.funds
-      .map((fund) => {
+    renderRowsWithFragment(
+      el.fundsBody,
+      state.funds.map((fund) => {
+        const tr = document.createElement("tr");
         const active = !!fund.active;
         const status = active ? "active" : "inactive";
         const created = fund.createdAt || fund.created_at || "";
-        const actions = canManageFunds
-          ? `
-              <button class="btn ghost" data-action="rename" data-id="${escapeHtml(fund.id)}" type="button">Rename</button>
-              <button class="btn ghost" data-action="toggle" data-id="${escapeHtml(fund.id)}" type="button">${active ? "Disable" : "Enable"}</button>
-            `
-          : `<span class="meta-line">Read-only</span>`;
-        return `
-          <tr>
-            <td>${escapeHtml(fund.name || "-")}</td>
-            <td>${escapeHtml(fund.code || "-")}</td>
-            <td><span class="badge ${status}">${active ? "Active" : "Inactive"}</span></td>
-            <td>${escapeHtml(formatDate(created))}</td>
-            <td class="actions-cell">
-              ${actions}
-            </td>
-          </tr>
-        `;
+        tr.appendChild(createTableCell(fund.name || "-"));
+        tr.appendChild(createTableCell(fund.code || "-"));
+        const statusTd = document.createElement("td");
+        statusTd.appendChild(createBadgeNode(status, active ? "Active" : "Inactive"));
+        tr.appendChild(statusTd);
+        tr.appendChild(createTableCell(formatDate(created)));
+        const actionsTd = document.createElement("td");
+        actionsTd.className = "actions-cell";
+        if (canManageFunds) {
+          const renameBtn = document.createElement("button");
+          renameBtn.className = "btn ghost";
+          renameBtn.type = "button";
+          renameBtn.dataset.action = "rename";
+          renameBtn.dataset.id = String(fund.id || "");
+          renameBtn.textContent = "Rename";
+          const toggleBtn = document.createElement("button");
+          toggleBtn.className = "btn ghost";
+          toggleBtn.type = "button";
+          toggleBtn.dataset.action = "toggle";
+          toggleBtn.dataset.id = String(fund.id || "");
+          toggleBtn.textContent = active ? "Disable" : "Enable";
+          actionsTd.append(renameBtn, toggleBtn);
+        } else {
+          const meta = createMetaLineNode("Read-only");
+          actionsTd.appendChild(meta);
+        }
+        tr.appendChild(actionsTd);
+        return tr;
       })
-      .join("");
+    );
 
     updateFundSelects();
   }
@@ -3626,22 +4388,25 @@
   async function loadTotals() {
     const data = await apiRequest("/api/admin/dashboard/totals");
     state.totals = (data && data.totals) || [];
+    state.totalsSummary = {
+      allTimeTotal: Number(data?.summary?.allTimeTotal || data?.grandTotal || 0),
+      currentMonthTotal: Number(data?.summary?.currentMonthTotal || 0),
+    };
     if (!state.totals.length) {
       renderEmpty(el.dashboardTotalsBody, 3, "No totals yet.");
       return;
     }
 
-    el.dashboardTotalsBody.innerHTML = state.totals
-      .map((row) => {
-        return `
-          <tr>
-            <td>${escapeHtml(row.name || "-")}</td>
-            <td>${escapeHtml(row.code || "-")}</td>
-            <td>${escapeHtml(formatMoney(row.total))}</td>
-          </tr>
-        `;
+    renderRowsWithFragment(
+      el.dashboardTotalsBody,
+      state.totals.map((row) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(createTableCell(row.name || "-"));
+        tr.appendChild(createTableCell(row.code || "-"));
+        tr.appendChild(createTableCell(formatMoney(row.total)));
+        return tr;
       })
-      .join("");
+    );
   }
 
   function dashboardDateRange(days) {
@@ -3666,12 +4431,9 @@
   }
 
   async function loadDashboardTransactions() {
-    const range = dashboardDateRange(state.chartDays);
     const data = await apiRequest(
       "/api/admin/dashboard/transactions/recent" +
         buildQuery({
-          from: range.start.toISOString().slice(0, 10),
-          to: range.end.toISOString().slice(0, 10),
           limit: 1000,
           offset: 0,
         })
@@ -3741,6 +4503,15 @@
     return data;
   }
 
+  async function loadDashboardMemberCount() {
+    const data = await safeWorkspaceRequest(
+      () => apiRequest("/api/admin/members" + buildQuery({ limit: 1, offset: 0 })),
+      { members: [], meta: { count: 0, returned: 0, limit: 1, offset: 0 } }
+    );
+    state.dashboardMemberCount = Number(data?.meta?.count || data?.members?.length || 0);
+    return data;
+  }
+
   function calculateDashboardStats() {
     const tx = state.dashboardTransactions.slice();
     const now = new Date();
@@ -3761,7 +4532,7 @@
 
     tx.forEach((row) => {
       const status = parseTransactionStatus(row);
-      if (!(status === "PAID" || status === "CONFIRMED")) return;
+      if (!isVisibleFinanceTransactionStatus(status)) return;
 
       const amount = Number(row.amount || 0);
       const created = new Date(row.createdAt || row.created_at || 0);
@@ -3785,19 +4556,17 @@
   }
 
   function renderDashboardStats(stats = calculateDashboardStats()) {
-    if (!homeHasGivingData(stats)) {
-      el.statTodayTotal.textContent = "No data yet";
-      el.statWeekTotal.textContent = "No data yet";
-      el.statMonthTotal.textContent = "No data yet";
-      el.statDonors.textContent = "No data yet";
-      el.statTransactions.textContent = "No data yet";
-      return;
-    }
-    el.statTodayTotal.textContent = formatMoney(stats.todayTotal);
-    el.statWeekTotal.textContent = formatMoney(stats.weekTotal);
-    el.statMonthTotal.textContent = formatMoney(stats.monthTotal);
-    el.statDonors.textContent = String(stats.donorCount);
-    el.statTransactions.textContent = String(stats.txCount);
+    const allTimeTotal = Number(state.totalsSummary?.allTimeTotal || 0);
+    const currentMonthTotal = Number(state.totalsSummary?.currentMonthTotal || 0);
+    const activeFunds = Array.isArray(state.funds) && state.funds.length
+      ? state.funds.filter((row) => row?.active !== false).length
+      : state.totals.length;
+    const memberCount = Number(state.dashboardMemberCount || state.memberMeta?.count || 0);
+
+    if (el.statMonthTotal) el.statMonthTotal.textContent = currentMonthTotal > 0 ? formatMoney(currentMonthTotal) : "No data yet";
+    el.statWeekTotal.textContent = allTimeTotal > 0 ? formatMoney(allTimeTotal) : "No data yet";
+    el.statDonors.textContent = memberCount > 0 ? formatCount(memberCount) : "No data yet";
+    el.statTransactions.textContent = activeFunds > 0 ? formatCount(activeFunds) : "No data yet";
   }
 
   function formatHomeLongDate(value) {
@@ -3820,6 +4589,18 @@
       .map((value) => String(value || "").trim())
       .find(Boolean);
     return candidate || fallback || "Person";
+  }
+
+  function compactHomeChurchName(value, fallback = "your church") {
+    const raw = String(value || "").trim();
+    if (!raw) return fallback;
+    const candidates = [
+      raw.replace(/\s+Church of Christ$/i, "").trim(),
+      raw.replace(/\s+Church$/i, "").trim(),
+      raw.replace(/\s+Ministries$/i, "").trim(),
+    ].filter(Boolean);
+    const shortened = candidates.find((candidate) => candidate.length >= 8 && candidate.length < raw.length);
+    return raw.length > 28 && shortened ? shortened : raw;
   }
 
   function homeMetricValue(value, unavailable = false) {
@@ -3947,6 +4728,11 @@
       }))
       .filter((row) => row.name && Number.isFinite(row.total) && row.total > 0)
       .sort((left, right) => right.total - left.total)[0];
+    const activeFunds = Array.isArray(state.funds) ? state.funds.filter((row) => row?.active !== false).length : 0;
+    const memberCount = Number(state.dashboardMemberCount || state.memberMeta?.count || 0);
+    const joinCode = String(state.church?.joinCode || "").trim().toUpperCase();
+    const paystackConnected = state.paystackStatus?.connected === true;
+    const publicGivingUrl = joinCode ? `https://churpay.com/g/${encodeURIComponent(joinCode)}` : "";
     const firstTimeGuests =
       !overviewData?.unavailable && attention.firstTimeGuests != null
         ? Number(attention.firstTimeGuests || 0)
@@ -3965,7 +4751,10 @@
     const todayIso = isoTodayLocal();
     const primaryService = pickHomePrimaryService(servicesData);
     const primaryServiceStatus = primaryService ? churchLifeServiceStatus(primaryService) : null;
-    const churchName = String(state.church?.name || state.profile?.churchName || "your church").trim() || "your church";
+    const churchName = compactHomeChurchName(
+      String(state.church?.name || state.profile?.churchName || "your church").trim() || "your church",
+      "your church"
+    );
     const growthStatus = String(growthSubscription?.status || "SUSPENDED").trim().toUpperCase();
     const growthBadgeLabel = growthSubscription ? `Growth ${growthStatusLabel(growthSubscription)}` : "Growth";
     const growthBadgeClass = growthSubscription ? growthStatusBadgeClass(growthSubscription) : "inactive";
@@ -4093,15 +4882,15 @@
       nextActionSummary = "Church Life is live for the current service window.";
     }
 
-    const readinessTitle = primaryService?.serviceName || "No current service";
-    const readinessSummary = primaryService
+    let readinessTitle = primaryService?.serviceName || "No current service";
+    let readinessSummary = primaryService
       ? [primaryServiceMeta, primaryServiceStatus?.label || ""].filter(Boolean).join(" • ")
       : servicesData?.unavailable
         ? servicesData?.error || "Service readiness is unavailable right now."
         : "No current service is loaded on Home right now.";
-    const readinessService = "Status";
-    const readinessSchedule = primaryServiceStatus?.label || (servicesData?.unavailable ? "Unavailable" : "No service");
-    const readinessStatus = (() => {
+    let readinessService = "Status";
+    let readinessSchedule = primaryServiceStatus?.label || (servicesData?.unavailable ? "Unavailable" : "No service");
+    let readinessStatus = (() => {
       if (primaryService?.checkInOpen) return "Check-in is live now. Keep Church Life open for the rest of the service window.";
       if (primaryService?.published === false) return "This service is still in draft. Publish it from Church Life before it starts.";
       if (primaryService?.isClosed) return "This service is closed. Open the next service in Church Life if you need to prepare ahead.";
@@ -4109,12 +4898,56 @@
       if (servicesData?.unavailable) return servicesData?.error || "Service timing is unavailable right now.";
       return "No service is scheduled yet. Create the next service in Church Life.";
     })();
-    const readinessVolunteer = (() => {
+    let readinessVolunteer = (() => {
       const parts = [];
       if (childrenCheckIns.length) parts.push(`${formatCount(childrenCheckIns.length)} children checked in`);
       if (followupsDue > 0) parts.push(`${formatCount(followupsDue)} follow-up item${followupsDue === 1 ? "" : "s"} open in Comms`);
       return parts.length ? `${parts.join(" • ")}.` : nextActionSummary;
     })();
+
+    const activationSteps = [
+      {
+        done: activeFunds > 0,
+        label: "Create your first fund",
+        actionLabel: "Open Funds",
+        actionTarget: "funds",
+      },
+      {
+        done: !!joinCode,
+        label: "Share your giving link",
+        actionLabel: "Copy giving link",
+        actionTarget: "share-giving-link",
+      },
+      {
+        done: paystackConnected,
+        label: "Connect Paystack",
+        actionLabel: "Open Settings",
+        actionTarget: "settings",
+      },
+      {
+        done: memberCount > 1,
+        label: "Invite your first team member",
+        actionLabel: "Open People",
+        actionTarget: "members",
+      },
+    ];
+    const activationDone = activationSteps.filter((step) => step.done).length;
+    const nextActivationStep = activationSteps.find((step) => !step.done) || null;
+    if (activationDone < activationSteps.length) {
+      readinessTitle = "Finish church setup";
+      readinessSummary = `${formatCount(activationDone)} of ${formatCount(activationSteps.length)} activation steps complete`;
+      readinessService = "Next step";
+      readinessSchedule = nextActivationStep?.label || "Setup complete";
+      readinessStatus = nextActivationStep
+        ? `${nextActivationStep.label} so your team can start receiving donations and using the admin portal with confidence.`
+        : "Your church setup is complete.";
+      readinessVolunteer = activationSteps
+        .map((step) => `${step.done ? "Done" : "Pending"}: ${step.label}`)
+        .join(" • ");
+      nextActionLabel = nextActivationStep?.actionLabel || "Open setup";
+      nextActionTarget = nextActivationStep?.actionTarget || "settings";
+      nextActionSummary = publicGivingUrl ? `Giving link ready: ${publicGivingUrl}` : readinessVolunteer;
+    }
 
     const careLoad = urgentPrayerRows.length + followupsDue;
     const healthSignals = [
@@ -4188,6 +5021,7 @@
       readinessVolunteer,
       nextActionLabel,
       nextActionTarget,
+      publicGivingUrl,
       attendanceThisSunday,
       childrenOpenCheckins: childrenOverviewCount,
       firstTimeGuests: latestRecordedVisitors,
@@ -4204,10 +5038,12 @@
       el.homeGrowthStatusBadge.className = `home-chip home-growth-badge ${model.growthBadgeClass || "inactive"}`;
       el.homeGrowthStatusBadge.textContent = model.growthBadgeLabel || "Growth";
     }
-    if (el.homeHeroTitle) el.homeHeroTitle.textContent = `Today at ${model.churchName}`;
+    if (el.homeHeroTitle) el.homeHeroTitle.textContent = model.churchName;
     if (el.homeHeroContext) el.homeHeroContext.textContent = model.heroContext;
     if (el.homeHeroState) el.homeHeroState.textContent = model.heroState;
-    if (el.homeHeroSummary) el.homeHeroSummary.textContent = model.heroSummary;
+    if (el.homeHeroSummary) {
+      el.homeHeroSummary.textContent = "Manage giving, view transactions, check members in, and share your QR code.";
+    }
     if (el.homeHeroDateLine) el.homeHeroDateLine.textContent = model.heroDateLine;
     if (el.homeHeroLead) el.homeHeroLead.textContent = model.heroLead;
   }
@@ -4254,32 +5090,33 @@
 
   function renderHomeFollowupQueue(model) {
     if (!el.homeFollowupQueue) return;
-    el.homeFollowupQueue.innerHTML = model.queueItems
-      .slice(0, 2)
-      .map((item) => {
-        const actionTarget = String(item?.actionTarget || "").trim();
-        const actionLabel = homeQueueActionLabel(actionTarget);
-        const content = `
-          <span class="home-followup-copy">
-            <strong>${escapeHtml(item.title || "Follow-up")}</strong>
-            <p>${escapeHtml(item.detail || "")}</p>
-          </span>
-          ${actionLabel ? `<span class="home-followup-action">${escapeHtml(actionLabel)}</span>` : ""}
-        `;
-        if (actionTarget) {
-          return `
-            <button class="home-followup-item" type="button" data-home-care-action="${escapeHtml(actionTarget)}">
-              ${content}
-            </button>
-          `;
-        }
-        return `
-          <article class="home-followup-item">
-            ${content}
-          </article>
-        `;
-      })
-      .join("");
+    const fragment = document.createDocumentFragment();
+    model.queueItems.slice(0, 2).forEach((item) => {
+      const actionTarget = String(item?.actionTarget || "").trim();
+      const actionLabel = homeQueueActionLabel(actionTarget);
+      const wrapper = document.createElement(actionTarget ? "button" : "article");
+      wrapper.className = "home-followup-item";
+      if (actionTarget) {
+        wrapper.type = "button";
+        wrapper.dataset.homeCareAction = actionTarget;
+      }
+      const copy = document.createElement("span");
+      copy.className = "home-followup-copy";
+      const strong = document.createElement("strong");
+      strong.textContent = item.title || "Follow-up";
+      const para = document.createElement("p");
+      para.textContent = item.detail || "";
+      copy.append(strong, para);
+      wrapper.appendChild(copy);
+      if (actionLabel) {
+        const action = document.createElement("span");
+        action.className = "home-followup-action";
+        action.textContent = actionLabel;
+        wrapper.appendChild(action);
+      }
+      fragment.appendChild(wrapper);
+    });
+    el.homeFollowupQueue.replaceChildren(fragment);
   }
 
   function renderHomeGivingSummary(model, stats = calculateDashboardStats()) {
@@ -4310,27 +5147,33 @@
       if (el.homeHealthNote) {
         el.homeHealthNote.textContent = "Church health and trend insights unlock once ChurPay Growth is active.";
       }
-      el.homeHealthSignals.innerHTML = homeGrowthUpgradeMarkup(
-        "Activate Growth to unlock church health signals and trend insights on Home."
+      el.homeHealthSignals.replaceChildren(
+        createHomeGrowthUpgradeNode("Activate Growth to unlock church health signals and trend insights on Home.")
       );
       return;
     }
     if (el.homeHealthNote) {
       el.homeHealthNote.textContent = model.growthSnapshotNote;
     }
-    el.homeHealthSignals.innerHTML = model.healthSignals
-      .map(
-        (signal) => `
-          <article class="home-signal-item">
-            <div class="home-signal-head">
-              <span class="home-signal-label">${escapeHtml(signal.label || "Signal")}</span>
-              <span class="home-signal-state">${escapeHtml(signal.state || "No data yet")}</span>
-            </div>
-            <p>${escapeHtml(signal.detail || "")}</p>
-          </article>
-        `
-      )
-      .join("");
+    const fragment = document.createDocumentFragment();
+    model.healthSignals.forEach((signal) => {
+      const article = document.createElement("article");
+      article.className = "home-signal-item";
+      const head = document.createElement("div");
+      head.className = "home-signal-head";
+      const label = document.createElement("span");
+      label.className = "home-signal-label";
+      label.textContent = signal.label || "Signal";
+      const stateNode = document.createElement("span");
+      stateNode.className = "home-signal-state";
+      stateNode.textContent = signal.state || "No data yet";
+      head.append(label, stateNode);
+      const para = document.createElement("p");
+      para.textContent = signal.detail || "";
+      article.append(head, para);
+      fragment.appendChild(article);
+    });
+    el.homeHealthSignals.replaceChildren(fragment);
   }
 
   function renderHomeDashboard(stats = calculateDashboardStats()) {
@@ -4344,29 +5187,40 @@
   }
 
   function renderDashboardRecent() {
-    const rows = state.dashboardTransactions
+    const allRows = state.dashboardTransactions
       .filter((tx) => {
         const status = parseTransactionStatus(tx);
-        return status === "PAID" || status === "CONFIRMED";
-      })
-      .slice(0, 10);
+        return isVisibleFinanceTransactionStatus(status);
+      });
+    const rows = allRows.slice(0, 3);
+    if (el.dashboardRecentCount) {
+      if (allRows.length > 0) {
+        el.dashboardRecentCount.classList.remove("hidden");
+        el.dashboardRecentCount.textContent = `${formatCount(allRows.length)} recent`;
+      } else {
+        el.dashboardRecentCount.classList.add("hidden");
+        el.dashboardRecentCount.textContent = "";
+      }
+    }
     if (!rows.length) {
       renderEmpty(el.dashboardRecentBody, 4, "No recent transactions yet.");
       return;
     }
 
-    el.dashboardRecentBody.innerHTML = rows
-      .map((tx) => {
-        return `
-          <tr>
-            <td>${escapeHtml(tx.reference || "-")}</td>
-            <td>${escapeHtml(formatMoney(tx.amount))}</td>
-            <td>${escapeHtml(tx.fundName || tx.fundCode || "-")}</td>
-            <td>${escapeHtml(formatDate(tx.createdAt || tx.created_at))}</td>
-          </tr>
-        `;
+    renderRowsWithFragment(
+      el.dashboardRecentBody,
+      rows.map((tx) => {
+        const tr = document.createElement("tr");
+        const status = parseTransactionStatus(tx);
+        tr.appendChild(createTableCell(formatPayerDisplay(tx)));
+        tr.appendChild(createTableCell(formatMoney(tx.amount)));
+        tr.appendChild(createTableCell(tx.fundName || tx.fundCode || "-"));
+        const statusTd = document.createElement("td");
+        statusTd.appendChild(createBadgeNode(statusBadgeClass(status), labelizeToken(status, "Paid")));
+        tr.appendChild(statusTd);
+        return tr;
       })
-      .join("");
+    );
   }
 
   function renderChart(stats = calculateDashboardStats()) {
@@ -4378,8 +5232,8 @@
       if (el.donationChart) el.donationChart.classList.add("hidden");
       if (el.homeChartState) {
         el.homeChartState.classList.remove("hidden");
-        el.homeChartState.innerHTML = homeGrowthUpgradeMarkup(
-          "Activate Growth to unlock trend insights and a calmer giving read on Home."
+        el.homeChartState.replaceChildren(
+          createHomeGrowthUpgradeNode("Activate Growth to unlock trend insights and a calmer giving read on Home.")
         );
       }
       return;
@@ -4393,8 +5247,9 @@
       if (el.donationChart) el.donationChart.classList.add("hidden");
       if (el.homeChartState) {
         el.homeChartState.classList.remove("hidden");
-        el.homeChartState.innerHTML =
-          '<div class="empty-state">No data yet. Recent generosity will appear here after the first completed gift.</div>';
+        el.homeChartState.replaceChildren(
+          createEmptyStateNode("No data yet. Recent generosity will appear here after the first completed gift.")
+        );
       }
       return;
     }
@@ -4404,7 +5259,7 @@
     }
     if (el.homeChartState) {
       el.homeChartState.classList.add("hidden");
-      el.homeChartState.innerHTML = "";
+      el.homeChartState.replaceChildren();
     }
     const days = Number(state.chartDays || 14);
     const range = dashboardDateRange(days);
@@ -4422,7 +5277,7 @@
 
     state.dashboardTransactions.forEach((tx) => {
       const status = parseTransactionStatus(tx);
-      if (!(status === "PAID" || status === "CONFIRMED")) return;
+      if (!isVisibleFinanceTransactionStatus(status)) return;
       const created = new Date(tx.createdAt || tx.created_at || "");
       if (Number.isNaN(created.getTime())) return;
       const key = created.toISOString().slice(0, 10);
@@ -4438,18 +5293,21 @@
     el.donationChart.classList.remove("hidden");
     el.donationChart.style.setProperty("--bars", String(labels.length));
 
-    el.donationChart.innerHTML = labels
-      .map((key) => {
-        const value = daily.get(key) || 0;
-        const pct = Math.max(4, (value / max) * 100);
-        const date = new Date(key + "T00:00:00");
-        return `
-          <div class="chart-bar" style="height:${pct}%" data-value="${escapeHtml(formatMoney(value))}">
-            <span>${escapeHtml(formatDateShort(date))}</span>
-          </div>
-        `;
-      })
-      .join("");
+    const chartFragment = document.createDocumentFragment();
+    labels.forEach((key) => {
+      const value = daily.get(key) || 0;
+      const pct = Math.max(4, (value / max) * 100);
+      const date = new Date(key + "T00:00:00");
+      const bar = document.createElement("div");
+      bar.className = "chart-bar";
+      bar.style.height = `${pct}%`;
+      bar.dataset.value = formatMoney(value);
+      const span = document.createElement("span");
+      span.textContent = formatDateShort(date);
+      bar.appendChild(span);
+      chartFragment.appendChild(bar);
+    });
+    el.donationChart.replaceChildren(chartFragment);
   }
 
   async function loadDashboard() {
@@ -4459,11 +5317,12 @@
     el.donationChart.classList.add("hidden");
     if (el.homeChartState) {
       el.homeChartState.classList.add("hidden");
-      el.homeChartState.innerHTML = "";
+      el.homeChartState.replaceChildren();
     }
 
     await Promise.all([
       loadTotals(),
+      loadDashboardMemberCount(),
       loadDashboardTransactions(),
       loadHomeVisitorFollowupPreview(),
       loadHomePrayerRequests(),
@@ -4504,6 +5363,117 @@
     return normalized === "ACTIVE" || normalized === "PENDING_SETUP";
   }
 
+  function renderFinanceReconcileStrip(overview = {}) {
+    if (!el.financeReconcileStrip) return;
+    const providerBreakdown = Array.isArray(overview.providerBreakdown) ? overview.providerBreakdown : [];
+    const byProvider = new Map(providerBreakdown.map((row) => [String(row?.provider || "").toLowerCase(), row]));
+    const pendingCash = overview.pendingCash || {};
+    const anonymous = overview.anonymousGiving || {};
+    const items = [
+      { label: "Paystack", amount: byProvider.get("paystack")?.amount || 0, count: byProvider.get("paystack")?.count || 0 },
+      {
+        label: "Cash pending",
+        amount: pendingCash.amount || 0,
+        count: pendingCash.count || 0,
+        needsAction: Number(pendingCash.count || 0) > 0,
+      },
+      {
+        label: "Manual/cash",
+        amount: (byProvider.get("manual")?.amount || 0) + (byProvider.get("cash")?.amount || 0),
+        count: (byProvider.get("manual")?.count || 0) + (byProvider.get("cash")?.count || 0),
+      },
+      { label: "Anonymous", amount: anonymous.amount || 0, count: anonymous.count || 0 },
+    ];
+
+    el.financeReconcileStrip.replaceChildren(
+      ...items.map((item) => {
+        const chip = document.createElement("span");
+        if (item.needsAction) chip.classList.add("needs-action");
+        chip.textContent = `${item.label}: ${formatMoney(item.amount)} · ${formatCount(item.count)}`;
+        return chip;
+      })
+    );
+  }
+
+  function formatMonthLabel(value) {
+    if (!value) return "-";
+    const date = new Date(`${String(value).slice(0, 10)}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime())) return formatDateOnly(value);
+    return new Intl.DateTimeFormat("en-ZA", {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date);
+  }
+
+  function renderFinanceMonthlyGraph(rows = [], overview = {}) {
+    if (!el.financeMonthlyGraph) return;
+    const data = Array.isArray(rows) ? rows : [];
+    if (!data.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state finance-monthly-empty";
+      empty.textContent = "No month-by-month statement data yet.";
+      el.financeMonthlyGraph.replaceChildren(empty);
+      if (el.financeProjectionMeta) el.financeProjectionMeta.textContent = "";
+      return;
+    }
+
+    const maxValue = Math.max(
+      1,
+      ...data.map((row) => Math.max(Number(row?.income || 0), Number(row?.expenses || 0), Math.abs(Number(row?.net || 0))))
+    );
+    const fragment = document.createDocumentFragment();
+    data.forEach((row) => {
+      const income = Number(row?.income || 0);
+      const expenses = Number(row?.expenses || 0);
+      const net = Number(row?.net || 0);
+      const item = document.createElement("div");
+      item.className = "finance-month-column";
+
+      const bars = document.createElement("div");
+      bars.className = "finance-month-bars";
+
+      const incomeBar = document.createElement("div");
+      incomeBar.className = "finance-month-bar income";
+      incomeBar.style.height = `${Math.max(income > 0 ? 8 : 2, Math.round((income / maxValue) * 100))}%`;
+      incomeBar.title = `Income ${formatMoney(income)}`;
+
+      const expenseBar = document.createElement("div");
+      expenseBar.className = "finance-month-bar expense";
+      expenseBar.style.height = `${Math.max(expenses > 0 ? 8 : 2, Math.round((expenses / maxValue) * 100))}%`;
+      expenseBar.title = `Expenses ${formatMoney(expenses)}`;
+
+      bars.append(incomeBar, expenseBar);
+
+      const label = document.createElement("div");
+      label.className = "finance-month-label";
+      label.textContent = formatMonthLabel(row?.monthStart);
+
+      const values = document.createElement("div");
+      values.className = "finance-month-values";
+      values.textContent = `${formatMoney(net)} net`;
+      values.title = `${formatMoney(income)} in · ${formatMoney(expenses)} out · ${formatMoney(net)} net`;
+
+      item.append(bars, label, values);
+      fragment.appendChild(item);
+    });
+    el.financeMonthlyGraph.replaceChildren(fragment);
+
+    if (el.financeProjectionMeta) {
+      const basis =
+        overview.projectionBasis === "previous_month"
+          ? "using last month as the projection base"
+          : `using this month pace (${formatCount(overview.projectionDaysElapsed || 0)} of ${formatCount(
+              overview.projectionDaysInMonth || 0
+            )} days)`;
+      el.financeProjectionMeta.textContent = `Projected this month: ${formatMoney(
+        overview.projectedThisMonthAmount || 0
+      )} income, ${formatMoney(overview.projectedThisMonthExpenses || 0)} expenses, ${formatMoney(
+        overview.projectedThisMonthNet || 0
+      )} net, ${basis}.`;
+    }
+  }
+
   function readFinanceDonorFilters() {
     state.financeDonorFilters.search = String(el.financeDonorSearchInput?.value || "").trim();
     state.financeDonorFilters.source = String(el.financeDonorSourceSelect?.value || "").trim().toUpperCase();
@@ -4539,14 +5509,19 @@
     const recurringGiving = result?.recurringGiving || {};
     const pricing = result?.pricing || {};
     el.financeRecurringResult.className = "finance-result-card";
-    el.financeRecurringResult.innerHTML = `
-      <div class="finance-result-kicker">Recurring setup ready</div>
-      <h3>${escapeHtml(String(recurringGiving?.fundName || result?.fund?.name || "Recurring plan").trim() || "Recurring plan")}</h3>
-      <p>${escapeHtml(financeRecurringFrequencyLabel(recurringGiving?.frequency))} starting ${escapeHtml(formatDateOnly(recurringGiving?.billingDate || isoTodayLocal()))}</p>
-      <p class="meta-line">Donation: ${escapeHtml(formatMoney(recurringGiving?.donationAmount || pricing?.donationAmount || 0))} | Total charged: ${escapeHtml(
-        formatMoney(pricing?.totalCharged || recurringGiving?.grossAmount || 0)
-      )}</p>
-    `;
+    const kicker = document.createElement("div");
+    kicker.className = "finance-result-kicker";
+    kicker.textContent = "Recurring setup ready";
+    const heading = document.createElement("h3");
+    heading.textContent = String(recurringGiving?.fundName || result?.fund?.name || "Recurring plan").trim() || "Recurring plan";
+    const p1 = document.createElement("p");
+    p1.textContent = `${financeRecurringFrequencyLabel(recurringGiving?.frequency)} starting ${formatDateOnly(recurringGiving?.billingDate || isoTodayLocal())}`;
+    const p2 = createMetaLineNode(
+      `Donation: ${formatMoney(recurringGiving?.donationAmount || pricing?.donationAmount || 0)} | Total charged: ${formatMoney(
+        pricing?.totalCharged || recurringGiving?.grossAmount || 0
+      )}`
+    );
+    el.financeRecurringResult.replaceChildren(kicker, heading, p1, p2);
     el.financeRecurringResultActions.classList.remove("hidden");
   }
 
@@ -4564,12 +5539,15 @@
     const amountType = String(givingLink?.amountType || "FIXED").trim().toUpperCase();
     const amountLabel = amountType === "OPEN" ? "Open amount" : formatMoney(givingLink?.amountFixed || 0);
     el.financeGivingLinkResult.className = "finance-result-card";
-    el.financeGivingLinkResult.innerHTML = `
-      <div class="finance-result-kicker">Giving link created</div>
-      <h3>${escapeHtml(String(result?.fund?.name || "Giving link").trim() || "Giving link")}</h3>
-      <p>${escapeHtml(amountLabel)} | Expires ${escapeHtml(formatDate(result?.givingLink?.expiresAt))}</p>
-      <p class="meta-line">${escapeHtml(String(result?.shareUrl || "").trim())}</p>
-    `;
+    const kicker = document.createElement("div");
+    kicker.className = "finance-result-kicker";
+    kicker.textContent = "Giving link created";
+    const heading = document.createElement("h3");
+    heading.textContent = String(result?.fund?.name || "Giving link").trim() || "Giving link";
+    const p1 = document.createElement("p");
+    p1.textContent = `${amountLabel} | Expires ${formatDate(result?.givingLink?.expiresAt)}`;
+    const p2 = createMetaLineNode(String(result?.shareUrl || "").trim());
+    el.financeGivingLinkResult.replaceChildren(kicker, heading, p1, p2);
     el.financeGivingLinkActions.classList.remove("hidden");
   }
 
@@ -4583,8 +5561,8 @@
         el.financeDonorsMeta.textContent = donorsData?.error || "Donor records are unavailable right now.";
       } else {
         el.financeDonorsMeta.textContent = donors.length
-          ? `Showing ${formatCount(donors.length)} donor record(s) from ${formatCount(state.financeDonorMeta.count || donors.length)} total.`
-          : "No donor records match the current filter.";
+          ? `${formatCount(Number(state.financeDonorMeta.count || donors.length))} active`
+          : "0 active";
       }
     }
 
@@ -4596,21 +5574,75 @@
           donorsData?.unavailable ? donorsData?.error || "Donor records are unavailable." : "No donor records found."
         );
       } else {
-        el.financeDonorsBody.innerHTML = donors
-          .map(
-            (row) => `
-              <tr>
-                <td>
-                  <strong>${escapeHtml(row?.fullName || "Donor")}</strong>
-                  <div class="table-note">${escapeHtml(formatContactLine(row?.email, row?.phone) || "No contact details")}</div>
-                </td>
-                <td>${escapeHtml(formatMoney(row?.totalGivenAmount || 0))}<div class="table-note">${escapeHtml(formatCount(row?.givingCount || 0))} gift(s)</div></td>
-                <td>${escapeHtml(labelizeToken(row?.lastSource || "Unknown"))}</td>
-                <td>${escapeHtml(formatDate(row?.lastGivenAt || row?.updatedAt))}</td>
-              </tr>
-            `
-          )
-          .join("");
+        renderRowsWithFragment(
+          el.financeDonorsBody,
+          donors.map((row) => {
+            const tr = document.createElement("tr");
+            const donorTd = document.createElement("td");
+            const strong = document.createElement("strong");
+            strong.textContent = row?.fullName || "Donor";
+            const note = document.createElement("div");
+            note.className = "table-note";
+            note.textContent = formatContactLine(row?.email, row?.phone) || "No contact details";
+            donorTd.append(strong, note);
+            tr.appendChild(donorTd);
+            const amountTd = document.createElement("td");
+            amountTd.append(document.createTextNode(formatMoney(row?.totalGivenAmount || 0)));
+            const gifts = document.createElement("div");
+            gifts.className = "table-note";
+            gifts.textContent = `${formatCount(row?.givingCount || 0)} gift(s)`;
+            amountTd.appendChild(gifts);
+            tr.appendChild(amountTd);
+            tr.appendChild(createTableCell(labelizeToken(row?.lastSource || "Unknown")));
+            tr.appendChild(createTableCell(formatDate(row?.lastGivenAt || row?.updatedAt)));
+            return tr;
+          })
+        );
+      }
+    }
+    updateFinanceDonorPager();
+  }
+
+  function renderFinanceExpenses(expenseData) {
+    const expenses = Array.isArray(expenseData?.expenses) ? expenseData.expenses : [];
+    state.financeExpenseRows = expenses;
+    state.financeExpenseMeta = expenseData?.meta || { count: expenses.length, returned: expenses.length, limit: 8, offset: 0 };
+
+    if (el.financeExpensesMeta) {
+      if (expenseData?.unavailable) {
+        el.financeExpensesMeta.textContent = expenseData?.error || "Expenses are unavailable right now.";
+      } else {
+        const count = Number(state.financeExpenseMeta.count || expenses.length || 0);
+        el.financeExpensesMeta.textContent = count ? `${formatCount(count)} recorded` : "0 recorded";
+      }
+    }
+
+    if (el.financeExpensesBody) {
+      if (!expenses.length) {
+        renderEmpty(
+          el.financeExpensesBody,
+          4,
+          expenseData?.unavailable ? expenseData?.error || "Expenses are unavailable right now." : "No expenses recorded yet."
+        );
+      } else {
+        renderRowsWithFragment(
+          el.financeExpensesBody,
+          expenses.map((row) => {
+            const tr = document.createElement("tr");
+            const payeeTd = document.createElement("td");
+            const strong = document.createElement("strong");
+            strong.textContent = row?.payee || row?.category || "Expense";
+            const note = document.createElement("div");
+            note.className = "table-note";
+            note.textContent = [row?.category, row?.description].filter(Boolean).join(" · ") || "Manual expense";
+            payeeTd.append(strong, note);
+            tr.appendChild(payeeTd);
+            tr.appendChild(createTableCell(formatMoney(row?.amount || 0)));
+            tr.appendChild(createTableCell(labelizeToken(row?.source || "MANUAL")));
+            tr.appendChild(createTableCell(formatDateOnly(row?.expenseDate || row?.createdAt)));
+            return tr;
+          })
+        );
       }
     }
   }
@@ -4639,30 +5671,48 @@
           recurringData?.unavailable ? recurringData?.error || "Recurring plans are unavailable." : "No recurring plans yet."
         );
       } else {
-        el.financeRecurringBody.innerHTML = rows
-          .map((row) => {
+        renderRowsWithFragment(
+          el.financeRecurringBody,
+          rows.map((row) => {
+            const tr = document.createElement("tr");
             const status = String(row?.status || "").trim().toUpperCase() || "PENDING_SETUP";
             const canCancel = financeRecurringIsCancelable(status);
-            return `
-              <tr>
-                <td>${escapeHtml(row?.fundName || "Fund")}<div class="table-note">${escapeHtml(row?.fundCode || "-")}</div></td>
-                <td>${escapeHtml(financeRecurringFrequencyLabel(row?.frequency))}</td>
-                <td><span class="badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span></td>
-                <td>${escapeHtml(formatDateOnly(row?.nextBillingDate || row?.billingDate))}</td>
-                <td>${escapeHtml(formatMoney(row?.donationAmount || 0))}</td>
-                <td class="member-actions-cell">
-                  ${
-                    canCancel
-                      ? `<div class="actions-cell"><button class="btn ghost" type="button" data-finance-recurring-action="cancel" data-id="${escapeHtml(
-                          row?.id || ""
-                        )}">Cancel</button></div>`
-                      : `<span class="table-note">No action</span>`
-                  }
-                </td>
-              </tr>
-            `;
+            const fundTd = document.createElement("td");
+            fundTd.append(document.createTextNode(row?.fundName || "Fund"));
+            const note = document.createElement("div");
+            note.className = "table-note";
+            note.textContent = row?.fundCode || "-";
+            fundTd.appendChild(note);
+            tr.appendChild(fundTd);
+            tr.appendChild(createTableCell(financeRecurringFrequencyLabel(row?.frequency)));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(statusBadgeClass(status), status));
+            tr.appendChild(statusTd);
+            tr.appendChild(createTableCell(formatDateOnly(row?.nextBillingDate || row?.billingDate)));
+            tr.appendChild(createTableCell(formatMoney(row?.donationAmount || 0)));
+            const actionsTd = document.createElement("td");
+            actionsTd.className = "member-actions-cell";
+            if (canCancel) {
+              const wrap = document.createElement("div");
+              wrap.className = "actions-cell";
+              const button = document.createElement("button");
+              button.className = "btn ghost";
+              button.type = "button";
+              button.dataset.financeRecurringAction = "cancel";
+              button.dataset.id = String(row?.id || "");
+              button.textContent = "Cancel";
+              wrap.appendChild(button);
+              actionsTd.appendChild(wrap);
+            } else {
+              const noAction = document.createElement("span");
+              noAction.className = "table-note";
+              noAction.textContent = "No action";
+              actionsTd.appendChild(noAction);
+            }
+            tr.appendChild(actionsTd);
+            return tr;
           })
-          .join("");
+        );
       }
     }
   }
@@ -4684,6 +5734,317 @@
     );
     renderFinanceDonors(data);
     return data;
+  }
+
+  async function loadFinanceExpenses() {
+    renderSkeletonRows(el.financeExpensesBody, 4, 4);
+    const data = await safeFinanceParityRequest(
+      () => apiRequest("/api/admin/expenses" + buildQuery({ limit: 8, offset: 0 })),
+      { expenses: [], meta: { count: 0, returned: 0, limit: 8, offset: 0 } }
+    );
+    renderFinanceExpenses(data);
+    return data;
+  }
+
+  function resolveFundInput(value) {
+    const needle = String(value || "").trim().toLowerCase();
+    if (!needle) return null;
+    return (
+      state.funds.find((row) => {
+        const id = String(row?.id || "").trim().toLowerCase();
+        const code = String(row?.code || "").trim().toLowerCase();
+        const name = String(row?.name || "").trim().toLowerCase();
+        return needle === id || needle === code || needle === name || `${code} ${name}`.trim() === needle;
+      }) || null
+    );
+  }
+
+  function normalizeStatementMatchText(value) {
+    return String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function matchStatementFundFromDescription(description) {
+    const haystack = normalizeStatementMatchText(description);
+    if (!haystack) return null;
+    const haystackPadded = ` ${haystack} `;
+    const candidates = state.funds
+      .filter((fund) => fund?.id && fund.active !== false)
+      .map((fund) => {
+        const code = normalizeStatementMatchText(fund.code);
+        const name = normalizeStatementMatchText(fund.name);
+        let score = 0;
+        if (code && haystackPadded.includes(` ${code} `)) score = Math.max(score, 120 + code.length);
+        if (name && haystack.includes(name)) score = Math.max(score, 90 + name.length);
+        const nameTokens = name.split(" ").filter((token) => token.length >= 4);
+        const tokenHits = nameTokens.filter((token) => haystackPadded.includes(` ${token} `)).length;
+        if (tokenHits) score = Math.max(score, 40 + tokenHits * 10 + nameTokens.join("").length);
+        return { fund, score };
+      })
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score);
+    return candidates[0]?.fund || null;
+  }
+
+  function deriveStatementExpenseCategory(description) {
+    const text = normalizeStatementMatchText(description);
+    if (!text) return "Bank statement";
+    if (/\b(bank charge|bank fee|service fee|monthly fee|fees?|charges?)\b/.test(text)) return "Bank fees";
+    if (/\b(electricity|water|municipal|municipality|utility|utilities|rates)\b/.test(text)) return "Utilities";
+    if (/\b(rent|lease|property)\b/.test(text)) return "Rent";
+    if (/\b(salary|wage|payroll|stipend|honorarium)\b/.test(text)) return "Payroll";
+    if (/\b(refund|reversal|reversed|chargeback)\b/.test(text)) return "Refunds";
+    if (/\b(transfer|eft|inter account|internal)\b/.test(text)) return "Transfers";
+    if (/\b(subscription|software|domain|hosting|license|licence)\b/.test(text)) return "Subscriptions";
+    if (/\b(grocery|supplies|stationery|cleaning|equipment)\b/.test(text)) return "Supplies";
+    return "Bank statement";
+  }
+
+  function isPaystackStatementSettlement(description, reference) {
+    const text = normalizeStatementMatchText([description, reference].filter(Boolean).join(" "));
+    if (!text) return false;
+    return /\b(paystack|pay stack|pstk|settlement|churpay pty ltd|churpay pty|churpay)\b/.test(text);
+  }
+
+  function defaultStatementIncomeFund() {
+    const activeFunds = state.funds.filter((fund) => fund?.id && fund.active !== false);
+    return (
+      activeFunds.find((fund) => normalizeStatementMatchText(fund.name) === "general offering") ||
+      activeFunds.find((fund) => normalizeStatementMatchText(fund.code) === "general") ||
+      activeFunds.find((fund) => normalizeStatementMatchText(fund.name).includes("offering")) ||
+      activeFunds.find((fund) => normalizeStatementMatchText(fund.name).includes("tithe")) ||
+      activeFunds[0] ||
+      null
+    );
+  }
+
+  function annotateStatementRows(rows, fallbackFund = null) {
+    return rows.map((row) => {
+      const description = row?.description || row?.reference || "";
+      const isIncome = Number(row?.incomeAmount || 0) > 0;
+      const isExpense = Number(row?.expenseAmount || 0) > 0;
+      const isPaystackSettlement = isIncome && isPaystackStatementSettlement(row?.description, row?.reference);
+      const matchedFund = isIncome ? matchStatementFundFromDescription(description) : null;
+      const fund = matchedFund || (isIncome ? fallbackFund : null);
+      return {
+        ...row,
+        ...(isPaystackSettlement ? { skipImport: true, skipReason: "PAYSTACK_SETTLEMENT" } : {}),
+        ...(fund?.id ? { fundId: fund.id, fundName: fund.name || fund.code || "Fund" } : {}),
+        ...(isExpense ? { expenseCategory: deriveStatementExpenseCategory(description) } : {}),
+      };
+    });
+  }
+
+  async function refreshFinanceAndTransactions() {
+    await Promise.all([loadFinanceWorkspace(), loadTransactions(), loadDashboard()]);
+  }
+
+  async function recordManualDonation() {
+    await loadFunds();
+    if (!state.funds.length) {
+      toast("Create a fund first before recording a donation.", "error");
+      return;
+    }
+
+    const modeRaw = await promptAction({
+      title: "Record donation",
+      body: "Choose the donation mode: anonymous, unattributed, or named.",
+      label: "Donation mode",
+      placeholder: "anonymous",
+      value: "anonymous",
+      okLabel: "Next",
+    });
+    if (modeRaw === null) return;
+    const donorMode = String(modeRaw || "").trim().toUpperCase();
+    if (!["ANONYMOUS", "UNATTRIBUTED", "NAMED"].includes(donorMode)) {
+      toast("Use anonymous, unattributed, or named.", "error");
+      return;
+    }
+
+    let donorName = "";
+    if (donorMode === "NAMED") {
+      donorName = String(
+        (await promptAction({
+          title: "Donor name",
+          body: "Enter the giver's full name.",
+          label: "Donor name",
+          placeholder: "Sphesihle Zulu",
+          okLabel: "Next",
+        })) || ""
+      ).trim();
+      if (!donorName) {
+        toast("Donor name is required for named donations.", "error");
+        return;
+      }
+    }
+
+    const fundHint = state.funds
+      .slice(0, 6)
+      .map((row) => row?.code || row?.name || "")
+      .filter(Boolean)
+      .join(", ");
+    const fundValue = await promptAction({
+      title: "Which fund?",
+      body: fundHint ? `Enter the fund code or name. Available: ${fundHint}` : "Enter the fund code or name.",
+      label: "Fund",
+      placeholder: "TITHE",
+      value: state.funds[0]?.code || state.funds[0]?.name || "",
+      okLabel: "Next",
+    });
+    if (fundValue === null) return;
+    const fund = resolveFundInput(fundValue);
+    if (!fund?.id) {
+      toast("We couldn't match that fund. Use a fund code or exact fund name.", "error");
+      return;
+    }
+
+    const amountRaw = await promptAction({
+      title: "Donation amount",
+      body: "Enter the amount received.",
+      label: "Amount",
+      placeholder: "500",
+      inputType: "number",
+      okLabel: "Next",
+    });
+    if (amountRaw === null) return;
+    const amount = Number(amountRaw || 0);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast("Enter an amount greater than zero.", "error");
+      return;
+    }
+
+    const noteValue = await promptAction({
+      title: "Optional note",
+      body: "Add a note or leave it blank.",
+      label: "Note",
+      placeholder: "Sunday cash total",
+      okLabel: "Record donation",
+    });
+    if (noteValue === null) return;
+
+    await apiRequest("/api/admin/manual-donations", {
+      method: "POST",
+      body: {
+        fundId: fund.id,
+        amount,
+        donorMode,
+        ...(donorName ? { donorName } : {}),
+        ...(String(noteValue || "").trim() ? { notes: String(noteValue || "").trim() } : {}),
+      },
+    });
+    toast("Donation recorded.", "success");
+    await refreshFinanceAndTransactions();
+  }
+
+  async function recordExpense() {
+    const payee = await promptAction({
+      title: "Record expense",
+      body: "Who was paid or what is this expense for?",
+      label: "Payee or category",
+      placeholder: "Electricity / Municipality",
+      okLabel: "Next",
+    });
+    if (payee === null) return;
+    const payeeText = String(payee || "").trim();
+    if (!payeeText) {
+      toast("Add a payee or category.", "error");
+      return;
+    }
+
+    const amountRaw = await promptAction({
+      title: "Expense amount",
+      body: "Enter the amount spent.",
+      label: "Amount",
+      placeholder: "1250",
+      inputType: "number",
+      okLabel: "Next",
+    });
+    if (amountRaw === null) return;
+    const amount = Number(amountRaw || 0);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast("Enter an amount greater than zero.", "error");
+      return;
+    }
+
+    const details = await promptAction({
+      title: "Optional description",
+      body: "Add a short description or leave it blank.",
+      label: "Description",
+      placeholder: "April utilities payment",
+      okLabel: "Record expense",
+    });
+    if (details === null) return;
+
+    await apiRequest("/api/admin/expenses", {
+      method: "POST",
+      body: {
+        payee: payeeText,
+        description: String(details || "").trim(),
+        amount,
+      },
+    });
+    toast("Expense recorded.", "success");
+    await refreshFinanceAndTransactions();
+  }
+
+  async function importStatementFile(file) {
+    await loadFunds();
+    if (!file) return;
+    if (!state.funds.length) {
+      toast("Create a fund first before importing statement income.", "error");
+      return;
+    }
+
+    const text = await readFileAsText(file);
+    const parsed = parseStatementCsv(text);
+    if (!parsed.rows.length) {
+      throw new Error("No usable income or expense rows were found in that CSV.");
+    }
+
+    const fallbackFund = defaultStatementIncomeFund();
+    let annotatedRows = annotateStatementRows(parsed.rows, fallbackFund);
+    const paystackSettlementCount = annotatedRows.filter((row) => row.skipReason === "PAYSTACK_SETTLEMENT").length;
+    const unmatchedIncomeCount = annotatedRows.filter((row) => Number(row.incomeAmount || 0) > 0 && !row.fundId).length;
+    if (unmatchedIncomeCount > 0) {
+      throw new Error("We could not choose a fallback fund for unmatched income. Create an active General Offering fund and try again.");
+    }
+    const matchedFundNames = Array.from(
+      new Set(annotatedRows.filter((row) => Number(row.incomeAmount || 0) > 0 && !row.skipImport && row.fundName).map((row) => row.fundName))
+    );
+    const donationMode = "UNATTRIBUTED";
+
+    const confirmed = await confirmAction({
+      title: "Import bank statement",
+      body: `We found ${formatCount(parsed.incomeCount)} money-in row(s) totalling ${formatMoney(parsed.incomeTotal)} and ${formatCount(parsed.expenseCount)} money-out row(s) totalling ${formatMoney(parsed.expenseTotal)}. Direct bank income will be matched by description to ${matchedFundNames.length ? matchedFundNames.join(", ") : fallbackFund?.name || "General Offering"}. ${paystackSettlementCount ? `${formatCount(paystackSettlementCount)} Paystack settlement row(s) will be skipped because those gifts are already recorded by fund in ChurPay. ` : ""}Money out will be imported as expenses by description. Continue?`,
+      okLabel: "Import statement",
+      cancelLabel: "Cancel",
+    });
+    if (!confirmed) return;
+
+    const result = await apiRequest("/api/admin/statement-imports", {
+      method: "POST",
+      body: {
+        fundId: fallbackFund?.id || annotatedRows.find((row) => row.fundId)?.fundId || state.funds[0]?.id,
+        donationMode,
+        rows: annotatedRows,
+      },
+    });
+
+    const summary = result?.summary || {};
+    const importedIncome = Number(summary.importedIncomeCount || 0);
+    const importedExpenses = Number(summary.importedExpenseCount || 0);
+    const skipped = Number(summary.skippedCount || 0);
+    toast(
+      `Statement imported. ${formatCount(importedIncome)} income row(s) and ${formatCount(importedExpenses)} expense row(s) recorded${skipped ? `, ${formatCount(skipped)} skipped` : ""}.`,
+      "success",
+      5000
+    );
+
+    await Promise.all([refreshFinanceAndTransactions(), loadStatementSummary().catch(() => null)]);
   }
 
   async function loadFinanceRecurring() {
@@ -4893,18 +6254,89 @@
     }
   }
 
-  function renderFinanceWorkspace(growthData, recentData) {
+  function renderPaystackSetupStatus(paystackStatus) {
+    state.paystackStatus = paystackStatus || null;
+    const bankCandidates = Array.isArray(paystackStatus?.bankAccountCandidates) ? paystackStatus.bankAccountCandidates : [];
+    const primaryBankCandidate = bankCandidates.find((item) => item?.isPrimary) || bankCandidates[0] || null;
+    const paystackConnected = !!paystackStatus?.connected;
+    const accountLast4 = paystackStatus?.accountLast4 || primaryBankCandidate?.accountLast4 || "";
+    const accountName = paystackStatus?.accountName || "";
+    const businessName = String(state.church?.name || state.profile?.churchName || "").trim();
+    const businessNameNote = businessName ? ` Business name: ${businessName}.` : "";
+    const splitNote = " Churpay fee is R2.50 + 0.75% per gift; the church subaccount receives the donation amount.";
+
+    if (el.paystackSetupBadge) {
+      el.paystackSetupBadge.className = paystackConnected ? "badge active" : "badge inactive";
+      el.paystackSetupBadge.textContent = paystackConnected ? "Connected" : "Not connected";
+    }
+    if (el.paystackSetupMeta) {
+      el.paystackSetupMeta.textContent = paystackConnected
+        ? `Paystack is connected${accountLast4 ? ` · account ending ${accountLast4}` : ""}.${businessNameNote}${splitNote}`
+        : bankCandidates.length
+          ? `Use the saved onboarding bank details or enter the Paystack bank code and account number below.${businessNameNote}${splitNote}`
+          : `Enter the church settlement bank details below, verify the account name, then connect Paystack.${businessNameNote}${splitNote}`;
+    }
+    if (el.paystackAccountNameText) {
+      el.paystackAccountNameText.textContent = accountName || "Not verified yet";
+    }
+    if (el.paystackPaymentMethodsText) {
+      const methods = paystackStatus?.paymentMethods || {};
+      const labels = [
+        methods.card ? "Card" : null,
+        methods.applePay ? "Apple Pay" : null,
+        methods.googlePay ? "Google Pay via card" : null,
+        methods.capitecPay ? "Capitec Pay" : null,
+        methods.eft ? "EFT" : null,
+        methods.bankTransfer ? "Bank transfer" : null,
+        methods.scanToPay ? "Scan to Pay" : null,
+        methods.snapScan ? "SnapScan" : null,
+      ].filter(Boolean);
+      const savedCardReady = paystackStatus?.capabilities?.savedCards === true;
+      el.paystackPaymentMethodsText.textContent = labels.length
+        ? `${labels.join(" · ")}${savedCardReady ? " · saved cards ready" : ""}`
+        : "Paystack controls which enabled methods appear at checkout";
+    }
+    if (el.paystackBankCodeInput && !el.paystackBankCodeInput.value) {
+      const settlementBank = String(paystackStatus?.settlementBank || "").trim();
+      if (settlementBank) {
+        el.paystackBankCodeInput.value = settlementBank;
+      } else if (primaryBankCandidate?.bankName) {
+        el.paystackBankCodeInput.placeholder = `Paystack code for ${primaryBankCandidate.bankName}`;
+      }
+    }
+    if (el.paystackAccountNumberInput && !el.paystackAccountNumberInput.value && primaryBankCandidate?.accountLast4) {
+      el.paystackAccountNumberInput.placeholder = `Account ending ${primaryBankCandidate.accountLast4}`;
+    }
+    if (el.savePaystackSubaccountBtn) {
+      el.savePaystackSubaccountBtn.textContent = paystackConnected ? "Reconnect Paystack" : "Connect Paystack";
+    }
+    if (el.disconnectPaystackBtn) {
+      el.disconnectPaystackBtn.disabled = !paystackConnected;
+    }
+
+    return { bankCandidates, primaryBankCandidate, paystackConnected };
+  }
+
+  function renderFinanceWorkspace(growthData, recentData, paystackStatus) {
     const overview = growthData?.overview || {};
     const labels = growthData?.labels || {};
     const weeklyTrend = Array.isArray(growthData?.weeklyTrend) ? growthData.weeklyTrend : [];
+    const monthlyTrend = Array.isArray(growthData?.monthlyTrend) ? growthData.monthlyTrend : [];
     const recentRows = Array.isArray(recentData?.transactions) ? recentData.transactions : [];
 
     if (el.financeWeeksSelect) el.financeWeeksSelect.value = String(state.financeWeeks || 12);
+    if (el.financeTodayAmount) el.financeTodayAmount.textContent = formatMoney(calculateDashboardStats().todayTotal || 0);
     if (el.financeThisMonthAmount) el.financeThisMonthAmount.textContent = formatMoney(overview.thisMonthAmount || 0);
     if (el.financePreviousMonthAmount) el.financePreviousMonthAmount.textContent = formatMoney(overview.previousMonthAmount || 0);
     if (el.financeThisMonthDonors) el.financeThisMonthDonors.textContent = formatCount(overview.thisMonthDonors || 0);
     if (el.financeThisMonthTransactions) {
       el.financeThisMonthTransactions.textContent = formatCount(overview.thisMonthTransactions || 0);
+    }
+    if (el.financeThisMonthExpenses) {
+      el.financeThisMonthExpenses.textContent = formatMoney(overview.thisMonthExpenses || 0);
+    }
+    if (el.financeThisMonthNet) {
+      el.financeThisMonthNet.textContent = formatMoney(overview.thisMonthNet || 0);
     }
 
     if (el.financeAmountChange) {
@@ -4931,6 +6363,22 @@
         labels.previousMonth
       );
     }
+    if (el.financeExpenseChange) {
+      el.financeExpenseChange.textContent = financeSummaryText(
+        overview.thisMonthExpenses,
+        overview.previousMonthExpenses,
+        overview.expenseChangePct,
+        labels.previousMonth
+      );
+    }
+    if (el.financeNetChange) {
+      el.financeNetChange.textContent = financeSummaryText(
+        overview.thisMonthNet,
+        overview.previousMonthNet,
+        overview.netChangePct,
+        labels.previousMonth
+      );
+    }
 
     if (el.financeRecurringGross) {
       const recurringCount = Number(overview.activeRecurringCount || 0);
@@ -4941,26 +6389,31 @@
           }.`
         : `Recurring monthly: ${recurringAmount}.`;
     }
+    renderFinanceReconcileStrip(overview);
+    renderFinanceMonthlyGraph(monthlyTrend, overview);
 
     if (el.financeWeeklyTrendBody) {
-      if (!weeklyTrend.length) {
+      if (!monthlyTrend.length && !weeklyTrend.length) {
         renderEmpty(
           el.financeWeeklyTrendBody,
-          3,
+          4,
           growthData?.unavailable
             ? growthData?.error || "Finance analytics are not available right now."
-            : "No weekly giving trend yet."
+            : "No monthly finance trend yet."
         );
       } else {
-        el.financeWeeklyTrendBody.innerHTML = weeklyTrend
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(formatDateOnly(row.weekStart))}</td>
-              <td>${escapeHtml(formatMoney(row.amount || 0))}</td>
-              <td>${escapeHtml(formatCount(row.transactionCount || 0))}</td>
-            </tr>
-          `)
-          .join("");
+        const tableRows = monthlyTrend.length ? monthlyTrend : [];
+        renderRowsWithFragment(
+          el.financeWeeklyTrendBody,
+          tableRows.map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(formatMonthLabel(row.monthStart)));
+            tr.appendChild(createTableCell(formatMoney(row.income || 0)));
+            tr.appendChild(createTableCell(formatMoney(row.expenses || 0)));
+            tr.appendChild(createTableCell(formatMoney(row.net || 0)));
+            return tr;
+          })
+        );
       }
     }
 
@@ -4968,7 +6421,7 @@
       const recentVisible = recentRows
         .filter((row) => {
           const status = parseTransactionStatus(row);
-          return status === "PAID" || status === "CONFIRMED" || status === "RECORDED" || status === "PREPARED";
+          return isVisibleFinanceTransactionStatus(status);
         })
         .slice(0, 8);
       if (!recentVisible.length) {
@@ -4980,50 +6433,156 @@
             : "No recent giving records yet."
         );
       } else {
-        el.financeRecentBody.innerHTML = recentVisible
-          .map((row) => {
+        renderRowsWithFragment(
+          el.financeRecentBody,
+          recentVisible.map((row) => {
+            const tr = document.createElement("tr");
             const status = parseTransactionStatus(row);
-            return `
-              <tr>
-                <td>${escapeHtml(row.reference || "-")}</td>
-                <td>${escapeHtml(formatMoney(row.amount || 0))}</td>
-                <td><span class="badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span></td>
-                <td>${escapeHtml(formatDate(row.createdAt || row.created_at))}</td>
-              </tr>
-            `;
+            const refTd = document.createElement("td");
+            const refStrong = document.createElement("strong");
+            refStrong.textContent = row.reference || "-";
+            const refNote = document.createElement("div");
+            refNote.className = "table-note";
+            refNote.textContent = [displayTransactionProvider(row), row.fundName || ""].filter(Boolean).join(" · ");
+            refTd.append(refStrong, refNote);
+            tr.appendChild(refTd);
+            tr.appendChild(createTableCell(formatMoney(row.amount || 0)));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(statusBadgeClass(status), status));
+            tr.appendChild(statusTd);
+            tr.appendChild(createTableCell(formatDate(row.createdAt || row.created_at)));
+            return tr;
           })
-          .join("");
+        );
       }
     }
 
+    const { bankCandidates, primaryBankCandidate } = renderPaystackSetupStatus(paystackStatus || {});
+
     if (el.financeMeta) {
-      const parts = [];
-      if (!growthData?.unavailable) {
-        parts.push(
-          labels.thisMonth && labels.previousMonth
-            ? `${labels.thisMonth} compared with ${labels.previousMonth}.`
-            : `Showing the last ${formatCount(state.financeWeeks || 12)} weeks of giving.`
-        );
-      } else {
-        parts.push(growthData?.error || "Advanced growth analytics are unavailable right now.");
+      const paystackNote = paystackStatus?.connected
+        ? `Paystack connected${paystackStatus?.accountLast4 ? ` · account ending ${paystackStatus.accountLast4}` : ""}.`
+        : bankCandidates.length
+          ? `Paystack not connected yet · ${bankCandidates.length} saved bank account${bankCandidates.length === 1 ? "" : "s"} from onboarding${primaryBankCandidate?.accountLast4 ? ` · primary ending ${primaryBankCandidate.accountLast4}` : ""}.`
+          : "Paystack not connected yet · add church bank details before connecting.";
+      el.financeMeta.textContent =
+        `Reconcile Paystack, cash, anonymous giving, expenses, donors, and statements from one finance workspace. ${paystackNote}`;
+    }
+    if (el.financeTrendCount) {
+      el.financeTrendCount.textContent = "Last 12 months";
+    }
+  }
+
+  function readPaystackSetupPayload() {
+    return {
+      bankCode: String(el.paystackBankCodeInput?.value || "").trim(),
+      accountNumber: String(el.paystackAccountNumberInput?.value || "").replace(/\s+/g, "").trim(),
+      businessName: String(state.church?.name || state.profile?.churchName || "").trim(),
+    };
+  }
+
+  function openPaystackSetupFromFinance() {
+    if (!el.paystackSetupCard) return;
+    el.paystackSetupCard.scrollIntoView({ behavior: "smooth", block: "center" });
+    window.setTimeout(() => {
+      if (el.paystackBankCodeInput && !el.paystackBankCodeInput.value) {
+        el.paystackBankCodeInput.focus();
+      } else if (el.paystackAccountNumberInput && !el.paystackAccountNumberInput.value) {
+        el.paystackAccountNumberInput.focus();
       }
-      if (recentData?.unavailable) {
-        parts.push("Recent transaction activity is limited on this deploy.");
-      } else {
-        parts.push(`${formatCount(recentRows.length)} recent giving record(s) loaded.`);
+    }, 280);
+  }
+
+  async function verifyPaystackAccountFromFinance() {
+    const payload = readPaystackSetupPayload();
+    if (!payload.bankCode || !payload.accountNumber) {
+      toast("Enter the Paystack bank code and account number first.", "error");
+      return;
+    }
+    try {
+      setBusy(el.verifyPaystackAccountBtn, true, "Verifying...", "Verify account");
+      const data = await apiRequest("/api/churches/paystack/resolve-account", {
+        method: "POST",
+        body: payload,
+      });
+      const accountName = data?.account?.accountName || data?.accountName || "";
+      if (el.paystackAccountNameText) {
+        el.paystackAccountNameText.textContent = accountName || "Verified";
       }
-      parts.push("Use the Finance tools cards for transactions, statements, funds, and QR.");
-      el.financeMeta.textContent = parts.join(" ");
+      toast(accountName ? `Verified: ${accountName}` : "Paystack account verified", "success");
+    } catch (err) {
+      toast(err.message || "Could not verify Paystack account", "error");
+    } finally {
+      setBusy(el.verifyPaystackAccountBtn, false, "Verifying...", "Verify account");
+    }
+  }
+
+  async function connectPaystackFromFinance() {
+    let shouldRefreshFinance = false;
+    const payload = readPaystackSetupPayload();
+    try {
+      setBusy(el.savePaystackSubaccountBtn, true, "Connecting...", "Connect Paystack");
+      const body =
+        payload.bankCode && payload.accountNumber
+          ? { settlementBank: payload.bankCode, accountNumber: payload.accountNumber }
+          : {};
+      if (payload.businessName) body.businessName = payload.businessName;
+      const data = await apiRequest("/api/churches/paystack/connect", { method: "POST", body });
+      const subaccountCode = data?.subaccountCode || data?.subaccount?.subaccountCode || "";
+      toast(subaccountCode ? `Paystack connected: ${subaccountCode}` : "Paystack connected", "success");
+      shouldRefreshFinance = true;
+    } catch (err) {
+      const code = err?.payload?.code || err?.payload?.errorCode || "";
+      if (code === "PAYSTACK_BANK_DETAILS_REQUIRED") {
+        toast("Add church bank details before connecting Paystack.", "error");
+      } else if (code === "PAYSTACK_CURRENCY_UNSUPPORTED") {
+        toast("This Paystack account is not enabled for ZAR subaccount splits yet.", "error");
+      } else {
+        toast(err.message || "Could not connect Paystack", "error");
+      }
+    } finally {
+      setBusy(el.savePaystackSubaccountBtn, false, "Connecting...", "Connect Paystack");
+      if (shouldRefreshFinance) {
+        await loadFinanceWorkspace();
+      }
+    }
+  }
+
+  async function disconnectPaystackFromFinance() {
+    if (!(await confirmAction({
+      title: "Disconnect Paystack?",
+      body: "This will stop this church from using its Paystack subaccount until it is reconnected.",
+      okLabel: "Disconnect",
+    }))) {
+      return;
+    }
+    try {
+      setBusy(el.disconnectPaystackBtn, true, "Disconnecting...", "Disconnect");
+      await apiRequest("/api/churches/paystack/disconnect", { method: "POST", body: {} });
+      toast("Paystack disconnected", "success");
+      await loadFinanceWorkspace();
+    } catch (err) {
+      toast(err.message || "Could not disconnect Paystack", "error");
+    } finally {
+      setBusy(el.disconnectPaystackBtn, false, "Disconnecting...", "Disconnect");
     }
   }
 
   async function loadFinanceWorkspace() {
     if (el.financeMeta) el.financeMeta.textContent = "Loading finance overview...";
-    renderSkeletonRows(el.financeWeeklyTrendBody, 3, 6);
+    if (el.financeMonthlyGraph) {
+      const loading = document.createElement("div");
+      loading.className = "empty-state finance-monthly-empty";
+      loading.textContent = "Reading statement months...";
+      el.financeMonthlyGraph.replaceChildren(loading);
+    }
+    if (el.financeProjectionMeta) el.financeProjectionMeta.textContent = "";
+    renderSkeletonRows(el.financeWeeklyTrendBody, 3, 4);
     renderSkeletonRows(el.financeRecentBody, 4, 6);
     renderSkeletonRows(el.financeDonorsBody, 4, 4);
+    renderSkeletonRows(el.financeExpensesBody, 4, 4);
 
-    const [growthData, recentData, donorsData] = await Promise.all([
+    const [growthData, recentData, donorsData, expenseData, paystackStatus] = await Promise.all([
       safeWorkspaceRequest(
         () => apiRequest("/api/admin/reports/digital-growth" + buildQuery({ weeks: state.financeWeeks || 12 })),
         { overview: {}, labels: {}, weeklyTrend: [] }
@@ -5033,10 +6592,16 @@
         { transactions: [], meta: { count: 0, returned: 0, limit: 8, offset: 0 } }
       ),
       loadFinanceDonors(),
+      loadFinanceExpenses(),
+      safeWorkspaceRequest(
+        () => apiRequest("/api/churches/paystack/status"),
+        { connected: false, bankAccountCandidates: [] }
+      ),
     ]);
 
-    renderFinanceWorkspace(growthData, recentData);
+    renderFinanceWorkspace(growthData, recentData, paystackStatus);
     renderFinanceDonors(donorsData);
+    renderFinanceExpenses(expenseData);
   }
 
   async function loadTransactions() {
@@ -5062,27 +6627,31 @@
         if (node) node.addEventListener("click", resetTransactionFilters, { once: true });
       }, 0);
     } else {
-      el.transactionsBody.innerHTML = rows
-        .map((tx) => {
+      renderRowsWithFragment(
+        el.transactionsBody,
+        rows.map((tx) => {
+          const tr = document.createElement("tr");
           const status = parseTransactionStatus(tx);
           const method = formatMethodDisplay(tx);
           const channel = formatChannelDisplay(tx);
-          const actions = renderTransactionActions(tx);
-          return `
-            <tr>
-              <td>${escapeHtml(tx.reference || "-")}</td>
-              <td>${escapeHtml(formatMoney(tx.amount))}</td>
-              <td>${renderTransactionFundDisplay(tx)}</td>
-              <td>${escapeHtml(formatPayerDisplay(tx))}</td>
-              <td>${escapeHtml(method)}</td>
-              <td>${escapeHtml(channel)}</td>
-              <td><span class="badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span></td>
-              <td>${escapeHtml(formatDate(tx.createdAt || tx.created_at))}</td>
-              <td>${actions}</td>
-            </tr>
-          `;
+          tr.appendChild(createTableCell(tx.reference || "-"));
+          tr.appendChild(createTableCell(formatMoney(tx.amount)));
+          const fundTd = document.createElement("td");
+          fundTd.appendChild(createTransactionFundNode(tx));
+          tr.appendChild(fundTd);
+          tr.appendChild(createTableCell(formatPayerDisplay(tx)));
+          tr.appendChild(createTableCell(method));
+          tr.appendChild(createTableCell(channel));
+          const statusTd = document.createElement("td");
+          statusTd.appendChild(createBadgeNode(statusBadgeClass(status), status));
+          tr.appendChild(statusTd);
+          tr.appendChild(createTableCell(formatDate(tx.createdAt || tx.created_at)));
+          const actionsTd = document.createElement("td");
+          actionsTd.appendChild(createTransactionActionsNode(tx));
+          tr.appendChild(actionsTd);
+          return tr;
         })
-        .join("");
+      );
     }
 
     const page = Math.floor(state.txMeta.offset / Math.max(1, state.txMeta.limit)) + 1;
@@ -5113,6 +6682,14 @@
     return `${yyyy}-${mm}-01`;
   }
 
+  function isoDateFromDate(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
   function readStatementFiltersFromInputs() {
     state.statementFilters.from = el.statementFromInput ? (el.statementFromInput.value || "") : "";
     state.statementFilters.to = el.statementToInput ? (el.statementToInput.value || "") : "";
@@ -5130,24 +6707,27 @@
   function renderStatementTables(payload) {
     const byFund = payload?.breakdown?.byFund || [];
     const byMethod = payload?.breakdown?.byMethod || [];
+    const expenseByCategory = payload?.expenses?.byCategory || [];
+    const expenseRows = payload?.expenses?.rows || [];
 
     if (el.statementByFundBody) {
       if (!byFund.length) {
         renderEmpty(el.statementByFundBody, 7, "No statement records for this period.");
       } else {
-        el.statementByFundBody.innerHTML = byFund
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.fundName || row.fundCode || "-")}</td>
-              <td>${escapeHtml(formatMoney(row.donationTotal))}</td>
-              <td>${escapeHtml(formatMoney(row.feeTotal))}</td>
-              <td>${escapeHtml(formatMoney(row.payfastFeeTotal))}</td>
-              <td>${escapeHtml(formatMoney(row.netReceivedTotal))}</td>
-              <td>${escapeHtml(formatMoney(row.totalCharged))}</td>
-              <td>${escapeHtml(String(row.transactionCount || 0))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.statementByFundBody,
+          byFund.map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.fundName || row.fundCode || "-"));
+            tr.appendChild(createTableCell(formatMoney(row.donationTotal)));
+            tr.appendChild(createTableCell(formatMoney(row.feeTotal)));
+            tr.appendChild(createTableCell(formatMoney(row.payfastFeeTotal)));
+            tr.appendChild(createTableCell(formatMoney(row.netReceivedTotal)));
+            tr.appendChild(createTableCell(formatMoney(row.totalCharged)));
+            tr.appendChild(createTableCell(String(row.transactionCount || 0)));
+            return tr;
+          })
+        );
       }
     }
 
@@ -5155,19 +6735,62 @@
       if (!byMethod.length) {
         renderEmpty(el.statementByMethodBody, 7, "No statement records for this period.");
       } else {
-        el.statementByMethodBody.innerHTML = byMethod
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(String(row.provider || "-").toUpperCase())}</td>
-              <td>${escapeHtml(formatMoney(row.donationTotal))}</td>
-              <td>${escapeHtml(formatMoney(row.feeTotal))}</td>
-              <td>${escapeHtml(formatMoney(row.payfastFeeTotal))}</td>
-              <td>${escapeHtml(formatMoney(row.netReceivedTotal))}</td>
-              <td>${escapeHtml(formatMoney(row.totalCharged))}</td>
-              <td>${escapeHtml(String(row.transactionCount || 0))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.statementByMethodBody,
+          byMethod.map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(String(row.provider || "-").toUpperCase()));
+            tr.appendChild(createTableCell(formatMoney(row.donationTotal)));
+            tr.appendChild(createTableCell(formatMoney(row.feeTotal)));
+            tr.appendChild(createTableCell(formatMoney(row.payfastFeeTotal)));
+            tr.appendChild(createTableCell(formatMoney(row.netReceivedTotal)));
+            tr.appendChild(createTableCell(formatMoney(row.totalCharged)));
+            tr.appendChild(createTableCell(String(row.transactionCount || 0)));
+            return tr;
+          })
+        );
+      }
+    }
+
+    if (el.statementExpenseByCategoryBody) {
+      if (!expenseByCategory.length) {
+        renderEmpty(el.statementExpenseByCategoryBody, 3, "No expenses recorded for this period.");
+      } else {
+        renderRowsWithFragment(
+          el.statementExpenseByCategoryBody,
+          expenseByCategory.map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.category || "Uncategorised"));
+            tr.appendChild(createTableCell(formatMoney(row.amount || 0)));
+            tr.appendChild(createTableCell(String(row.expenseCount || 0)));
+            return tr;
+          })
+        );
+      }
+    }
+
+    if (el.statementExpenseRowsBody) {
+      if (!expenseRows.length) {
+        renderEmpty(el.statementExpenseRowsBody, 4, "No expenses recorded for this period.");
+      } else {
+        renderRowsWithFragment(
+          el.statementExpenseRowsBody,
+          expenseRows.map((row) => {
+            const tr = document.createElement("tr");
+            const payeeTd = document.createElement("td");
+            const strong = document.createElement("strong");
+            strong.textContent = row?.payee || row?.category || "Expense";
+            const note = document.createElement("div");
+            note.className = "table-note";
+            note.textContent = [row?.category, row?.description].filter(Boolean).join(" · ") || "Recorded expense";
+            payeeTd.append(strong, note);
+            tr.appendChild(payeeTd);
+            tr.appendChild(createTableCell(formatMoney(row?.amount || 0)));
+            tr.appendChild(createTableCell(labelizeToken(row?.source || "MANUAL")));
+            tr.appendChild(createTableCell(formatDateOnly(row?.expenseDate || row?.createdAt)));
+            return tr;
+          })
+        );
       }
     }
   }
@@ -5224,18 +6847,24 @@
     if (el.statementTicketsSection) el.statementTicketsSection.classList.add("hidden");
     renderSkeletonRows(el.statementByFundBody, 7, 4);
     renderSkeletonRows(el.statementByMethodBody, 7, 4);
+    renderSkeletonRows(el.statementExpenseByCategoryBody, 3, 4);
+    renderSkeletonRows(el.statementExpenseRowsBody, 4, 4);
 
     readStatementFiltersFromInputs();
     const query = statementQueryFromFilters(state.statementFilters);
     const data = await apiRequest("/api/admin/statements/summary" + buildQuery(query));
 
     const summary = data?.summary || {};
+    const expenseSummary = data?.expenses?.summary || {};
     if (el.statementDonationTotal) el.statementDonationTotal.textContent = formatMoney(summary.donationTotal || 0);
     if (el.statementFeeTotal) el.statementFeeTotal.textContent = formatMoney(summary.feeTotal || 0);
     if (el.statementPayfastFeeTotal) el.statementPayfastFeeTotal.textContent = formatMoney(summary.payfastFeeTotal || 0);
     if (el.statementNetReceivedTotal) el.statementNetReceivedTotal.textContent = formatMoney(summary.netReceivedTotal || 0);
     if (el.statementTotalCharged) el.statementTotalCharged.textContent = formatMoney(summary.totalCharged || 0);
     if (el.statementTxCount) el.statementTxCount.textContent = String(summary.transactionCount || 0);
+    if (el.statementExpenseTotal) el.statementExpenseTotal.textContent = formatMoney(expenseSummary.expenseTotal || 0);
+    if (el.statementNetAfterExpenses) el.statementNetAfterExpenses.textContent = formatMoney(expenseSummary.netAfterExpenses || 0);
+    if (el.statementExpenseCount) el.statementExpenseCount.textContent = String(expenseSummary.expenseCount || 0);
 
     const meta = data?.meta || {};
     const fromLabel = meta.from || state.statementFilters.from || "-";
@@ -5248,6 +6877,9 @@
       el.statementMeta.textContent = feeNote
         ? `Period: ${fromLabel} to ${toLabel}. ${statusHint}. ${feeNote}`
         : `Period: ${fromLabel} to ${toLabel}. ${statusHint}.`;
+    }
+    if (el.statementExpensesMeta) {
+      el.statementExpensesMeta.textContent = `${formatCount(expenseSummary.expenseCount || 0)} expense record(s) in this period.`;
     }
 
     renderStatementTables(data);
@@ -5362,6 +6994,7 @@
       renderDashboardRecent();
       toast("Fund created.", "success");
     } catch (err) {
+      if (err.status === 401) return; // apiRequest already triggered logout
       toast(err.message || "Could not create fund.", "error");
     } finally {
       setBusy(el.createFundBtn, false, "Creating...", "Create fund");
@@ -5498,7 +7131,9 @@
     if (!data) {
       state.qr = null;
       el.qrCard.className = "qr-card empty-state";
-      el.qrCard.innerHTML = "<p>Generate a QR code to start accepting donations quickly.</p>";
+      const copy = document.createElement("p");
+      copy.textContent = "Generate a QR code to start accepting donations quickly.";
+      el.qrCard.replaceChildren(copy);
       el.qrPayloadValue.value = "";
       el.qrDeepLink.value = "";
       el.qrWebLink.value = "";
@@ -5514,7 +7149,10 @@
     const qrImage = `https://api.qrserver.com/v1/create-qr-code/?size=420x420&data=${encodeURIComponent(qrRaw)}`;
 
     el.qrCard.className = "qr-card";
-    el.qrCard.innerHTML = `<img src="${escapeHtml(qrImage)}" alt="Donation QR" />`;
+    const img = document.createElement("img");
+    img.src = qrImage;
+    img.alt = "Donation QR";
+    el.qrCard.replaceChildren(img);
     el.qrPayloadValue.value = payloadString;
     el.qrDeepLink.value = data.deepLink || "";
     el.qrWebLink.value = data.webLink || "";
@@ -5572,68 +7210,157 @@
     await copyToClipboard(link, "Link copied for sharing.");
   }
 
+  function normalizeChurchLifeProfileForPeople(row = {}) {
+    return {
+      ...row,
+      id: row?.id || row?.memberPk || row?.member_pk || "",
+      memberPk: row?.memberPk || row?.member_pk || row?.id || "",
+      memberId: row?.memberId || row?.member_id || "",
+      fullName: row?.fullName || row?.personName || "",
+      phone: row?.phone || row?.memberPhone || "",
+      email: row?.email || row?.memberEmail || "",
+      role: row?.role || "member",
+      createdAt: row?.createdAt || row?.memberCreatedAt || row?.member_created_at || "",
+      updatedAt: row?.updatedAt || row?.profileUpdatedAt || row?.updated_at || "",
+    };
+  }
+
+  async function loadChurchLifePeopleFallback(query = {}) {
+    const data = await safeWorkspaceRequest(
+      () =>
+        apiRequest(
+          "/api/admin/church-life/member-profiles" +
+            buildQuery({
+              search: query.search || "",
+              limit: query.limit || 50,
+              offset: query.offset || 0,
+            })
+        ),
+      { profiles: [], meta: { count: 0, returned: 0, limit: query.limit || 50, offset: query.offset || 0 } }
+    );
+    const profiles = Array.isArray(data?.profiles) ? data.profiles.map(normalizeChurchLifeProfileForPeople) : [];
+    const role = String(query.role || "").trim().toLowerCase();
+    const filtered = role ? profiles.filter((row) => String(row?.role || "").trim().toLowerCase() === role) : profiles;
+    return {
+      members: filtered,
+      meta: {
+        ...(data?.meta || {}),
+        count: Number(data?.meta?.count || filtered.length),
+        returned: filtered.length,
+        limit: Number(data?.meta?.limit || query.limit || 50),
+        offset: Number(data?.meta?.offset || query.offset || 0),
+        source: "church-life",
+      },
+    };
+  }
+
   async function loadMembers() {
     state.memberRecordCache = {};
-    renderSkeletonRows(el.membersBody, 5, 6);
+    renderSkeletonRows(el.membersBody, 7, 6);
 
     const query = {
       search: state.memberFilters.search || "",
       role: state.memberFilters.role || "",
       limit: Math.max(1, Math.min(200, Number(state.memberFilters.limit || 50))),
-      offset: 0,
+      offset: Math.max(0, Number(state.memberMeta?.offset || 0)),
     };
 
     try {
-      const data = await apiRequest("/api/admin/members" + buildQuery(query));
-      const rows = (data && data.members) || [];
-      const meta = (data && data.meta) || { count: rows.length, returned: rows.length, limit: query.limit, offset: 0 };
+      let data = await apiRequest("/api/admin/members" + buildQuery(query));
+      let rows = applyMemberSort((data && data.members) || []);
+      let meta = (data && data.meta) || { count: rows.length, returned: rows.length, limit: query.limit, offset: query.offset };
+      if (!rows.length) {
+        const fallbackData = await loadChurchLifePeopleFallback(query);
+        const fallbackRows = applyMemberSort((fallbackData && fallbackData.members) || []);
+        if (fallbackRows.length) {
+          data = fallbackData;
+          rows = fallbackRows;
+          meta = fallbackData.meta || { count: fallbackRows.length, returned: fallbackRows.length, limit: query.limit, offset: query.offset };
+        }
+      }
       state.members = rows;
       state.memberMeta = meta;
 
       if (!rows.length) {
         state.selectedMemberId = "";
         state.pendingMemberRecordOpen = false;
-        renderEmpty(el.membersBody, 6, "No members found for current filters.");
+        renderEmpty(el.membersBody, 7, "No members found for current filters.");
         closeMemberRecordDialog();
         renderSelectedMemberDetail(null);
       } else {
         const canEditRoles = isChurchAdminRole(state.profile?.role);
-        el.membersBody.innerHTML = rows
-          .map((member) => {
+        renderRowsWithFragment(
+          el.membersBody,
+          rows.map((member) => {
+            const tr = document.createElement("tr");
             const roleLower = String(member.role || "member").toLowerCase();
             const roleClass = roleLower === "admin" ? "paid" : roleLower === "accountant" ? "pending" : "pending";
-            const dateOfBirth =
-              typeof member.dateOfBirth === "string"
-                ? member.dateOfBirth
-                : (typeof member.date_of_birth === "string" ? member.date_of_birth : "");
-            const roleCell = canEditRoles
-              ? `
-                <select class="role-inline-select" data-member-id="${escapeHtml(member.id)}" data-member-name="${escapeHtml(member.fullName || member.email || member.phone || "member")}" data-current-role="${escapeHtml(roleLower)}" ${member.id === state.profile?.id ? "disabled" : ""}>
-                  <option value="admin" ${roleLower === "admin" ? "selected" : ""}>Admin</option>
-                  <option value="accountant" ${roleLower === "accountant" ? "selected" : ""}>Accountant</option>
-                  <option value="member" ${roleLower === "member" ? "selected" : ""}>Member</option>
-                </select>
-              `
-              : `<span class="badge ${roleClass}">${escapeHtml(roleLower)}</span>`;
             const memberId = String(member.memberId || member.member_id || "").trim();
             const memberKey = memberRowKey(member);
-            return `
-              <tr data-member-id="${escapeHtml(memberKey)}" tabindex="0" aria-selected="false">
-                <td>
-                  <div class="member-row-cell">
-                    <strong class="member-row-name">${escapeHtml(member.fullName || "-")}</strong>
-                    ${memberId ? `<div class="member-row-subline">Member ID ${escapeHtml(memberId)}</div>` : ""}
-                  </div>
-                </td>
-                <td>${escapeHtml(member.phone || "-")}</td>
-                <td>${escapeHtml(member.email || "-")}</td>
-                <td>${escapeHtml(dateOfBirth || "-")}</td>
-                <td>${roleCell}</td>
-                <td>${escapeHtml(formatDate(member.createdAt || member.created_at))}</td>
-              </tr>
-            `;
+            tr.dataset.memberId = memberKey;
+            tr.tabIndex = 0;
+            tr.setAttribute("aria-selected", "false");
+            const nameTd = document.createElement("td");
+            const cell = document.createElement("div");
+            cell.className = "member-row-cell";
+            const strong = document.createElement("strong");
+            strong.className = "member-row-name";
+            strong.textContent = member.fullName || "-";
+            cell.appendChild(strong);
+            if (memberId) {
+              const sub = document.createElement("div");
+              sub.className = "member-row-subline";
+              sub.textContent = `Member ID ${memberId}`;
+              cell.appendChild(sub);
+            }
+            nameTd.appendChild(cell);
+            tr.appendChild(nameTd);
+            tr.appendChild(createTableCell(member.phone || "-"));
+            tr.appendChild(createTableCell(member.email || "-"));
+            const profileBits = joinWorkspaceBits([
+              member.memberId || member.member_id ? `ID ${member.memberId || member.member_id}` : "",
+              member.dateOfBirth || member.date_of_birth ? `DOB ${formatDateOnly(member.dateOfBirth || member.date_of_birth)}` : "",
+              member.suburb || member.city ? [member.suburb, member.city].filter(Boolean).join(", ") : "",
+              member.whatsappNumber ? `WhatsApp ${member.whatsappNumber}` : "",
+              member.occupation || "",
+              member.baptismStatus && String(member.baptismStatus).toUpperCase() !== "UNKNOWN"
+                ? `Baptism ${labelizeToken(member.baptismStatus, "")}`
+                : "",
+            ]);
+            tr.appendChild(createTableCell(profileBits || "-"));
+            const roleTd = document.createElement("td");
+            if (canEditRoles) {
+              const select = document.createElement("select");
+              select.className = "role-inline-select";
+              select.dataset.memberId = String(member.id || "");
+              select.dataset.memberName = String(member.fullName || member.email || member.phone || "member");
+              select.dataset.currentRole = roleLower;
+              select.disabled = member.id === state.profile?.id;
+              ADMIN_MEMBER_ROLE_OPTIONS.forEach(([value, label]) => {
+                const option = document.createElement("option");
+                option.value = value;
+                option.textContent = label;
+                option.selected = roleLower === value;
+                select.appendChild(option);
+              });
+              roleTd.appendChild(select);
+            } else {
+              roleTd.appendChild(createBadgeNode(roleClass, roleLower));
+            }
+            tr.appendChild(roleTd);
+            tr.appendChild(createTableCell(formatDate(member.createdAt || member.created_at)));
+            const actionTd = document.createElement("td");
+            actionTd.className = "member-actions-cell";
+            const detailsBtn = document.createElement("button");
+            detailsBtn.type = "button";
+            detailsBtn.className = "btn ghost member-manage-btn member-details-btn";
+            detailsBtn.setAttribute("data-member-detail-action", "open");
+            detailsBtn.textContent = "Details";
+            actionTd.appendChild(detailsBtn);
+            tr.appendChild(actionTd);
+            return tr;
           })
-          .join("");
+        );
 
         if (canEditRoles) {
           $$(".role-inline-select").forEach((select) => {
@@ -5692,24 +7419,368 @@
       }
 
       el.memberMeta.textContent = !rows.length
-        ? "No members match the current filters."
-        : `Showing ${rows.length} of ${Number(meta.count || rows.length)} members. Click a row to open the registered member record.`;
+        ? "0 total"
+        : `${formatCount(Number(meta.count || rows.length))} total`;
+      syncMemberSortUi();
+      updateMemberPager();
     } catch (err) {
       if (err.status === 404) {
         state.selectedMemberId = "";
         state.pendingMemberRecordOpen = false;
-        renderEmpty(el.membersBody, 6, "Members endpoint is not enabled yet on this deploy.");
-        el.memberMeta.textContent = "Members endpoint unavailable.";
+        renderEmpty(el.membersBody, 7, "Members endpoint is not enabled yet on this deploy.");
+        el.memberMeta.textContent = "Unavailable";
         closeMemberRecordDialog();
         renderSelectedMemberDetail(null);
+        syncMemberSortUi();
+        updateMemberPager();
         return;
       }
       throw err;
     }
   }
 
+  async function exportMembers() {
+    const query = {
+      search: state.memberFilters.search || "",
+      role: state.memberFilters.role || "",
+      limit: 5000,
+      offset: 0,
+    };
+    let data = await apiRequest("/api/admin/members" + buildQuery(query));
+    let rows = applyMemberSort((data && data.members) || []);
+    if (!rows.length) {
+      const fallbackData = await loadChurchLifePeopleFallback(query);
+      const fallbackRows = applyMemberSort((fallbackData && fallbackData.members) || []);
+      if (fallbackRows.length) {
+        data = fallbackData;
+        rows = fallbackRows;
+      }
+    }
+    const header = ["Name", "Member ID", "Phone", "Email", "Role", "Date of birth", "Suburb", "City", "WhatsApp", "Occupation", "Joined"];
+    const csv = [
+      header.join(","),
+      ...rows.map((member) =>
+        [
+          member?.fullName || "",
+          member?.memberId || member?.member_id || "",
+          member?.phone || "",
+          member?.email || "",
+          member?.role || "",
+          member?.dateOfBirth || member?.date_of_birth || "",
+          member?.suburb || "",
+          member?.city || "",
+          member?.whatsappNumber || "",
+          member?.occupation || "",
+          formatDate(member?.createdAt || member?.created_at),
+        ]
+          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
+          .join(",")
+      ),
+    ].join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `members-${isoTodayLocal()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function memberRowKey(member) {
     return String(member?.memberPk || member?.member_pk || member?.id || "").trim();
+  }
+
+  function memberProfileInitials(value) {
+    const normalized = String(value || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((token) => token.charAt(0).toUpperCase())
+      .join("");
+    return normalized || "CP";
+  }
+
+  function renderMemberProfileAvatar(name, profilePhotoDataUrl, size = "large") {
+    const label = String(name || "Member").trim() || "Member";
+    const photo = String(profilePhotoDataUrl || "").trim();
+    const sizeClass = size === "small" ? "people-member-avatar-small" : "people-member-avatar-large";
+    if (photo) {
+      return `
+        <span class="people-member-avatar ${sizeClass}">
+          <img src="${escapeHtml(photo)}" alt="${escapeHtml(label)}" loading="lazy" />
+        </span>
+      `;
+    }
+    return `
+      <span class="people-member-avatar ${sizeClass} people-member-avatar-fallback" aria-hidden="true">
+        ${escapeHtml(memberProfileInitials(label))}
+      </span>
+    `;
+  }
+
+  function createMemberProfileAvatarNode(name, profilePhotoDataUrl, size = "large") {
+    const label = String(name || "Member").trim() || "Member";
+    const photo = String(profilePhotoDataUrl || "").trim();
+    const sizeClass = size === "small" ? "people-member-avatar-small" : "people-member-avatar-large";
+    const avatar = document.createElement("span");
+    avatar.className = `people-member-avatar ${sizeClass}`;
+    if (photo) {
+      const img = document.createElement("img");
+      img.src = photo;
+      img.alt = label;
+      img.loading = "lazy";
+      avatar.appendChild(img);
+      return avatar;
+    }
+    avatar.classList.add("people-member-avatar-fallback");
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = memberProfileInitials(label);
+    return avatar;
+  }
+
+  function createMetaLineNode(text) {
+    const node = document.createElement("p");
+    node.className = "meta-line";
+    node.textContent = String(text || "").trim();
+    return node;
+  }
+
+  function createMemberDetailFact(label, value) {
+    const fact = document.createElement("div");
+    fact.className = "people-member-inline-fact";
+    const labelNode = document.createElement("span");
+    labelNode.textContent = label;
+    const valueNode = document.createElement("strong");
+    valueNode.textContent = value;
+    fact.append(labelNode, valueNode);
+    return fact;
+  }
+
+  function createLabeledField(label, control, extraClass = "") {
+    const wrapper = document.createElement("label");
+    wrapper.className = extraClass ? `field ${extraClass}` : "field";
+    const text = document.createElement("span");
+    text.textContent = label;
+    wrapper.append(text, control);
+    return wrapper;
+  }
+
+  function createInputControl({ name, type = "text", value = "", placeholder = "", required = false }) {
+    const input = document.createElement("input");
+    input.name = name;
+    input.type = type;
+    input.value = String(value || "");
+    if (placeholder) input.placeholder = placeholder;
+    if (required) input.required = true;
+    return input;
+  }
+
+  function createCheckboxField(label, name, checked) {
+    const wrapper = document.createElement("label");
+    wrapper.className = "field field-checkbox";
+    const input = document.createElement("input");
+    input.name = name;
+    input.type = "checkbox";
+    input.checked = checked === true;
+    const text = document.createElement("span");
+    text.textContent = label;
+    wrapper.append(input, text);
+    return wrapper;
+  }
+
+  function createTextareaField(label, name, value, rows = 5, placeholder = "") {
+    const textarea = document.createElement("textarea");
+    textarea.name = name;
+    textarea.rows = rows;
+    textarea.value = String(value || "");
+    if (placeholder) textarea.placeholder = placeholder;
+    return createLabeledField(label, textarea, "people-member-form-notes");
+  }
+
+  function createSelectField(label, name, value, options = []) {
+    const select = document.createElement("select");
+    select.name = name;
+    options.forEach((option) => {
+      const optionNode = document.createElement("option");
+      optionNode.value = String(option?.value || "");
+      optionNode.textContent = String(option?.label || option?.value || "");
+      optionNode.selected = String(value || "") === String(optionNode.value);
+      select.appendChild(optionNode);
+    });
+    return createLabeledField(label, select);
+  }
+
+  function createSummaryListNode(items = [], emptyMessage = "No additional details on this record yet.") {
+    const rows = items.filter((item) => String(item?.value || "").trim());
+    if (!rows.length) return createMetaLineNode(emptyMessage);
+    const list = document.createElement("dl");
+    list.className = "operations-followup-detail-facts";
+    rows.forEach((item) => {
+      const fact = document.createElement("div");
+      fact.className = "operations-followup-detail-fact";
+      const dt = document.createElement("dt");
+      dt.textContent = String(item.label || "");
+      const dd = document.createElement("dd");
+      dd.textContent = String(item.value || "");
+      fact.append(dt, dd);
+      list.appendChild(fact);
+    });
+    return list;
+  }
+
+  function createPeopleMemberChildrenNode(children = []) {
+    const activeChildren = children.filter((row) => row?.active !== false);
+    if (!activeChildren.length) return createMetaLineNode("No household children linked to this member record yet.");
+    const list = document.createElement("ul");
+    list.className = "operations-followup-detail-list";
+    activeChildren.slice(0, 8).forEach((row) => {
+      const item = document.createElement("li");
+      const strong = document.createElement("strong");
+      strong.textContent = String(row.childName || row.childMemberName || "Child");
+      item.appendChild(strong);
+      const meta = joinWorkspaceBits([
+        row.relationship ? labelizeToken(row.relationship, "") : "",
+        row.schoolGrade || "",
+        row.dateOfBirth ? formatDateOnly(row.dateOfBirth) : "",
+      ]);
+      if (meta) {
+        const span = document.createElement("span");
+        span.textContent = meta;
+        item.appendChild(span);
+      }
+      list.appendChild(item);
+    });
+    return list;
+  }
+
+  function createOperationsFollowupRelationshipsNode(relationships = []) {
+    const activeRelationships = relationships.filter((row) => row?.active !== false);
+    if (!activeRelationships.length) return createMetaLineNode("No extra family relationships on record.");
+    const list = document.createElement("ul");
+    list.className = "operations-followup-detail-list";
+    activeRelationships.slice(0, 5).forEach((row) => {
+      const item = document.createElement("li");
+      const related = row?.relatedMember || {};
+      const strong = document.createElement("strong");
+      strong.textContent = String(related.fullName || related.memberId || "Family member");
+      item.appendChild(strong);
+      const meta = joinWorkspaceBits([
+        row.relationshipType ? labelizeToken(row.relationshipType, "") : "",
+        related.phone || "",
+        related.email || "",
+      ]);
+      if (meta) {
+        const span = document.createElement("span");
+        span.textContent = meta;
+        item.appendChild(span);
+      }
+      list.appendChild(item);
+    });
+    return list;
+  }
+
+  function createOperationsFollowupActivityNode(record) {
+    const attendanceRows = Array.isArray(record?.attendance) ? record.attendance : [];
+    const latestAttendance = attendanceRows[0] || null;
+    const latestAttendanceLabel = latestAttendance
+      ? joinWorkspaceBits([
+          latestAttendance.serviceName || "",
+          latestAttendance.serviceDate ? formatDateOnly(latestAttendance.serviceDate) : "",
+          latestAttendance.checkedInAt ? "Checked in" : latestAttendance.apologyStatus ? labelizeToken(latestAttendance.apologyStatus, "") : "",
+        ])
+      : "";
+    const openFollowups = Array.isArray(record?.followups)
+      ? record.followups.filter((row) => !isDoneLikeStatus(row?.status)).length
+      : null;
+    const givingSummary = record?.giving?.summary || {};
+    return createSummaryListNode([
+      { label: "Latest attendance", value: latestAttendanceLabel || "No attendance context yet" },
+      { label: "Open follow-ups", value: openFollowups != null ? formatCount(openFollowups) : "" },
+      { label: "Giving total", value: Number.isFinite(Number(givingSummary?.totalAmount)) ? formatMoney(givingSummary.totalAmount) : "" },
+      { label: "Last gift", value: givingSummary?.lastGiftAt ? formatDate(givingSummary.lastGiftAt) : "" },
+    ]);
+  }
+
+  function createOperationsFollowupDetailSection(title, content, extraClass = "") {
+    const section = document.createElement("section");
+    section.className = extraClass
+      ? `operations-followup-detail-section ${extraClass}`
+      : "operations-followup-detail-section";
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    section.appendChild(heading);
+    if (Array.isArray(content)) {
+      content.forEach((node) => node && section.appendChild(node));
+    } else if (content) {
+      section.appendChild(content);
+    }
+    return section;
+  }
+
+  function createEmptyStateNode(message) {
+    const node = document.createElement("div");
+    node.className = "empty-state";
+    node.textContent = String(message || "");
+    return node;
+  }
+
+  function createBadgeNode(className, label) {
+    const badge = document.createElement("span");
+    badge.className = `badge ${className}`;
+    badge.textContent = String(label || "");
+    return badge;
+  }
+
+  function createHomeGrowthUpgradeNode(detail) {
+    const card = document.createElement("div");
+    card.className = "home-focus-card";
+    const copy = document.createElement("div");
+    copy.className = "home-focus-copy";
+    const chip = document.createElement("span");
+    chip.className = "home-focus-chip";
+    chip.textContent = "Growth insights";
+    const text = document.createElement("div");
+    text.className = "home-focus-text";
+    const heading = document.createElement("h2");
+    heading.textContent = "Unlock ChurPay Growth insights";
+    const para = document.createElement("p");
+    para.textContent = detail || "Activate Growth to bring church health and trend insights into Home.";
+    text.append(heading, para);
+    copy.append(chip, text);
+    const button = document.createElement("button");
+    button.className = "btn primary";
+    button.type = "button";
+    button.dataset.jumpTab = "settings";
+    button.textContent = "Open Growth setup";
+    card.append(copy, button);
+    return card;
+  }
+
+  function fillSelectWithSingleOption(select, label, disabled = true) {
+    if (!select) return;
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = String(label || "");
+    select.replaceChildren(option);
+    select.disabled = !!disabled;
+  }
+
+  function fillSelectWithOptions(select, rows, valueGetter, labelGetter, selectedValue = "") {
+    if (!select) return;
+    const fragment = document.createDocumentFragment();
+    (Array.isArray(rows) ? rows : []).forEach((row) => {
+      const option = document.createElement("option");
+      option.value = String(valueGetter(row) || "");
+      option.textContent = String(labelGetter(row) || "");
+      fragment.appendChild(option);
+    });
+    select.replaceChildren(fragment);
+    select.value = String(selectedValue || "");
+    select.disabled = false;
   }
 
   function currentMemberRow() {
@@ -5744,7 +7815,7 @@
         el.memberDetailMeta.textContent = "Open the full registered member record from the list below.";
       }
       el.memberDetailBody.classList.add("empty-state");
-      el.memberDetailBody.innerHTML =
+      el.memberDetailBody.textContent =
         "Select a member row to open contact details, address, household, children, and church activity in a full member record form.";
       return;
     }
@@ -5762,7 +7833,7 @@
 
     if (detailState?.loading) {
       el.memberDetailBody.classList.remove("empty-state");
-      el.memberDetailBody.innerHTML = `<p class="meta-line">Loading the full registered member record...</p>`;
+      el.memberDetailBody.replaceChildren(createMetaLineNode("Loading the full registered member record..."));
       return;
     }
 
@@ -5774,26 +7845,28 @@
 
     if (detailState?.unavailable || !detailState?.record) {
       el.memberDetailBody.classList.remove("empty-state");
-      el.memberDetailBody.innerHTML = `
-        <div class="people-member-detail-grid">
-          <section class="people-member-detail-section">
-            <h3>Member</h3>
-            ${formatOperationsFollowupSummaryList([
-              { label: "Member ID", value: row.memberId || "" },
-              { label: "Role", value: row.role ? labelizeToken(row.role, "") : "" },
-              { label: "Date of birth", value: basicDateOfBirth ? formatDateOnly(basicDateOfBirth) : "" },
-              { label: "Joined", value: row.createdAt || row.created_at ? formatDate(row.createdAt || row.created_at) : "" },
-            ])}
-          </section>
-          <section class="people-member-detail-section">
-            <h3>Contact</h3>
-            ${formatOperationsFollowupSummaryList([
-              { label: "Primary contact", value: basicContact || "No contact details on this record" },
-              { label: "Member detail", value: memberDetailUnavailableMessage(detailState?.error, "Full registered detail is unavailable right now.") },
-            ])}
-          </section>
-        </div>
-      `;
+      const grid = document.createElement("div");
+      grid.className = "people-member-detail-grid";
+      const memberSection = document.createElement("section");
+      memberSection.className = "people-member-detail-section";
+      const memberHeading = document.createElement("h3");
+      memberHeading.textContent = "Member";
+      memberSection.append(memberHeading, createSummaryListNode([
+        { label: "Member ID", value: row.memberId || "" },
+        { label: "Role", value: row.role ? labelizeToken(row.role, "") : "" },
+        { label: "Date of birth", value: basicDateOfBirth ? formatDateOnly(basicDateOfBirth) : "" },
+        { label: "Joined", value: row.createdAt || row.created_at ? formatDate(row.createdAt || row.created_at) : "" },
+      ]));
+      const contactSection = document.createElement("section");
+      contactSection.className = "people-member-detail-section";
+      const contactHeading = document.createElement("h3");
+      contactHeading.textContent = "Contact";
+      contactSection.append(contactHeading, createSummaryListNode([
+        { label: "Primary contact", value: basicContact || "No contact details on this record" },
+        { label: "Member detail", value: memberDetailUnavailableMessage(detailState?.error, "Full registered detail is unavailable right now.") },
+      ]));
+      grid.append(memberSection, contactSection);
+      el.memberDetailBody.replaceChildren(grid);
       return;
     }
 
@@ -5814,9 +7887,7 @@
       profile.householdName || "",
       profile.householdRole ? labelizeToken(profile.householdRole, "") : "",
     ]);
-    const addressLine = formatOperationsFollowupAddress(profile);
     const joinDate = member.joinDate || profile.joinDate || member.createdAt || row.createdAt || row.created_at || "";
-    const profileNotes = truncateWorkspaceCopy(profile.notes || "", 260);
     const ministryTags = Array.isArray(profile.ministryTags) ? profile.ministryTags : [];
 
     const dateOfBirthLabel = member.dateOfBirth
@@ -5828,191 +7899,189 @@
     const tagsValue = ministryTags.join(", ");
 
     el.memberDetailBody.classList.remove("empty-state");
-    el.memberDetailBody.innerHTML = `
-      <form class="people-member-record-form" data-member-record-form="true">
-        <div class="people-member-form-grid">
-          <section class="portal-form-section people-member-form-section people-member-form-section-wide">
-            <div class="portal-form-section-head people-member-form-section-head">
-              <div>
-                <p class="meta-line">Member record</p>
-                <h3>Identity and contact</h3>
-              </div>
-              <p class="meta-line">Role and date of birth stay read-only here. They are shown for context.</p>
-            </div>
-            <div class="people-member-readonly-strip">
-              <div class="people-member-inline-fact"><span>Member ID</span><strong>${escapeHtml(member.memberId || row.memberId || "-")}</strong></div>
-              <div class="people-member-inline-fact"><span>Role</span><strong>${escapeHtml(roleLabel || "-")}</strong></div>
-              <div class="people-member-inline-fact"><span>Date of birth</span><strong>${escapeHtml(dateOfBirthLabel)}</strong></div>
-            </div>
-            <div class="filter-grid compact-grid people-member-form-fields">
-              <label class="field">
-                <span>Full name</span>
-                <input name="fullName" type="text" value="${escapeHtml(member.fullName || row.fullName || "")}" required />
-              </label>
-              <label class="field">
-                <span>Phone</span>
-                <input name="phone" type="text" value="${escapeHtml(member.phone || row.phone || "")}" placeholder="0710000000" />
-              </label>
-              <label class="field">
-                <span>Email</span>
-                <input name="email" type="email" value="${escapeHtml(member.email || row.email || "")}" placeholder="member@church.org" />
-              </label>
-              <label class="field">
-                <span>Join date</span>
-                <input name="joinDate" type="date" value="${escapeHtml(toDateInputValue(joinDate))}" />
-              </label>
-            </div>
-          </section>
+    const form = document.createElement("form");
+    form.className = "people-member-record-form";
+    form.setAttribute("data-member-record-form", "true");
 
-          <section class="portal-form-section people-member-form-section">
-            <div class="portal-form-section-head people-member-form-section-head">
-              <div>
-                <p class="meta-line">Household</p>
-                <h3>Home details</h3>
-              </div>
-            </div>
-            <div class="filter-grid compact-grid people-member-form-fields">
-              <label class="field">
-                <span>Household name</span>
-                <input name="householdName" type="text" value="${escapeHtml(profile.householdName || "")}" />
-              </label>
-              <label class="field">
-                <span>Household role</span>
-                <input name="householdRole" type="text" value="${escapeHtml(profile.householdRole || "")}" placeholder="HEAD" />
-              </label>
-              <label class="field">
-                <span>Address line 1</span>
-                <input name="addressLine1" type="text" value="${escapeHtml(profile.addressLine1 || "")}" />
-              </label>
-              <label class="field">
-                <span>Address line 2</span>
-                <input name="addressLine2" type="text" value="${escapeHtml(profile.addressLine2 || "")}" />
-              </label>
-              <label class="field">
-                <span>Suburb</span>
-                <input name="suburb" type="text" value="${escapeHtml(profile.suburb || "")}" />
-              </label>
-              <label class="field">
-                <span>City</span>
-                <input name="city" type="text" value="${escapeHtml(profile.city || "")}" />
-              </label>
-              <label class="field">
-                <span>Province</span>
-                <input name="province" type="text" value="${escapeHtml(profile.province || "")}" />
-              </label>
-              <label class="field">
-                <span>Postal code</span>
-                <input name="postalCode" type="text" value="${escapeHtml(profile.postalCode || "")}" />
-              </label>
-              <label class="field">
-                <span>Country</span>
-                <input name="country" type="text" value="${escapeHtml(profile.country || "")}" />
-              </label>
-            </div>
-          </section>
+    const grid = document.createElement("div");
+    grid.className = "people-member-form-grid";
 
-          <section class="portal-form-section people-member-form-section">
-            <div class="portal-form-section-head people-member-form-section-head">
-              <div>
-                <p class="meta-line">Contacts</p>
-                <h3>Additional details</h3>
-              </div>
-            </div>
-            <div class="filter-grid compact-grid people-member-form-fields">
-              <label class="field">
-                <span>WhatsApp number</span>
-                <input name="whatsappNumber" type="text" value="${escapeHtml(profile.whatsappNumber || "")}" />
-              </label>
-              <label class="field">
-                <span>Alternate phone</span>
-                <input name="alternatePhone" type="text" value="${escapeHtml(profile.alternatePhone || "")}" />
-              </label>
-              <label class="field">
-                <span>Occupation</span>
-                <input name="occupation" type="text" value="${escapeHtml(profile.occupation || "")}" />
-              </label>
-              <label class="field">
-                <span>Emergency contact name</span>
-                <input name="emergencyContactName" type="text" value="${escapeHtml(profile.emergencyContactName || "")}" />
-              </label>
-              <label class="field">
-                <span>Emergency contact phone</span>
-                <input name="emergencyContactPhone" type="text" value="${escapeHtml(profile.emergencyContactPhone || "")}" />
-              </label>
-              <label class="field">
-                <span>Emergency contact relation</span>
-                <input name="emergencyContactRelation" type="text" value="${escapeHtml(profile.emergencyContactRelation || "")}" />
-              </label>
-            </div>
-          </section>
+    const identitySection = document.createElement("section");
+    identitySection.className = "portal-form-section people-member-form-section people-member-form-section-wide";
+    const identityHead = document.createElement("div");
+    identityHead.className = "portal-form-section-head people-member-form-section-head";
+    const identityHero = document.createElement("div");
+    identityHero.className = "people-member-identity-hero";
+    identityHero.append(
+      createMemberProfileAvatarNode(member.fullName || row.fullName || "", profile.profilePhotoDataUrl, "large"),
+      (() => {
+        const wrapper = document.createElement("div");
+        wrapper.append(createMetaLineNode("Member record"), (() => {
+          const heading = document.createElement("h3");
+          heading.textContent = "Identity and contact";
+          return heading;
+        })());
+        return wrapper;
+      })()
+    );
+    identityHead.append(
+      identityHero,
+      createMetaLineNode("Role and date of birth stay read-only here. They are shown for context.")
+    );
+    const readonlyStrip = document.createElement("div");
+    readonlyStrip.className = "people-member-readonly-strip";
+    readonlyStrip.append(
+      createMemberDetailFact("Member ID", String(member.memberId || row.memberId || "-")),
+      createMemberDetailFact("Role", String(roleLabel || "-")),
+      createMemberDetailFact("Date of birth", String(dateOfBirthLabel))
+    );
+    const identityFields = document.createElement("div");
+    identityFields.className = "filter-grid compact-grid people-member-form-fields";
+    identityFields.append(
+      createLabeledField("Full name", createInputControl({ name: "fullName", value: member.fullName || row.fullName || "", required: true })),
+      createLabeledField("Phone", createInputControl({ name: "phone", value: member.phone || row.phone || "", placeholder: "0710000000" })),
+      createLabeledField("Email", createInputControl({ name: "email", type: "email", value: member.email || row.email || "", placeholder: "member@church.org" })),
+      createLabeledField("Join date", createInputControl({ name: "joinDate", type: "date", value: toDateInputValue(joinDate) }))
+    );
+    identitySection.append(identityHead, readonlyStrip, identityFields);
 
-          <section class="portal-form-section people-member-form-section">
-            <div class="portal-form-section-head people-member-form-section-head">
-              <div>
-                <p class="meta-line">Church profile</p>
-                <h3>Membership details</h3>
-              </div>
-            </div>
-            <div class="filter-grid compact-grid people-member-form-fields">
-              <label class="field">
-                <span>Baptism status</span>
-                <select name="baptismStatus">
-                  <option value="UNKNOWN" ${baptismStatus === "UNKNOWN" ? "selected" : ""}>Unknown</option>
-                  <option value="YES" ${baptismStatus === "YES" ? "selected" : ""}>Yes</option>
-                  <option value="NO" ${baptismStatus === "NO" ? "selected" : ""}>No</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Ministry tags</span>
-                <input name="ministryTags" type="text" value="${escapeHtml(tagsValue)}" placeholder="ushers, choir, youth" />
-              </label>
-              <label class="field field-checkbox">
-                <input name="consentData" type="checkbox" ${profile.consentData ? "checked" : ""} />
-                <span>Data consent</span>
-              </label>
-              <label class="field field-checkbox">
-                <input name="consentContact" type="checkbox" ${profile.consentContact ? "checked" : ""} />
-                <span>Contact consent</span>
-              </label>
-              <label class="field people-member-form-notes">
-                <span>Notes</span>
-                <textarea name="notes" rows="5" placeholder="Member notes, pastoral context, or registration detail">${escapeHtml(notesValue)}</textarea>
-              </label>
-            </div>
-          </section>
+    const homeSection = document.createElement("section");
+    homeSection.className = "portal-form-section people-member-form-section";
+    const homeHead = document.createElement("div");
+    homeHead.className = "portal-form-section-head people-member-form-section-head";
+    homeHead.append((() => {
+      const wrapper = document.createElement("div");
+      wrapper.append(createMetaLineNode("Household"), (() => {
+        const heading = document.createElement("h3");
+        heading.textContent = "Home details";
+        return heading;
+      })());
+      return wrapper;
+    })());
+    const homeFields = document.createElement("div");
+    homeFields.className = "filter-grid compact-grid people-member-form-fields";
+    homeFields.append(
+      createLabeledField("Household name", createInputControl({ name: "householdName", value: profile.householdName || "" })),
+      createLabeledField("Household role", createInputControl({ name: "householdRole", value: profile.householdRole || "", placeholder: "HEAD" })),
+      createLabeledField("Address line 1", createInputControl({ name: "addressLine1", value: profile.addressLine1 || "" })),
+      createLabeledField("Address line 2", createInputControl({ name: "addressLine2", value: profile.addressLine2 || "" })),
+      createLabeledField("Suburb", createInputControl({ name: "suburb", value: profile.suburb || "" })),
+      createLabeledField("City", createInputControl({ name: "city", value: profile.city || "" })),
+      createLabeledField("Province", createInputControl({ name: "province", value: profile.province || "" })),
+      createLabeledField("Postal code", createInputControl({ name: "postalCode", value: profile.postalCode || "" })),
+      createLabeledField("Country", createInputControl({ name: "country", value: profile.country || "" }))
+    );
+    homeSection.append(homeHead, homeFields);
 
-          <section class="portal-form-section people-member-detail-section people-member-detail-section-wide">
-            <div class="portal-form-section-head people-member-form-section-head">
-              <div>
-                <p class="meta-line">Household and family</p>
-                <h3>Household children</h3>
-              </div>
-              <button type="button" class="btn ghost people-member-section-action" data-member-children-action="open">Open Children&apos;s Church</button>
-            </div>
-            <p class="meta-line">These are household child profiles linked to this member as parent or guardian.</p>
-            <div class="people-member-detail-stack">
-              <div>
-                ${formatPeopleMemberChildren(children)}
-              </div>
-              <div>
-                <p class="meta-line">Relationships</p>
-                ${formatOperationsFollowupRelationships(relationships)}
-              </div>
-            </div>
-          </section>
+    const contactSection = document.createElement("section");
+    contactSection.className = "portal-form-section people-member-form-section";
+    const contactHead = document.createElement("div");
+    contactHead.className = "portal-form-section-head people-member-form-section-head";
+    contactHead.append((() => {
+      const wrapper = document.createElement("div");
+      wrapper.append(createMetaLineNode("Contacts"), (() => {
+        const heading = document.createElement("h3");
+        heading.textContent = "Additional details";
+        return heading;
+      })());
+      return wrapper;
+    })());
+    const contactFields = document.createElement("div");
+    contactFields.className = "filter-grid compact-grid people-member-form-fields";
+    contactFields.append(
+      createLabeledField("WhatsApp number", createInputControl({ name: "whatsappNumber", value: profile.whatsappNumber || "" })),
+      createLabeledField("Alternate phone", createInputControl({ name: "alternatePhone", value: profile.alternatePhone || "" })),
+      createLabeledField("Occupation", createInputControl({ name: "occupation", value: profile.occupation || "" })),
+      createLabeledField("Emergency contact name", createInputControl({ name: "emergencyContactName", value: profile.emergencyContactName || "" })),
+      createLabeledField("Emergency contact phone", createInputControl({ name: "emergencyContactPhone", value: profile.emergencyContactPhone || "" })),
+      createLabeledField("Emergency contact relation", createInputControl({ name: "emergencyContactRelation", value: profile.emergencyContactRelation || "" }))
+    );
+    contactSection.append(contactHead, contactFields);
 
-          <section class="portal-form-section people-member-detail-section">
-            <h3>Recent activity</h3>
-            ${formatOperationsFollowupActivity(record)}
-          </section>
-        </div>
+    const membershipSection = document.createElement("section");
+    membershipSection.className = "portal-form-section people-member-form-section";
+    const membershipHead = document.createElement("div");
+    membershipHead.className = "portal-form-section-head people-member-form-section-head";
+    membershipHead.append((() => {
+      const wrapper = document.createElement("div");
+      wrapper.append(createMetaLineNode("Church profile"), (() => {
+        const heading = document.createElement("h3");
+        heading.textContent = "Membership details";
+        return heading;
+      })());
+      return wrapper;
+    })());
+    const membershipFields = document.createElement("div");
+    membershipFields.className = "filter-grid compact-grid people-member-form-fields";
+    membershipFields.append(
+      createSelectField("Baptism status", "baptismStatus", baptismStatus, [
+        { value: "UNKNOWN", label: "Unknown" },
+        { value: "YES", label: "Yes" },
+        { value: "NO", label: "No" },
+      ]),
+      createLabeledField("Ministry tags", createInputControl({ name: "ministryTags", value: tagsValue, placeholder: "ushers, choir, youth" })),
+      createCheckboxField("Data consent", "consentData", profile.consentData),
+      createCheckboxField("Contact consent", "consentContact", profile.consentContact),
+      createTextareaField("Notes", "notes", notesValue, 5, "Member notes, pastoral context, or registration detail")
+    );
+    membershipSection.append(membershipHead, membershipFields);
 
-        <div class="people-member-form-actions">
-          <button type="reset" class="btn ghost">Reset</button>
-          <button type="submit" class="btn primary" data-member-save-btn="true">Save member record</button>
-        </div>
-      </form>
-    `;
+    const familySection = document.createElement("section");
+    familySection.className = "portal-form-section people-member-detail-section people-member-detail-section-wide";
+    const familyHead = document.createElement("div");
+    familyHead.className = "portal-form-section-head people-member-form-section-head";
+    familyHead.append(
+      (() => {
+        const wrapper = document.createElement("div");
+        wrapper.append(createMetaLineNode("Household and family"), (() => {
+          const heading = document.createElement("h3");
+          heading.textContent = "Household children";
+          return heading;
+        })());
+        return wrapper;
+      })(),
+      (() => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn ghost people-member-section-action";
+        button.setAttribute("data-member-children-action", "open");
+        button.textContent = "Open Children's Church";
+        return button;
+      })()
+    );
+    const familyIntro = createMetaLineNode("These are household child profiles linked to this member as parent or guardian.");
+    const familyStack = document.createElement("div");
+    familyStack.className = "people-member-detail-stack";
+    const childrenWrap = document.createElement("div");
+    childrenWrap.append(createPeopleMemberChildrenNode(children));
+    const relationshipsWrap = document.createElement("div");
+    relationshipsWrap.append(createMetaLineNode("Relationships"), createOperationsFollowupRelationshipsNode(relationships));
+    familyStack.append(childrenWrap, relationshipsWrap);
+    familySection.append(familyHead, familyIntro, familyStack);
+
+    const activitySection = document.createElement("section");
+    activitySection.className = "portal-form-section people-member-detail-section";
+    const activityHeading = document.createElement("h3");
+    activityHeading.textContent = "Recent activity";
+    activitySection.append(activityHeading, createOperationsFollowupActivityNode(record));
+
+    grid.append(identitySection, homeSection, contactSection, membershipSection, familySection, activitySection);
+
+    const actions = document.createElement("div");
+    actions.className = "people-member-form-actions";
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "reset";
+    resetBtn.className = "btn ghost";
+    resetBtn.textContent = "Reset";
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "btn primary";
+    saveBtn.setAttribute("data-member-save-btn", "true");
+    saveBtn.textContent = "Save member record";
+    actions.append(resetBtn, saveBtn);
+
+    form.append(grid, actions);
+    el.memberDetailBody.replaceChildren(form);
   }
 
   async function submitSelectedMemberDetailForm(formEl) {
@@ -6244,12 +8313,19 @@
     if (el.requestGrowthActivationBtn) {
       const nextAction = normalized.nextAction || inferGrowthNextAction(normalized.status);
       let label = "Activate ChurPay Growth";
-      if (nextAction === "PAYFAST_CHECKOUT") label = "Continue activation";
+      if (nextAction === "PAYSTACK_CHECKOUT" || nextAction === "PAYFAST_CHECKOUT") label = "Continue activation";
       if (nextAction === "UPDATE_PAYMENT") label = "Update Growth payment";
       if (nextAction === "RENEW") label = "Renew ChurPay Growth";
       if (nextAction === "NONE") label = "Growth is active";
       el.requestGrowthActivationBtn.textContent = label;
       el.requestGrowthActivationBtn.disabled = !isChurchAdminRole(state.profile?.role) || nextAction === "NONE";
+    }
+
+    if (el.cancelGrowthSubscriptionBtn) {
+      const canCancel = isChurchAdminRole(state.profile?.role) && ["ACTIVE", "TRIALING", "PAST_DUE", "GRACE"].includes(normalized.status);
+      el.cancelGrowthSubscriptionBtn.classList.toggle("hidden", !canCancel);
+      el.cancelGrowthSubscriptionBtn.textContent = normalized.status === "TRIALING" ? "Cancel trial" : "Cancel renewal";
+      el.cancelGrowthSubscriptionBtn.disabled = !canCancel;
     }
   }
 
@@ -6317,6 +8393,47 @@
     }
   }
 
+  async function cancelGrowthSubscription() {
+    if (!isChurchAdminRole(state.profile?.role)) {
+      toast("Only church admins can cancel ChurPay Growth.", "error");
+      return;
+    }
+    const current = state.growthSubscription || {};
+    const confirmed = await confirmAction({
+      title: current.status === "TRIALING" ? "Cancel Growth trial" : "Cancel Growth renewal",
+      body:
+        current.status === "TRIALING"
+          ? "Cancel this Growth trial? Church Life tools will lock when cancellation is applied."
+          : "Cancel future Growth renewals? If the church has a paid period, access stays active until the period ends.",
+      okLabel: current.status === "TRIALING" ? "Cancel trial" : "Cancel renewal",
+      okVariant: "danger",
+    });
+    if (!confirmed) return;
+
+    const button = el.cancelGrowthSubscriptionBtn;
+    const previousLabel = button?.textContent || "Cancel renewal";
+    try {
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Cancelling...";
+      }
+      const data = await apiRequest("/api/admin/church-operations/subscription/cancel", {
+        method: "POST",
+        body: {},
+      });
+      renderGrowthSubscription(data);
+      toast("Growth renewal cancelled.", "success");
+    } catch (err) {
+      toast(err?.message || "Could not cancel Growth renewal.", "error", 5200);
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = previousLabel;
+      }
+      if (state.growthSubscription) renderGrowthSubscription(state.growthSubscription);
+    }
+  }
+
   function calculatePercentDelta(currentValue, previousValue) {
     const current = Number(currentValue || 0);
     const previous = Number(previousValue || 0);
@@ -6342,6 +8459,15 @@
   function isDoneLikeStatus(value) {
     const key = String(value || "").trim().toUpperCase();
     return ["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"].includes(key);
+  }
+
+  const STAFF_FOLLOWUP_SUBJECT_ROLES = new Set(["admin", "accountant", "finance", "pastor", "volunteer", "usher", "teacher", "prayer_team_lead", "super"]);
+
+  function isCareFollowupSubjectVisible(row) {
+    const role = String(row?.memberRole || row?.role || "")
+      .trim()
+      .toLowerCase();
+    return !role || role === "member" || !STAFF_FOLLOWUP_SUBJECT_ROLES.has(role);
   }
 
   function operationsMetricDisplay(value) {
@@ -6383,10 +8509,16 @@
           totalAttendance: Number.isFinite(attendance) ? attendance : null,
           childrenCount: Number.isFinite(children) ? children : null,
           firstTimeGuests: Number.isFinite(visitors) ? visitors : null,
+          updatedAt: row?.updatedAt || null,
+          createdAt: row?.createdAt || null,
         };
       })
       .filter((row) => row.serviceDate || row.totalAttendance !== null)
-      .sort((left, right) => String(right?.serviceDate || "").localeCompare(String(left?.serviceDate || "")));
+      .sort((left, right) => {
+        const dateCompare = String(right?.serviceDate || "").localeCompare(String(left?.serviceDate || ""));
+        if (dateCompare !== 0) return dateCompare;
+        return String(right?.updatedAt || right?.createdAt || "").localeCompare(String(left?.updatedAt || left?.createdAt || ""));
+      });
     if (normalizedRows.length) return normalizedRows;
 
     const trendWeeks = Array.isArray(overviewData?.trend?.weeks) ? overviewData.trend.weeks : [];
@@ -6421,16 +8553,17 @@
     return historyRows.length ? "Attendance history is still settling." : "No attendance history yet.";
   }
 
-  function renderOperationsTrendChart(historyRows = []) {
-    if (!el.operationsTrendChart) return;
+  function renderOperationsTrendChart(historyRows = [], chartEl = el.operationsTrendChart) {
+    if (!chartEl) return;
+    const svgNs = "http://www.w3.org/2000/svg";
     const chartRows = historyRows
       .filter((row) => Number.isFinite(Number(row?.totalAttendance)))
       .slice(0, 6)
       .reverse();
 
     if (!chartRows.length) {
-      el.operationsTrendChart.className = "empty-state";
-      el.operationsTrendChart.textContent = "No attendance history yet";
+      chartEl.className = "empty-state";
+      chartEl.textContent = "No attendance history yet";
       return;
     }
 
@@ -6455,35 +8588,73 @@
     });
     const pointList = points.map((point) => `${point.x},${point.y}`).join(" ");
 
-    el.operationsTrendChart.className = "";
-    el.operationsTrendChart.innerHTML = `
-      <svg viewBox="0 0 ${width} ${height}" width="100%" height="160" role="img" aria-label="Attendance trend for the last ${chartRows.length} services">
-        <line x1="${padX}" y1="${height - padBottom}" x2="${width - padX}" y2="${height - padBottom}" stroke="${axisColor}" stroke-width="1" />
-        <polyline fill="none" stroke="#0ea5a3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${pointList}" />
-        ${points
-          .map(
-            (point) => `
-              <circle cx="${point.x}" cy="${point.y}" r="4" fill="${pointFill}" stroke="#0ea5a3" stroke-width="2"></circle>
-              <text x="${point.x}" y="${height - 12}" text-anchor="middle" font-size="10" fill="${labelColor}">${escapeHtml(
-                formatDateShort(point.row?.serviceDate)
-              )}</text>
-            `
-          )
-          .join("")}
-      </svg>
-      <p class="meta-line">Last ${formatCount(chartRows.length)} recorded service${chartRows.length === 1 ? "" : "s"}.</p>
-    `;
+    chartEl.className = "";
+    const svg = document.createElementNS(svgNs, "svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("width", "100%");
+    svg.setAttribute("height", "160");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `Attendance trend for the last ${chartRows.length} services`);
+
+    const axis = document.createElementNS(svgNs, "line");
+    axis.setAttribute("x1", String(padX));
+    axis.setAttribute("y1", String(height - padBottom));
+    axis.setAttribute("x2", String(width - padX));
+    axis.setAttribute("y2", String(height - padBottom));
+    axis.setAttribute("stroke", axisColor);
+    axis.setAttribute("stroke-width", "1");
+    svg.appendChild(axis);
+
+    const polyline = document.createElementNS(svgNs, "polyline");
+    polyline.setAttribute("fill", "none");
+    polyline.setAttribute("stroke", "#09A895");
+    polyline.setAttribute("stroke-width", "3");
+    polyline.setAttribute("stroke-linecap", "round");
+    polyline.setAttribute("stroke-linejoin", "round");
+    polyline.setAttribute("points", pointList);
+    svg.appendChild(polyline);
+
+    points.forEach((point) => {
+      const circle = document.createElementNS(svgNs, "circle");
+      circle.setAttribute("cx", String(point.x));
+      circle.setAttribute("cy", String(point.y));
+      circle.setAttribute("r", "4");
+      circle.setAttribute("fill", pointFill);
+      circle.setAttribute("stroke", "#09A895");
+      circle.setAttribute("stroke-width", "2");
+      svg.appendChild(circle);
+
+      const text = document.createElementNS(svgNs, "text");
+      text.setAttribute("x", String(point.x));
+      text.setAttribute("y", String(height - 12));
+      text.setAttribute("text-anchor", "middle");
+      text.setAttribute("font-size", "10");
+      text.setAttribute("fill", labelColor);
+      text.textContent = formatDateShort(point.row?.serviceDate);
+      svg.appendChild(text);
+    });
+
+    const meta = document.createElement("p");
+    meta.className = "meta-line";
+    meta.textContent = `Last ${formatCount(chartRows.length)} recorded service${chartRows.length === 1 ? "" : "s"}.`;
+    chartEl.replaceChildren(svg, meta);
   }
 
-  function renderOperationsOverview(overviewData, followupsData, attendanceData, servicesData = {}) {
+  function renderOperationsOverview(overviewData, followupsData, attendanceData, servicesData = {}, groupsData = {}, prayerData = {}) {
     const attention = overviewData?.attention || {};
     const snapshot = overviewData?.snapshot || {};
-    const followups = Array.isArray(followupsData?.followups) ? followupsData.followups : [];
+    const followups = Array.isArray(followupsData?.followups)
+      ? followupsData.followups.filter(isCareFollowupSubjectVisible)
+      : [];
     const historyRows = operationsAttendanceHistoryRows(attendanceData, overviewData);
     const currentRow = historyRows[0] || null;
     const previousRow = historyRows[1] || null;
     const visitorFollowups = operationsVisitorFollowupRows(followups);
     const openCareRows = followups.filter((row) => !isDoneLikeStatus(row?.status));
+    const activeGroups = Array.isArray(groupsData?.groups) ? groupsData.groups.filter((row) => row?.active !== false) : [];
+    const openPrayerRows = Array.isArray(prayerData?.prayerRequests)
+      ? prayerData.prayerRequests.filter((row) => String(row?.status || "").trim().toUpperCase() !== "CLOSED")
+      : [];
     const primaryService = pickHomePrimaryService(servicesData);
     const primaryServiceStatus = primaryService ? churchLifeServiceStatus(primaryService) : null;
     const attendanceValue =
@@ -6493,37 +8664,33 @@
           ? Number(snapshot.attendanceThisSunday || 0)
           : null;
     const childrenValue = currentRow?.childrenCount != null ? currentRow.childrenCount : null;
-    const firstTimeVisitorsValue =
-      currentRow?.firstTimeGuests != null
-        ? currentRow.firstTimeGuests
-        : !overviewData?.unavailable && attention.firstTimeGuests != null
-          ? Number(attention.firstTimeGuests || 0)
-          : null;
-    const visitorFollowupsValue = followupsData?.unavailable ? null : visitorFollowups.length;
+    const careCasesValue = followupsData?.unavailable ? null : openCareRows.length;
+    const groupsValue = groupsData?.unavailable ? null : activeGroups.length;
+    const prayerValue = prayerData?.unavailable ? null : openPrayerRows.length;
 
     if (el.operationsAttendance) el.operationsAttendance.textContent = operationsMetricDisplay(attendanceValue);
     if (el.operationsAttendanceDelta) {
-      el.operationsAttendanceDelta.textContent = operationsDeltaLabel(attendanceValue, previousRow?.totalAttendance);
+      el.operationsAttendanceDelta.textContent = currentRow?.serviceDate
+        ? formatDateOnly(currentRow.serviceDate)
+        : operationsDeltaLabel(attendanceValue, previousRow?.totalAttendance);
     }
-    if (el.operationsChildren) el.operationsChildren.textContent = operationsMetricDisplay(childrenValue);
+    if (el.operationsChildren) el.operationsChildren.textContent = operationsMetricDisplay(careCasesValue);
     if (el.operationsChildrenDelta) {
-      el.operationsChildrenDelta.textContent = operationsDeltaLabel(childrenValue, previousRow?.childrenCount);
+      el.operationsChildrenDelta.textContent = careCasesValue == null ? "No data yet" : `${formatCount(careCasesValue)} open`;
     }
-    if (el.operationsVisitors) el.operationsVisitors.textContent = operationsMetricDisplay(firstTimeVisitorsValue);
+    if (el.operationsVisitors) el.operationsVisitors.textContent = operationsMetricDisplay(groupsValue);
     if (el.operationsVisitorsDelta) {
-      el.operationsVisitorsDelta.textContent = operationsDeltaLabel(firstTimeVisitorsValue, previousRow?.firstTimeGuests);
+      el.operationsVisitorsDelta.textContent = groupsValue == null ? "No data yet" : `${formatCount(groupsValue)} active`;
     }
     if (el.operationsVisitorFollowups) {
-      el.operationsVisitorFollowups.textContent = operationsMetricDisplay(visitorFollowupsValue);
+      el.operationsVisitorFollowups.textContent = operationsMetricDisplay(prayerValue);
     }
     if (el.operationsVisitorFollowupsMeta) {
-      el.operationsVisitorFollowupsMeta.textContent = followupsData?.unavailable
-        ? followupsData?.error || "Visitor follow-up state is unavailable right now."
-        : visitorFollowupsValue == null
-          ? "Open visitor calls will show here"
-          : visitorFollowupsValue === 0
-            ? "No open visitor follow-ups right now"
-            : "Visitor calls still waiting for a response";
+      el.operationsVisitorFollowupsMeta.textContent = prayerData?.unavailable
+        ? prayerData?.error || "Prayer state is unavailable right now."
+        : prayerValue === 0
+          ? "No active prayer requests right now"
+          : `${formatCount(prayerValue)} active`;
     }
 
     if (el.operationsOverviewServiceTitle) {
@@ -6547,7 +8714,7 @@
     if (el.operationsOverviewServiceNote) {
       let note = "Use Services & Check-ins for live church flow, then open Attendance once the service totals are ready.";
       if (primaryService?.checkInOpen) {
-        note = "Check-in is already live. Open the door desk or kids desk now to keep the service moving.";
+        note = "Live check-in management. Review attendance, manage children, and track volunteers.";
       } else if (primaryService?.published === false) {
         note = "This service is still in draft. Publish it from Services & Check-ins before the team starts working from it.";
       } else if (primaryService?.isClosed) {
@@ -6562,19 +8729,17 @@
       el.operationsOverviewPrimaryBtn.dataset.action = primaryAction;
       el.operationsOverviewPrimaryBtn.dataset.serviceId = String(primaryService?.id || "").trim();
       el.operationsOverviewPrimaryBtn.textContent = primaryService?.checkInOpen
-        ? "Open door desk"
+        ? "Start check-in"
         : primaryService
-          ? "Manage service"
+          ? "Start check-in"
           : "Create service";
     }
     if (el.operationsOverviewSecondaryBtn) {
       el.operationsOverviewSecondaryBtn.dataset.action = "attendance";
-      el.operationsOverviewSecondaryBtn.textContent = "Open attendance";
+      el.operationsOverviewSecondaryBtn.textContent = "Manage service";
     }
     if (el.operationsOverviewActionsMeta) {
-      el.operationsOverviewActionsMeta.textContent = followupsData?.unavailable
-        ? "Choose the next ministry task, then open the matching workspace."
-        : `${formatCount(openCareRows.length)} open care item(s) and ${formatCount(visitorFollowups.length)} visitor follow-up item(s) are visible right now.`;
+      el.operationsOverviewActionsMeta.textContent = "Create and manage services, check-in desk, children workflow, and care from one calm workspace.";
     }
     if (el.operationsOverviewServicesBtn) {
       el.operationsOverviewServicesBtn.dataset.action = "services";
@@ -6585,7 +8750,7 @@
     }
     if (el.operationsOverviewCareBtn) {
       el.operationsOverviewCareBtn.dataset.action = "care";
-      el.operationsOverviewCareBtn.textContent = openCareRows.length > 0 ? "Review Care" : "Open Care";
+      el.operationsOverviewCareBtn.textContent = "Care";
     }
     if (el.operationsOverviewCommsBtn) {
       const commsEntry = visitorFollowups.length > 0 ? "visitors" : "followups";
@@ -6600,10 +8765,10 @@
     }
     if (el.operationsOverviewQueueMeta) {
       el.operationsOverviewQueueMeta.textContent = followupsData?.unavailable
-        ? followupsData?.error || "Care queue is unavailable right now."
+        ? "Unavailable"
         : openCareRows.length > 0
-          ? `${formatCount(openCareRows.length)} care item(s) still need a response. Use Care for context and Comms for live follow-up work.`
-          : "Use Care for ministry context and Comms for the live follow-up queue.";
+          ? `${formatCount(openCareRows.length)} open`
+          : "0 open";
     }
 
     if (el.operationsMeta) {
@@ -6618,23 +8783,8 @@
       if (overviewData?.unavailable) {
         parts.push(overviewData?.error || "Church Life overview is unavailable right now.");
       } else {
-        parts.push(primaryService?.serviceName ? `${primaryService.serviceName} is the next active service in Church Life.` : "Start with the next live church task.");
-        if (firstTimeVisitorsValue == null) {
-          parts.push("Visitor activity will appear here once attendance is recorded.");
-        } else if (visitorFollowupsValue == null) {
-          parts.push(`${formatCount(firstTimeVisitorsValue)} first-time visitor(s) were recorded, but follow-up state is unavailable right now.`);
-        } else {
-          parts.push(
-            `${formatCount(firstTimeVisitorsValue)} first-time visitor(s) recorded, ${formatCount(
-              visitorFollowupsValue
-            )} still need follow-up.`
-          );
-        }
-        parts.push(
-          `Giving health: ${String(snapshot.givingHealth || "stable").toLowerCase()}. 4-week retention: ${Math.round(
-            Number(overviewData?.trend?.retention4w || 0) * 100
-          )}%.`
-        );
+        parts.push(primaryService?.serviceName ? `${primaryService.serviceName} is the next active service in Church Life.` : "Live ministry flow at a glance.");
+        parts.push(`${formatCount(openCareRows.length)} open care case(s), ${formatCount(activeGroups.length)} active group(s), and ${formatCount(openPrayerRows.length)} prayer request(s).`);
       }
       if (followupsData?.unavailable) parts.push("Care queue is limited on this deploy.");
       el.operationsMeta.textContent = parts.join(" ");
@@ -6644,40 +8794,72 @@
 
     if (el.operationsTrendBody) {
       if (!historyRows.length) {
-        renderEmpty(el.operationsTrendBody, 2, "No attendance history yet.");
+        renderEmpty(el.operationsTrendBody, 4, "No attendance history yet.");
       } else {
-        el.operationsTrendBody.innerHTML = historyRows
-          .slice(0, 6)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.serviceName || "Recorded service")}<div class="table-note">${escapeHtml(
-                formatDateOnly(row.serviceDate)
-              )}</div></td>
-              <td>${escapeHtml(operationsMetricDisplay(row.totalAttendance))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsTrendBody,
+          historyRows.slice(0, 6).map((row) => {
+            const tr = document.createElement("tr");
+            const serviceMatch = Array.isArray(servicesData?.services)
+              ? servicesData.services.find(
+                  (service) =>
+                    String(service?.serviceDate || "") === String(row?.serviceDate || "") &&
+                    String(service?.serviceName || "").trim() === String(row?.serviceName || "").trim()
+                )
+              : null;
+            const statusLabel = serviceMatch
+              ? churchLifeServiceStatus(serviceMatch).label
+              : String(row?.serviceDate || "") >= isoTodayLocal()
+                ? "Active"
+                : "Closed";
+            tr.appendChild(createTableCell(row.serviceName || "Recorded service"));
+            tr.appendChild(createTableCell(formatDateOnly(row.serviceDate)));
+            tr.appendChild(createTableCell(operationsMetricDisplay(row.totalAttendance)));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(statusLabel), statusLabel));
+            tr.appendChild(statusTd);
+            return tr;
+          })
+        );
       }
     }
 
     if (el.operationsQueueBody) {
       if (!openCareRows.length) {
-        renderEmpty(
-          el.operationsQueueBody,
-          3,
-          followupsData?.unavailable ? followupsData?.error || "Care queue is unavailable." : "No follow-ups due right now."
-        );
+        renderEmpty(el.operationsQueueBody, 3, followupsData?.unavailable ? followupsData?.error || "Care queue is unavailable." : "No follow-ups due right now.");
       } else {
-        el.operationsQueueBody.innerHTML = openCareRows
-          .slice(0, 8)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.title || row.personName || row.visitorName || "Follow-up")}</td>
-              <td><span class="badge ${workspaceBadgeClass(row.status)}">${escapeHtml(String(row.status || "OPEN"))}</span></td>
-              <td>${escapeHtml(formatDateOnly(row.dueAt || row.createdAt))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsQueueBody,
+          openCareRows.slice(0, 8).map((row) => {
+            const tr = document.createElement("tr");
+            const personName = row.personName || row.visitorName || row.memberId || "Member";
+            const title = row.title || formatFollowupTypeLabel(row.followupType) || "Care case";
+            const showSubline = title && title !== personName;
+            tr.dataset.overviewFollowupId = String(row?.id || "");
+            tr.tabIndex = 0;
+            tr.setAttribute("aria-label", `Open care case for ${personName}`);
+            const nameTd = document.createElement("td");
+            const cell = document.createElement("div");
+            cell.className = "overview-care-cell";
+            const strong = document.createElement("strong");
+            strong.className = "overview-care-name";
+            strong.textContent = personName;
+            cell.appendChild(strong);
+            if (showSubline) {
+              const sub = document.createElement("div");
+              sub.className = "overview-care-subline";
+              sub.textContent = title;
+              cell.appendChild(sub);
+            }
+            nameTd.appendChild(cell);
+            tr.appendChild(nameTd);
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), String(row.status || "OPEN")));
+            tr.appendChild(statusTd);
+            tr.appendChild(createTableCell(formatDateOnly(row.dueAt || row.createdAt)));
+            return tr;
+          })
+        );
       }
     }
   }
@@ -6703,17 +8885,21 @@
     if (!el.operationsAttendanceServiceSelect) return;
     const currentValue = String(el.operationsAttendanceServiceSelect.value || "").trim();
     const rows = Array.isArray(services) ? services.filter((row) => !isConnectGroupServiceRow(row)) : [];
-    const options = [
-      `<option value="">No linked service</option>`,
-      ...rows.map((row) => {
-        const id = String(row?.id || "").trim();
-        const labelBits = [String(row?.serviceName || "Service").trim() || "Service"];
-        if (row?.serviceDate) labelBits.push(formatDateOnly(row.serviceDate));
-        if (row?.campusName) labelBits.push(row.campusName);
-        return `<option value="${escapeHtml(id)}">${escapeHtml(labelBits.join(" | "))}</option>`;
-      }),
-    ];
-    el.operationsAttendanceServiceSelect.innerHTML = options.join("");
+    const fragment = document.createDocumentFragment();
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = "No linked service";
+    fragment.appendChild(emptyOption);
+    rows.forEach((row) => {
+      const option = document.createElement("option");
+      option.value = String(row?.id || "").trim();
+      const labelBits = [String(row?.serviceName || "Service").trim() || "Service"];
+      if (row?.serviceDate) labelBits.push(formatDateOnly(row.serviceDate));
+      if (row?.campusName) labelBits.push(row.campusName);
+      option.textContent = labelBits.join(" | ");
+      fragment.appendChild(option);
+    });
+    el.operationsAttendanceServiceSelect.replaceChildren(fragment);
     const todayIso = isoTodayLocal();
     const preferredRow =
       rows.find((row) => String(row?.id || "").trim() === currentValue) ||
@@ -6782,6 +8968,19 @@
       : [];
     const summary = attendanceData?.summary || {};
     const hasData = rows.length > 0 || Number(summary?.servicesTracked || 0) > 0;
+    const latestRow = rows[0] || null;
+    const previousRow = rows[1] || null;
+    const latestFourRows = rows.slice(0, 4).filter((row) => Number.isFinite(Number(row?.totalAttendance)));
+    const selectedServiceLabel = String(
+      el.operationsAttendanceServiceSelect?.selectedOptions?.[0]?.textContent || ""
+    ).trim();
+    const latestTotal = latestRow
+      ? Number(latestRow?.totalAttendance || 0)
+      : Number(summary?.latestAttendance || 0);
+    const previousTotal = previousRow ? Number(previousRow?.totalAttendance || 0) : null;
+    const averageLastFour = latestFourRows.length
+      ? latestFourRows.reduce((sum, row) => sum + Number(row?.totalAttendance || 0), 0) / latestFourRows.length
+      : null;
 
     state.operationsAttendanceRows = rows;
     state.operationsAttendanceSummary = summary;
@@ -6794,59 +8993,91 @@
 
     if (el.operationsAttendanceTracked) {
       el.operationsAttendanceTracked.textContent = operationsAttendanceStatDisplay(
-        summary?.servicesTracked ?? rows.length,
+        latestTotal,
         { hasData }
       );
     }
     if (el.operationsAttendanceAverage) {
-      el.operationsAttendanceAverage.textContent = operationsAttendanceStatDisplay(summary?.avgLast8Services, {
-        hasData,
+      el.operationsAttendanceAverage.textContent = operationsAttendanceStatDisplay(averageLastFour, {
+        hasData: latestFourRows.length > 0,
         decimals: 1,
       });
     }
     if (el.operationsAttendancePeak) {
-      el.operationsAttendancePeak.textContent = operationsAttendanceStatDisplay(summary?.peakAttendance, { hasData });
+      el.operationsAttendancePeak.textContent = operationsAttendanceStatDisplay(previousTotal, {
+        hasData: previousRow !== null,
+      });
     }
     if (el.operationsAttendanceLatest) {
-      el.operationsAttendanceLatest.textContent = operationsAttendanceLatestLabel(summary, hasData);
+      if (attendanceData?.unavailable) {
+        el.operationsAttendanceLatest.textContent = attendanceData?.error || "Attendance tracking is unavailable right now.";
+      } else if (latestRow) {
+        const bits = [
+          latestRow?.serviceName || "No linked service",
+          formatDateOnly(latestRow?.serviceDate),
+        ].filter(Boolean);
+        el.operationsAttendanceLatest.textContent = bits.length ? bits.join(" · ") : "No data yet";
+      } else {
+        el.operationsAttendanceLatest.textContent = operationsAttendanceLatestLabel(summary, hasData);
+      }
     }
 
     if (el.operationsAttendanceMeta) {
       if (attendanceData?.unavailable) {
         el.operationsAttendanceMeta.textContent = attendanceData?.error || "Attendance tracking is unavailable right now.";
       } else if (!hasData) {
-        el.operationsAttendanceMeta.textContent = "No attendance history yet. Record the latest service totals here to build trend context.";
+        el.operationsAttendanceMeta.textContent = "Select a service to view attendance records and trends.";
       } else {
-        el.operationsAttendanceMeta.textContent = `${formatCount(
+        el.operationsAttendanceMeta.textContent = `${selectedServiceLabel || "Latest services"} · ${formatCount(
           Number(summary?.servicesTracked || rows.length || 0)
-        )} service record(s) tracked. Latest service: ${operationsAttendanceLatestLabel(summary, true)}.`;
+        )} record(s) loaded.`;
       }
     }
+
+    if (el.operationsAttendanceTrendMeta) {
+      if (attendanceData?.unavailable) {
+        el.operationsAttendanceTrendMeta.textContent = attendanceData?.error || "Attendance trend is unavailable right now.";
+      } else if (rows.length) {
+        el.operationsAttendanceTrendMeta.textContent = `${selectedServiceLabel || latestRow?.serviceName || "Attendance"} — last ${formatCount(
+          Math.min(rows.length, 8)
+        )} record(s).`;
+      } else {
+        el.operationsAttendanceTrendMeta.textContent = "Latest service movement stays visible here.";
+      }
+    }
+
+    if (el.operationsAttendanceRecordsMeta) {
+      if (attendanceData?.unavailable) {
+        el.operationsAttendanceRecordsMeta.textContent = "Unavailable";
+      } else if (latestRow) {
+        el.operationsAttendanceRecordsMeta.textContent = `${formatCount(latestTotal)} latest total`;
+      } else {
+        el.operationsAttendanceRecordsMeta.textContent = `${formatCount(rows.length)} record${rows.length === 1 ? "" : "s"}`;
+      }
+    }
+
+    renderOperationsTrendChart(rows, el.operationsAttendanceTrendChart);
 
     if (el.operationsAttendanceHistoryBody) {
       if (!rows.length) {
         renderEmpty(
           el.operationsAttendanceHistoryBody,
-          9,
+          5,
           attendanceData?.unavailable ? attendanceData?.error || "Attendance history is unavailable." : "No attendance history yet."
         );
       } else {
-        el.operationsAttendanceHistoryBody.innerHTML = rows
-          .slice(0, 16)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(formatDateOnly(row?.serviceDate))}</td>
-              <td>${escapeHtml(row?.serviceName || "No linked service")}</td>
-              <td>${escapeHtml(formatCount(row?.totalAttendance || 0))}</td>
-              <td>${escapeHtml(formatCount(row?.adultsCount || 0))}</td>
-              <td>${escapeHtml(formatCount(row?.youthCount || 0))}</td>
-              <td>${escapeHtml(formatCount(row?.childrenCount || 0))}</td>
-              <td>${escapeHtml(formatCount(row?.firstTimeGuests || 0))}</td>
-              <td>${escapeHtml(row?.notes || "-")}</td>
-              <td>${escapeHtml(formatDate(row?.updatedAt || row?.createdAt))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsAttendanceHistoryBody,
+          rows.slice(0, 16).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row?.serviceName || "No linked service"));
+            tr.appendChild(createTableCell(formatDateOnly(row?.serviceDate)));
+            tr.appendChild(createTableCell(formatCount(row?.totalAttendance || 0)));
+            tr.appendChild(createTableCell(formatCount(row?.firstTimeGuests || 0)));
+            tr.appendChild(createTableCell(formatDate(row?.updatedAt || row?.createdAt)));
+            return tr;
+          })
+        );
       }
     }
 
@@ -6890,10 +9121,46 @@
     const submitter = event.submitter || el.operationsAttendanceSubmitBtn || null;
     setBusy(submitter, true, "Saving...", "Save attendance");
     try {
-      await apiRequest("/api/admin/operations/attendance", {
+      const result = await apiRequest("/api/admin/operations/attendance", {
         method: "POST",
         body,
       });
+      const savedRow = result?.row || null;
+      if (savedRow?.id) {
+        const existingRows = Array.isArray(state.operationsAttendanceRows) ? state.operationsAttendanceRows : [];
+        state.operationsAttendanceRows = [
+          savedRow,
+          ...existingRows.filter((row) => String(row?.id || "") !== String(savedRow.id || "")),
+        ];
+      }
+      const selectedServiceRow = findOperationsServiceRow(serviceId);
+      const matchedServiceRow =
+        selectedServiceRow ||
+        (Array.isArray(state.operationsServiceRows)
+          ? state.operationsServiceRows.find((row) => attendanceRowMatchesOperationsService(savedRow, row))
+          : null);
+      const matchedServiceId = String(savedRow?.serviceId || matchedServiceRow?.id || "").trim();
+      if (matchedServiceId) {
+        state.operationsDesk.serviceId = matchedServiceId;
+        state.operationsServiceRows = (Array.isArray(state.operationsServiceRows) ? state.operationsServiceRows : []).map((row) =>
+          String(row?.id || "") === matchedServiceId
+            ? {
+                ...row,
+                attendanceChildrenCount: Number(savedRow?.childrenCount || 0),
+                attendanceTotal: Number(savedRow?.totalAttendance || 0),
+              }
+            : row
+        );
+      }
+      if (attendanceRowMatchesOperationsService(savedRow, currentOperationsDeskServiceRow())) {
+        state.operationsDesk.liveData = Object.assign({}, state.operationsDesk.liveData || {}, {
+          summary: Object.assign({}, state.operationsDesk?.liveData?.summary || {}, {
+            attendanceChildrenCount: Number(savedRow?.childrenCount || 0),
+            attendanceTotal: Number(savedRow?.totalAttendance || 0),
+          }),
+        });
+      }
+      syncOperationsServicesSummaryCard();
       toast("Attendance saved.", "success");
       resetOperationsAttendanceForm();
       await loadOperationsWorkspace({ view: "attendance" });
@@ -6902,25 +9169,74 @@
     }
   }
 
-  function renderOperationsInsights(insightsData) {
+  function renderOperationsInsights(insightsData, attendanceData = null) {
     const overview = insightsData?.overview || {};
+    const attendanceSummary = attendanceData?.summary || {};
     const weeklyTrend = Array.isArray(insightsData?.weeklyTrend) ? insightsData.weeklyTrend : [];
     const atRiskMembers = Array.isArray(insightsData?.atRiskMembers) ? insightsData.atRiskMembers : [];
     const currentWeek = weeklyTrend.length ? weeklyTrend[weeklyTrend.length - 1] : null;
     const previousWeek = weeklyTrend.length > 1 ? weeklyTrend[weeklyTrend.length - 2] : null;
-    const attendanceDelta = calculatePercentDelta(currentWeek?.uniqueAttendees || 0, previousWeek?.uniqueAttendees || 0);
+    const attendanceHistoryRows = operationsAttendanceHistoryRows(attendanceData, {
+      trend: {
+        weeks: weeklyTrend.map((row) => ({
+          weekStart: row?.weekStart || null,
+          attendance: Number(row?.uniqueAttendees || 0),
+        })),
+      },
+    });
+    const currentAttendanceRow = attendanceHistoryRows[0] || null;
+    const previousAttendanceRow = attendanceHistoryRows[1] || null;
+    const summaryAttendanceValue = Number(attendanceSummary?.latestAttendance);
+    const currentAttendanceValue =
+      Number.isFinite(summaryAttendanceValue) && summaryAttendanceValue > 0
+        ? summaryAttendanceValue
+        : currentAttendanceRow?.totalAttendance != null
+          ? currentAttendanceRow.totalAttendance
+          : Number(currentWeek?.uniqueAttendees || overview.uniqueAttendees || 0);
+    const previousAttendanceValue =
+      previousAttendanceRow?.totalAttendance != null
+        ? previousAttendanceRow.totalAttendance
+        : previousWeek?.uniqueAttendees != null
+          ? Number(previousWeek.uniqueAttendees || 0)
+          : null;
+    const currentFirstTimeGuests =
+      currentAttendanceRow?.firstTimeGuests != null
+        ? currentAttendanceRow.firstTimeGuests
+        : Number(currentWeek?.firstTimeVisitors || overview.firstTimeVisitors || 0);
+    const returningVisitorsValue = Number(currentWeek?.returningVisitors || overview.returningVisitors || 0);
+    const attendanceDelta = previousAttendanceValue == null ? null : calculatePercentDelta(currentAttendanceValue, previousAttendanceValue);
+    const avgAttendance =
+      Number(attendanceSummary?.avgLast8Services || 0) ||
+      (weeklyTrend.length
+        ? Math.round(weeklyTrend.reduce((sum, r) => sum + Number(r?.uniqueAttendees || 0), 0) / weeklyTrend.length)
+        : 0);
+    const avgFirstTime = weeklyTrend.length
+      ? Math.round(weeklyTrend.reduce((sum, r) => sum + Number(r?.firstTimeVisitors || 0), 0) / weeklyTrend.length)
+      : 0;
+    const attendanceTrendByWeek = new Map();
+    attendanceHistoryRows.forEach((row) => {
+      const weekKey = weekStartFromIsoDate(row?.serviceDate);
+      if (!weekKey) return;
+      const current = attendanceTrendByWeek.get(weekKey) || { attendance: 0, firstTimeGuests: 0 };
+      current.attendance += Number(row?.totalAttendance || 0);
+      current.firstTimeGuests += Number(row?.firstTimeGuests || 0);
+      attendanceTrendByWeek.set(weekKey, current);
+    });
 
-    if (el.operationsInsightsAttendees) {
-      el.operationsInsightsAttendees.textContent = formatCount(currentWeek?.uniqueAttendees || overview.uniqueAttendees || 0);
+    if (el.operationsInsightsAvgAttendance) {
+      el.operationsInsightsAvgAttendance.textContent = formatCount(avgAttendance);
     }
-    if (el.operationsInsightsFirstTime) {
-      el.operationsInsightsFirstTime.textContent = formatCount(currentWeek?.firstTimeVisitors || overview.firstTimeVisitors || 0);
+    if (el.operationsInsightsAvgFirstTime) {
+      el.operationsInsightsAvgFirstTime.textContent = formatCount(avgFirstTime);
     }
     if (el.operationsInsightsReturning) {
-      el.operationsInsightsReturning.textContent = formatCount(currentWeek?.returningVisitors || overview.returningVisitors || 0);
+      el.operationsInsightsReturning.textContent = formatCount(returningVisitorsValue);
     }
     if (el.operationsInsightsAttendanceDelta) {
       el.operationsInsightsAttendanceDelta.textContent = attendanceDelta === null ? "n/a" : formatPercentChange(attendanceDelta);
+    }
+    if (el.operationsInsightsRetention) {
+      el.operationsInsightsRetention.textContent = `${Number(overview.retentionRatePct || 0).toFixed(1)}%`;
     }
     if (el.operationsInsightsParticipation) {
       el.operationsInsightsParticipation.textContent = `${Number(currentWeek?.donorParticipationRatePct || 0).toFixed(1)}%`;
@@ -6934,9 +9250,8 @@
       if (insightsData?.unavailable) {
         parts.push(insightsData?.error || "Insights are unavailable right now.");
       } else {
+        parts.push("Patterns in attendance, engagement, and pastoral care that help you lead.");
         parts.push(`Last ${formatCount(overview.weeks || 8)} week(s) loaded.`);
-        parts.push(`Retention: ${Number(overview.retentionRatePct || 0).toFixed(1)}%.`);
-        parts.push(`${formatCount(atRiskMembers.length)} at-risk member(s) flagged.`);
       }
       el.operationsInsightsMeta.textContent = parts.join(" ");
     }
@@ -6965,16 +9280,16 @@
         context = `${formatPercentChange(attendanceDelta)} from last week. Retention is ${Number(overview.retentionRatePct || 0).toFixed(1)}%.`;
         badgeLabel = "Watch closely";
         badgeClass = "pending";
-      } else if (Number(currentWeek?.firstTimeVisitors || 0) > 0) {
+      } else if (currentFirstTimeGuests > 0) {
         title = "New people arrived this week";
         meta = "Comms should pick up the visitor side quickly so first-time guests are not left waiting.";
-        context = `${formatCount(currentWeek?.firstTimeVisitors || 0)} first-time visitor(s) and ${formatCount(currentWeek?.returningVisitors || 0)} returning guest(s) this week.`;
+        context = `${formatCount(currentFirstTimeGuests)} first-time visitor(s) and ${formatCount(returningVisitorsValue)} returning guest(s) this week.`;
         badgeLabel = "Comms ready";
         badgeClass = "paid";
       } else if (weeklyTrend.length) {
         title = "Growth looks steady this week";
         meta = "Keep an eye on recent services here, then move into Care only when a real signal needs follow-up.";
-        context = `${formatCount(currentWeek?.uniqueAttendees || 0)} attendees and ${Number(currentWeek?.donorParticipationRatePct || 0).toFixed(1)}% donor participation this week.`;
+        context = `${formatCount(currentAttendanceValue)} attendees and ${Number(currentWeek?.donorParticipationRatePct || 0).toFixed(1)}% donor participation this week.`;
         badgeLabel = "Steady week";
         badgeClass = "paid";
       }
@@ -6982,7 +9297,7 @@
       if (el.operationsInsightsFocusMeta) el.operationsInsightsFocusMeta.textContent = meta;
       if (el.operationsInsightsFocusContext) el.operationsInsightsFocusContext.textContent = context;
       if (el.operationsInsightsFocusBadge) {
-        el.operationsInsightsFocusBadge.className = `badge ${badgeClass}`;
+        el.operationsInsightsFocusBadge.className = `badge operations-insights-badge ${badgeClass}`;
         el.operationsInsightsFocusBadge.textContent = badgeLabel;
       }
     }
@@ -6995,19 +9310,27 @@
           insightsData?.unavailable ? insightsData?.error || "Insights are unavailable." : "No weekly insight trend yet."
         );
       } else {
-        el.operationsInsightsTrendBody.innerHTML = weeklyTrend
-          .slice(-8)
-          .reverse()
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(formatDateOnly(row.weekStart))}</td>
-              <td>${escapeHtml(formatCount(row.uniqueAttendees || 0))}</td>
-              <td>${escapeHtml(formatCount(row.firstTimeVisitors || 0))}</td>
-              <td>${escapeHtml(formatCount(row.donorCount || 0))}</td>
-              <td>${escapeHtml(formatMoney(row.givingAmount || 0))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsInsightsTrendBody,
+          weeklyTrend.slice(-8).reverse().map((row) => {
+            const tr = document.createElement("tr");
+            const attendanceWeek = attendanceTrendByWeek.get(String(row?.weekStart || "").trim()) || null;
+            const attendeesValue =
+              attendanceWeek && Number.isFinite(Number(attendanceWeek.attendance))
+                ? Number(attendanceWeek.attendance || 0)
+                : Number(row?.uniqueAttendees || 0);
+            const firstTimeValue =
+              attendanceWeek && Number.isFinite(Number(attendanceWeek.firstTimeGuests))
+                ? Number(attendanceWeek.firstTimeGuests || 0)
+                : Number(row?.firstTimeVisitors || 0);
+            tr.appendChild(createTableCell(formatDateOnly(row.weekStart)));
+            tr.appendChild(createTableCell(formatCount(attendeesValue)));
+            tr.appendChild(createTableCell(formatCount(firstTimeValue)));
+            tr.appendChild(createTableCell(formatCount(row.donorCount || 0)));
+            tr.appendChild(createTableCell(formatMoney(row.givingAmount || 0)));
+            return tr;
+          })
+        );
       }
     }
 
@@ -7019,17 +9342,19 @@
           insightsData?.unavailable ? insightsData?.error || "Risk signals are unavailable." : "No high-risk members flagged right now."
         );
       } else {
-        el.operationsInsightsRiskBody.innerHTML = atRiskMembers
-          .slice(0, 8)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.fullName || row.memberId || "Member")}</td>
-              <td>${escapeHtml(formatDateOnly(row.lastServiceDate))}</td>
-              <td>${escapeHtml(`${Number(row.attendanceDropPct || 0).toFixed(0)}%`)}</td>
-              <td><span class="badge ${riskBadgeClass(row.riskBand)}">${escapeHtml(String(row.riskBand || "LOW"))}</span></td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsInsightsRiskBody,
+          atRiskMembers.slice(0, 8).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.fullName || row.memberId || "Member"));
+            tr.appendChild(createTableCell(formatDateOnly(row.lastServiceDate)));
+            tr.appendChild(createTableCell(`${Number(row.attendanceDropPct || 0).toFixed(0)}%`));
+            const riskTd = document.createElement("td");
+            riskTd.appendChild(createBadgeNode(riskBadgeClass(row.riskBand), String(row.riskBand || "LOW")));
+            tr.appendChild(riskTd);
+            return tr;
+          })
+        );
       }
     }
   }
@@ -7054,9 +9379,13 @@
       } else {
         parts.push(`${formatCount(upcomingRows.length)} upcoming service(s).`);
         parts.push(`${formatCount(openRows.length)} service(s) open for check-in.`);
-        parts.push("Choose the service, then use the desk that matches the task.");
+        parts.push("Review the desk at a glance, then open advanced tools only when the team needs them.");
       }
       el.operationsServicesMeta.textContent = parts.join(" ");
+    }
+
+    if (el.operationsServicesCount) {
+      el.operationsServicesCount.textContent = `${formatCount(orderedRows.length)} total`;
     }
 
     if (!state.operationsDesk.serviceId && orderedRows.length) {
@@ -7077,52 +9406,41 @@
       if (!orderedRows.length) {
         renderEmpty(
           el.operationsServicesBody,
-          7,
+          5,
           servicesData?.unavailable ? servicesData?.error || "Services are unavailable." : "No services available yet."
         );
       } else {
-        el.operationsServicesBody.innerHTML = orderedRows
-          .map((row) => {
+        renderRowsWithFragment(
+          el.operationsServicesBody,
+          orderedRows.map((row) => {
+            const tr = document.createElement("tr");
             const serviceStatus = churchLifeServiceStatus(row);
-            const connectGroupManaged = isConnectGroupServiceRow(row);
-            const checkInDisabledReason =
-              row?.published === false
-                ? "Publish this service to enable check-in."
-                : row?.isClosed
-                  ? "Closed services are read-only."
-                  : "";
-            const actionButtons = connectGroupManaged
-              ? `<span class="table-note">Managed in Groups</span>`
-              : `
-                <div class="actions-cell">
-                  ${
-                    checkInDisabledReason
-                      ? ""
-                      : `
-                        <button class="btn ghost" type="button" data-service-action="member" data-id="${escapeHtml(row.id)}">Door member</button>
-                        <button class="btn ghost" type="button" data-service-action="visitor" data-id="${escapeHtml(row.id)}">Door visitor</button>
-                      `
-                  }
-                  <button class="btn ghost" type="button" data-service-action="edit" data-id="${escapeHtml(row.id)}">Edit</button>
-                  <button class="btn ghost" type="button" data-service-action="stream" data-id="${escapeHtml(row.id)}">Stream</button>
-                </div>
-                ${checkInDisabledReason ? `<span class="table-note">${escapeHtml(checkInDisabledReason)}</span>` : ""}
-              `;
-            return `
-              <tr>
-                <td>${escapeHtml(row.serviceName || "Service")}</td>
-                <td>${escapeHtml(formatDateOnly(row.serviceDate))}</td>
-                <td>${escapeHtml(row.campusName || "Main / Unassigned")}</td>
-                <td><span class="badge ${workspaceBadgeClass(serviceStatus.tone)}">${escapeHtml(serviceStatus.label)}</span></td>
-                <td>${escapeHtml(formatCount(row.checkInsCount || 0))}</td>
-                <td>${escapeHtml(formatCount(row.childrenCheckInsCount || 0))}</td>
-                <td class="member-actions-cell">${actionButtons}</td>
-              </tr>
-            `;
+            const dateValue = row?.serviceDate ? new Date(row.serviceDate) : null;
+            const dayLabel =
+              dateValue && !Number.isNaN(dateValue.getTime())
+                ? dateValue.toLocaleDateString(undefined, { weekday: "long" })
+                : "-";
+            const startTime = toTimeInputValue(row?.startsAt || row?.startTime || row?.serviceTime);
+            const endTime = toTimeInputValue(row?.endsAt);
+            const timeLabel = startTime && endTime ? `${startTime} - ${endTime}` : startTime || endTime || "-";
+            const checkInLabel = row?.checkInOpen ? "Enabled" : "Disabled";
+            const checkInTone = row?.checkInOpen ? "paid" : "pending";
+            tr.appendChild(createTableCell(row.serviceName || "Service"));
+            tr.appendChild(createTableCell(dayLabel));
+            tr.appendChild(createTableCell(timeLabel));
+            const checkInTd = document.createElement("td");
+            checkInTd.appendChild(createBadgeNode(checkInTone, checkInLabel));
+            tr.appendChild(checkInTd);
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(serviceStatus.tone), serviceStatus.label));
+            tr.appendChild(statusTd);
+            return tr;
           })
-          .join("");
+        );
       }
     }
+
+    syncOperationsServicesSummaryCard();
   }
 
   function formatFollowupTypeLabel(value) {
@@ -7179,7 +9497,11 @@
   }
 
   function truncateWorkspaceCopy(value, limit = 120) {
-    const text = String(value || "").trim();
+    const text = String(value || "")
+      .replace(/\|\s*\[AUTO_RULE:[^\]]+\]\s*/gi, " ")
+      .replace(/\[AUTO_RULE:[^\]]+\]/gi, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
     if (!text) return "";
     if (text.length <= limit) return text;
     return `${text.slice(0, Math.max(0, limit - 1)).trimEnd()}...`;
@@ -7322,6 +9644,43 @@
     return state.operationsFollowupRows.find((row) => String(row?.id || "") === String(state.operationsFollowupSelectedId || "")) || null;
   }
 
+  function rerenderOperationsFollowupsFromState() {
+    renderOperationsFollowups(
+      state.operationsFollowupsData || { followups: [] },
+      state.operationsAutoFollowupsPreview || { firstTimeVisitors: [], missedThreeWeeks: [], atRiskPredicted: [], meta: {} }
+    );
+  }
+
+  function setOperationsFollowupFilter(filterName) {
+    const nextFilter = ["OPEN", "CLOSED", "ALL"].includes(String(filterName || "").toUpperCase())
+      ? String(filterName || "").toUpperCase()
+      : "OPEN";
+    state.operationsFollowupFilter = nextFilter;
+    state.operationsFollowupPage = 1;
+    state.operationsFollowupSelectedId = "";
+    state.operationsFollowupLastClosedRecord = null;
+    rerenderOperationsFollowupsFromState();
+  }
+
+  function renderLastClosedFollowupDetail() {
+    const row = state.operationsFollowupLastClosedRecord || null;
+    if (!row) {
+      renderOperationsFollowupDetail(null);
+      return;
+    }
+    if (!row?.memberPk || row?.isVisitorProfile) {
+      renderOperationsFollowupDetail(row);
+      return;
+    }
+    const cacheKey = String(row.memberPk || "").trim();
+    const cached = state.operationsFollowupRecordCache[cacheKey];
+    if (cached && !cached.loading) {
+      renderOperationsFollowupDetail(row, cached);
+      return;
+    }
+    renderOperationsFollowupDetail(row);
+  }
+
   function followupMemberKey(row) {
     return String(row?.memberPk || row?.memberId || row?.personName || "").trim();
   }
@@ -7396,6 +9755,12 @@
   function renderOperationsFollowupDetail(row, detailState = {}) {
     if (!el.operationsFollowupDetailBody) return;
     const canOpenPeople = !!row?.memberPk && isTabAllowed("members");
+    const canCloseFollowup = !!row?.id && !isDoneLikeStatus(row?.status);
+    if (el.operationsFollowupCloseBtn) {
+      el.operationsFollowupCloseBtn.classList.toggle("hidden", !canCloseFollowup);
+      el.operationsFollowupCloseBtn.disabled = !canCloseFollowup;
+      el.operationsFollowupCloseBtn.textContent = isCommunicationsTab() ? "Close follow-up" : "Close case";
+    }
     if (el.operationsFollowupOpenPeopleBtn) {
       el.operationsFollowupOpenPeopleBtn.classList.toggle("hidden", !canOpenPeople);
       el.operationsFollowupOpenPeopleBtn.disabled = !canOpenPeople;
@@ -7408,7 +9773,7 @@
           "Select a follow-up row to see the member or visitor context needed for action.";
       }
       el.operationsFollowupDetailBody.classList.add("empty-state");
-      el.operationsFollowupDetailBody.innerHTML =
+      el.operationsFollowupDetailBody.textContent =
         "Select a follow-up row to load member contact, family, and care context here.";
       return;
     }
@@ -7432,7 +9797,7 @@
 
     if (detailState?.loading) {
       el.operationsFollowupDetailBody.classList.remove("empty-state");
-      el.operationsFollowupDetailBody.innerHTML = `<p class="meta-line">Loading member detail...</p>`;
+      el.operationsFollowupDetailBody.replaceChildren(createMetaLineNode("Loading member detail..."));
       return;
     }
 
@@ -7448,61 +9813,71 @@
 
     if (isVisitor) {
       el.operationsFollowupDetailBody.classList.remove("empty-state");
-      el.operationsFollowupDetailBody.innerHTML = `
-        <div class="operations-followup-detail-grid">
-          <section class="operations-followup-detail-section">
-            <h3>Visitor</h3>
-            ${formatOperationsFollowupSummaryList([
-              { label: "Name", value: row?.visitorName || row?.personName || "Visitor" },
-              { label: "Contact", value: baseContact || "No contact details on this record" },
-              { label: "Date of birth", value: row?.visitorDateOfBirth ? formatDateOnly(row.visitorDateOfBirth) : "" },
-            ])}
-          </section>
-          <section class="operations-followup-detail-section">
-            <h3>Visit context</h3>
-            ${formatOperationsFollowupSummaryList([
-              { label: "Address", value: row?.visitorAddress || "" },
-              { label: "Came with", value: row?.visitorCameWith || "" },
-              { label: "Heard about us via", value: row?.visitorHeardAbout || "" },
-              { label: "Service", value: contextLine || "" },
-            ])}
-          </section>
-          <section class="operations-followup-detail-section operations-followup-detail-section-wide">
-            <h3>Care context</h3>
-            ${formatOperationsFollowupSummaryList([
-              { label: "Title", value: row?.title || formatFollowupTypeLabel(row?.followupType) },
-              { label: "Assigned to", value: row?.assignedMemberName || "Unassigned" },
-              { label: "Notes", value: notesLine || "No notes on this follow-up yet." },
-            ])}
-          </section>
-        </div>
-      `;
+      const grid = document.createElement("div");
+      grid.className = "operations-followup-detail-grid";
+      grid.appendChild(
+        createOperationsFollowupDetailSection(
+          "Visitor",
+          createSummaryListNode([
+            { label: "Name", value: row?.visitorName || row?.personName || "Visitor" },
+            { label: "Contact", value: baseContact || "No contact details on this record" },
+            { label: "Date of birth", value: row?.visitorDateOfBirth ? formatDateOnly(row.visitorDateOfBirth) : "" },
+          ])
+        )
+      );
+      grid.appendChild(
+        createOperationsFollowupDetailSection(
+          "Visit context",
+          createSummaryListNode([
+            { label: "Address", value: row?.visitorAddress || "" },
+            { label: "Came with", value: row?.visitorCameWith || "" },
+            { label: "Heard about us via", value: row?.visitorHeardAbout || "" },
+            { label: "Service", value: contextLine || "" },
+          ])
+        )
+      );
+      grid.appendChild(
+        createOperationsFollowupDetailSection(
+          "Care context",
+          createSummaryListNode([
+            { label: "Title", value: row?.title || formatFollowupTypeLabel(row?.followupType) },
+            { label: "Assigned to", value: row?.assignedMemberName || "Unassigned" },
+            { label: "Notes", value: notesLine || "No notes on this follow-up yet." },
+          ]),
+          "operations-followup-detail-section-wide"
+        )
+      );
+      el.operationsFollowupDetailBody.replaceChildren(grid);
       return;
     }
 
     if (detailState?.unavailable || !detailState?.record) {
       el.operationsFollowupDetailBody.classList.remove("empty-state");
-      el.operationsFollowupDetailBody.innerHTML = `
-        <div class="operations-followup-detail-grid">
-          <section class="operations-followup-detail-section">
-            <h3>Member</h3>
-            ${formatOperationsFollowupSummaryList([
-              { label: "Member ID", value: row?.memberId || "" },
-              { label: "Contact", value: baseContact || "No contact details available in this role" },
-              { label: "Service", value: contextLine || "" },
-            ])}
-          </section>
-          <section class="operations-followup-detail-section operations-followup-detail-section-wide">
-            <h3>Care context</h3>
-            ${formatOperationsFollowupSummaryList([
-              { label: "Title", value: row?.title || formatFollowupTypeLabel(row?.followupType) },
-              { label: "Assigned to", value: row?.assignedMemberName || "Unassigned" },
-              { label: "Notes", value: notesLine || "No notes on this follow-up yet." },
-              { label: "Member detail", value: memberDetailUnavailableMessage(detailState?.error, "Full member profile is unavailable right now.") },
-            ])}
-          </section>
-        </div>
-      `;
+      const grid = document.createElement("div");
+      grid.className = "operations-followup-detail-grid";
+      grid.appendChild(
+        createOperationsFollowupDetailSection(
+          "Member",
+          createSummaryListNode([
+            { label: "Member ID", value: row?.memberId || "" },
+            { label: "Contact", value: baseContact || "No contact details available in this role" },
+            { label: "Service", value: contextLine || "" },
+          ])
+        )
+      );
+      grid.appendChild(
+        createOperationsFollowupDetailSection(
+          "Care context",
+          createSummaryListNode([
+            { label: "Title", value: row?.title || formatFollowupTypeLabel(row?.followupType) },
+            { label: "Assigned to", value: row?.assignedMemberName || "Unassigned" },
+            { label: "Notes", value: notesLine || "No notes on this follow-up yet." },
+            { label: "Member detail", value: memberDetailUnavailableMessage(detailState?.error, "Full member profile is unavailable right now.") },
+          ]),
+          "operations-followup-detail-section-wide"
+        )
+      );
+      el.operationsFollowupDetailBody.replaceChildren(grid);
       return;
     }
 
@@ -7521,52 +9896,60 @@
     const addressLine = formatOperationsFollowupAddress(profile);
 
     el.operationsFollowupDetailBody.classList.remove("empty-state");
-    el.operationsFollowupDetailBody.innerHTML = `
-      <div class="operations-followup-detail-grid">
-        <section class="operations-followup-detail-section">
-          <h3>Member</h3>
-          ${formatOperationsFollowupSummaryList([
-            { label: "Member ID", value: member.memberId || row?.memberId || "" },
-            { label: "Role", value: member.role ? labelizeToken(member.role, "") : "" },
-            { label: "Date of birth", value: member.dateOfBirth ? formatDateOnly(member.dateOfBirth) : "" },
-            { label: "Household", value: householdLine || "" },
-          ])}
-        </section>
-        <section class="operations-followup-detail-section">
-          <h3>Contact</h3>
-          ${formatOperationsFollowupSummaryList([
-            { label: "Primary contact", value: contactLine || baseContact || "No contact details on record" },
-            { label: "WhatsApp / alternate", value: extendedContactLine || "" },
-            { label: "Emergency contact", value: formatContactLine(profile.emergencyContactName, profile.emergencyContactPhone) || "" },
-          ])}
-        </section>
-        <section class="operations-followup-detail-section">
-          <h3>Location</h3>
-          ${formatOperationsFollowupSummaryList([
-            { label: "Address", value: addressLine || "No address on record" },
-            { label: "Area", value: joinWorkspaceBits([profile.suburb || "", profile.city || "", profile.province || ""]) || "" },
-          ])}
-        </section>
-        <section class="operations-followup-detail-section">
-          <h3>Family</h3>
-          ${formatOperationsFollowupChildren(children)}
-          ${formatOperationsFollowupRelationships(relationships)}
-        </section>
-        <section class="operations-followup-detail-section">
-          <h3>Care context</h3>
-          ${formatOperationsFollowupSummaryList([
-            { label: "Title", value: row?.title || formatFollowupTypeLabel(row?.followupType) },
-            { label: "Assigned to", value: row?.assignedMemberName || "Unassigned" },
-            { label: "Service", value: contextLine || "" },
-            { label: "Notes", value: notesLine || "No notes on this follow-up yet." },
-          ])}
-        </section>
-        <section class="operations-followup-detail-section">
-          <h3>Recent activity</h3>
-          ${formatOperationsFollowupActivity(record)}
-        </section>
-      </div>
-    `;
+    const grid = document.createElement("div");
+    grid.className = "operations-followup-detail-grid";
+    grid.appendChild(
+      createOperationsFollowupDetailSection(
+        "Member",
+        createSummaryListNode([
+          { label: "Member ID", value: member.memberId || row?.memberId || "" },
+          { label: "Role", value: member.role ? labelizeToken(member.role, "") : "" },
+          { label: "Date of birth", value: member.dateOfBirth ? formatDateOnly(member.dateOfBirth) : "" },
+          { label: "Household", value: householdLine || "" },
+        ])
+      )
+    );
+    grid.appendChild(
+      createOperationsFollowupDetailSection(
+        "Contact",
+        createSummaryListNode([
+          { label: "Primary contact", value: contactLine || baseContact || "No contact details on record" },
+          { label: "WhatsApp / alternate", value: extendedContactLine || "" },
+          { label: "Emergency contact", value: formatContactLine(profile.emergencyContactName, profile.emergencyContactPhone) || "" },
+        ])
+      )
+    );
+    grid.appendChild(
+      createOperationsFollowupDetailSection(
+        "Location",
+        createSummaryListNode([
+          { label: "Address", value: addressLine || "No address on record" },
+          { label: "Area", value: joinWorkspaceBits([profile.suburb || "", profile.city || "", profile.province || ""]) || "" },
+        ])
+      )
+    );
+    grid.appendChild(
+      createOperationsFollowupDetailSection(
+        "Family",
+        [
+          createPeopleMemberChildrenNode(children),
+          createOperationsFollowupRelationshipsNode(relationships),
+        ]
+      )
+    );
+    grid.appendChild(
+      createOperationsFollowupDetailSection(
+        "Care context",
+        createSummaryListNode([
+          { label: "Title", value: row?.title || formatFollowupTypeLabel(row?.followupType) },
+          { label: "Assigned to", value: row?.assignedMemberName || "Unassigned" },
+          { label: "Service", value: contextLine || "" },
+          { label: "Notes", value: notesLine || "No notes on this follow-up yet." },
+        ])
+      )
+    );
+    grid.appendChild(createOperationsFollowupDetailSection("Recent activity", createOperationsFollowupActivityNode(record)));
+    el.operationsFollowupDetailBody.replaceChildren(grid);
   }
 
   async function syncOperationsFollowupDetail() {
@@ -7597,6 +9980,41 @@
     const currentRow = currentOperationsFollowupRow();
     if (currentRow && String(currentRow.memberPk || "") === cacheKey) {
       renderOperationsFollowupDetail(currentRow, detailState);
+    }
+  }
+
+  async function closeSelectedFollowup() {
+    const row = currentOperationsFollowupRow();
+    if (!row?.id) {
+      toast("Select a care case first.", "info");
+      return;
+    }
+    const confirmed = await confirmAction({
+      title: isCommunicationsTab() ? "Close follow-up" : "Close care case",
+      body: `Close ${row?.title || row?.personName || row?.visitorName || "this record"}?`,
+      okLabel: "Close",
+    });
+    if (!confirmed) return;
+
+    const button = el.operationsFollowupCloseBtn || null;
+    try {
+      setBusy(button, true, "Closing...", isCommunicationsTab() ? "Close follow-up" : "Close case");
+      const data = await apiRequest(`/api/admin/church-life/followups/${encodeURIComponent(String(row.id))}`, {
+        method: "PATCH",
+        body: { status: "CLOSED" },
+      });
+      state.operationsFollowupLastClosedRecord = data?.followup || {
+        ...row,
+        status: "CLOSED",
+        completedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      state.operationsFollowupPinnedRecord = null;
+      state.operationsFollowupSelectedId = "";
+      toast(isCommunicationsTab() ? "Follow-up closed." : "Care case closed.", "success");
+      await loadOperationsWorkspace({ view: "followups" });
+    } finally {
+      setBusy(button, false, "Closing...", isCommunicationsTab() ? "Close follow-up" : "Close case");
     }
   }
 
@@ -7642,46 +10060,166 @@
       );
       return;
     }
-    el.operationsFollowupMembersBody.innerHTML = memberRows
-      .slice(0, 18)
-      .map((row) => {
+    renderRowsWithFragment(
+      el.operationsFollowupMembersBody,
+      memberRows.slice(0, 18).map((row) => {
+        const tr = document.createElement("tr");
+        tr.dataset.followupMemberKey = row.key;
+        tr.tabIndex = 0;
+        tr.setAttribute("aria-selected", "false");
         const nextDue = row.nextDueAt ? formatDate(row.nextDueAt) : "No due date";
         const metaLine = joinWorkspaceBits([
           row.memberId ? `Member ID ${row.memberId}` : "",
           row.urgentCount > 0 ? `${formatCount(row.urgentCount)} urgent` : "",
         ]);
-        return `
-          <tr data-followup-member-key="${escapeHtml(row.key)}" tabindex="0" aria-selected="false">
-            <td>
-              <div class="followup-queue-cell">
-                <strong class="followup-queue-name">${escapeHtml(row.personName || "Member")}</strong>
-                ${metaLine ? `<div class="followup-queue-subline">${escapeHtml(metaLine)}</div>` : ""}
-              </div>
-            </td>
-            <td>${escapeHtml(row.contactLine || "No contact details")}</td>
-            <td>${escapeHtml(formatCount(row.openCount || 0))}</td>
-            <td>${escapeHtml(nextDue)}</td>
-          </tr>
-        `;
+        const nameTd = document.createElement("td");
+        const cell = document.createElement("div");
+        cell.className = "followup-queue-cell";
+        const strong = document.createElement("strong");
+        strong.className = "followup-queue-name";
+        strong.textContent = row.personName || "Member";
+        cell.appendChild(strong);
+        if (metaLine) {
+          const subline = document.createElement("div");
+          subline.className = "followup-queue-subline";
+          subline.textContent = metaLine;
+          cell.appendChild(subline);
+        }
+        nameTd.appendChild(cell);
+        tr.appendChild(nameTd);
+        tr.appendChild(createTableCell(row.contactLine || "No contact details"));
+        tr.appendChild(createTableCell(formatCount(row.openCount || 0)));
+        tr.appendChild(createTableCell(nextDue));
+        return tr;
       })
-      .join("");
+    );
     updateOperationsFollowupMemberSelection();
   }
 
   function renderOperationsFollowups(followupsData, autoPreviewData) {
-    const followups = Array.isArray(followupsData?.followups) ? followupsData.followups : [];
+    const visibleLimit = 12;
+    const commsActive = isCommunicationsTab();
+    const serverFollowups = Array.isArray(followupsData?.followups)
+      ? followupsData.followups.filter(isCareFollowupSubjectVisible)
+      : [];
+    const pinnedFollowup = state.operationsFollowupPinnedRecord && String(state.operationsFollowupPinnedRecord?.id || "").trim()
+      ? state.operationsFollowupPinnedRecord
+      : null;
+    const followups = serverFollowups.slice();
+    if (pinnedFollowup) {
+      const pinnedId = String(pinnedFollowup.id || "").trim();
+      const existingIndex = followups.findIndex((row) => String(row?.id || "").trim() === pinnedId);
+      if (existingIndex === -1) {
+        followups.unshift(pinnedFollowup);
+      } else {
+        state.operationsFollowupPinnedRecord = null;
+      }
+    }
     const openRows = followups.filter((row) => !isDoneLikeStatus(row.status));
-    const urgentRows = openRows.filter((row) => ["URGENT", "HIGH"].includes(String(row?.priority || "").toUpperCase()));
+    const overdueRows = openRows.filter((row) => {
+      const dueAt = row?.dueAt ? new Date(row.dueAt) : null;
+      return dueAt && !Number.isNaN(dueAt.getTime()) && dueAt.getTime() < Date.now();
+    });
     const mineRows = openRows.filter((row) => String(row?.assignedMemberId || "") === String(state.profile?.id || ""));
+    const closedRows = followups.filter((row) => isDoneLikeStatus(row.status));
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+    const nextMonthStart = new Date(monthStart);
+    nextMonthStart.setMonth(nextMonthStart.getMonth() + 1);
+    const closedThisMonthRows = closedRows.filter((row) => {
+      const closedAt = row?.updatedAt || row?.doneAt || row?.closedAt || row?.completedAt || row?.createdAt;
+      const closedDate = closedAt ? new Date(closedAt) : null;
+      return closedDate && !Number.isNaN(closedDate.getTime()) && closedDate >= monthStart && closedDate < nextMonthStart;
+    });
+    const closeDurations = closedRows
+      .map((row) => {
+        const startedAt = row?.createdAt ? new Date(row.createdAt) : null;
+        const closedAt = row?.updatedAt || row?.doneAt || row?.closedAt || row?.completedAt;
+        const endedAt = closedAt ? new Date(closedAt) : null;
+        if (!startedAt || !endedAt || Number.isNaN(startedAt.getTime()) || Number.isNaN(endedAt.getTime())) return null;
+        return Math.max(0, (endedAt.getTime() - startedAt.getTime()) / 86400000);
+      })
+      .filter((value) => Number.isFinite(value));
+    const averageDaysToClose = closeDurations.length
+      ? Math.round(closeDurations.reduce((sum, value) => sum + value, 0) / closeDurations.length)
+      : 0;
     const previewRows = [
       ...(Array.isArray(autoPreviewData?.firstTimeVisitors) ? autoPreviewData.firstTimeVisitors.map((row) => ({ rule: "First-time", ...row })) : []),
       ...(Array.isArray(autoPreviewData?.missedThreeWeeks) ? autoPreviewData.missedThreeWeeks.map((row) => ({ rule: "Missed 3 weeks", ...row })) : []),
       ...(Array.isArray(autoPreviewData?.atRiskPredicted) ? autoPreviewData.atRiskPredicted.map((row) => ({ rule: "At risk", ...row })) : []),
     ];
+    const filterMode = commsActive ? "OPEN" : String(state.operationsFollowupFilter || "OPEN").toUpperCase();
+    const filteredRows = filterMode === "CLOSED" ? closedRows : filterMode === "ALL" ? followups : openRows;
+    const totalPages = Math.max(1, Math.ceil(filteredRows.length / visibleLimit));
+    state.operationsFollowupPage = Math.min(Math.max(Number(state.operationsFollowupPage) || 1, 1), totalPages);
+    const startIndex = (state.operationsFollowupPage - 1) * visibleLimit;
+    const endIndex = startIndex + visibleLimit;
+    const visibleRows = filteredRows.slice(startIndex, endIndex);
 
     if (el.operationsFollowupsOpen) el.operationsFollowupsOpen.textContent = formatCount(openRows.length);
-    if (el.operationsFollowupsUrgent) el.operationsFollowupsUrgent.textContent = formatCount(urgentRows.length);
+    if (el.operationsFollowupsUrgent) el.operationsFollowupsUrgent.textContent = formatCount(overdueRows.length);
     if (el.operationsFollowupsMine) el.operationsFollowupsMine.textContent = formatCount(mineRows.length);
+    if (el.operationsFollowupsClosedMonth) el.operationsFollowupsClosedMonth.textContent = formatCount(closedThisMonthRows.length);
+    if (el.operationsFollowupsAvgCloseDays) el.operationsFollowupsAvgCloseDays.textContent = formatCount(averageDaysToClose);
+    if (el.operationsFollowupsTableTitle) {
+      el.operationsFollowupsTableTitle.textContent = commsActive
+        ? "Member follow-ups"
+        : filterMode === "CLOSED"
+          ? "Closed care cases"
+          : filterMode === "ALL"
+            ? "All care cases"
+            : "Open care cases";
+    }
+    if (el.operationsFollowupsCount) {
+      el.operationsFollowupsCount.textContent =
+        filterMode === "CLOSED"
+          ? `${formatCount(closedRows.length)} closed`
+          : filterMode === "ALL"
+            ? `${formatCount(followups.length)} total`
+            : `${formatCount(openRows.length)} open`;
+    }
+    if (el.operationsFollowupFilterStrip) {
+      el.operationsFollowupFilterStrip.classList.toggle("hidden", commsActive);
+    }
+    if (el.operationsFollowupFilterOpenBtn) {
+      el.operationsFollowupFilterOpenBtn.classList.toggle("is-active", filterMode === "OPEN");
+    }
+    if (el.operationsFollowupFilterClosedBtn) {
+      el.operationsFollowupFilterClosedBtn.classList.toggle("is-active", filterMode === "CLOSED");
+    }
+    if (el.operationsFollowupFilterAllBtn) {
+      el.operationsFollowupFilterAllBtn.classList.toggle("is-active", filterMode === "ALL");
+    }
+    if (el.operationsFollowupsVisibleMeta) {
+      el.operationsFollowupsVisibleMeta.textContent = followupsData?.unavailable
+        ? followupsData?.error || "Care queue visibility is unavailable right now."
+        : !filteredRows.length
+          ? filterMode === "CLOSED"
+            ? "No closed care cases yet."
+            : filterMode === "ALL"
+              ? "No care cases yet."
+              : "No active care cases are waiting right now."
+          : filteredRows.length > visibleLimit
+            ? `Showing page ${formatCount(state.operationsFollowupPage)} of ${formatCount(totalPages)}. Use the arrows to browse the rest of the ${filterMode === "CLOSED" ? "closed" : filterMode === "ALL" ? "care" : "open"} case list.`
+            : filterMode === "CLOSED"
+              ? `Showing all ${formatCount(closedRows.length)} closed care case(s).`
+              : filterMode === "ALL"
+                ? `Showing all ${formatCount(followups.length)} care case(s).`
+                : `Showing all ${formatCount(openRows.length)} open care case(s).`;
+    }
+    if (el.operationsFollowupsPager) {
+      el.operationsFollowupsPager.classList.toggle("hidden", followupsData?.unavailable || filteredRows.length <= visibleLimit);
+    }
+    if (el.operationsFollowupsPageLabel) {
+      el.operationsFollowupsPageLabel.textContent = `Page ${formatCount(state.operationsFollowupPage)} of ${formatCount(totalPages)}`;
+    }
+    if (el.operationsFollowupsPrevBtn) {
+      el.operationsFollowupsPrevBtn.disabled = state.operationsFollowupPage <= 1;
+    }
+    if (el.operationsFollowupsNextBtn) {
+      el.operationsFollowupsNextBtn.disabled = state.operationsFollowupPage >= totalPages;
+    }
 
     if (el.operationsFollowupsMeta) {
       el.operationsFollowupsMeta.textContent = followupsData?.unavailable
@@ -7691,109 +10229,149 @@
             ? "The follow-up queue is clear right now."
             : "No care follow-up tasks are waiting right now."
           : isCommunicationsTab()
-            ? `${formatCount(openRows.length)} open task(s), ${formatCount(urgentRows.length)} urgent, and ${formatCount(mineRows.length)} assigned to you.`
-            : `${formatCount(openRows.length)} open care task(s), ${formatCount(urgentRows.length)} urgent, and ${formatCount(mineRows.length)} assigned to you. Open Comms for visitor follow-up execution.`;
+            ? `${formatCount(openRows.length)} open task(s), ${formatCount(overdueRows.length)} overdue, and ${formatCount(mineRows.length)} assigned to you.`
+            : `${formatCount(openRows.length)} open care case(s), ${formatCount(overdueRows.length)} overdue, and ${formatCount(closedThisMonthRows.length)} closed this month. Open Comms for visitor follow-up execution.`;
     }
 
     if (el.operationsFollowupsBody) {
-      if (!followups.length) {
+      if (!filteredRows.length) {
         state.operationsFollowupRows = [];
         state.operationsFollowupSelectedId = "";
         renderEmpty(
           el.operationsFollowupsBody,
-          5,
+          6,
           followupsData?.unavailable
             ? followupsData?.error || "Follow-ups are unavailable."
             : isCommunicationsTab()
-              ? "No follow-up tasks waiting right now."
-            : "No care follow-ups waiting right now."
+            ? "No follow-up tasks waiting right now."
+            : filterMode === "CLOSED"
+              ? "No closed care cases right now."
+              : filterMode === "ALL"
+                ? "No care cases right now."
+                : "No active care cases right now."
         );
-        renderOperationsFollowupDetail(null);
+        renderLastClosedFollowupDetail();
       } else {
-        state.operationsFollowupRows = followups.slice();
-        const selectionStillValid = followups.some((row) => String(row?.id || "") === String(state.operationsFollowupSelectedId || ""));
+        state.operationsFollowupRows = filteredRows.slice();
+        const selectionStillValid = visibleRows.some((row) => String(row?.id || "") === String(state.operationsFollowupSelectedId || ""));
         if (!selectionStillValid) {
-          state.operationsFollowupSelectedId = String(followups[0]?.id || "");
+          if (state.operationsFollowupLastClosedRecord?.id) {
+            state.operationsFollowupSelectedId = "";
+          } else {
+            state.operationsFollowupSelectedId = String(visibleRows[0]?.id || "");
+          }
         }
-        el.operationsFollowupsBody.innerHTML = followups
-          .slice(0, 12)
-          .map((row) => {
-            const title = row.title || row.personName || row.visitorName || "Follow-up";
+        renderRowsWithFragment(
+          el.operationsFollowupsBody,
+          visibleRows.map((row) => {
+            const tr = document.createElement("tr");
             const personName = row.personName || row.visitorName || row.memberId || "Member";
-            const dueState = formatFollowupDueState(row.dueAt, row.status);
-            const dueDate = row.dueAt ? formatDate(row.dueAt) : formatDate(row.createdAt);
-            const contactLine = row?.isVisitorProfile
-              ? formatContactLine(row?.visitorContact)
-              : formatContactLine(row?.memberPhone, row?.memberEmail);
-            const contextLine = joinWorkspaceBits([
-              row.memberId ? `Member ID ${row.memberId}` : "",
-              row.serviceName || "",
-              row.campusName || "",
-              row.serviceDate ? formatDateOnly(row.serviceDate) : "",
-            ]);
-            const notesLine = truncateWorkspaceCopy(row.notes || "");
-            return `
-              <tr data-followup-id="${escapeHtml(String(row?.id || ""))}" tabindex="0" aria-selected="${String(row?.id || "") === String(state.operationsFollowupSelectedId || "") ? "true" : "false"}">
-                <td>
-                  <div class="followup-queue-cell">
-                    <div class="followup-queue-main">
-                      <strong class="followup-queue-title">${escapeHtml(title)}</strong>
-                      <div class="followup-queue-tags">
-                        <span class="badge ${workspaceBadgeClass(row.priority || "MEDIUM")}">${escapeHtml(String(row.priority || "MEDIUM"))}</span>
-                        <span class="followup-queue-pill">${escapeHtml(formatFollowupTypeLabel(row.followupType))}</span>
-                      </div>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <div class="followup-queue-cell">
-                    <strong class="followup-queue-name">${escapeHtml(personName)}</strong>
-                    <div class="followup-queue-subline">${escapeHtml(followupAudienceLabel(row))}</div>
-                    ${
-                      contactLine
-                        ? `<div class="followup-queue-contact">${escapeHtml(contactLine)}</div>`
-                        : ""
-                    }
-                    ${
-                      notesLine
-                        ? `<div class="followup-queue-note">${escapeHtml(notesLine)}</div>`
-                        : ""
-                    }
-                  </div>
-                </td>
-                <td>
-                  <div class="followup-queue-cell">
-                    <strong class="followup-queue-name">${escapeHtml(row.assignedMemberName || "Unassigned")}</strong>
-                    <div class="followup-queue-subline">${escapeHtml(followupTaskSummary(row))}</div>
-                  </div>
-                </td>
-                <td>
-                  <div class="followup-queue-cell">
-                    <span class="badge ${workspaceBadgeClass(row.status)}">${escapeHtml(String(row.status || "OPEN"))}</span>
-                    <div class="followup-queue-subline">${escapeHtml(formatFollowupTypeLabel(row.followupType))}</div>
-                  </div>
-                </td>
-                <td>
-                  <div class="followup-queue-cell">
-                    <strong class="followup-queue-due followup-queue-due-${escapeHtml(dueState.tone)}">${escapeHtml(dueState.label)}</strong>
-                    <div class="followup-queue-subline">${escapeHtml(dueDate)}</div>
-                    ${
-                      contextLine
-                        ? `<div class="followup-queue-context">${escapeHtml(contextLine)}</div>`
-                        : ""
-                    }
-                  </div>
-                </td>
-              </tr>
-            `;
+            const title = row.title || formatFollowupTypeLabel(row.followupType) || "Care case";
+            const dueDate = row.dueAt ? formatDateOnly(row.dueAt) : formatDateOnly(row.createdAt);
+            tr.dataset.followupId = String(row?.id || "");
+            tr.tabIndex = 0;
+            tr.setAttribute("aria-selected", String(row?.id || "") === String(state.operationsFollowupSelectedId || "") ? "true" : "false");
+            tr.appendChild(createTableCell(personName));
+            tr.appendChild(createTableCell(formatFollowupTypeLabel(row.followupType)));
+            tr.appendChild(createTableCell(title));
+            tr.appendChild(createTableCell(row.assignedMemberName || "Unassigned"));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), String(row.status || "OPEN")));
+            tr.appendChild(statusTd);
+            tr.appendChild(createTableCell(dueDate));
+            return tr;
           })
-          .join("");
+        );
         updateOperationsFollowupRowSelection();
-        void syncOperationsFollowupDetail();
+        if (state.operationsFollowupSelectedId) {
+          void syncOperationsFollowupDetail();
+        } else {
+          renderLastClosedFollowupDetail();
+        }
       }
     }
 
-    renderOperationsFollowupMemberList(followupsData, followups);
+    if (el.operationsQueueBody) {
+      const openOverviewFollowup = (target) => {
+        if (!(target instanceof Element)) return;
+        const row = target.closest("tr[data-overview-followup-id]");
+        if (!row) return;
+        const followupId = String(row.getAttribute("data-overview-followup-id") || "").trim();
+        if (!followupId) return;
+        state.operationsFollowupLastClosedRecord = null;
+        state.operationsFollowupPinnedRecord = null;
+        state.operationsFollowupFilter = "OPEN";
+        state.operationsFollowupPage = 1;
+        state.operationsFollowupSelectedId = followupId;
+        setOperationsView("followups");
+      };
+
+      el.operationsQueueBody.addEventListener("click", (event) => {
+        openOverviewFollowup(event.target);
+      });
+      el.operationsQueueBody.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        openOverviewFollowup(event.target);
+      });
+    }
+
+    renderOperationsFollowupMemberList(followupsData, openRows);
+
+    if (el.operationsCareTimelineBody) {
+      const timelineRows = followups
+        .slice()
+        .sort((left, right) =>
+          String(right?.updatedAt || right?.doneAt || right?.closedAt || right?.completedAt || right?.createdAt || "").localeCompare(
+            String(left?.updatedAt || left?.doneAt || left?.closedAt || left?.completedAt || left?.createdAt || "")
+          )
+        )
+        .slice(0, 4);
+      if (!timelineRows.length) {
+        el.operationsCareTimelineBody.classList.add("empty-state");
+        el.operationsCareTimelineBody.textContent = "Recent care activity will appear here.";
+      } else {
+        el.operationsCareTimelineBody.classList.remove("empty-state");
+        const fragment = document.createDocumentFragment();
+        timelineRows.forEach((row) => {
+          const eventDate = row?.updatedAt || row?.doneAt || row?.closedAt || row?.completedAt || row?.createdAt;
+          const note = truncateWorkspaceCopy(row?.notes || row?.details || "", 120);
+          const dotTone = isDoneLikeStatus(row?.status)
+            ? "gray"
+            : overdueRows.some((item) => String(item?.id || "") === String(row?.id || ""))
+              ? "warn"
+              : "teal";
+          const personName = row?.personName || row?.visitorName || row?.memberId || "Member";
+          const title = row?.title || formatFollowupTypeLabel(row?.followupType) || "Care case";
+          const detail = joinWorkspaceBits([
+            row?.assignedMemberName || "Team",
+            eventDate ? formatDateOnly(eventDate) : "",
+            note || ""
+          ]);
+
+          const item = document.createElement("div");
+          item.className = "operations-care-timeline-item";
+          const dot = document.createElement("div");
+          dot.className = `operations-care-timeline-dot operations-care-timeline-dot-${dotTone}`;
+          const body = document.createElement("div");
+          body.className = "operations-care-timeline-body";
+          const heading = document.createElement("h4");
+          const name = document.createElement("span");
+          name.className = "operations-care-timeline-name";
+          name.textContent = personName;
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "operations-care-timeline-title";
+          titleSpan.textContent = ` — ${title}`;
+          heading.append(name, titleSpan);
+          const para = document.createElement("p");
+          para.textContent = detail || "No extra notes yet.";
+          body.append(heading, para);
+          item.append(dot, body);
+          fragment.appendChild(item);
+        });
+        el.operationsCareTimelineBody.replaceChildren(fragment);
+      }
+    }
 
     if (el.operationsAutoFollowupsMeta) {
       if (autoPreviewData?.unavailable) {
@@ -7822,17 +10400,17 @@
               : "No auto follow-up candidates right now."
         );
       } else {
-        el.operationsAutoFollowupsBody.innerHTML = previewRows
-          .slice(0, 12)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.rule || "Rule")}</td>
-              <td>${escapeHtml(row.fullName || row.memberId || "Member")}</td>
-              <td>${escapeHtml(formatContactLine(row.phone, row.email) || "-")}</td>
-              <td>${escapeHtml(formatDateOnly(row.firstServiceDate || row.lastServiceDate || row.predictedAt || row.scoredAt))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsAutoFollowupsBody,
+          previewRows.slice(0, 12).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.rule || "Rule"));
+            tr.appendChild(createTableCell(row.fullName || row.memberId || "Member"));
+            tr.appendChild(createTableCell(formatContactLine(row.phone, row.email) || "-"));
+            tr.appendChild(createTableCell(formatDateOnly(row.firstServiceDate || row.lastServiceDate || row.predictedAt || row.scoredAt)));
+            return tr;
+          })
+        );
       }
     }
   }
@@ -7903,17 +10481,68 @@
           prayerData?.unavailable ? prayerData?.error || "Prayer requests are unavailable." : "No prayer requests right now."
         );
       } else {
-        el.operationsPrayerBody.innerHTML = prayerRequests
-          .slice(0, 12)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.subject || row.memberName || "Prayer request")}</td>
-              <td>${escapeHtml(row.memberName || row.memberId || "Member")}</td>
-              <td>${escapeHtml(row.assignedToUserName || row.assignedTeam || "Unassigned")}</td>
-              <td><span class="badge ${workspaceBadgeClass(row.status)}">${escapeHtml(String(row.status || "NEW"))}</span></td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsPrayerBody,
+          prayerRequests.slice(0, 12).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.subject || row.memberName || "Prayer request"));
+            tr.appendChild(createTableCell(row.memberName || row.memberId || "Member"));
+            tr.appendChild(createTableCell(row.assignedToUserName || row.assignedTeam || "Unassigned"));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), String(row.status || "NEW")));
+            tr.appendChild(statusTd);
+            return tr;
+          })
+        );
+      }
+    }
+  }
+
+  function renderOperationsApologies(apologiesData) {
+    const apologies = Array.isArray(apologiesData?.apologies) ? apologiesData.apologies : [];
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const openRows = apologies.filter((row) => {
+      const status = String(row?.status || "OPEN").trim().toUpperCase();
+      return !["CLOSED", "DONE", "COMPLETED", "RESOLVED", "CANCELLED", "CANCELED"].includes(status);
+    });
+    const resolvedRows = apologies.filter((row) => {
+      const status = String(row?.status || "").trim().toUpperCase();
+      return ["CLOSED", "DONE", "COMPLETED", "RESOLVED"].includes(status);
+    });
+    const todayRows = apologies.filter((row) => String(row?.createdAt || "").slice(0, 10) === todayIso);
+
+    if (el.operationsApologiesOpen) el.operationsApologiesOpen.textContent = formatCount(openRows.length);
+    if (el.operationsApologiesToday) el.operationsApologiesToday.textContent = formatCount(todayRows.length);
+    if (el.operationsApologiesResolved) el.operationsApologiesResolved.textContent = formatCount(resolvedRows.length);
+
+    if (el.operationsApologiesMeta) {
+      el.operationsApologiesMeta.textContent = apologiesData?.unavailable
+        ? apologiesData?.error || "Apologies are unavailable right now."
+        : `${formatCount(apologies.length)} apology record(s) loaded.`;
+    }
+
+    if (el.operationsApologiesBody) {
+      if (!apologies.length) {
+        renderEmpty(
+          el.operationsApologiesBody,
+          5,
+          apologiesData?.unavailable ? apologiesData?.error || "Apologies are unavailable." : "No apologies have been submitted yet."
+        );
+      } else {
+        renderRowsWithFragment(
+          el.operationsApologiesBody,
+          apologies.slice(0, 24).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.memberName || row.memberId || "Member"));
+            tr.appendChild(createTableCell([row.serviceName, formatDateOnly(row.serviceDate)].filter(Boolean).join(" · ") || "-"));
+            tr.appendChild(createTableCell(truncateWorkspaceCopy(row.reason || row.message || "Apology", 80)));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), String(row.status || "OPEN")));
+            tr.appendChild(statusTd);
+            tr.appendChild(createTableCell(formatDateOnly(row.createdAt)));
+            return tr;
+          })
+        );
       }
     }
   }
@@ -7997,7 +10626,10 @@
     }
 
     el.operationsEventPosterPreview.className = "operations-event-poster-preview";
-    el.operationsEventPosterPreview.innerHTML = `<img src="${escapeHtml(previewSrc)}" alt="Event poster preview" />`;
+    const img = document.createElement("img");
+    img.src = previewSrc;
+    img.alt = "Event poster preview";
+    el.operationsEventPosterPreview.replaceChildren(img);
   }
 
   function renderOperationsEventShareUi() {
@@ -8398,44 +11030,68 @@
           eventsData?.unavailable ? eventsData?.error || "Church events are unavailable." : "No events created yet."
         );
       } else {
-        el.operationsEventsBody.innerHTML = rows
-          .slice(0, 20)
-          .map((row) => {
+        renderRowsWithFragment(
+          el.operationsEventsBody,
+          rows.slice(0, 20).map((row) => {
+            const tr = document.createElement("tr");
             const rowStatus = normalizeOperationsEventStatus(row?.status);
             const deskEligible = rowStatus === "PUBLISHED" && String(row?.endsAt || row?.startsAt || "") >= todayIso;
             const shareEligible = rowStatus === "PUBLISHED" && !!buildOperationsPublicEventRegistrationUrl(row);
-            return `
-              <tr>
-                <td>${escapeHtml(row?.title || "Event")}<div class="table-note">${escapeHtml(
-                  row?.campusName || row?.campusCode || "Main / Unassigned"
-                )}</div></td>
-                <td>${escapeHtml(formatDate(row?.startsAt || row?.createdAt))}</td>
-                <td><span class="badge ${workspaceBadgeClass(rowStatus)}">${escapeHtml(rowStatus)}</span></td>
-                <td>${escapeHtml(formatCount(row?.ticketsSoldCount || 0))} sold<div class="table-note">${escapeHtml(
-                  `${formatCount(row?.totalRegistrationCount || row?.totalRegistrationsCount || 0)} registrations | ${formatCount(
-                    row?.externalRegistrationsCount || 0
-                  )} external | target ${formatOperationsEventTarget(row?.capacity)}`
-                )}</div></td>
-                <td>${escapeHtml(row?.venue || "-")}</td>
-                <td class="member-actions-cell">
-                  <div class="actions-cell">
-                    <button class="btn ghost" type="button" data-event-action="edit" data-id="${escapeHtml(String(row?.id || ""))}">Edit</button>
-                    ${
-                      shareEligible
-                        ? `<button class="btn ghost" type="button" data-event-action="share" data-id="${escapeHtml(String(row?.id || ""))}">Share link</button>`
-                        : ""
-                    }
-                    ${
-                      deskEligible
-                        ? `<button class="btn ghost" type="button" data-event-action="desk" data-id="${escapeHtml(String(row?.id || ""))}">Open event desk</button>`
-                        : ""
-                    }
-                  </div>
-                </td>
-              </tr>
-            `;
+            const titleTd = document.createElement("td");
+            titleTd.append(document.createTextNode(row?.title || "Event"));
+            const note = document.createElement("div");
+            note.className = "table-note";
+            note.textContent = row?.campusName || row?.campusCode || "Main / Unassigned";
+            titleTd.appendChild(note);
+            tr.appendChild(titleTd);
+            tr.appendChild(createTableCell(formatDate(row?.startsAt || row?.createdAt)));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(rowStatus), rowStatus));
+            tr.appendChild(statusTd);
+            const soldTd = document.createElement("td");
+            soldTd.append(document.createTextNode(`${formatCount(row?.ticketsSoldCount || 0)} sold`));
+            const soldNote = document.createElement("div");
+            soldNote.className = "table-note";
+            soldNote.textContent = `${formatCount(row?.totalRegistrationCount || row?.totalRegistrationsCount || 0)} registrations | ${formatCount(
+              row?.externalRegistrationsCount || 0
+            )} external | target ${formatOperationsEventTarget(row?.capacity)}`;
+            soldTd.appendChild(soldNote);
+            tr.appendChild(soldTd);
+            tr.appendChild(createTableCell(row?.venue || "-"));
+            const actionsTd = document.createElement("td");
+            actionsTd.className = "member-actions-cell";
+            const actions = document.createElement("div");
+            actions.className = "actions-cell";
+            const editBtn = document.createElement("button");
+            editBtn.className = "btn ghost";
+            editBtn.type = "button";
+            editBtn.dataset.eventAction = "edit";
+            editBtn.dataset.id = String(row?.id || "");
+            editBtn.textContent = "Edit";
+            actions.appendChild(editBtn);
+            if (shareEligible) {
+              const shareBtn = document.createElement("button");
+              shareBtn.className = "btn ghost";
+              shareBtn.type = "button";
+              shareBtn.dataset.eventAction = "share";
+              shareBtn.dataset.id = String(row?.id || "");
+              shareBtn.textContent = "Share link";
+              actions.appendChild(shareBtn);
+            }
+            if (deskEligible) {
+              const deskBtn = document.createElement("button");
+              deskBtn.className = "btn ghost";
+              deskBtn.type = "button";
+              deskBtn.dataset.eventAction = "desk";
+              deskBtn.dataset.id = String(row?.id || "");
+              deskBtn.textContent = "Open event desk";
+              actions.appendChild(deskBtn);
+            }
+            actionsTd.appendChild(actions);
+            tr.appendChild(actionsTd);
+            return tr;
           })
-          .join("");
+        );
       }
     }
 
@@ -8501,9 +11157,13 @@
     const broadcasts = Array.isArray(broadcastsData?.broadcasts) ? broadcastsData.broadcasts : [];
     const audiences = Array.isArray(audiencesData?.audiences) ? audiencesData.audiences : [];
     const templates = Array.isArray(templatesData?.templates) ? templatesData.templates : [];
+    state.operationsBroadcastRows = broadcasts;
+    state.operationsBroadcastAudienceRows = audiences;
+    state.operationsBroadcastTemplateRows = templates;
     const totalAudience = broadcasts.reduce((sum, row) => sum + Number(row?.audienceCount || 0), 0);
     const totalSent = broadcasts.reduce((sum, row) => sum + Number(row?.sentCount || 0), 0);
     const totalFailed = broadcasts.reduce((sum, row) => sum + Number(row?.failedCount || 0), 0);
+    const automatedCount = broadcasts.filter((row) => !String(row?.createdByName || "").trim()).length;
 
     if (el.operationsBroadcastsTotal) el.operationsBroadcastsTotal.textContent = formatCount(broadcasts.length);
     if (el.operationsBroadcastsAudience) el.operationsBroadcastsAudience.textContent = formatCount(totalAudience);
@@ -8514,7 +11174,7 @@
       el.operationsBroadcastsMeta.textContent = broadcastsData?.unavailable
         ? broadcastsData?.error || "Broadcasts are unavailable right now."
         : isCommunicationsTab()
-          ? `${formatCount(broadcasts.length)} recent broadcast(s), plus messaging audiences and templates.`
+          ? `${formatCount(broadcasts.length)} recent broadcast(s), ${formatCount(automatedCount)} automated, plus messaging audiences and templates.`
           : `${formatCount(broadcasts.length)} recent broadcast(s) loaded.`;
     }
 
@@ -8530,17 +11190,54 @@
               : "No broadcast history yet."
         );
       } else {
-        el.operationsBroadcastsBody.innerHTML = broadcasts
-          .slice(0, 12)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.title || "Broadcast")}</td>
-              <td><span class="badge ${workspaceBadgeClass(row.status)}">${escapeHtml(String(row.status || "DRAFT"))}</span></td>
-              <td>${escapeHtml(formatCount(row.audienceCount || 0))}</td>
-              <td>${escapeHtml(formatDate(row.sentAt || row.createdAt))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsBroadcastsBody,
+          broadcasts.slice(0, 12).map((row) => {
+            const tr = document.createElement("tr");
+            const titleTd = createTableCell("");
+            const titleWrap = document.createElement("div");
+            titleWrap.style.display = "grid";
+            titleWrap.style.gap = "4px";
+
+            const titleLine = document.createElement("div");
+            titleLine.textContent = row.title || "Broadcast";
+            titleLine.style.fontWeight = "700";
+            titleLine.style.color = "var(--admin-ink, #0f172a)";
+            titleWrap.appendChild(titleLine);
+
+            const metaLine = document.createElement("div");
+            const mode = row?.createdByName ? `Sent by ${row.createdByName}` : "Automated";
+            const segment = `${labelizeToken(row?.segmentKey, "All members")}${row?.segmentTag ? `: ${row.segmentTag}` : ""}`;
+            metaLine.textContent = `${mode} · ${segment}`;
+            metaLine.style.fontSize = "12px";
+            metaLine.style.color = "var(--admin-text-soft, rgba(15,23,42,0.65))";
+            titleWrap.appendChild(metaLine);
+
+            const bodyLine = document.createElement("div");
+            const bodyText = String(row?.body || "").trim();
+            const autoCampaignKey = String(row?.dataJson?.autoCampaignKey || "").trim();
+            bodyLine.textContent = autoCampaignKey
+              ? `Auto campaign: ${labelizeToken(autoCampaignKey, autoCampaignKey)}`
+              : bodyText
+                ? bodyText.length > 88
+                  ? `${bodyText.slice(0, 88)}…`
+                  : bodyText
+                : "No message preview";
+            bodyLine.style.fontSize = "12px";
+            bodyLine.style.color = "var(--admin-text-soft, rgba(15,23,42,0.65))";
+            titleWrap.appendChild(bodyLine);
+
+            titleTd.textContent = "";
+            titleTd.appendChild(titleWrap);
+            tr.appendChild(titleTd);
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), String(row.status || "DRAFT")));
+            tr.appendChild(statusTd);
+            tr.appendChild(createTableCell(formatCount(row.audienceCount || 0)));
+            tr.appendChild(createTableCell(formatDate(row.sentAt || row.createdAt)));
+            return tr;
+          })
+        );
       }
     }
 
@@ -8554,16 +11251,18 @@
             : "No saved audiences yet."
         );
       } else {
-        el.operationsBroadcastAudiencesBody.innerHTML = audiences
-          .slice(0, 8)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.name || "Audience")}</td>
-              <td>${escapeHtml(labelizeToken(row.segmentKey, "All members"))}${row.segmentTag ? `: ${escapeHtml(row.segmentTag)}` : ""}</td>
-              <td><span class="badge ${row.active === false ? "failed" : "paid"}">${escapeHtml(row.active === false ? "Inactive" : "Active")}</span></td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsBroadcastAudiencesBody,
+          audiences.slice(0, 8).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.name || "Audience"));
+            tr.appendChild(createTableCell(`${labelizeToken(row.segmentKey, "All members")}${row.segmentTag ? `: ${row.segmentTag}` : ""}`));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(row.active === false ? "failed" : "paid", row.active === false ? "Inactive" : "Active"));
+            tr.appendChild(statusTd);
+            return tr;
+          })
+        );
       }
     }
 
@@ -8577,16 +11276,36 @@
             : "No broadcast templates yet."
         );
       } else {
-        el.operationsBroadcastTemplatesBody.innerHTML = templates
-          .slice(0, 8)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.name || row.title || "Template")}</td>
-              <td>${escapeHtml(labelizeToken(row.defaultSegmentKey, "All members"))}${row.defaultSegmentTag ? `: ${escapeHtml(row.defaultSegmentTag)}` : ""}</td>
-              <td><span class="badge ${row.active === false ? "failed" : "paid"}">${escapeHtml(row.active === false ? "Inactive" : "Active")}</span></td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsBroadcastTemplatesBody,
+          templates.slice(0, 8).map((row) => {
+            const tr = document.createElement("tr");
+            const nameTd = createTableCell("");
+            const nameWrap = document.createElement("div");
+            nameWrap.style.display = "grid";
+            nameWrap.style.gap = "4px";
+
+            const nameLine = document.createElement("div");
+            nameLine.textContent = row.name || row.title || "Template";
+            nameLine.style.fontWeight = "700";
+            nameLine.style.color = "var(--admin-ink, #0f172a)";
+            nameWrap.appendChild(nameLine);
+
+            const titleLine = document.createElement("div");
+            titleLine.textContent = row.title || "No default title";
+            titleLine.style.fontSize = "12px";
+            titleLine.style.color = "var(--admin-text-soft, rgba(15,23,42,0.65))";
+            nameWrap.appendChild(titleLine);
+
+            nameTd.appendChild(nameWrap);
+            tr.appendChild(nameTd);
+            tr.appendChild(createTableCell(`${labelizeToken(row.defaultSegmentKey, "All members")}${row.defaultSegmentTag ? `: ${row.defaultSegmentTag}` : ""}`));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(row.active === false ? "failed" : "paid", row.active === false ? "Inactive" : "Active"));
+            tr.appendChild(statusTd);
+            return tr;
+          })
+        );
       }
     }
   }
@@ -8671,18 +11390,18 @@
           volunteerData?.unavailable ? volunteerData?.error || "Volunteer insights are unavailable." : "No overload alerts right now."
         );
       } else {
-        el.operationsVolunteersBody.innerHTML = overloadMembers
-          .slice(0, 8)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.memberName || row.memberId || "Volunteer")}</td>
-              <td>${escapeHtml(formatCount(row.activeRoles || 0))}</td>
-              <td><span class="badge ${Number(row.activeRoles || 0) >= 4 ? "failed" : "pending"}">${escapeHtml(
-                Number(row.activeRoles || 0) >= 4 ? "Overload" : "High load"
-              )}</span></td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsVolunteersBody,
+          overloadMembers.slice(0, 8).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.memberName || row.memberId || "Volunteer"));
+            tr.appendChild(createTableCell(formatCount(row.activeRoles || 0)));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(Number(row.activeRoles || 0) >= 4 ? "failed" : "pending", Number(row.activeRoles || 0) >= 4 ? "Overload" : "High load"));
+            tr.appendChild(statusTd);
+            return tr;
+          })
+        );
       }
     }
 
@@ -8694,17 +11413,17 @@
           schedulesData?.unavailable ? schedulesData?.error || "Schedules are unavailable." : "No schedules today."
         );
       } else {
-        el.operationsVolunteerScheduleBody.innerHTML = todayRows
-          .slice(0, 8)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.title || row.ministryName || "Schedule")}</td>
-              <td>${escapeHtml(formatCount(row.assignmentCount || 0))}</td>
-              <td>${escapeHtml(formatCount(row.servedCount || 0))}</td>
-              <td>${escapeHtml(formatCount(row.noShowCount || 0))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsVolunteerScheduleBody,
+          todayRows.slice(0, 8).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.title || row.ministryName || "Schedule"));
+            tr.appendChild(createTableCell(formatCount(row.assignmentCount || 0)));
+            tr.appendChild(createTableCell(formatCount(row.servedCount || 0)));
+            tr.appendChild(createTableCell(formatCount(row.noShowCount || 0)));
+            return tr;
+          })
+        );
       }
     }
 
@@ -8716,17 +11435,17 @@
           ministriesData?.unavailable ? ministriesData?.error || "Ministries are unavailable." : "No ministries configured yet."
         );
       } else {
-        el.operationsVolunteerMinistriesBody.innerHTML = ministries
-          .slice(0, 10)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.name || "Ministry")}</td>
-              <td>${escapeHtml(row.campusName || "Main / Unassigned")}</td>
-              <td>${escapeHtml(formatCount(row.roleCount || 0))}</td>
-              <td>${escapeHtml(formatCount(row.activeVolunteerCount || 0))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsVolunteerMinistriesBody,
+          ministries.slice(0, 10).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.name || "Ministry"));
+            tr.appendChild(createTableCell(row.campusName || "Main / Unassigned"));
+            tr.appendChild(createTableCell(formatCount(row.roleCount || 0)));
+            tr.appendChild(createTableCell(formatCount(row.activeVolunteerCount || 0)));
+            return tr;
+          })
+        );
       }
     }
 
@@ -8738,17 +11457,17 @@
           rolesData?.unavailable ? rolesData?.error || "Roles are unavailable." : "No ministry roles configured yet."
         );
       } else {
-        el.operationsVolunteerRolesBody.innerHTML = roles
-          .slice(0, 10)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.roleName || "Role")}</td>
-              <td>${escapeHtml(row.ministryName || "Ministry")}</td>
-              <td>${escapeHtml(`${formatCount(row.defaultTermMonths || 0)} mo`)}</td>
-              <td>${escapeHtml(formatCount(row.activeTermsCount || 0))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsVolunteerRolesBody,
+          roles.slice(0, 10).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.roleName || "Role"));
+            tr.appendChild(createTableCell(row.ministryName || "Ministry"));
+            tr.appendChild(createTableCell(`${formatCount(row.defaultTermMonths || 0)} mo`));
+            tr.appendChild(createTableCell(formatCount(row.activeTermsCount || 0)));
+            return tr;
+          })
+        );
       }
     }
 
@@ -8760,17 +11479,19 @@
           reviewsData?.unavailable ? reviewsData?.error || "Reviews are unavailable." : "No volunteer reviews due right now."
         );
       } else {
-        el.operationsVolunteerReviewsBody.innerHTML = reviews
-          .slice(0, 10)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.memberName || row.memberId || "Volunteer")}</td>
-              <td>${escapeHtml(row.ministryRoleName || row.ministryName || "Role")}</td>
-              <td>${escapeHtml(formatDateOnly(row.endDate))}</td>
-              <td><span class="badge ${workspaceBadgeClass(row.status)}">${escapeHtml(String(row.status || "ACTIVE"))}</span></td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsVolunteerReviewsBody,
+          reviews.slice(0, 10).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.memberName || row.memberId || "Volunteer"));
+            tr.appendChild(createTableCell(row.ministryRoleName || row.ministryName || "Role"));
+            tr.appendChild(createTableCell(formatDateOnly(row.endDate)));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), String(row.status || "ACTIVE")));
+            tr.appendChild(statusTd);
+            return tr;
+          })
+        );
       }
     }
 
@@ -8782,16 +11503,16 @@
           auditData?.unavailable ? auditData?.error || "Audit history is unavailable." : "No recent audit activity."
         );
       } else {
-        el.operationsVolunteerAuditBody.innerHTML = auditLogs
-          .slice(0, 10)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(formatDate(row.createdAt))}</td>
-              <td>${escapeHtml(labelizeToken(row.action, "Action"))}</td>
-              <td>${escapeHtml(row.actorName || row.actorMemberRef || "System")}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsVolunteerAuditBody,
+          auditLogs.slice(0, 10).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(formatDate(row.createdAt)));
+            tr.appendChild(createTableCell(labelizeToken(row.action, "Action")));
+            tr.appendChild(createTableCell(row.actorName || row.actorMemberRef || "System"));
+            return tr;
+          })
+        );
       }
     }
   }
@@ -8831,18 +11552,20 @@
           schedulesData?.unavailable ? schedulesData?.error || "Schedules are unavailable." : "No schedules created yet."
         );
       } else {
-        el.operationsSchedulesBody.innerHTML = schedules
-          .slice(0, 12)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.title || "Schedule")}</td>
-              <td>${escapeHtml(formatDateOnly(row.scheduleDate))}</td>
-              <td>${escapeHtml(row.ministryName || row.serviceName || "Ministry")}</td>
-              <td><span class="badge ${workspaceBadgeClass(row.status)}">${escapeHtml(String(row.status || "DRAFT"))}</span></td>
-              <td>${escapeHtml(formatCount(row.assignmentCount || 0))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsSchedulesBody,
+          schedules.slice(0, 12).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.title || "Schedule"));
+            tr.appendChild(createTableCell(formatDateOnly(row.scheduleDate)));
+            tr.appendChild(createTableCell(row.ministryName || row.serviceName || "Ministry"));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), String(row.status || "DRAFT")));
+            tr.appendChild(statusTd);
+            tr.appendChild(createTableCell(formatCount(row.assignmentCount || 0)));
+            return tr;
+          })
+        );
       }
     }
   }
@@ -8856,17 +11579,31 @@
     const totalMembers = groups.reduce((sum, row) => sum + Number(row?.memberCount || 0), 0);
     const activeGroups = groups.filter((row) => row?.active !== false);
 
+    const formatOperationsGroupMeetLabel = (row) => {
+      const rawValue =
+        row?.meetingDay ||
+        row?.meetingSchedule ||
+        row?.scheduleLabel ||
+        row?.defaultLocation ||
+        "";
+      const value = String(rawValue || "").trim();
+      if (!value) return "Schedule pending";
+      if (value.toLowerCase().startsWith("every ")) return value;
+      return value;
+    };
+
     if (el.operationsGroupsTotal) el.operationsGroupsTotal.textContent = formatCount(groups.length);
     if (el.operationsGroupsActive) el.operationsGroupsActive.textContent = formatCount(activeGroups.length);
     if (el.operationsGroupsMembers) el.operationsGroupsMembers.textContent = formatCount(totalMembers);
     if (el.operationsGroupsMeetings) el.operationsGroupsMeetings.textContent = formatCount(meetings.length);
+    if (el.operationsGroupsCount) {
+      el.operationsGroupsCount.textContent = `${formatCount(groups.length)} group${groups.length === 1 ? "" : "s"}`;
+    }
 
     if (el.operationsGroupsMeta) {
-      const parts = [];
-      if (groupsData?.unavailable) parts.push(groupsData?.error || "Groups are unavailable right now.");
-      else parts.push(`${formatCount(groups.length)} group(s) loaded.`);
-      if (selectedGroup?.name) parts.push(`Selected: ${selectedGroup.name}.`);
-      el.operationsGroupsMeta.textContent = parts.join(" ");
+      el.operationsGroupsMeta.textContent = groupsData?.unavailable
+        ? groupsData?.error || "Groups are unavailable right now."
+        : "Keep groups, leaders, members, and meetings together without mixing them into care follow-ups.";
     }
 
     if (el.operationsGroupsBody) {
@@ -8877,25 +11614,25 @@
           groupsData?.unavailable ? groupsData?.error || "Groups are unavailable." : "No groups created yet."
         );
       } else {
-        el.operationsGroupsBody.innerHTML = groups
-          .slice(0, 12)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.name || "Group")}</td>
-              <td>${escapeHtml(row.leaderName || "Unassigned")}</td>
-              <td>${escapeHtml(labelizeToken(row.groupType, "Group"))}</td>
-              <td>${escapeHtml(formatCount(row.memberCount || 0))}</td>
-              <td class="member-actions-cell">
-                <div class="actions-cell">
-                  <button class="btn ghost" type="button" data-group-action="open" data-id="${escapeHtml(row.id)}">Open</button>
-                  <button class="btn ghost" type="button" data-group-action="toggle" data-id="${escapeHtml(row.id)}">${
-                    row.active === false ? "Restore" : "Pause"
-                  }</button>
-                </div>
-              </td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsGroupsBody,
+          groups.slice(0, 12).map((row) => {
+            const tr = document.createElement("tr");
+            tr.className = "interactive-row";
+            tr.dataset.groupId = String(row.id || "");
+            tr.tabIndex = 0;
+            tr.setAttribute("role", "button");
+            tr.setAttribute("aria-label", `Open ${row.name || "group"}`);
+            tr.appendChild(createTableCell(row.name || "Group"));
+            tr.appendChild(createTableCell(row.leaderName || "Unassigned"));
+            tr.appendChild(createTableCell(formatCount(row.memberCount || 0)));
+            tr.appendChild(createTableCell(formatOperationsGroupMeetLabel(row)));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(row.active === false ? "inactive" : "active", row.active === false ? "Paused" : "Active"));
+            tr.appendChild(statusTd);
+            return tr;
+          })
+        );
       }
     }
 
@@ -8913,6 +11650,11 @@
       }
     }
 
+    if (el.operationsGroupToggleBtn) {
+      el.operationsGroupToggleBtn.disabled = !selectedGroup;
+      el.operationsGroupToggleBtn.textContent = selectedGroup?.active === false ? "Restore group" : "Pause group";
+    }
+
     if (el.operationsGroupMembersBody) {
       if (!selectedGroup) {
         renderEmpty(el.operationsGroupMembersBody, 4, "No group selected yet.");
@@ -8923,17 +11665,17 @@
           membersData?.unavailable ? membersData?.error || "Group members are unavailable." : "No members added to this group yet."
         );
       } else {
-        el.operationsGroupMembersBody.innerHTML = members
-          .slice(0, 12)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(row.fullName || row.memberId || "Member")}</td>
-              <td>${escapeHtml(labelizeToken(row.role, "Member"))}</td>
-              <td>${escapeHtml(formatContactLine(row.phone, row.email) || "-")}</td>
-              <td>${escapeHtml(formatDateOnly(row.joinedOn || row.createdAt))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsGroupMembersBody,
+          members.slice(0, 12).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.fullName || row.memberId || "Member"));
+            tr.appendChild(createTableCell(labelizeToken(row.role, "Member")));
+            tr.appendChild(createTableCell(formatContactLine(row.phone, row.email) || "-"));
+            tr.appendChild(createTableCell(formatDateOnly(row.joinedOn || row.createdAt)));
+            return tr;
+          })
+        );
       }
     }
 
@@ -8947,17 +11689,19 @@
           meetingsData?.unavailable ? meetingsData?.error || "Meetings are unavailable." : "No meetings logged for this group yet."
         );
       } else {
-        el.operationsGroupMeetingsBody.innerHTML = meetings
-          .slice(0, 12)
-          .map((row) => `
-            <tr>
-              <td>${escapeHtml(formatDateOnly(row.meetingDate))}</td>
-              <td>${escapeHtml(row.location || selectedGroup?.defaultLocation || "-")}</td>
-              <td><span class="badge ${workspaceBadgeClass(row.status)}">${escapeHtml(String(row.status || "SCHEDULED"))}</span></td>
-              <td>${escapeHtml(formatCount(row.attendanceCount || row.presentCount || 0))}</td>
-            </tr>
-          `)
-          .join("");
+        renderRowsWithFragment(
+          el.operationsGroupMeetingsBody,
+          meetings.slice(0, 12).map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(formatDateOnly(row.meetingDate)));
+            tr.appendChild(createTableCell(row.location || selectedGroup?.defaultLocation || "-"));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), String(row.status || "SCHEDULED")));
+            tr.appendChild(statusTd);
+            tr.appendChild(createTableCell(formatCount(row.attendanceCount || row.presentCount || 0)));
+            return tr;
+          })
+        );
       }
     }
   }
@@ -9042,42 +11786,46 @@
       } else if (!filteredChildren.length) {
         renderEmpty(el.operationsChildrenBody, 5, "No child records match the current filters.");
       } else {
-        el.operationsChildrenBody.innerHTML = filteredChildren
-          .map((row) => {
+        renderRowsWithFragment(
+          el.operationsChildrenBody,
+          filteredChildren.map((row) => {
+            const tr = document.createElement("tr");
             const rowKey = operationsChildRowKey(row);
             const canEdit = String(row?.source || "").toUpperCase() === "HOUSEHOLD" || isEditableWalkInChildRow(row);
-            return `
-              <tr>
-                <td>${escapeHtml(row.childName || row.childMemberName || "Child")}</td>
-                <td>${escapeHtml(row.parentMemberName || row.parentName || "-")}</td>
-                <td>${escapeHtml(labelizeToken(row.source, "Unknown"))}</td>
-                <td>${escapeHtml(formatDate(row.lastSeenAt || row.updatedAt || row.createdAt))}</td>
-                <td class="member-actions-cell">
-                  <div class="actions-cell">
-                    <button
-                      class="btn ghost"
-                      type="button"
-                      data-child-profile-action="checkin"
-                      data-id="${escapeHtml(rowKey)}"
-                    >Check in</button>
-                    ${
-                      canEdit
-                        ? `
-                          <button
-                            class="btn ghost"
-                            type="button"
-                            data-child-profile-action="edit"
-                            data-id="${escapeHtml(rowKey)}"
-                          >Edit</button>
-                        `
-                        : `<span class="table-note">Use Add child profile to save this child.</span>`
-                    }
-                  </div>
-                </td>
-              </tr>
-            `;
+            tr.appendChild(createTableCell(row.childName || row.childMemberName || "Child"));
+            tr.appendChild(createTableCell(row.parentMemberName || row.parentName || "-"));
+            tr.appendChild(createTableCell(labelizeToken(row.source, "Unknown")));
+            tr.appendChild(createTableCell(formatDate(row.lastSeenAt || row.updatedAt || row.createdAt)));
+            const actionsTd = document.createElement("td");
+            actionsTd.className = "member-actions-cell";
+            const actions = document.createElement("div");
+            actions.className = "actions-cell";
+            const checkinBtn = document.createElement("button");
+            checkinBtn.className = "btn ghost";
+            checkinBtn.type = "button";
+            checkinBtn.dataset.childProfileAction = "checkin";
+            checkinBtn.dataset.id = rowKey;
+            checkinBtn.textContent = "Check in";
+            actions.appendChild(checkinBtn);
+            if (canEdit) {
+              const editBtn = document.createElement("button");
+              editBtn.className = "btn ghost";
+              editBtn.type = "button";
+              editBtn.dataset.childProfileAction = "edit";
+              editBtn.dataset.id = rowKey;
+              editBtn.textContent = "Edit";
+              actions.appendChild(editBtn);
+            } else {
+              const note = document.createElement("span");
+              note.className = "table-note";
+              note.textContent = "Use Add child profile to save this child.";
+              actions.appendChild(note);
+            }
+            actionsTd.appendChild(actions);
+            tr.appendChild(actionsTd);
+            return tr;
           })
-          .join("");
+        );
       }
     }
 
@@ -9089,29 +11837,41 @@
           checkinsData?.unavailable ? checkinsData?.error || "Children check-ins are unavailable." : "No children in the current service roster yet."
         );
       } else {
-        el.operationsChildrenCheckinsBody.innerHTML = checkIns
-          .map((row) => {
+        renderRowsWithFragment(
+          el.operationsChildrenCheckinsBody,
+          checkIns.map((row) => {
+            const tr = document.createElement("tr");
             const status = String(row?.status || "").trim().toUpperCase() || "CHECKED_IN";
             const lastMovement = row?.checkedOutAt || row?.checkedInAt || row?.createdAt || null;
-            return `
-              <tr>
-                <td>${escapeHtml(row.childName || row.childMemberName || "Child")}</td>
-                <td>${escapeHtml(row.parentName || row.parentMemberName || "-")}</td>
-                <td><span class="badge ${workspaceBadgeClass(status)}">${escapeHtml(labelizeToken(status, "Checked in"))}</span></td>
-                <td>${escapeHtml(formatDate(lastMovement))}</td>
-                <td class="member-actions-cell">
-                  <div class="actions-cell">
-                    ${
-                      status === "CHECKED_OUT"
-                        ? `<span class="table-note">Checked out</span>`
-                        : `<button class="btn ghost" type="button" data-child-checkin-action="pickup" data-id="${escapeHtml(row.id)}">Pickup</button>`
-                    }
-                  </div>
-                </td>
-              </tr>
-            `;
+            tr.appendChild(createTableCell(row.childName || row.childMemberName || "Child"));
+            tr.appendChild(createTableCell(row.parentName || row.parentMemberName || "-"));
+            const statusTd = document.createElement("td");
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(status), labelizeToken(status, "Checked in")));
+            tr.appendChild(statusTd);
+            tr.appendChild(createTableCell(formatDate(lastMovement)));
+            const actionsTd = document.createElement("td");
+            actionsTd.className = "member-actions-cell";
+            const actions = document.createElement("div");
+            actions.className = "actions-cell";
+            if (status === "CHECKED_OUT") {
+              const note = document.createElement("span");
+              note.className = "table-note";
+              note.textContent = "Checked out";
+              actions.appendChild(note);
+            } else {
+              const button = document.createElement("button");
+              button.className = "btn ghost";
+              button.type = "button";
+              button.dataset.childCheckinAction = "pickup";
+              button.dataset.id = String(row.id || "");
+              button.textContent = "Pickup";
+              actions.appendChild(button);
+            }
+            actionsTd.appendChild(actions);
+            tr.appendChild(actionsTd);
+            return tr;
           })
-          .join("");
+        );
       }
     }
 
@@ -9198,6 +11958,27 @@
     return findOperationsServiceRow(state.operationsDesk?.serviceId) || null;
   }
 
+  function attendanceRowMatchesOperationsService(row, service) {
+    if (!row || !service) return false;
+    const rowServiceId = String(row?.serviceId || "").trim();
+    const serviceId = String(service?.id || "").trim();
+    if (rowServiceId && serviceId && rowServiceId === serviceId) return true;
+
+    const rowServiceDate = String(row?.serviceDate || "").trim();
+    const serviceDate = String(service?.serviceDate || "").trim();
+    if (!rowServiceDate || !serviceDate || rowServiceDate !== serviceDate) return false;
+
+    const rowCampusId = String(row?.campusId || "").trim();
+    const serviceCampusId = String(service?.campusId || "").trim();
+    if (rowCampusId || serviceCampusId) return rowCampusId === serviceCampusId;
+    return true;
+  }
+
+  function findOperationsAttendanceRowForService(service) {
+    if (!service || !Array.isArray(state.operationsAttendanceRows)) return null;
+    return state.operationsAttendanceRows.find((row) => attendanceRowMatchesOperationsService(row, service)) || null;
+  }
+
   function currentOperationsDeskEventRow() {
     return (
       (Array.isArray(state.operationsDesk?.eventRows) ? state.operationsDesk.eventRows : []).find(
@@ -9234,6 +12015,116 @@
     const campus = String(service?.campusName || "").trim();
     if (campus) parts.push(campus);
     return parts.join(" | ");
+  }
+
+  function operationsServicesDeskModeValue() {
+    const mode = normalizeCheckInDeskMode(state.operationsDesk?.mode);
+    if (mode === "door") {
+      return normalizeCheckInDoorMode(state.operationsDesk?.doorMode) === "visitor" ? "door-visitor" : "door-member";
+    }
+    if (mode === "registration") return "registration";
+    if (mode === "event") return "event";
+    if (mode === "kids") {
+      return normalizeCheckInKidsAction(state.operationsDesk?.kidsAction) === "pickup" ? "kids-pickup" : "kids-checkin";
+    }
+    return "door-member";
+  }
+
+  function operationsServicesDeskOpenLabel() {
+    const mode = normalizeCheckInDeskMode(state.operationsDesk?.mode);
+    if (mode === "registration") return "Open registration desk";
+    if (mode === "event") return "Open event desk";
+    if (mode === "kids") return "Open kids desk";
+    return "Open door desk";
+  }
+
+  function applyOperationsServicesDeskModeValue(value) {
+    const key = String(value || "door-member").trim().toLowerCase();
+    if (key === "door-visitor") {
+      state.operationsDesk.mode = "door";
+      state.operationsDesk.doorMode = "visitor";
+      return;
+    }
+    if (key === "registration") {
+      state.operationsDesk.mode = "registration";
+      return;
+    }
+    if (key === "event") {
+      state.operationsDesk.mode = "event";
+      return;
+    }
+    if (key === "kids-checkin") {
+      state.operationsDesk.mode = "kids";
+      state.operationsDesk.kidsAction = "checkin";
+      return;
+    }
+    if (key === "kids-pickup") {
+      state.operationsDesk.mode = "kids";
+      state.operationsDesk.kidsAction = "pickup";
+      return;
+    }
+    state.operationsDesk.mode = "door";
+    state.operationsDesk.doorMode = "member";
+  }
+
+  function syncOperationsServicesSummaryCard() {
+    const service = currentOperationsDeskServiceRow();
+    const summary = state.operationsDesk?.liveData?.summary || {};
+    const matchingAttendanceRow = findOperationsAttendanceRowForService(service);
+    const liveCheckedInValue = Number.isFinite(Number(summary?.total))
+      ? Number(summary.total)
+      : 0;
+    const recordedCheckedInValue = Number.isFinite(Number(summary?.attendanceTotal))
+      ? Number(summary.attendanceTotal)
+      : Number(service?.attendanceTotal || 0);
+    const serviceCheckedInValue = Number(service?.checkInsCount || 0);
+    const attendanceRowCheckedInValue = Number(matchingAttendanceRow?.totalAttendance || 0);
+    const checkedInValue = Math.max(
+      liveCheckedInValue,
+      recordedCheckedInValue,
+      serviceCheckedInValue,
+      attendanceRowCheckedInValue,
+      0
+    );
+    const liveChildrenValue = Number.isFinite(Number(summary?.childrenCheckIns))
+      ? Number(summary.childrenCheckIns)
+      : 0;
+    const recordedChildrenValue = Number.isFinite(Number(summary?.attendanceChildrenCount))
+      ? Number(summary.attendanceChildrenCount)
+      : Number(service?.attendanceChildrenCount || 0);
+    const serviceChildrenValue = Number(service?.childrenCheckInsCount || 0);
+    const attendanceRowChildrenValue = Number(matchingAttendanceRow?.childrenCount || 0);
+    const childrenValue = Math.max(
+      liveChildrenValue,
+      recordedChildrenValue,
+      serviceChildrenValue,
+      attendanceRowChildrenValue,
+      0
+    );
+
+    if (el.operationsServicesModeSelect) {
+      el.operationsServicesModeSelect.value = operationsServicesDeskModeValue();
+    }
+    if (el.operationsServicesDeskOpenBtn) {
+      el.operationsServicesDeskOpenBtn.textContent = operationsServicesDeskOpenLabel();
+    }
+    if (el.operationsServicesQuickMeta) {
+      if (state.operationsDesk?.liveLoading) {
+        el.operationsServicesQuickMeta.textContent = "Loading current service session.";
+      } else if (state.operationsDesk?.liveData?.unavailable) {
+        el.operationsServicesQuickMeta.textContent = String(state.operationsDesk.liveData?.error || "Current service session is unavailable.");
+      } else if (service?.id) {
+        el.operationsServicesQuickMeta.textContent = operationsDeskServiceLabel(service);
+      } else {
+        el.operationsServicesQuickMeta.textContent = "Select a service to start the desk.";
+      }
+    }
+    if (el.operationsServicesQuickPrimary) {
+      el.operationsServicesQuickPrimary.textContent = formatCount(checkedInValue);
+    }
+    if (el.operationsServicesQuickSecondary) {
+      el.operationsServicesQuickSecondary.textContent = formatCount(childrenValue);
+    }
   }
 
   function operationsDeskEventLabel(eventRow) {
@@ -9273,18 +12164,21 @@
       const mode = normalizeCheckInDeskMode(button.getAttribute("data-checkin-desk-mode"));
       const active = mode === normalizeCheckInDeskMode(state.operationsDesk?.mode);
       button.classList.toggle("is-active", active);
+      button.classList.toggle("a", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
     $$("[data-checkin-door-mode]").forEach((button) => {
       const mode = normalizeCheckInDoorMode(button.getAttribute("data-checkin-door-mode"));
       const active = mode === normalizeCheckInDoorMode(state.operationsDesk?.doorMode);
       button.classList.toggle("is-active", active);
+      button.classList.toggle("a", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
     $$("[data-checkin-kids-action]").forEach((button) => {
       const actionName = normalizeCheckInKidsAction(button.getAttribute("data-checkin-kids-action"));
       const active = actionName === normalizeCheckInKidsAction(state.operationsDesk?.kidsAction);
       button.classList.toggle("is-active", active);
+      button.classList.toggle("a", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
   }
@@ -9296,8 +12190,7 @@
     );
 
     if (!rows.length) {
-      el.operationsDeskServiceSelect.innerHTML = `<option value="">No services available</option>`;
-      el.operationsDeskServiceSelect.disabled = true;
+      fillSelectWithSingleOption(el.operationsDeskServiceSelect, "No services available", true);
       state.operationsDesk.serviceId = "";
       return;
     }
@@ -9308,21 +12201,19 @@
       state.operationsDesk.serviceId = selectedId;
     }
 
-    el.operationsDeskServiceSelect.disabled = false;
-    el.operationsDeskServiceSelect.innerHTML = rows
-      .map((row) => {
-        const label = operationsDeskServiceLabel(row);
-        return `<option value="${escapeHtml(row?.id || "")}">${escapeHtml(label)}</option>`;
-      })
-      .join("");
-    el.operationsDeskServiceSelect.value = selectedId;
+    fillSelectWithOptions(
+      el.operationsDeskServiceSelect,
+      rows,
+      (row) => row?.id || "",
+      (row) => operationsDeskServiceLabel(row),
+      selectedId
+    );
   }
 
   function renderOperationsDeskEventSelect() {
     if (!el.operationsDeskEventSelect) return;
     if (state.operationsDesk.eventsLoading) {
-      el.operationsDeskEventSelect.innerHTML = `<option value="">Loading events...</option>`;
-      el.operationsDeskEventSelect.disabled = true;
+      fillSelectWithSingleOption(el.operationsDeskEventSelect, "Loading events...", true);
       return;
     }
 
@@ -9331,8 +12222,7 @@
       const label = state.operationsDesk.eventsUnavailable
         ? state.operationsDesk.eventsError || "Events unavailable"
         : "No published events found";
-      el.operationsDeskEventSelect.innerHTML = `<option value="">${escapeHtml(label)}</option>`;
-      el.operationsDeskEventSelect.disabled = true;
+      fillSelectWithSingleOption(el.operationsDeskEventSelect, label, true);
       state.operationsDesk.eventId = "";
       return;
     }
@@ -9343,11 +12233,13 @@
       state.operationsDesk.eventId = selectedId;
     }
 
-    el.operationsDeskEventSelect.disabled = false;
-    el.operationsDeskEventSelect.innerHTML = rows
-      .map((row) => `<option value="${escapeHtml(row?.id || "")}">${escapeHtml(operationsDeskEventLabel(row))}</option>`)
-      .join("");
-    el.operationsDeskEventSelect.value = selectedId;
+    fillSelectWithOptions(
+      el.operationsDeskEventSelect,
+      rows,
+      (row) => row?.id || "",
+      (row) => operationsDeskEventLabel(row),
+      selectedId
+    );
   }
 
   function renderOperationsDeskKidsRoster() {
@@ -9361,8 +12253,7 @@
 
     if (state.operationsDesk.kidsRosterLoading) {
       if (el.operationsDeskKidsRosterMeta) el.operationsDeskKidsRosterMeta.textContent = "Loading children roster...";
-      el.operationsDeskKidsChildSelect.innerHTML = `<option value="">Loading children...</option>`;
-      el.operationsDeskKidsChildSelect.disabled = true;
+      fillSelectWithSingleOption(el.operationsDeskKidsChildSelect, "Loading children...", true);
       return;
     }
 
@@ -9378,8 +12269,7 @@
     }
 
     if (!rows.length) {
-      el.operationsDeskKidsChildSelect.innerHTML = `<option value="">No saved child selected</option>`;
-      el.operationsDeskKidsChildSelect.disabled = false;
+      fillSelectWithSingleOption(el.operationsDeskKidsChildSelect, "No saved child selected", false);
       state.operationsDesk.kidsSelectedChildKey = "";
       return;
     }
@@ -9390,23 +12280,26 @@
       state.operationsDesk.kidsSelectedChildKey = "";
     }
 
+    const firstOption = document.createElement("option");
+    firstOption.value = "";
+    firstOption.textContent = "Use walk-in fields instead";
+    const fragment = document.createDocumentFragment();
+    fragment.appendChild(firstOption);
+    rows.forEach((row) => {
+      const option = document.createElement("option");
+      option.value = String(row?.selectionKey || row?.id || "").trim();
+      option.textContent = operationsDeskChildLabel(row);
+      fragment.appendChild(option);
+    });
+    el.operationsDeskKidsChildSelect.replaceChildren(fragment);
     el.operationsDeskKidsChildSelect.disabled = false;
-    el.operationsDeskKidsChildSelect.innerHTML =
-      `<option value="">Use walk-in fields instead</option>` +
-      rows
-        .map((row) => {
-          const rowKey = String(row?.selectionKey || row?.id || "").trim();
-          return `<option value="${escapeHtml(rowKey)}">${escapeHtml(operationsDeskChildLabel(row))}</option>`;
-        })
-        .join("");
     el.operationsDeskKidsChildSelect.value = selectedKey;
   }
 
   function renderOperationsDeskKidsPickupOptions() {
     if (!el.operationsDeskKidsPickupSelect) return;
     if (state.operationsDesk.kidsCheckInsLoading) {
-      el.operationsDeskKidsPickupSelect.innerHTML = `<option value="">Loading open check-ins...</option>`;
-      el.operationsDeskKidsPickupSelect.disabled = true;
+      fillSelectWithSingleOption(el.operationsDeskKidsPickupSelect, "Loading open check-ins...", true);
       return;
     }
 
@@ -9415,8 +12308,7 @@
       const label = state.operationsDesk.kidsCheckInsUnavailable
         ? state.operationsDesk.kidsCheckInsError || "Children check-ins unavailable"
         : "No open child check-ins for this service";
-      el.operationsDeskKidsPickupSelect.innerHTML = `<option value="">${escapeHtml(label)}</option>`;
-      el.operationsDeskKidsPickupSelect.disabled = true;
+      fillSelectWithSingleOption(el.operationsDeskKidsPickupSelect, label, true);
       state.operationsDesk.kidsSelectedCheckInId = "";
       return;
     }
@@ -9427,11 +12319,13 @@
       state.operationsDesk.kidsSelectedCheckInId = selectedId;
     }
 
-    el.operationsDeskKidsPickupSelect.disabled = false;
-    el.operationsDeskKidsPickupSelect.innerHTML = rows
-      .map((row) => `<option value="${escapeHtml(row?.id || "")}">${escapeHtml(operationsDeskChildCheckInLabel(row))}</option>`)
-      .join("");
-    el.operationsDeskKidsPickupSelect.value = selectedId;
+    fillSelectWithOptions(
+      el.operationsDeskKidsPickupSelect,
+      rows,
+      (row) => row?.id || "",
+      (row) => operationsDeskChildCheckInLabel(row),
+      selectedId
+    );
   }
 
   function renderOperationsDeskResult() {
@@ -9449,28 +12343,45 @@
     const context = String(result?.context || "").trim();
     const pills = Array.isArray(result?.pills) ? result.pills.filter(Boolean) : [];
 
-    el.operationsDeskResult.className = `operations-desk-result operations-desk-result-${escapeHtml(tone)}`;
-    el.operationsDeskResult.innerHTML = `
-      <div class="operations-desk-result-kicker">${escapeHtml(labelizeToken(tone, "Info"))}</div>
-      <h4>${escapeHtml(title)}</h4>
-      ${message ? `<p>${escapeHtml(message)}</p>` : ""}
-      ${context ? `<p class="meta-line">${escapeHtml(context)}</p>` : ""}
-      ${
-        pills.length
-          ? `<div class="operations-desk-result-pills">${pills
-              .map((pill) => `<span class="badge ${escapeHtml(String(pill.tone || "info"))}">${escapeHtml(String(pill.label || ""))}</span>`)
-              .join("")}</div>`
-          : ""
-      }
-    `;
+    el.operationsDeskResult.className = `operations-desk-result operations-desk-result-${tone}`;
+    const fragment = document.createDocumentFragment();
+    const kicker = document.createElement("div");
+    kicker.className = "operations-desk-result-kicker";
+    kicker.textContent = labelizeToken(tone, "Info");
+    fragment.appendChild(kicker);
+    const heading = document.createElement("h4");
+    heading.textContent = title;
+    fragment.appendChild(heading);
+    if (message) {
+      const para = document.createElement("p");
+      para.textContent = message;
+      fragment.appendChild(para);
+    }
+    if (context) {
+      const meta = createMetaLineNode(context);
+      fragment.appendChild(meta);
+    }
+    if (pills.length) {
+      const wraps = document.createElement("div");
+      wraps.className = "operations-desk-result-pills";
+      pills.forEach((pill) => {
+        const span = document.createElement("span");
+        span.className = `badge ${String(pill.tone || "info")}`;
+        span.textContent = String(pill.label || "");
+        wraps.appendChild(span);
+      });
+      fragment.appendChild(wraps);
+    }
+    el.operationsDeskResult.replaceChildren(fragment);
   }
 
   function renderOperationsDeskLiveAttendance() {
     if (!el.operationsDeskLiveBody || !el.operationsDeskLiveSummary || !el.operationsDeskLiveMeta) return;
     if (state.operationsDesk.liveLoading) {
       el.operationsDeskLiveMeta.textContent = "Loading live attendance...";
-      el.operationsDeskLiveSummary.innerHTML = "";
+      el.operationsDeskLiveSummary.replaceChildren();
       renderSkeletonRows(el.operationsDeskLiveBody, 3, 4);
+      syncOperationsServicesSummaryCard();
       return;
     }
 
@@ -9481,43 +12392,55 @@
 
     if (data?.unavailable) {
       el.operationsDeskLiveMeta.textContent = data?.error || "Live attendance is unavailable right now.";
-      el.operationsDeskLiveSummary.innerHTML = "";
+      el.operationsDeskLiveSummary.replaceChildren();
       renderEmpty(el.operationsDeskLiveBody, 3, data?.error || "Live attendance is unavailable.");
+      syncOperationsServicesSummaryCard();
       return;
     }
 
     if (!service?.id) {
       el.operationsDeskLiveMeta.textContent = "Select a service to load live attendance context.";
-      el.operationsDeskLiveSummary.innerHTML = "";
+      el.operationsDeskLiveSummary.replaceChildren();
       renderEmpty(el.operationsDeskLiveBody, 3, "No service selected yet.");
+      syncOperationsServicesSummaryCard();
       return;
     }
 
     el.operationsDeskLiveMeta.textContent = `${operationsDeskServiceLabel(service)}.`;
-    el.operationsDeskLiveSummary.innerHTML = `
-      <article class="stat-card"><p>Total</p><h3>${escapeHtml(formatCount(summary?.total || 0))}</h3></article>
-      <article class="stat-card"><p>Children</p><h3>${escapeHtml(formatCount(summary?.childrenCheckIns || 0))}</h3></article>
-      <article class="stat-card"><p>Usher desk</p><h3>${escapeHtml(formatCount(summary?.usherCount || 0))}</h3></article>
-      <article class="stat-card"><p>Last update</p><h3>${escapeHtml(summary?.lastCheckInAt ? formatDate(summary.lastCheckInAt) : "-")}</h3></article>
-    `;
+    const summaryFragment = document.createDocumentFragment();
+    [
+      ["Total", formatCount(summary?.total || 0)],
+      ["Children", formatCount(summary?.childrenCheckIns || 0)],
+      ["Usher desk", formatCount(summary?.usherCount || 0)],
+      ["Last update", summary?.lastCheckInAt ? formatDate(summary.lastCheckInAt) : "-"],
+    ].forEach(([label, value]) => {
+      const card = document.createElement("article");
+      card.className = "stat-card";
+      const p = document.createElement("p");
+      p.textContent = label;
+      const h3 = document.createElement("h3");
+      h3.textContent = value;
+      card.append(p, h3);
+      summaryFragment.appendChild(card);
+    });
+    el.operationsDeskLiveSummary.replaceChildren(summaryFragment);
+    syncOperationsServicesSummaryCard();
 
     if (!rows.length) {
       renderEmpty(el.operationsDeskLiveBody, 3, "No live check-ins for this service yet.");
       return;
     }
 
-    el.operationsDeskLiveBody.innerHTML = rows
-      .slice(0, CHECKIN_DESK_LIVE_LIMIT)
-      .map(
-        (row) => `
-          <tr>
-            <td>${escapeHtml(row?.memberName || row?.memberId || "Member")}</td>
-            <td>${escapeHtml(labelizeToken(row?.method || "USHER"))}</td>
-            <td>${escapeHtml(formatDate(row?.checkedInAt || row?.createdAt))}</td>
-          </tr>
-        `
-      )
-      .join("");
+    renderRowsWithFragment(
+      el.operationsDeskLiveBody,
+      rows.slice(0, CHECKIN_DESK_LIVE_LIMIT).map((row) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(createTableCell(row?.memberName || row?.memberId || "Member"));
+        tr.appendChild(createTableCell(labelizeToken(row?.method || "USHER")));
+        tr.appendChild(createTableCell(formatDate(row?.checkedInAt || row?.createdAt)));
+        return tr;
+      })
+    );
   }
 
   function renderOperationsDeskFocus() {
@@ -9621,6 +12544,7 @@
       };
       el.operationsDeskMeta.textContent = copy[mode] || copy.door;
     }
+    syncOperationsServicesSummaryCard();
   }
 
   function resetOperationsDeskForms() {
@@ -10046,6 +12970,7 @@
     const phone = String(el.operationsDeskRegisterPhoneInput?.value || "").trim();
     const email = String(el.operationsDeskRegisterEmailInput?.value || "").trim();
     const dateOfBirth = String(el.operationsDeskRegisterDateOfBirthInput?.value || "").trim();
+    const service = await ensureOperationsDeskServiceSelection();
     if (!fullName) {
       toast("Full name is required.", "error");
       return;
@@ -10085,13 +13010,42 @@
       const member = data?.member || {};
       const memberRef = String(member?.phone || phone || member?.email || email || member?.memberId || "").trim();
       fillOperationsDeskDoorFields({ memberRef });
+      let checkInData = null;
+      if (service?.id && memberRef) {
+        checkInData = await apiRequest("/api/admin/church-life/check-ins/usher", {
+          method: "POST",
+          body: {
+            serviceId: service.id,
+            memberRef,
+          },
+        });
+      }
       setOperationsDeskResult({
-        tone: "success",
-        title: data?.existing ? "Member profile refreshed" : "Member registered",
-        message: `${String(member?.fullName || fullName).trim() || "Member"} is ready for Church Life and app activation.`,
-        context: memberRef ? "Door desk was prefilled with this member reference for the selected service." : "",
-        pills: data?.existing ? [{ tone: "active", label: "Existing member" }] : [{ tone: "success", label: "New member" }],
+        tone: checkInData?.idempotent ? "info" : "success",
+        title: checkInData
+          ? checkInData?.idempotent
+            ? "Member already checked in"
+            : data?.existing
+              ? "Member refreshed and checked in"
+              : "Member registered and checked in"
+          : data?.existing
+            ? "Member profile refreshed"
+            : "Member registered",
+        message: checkInData
+          ? `${String(member?.fullName || fullName).trim() || "Member"} is ready for ${service?.serviceName || "this service"}.`
+          : `${String(member?.fullName || fullName).trim() || "Member"} is ready for Church Life and app activation.`,
+        context: checkInData
+          ? operationsDeskServiceLabel(service)
+          : memberRef
+            ? "Door desk was prefilled with this member reference for the selected service."
+            : "",
+        pills: [
+          data?.existing ? { tone: "active", label: "Existing member" } : { tone: "success", label: "New member" },
+          ...(checkInData?.idempotent ? [{ tone: "info", label: "Idempotent" }] : []),
+        ],
       });
+      state.operationsServiceRows = [];
+      await loadOperationsWorkspace({ view: "services" });
     } finally {
       setBusy(submitter, false, "Registering...", "Register member");
     }
@@ -10274,16 +13228,16 @@
         el.operationsTrendChart.className = "empty-state";
         el.operationsTrendChart.textContent = "Loading attendance history...";
       }
-      renderSkeletonRows(el.operationsTrendBody, 2, 6);
+      renderSkeletonRows(el.operationsTrendBody, 4, 6);
       renderSkeletonRows(el.operationsQueueBody, 3, 6);
 
-      const [overviewData, followupsData, attendanceData, servicesData] = await Promise.all([
+      const [overviewData, followupsData, attendanceData, servicesData, groupsData, prayerData] = await Promise.all([
         safeWorkspaceRequest(() => apiRequest("/api/admin/operations/overview"), {
           attention: {},
           snapshot: {},
           trend: { weeks: [], retention4w: 0 },
         }),
-        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 8 })), {
+        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 200 })), {
           followups: [],
         }),
         safeWorkspaceRequest(() => apiRequest("/api/admin/operations/attendance" + buildQuery({ limit: 6 })), {
@@ -10294,14 +13248,24 @@
         safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/services" + buildQuery({ limit: 12 })), {
           services: [],
         }),
+        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/groups" + buildQuery({ limit: 40 })), {
+          groups: [],
+        }),
+        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/prayer-requests" + buildQuery({ limit: 40 })), {
+          prayerRequests: [],
+        }),
       ]);
 
-      renderOperationsOverview(overviewData, followupsData, attendanceData, servicesData);
+      renderOperationsOverview(overviewData, followupsData, attendanceData, servicesData, groupsData, prayerData);
       return;
     }
 
     if (currentView === "attendance") {
       if (el.operationsAttendanceMeta) el.operationsAttendanceMeta.textContent = "Loading attendance tracker...";
+      if (el.operationsAttendanceTrendChart) {
+        el.operationsAttendanceTrendChart.className = "operations-attendance-chart-placeholder";
+        el.operationsAttendanceTrendChart.textContent = "Loading attendance history...";
+      }
       renderSkeletonRows(el.operationsAttendanceHistoryBody, 9, 6);
 
       const [attendanceData, servicesData] = await Promise.all([
@@ -10323,17 +13287,25 @@
       renderSkeletonRows(el.operationsInsightsTrendBody, 5, 6);
       renderSkeletonRows(el.operationsInsightsRiskBody, 4, 6);
 
-      const insightsData = await safeWorkspaceRequest(
-        () => apiRequest("/api/admin/operations/insights" + buildQuery({ weeks: 8, serviceLimit: 20 })),
-        { overview: {}, weeklyTrend: [], atRiskMembers: [] }
-      );
-      renderOperationsInsights(insightsData);
+      const [insightsData, attendanceData] = await Promise.all([
+        safeWorkspaceRequest(() => apiRequest("/api/admin/operations/insights" + buildQuery({ weeks: 8, serviceLimit: 20 })), {
+          overview: {},
+          weeklyTrend: [],
+          atRiskMembers: [],
+        }),
+        safeWorkspaceRequest(() => apiRequest("/api/admin/operations/attendance" + buildQuery({ limit: 24 })), {
+          rows: [],
+          summary: {},
+          meta: {},
+        }),
+      ]);
+      renderOperationsInsights(insightsData, attendanceData);
       return;
     }
 
     if (currentView === "services") {
       if (el.operationsServicesMeta) el.operationsServicesMeta.textContent = "Loading services...";
-      renderSkeletonRows(el.operationsServicesBody, 4, 7);
+      renderSkeletonRows(el.operationsServicesBody, 4, 5);
 
       const servicesData = await safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/services" + buildQuery({ limit: 40 })), {
         services: [],
@@ -10350,7 +13322,7 @@
       renderSkeletonRows(el.operationsAutoFollowupsBody, 4, 6);
 
       const baseRequests = [
-        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 40 })), {
+        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 200 })), {
           followups: [],
         }),
         safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/auto-followups/preview" + buildQuery({ sampleLimit: 24 })), {
@@ -10361,6 +13333,8 @@
         }),
       ];
       const [followupsData, autoPreviewData] = await Promise.all(baseRequests);
+      state.operationsFollowupsData = followupsData;
+      state.operationsAutoFollowupsPreview = autoPreviewData;
       renderOperationsFollowups(followupsData, autoPreviewData);
       return;
     }
@@ -10369,9 +13343,9 @@
       if (el.operationsGroupsMeta) {
         el.operationsGroupsMeta.textContent = "Loading groups...";
       }
-      renderSkeletonRows(el.operationsGroupsBody, 5, 6);
-      renderSkeletonRows(el.operationsGroupMembersBody, 4, 6);
-      renderSkeletonRows(el.operationsGroupMeetingsBody, 4, 6);
+      renderSkeletonRows(el.operationsGroupsBody, 5, 5);
+      renderSkeletonRows(el.operationsGroupMembersBody, 4, 4);
+      renderSkeletonRows(el.operationsGroupMeetingsBody, 4, 4);
 
       const groupsData = await safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/groups" + buildQuery({ limit: 40 })), {
         groups: [],
@@ -10407,6 +13381,18 @@
         { prayerRequests: [] }
       );
       renderOperationsPrayer(prayerData);
+      return;
+    }
+
+    if (currentView === "apologies") {
+      if (el.operationsApologiesMeta) el.operationsApologiesMeta.textContent = "Loading apologies...";
+      renderSkeletonRows(el.operationsApologiesBody, 4, 5);
+
+      const apologiesData = await safeWorkspaceRequest(
+        () => apiRequest("/api/admin/church-life/apologies" + buildQuery({ limit: 80 })),
+        { apologies: [] }
+      );
+      renderOperationsApologies(apologiesData);
       return;
     }
 
@@ -10546,7 +13532,7 @@
       return;
     }
 
-    await apiRequest("/api/admin/church-life/followups", {
+    const data = await apiRequest("/api/admin/church-life/followups", {
       method: "POST",
       body: {
         title: String(title || "").trim(),
@@ -10556,8 +13542,79 @@
         dueAt: dueAt || null,
       },
     });
+    state.operationsFollowupPinnedRecord = data?.followup || null;
+    state.operationsFollowupSelectedId = String(data?.followup?.id || "").trim();
+    if (el.operationsFollowupsAdvancedDetails) {
+      el.operationsFollowupsAdvancedDetails.open = true;
+    }
     toast("Follow-up created.", "success");
     await loadOperationsWorkspace({ view: "followups" });
+  }
+
+  function openOperationsFollowupCreateTools() {
+    if (el.operationsFollowupsAdvancedDetails) {
+      el.operationsFollowupsAdvancedDetails.open = true;
+    }
+    window.setTimeout(() => el.operationsFollowupCreateTitleInput?.focus(), 20);
+  }
+
+  function resetOperationsFollowupCreateForm() {
+    if (el.operationsFollowupCreateForm) el.operationsFollowupCreateForm.reset();
+  }
+
+  async function submitOperationsFollowupCreateForm(event) {
+    event?.preventDefault?.();
+    const title = String(el.operationsFollowupCreateTitleInput?.value || "").trim();
+    const memberRef = String(el.operationsFollowupCreateMemberRefInput?.value || "").trim();
+    const visitorName = String(el.operationsFollowupCreateVisitorNameInput?.value || "").trim();
+    const dueInput = String(el.operationsFollowupCreateDueAtInput?.value || "").trim();
+    const details = String(el.operationsFollowupCreateDetailsInput?.value || "").trim();
+
+    if (!title) {
+      toast("Case title is required.", "error");
+      el.operationsFollowupCreateTitleInput?.focus();
+      return;
+    }
+    if (!memberRef && !visitorName) {
+      toast("Add a member ref or visitor name.", "error");
+      el.operationsFollowupCreateMemberRefInput?.focus();
+      return;
+    }
+
+    const dueAt = parsePromptDateToIsoDateTime(dueInput);
+    if (dueInput && dueAt === "") {
+      toast("Due date must be valid.", "error");
+      el.operationsFollowupCreateDueAtInput?.focus();
+      return;
+    }
+
+    const submitter = event?.submitter || el.operationsFollowupCreateSubmitBtn || null;
+    try {
+      setBusy(submitter, true, "Creating...", "Create case");
+      const data = await apiRequest("/api/admin/church-life/followups", {
+        method: "POST",
+        body: {
+          title,
+          followupType: "CARE",
+          memberRef: memberRef || null,
+          visitorName: memberRef ? null : visitorName || null,
+          dueAt: dueAt || null,
+          details: details || null,
+        },
+      });
+      state.operationsFollowupLastClosedRecord = null;
+      state.operationsFollowupPinnedRecord = data?.followup || null;
+      state.operationsFollowupSelectedId = String(data?.followup?.id || "").trim();
+      state.operationsFollowupPage = 1;
+      resetOperationsFollowupCreateForm();
+      if (el.operationsFollowupsAdvancedDetails) {
+        el.operationsFollowupsAdvancedDetails.open = true;
+      }
+      toast("Care case created.", "success");
+      await loadOperationsWorkspace({ view: "followups" });
+    } finally {
+      setBusy(submitter, false, "Creating...", "Create case");
+    }
   }
 
   async function runAutoFollowups() {
@@ -10576,38 +13633,369 @@
     await loadOperationsWorkspace({ view: "followups" });
   }
 
-  async function sendBroadcastFromPrompt() {
-    const title = await promptAction({
-      title: "Send broadcast",
-      body: "This sends a simple in-app broadcast to all members.",
-      label: "Title",
-      placeholder: "Weekend service reminder",
-      okLabel: "Next",
-    });
-    if (title === null) return;
-    const body = await promptAction({
-      title: "Broadcast body",
-      body: "Keep it short and direct.",
-      label: "Message",
-      placeholder: "See you at service this Sunday at 09:00.",
-      okLabel: "Send broadcast",
-    });
-    if (body === null) return;
-    if (!String(title || "").trim() || !String(body || "").trim()) {
+  function populateBroadcastLibraryOptions() {
+    const audiences = Array.isArray(state.operationsBroadcastAudienceRows) ? state.operationsBroadcastAudienceRows : [];
+    const templates = Array.isArray(state.operationsBroadcastTemplateRows) ? state.operationsBroadcastTemplateRows : [];
+    if (el.communicationsBroadcastAudienceSelect) {
+      const current = String(el.communicationsBroadcastAudienceSelect.value || "");
+      el.communicationsBroadcastAudienceSelect.innerHTML = '<option value="">No saved audience</option>';
+      audiences.forEach((row) => {
+        const option = document.createElement("option");
+        option.value = row.id || "";
+        option.textContent = row.name || "Audience";
+        option.dataset.segmentKey = row.segmentKey || "ALL_MEMBERS";
+        option.dataset.segmentTag = row.segmentTag || "";
+        el.communicationsBroadcastAudienceSelect.appendChild(option);
+      });
+      el.communicationsBroadcastAudienceSelect.value = audiences.some((row) => row.id === current) ? current : "";
+    }
+    if (el.communicationsBroadcastTemplateSelect) {
+      const current = String(el.communicationsBroadcastTemplateSelect.value || "");
+      el.communicationsBroadcastTemplateSelect.innerHTML = '<option value="">No template</option>';
+      templates.forEach((row) => {
+        const option = document.createElement("option");
+        option.value = row.id || "";
+        option.textContent = row.name || row.title || "Template";
+        option.dataset.title = row.title || "";
+        option.dataset.body = row.body || "";
+        option.dataset.segmentKey = row.defaultSegmentKey || "ALL_MEMBERS";
+        option.dataset.segmentTag = row.defaultSegmentTag || "";
+        el.communicationsBroadcastTemplateSelect.appendChild(option);
+      });
+      el.communicationsBroadcastTemplateSelect.value = templates.some((row) => row.id === current) ? current : "";
+    }
+  }
+
+  function syncBroadcastTagVisibility() {
+    const useTag = String(el.communicationsBroadcastSegmentKeySelect?.value || "").trim().toUpperCase() === "TAG";
+    if (el.communicationsBroadcastSegmentTagInput) {
+      el.communicationsBroadcastSegmentTagInput.required = useTag;
+      el.communicationsBroadcastSegmentTagInput.disabled = !useTag;
+      if (!useTag) el.communicationsBroadcastSegmentTagInput.value = "";
+    }
+  }
+
+  function syncAudienceTagVisibility() {
+    const useTag = String(el.communicationsAudienceSegmentKeySelect?.value || "").trim().toUpperCase() === "TAG";
+    if (el.communicationsAudienceSegmentTagInput) {
+      el.communicationsAudienceSegmentTagInput.required = useTag;
+      el.communicationsAudienceSegmentTagInput.disabled = !useTag;
+      if (!useTag) el.communicationsAudienceSegmentTagInput.value = "";
+    }
+  }
+
+  function syncTemplateTagVisibility() {
+    const useTag = String(el.communicationsTemplateSegmentKeySelect?.value || "").trim().toUpperCase() === "TAG";
+    if (el.communicationsTemplateSegmentTagInput) {
+      el.communicationsTemplateSegmentTagInput.required = useTag;
+      el.communicationsTemplateSegmentTagInput.disabled = !useTag;
+      if (!useTag) el.communicationsTemplateSegmentTagInput.value = "";
+    }
+  }
+
+  function closeBroadcastComposer() {
+    if (el.communicationsBroadcastDialog?.open) {
+      el.communicationsBroadcastDialog.close("cancel");
+    }
+  }
+
+  function closeAudienceComposer() {
+    if (el.communicationsAudienceDialog?.open) {
+      el.communicationsAudienceDialog.close("cancel");
+    }
+  }
+
+  function closeTemplateComposer() {
+    if (el.communicationsTemplateDialog?.open) {
+      el.communicationsTemplateDialog.close("cancel");
+    }
+  }
+
+  async function openBroadcastComposer() {
+    if (!el.communicationsBroadcastDialog || typeof el.communicationsBroadcastDialog.showModal !== "function") {
+      throw new Error("Broadcast composer is not available in this browser.");
+    }
+    const [audiencesData, templatesData] = await Promise.all([
+      safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/broadcast-audiences" + buildQuery({ limit: 100 })), { audiences: [] }),
+      safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/broadcast-templates" + buildQuery({ limit: 100 })), { templates: [] }),
+    ]);
+    state.operationsBroadcastAudienceRows = Array.isArray(audiencesData?.audiences) ? audiencesData.audiences : [];
+    state.operationsBroadcastTemplateRows = Array.isArray(templatesData?.templates) ? templatesData.templates : [];
+    populateBroadcastLibraryOptions();
+    if (el.communicationsBroadcastForm) el.communicationsBroadcastForm.reset();
+    if (el.communicationsBroadcastSegmentKeySelect) el.communicationsBroadcastSegmentKeySelect.value = "ALL_MEMBERS";
+    syncBroadcastTagVisibility();
+    el.communicationsBroadcastDialog.showModal();
+  }
+
+  async function submitBroadcastComposer(event) {
+    event?.preventDefault?.();
+    const title = String(el.communicationsBroadcastTitleInput?.value || "").trim();
+    const body = String(el.communicationsBroadcastBodyInput?.value || "").trim();
+    const templateId = String(el.communicationsBroadcastTemplateSelect?.value || "").trim();
+    const audienceId = String(el.communicationsBroadcastAudienceSelect?.value || "").trim();
+    const segmentKey = String(el.communicationsBroadcastSegmentKeySelect?.value || "ALL_MEMBERS").trim().toUpperCase();
+    const segmentTag = String(el.communicationsBroadcastSegmentTagInput?.value || "").trim();
+    if (!title || !body) {
       toast("Broadcast title and message are required.", "error");
       return;
     }
+    if (segmentKey === "TAG" && !segmentTag && !audienceId) {
+      toast("Segment tag is required when using the TAG audience.", "error");
+      return;
+    }
 
-    await apiRequest("/api/admin/church-life/broadcasts", {
+    setBusy(el.communicationsBroadcastSubmitBtn, true, "Sending...", "Send broadcast");
+    try {
+      await apiRequest("/api/admin/church-life/broadcasts", {
+        method: "POST",
+        body: {
+          title,
+          body,
+          templateId: templateId || undefined,
+          audienceId: audienceId || undefined,
+          segmentKey,
+          segmentTag: segmentKey === "TAG" ? segmentTag : undefined,
+        },
+      });
+      closeBroadcastComposer();
+      toast("Broadcast sent.", "success");
+      await loadOperationsWorkspace({ view: "broadcasts" });
+    } finally {
+      setBusy(el.communicationsBroadcastSubmitBtn, false, "Sending...", "Send broadcast");
+    }
+  }
+
+  async function openAudienceComposer() {
+    if (!el.communicationsAudienceDialog || typeof el.communicationsAudienceDialog.showModal !== "function") {
+      throw new Error("Audience form is not available in this browser.");
+    }
+    if (el.communicationsAudienceForm) el.communicationsAudienceForm.reset();
+    if (el.communicationsAudienceSegmentKeySelect) el.communicationsAudienceSegmentKeySelect.value = "ALL_MEMBERS";
+    syncAudienceTagVisibility();
+    el.communicationsAudienceDialog.showModal();
+  }
+
+  async function submitAudienceComposer(event) {
+    event?.preventDefault?.();
+    const name = String(el.communicationsAudienceNameInput?.value || "").trim();
+    const description = String(el.communicationsAudienceDescriptionInput?.value || "").trim();
+    const segmentKey = String(el.communicationsAudienceSegmentKeySelect?.value || "ALL_MEMBERS").trim().toUpperCase();
+    const segmentTag = String(el.communicationsAudienceSegmentTagInput?.value || "").trim();
+    if (!name) {
+      toast("Audience name is required.", "error");
+      return;
+    }
+    if (segmentKey === "TAG" && !segmentTag) {
+      toast("Segment tag is required when using the TAG audience.", "error");
+      return;
+    }
+    setBusy(el.communicationsAudienceSubmitBtn, true, "Saving...", "Save audience");
+    try {
+      await apiRequest("/api/admin/church-life/broadcast-audiences", {
+        method: "POST",
+        body: {
+          name,
+          description: description || undefined,
+          segmentKey,
+          segmentTag: segmentKey === "TAG" ? segmentTag : undefined,
+        },
+      });
+      closeAudienceComposer();
+      toast("Audience saved.", "success");
+      await loadOperationsWorkspace({ view: "broadcasts" });
+      scrollToOperationsSection("communicationsMessagingCard");
+    } finally {
+      setBusy(el.communicationsAudienceSubmitBtn, false, "Saving...", "Save audience");
+    }
+  }
+
+  async function openTemplateComposer() {
+    if (!el.communicationsTemplateDialog || typeof el.communicationsTemplateDialog.showModal !== "function") {
+      throw new Error("Template form is not available in this browser.");
+    }
+    if (el.communicationsTemplateForm) el.communicationsTemplateForm.reset();
+    if (el.communicationsTemplateSegmentKeySelect) el.communicationsTemplateSegmentKeySelect.value = "ALL_MEMBERS";
+    syncTemplateTagVisibility();
+    el.communicationsTemplateDialog.showModal();
+  }
+
+  async function submitTemplateComposer(event) {
+    event?.preventDefault?.();
+    const name = String(el.communicationsTemplateNameInput?.value || "").trim();
+    const title = String(el.communicationsTemplateTitleInput?.value || "").trim();
+    const body = String(el.communicationsTemplateBodyInput?.value || "").trim();
+    const defaultSegmentKey = String(el.communicationsTemplateSegmentKeySelect?.value || "ALL_MEMBERS").trim().toUpperCase();
+    const defaultSegmentTag = String(el.communicationsTemplateSegmentTagInput?.value || "").trim();
+    if (!name || !title || !body) {
+      toast("Template name, title, and message are required.", "error");
+      return;
+    }
+    if (defaultSegmentKey === "TAG" && !defaultSegmentTag) {
+      toast("Segment tag is required when using the TAG audience.", "error");
+      return;
+    }
+    setBusy(el.communicationsTemplateSubmitBtn, true, "Saving...", "Save template");
+    try {
+      await apiRequest("/api/admin/church-life/broadcast-templates", {
+        method: "POST",
+        body: {
+          name,
+          title,
+          body,
+          defaultSegmentKey,
+          defaultSegmentTag: defaultSegmentKey === "TAG" ? defaultSegmentTag : undefined,
+        },
+      });
+      closeTemplateComposer();
+      toast("Template saved.", "success");
+      await loadOperationsWorkspace({ view: "broadcasts" });
+      scrollToOperationsSection("communicationsMessagingCard");
+    } finally {
+      setBusy(el.communicationsTemplateSubmitBtn, false, "Saving...", "Save template");
+    }
+  }
+
+  async function promptBroadcastSegment({ title, body, defaultValue = "ALL_MEMBERS" } = {}) {
+    const typed = await promptAction({
+      title: title || "Audience segment",
+      body:
+        body ||
+        "Use ALL_MEMBERS, FIRST_TIME_VISITORS, MISSED_3_WEEKS, AT_RISK_PREDICTED_HIGH, NEW_MEMBERS_30D, CHILDREN, YOUTH, ADULTS, SENIORS, WOMEN, or TAG.",
+      label: "Segment key",
+      placeholder: "ALL_MEMBERS",
+      value: defaultValue,
+      okLabel: "Continue",
+    });
+    if (typed === null) return null;
+    const segmentKey = String(typed || "")
+      .trim()
+      .toUpperCase() || "ALL_MEMBERS";
+    let segmentTag = "";
+    if (segmentKey === "TAG") {
+      const tag = await promptAction({
+        title: "Tag audience",
+        body: "Enter the exact tag you want this audience or template to target.",
+        label: "Tag",
+        placeholder: "visitors",
+        okLabel: "Save",
+      });
+      if (tag === null) return null;
+      segmentTag = String(tag || "").trim();
+      if (!segmentTag) {
+        toast("Tag is required when using the TAG segment.", "error");
+        return null;
+      }
+    }
+    return { segmentKey, segmentTag };
+  }
+
+  async function createBroadcastAudienceFromPrompt() {
+    const name = await promptAction({
+      title: "New audience",
+      body: "Create a reusable audience for broadcast sending and follow-up workflows.",
+      label: "Audience name",
+      placeholder: "First-time visitors",
+      okLabel: "Next",
+    });
+    if (name === null) return;
+    const trimmedName = String(name || "").trim();
+    if (!trimmedName) {
+      toast("Audience name is required.", "error");
+      return;
+    }
+
+    const description = await promptAction({
+      title: "Audience description",
+      body: "Optional internal note so staff know when to use this audience.",
+      label: "Description",
+      placeholder: "People who visited in the last 30 days",
+      okLabel: "Next",
+    });
+    if (description === null) return;
+
+    const segment = await promptBroadcastSegment({
+      title: "Audience segment",
+      body: "Choose who should be included when this audience is used.",
+    });
+    if (!segment) return;
+
+    await apiRequest("/api/admin/church-life/broadcast-audiences", {
       method: "POST",
       body: {
-        title: String(title || "").trim(),
-        body: String(body || "").trim(),
-        segmentKey: "ALL_MEMBERS",
+        name: trimmedName,
+        description: String(description || "").trim(),
+        segmentKey: segment.segmentKey,
+        segmentTag: segment.segmentTag || undefined,
       },
     });
-    toast("Broadcast sent.", "success");
+    toast("Audience saved.", "success");
     await loadOperationsWorkspace({ view: "broadcasts" });
+    scrollToOperationsSection("communicationsMessagingCard");
+  }
+
+  async function createBroadcastTemplateFromPrompt() {
+    const name = await promptAction({
+      title: "New template",
+      body: "Create a reusable broadcast template for repeat communication.",
+      label: "Template name",
+      placeholder: "Sunday reminder",
+      okLabel: "Next",
+    });
+    if (name === null) return;
+    const trimmedName = String(name || "").trim();
+    if (!trimmedName) {
+      toast("Template name is required.", "error");
+      return;
+    }
+
+    const title = await promptAction({
+      title: "Template title",
+      body: "This becomes the broadcast title when the template is used.",
+      label: "Title",
+      placeholder: "See you this Sunday",
+      okLabel: "Next",
+    });
+    if (title === null) return;
+    const trimmedTitle = String(title || "").trim();
+    if (!trimmedTitle) {
+      toast("Template title is required.", "error");
+      return;
+    }
+
+    const body = await promptAction({
+      title: "Template body",
+      body: "Write the reusable message body for this template.",
+      label: "Message",
+      placeholder: "Join us this Sunday at 09:00. We would love to worship with you.",
+      okLabel: "Next",
+    });
+    if (body === null) return;
+    const trimmedBody = String(body || "").trim();
+    if (!trimmedBody) {
+      toast("Template body is required.", "error");
+      return;
+    }
+
+    const segment = await promptBroadcastSegment({
+      title: "Default template audience",
+      body: "Choose the default audience this template should target.",
+    });
+    if (!segment) return;
+
+    await apiRequest("/api/admin/church-life/broadcast-templates", {
+      method: "POST",
+      body: {
+        name: trimmedName,
+        title: trimmedTitle,
+        body: trimmedBody,
+        defaultSegmentKey: segment.segmentKey,
+        defaultSegmentTag: segment.segmentTag || undefined,
+      },
+    });
+    toast("Template saved.", "success");
+    await loadOperationsWorkspace({ view: "broadcasts" });
+    scrollToOperationsSection("communicationsMessagingCard");
   }
 
   function syncOperationsGroupSubmitUi() {
@@ -10803,10 +14191,11 @@
     ].filter(Boolean);
 
     el.operationsChildrenParentSummary.className = "operations-children-parent-summary";
-    el.operationsChildrenParentSummary.innerHTML = `
-      <strong>${escapeHtml(parent.fullName || "Parent found")}</strong>
-      <span>${escapeHtml(summaryParts.join(" | ") || "Saved member profile found in this church.")}</span>
-    `;
+    const strong = document.createElement("strong");
+    strong.textContent = parent.fullName || "Parent found";
+    const span = document.createElement("span");
+    span.textContent = summaryParts.join(" | ") || "Saved member profile found in this church.";
+    el.operationsChildrenParentSummary.replaceChildren(strong, span);
   }
 
   function renderOperationsChildrenEditorContext() {
@@ -10814,61 +14203,71 @@
     const mode = normalizeOperationsChildrenEditorMode(state.operationsChildrenEditor?.mode);
     const row = currentOperationsChildrenEditorRow();
     if (mode === "idle") {
-      el.operationsChildrenEditorContext.innerHTML = `<div class="empty-state">Choose Add child profile or Edit to open the child form.</div>`;
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = "Choose Add child profile or Edit to open the child form.";
+      el.operationsChildrenEditorContext.replaceChildren(empty);
       return;
     }
 
     if (mode === "create-household") {
       const parent = state.operationsChildrenEditor?.parent || null;
-      el.operationsChildrenEditorContext.innerHTML = `
-        <div class="operations-children-context-card">
-          <p class="meta-line">Household profile</p>
-          <h3>Create a saved child profile</h3>
-          <p>${escapeHtml(
-            parent?.memberPk
-              ? `This child will be saved under ${parent.fullName || "the selected parent"} and available in future children desk flows.`
-              : "Start by finding the parent already saved in ChurPay, then complete the child profile details below."
-          )}</p>
-        </div>
-      `;
+      const card = document.createElement("div");
+      card.className = "operations-children-context-card";
+      const meta = createMetaLineNode("Household profile");
+      const heading = document.createElement("h3");
+      heading.textContent = "Create a saved child profile";
+      const body = document.createElement("p");
+      body.textContent = parent?.memberPk
+        ? `This child will be saved under ${parent.fullName || "the selected parent"} and available in future children desk flows.`
+        : "Start by finding the parent already saved in ChurPay, then complete the child profile details below.";
+      card.append(meta, heading, body);
+      el.operationsChildrenEditorContext.replaceChildren(card);
       return;
     }
 
     if (mode === "edit-walkin") {
       const contactLine = formatContactLine(row?.parentPhone, row?.parentEmail);
-      el.operationsChildrenEditorContext.innerHTML = `
-        <div class="operations-children-context-card">
-          <p class="meta-line">Walk-in cleanup</p>
-          <h3>${escapeHtml(row?.childName || row?.childMemberName || "Walk-in child")}</h3>
-          <p>${escapeHtml(
-            contactLine
-              ? `Update the walk-in record for ${row?.parentName || row?.parentMemberName || "this family"} so later check-ins stay clean.`
-              : "Tidy the returning walk-in record so future children check-ins use clearer family context."
-          )}</p>
-          <div class="operations-children-context-meta">
-            <span>${escapeHtml(labelizeToken(row?.source, "Walk in"))}</span>
-            <span>${escapeHtml(row?.lastSeenAt ? `Last seen ${formatDate(row.lastSeenAt)}` : "Editable walk-in record")}</span>
-          </div>
-        </div>
-      `;
+      const card = document.createElement("div");
+      card.className = "operations-children-context-card";
+      const meta = createMetaLineNode("Walk-in cleanup");
+      const heading = document.createElement("h3");
+      heading.textContent = row?.childName || row?.childMemberName || "Walk-in child";
+      const body = document.createElement("p");
+      body.textContent = contactLine
+        ? `Update the walk-in record for ${row?.parentName || row?.parentMemberName || "this family"} so later check-ins stay clean.`
+        : "Tidy the returning walk-in record so future children check-ins use clearer family context.";
+      const metaWrap = document.createElement("div");
+      metaWrap.className = "operations-children-context-meta";
+      const source = document.createElement("span");
+      source.textContent = labelizeToken(row?.source, "Walk in");
+      const lastSeen = document.createElement("span");
+      lastSeen.textContent = row?.lastSeenAt ? `Last seen ${formatDate(row.lastSeenAt)}` : "Editable walk-in record";
+      metaWrap.append(source, lastSeen);
+      card.append(meta, heading, body, metaWrap);
+      el.operationsChildrenEditorContext.replaceChildren(card);
       return;
     }
 
-    el.operationsChildrenEditorContext.innerHTML = `
-      <div class="operations-children-context-card">
-        <p class="meta-line">Saved household profile</p>
-        <h3>${escapeHtml(row?.childName || row?.childMemberName || "Child profile")}</h3>
-        <p>${escapeHtml(
-          row?.parentMemberName || row?.parentName
-            ? `Update the saved child profile linked to ${row.parentMemberName || row.parentName}.`
-            : "Update the saved household child profile details below."
-        )}</p>
-        <div class="operations-children-context-meta">
-          <span>${escapeHtml(labelizeToken(row?.source, "Household"))}</span>
-          <span>${escapeHtml(row?.lastSeenAt ? `Last seen ${formatDate(row.lastSeenAt)}` : "Saved child profile")}</span>
-        </div>
-      </div>
-    `;
+    const card = document.createElement("div");
+    card.className = "operations-children-context-card";
+    const meta = createMetaLineNode("Saved household profile");
+    const heading = document.createElement("h3");
+    heading.textContent = row?.childName || row?.childMemberName || "Child profile";
+    const body = document.createElement("p");
+    body.textContent =
+      row?.parentMemberName || row?.parentName
+        ? `Update the saved child profile linked to ${row.parentMemberName || row.parentName}.`
+        : "Update the saved household child profile details below.";
+    const metaWrap = document.createElement("div");
+    metaWrap.className = "operations-children-context-meta";
+    const source = document.createElement("span");
+    source.textContent = labelizeToken(row?.source, "Household");
+    const lastSeen = document.createElement("span");
+    lastSeen.textContent = row?.lastSeenAt ? `Last seen ${formatDate(row.lastSeenAt)}` : "Saved child profile";
+    metaWrap.append(source, lastSeen);
+    card.append(meta, heading, body, metaWrap);
+    el.operationsChildrenEditorContext.replaceChildren(card);
   }
 
   function renderOperationsChildrenEditorVisibility(mode) {
@@ -11789,9 +15188,11 @@
     try {
       const name = (el.churchNameInput.value || "").trim();
       const joinCode = (el.joinCodeInput.value || "").trim().toUpperCase();
+      const logoUrl = String(el.churchLogoUrlInput?.value || "").trim();
       if (!name) throw new Error("Church name is required");
+      if (!logoUrl) throw new Error("Church logo is required. Upload a logo or paste a logo URL.");
 
-      const body = { name };
+      const body = { name, logoUrl };
       if (joinCode) body.joinCode = joinCode;
 
       if (state.church) {
@@ -11803,6 +15204,7 @@
       await Promise.all([loadChurch(), loadProfile()]);
       toast("Church profile saved.", "success");
     } catch (err) {
+      if (err.status === 401) return; // apiRequest already triggered logout
       toast(err.message || "Could not save church.", "error");
     } finally {
       setBusy(el.saveChurchBtn, false, busyLabel, state.church ? "Update church" : "Create church");
@@ -11821,7 +15223,13 @@
       };
 
       const password = (el.adminPasswordInput.value || "").trim();
-      if (password) payload.password = password;
+      const passwordConfirm = (el.adminPasswordConfirmInput?.value || "").trim();
+      if (password) {
+        if (password !== passwordConfirm) {
+          throw new Error("Password confirmation does not match");
+        }
+        payload.password = password;
+      }
 
       Object.keys(payload).forEach((k) => {
         if (payload[k] === "") delete payload[k];
@@ -11837,9 +15245,11 @@
       });
 
       el.adminPasswordInput.value = "";
+      if (el.adminPasswordConfirmInput) el.adminPasswordConfirmInput.value = "";
       await loadProfile();
       toast("Profile updated.", "success");
     } catch (err) {
+      if (err.status === 401) return; // apiRequest already triggered logout
       toast(err.message || "Could not update profile.", "error");
     } finally {
       setBusy(el.saveAdminProfileBtn, false, "Updating...", "Update profile");
@@ -11886,6 +15296,65 @@
     state.memberFilters.limit = Math.max(1, Math.min(200, Number(el.memberLimitInput.value || 50)));
   }
 
+  function applyMemberSort(rows) {
+    const list = Array.isArray(rows) ? rows.slice() : [];
+    const sortBy = String(state.memberFilters.sortBy || "createdAt");
+    const direction = String(state.memberFilters.sortDirection || "desc") === "asc" ? 1 : -1;
+    return list.sort((a, b) => {
+      let left = "";
+      let right = "";
+      if (sortBy === "createdAt") {
+        left = Date.parse(a?.createdAt || a?.created_at || "") || 0;
+        right = Date.parse(b?.createdAt || b?.created_at || "") || 0;
+      } else {
+        left = String(a?.[sortBy] || "").trim().toLowerCase();
+        right = String(b?.[sortBy] || "").trim().toLowerCase();
+      }
+      if (left === right) return 0;
+      return left > right ? direction : -direction;
+    });
+  }
+
+  function syncMemberSortUi() {
+    (el.memberSortButtons || []).forEach((button) => {
+      const key = String(button.getAttribute("data-member-sort") || "");
+      const active = key === String(state.memberFilters.sortBy || "");
+      if (active) {
+        button.setAttribute("data-sort-direction", state.memberFilters.sortDirection || "asc");
+        button.setAttribute("aria-sort", state.memberFilters.sortDirection === "asc" ? "ascending" : "descending");
+      } else {
+        button.removeAttribute("data-sort-direction");
+        button.setAttribute("aria-sort", "none");
+      }
+    });
+  }
+
+  function updateMemberPager() {
+    const meta = state.memberMeta || { limit: 50, offset: 0, count: 0 };
+    const limit = Math.max(1, Number(meta.limit || state.memberFilters.limit || 50));
+    const offset = Math.max(0, Number(meta.offset || 0));
+    const count = Math.max(0, Number(meta.count || 0));
+    const page = Math.floor(offset / limit) + 1;
+    const totalPages = Math.max(1, Math.ceil(count / limit));
+    if (el.memberPageLabel) el.memberPageLabel.textContent = `${page} / ${totalPages}`;
+    if (el.memberPrevBtn) el.memberPrevBtn.disabled = offset <= 0;
+    if (el.memberNextBtn) el.memberNextBtn.disabled = offset + limit >= count;
+  }
+
+  function updateFinanceDonorPager() {
+    const meta = state.financeDonorMeta || { limit: 12, offset: 0, count: 0 };
+    const limit = Math.max(1, Number(meta.limit || 12));
+    const offset = Math.max(0, Number(meta.offset || 0));
+    const count = Math.max(0, Number(meta.count || 0));
+    const start = count ? offset + 1 : 0;
+    const end = Math.min(count, offset + limit);
+    if (el.financeDonorPageLabel) {
+      el.financeDonorPageLabel.textContent = count ? `${start}-${end} of ${count}` : "0 donors";
+    }
+    if (el.financeDonorPrevBtn) el.financeDonorPrevBtn.disabled = offset <= 0;
+    if (el.financeDonorNextBtn) el.financeDonorNextBtn.disabled = offset + limit >= count;
+  }
+
   async function refreshAll() {
     showInlineStatus("Refreshing portal data...", "info");
     state.currentTab = pathToTab(window.location.pathname);
@@ -11930,13 +15399,14 @@
 
   async function bootstrapPortal() {
     state.currentTab = pathToTab(window.location.pathname);
-    await Promise.all([loadProfile(), loadChurch(), loadFunds()]);
+    await Promise.all([loadProfile(), loadChurch()]);
     await loadPortalSettings();
   }
 
   async function onLoginSubmit(event) {
     event.preventDefault();
     showAuthError("");
+    showAuthStatus("");
     const verifyingTwoFactor = !!state.authTwoFactor;
     setBusy(
       el.loginBtn,
@@ -11984,6 +15454,7 @@
       toast("Welcome back.", "success");
     } catch (err) {
       setToken("");
+      showAuthStatus("");
       showAuthError(err.message || "Sign-in failed");
       toast(err.message || "Sign-in failed", "error");
     } finally {
@@ -12008,6 +15479,23 @@
 
   function bindEvents() {
     bindNavigation();
+    const debouncedLoadMembers = debounce(async () => {
+      try {
+        readMemberFilters();
+        state.memberMeta.offset = 0;
+        await loadMembers();
+      } catch (err) {
+        toast(err.message || "Could not load members", "error");
+      }
+    }, 260);
+    const debouncedLoadFinanceDonors = debounce(async () => {
+      try {
+        readFinanceDonorFilters();
+        await loadFinanceDonors();
+      } catch (err) {
+        toast(err.message || "Could not load donors", "error");
+      }
+    }, 260);
 
     if (el.sidebarToggleBtn) {
       el.sidebarToggleBtn.addEventListener("click", () => {
@@ -12030,10 +15518,67 @@
     });
 
     el.loginForm.addEventListener("submit", onLoginSubmit);
+    if (el.forgotPasswordBtn) {
+      el.forgotPasswordBtn.addEventListener("click", async () => {
+        const fallbackIdentifier = String(el.identifierInput?.value || "").trim();
+        const identifier = await promptAction({
+          title: "Reset admin password",
+          body: "Enter the email or phone number you use to sign in. We’ll send password reset instructions if the account exists.",
+          label: "Phone or email",
+          placeholder: "admin@church.org or 0712345678",
+          value: fallbackIdentifier,
+          okLabel: "Send reset",
+          cancelLabel: "Cancel",
+          okVariant: "primary",
+          inputType: "text",
+        });
+        if (identifier === null) return;
+        const normalized = String(identifier || "").trim();
+        if (!normalized) {
+          showAuthError("Enter your phone or email to reset your password.");
+          return;
+        }
+        try {
+          showAuthError("");
+          showAuthStatus("Sending reset instructions...");
+          await requestAdminPasswordReset(normalized);
+          showAuthStatus("If the account exists, reset instructions have been sent.");
+          toast("Password reset instructions sent.", "success");
+        } catch (err) {
+          showAuthStatus("");
+          showAuthError(err.message || "Could not start password reset.");
+        }
+      });
+    }
     if (el.twoFactorBackBtn) {
       el.twoFactorBackBtn.addEventListener("click", () => {
         setAuthStep(null);
         showAuthError("");
+        showAuthStatus("");
+      });
+    }
+    if (el.twoFactorResendBtn) {
+      el.twoFactorResendBtn.addEventListener("click", async () => {
+        const challengeId = state.authTwoFactor?.challengeId || "";
+        if (!challengeId) {
+          showAuthError("Two-factor challenge is missing. Please sign in again.");
+          return;
+        }
+        setBusy(el.twoFactorResendBtn, true, "Sending...", "Resend code");
+        try {
+          showAuthError("");
+          showAuthStatus("");
+          const data = await resendAdminTwoFactor(challengeId);
+          setAuthStep(data.twoFactor || {});
+          showAuthStatus(`New verification code sent to ${data?.twoFactor?.emailMasked || "your email"}.`);
+          toast("New verification code sent.", "success");
+        } catch (err) {
+          showAuthStatus("");
+          showAuthError(err.message || "Could not resend verification code.");
+          toast(err.message || "Could not resend verification code.", "error");
+        } finally {
+          setBusy(el.twoFactorResendBtn, false, "Sending...", "Resend code");
+        }
       });
     }
     el.logoutBtn.addEventListener("click", onLogout);
@@ -12050,15 +15595,10 @@
       }
     });
 
-    el.themeToggleBtn.addEventListener("click", () => {
-      const preference = currentThemePreference();
-      if (preference === "system") {
-        const next = currentTheme() === "dark" ? "light" : "dark";
-        applyTheme(next);
-        return;
-      }
-      applyTheme("system");
-    });
+    if (el.themeToggleBtn) {
+      el.themeToggleBtn.classList.add("hidden");
+      el.themeToggleBtn.setAttribute("hidden", "");
+    }
 
     document.addEventListener("click", (event) => {
       const origin = event.target;
@@ -12135,6 +15675,74 @@
       });
     }
 
+    if (el.connectPaystackBtn) {
+      el.connectPaystackBtn.addEventListener("click", openPaystackSetupFromFinance);
+    }
+
+    if (el.verifyPaystackAccountBtn) {
+      el.verifyPaystackAccountBtn.addEventListener("click", verifyPaystackAccountFromFinance);
+    }
+
+    if (el.savePaystackSubaccountBtn) {
+      el.savePaystackSubaccountBtn.addEventListener("click", connectPaystackFromFinance);
+    }
+
+    if (el.disconnectPaystackBtn) {
+      el.disconnectPaystackBtn.addEventListener("click", disconnectPaystackFromFinance);
+    }
+
+    if (el.recordManualDonationBtn) {
+      el.recordManualDonationBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.recordManualDonationBtn, true, "Recording...", "Record donation");
+          await recordManualDonation();
+        } catch (err) {
+          toast(err.message || "Could not record donation", "error");
+        } finally {
+          setBusy(el.recordManualDonationBtn, false, "Recording...", "Record donation");
+        }
+      });
+    }
+
+    if (el.recordExpenseBtn) {
+      el.recordExpenseBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.recordExpenseBtn, true, "Recording...", "Record expense");
+          await recordExpense();
+        } catch (err) {
+          toast(err.message || "Could not record expense", "error");
+        } finally {
+          setBusy(el.recordExpenseBtn, false, "Recording...", "Record expense");
+        }
+      });
+    }
+
+    if (el.importStatementBtn) {
+      el.importStatementBtn.addEventListener("click", () => {
+        if (!el.statementImportFileInput) {
+          toast("Statement import is unavailable right now.", "error");
+          return;
+        }
+        el.statementImportFileInput.value = "";
+        el.statementImportFileInput.click();
+      });
+    }
+    if (el.statementImportFileInput) {
+      el.statementImportFileInput.addEventListener("change", async (event) => {
+        const file = event?.target?.files?.[0] || null;
+        if (!file) return;
+        try {
+          setBusy(el.importStatementBtn, true, "Importing...", "Import statement");
+          await importStatementFile(file);
+        } catch (err) {
+          toast(err.message || "Could not import statement", "error", 5000);
+        } finally {
+          if (el.statementImportFileInput) el.statementImportFileInput.value = "";
+          setBusy(el.importStatementBtn, false, "Importing...", "Import statement");
+        }
+      });
+    }
+
     if (el.applyFinanceDonorFiltersBtn) {
       el.applyFinanceDonorFiltersBtn.addEventListener("click", async () => {
         try {
@@ -12148,12 +15756,46 @@
         }
       });
     }
+    if (el.financeDonorSearchInput) {
+      el.financeDonorSearchInput.addEventListener("input", () => {
+        void debouncedLoadFinanceDonors();
+      });
+    }
+    if (el.financeDonorSourceSelect) {
+      el.financeDonorSourceSelect.addEventListener("change", () => {
+        void debouncedLoadFinanceDonors();
+      });
+    }
+    if (el.financeDonorPrevBtn) {
+      el.financeDonorPrevBtn.addEventListener("click", async () => {
+        if ((state.financeDonorMeta?.offset || 0) <= 0) return;
+        try {
+          state.financeDonorFilters.offset = Math.max(0, Number(state.financeDonorMeta.offset || 0) - Number(state.financeDonorMeta.limit || 12));
+          await loadFinanceDonors();
+        } catch (err) {
+          toast(err.message || "Could not load previous donors", "error");
+        }
+      });
+    }
+    if (el.financeDonorNextBtn) {
+      el.financeDonorNextBtn.addEventListener("click", async () => {
+        const meta = state.financeDonorMeta || {};
+        if (Number(meta.offset || 0) + Number(meta.limit || 12) >= Number(meta.count || 0)) return;
+        try {
+          state.financeDonorFilters.offset = Number(meta.offset || 0) + Number(meta.limit || 12);
+          await loadFinanceDonors();
+        } catch (err) {
+          toast(err.message || "Could not load more donors", "error");
+        }
+      });
+    }
 
     if (el.financeRecurringForm) {
       el.financeRecurringForm.addEventListener("submit", async (event) => {
         try {
           await submitFinanceRecurring(event);
         } catch (err) {
+          if (err.status === 401) return; // apiRequest already triggered logout
           toast(err.message || "Could not start recurring giving", "error");
         }
       });
@@ -12190,6 +15832,7 @@
         try {
           await submitFinanceGivingLink(event);
         } catch (err) {
+          if (err.status === 401) return; // apiRequest already triggered logout
           toast(err.message || "Could not create giving link", "error");
         }
       });
@@ -12220,6 +15863,32 @@
         toast(err.message || "Could not apply filters", "error");
       }
     });
+
+    if (el.txRecordManualDonationBtn) {
+      el.txRecordManualDonationBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.txRecordManualDonationBtn, true, "Recording...", "Record donation");
+          await recordManualDonation();
+        } catch (err) {
+          toast(err.message || "Could not record donation", "error");
+        } finally {
+          setBusy(el.txRecordManualDonationBtn, false, "Recording...", "Record donation");
+        }
+      });
+    }
+
+    if (el.txRecordExpenseBtn) {
+      el.txRecordExpenseBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.txRecordExpenseBtn, true, "Recording...", "Record expense");
+          await recordExpense();
+        } catch (err) {
+          toast(err.message || "Could not record expense", "error");
+        } finally {
+          setBusy(el.txRecordExpenseBtn, false, "Recording...", "Record expense");
+        }
+      });
+    }
 
     el.resetTxFiltersBtn.addEventListener("click", async () => {
       try {
@@ -12279,6 +15948,36 @@
         }
       });
     }
+    if (el.statementPresetBtns?.length) {
+      el.statementPresetBtns.forEach((button) => {
+        button.addEventListener("click", async () => {
+          const preset = String(button.getAttribute("data-statement-preset") || "").trim();
+          const today = new Date();
+          const start = new Date(today);
+          const end = new Date(today);
+          if (preset === "this-month") {
+            start.setDate(1);
+          } else if (preset === "last-month") {
+            start.setMonth(today.getMonth() - 1, 1);
+            end.setMonth(today.getMonth(), 0);
+          } else if (preset === "this-quarter") {
+            start.setMonth(Math.floor(today.getMonth() / 3) * 3, 1);
+          } else if (preset === "ytd") {
+            start.setMonth(0, 1);
+          } else if (preset === "last-year") {
+            start.setFullYear(today.getFullYear() - 1, 0, 1);
+            end.setFullYear(today.getFullYear() - 1, 11, 31);
+          }
+          if (el.statementFromInput) el.statementFromInput.value = isoDateFromDate(start);
+          if (el.statementToInput) el.statementToInput.value = isoDateFromDate(end);
+          try {
+            await loadStatementSummary();
+          } catch (err) {
+            toast(err.message || "Could not load statement", "error");
+          }
+        });
+      });
+    }
 
     if (el.downloadStatementBtn) {
       el.downloadStatementBtn.addEventListener("click", async () => {
@@ -12329,6 +16028,7 @@
     el.applyMemberFiltersBtn.addEventListener("click", async () => {
       try {
         readMemberFilters();
+        state.memberMeta.offset = 0;
         await loadMembers();
       } catch (err) {
         toast(err.message || "Could not load members", "error");
@@ -12342,6 +16042,73 @@
         toast(err.message || "Could not refresh members", "error");
       }
     });
+    if (el.memberSearchInput) {
+      el.memberSearchInput.addEventListener("input", () => {
+        void debouncedLoadMembers();
+      });
+    }
+    if (el.memberRoleSelect) {
+      el.memberRoleSelect.addEventListener("change", () => {
+        void debouncedLoadMembers();
+      });
+    }
+    if (el.memberPrevBtn) {
+      el.memberPrevBtn.addEventListener("click", async () => {
+        if ((state.memberMeta?.offset || 0) <= 0) return;
+        try {
+          state.memberMeta.offset = Math.max(0, Number(state.memberMeta.offset || 0) - Number(state.memberMeta.limit || state.memberFilters.limit || 50));
+          await loadMembers();
+        } catch (err) {
+          toast(err.message || "Could not load previous members", "error");
+        }
+      });
+    }
+    if (el.memberNextBtn) {
+      el.memberNextBtn.addEventListener("click", async () => {
+        const meta = state.memberMeta || {};
+        if (Number(meta.offset || 0) + Number(meta.limit || state.memberFilters.limit || 50) >= Number(meta.count || 0)) return;
+        try {
+          state.memberMeta.offset = Number(meta.offset || 0) + Number(meta.limit || state.memberFilters.limit || 50);
+          await loadMembers();
+        } catch (err) {
+          toast(err.message || "Could not load more members", "error");
+        }
+      });
+    }
+    if (el.memberSortButtons?.length) {
+      el.memberSortButtons.forEach((button) => {
+        button.addEventListener("click", async () => {
+          const nextSort = String(button.getAttribute("data-member-sort") || "").trim();
+          if (!nextSort) return;
+          if (state.memberFilters.sortBy === nextSort) {
+            state.memberFilters.sortDirection = state.memberFilters.sortDirection === "asc" ? "desc" : "asc";
+          } else {
+            state.memberFilters.sortBy = nextSort;
+            state.memberFilters.sortDirection = nextSort === "createdAt" ? "desc" : "asc";
+          }
+          state.memberMeta.offset = 0;
+          try {
+            await loadMembers();
+          } catch (err) {
+            toast(err.message || "Could not sort members", "error");
+          }
+        });
+      });
+    }
+    if (el.exportMembersBtn) {
+      el.exportMembersBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.exportMembersBtn, true, "Exporting...", "Export CSV");
+          readMemberFilters();
+          await exportMembers();
+          toast("Members export started.", "success");
+        } catch (err) {
+          toast(err.message || "Could not export members", "error");
+        } finally {
+          setBusy(el.exportMembersBtn, false, "Exporting...", "Export CSV");
+        }
+      });
+    }
 
     if (el.membersBody) {
       const selectMemberFromRow = (rowEl) => {
@@ -12356,9 +16123,13 @@
       el.membersBody.addEventListener("click", (event) => {
         const target = event.target;
         if (!(target instanceof Element)) return;
-        if (target.closest("select, button, a, input, label")) return;
         const row = target.closest("tr[data-member-id]");
         if (!row) return;
+        if (target.closest("[data-member-detail-action]")) {
+          selectMemberFromRow(row);
+          return;
+        }
+        if (target.closest("select, button, a, input, label")) return;
         selectMemberFromRow(row);
       });
 
@@ -12403,12 +16174,12 @@
     if (el.refreshOperationsBtn) {
       el.refreshOperationsBtn.addEventListener("click", async () => {
         try {
-          setBusy(el.refreshOperationsBtn, true, "Refreshing...", "Refresh Church Life");
+          setBusy(el.refreshOperationsBtn, true, "Refreshing...", "Refresh");
           await loadOperationsWorkspace();
         } catch (err) {
           toast(err.message || "Could not refresh Church Life", "error");
         } finally {
-          setBusy(el.refreshOperationsBtn, false, "Refreshing...", "Refresh Church Life");
+          setBusy(el.refreshOperationsBtn, false, "Refreshing...", "Refresh");
         }
       });
     }
@@ -12476,6 +16247,25 @@
       });
     }
 
+    if (el.operationsPrayerListBtn) {
+      el.operationsPrayerListBtn.addEventListener("click", () => {
+        scrollToOperationsSection("operationsPrayerTableCard");
+      });
+    }
+
+    if (el.copyChurchGivingLinkBtn) {
+      el.copyChurchGivingLinkBtn.addEventListener("click", () => {
+        copyToClipboard(String(el.churchGivingLinkInput?.value || "").trim(), "Giving link copied.");
+      });
+    }
+
+    if (el.openChurchGivingLinkBtn) {
+      el.openChurchGivingLinkBtn.addEventListener("click", () => {
+        openFinanceExternalUrl(String(el.churchGivingLinkInput?.value || "").trim(), "Giving link is not ready yet.", "Giving link copied.")
+          .catch((err) => toast(err.message || "Could not open giving link", "error"));
+      });
+    }
+
     if (el.operationsEventResetBtn) {
       el.operationsEventResetBtn.addEventListener("click", () => {
         resetOperationsEventForm();
@@ -12519,6 +16309,12 @@
     if (el.openOperationsEventLaunchBtn) {
       el.openOperationsEventLaunchBtn.addEventListener("click", () => {
         openOperationsEventCreateDialog();
+      });
+    }
+
+    if (el.operationsEventsTableBtn) {
+      el.operationsEventsTableBtn.addEventListener("click", () => {
+        scrollToOperationsSection("operationsEventsTableCard");
       });
     }
 
@@ -12614,9 +16410,37 @@
       });
     }
 
+    if (el.operationsVolunteersRunSheetBtn) {
+      el.operationsVolunteersRunSheetBtn.addEventListener("click", () => {
+        scrollToOperationsSection("operationsVolunteersRunSheetSection");
+      });
+    }
+
+    if (el.operationsVolunteersSetupBtn) {
+      el.operationsVolunteersSetupBtn.addEventListener("click", () => {
+        scrollToOperationsSection("operationsVolunteersSetupSection");
+      });
+    }
+
+    if (el.operationsVolunteersReviewsBtn) {
+      el.operationsVolunteersReviewsBtn.addEventListener("click", () => {
+        scrollToOperationsSection("operationsVolunteersReviewsSection");
+      });
+    }
+
     if (el.createFollowupBtn) {
       el.createFollowupBtn.addEventListener("click", () => {
-        createFollowupFromPrompt().catch((err) => toast(err?.message || "Could not create follow-up.", "error"));
+        if (isCommunicationsTab()) {
+          createFollowupFromPrompt().catch((err) => toast(err?.message || "Could not create follow-up.", "error"));
+          return;
+        }
+        openOperationsFollowupCreateTools();
+      });
+    }
+
+    if (el.operationsFollowupCreateForm) {
+      el.operationsFollowupCreateForm.addEventListener("submit", (event) => {
+        submitOperationsFollowupCreateForm(event).catch((err) => toast(err?.message || "Could not create care case.", "error"));
       });
     }
 
@@ -12645,8 +16469,10 @@
         if (!(target instanceof Element)) return;
         const row = target.closest("tr[data-followup-id]");
         if (!row) return;
+        state.operationsFollowupLastClosedRecord = null;
         state.operationsFollowupSelectedId = String(row.getAttribute("data-followup-id") || "").trim();
         updateOperationsFollowupRowSelection();
+        if (el.operationsFollowupsAdvancedDetails) el.operationsFollowupsAdvancedDetails.open = true;
         void syncOperationsFollowupDetail();
       });
       el.operationsFollowupsBody.addEventListener("keydown", (event) => {
@@ -12656,8 +16482,10 @@
         if (!row) return;
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
+        state.operationsFollowupLastClosedRecord = null;
         state.operationsFollowupSelectedId = String(row.getAttribute("data-followup-id") || "").trim();
         updateOperationsFollowupRowSelection();
+        if (el.operationsFollowupsAdvancedDetails) el.operationsFollowupsAdvancedDetails.open = true;
         void syncOperationsFollowupDetail();
       });
     }
@@ -12669,11 +16497,15 @@
         const row = target.closest("tr[data-followup-member-key]");
         if (!row) return;
         const memberKey = String(row.getAttribute("data-followup-member-key") || "").trim();
-        const nextRow = state.operationsFollowupRows.find((item) => followupMemberKey(item) === memberKey);
+        const nextIndex = state.operationsFollowupRows.findIndex((item) => followupMemberKey(item) === memberKey);
+        const nextRow = nextIndex >= 0 ? state.operationsFollowupRows[nextIndex] : null;
         if (!nextRow) return;
+        state.operationsFollowupLastClosedRecord = null;
+        state.operationsFollowupPage = Math.floor(nextIndex / 12) + 1;
         state.operationsFollowupSelectedId = String(nextRow.id || "").trim();
-        updateOperationsFollowupRowSelection();
+        rerenderOperationsFollowupsFromState();
         updateOperationsFollowupMemberSelection();
+        if (el.operationsFollowupsAdvancedDetails) el.operationsFollowupsAdvancedDetails.open = true;
         void syncOperationsFollowupDetail();
       });
       el.operationsFollowupMembersBody.addEventListener("keydown", (event) => {
@@ -12684,12 +16516,49 @@
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
         const memberKey = String(row.getAttribute("data-followup-member-key") || "").trim();
-        const nextRow = state.operationsFollowupRows.find((item) => followupMemberKey(item) === memberKey);
+        const nextIndex = state.operationsFollowupRows.findIndex((item) => followupMemberKey(item) === memberKey);
+        const nextRow = nextIndex >= 0 ? state.operationsFollowupRows[nextIndex] : null;
         if (!nextRow) return;
+        state.operationsFollowupLastClosedRecord = null;
+        state.operationsFollowupPage = Math.floor(nextIndex / 12) + 1;
         state.operationsFollowupSelectedId = String(nextRow.id || "").trim();
-        updateOperationsFollowupRowSelection();
+        rerenderOperationsFollowupsFromState();
         updateOperationsFollowupMemberSelection();
+        if (el.operationsFollowupsAdvancedDetails) el.operationsFollowupsAdvancedDetails.open = true;
         void syncOperationsFollowupDetail();
+      });
+    }
+
+    if (el.operationsFollowupsPrevBtn) {
+      el.operationsFollowupsPrevBtn.addEventListener("click", () => {
+        if (state.operationsFollowupPage <= 1) return;
+        state.operationsFollowupPage -= 1;
+        rerenderOperationsFollowupsFromState();
+      });
+    }
+
+    if (el.operationsFollowupsNextBtn) {
+      el.operationsFollowupsNextBtn.addEventListener("click", () => {
+        state.operationsFollowupPage += 1;
+        rerenderOperationsFollowupsFromState();
+      });
+    }
+
+    if (el.operationsFollowupFilterOpenBtn) {
+      el.operationsFollowupFilterOpenBtn.addEventListener("click", () => {
+        setOperationsFollowupFilter("OPEN");
+      });
+    }
+
+    if (el.operationsFollowupFilterClosedBtn) {
+      el.operationsFollowupFilterClosedBtn.addEventListener("click", () => {
+        setOperationsFollowupFilter("CLOSED");
+      });
+    }
+
+    if (el.operationsFollowupFilterAllBtn) {
+      el.operationsFollowupFilterAllBtn.addEventListener("click", () => {
+        setOperationsFollowupFilter("ALL");
       });
     }
 
@@ -12699,10 +16568,107 @@
       });
     }
 
+    if (el.operationsFollowupCloseBtn) {
+      el.operationsFollowupCloseBtn.addEventListener("click", () => {
+        closeSelectedFollowup().catch((err) => toast(err?.message || "Could not close care case.", "error"));
+      });
+    }
+
     if (el.sendBroadcastBtn) {
       el.sendBroadcastBtn.addEventListener("click", () => {
-        sendBroadcastFromPrompt().catch((err) => toast(err?.message || "Could not send broadcast.", "error"));
+        openBroadcastComposer().catch((err) => toast(err?.message || "Could not open broadcast composer.", "error"));
       });
+    }
+
+    if (el.operationsBroadcastLibraryBtn) {
+      el.operationsBroadcastLibraryBtn.addEventListener("click", () => {
+        scrollToOperationsSection("communicationsMessagingCard");
+      });
+    }
+
+    if (el.operationsBroadcastAudienceCreateBtn) {
+      el.operationsBroadcastAudienceCreateBtn.addEventListener("click", () => {
+        openAudienceComposer().catch((err) => toast(err?.message || "Could not open audience form.", "error"));
+      });
+    }
+
+    if (el.operationsBroadcastTemplateCreateBtn) {
+      el.operationsBroadcastTemplateCreateBtn.addEventListener("click", () => {
+        openTemplateComposer().catch((err) => toast(err?.message || "Could not open template form.", "error"));
+      });
+    }
+
+    if (el.communicationsBroadcastDialogCloseBtn) {
+      el.communicationsBroadcastDialogCloseBtn.addEventListener("click", closeBroadcastComposer);
+    }
+    if (el.communicationsBroadcastCancelBtn) {
+      el.communicationsBroadcastCancelBtn.addEventListener("click", closeBroadcastComposer);
+    }
+    if (el.communicationsBroadcastForm) {
+      el.communicationsBroadcastForm.addEventListener("submit", (event) => {
+        submitBroadcastComposer(event).catch((err) => toast(err?.message || "Could not send broadcast.", "error"));
+      });
+    }
+    if (el.communicationsBroadcastSegmentKeySelect) {
+      el.communicationsBroadcastSegmentKeySelect.addEventListener("change", syncBroadcastTagVisibility);
+    }
+    if (el.communicationsBroadcastAudienceSelect) {
+      el.communicationsBroadcastAudienceSelect.addEventListener("change", () => {
+        const selected = el.communicationsBroadcastAudienceSelect.selectedOptions?.[0];
+        if (!selected) return;
+        if (selected.value) {
+          if (el.communicationsBroadcastSegmentKeySelect) el.communicationsBroadcastSegmentKeySelect.value = selected.dataset.segmentKey || "ALL_MEMBERS";
+          if (el.communicationsBroadcastSegmentTagInput) el.communicationsBroadcastSegmentTagInput.value = selected.dataset.segmentTag || "";
+          syncBroadcastTagVisibility();
+        }
+      });
+    }
+    if (el.communicationsBroadcastTemplateSelect) {
+      el.communicationsBroadcastTemplateSelect.addEventListener("change", () => {
+        const selected = el.communicationsBroadcastTemplateSelect.selectedOptions?.[0];
+        if (!selected) return;
+        if (selected.value) {
+          if (el.communicationsBroadcastTitleInput && !String(el.communicationsBroadcastTitleInput.value || "").trim()) {
+            el.communicationsBroadcastTitleInput.value = selected.dataset.title || "";
+          }
+          if (el.communicationsBroadcastBodyInput && !String(el.communicationsBroadcastBodyInput.value || "").trim()) {
+            el.communicationsBroadcastBodyInput.value = selected.dataset.body || "";
+          }
+          if (el.communicationsBroadcastSegmentKeySelect) el.communicationsBroadcastSegmentKeySelect.value = selected.dataset.segmentKey || "ALL_MEMBERS";
+          if (el.communicationsBroadcastSegmentTagInput) el.communicationsBroadcastSegmentTagInput.value = selected.dataset.segmentTag || "";
+          syncBroadcastTagVisibility();
+        }
+      });
+    }
+
+    if (el.communicationsAudienceDialogCloseBtn) {
+      el.communicationsAudienceDialogCloseBtn.addEventListener("click", closeAudienceComposer);
+    }
+    if (el.communicationsAudienceCancelBtn) {
+      el.communicationsAudienceCancelBtn.addEventListener("click", closeAudienceComposer);
+    }
+    if (el.communicationsAudienceForm) {
+      el.communicationsAudienceForm.addEventListener("submit", (event) => {
+        submitAudienceComposer(event).catch((err) => toast(err?.message || "Could not save audience.", "error"));
+      });
+    }
+    if (el.communicationsAudienceSegmentKeySelect) {
+      el.communicationsAudienceSegmentKeySelect.addEventListener("change", syncAudienceTagVisibility);
+    }
+
+    if (el.communicationsTemplateDialogCloseBtn) {
+      el.communicationsTemplateDialogCloseBtn.addEventListener("click", closeTemplateComposer);
+    }
+    if (el.communicationsTemplateCancelBtn) {
+      el.communicationsTemplateCancelBtn.addEventListener("click", closeTemplateComposer);
+    }
+    if (el.communicationsTemplateForm) {
+      el.communicationsTemplateForm.addEventListener("submit", (event) => {
+        submitTemplateComposer(event).catch((err) => toast(err?.message || "Could not save template.", "error"));
+      });
+    }
+    if (el.communicationsTemplateSegmentKeySelect) {
+      el.communicationsTemplateSegmentKeySelect.addEventListener("change", syncTemplateTagVisibility);
     }
 
     if (el.operationsGroupDialogCloseBtn) {
@@ -12736,6 +16702,13 @@
     if (el.createGroupBtn) {
       el.createGroupBtn.addEventListener("click", () => {
         openOperationsGroupCreateDialog();
+      });
+    }
+
+    if (el.operationsGroupToggleBtn) {
+      el.operationsGroupToggleBtn.addEventListener("click", () => {
+        if (!state.operationsGroupId) return;
+        void toggleGroupActive(state.operationsGroupId).catch((err) => toast(err?.message || "Could not update group.", "error"));
       });
     }
 
@@ -12824,6 +16797,37 @@
             toast(err?.message || "Could not load children check-ins.", "error")
           );
         }
+      });
+    }
+
+    if (el.operationsServicesModeSelect) {
+      el.operationsServicesModeSelect.addEventListener("change", () => {
+        applyOperationsServicesDeskModeValue(el.operationsServicesModeSelect.value);
+        renderOperationsDeskUi();
+        const mode = normalizeCheckInDeskMode(state.operationsDesk.mode);
+        if (mode === "event") {
+          void loadOperationsDeskEvents().catch((err) => toast(err?.message || "Could not load events.", "error"));
+        }
+        if (mode === "kids") {
+          void loadOperationsDeskKidsCheckIns(state.operationsDesk.serviceId).catch((err) =>
+            toast(err?.message || "Could not load children check-ins.", "error")
+          );
+        }
+      });
+    }
+
+    if (el.operationsServicesDeskOpenBtn) {
+      el.operationsServicesDeskOpenBtn.addEventListener("click", () => {
+        if (el.operationsServicesAdvancedDetails) {
+          el.operationsServicesAdvancedDetails.open = true;
+        }
+        void openOperationsCheckInDesk({
+          mode: normalizeCheckInDeskMode(state.operationsDesk.mode),
+          doorMode: normalizeCheckInDoorMode(state.operationsDesk.doorMode),
+          kidsAction: normalizeCheckInKidsAction(state.operationsDesk.kidsAction),
+          eventId: String(state.operationsDesk.eventId || "").trim(),
+          serviceId: String(state.operationsDesk.serviceId || "").trim(),
+        }).catch((err) => toast(err?.message || "Could not open check-in desk.", "error"));
       });
     }
 
@@ -12948,12 +16952,13 @@
 
     if (el.operationsChildrenLaunchBtn) {
       el.operationsChildrenLaunchBtn.addEventListener("click", () => {
-        void openOperationsCheckInDesk({
-          mode: "kids",
-          kidsAction: "checkin",
-          serviceId: state.operationsChildrenService?.id || state.operationsDesk.serviceId || "",
-          source: "WALK_IN",
-        }).catch((err) => toast(err?.message || "Could not open kids desk.", "error"));
+        scrollToOperationsSection("operationsChildrenRosterSection");
+      });
+    }
+
+    if (el.operationsChildrenRosterBtn) {
+      el.operationsChildrenRosterBtn.addEventListener("click", () => {
+        scrollToOperationsSection("operationsChildrenRosterSection");
       });
     }
 
@@ -13050,19 +17055,30 @@
       el.operationsGroupsBody.addEventListener("click", (event) => {
         const origin = event.target;
         if (!(origin instanceof Element)) return;
-        const actionEl = origin.closest("button[data-group-action][data-id]");
-        if (!actionEl) return;
-        const groupId = actionEl.getAttribute("data-id");
-        const action = actionEl.getAttribute("data-group-action");
-        if (!groupId || !action) return;
-        if (action === "open") {
-          state.operationsGroupId = groupId;
-          void loadOperationsWorkspace({ view: "groups" });
-          return;
+        const rowEl = origin.closest("tr[data-group-id]");
+        if (!rowEl) return;
+        const groupId = rowEl.getAttribute("data-group-id");
+        if (!groupId) return;
+        state.operationsGroupId = groupId;
+        if (el.operationsGroupsAdvancedDetails) {
+          el.operationsGroupsAdvancedDetails.open = true;
         }
-        if (action === "toggle") {
-          void toggleGroupActive(groupId).catch((err) => toast(err?.message || "Could not update group.", "error"));
+        void loadOperationsWorkspace({ view: "groups" });
+      });
+      el.operationsGroupsBody.addEventListener("keydown", (event) => {
+        const origin = event.target;
+        if (!(origin instanceof Element)) return;
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const rowEl = origin.closest("tr[data-group-id]");
+        if (!rowEl) return;
+        const groupId = rowEl.getAttribute("data-group-id");
+        if (!groupId) return;
+        event.preventDefault();
+        state.operationsGroupId = groupId;
+        if (el.operationsGroupsAdvancedDetails) {
+          el.operationsGroupsAdvancedDetails.open = true;
         }
+        void loadOperationsWorkspace({ view: "groups" });
       });
     }
 
@@ -13179,6 +17195,25 @@
     }
 
     el.churchForm.addEventListener("submit", onSaveChurch);
+    if (el.churchLogoFileInput) {
+      el.churchLogoFileInput.addEventListener("change", async () => {
+        const file = el.churchLogoFileInput.files && el.churchLogoFileInput.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await readFileAsDataUrl(file, { label: "Church logo", maxBytes: 2 * 1024 * 1024 });
+          if (el.churchLogoUrlInput) el.churchLogoUrlInput.value = dataUrl;
+          renderChurchLogoSetupPreview(dataUrl);
+        } catch (err) {
+          if (el.churchLogoFileInput) el.churchLogoFileInput.value = "";
+          toast(err.message || "Could not upload church logo.", "error");
+        }
+      });
+    }
+    if (el.churchLogoUrlInput) {
+      el.churchLogoUrlInput.addEventListener("input", () => {
+        renderChurchLogoSetupPreview(el.churchLogoUrlInput.value || "");
+      });
+    }
     el.adminProfileForm.addEventListener("submit", onSaveAdminProfile);
 
     if (el.deviceAccountForm) {
@@ -13353,6 +17388,14 @@
       });
     }
 
+    if (el.cancelGrowthSubscriptionBtn) {
+      el.cancelGrowthSubscriptionBtn.addEventListener("click", () => {
+        cancelGrowthSubscription().catch((err) => {
+          toast(err?.message || "Could not cancel ChurPay Growth.", "error");
+        });
+      });
+    }
+
     if (el.refreshGrowthSubscriptionBtn) {
       el.refreshGrowthSubscriptionBtn.addEventListener("click", async () => {
         try {
@@ -13393,11 +17436,14 @@
     syncChurchLifeViewUi();
     setSidebarOpen(false);
 
-    const preferredTheme = window.localStorage.getItem(THEME_KEY) || "system";
-    applyTheme(preferredTheme);
-    startSystemThemeSync();
+    applyTheme("light");
 
     showLoading(true);
+    window.setTimeout(() => {
+      if (el.loadingScreen && !el.loadingScreen.classList.contains("hidden")) {
+        showLoading(false);
+      }
+    }, 8000);
 
     const storedToken = window.localStorage.getItem(TOKEN_KEY);
     if (!storedToken) {

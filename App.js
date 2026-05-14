@@ -1,6 +1,6 @@
 import "react-native-gesture-handler";
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text as RNText, StyleSheet, ActivityIndicator, Linking, Image, Pressable, Alert, ScrollView, RefreshControl, Share, Modal, useWindowDimensions, AppState, Switch, Platform, TextInput as RNTextInput, Animated, Easing, BackHandler } from "react-native";
+import { View, Text as RNText, StyleSheet, ActivityIndicator, Linking, Image, Pressable, Alert, ScrollView, RefreshControl, Share, Modal, useWindowDimensions, AppState, Switch, Platform, TextInput as RNTextInput, Animated, Easing, BackHandler, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -28,6 +28,7 @@ import { LinkButton } from "./src/components/ui/LinkButton";
 import { useTheme } from "./src/components/ui/theme";
 import { withTimeout, safe } from "./src/utils/boot";
 import { Brand } from "./brand";
+import { API_BASE_URL } from "./config/api";
 import {
   getToken,
   setAuthFailureHandler,
@@ -41,6 +42,7 @@ import {
   loginAdmin,
   authenticateGoogleMember,
   verifyAdminTwoFactor,
+  resendAdminTwoFactor,
   joinChurch,
   searchChurchesPublic,
   getProfile,
@@ -111,6 +113,11 @@ import {
   getPaymentIntent,
   createFund,
   updateFund as apiUpdateFund,
+  getChurchPaystackStatus,
+  listChurchPaystackBanks,
+  resolveChurchPaystackAccount,
+  connectChurchPaystack,
+  disconnectChurchPaystack,
   getMyChurchProfile,
   createMyChurchProfile,
   updateMyChurchProfile,
@@ -122,6 +129,7 @@ import {
   canUseBiometrics,
   getBiometricEnabled,
   setBiometricEnabled,
+  disableBiometricUnlockForSharedDevice,
   verifyMemberEmail,
   resendMemberVerification,
   requestPasswordReset,
@@ -147,6 +155,7 @@ import {
   PastorServicesScreen,
   PastorCareScreen,
   PastorCommsScreen,
+  PastorFinanceScreen,
   PastorMoreScreen,
   ServiceComposerScreen,
   BroadcastComposerScreen,
@@ -736,7 +745,9 @@ const PASTOR_BROADCAST_SEGMENT_FALLBACK = [
   { key: "TAG", label: "Custom tag", requiresTag: true },
 ];
 
-async function promptEnableBiometricsIfAvailable() {
+async function promptEnableBiometricsIfAvailable(profileLike = null) {
+  if (!isBiometricEligibleProfile(profileLike)) return false;
+
   const alreadyEnabled = await getBiometricEnabled().catch(() => false);
   if (alreadyEnabled) return false;
 
@@ -977,6 +988,12 @@ const isStaffRole = (role, profile) => {
   if (!key) return false;
   if (["volunteer", "usher", "teacher"].includes(key)) return isKioskMode(profile);
   return ["admin", "super", "finance", "pastor"].includes(key);
+};
+const isBiometricEligibleProfile = (profileLike) => {
+  if (!profileLike) return true;
+  if (isKioskMode(profileLike)) return false;
+  if (!isStaffRole(profileLike?.role, profileLike)) return true;
+  return normalizeStaffRole(profileLike?.role) === "pastor";
 };
 const isStaffMemberCheckInRole = (role, profile) => {
   const key = normalizeStaffRole(role);
@@ -1374,6 +1391,67 @@ const recurringFrequencyLabel = (value) => {
 const isRecurringStatusActive = (status) => {
   const normalized = String(status || "").toUpperCase();
   return normalized === "ACTIVE" || normalized === "PENDING_SETUP";
+};
+const describeSavedPaymentMethod = (method = {}, fallbackIndex = 0) => {
+  const rawBrand = String(method?.cardBrand || method?.brand || method?.cardType || "Card").trim();
+  const brandKey = rawBrand.toLowerCase();
+  const brand = brandKey.includes("master") ? "Mastercard" : brandKey.includes("visa") ? "Visa" : rawBrand || "Card";
+  const last4 = String(method?.cardLast4 || method?.last4 || method?.authorizationLast4 || "")
+    .replace(/\D/g, "")
+    .slice(-4);
+  const expMonth = String(method?.cardExpMonth || method?.expMonth || method?.expiryMonth || "").replace(/\D/g, "").padStart(2, "0").slice(-2);
+  const expYear = String(method?.cardExpYear || method?.expYear || method?.expiryYear || "").replace(/\D/g, "").slice(-2);
+  const expiry = expMonth && expYear ? `${expMonth}/${expYear}` : "";
+  const isDefault = method?.isDefault === true || method?.default === true;
+  return {
+    id: String(method?.id || ""),
+    brand,
+    last4,
+    expiry,
+    isDefault,
+    label: `${brand}${last4 ? ` ending ${last4}` : ` ${fallbackIndex + 1}`}`,
+    meta: [expiry ? `Expires ${expiry}` : "", isDefault ? "Default" : "Saved method"].filter(Boolean).join(" · ") || "Saved method",
+  };
+};
+const recurringStatusMessage = (status) => {
+  const normalized = String(status || "").toUpperCase();
+  if (normalized === "ACTIVE") return "Automatic giving is enabled.";
+  if (normalized === "PENDING_SETUP") return "Finish the setup checkout to activate this plan.";
+  if (normalized === "PAUSED") return "This plan is paused.";
+  if (normalized === "CANCELLED") return "Future charges have been stopped.";
+  if (normalized === "FAILED") return "The last automatic charge needs attention.";
+  return "Recurring giving plan.";
+};
+const normalizePublicGivingLink = (value) => {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    if (!parsed.pathname.startsWith("/l/")) return raw;
+    const apiOrigin = new URL(String(API_BASE_URL || "https://api.churpay.com/api").replace(/\/api\/?$/i, "")).origin;
+    return `${apiOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch (_err) {
+    return raw;
+  }
+};
+const appendGivingLinkPrefill = (value, prefill = {}) => {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    [
+      ["payerName", prefill.payerName],
+      ["payerPhone", prefill.payerPhone],
+      ["payerEmail", prefill.payerEmail],
+      ["notes", prefill.notes],
+    ].forEach(([key, candidate]) => {
+      const next = String(candidate || "").trim();
+      if (next) parsed.searchParams.set(key, next);
+    });
+    return parsed.toString();
+  } catch (_err) {
+    return raw;
+  }
 };
 const CHURCH_LIFE_ACTIONS = [
   { key: "checkin", label: "Check In" },
@@ -2012,11 +2090,13 @@ const AuthField = ({
   autoCapitalize = "none",
   onFocus,
   maxLength,
+  error = "",
 }) => {
   const { palette, fonts, radius } = useTheme();
   const [focused, setFocused] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const canTogglePassword = !!secureTextEntry && !!showPasswordToggle;
+  const errorText = String(error || "").trim();
 
   return (
     <View style={{ gap: 6 }}>
@@ -2053,7 +2133,7 @@ const AuthField = ({
             height: 48,
             borderRadius: radius.md,
             borderWidth: 1,
-            borderColor: focused ? palette.primary : palette.border,
+            borderColor: errorText ? palette.danger : focused ? palette.primary : palette.border,
             backgroundColor: palette.card,
             color: palette.text,
             paddingLeft: 14,
@@ -2083,6 +2163,11 @@ const AuthField = ({
           </Pressable>
         ) : null}
       </View>
+      {errorText ? (
+        <Text style={{ color: palette.danger, fontFamily: fonts.bodyStrong || fonts.body, fontSize: 12, lineHeight: 16 }}>
+          {errorText}
+        </Text>
+      ) : null}
     </View>
   );
 };
@@ -2440,6 +2525,77 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, tone = "member", ac
   const badgeBackground = palette.elevated || palette.card;
   const badgeColor = palette.primary;
 
+  if (tone === "admin") {
+    const adminTitleSize = compact ? typography.h2 + 2 : typography.h2 + 4;
+    return (
+      <View style={{ gap: spacing.xs, paddingVertical: 0 }}>
+        {churchName ? (
+          <Text
+            numberOfLines={1}
+            style={{
+              color: palette.muted,
+              fontSize: typography.small,
+              fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+            }}
+          >
+            {churchName}
+          </Text>
+        ) : null}
+        <Text
+          numberOfLines={2}
+          style={{
+            color: palette.text,
+            fontSize: adminTitleSize,
+            fontFamily: fonts.display,
+            letterSpacing: -0.35,
+            lineHeight: Math.round(adminTitleSize * 1.12),
+          }}
+        >
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text
+            numberOfLines={2}
+            style={{ color: palette.muted, fontSize: typography.small, lineHeight: 17, fontFamily: fonts.body }}
+          >
+            {subtitle}
+          </Text>
+        ) : null}
+        {actions.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs, paddingTop: spacing.xs }}>
+            {actions.map((action) => (
+              <Pressable
+                key={action.label}
+                onPress={action.onPress}
+                style={({ pressed }) => ({
+                  minHeight: 36,
+                  paddingVertical: 8,
+                  paddingHorizontal: spacing.md + 2,
+                  borderRadius: radius.pill,
+                  borderWidth: 1,
+                  borderColor: action.highlight ? palette.primary : palette.border,
+                  backgroundColor: action.highlight ? palette.primary : palette.card,
+                  opacity: pressed ? 0.88 : 1,
+                  justifyContent: "center",
+                })}
+              >
+                <Text
+                  style={{
+                    color: action.highlight ? palette.onPrimary : palette.text,
+                    fontSize: typography.small,
+                    fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+                  }}
+                >
+                  {action.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : null}
+      </View>
+    );
+  }
+
   return (
     <Card
       padding={compact ? spacing.lg : spacing.xl}
@@ -2598,25 +2754,36 @@ const RoleIconFrame = ({ children, size = 38 }) => {
 };
 
 const RoleStatRow = ({ items = [] }) => {
-  const { spacing, palette, radius, typography, fonts } = useTheme();
+  const { spacing, palette, typography, fonts } = useTheme();
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-      {items.map((item) => (
+    <View style={{ gap: 0 }}>
+      {items.map((item, index) => (
         <View
           key={item.label}
           style={{
-            minWidth: 96,
-            flexBasis: `${100 / Math.max(items.length, 1) - 3}%`,
-            flexGrow: 1,
-            borderWidth: 1,
-            borderColor: palette.border,
-            borderRadius: radius.md,
-            backgroundColor: palette.focus,
-            paddingVertical: spacing.sm,
-            paddingHorizontal: spacing.sm,
-            gap: 4,
+            minHeight: 58,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.md,
+            paddingVertical: spacing.md,
+            paddingHorizontal: spacing.xs,
+            borderTopWidth: index === 0 ? StyleSheet.hairlineWidth : 0,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: palette.border,
+            borderTopColor: palette.border,
           }}
         >
+          <Text
+            style={{
+              color: palette.muted,
+              fontFamily: fonts.body,
+              fontSize: typography.small,
+              lineHeight: 16,
+            }}
+          >
+            {item.label}
+          </Text>
           <Text
             style={{
               color: palette.text,
@@ -2627,16 +2794,6 @@ const RoleStatRow = ({ items = [] }) => {
             }}
           >
             {item.value}
-          </Text>
-          <Text
-            style={{
-              color: palette.muted,
-              fontFamily: fonts.body,
-              fontSize: typography.small,
-              lineHeight: 16,
-            }}
-          >
-            {item.label}
           </Text>
         </View>
       ))}
@@ -2710,23 +2867,20 @@ const RoleListRow = ({ icon, title, meta, value, onPress }) => {
 const RoleActionRow = ({ actions = [] }) => {
   const { spacing, palette, radius, typography, fonts } = useTheme();
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+    <View style={{ gap: 0 }}>
       {actions.map((action, index) => (
         <Pressable
           key={action.label}
           onPress={action.onPress}
           style={({ pressed }) => ({
-            minHeight: 44,
-            flexBasis: actions.length > 1 ? "48%" : "100%",
-            flexGrow: 1,
-            borderRadius: radius.pill,
-            borderWidth: 1,
-            borderColor: index === 0 ? palette.primary : palette.border,
-            backgroundColor: index === 0 ? palette.focus : palette.card,
-            paddingVertical: spacing.sm,
-            paddingHorizontal: spacing.md,
+            minHeight: 58,
+            flexDirection: "row",
             alignItems: "center",
-            justifyContent: "center",
+            justifyContent: "space-between",
+            borderBottomWidth: index === actions.length - 1 ? 0 : StyleSheet.hairlineWidth,
+            borderBottomColor: palette.border,
+            paddingVertical: spacing.md,
+            paddingHorizontal: spacing.md,
             opacity: pressed ? 0.88 : 1,
           })}
         >
@@ -2739,6 +2893,18 @@ const RoleActionRow = ({ actions = [] }) => {
           >
             {action.label}
           </Text>
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: radius.md,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: palette.focus,
+            }}
+          >
+            <Ionicons name="chevron-forward" size={17} color={palette.primary} />
+          </View>
         </Pressable>
       ))}
     </View>
@@ -2845,6 +3011,12 @@ const MemberTabIcon = ({ tabKey, color }) => {
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
           <Path d="M3.5 6.5h17A1.5 1.5 0 0 1 22 8v9a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 17V8a1.5 1.5 0 0 1 1.5-1.5Z" stroke={color} strokeWidth={1.85} strokeLinejoin="round" />
           <Path d="M2 8.5l10 6.5 10-6.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "PastorFinance":
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path d="M4.5 17.5v-5M9.5 17.5V9M14.5 17.5v-8M19.5 17.5V6" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
         </Svg>
       );
     case "PastorMore":
@@ -3013,8 +3185,9 @@ function getChurchLogoUri(profileLike) {
 }
 
 const ChurchLogoAvatar = ({ profile: profileLike, size = 48 }) => {
-  const { palette, radius } = useTheme();
+  const { palette, radius, scheme } = useTheme();
   const logoUri = getChurchLogoUri(profileLike);
+  const logoPlateColor = scheme === "dark" ? Brand.colors.light.card : palette.focus;
   return (
     <View
       style={{
@@ -3023,14 +3196,15 @@ const ChurchLogoAvatar = ({ profile: profileLike, size = 48 }) => {
         borderRadius: radius.lg,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: palette.focus,
+        backgroundColor: logoPlateColor,
         borderWidth: 1,
-        borderColor: palette.border,
+        borderColor: scheme === "dark" ? "rgba(255,255,255,0.18)" : palette.border,
         overflow: "hidden",
+        padding: Math.max(6, Math.round(size * 0.12)),
       }}
     >
       {logoUri ? (
-        <Image source={{ uri: logoUri }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+        <Image source={{ uri: logoUri }} style={{ width: "100%", height: "100%" }} resizeMode="contain" />
       ) : (
         <BrandMark size={Math.round(size * 0.58)} />
       )}
@@ -3132,15 +3306,14 @@ const ChoicePillRow = ({
   onChange,
   mapLabel = (option) => option.label || option.value || String(option),
   activeFillColor,
-  activeTextColor,
   activeBorderColor,
   inactiveFillColor,
   inactiveTextColor,
   inactiveBorderColor,
 }) => {
-  const { spacing, palette, radius, typography, fonts } = useTheme();
+  const { spacing, palette, typography, fonts } = useTheme();
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.lg }}>
       {options.map((option, index) => {
         const rawValue =
           typeof option === "string"
@@ -3152,24 +3325,17 @@ const ChoicePillRow = ({
             key={String(rawValue)}
             onPress={() => onChange(rawValue)}
             style={({ pressed }) => ({
-              minHeight: 44,
+              minHeight: 34,
               paddingVertical: spacing.xs,
-              paddingHorizontal: spacing.md,
-              borderRadius: radius.pill,
-              borderWidth: 1,
-              borderColor: selected
-                ? activeBorderColor || activeFillColor || palette.primary
-                : inactiveBorderColor || palette.border,
-              backgroundColor: selected
-                ? activeFillColor || palette.primary
-                : inactiveFillColor || palette.elevated || palette.card,
-              justifyContent: "center",
+              borderBottomWidth: 2,
+              borderBottomColor: selected ? activeBorderColor || activeFillColor || palette.primary : "transparent",
+              justifyContent: "flex-start",
               opacity: pressed ? 0.88 : 1,
             })}
           >
             <Text
               style={{
-                color: selected ? activeTextColor || palette.onPrimary : inactiveTextColor || palette.text,
+                color: selected ? activeBorderColor || activeFillColor || palette.text : inactiveTextColor || palette.muted,
                 fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
                 fontSize: typography.small,
               }}
@@ -3179,29 +3345,27 @@ const ChoicePillRow = ({
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   );
 };
 
 const ActionPill = ({ label, onPress, disabled = false, highlight = false }) => {
-  const { spacing, palette, radius, typography, fonts } = useTheme();
+  const { spacing, palette, typography, fonts } = useTheme();
   return (
     <Pressable
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         paddingVertical: spacing.xs,
-        paddingHorizontal: spacing.md,
-        borderRadius: radius.pill,
-        borderWidth: 1,
-        borderColor: highlight ? palette.primary : palette.border,
-        backgroundColor: highlight ? palette.focus : palette.elevated || palette.card,
+        paddingHorizontal: 0,
+        borderBottomWidth: highlight ? 2 : 0,
+        borderColor: palette.primary,
         opacity: disabled ? 0.45 : pressed ? 0.88 : 1,
       })}
     >
       <Text
         style={{
-          color: palette.text,
+          color: highlight ? palette.primary : palette.text,
           fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
           fontSize: typography.small,
         }}
@@ -3214,10 +3378,9 @@ const ActionPill = ({ label, onPress, disabled = false, highlight = false }) => 
 
 const ProfileSummaryRow = ({ label, value, active = false, last = false, face = true }) => {
   const { spacing, palette, typography, fonts } = useTheme();
-  const lightPalette = Brand.colors.light;
-  const textColor = face ? lightPalette.text : palette.text;
-  const mutedColor = face ? lightPalette.muted : palette.muted;
-  const lineColor = face ? lightPalette.border : palette.border;
+  const textColor = palette.text;
+  const mutedColor = palette.muted;
+  const lineColor = palette.border;
   return (
     <View
       style={{
@@ -3247,10 +3410,9 @@ const ProfileSummaryRow = ({ label, value, active = false, last = false, face = 
 
 const ProfileToolButton = ({ title, meta, onPress, face = true }) => {
   const { spacing, palette, radius, typography, fonts } = useTheme();
-  const lightPalette = Brand.colors.light;
-  const textColor = face ? lightPalette.text : palette.text;
-  const mutedColor = face ? lightPalette.muted : palette.muted;
-  const lineColor = face ? lightPalette.border : palette.border;
+  const textColor = palette.text;
+  const mutedColor = palette.muted;
+  const lineColor = palette.border;
   const surfaceColor = face ? "transparent" : palette.elevated || palette.card;
   return (
     <Pressable
@@ -3449,9 +3611,11 @@ const resolveBroadcastChannel = (row) => {
 
 
 const MemberTabBar = ({ navigation, activeTab, profile }) => {
-  const { palette, spacing, radius, fonts } = useTheme();
+  const { palette, spacing, radius, fonts, scheme } = useTheme();
   const { unreadNotificationCount, refreshUnreadNotificationCount } = useContext(AuthContext);
   const showPastorTab = hasPastorDashboardAccess(profile);
+  const inactiveColor = scheme === "dark" ? "rgba(255,255,255,0.58)" : palette.muted;
+  const tabSurface = scheme === "dark" ? "rgba(255,255,255,0.06)" : palette.focus;
   const tabs = [
     { key: "Give", label: "Give" },
     { key: "ChurchLife", label: "Church" },
@@ -3473,11 +3637,11 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
       style={{
         flexDirection: "row",
         gap: spacing.xs,
-        backgroundColor: memberFacePalette.card,
+        backgroundColor: palette.card,
         borderRadius: radius.lg + 8,
         padding: spacing.sm,
         borderWidth: 1,
-        borderColor: memberFacePalette.line,
+        borderColor: palette.border,
       }}
     >
       {tabs.map((tab) => {
@@ -3496,12 +3660,12 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
               paddingVertical: spacing.sm,
               paddingHorizontal: spacing.xs,
               borderRadius: radius.md,
-              backgroundColor: active ? memberFacePalette.soft : "transparent",
+              backgroundColor: active ? tabSurface : "transparent",
               opacity: pressed ? 0.86 : 1,
             })}
           >
             <View style={{ position: "relative", alignItems: "center", justifyContent: "center" }}>
-              <MemberTabIcon tabKey={tab.key} color={active ? palette.primary : memberFacePalette.muted} />
+              <MemberTabIcon tabKey={tab.key} color={active ? palette.primary : inactiveColor} />
               {tab.key === "Notifications" && Number(unreadNotificationCount || 0) > 0 ? (
                 <View
                   style={{
@@ -3513,14 +3677,14 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
                     borderRadius: 999,
                     backgroundColor: palette.primary,
                     borderWidth: 1.5,
-                    borderColor: memberFacePalette.card,
+                    borderColor: palette.card,
                   }}
                 />
               ) : null}
             </View>
             <Text
               style={{
-                color: active ? palette.primary : memberFacePalette.muted,
+                color: active ? palette.primary : inactiveColor,
                 fontFamily: fonts.bodyMedium || fonts.body,
                 fontSize: 11,
               }}
@@ -3650,8 +3814,8 @@ function BootScreen() {
             }}
           >
             <Image
-              source={require("./assets/generated/churpay-logo-native-transparent.png")}
-              style={{ width: 170, height: 170 }}
+              source={require("./assets/churpay-logo.png")}
+              style={{ width: 260, height: 72 }}
               resizeMode="contain"
               accessible
               accessibilityRole="image"
@@ -4093,6 +4257,10 @@ function AuthProvider({ children }) {
   const setSession = useCallback(
     async (data) => {
       if (data?.token) {
+        const authProfile = preserveKnownProfilePhoto(data?.member || data?.profile || null, profileRef.current);
+        if (authProfile && !isBiometricEligibleProfile(authProfile)) {
+          await safe(disableBiometricUnlockForSharedDevice());
+        }
         await setSessionToken(data.token);
         setTokenState(data.token);
         // Mark a recent login so the auth-failure handler ignores transient 401s that fire
@@ -4100,7 +4268,6 @@ function AuthProvider({ children }) {
         // start before the token is fully propagated, or server-side hiccups).
         markRecentLogin();
         // Optimistic profile from auth response, then hydrate from /auth/me so churchName is present.
-        const authProfile = preserveKnownProfilePhoto(data?.member || data?.profile || null, profileRef.current);
         if (data?.member) {
           const memberProfile = preserveKnownProfilePhoto(data.member, profileRef.current);
           setProfile(memberProfile);
@@ -4448,7 +4615,7 @@ function LoginScreen({ navigation, route }) {
       }
 
       await setSession(data);
-      await promptEnableBiometricsIfAvailable();
+      await promptEnableBiometricsIfAvailable(nextMember);
       if (isStaffRole(nextMember?.role, nextMember)) {
         // For staff, the navKey changes from "auth" → "admin" when setSession sets the token,
         // which remounts Stack.Navigator with the correct initialRouteName automatically.
@@ -4598,16 +4765,44 @@ function LoginScreen({ navigation, route }) {
       setError("");
       const token = await loadSessionToken();
       if (!token) {
+        if (silentFallback) return;
         throw new Error("No saved biometric session found. Sign in once with password, then enable biometric unlock in Profile.");
       }
-      const me = await getProfile();
+      let me = null;
+      try {
+        suspendAuthFailureHandler();
+        me = await getProfile();
+      } catch (profileErr) {
+        const status = Number(profileErr?.status || 0);
+        if (status === 401) {
+          await setSessionToken(null);
+          throw new Error("Biometric session expired. Sign in once to re-enable.");
+        }
+        throw profileErr;
+      } finally {
+        resumeAuthFailureHandler();
+      }
       const member = normalizeProfileOrganizationAliases(me?.member || me?.profile || me || null);
+      if (!isBiometricEligibleProfile(member)) {
+        await safe(disableBiometricUnlockForSharedDevice());
+        if (silentFallback) return;
+        throw new Error("Biometric unlock is only available for member and pastor accounts on this device.");
+      }
       await completeSignIn({ token, member });
     } catch (e) {
+      const message = String(e?.message || "").trim();
+      const normalized = message.toLowerCase();
+      const isCancelled = normalized.includes("cancel");
+      const isTransient =
+        normalized.includes("network") ||
+        normalized.includes("request timed out") ||
+        normalized.includes("connection") ||
+        normalized.includes("could not reach");
+      if (silentFallback && isCancelled) return;
       setError(
-        silentFallback
-          ? "Biometric login was not completed. You can still sign in with your email and password."
-          : e?.message || "Biometric unlock failed"
+        isTransient
+          ? "We could not verify your biometric session right now. Try again when your connection is stable."
+          : message || "Biometric unlock failed"
       );
     } finally {
       setBiometricUnlocking(false);
@@ -4641,15 +4836,17 @@ function LoginScreen({ navigation, route }) {
 
   const resendAdminOtp = async () => {
     try {
+      const challengeId = adminTwoFactor?.challengeId;
+      if (!challengeId) throw new Error("Missing sign-in challenge. Please try again.");
       setAdminOtpLoading(true);
       setAdminOtpError("");
-      const data = await loginAdmin({ identifier, password });
+      const data = await resendAdminTwoFactor({ challengeId });
       if (data?.requiresTwoFactor && data?.twoFactor?.challengeId) {
         setAdminTwoFactor(data.twoFactor);
         setAdminOtp("");
         return;
       }
-      await completeSignIn(data);
+      throw new Error("Could not resend verification code. Please try signing in again.");
     } catch (e) {
       setAdminOtpError(toFriendlyLoginError(e));
     } finally {
@@ -4692,10 +4889,10 @@ function LoginScreen({ navigation, route }) {
     >
       <View style={{ flex: 1, justifyContent: "center" }}>
         <View style={{ gap: authBlockGap }}>
-          <BrandHeader showLogo auth />
+          <BrandHeader showLogo auth surfaceColor={palette.background} />
           <View style={{ gap: 12, marginTop: authHeadingTopGap }}>
             <View style={{ marginBottom: 2 }}>
-              <AuthHeading title="Sign in" subtitle="Welcome back to your church." />
+              <AuthHeading title="Sign in" subtitle="Welcome back to your church." align="center" />
             </View>
             <View style={{ gap: 12 }}>
               <AuthField
@@ -4851,7 +5048,7 @@ function PasswordResetScreen({ navigation, route }) {
       {step === "request" ? (
         <View style={{ flex: 1, justifyContent: "center" }}>
           <View style={{ gap: authBlockGap }}>
-            <BrandHeader showLogo auth />
+            <BrandHeader showLogo auth surfaceColor={palette.background} />
             <View style={{ marginBottom: 2 }}>
               <AuthHeading
                 title="Forgot password"
@@ -4877,7 +5074,7 @@ function PasswordResetScreen({ navigation, route }) {
         </View>
       ) : (
         <View style={{ gap: 10 }}>
-          <BrandHeader showLogo auth />
+          <BrandHeader showLogo auth surfaceColor={palette.background} />
           <View style={{ marginBottom: 2 }}>
             <AuthHeading
               title="Reset password"
@@ -5039,6 +5236,10 @@ function RegisterScreen({ navigation, route }) {
     return Math.max(0, Math.min(4, score));
   }, [password]);
   const passwordStrengthLabel = ["Too weak", "Weak", "Fair", "Good", "Strong"][passwordStrength];
+  const passwordMismatch =
+    !!String(password || "") &&
+    !!String(passwordConfirm || "") &&
+    String(password || "") !== String(passwordConfirm || "");
   const accountStepReady =
     String(fullName || "").trim().length > 0 &&
     normalizedEmailInput.length > 0 &&
@@ -5281,8 +5482,9 @@ function RegisterScreen({ navigation, route }) {
         return;
       }
 
+      const nextProfile = normalizeProfileOrganizationAliases(data?.member || data?.profile || null);
       await setSession(data);
-      await promptEnableBiometricsIfAvailable();
+      await promptEnableBiometricsIfAvailable(nextProfile);
       if (requestedJoinCode) {
         try {
           const res = await joinChurch(requestedJoinCode);
@@ -5355,7 +5557,7 @@ function RegisterScreen({ navigation, route }) {
         await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY);
       }
       await setSession(data);
-      await promptEnableBiometricsIfAvailable();
+      await promptEnableBiometricsIfAvailable(nextProfile);
       if (!hasChurch) {
         navigation.replace("JoinChurch", {
           mode: "join",
@@ -5402,11 +5604,12 @@ function RegisterScreen({ navigation, route }) {
       }}
     >
       <View style={{ gap: 14 }}>
-        <BrandHeader showLogo auth />
+        <BrandHeader showLogo auth surfaceColor={palette.background} />
         <View style={{ marginBottom: 2 }}>
           <AuthHeading
             title="Create account"
             subtitle="We’ll keep your details safe."
+            align="center"
           />
         </View>
         <Card style={{ gap: spacing.sm }}>
@@ -5482,6 +5685,7 @@ function RegisterScreen({ navigation, route }) {
                 placeholder="Repeat your password"
                 secureTextEntry
                 showPasswordToggle
+                error={passwordMismatch ? "Passwords do not match." : ""}
               />
             </>
           ) : null}
@@ -5793,8 +5997,9 @@ function VerifyEmailScreen({ navigation, route }) {
         email: email || undefined,
         code: cleaned,
       });
+      const nextProfile = normalizeProfileOrganizationAliases(data?.member || data?.profile || null);
       await setSession(data); // should include token now
-      await promptEnableBiometricsIfAvailable();
+      await promptEnableBiometricsIfAvailable(nextProfile);
 
       const requestedJoinCode = joinCode;
       if (requestedJoinCode) {
@@ -6124,7 +6329,7 @@ function JoinChurchScreen({ navigation, route }) {
 }
 
 function GiveScreen({ navigation, route }) {
-  const { spacing, palette, typography, radius } = useTheme();
+  const { spacing, palette, typography, radius, scheme } = useTheme();
   const { profile, token, refreshProfile } = useContext(AuthContext);
   const showMemberTabs = !isKioskMode(profile);
   const activeGivingMode = String(route?.params?.givingMode || "OWN").trim().toUpperCase() === "EXTERNAL" ? "EXTERNAL" : "OWN";
@@ -6155,7 +6360,7 @@ function GiveScreen({ navigation, route }) {
   const fundSheetRef = useRef(null);
   const routeFundCode = String(route?.params?.fundCode || "").trim().toLowerCase();
   const fundSheetSnapPoints = useMemo(() => ["68%", "90%"], []);
-  const memberPalette = Brand.colors.light;
+  const memberPalette = palette;
   const churchName =
     profile?.churchName ||
     profile?.organizationName ||
@@ -6337,6 +6542,7 @@ function GiveScreen({ navigation, route }) {
     navigation.navigate("Confirm", {
       fund: selected,
       amount: amt,
+      givingFrequency,
     });
   };
 
@@ -6679,7 +6885,7 @@ function GiveScreen({ navigation, route }) {
                   fontSize: 15,
                 }}
               >
-                Confirm Gift
+                {givingFrequency === "once" ? "Confirm Gift" : `Set Up ${givingFrequency === "weekly" ? "Weekly" : "Monthly"}`}
               </Text>
               <View
                 style={{
@@ -6723,6 +6929,10 @@ function GiveScreen({ navigation, route }) {
   const highlightSurface = Brand.colors.light.card;
   const highlightText = Brand.colors.light.text;
   const highlightMuted = Brand.colors.light.muted;
+  const givingSummarySurface = memberPalette.text;
+  const givingSummaryText = scheme === "dark" ? Brand.colors.light.text : Brand.colors.dark.text;
+  const givingSummaryMuted = scheme === "dark" ? Brand.colors.light.muted : "rgba(250,250,249,0.72)";
+  const givingSummarySubtle = scheme === "dark" ? "rgba(0,0,0,0.50)" : "rgba(250,250,249,0.58)";
   if (activeGivingMode === "EXTERNAL") {
     return <ExternalGivingScreen navigation={navigation} route={route} />;
   }
@@ -7020,7 +7230,7 @@ function GiveScreen({ navigation, route }) {
           })}
         >
           <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
-            Confirm Gift
+            {givingFrequency === "once" ? "Confirm Gift" : `Set Up ${givingFrequency === "weekly" ? "Weekly" : "Monthly"}`}
           </Text>
           <View
             style={{
@@ -7056,7 +7266,7 @@ function GiveScreen({ navigation, route }) {
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: spacing.xs }}>
         <View style={{ gap: 3 }}>
           <Text style={{ color: memberPalette.muted, fontSize: 14, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
-            Good morning
+            {getPastorGreeting()}
           </Text>
           <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: 24, lineHeight: 28, letterSpacing: -0.7 }}>
             {String(profile?.firstName || profile?.fullName || "Member").split(/\s+/)[0] || "Member"}
@@ -7073,7 +7283,7 @@ function GiveScreen({ navigation, route }) {
             style={{
               minHeight: 224,
               borderRadius: radius.lg + 8,
-              backgroundColor: memberPalette.text,
+              backgroundColor: givingSummarySurface,
               paddingHorizontal: spacing.xl,
               paddingVertical: spacing.lg,
               justifyContent: "space-between",
@@ -7083,7 +7293,7 @@ function GiveScreen({ navigation, route }) {
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
               <Text
                 style={{
-                  color: "rgba(250,250,249,0.72)",
+                  color: givingSummaryMuted,
                   fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
                   fontSize: 12,
                   letterSpacing: 1.7,
@@ -7094,7 +7304,7 @@ function GiveScreen({ navigation, route }) {
               </Text>
               <Text
                 style={{
-                  color: "rgba(250,250,249,0.72)",
+                  color: givingSummaryMuted,
                   fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
                   fontSize: 12,
                 }}
@@ -7104,7 +7314,7 @@ function GiveScreen({ navigation, route }) {
             </View>
             <View style={{ gap: spacing.md, width: "100%" }}>
               <View style={{ flexDirection: "row", alignItems: "flex-end", width: "100%", minHeight: 68 }}>
-                <Text style={{ color: memberPalette.card, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 20, lineHeight: 36 }}>
+                <Text style={{ color: givingSummaryText, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 20, lineHeight: 36 }}>
                   R
                 </Text>
                 <Text
@@ -7112,7 +7322,7 @@ function GiveScreen({ navigation, route }) {
                   minimumFontScale={0.38}
                   numberOfLines={1}
                   style={{
-                    color: memberPalette.card,
+                    color: givingSummaryText,
                     fontFamily: Brand.fonts.display,
                     fontSize: 50,
                     lineHeight: 58,
@@ -7145,7 +7355,7 @@ function GiveScreen({ navigation, route }) {
                     {money(givingProfile.monthlyAmount)} this month
                   </Text>
                 </View>
-                <Text style={{ color: "rgba(250,250,249,0.58)", fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                <Text style={{ color: givingSummarySubtle, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
                   {givingProfile.totalCount || givingProfile.monthlyCount} gifts
                 </Text>
               </View>
@@ -7269,7 +7479,7 @@ function GiveScreen({ navigation, route }) {
 function ExternalGivingScreen({ navigation, route, embedded = false }) {
   const { spacing, palette, typography, radius } = useTheme();
   const { profile, token } = useContext(AuthContext);
-  const memberPalette = Brand.colors.light;
+  const memberPalette = palette;
   const [funds, setFunds] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -8008,7 +8218,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
 
 function ChurchLifeScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
-  const memberPalette = Brand.colors.light;
+  const memberPalette = palette;
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const { token, profile, booting } = useContext(AuthContext);
   const sessionToken = token || getToken();
@@ -8292,6 +8502,7 @@ function ChurchLifeScreen({ navigation, route }) {
     ];
     return desired.filter((item) => visibleChurchLifeActionKeys.has(item.key));
   }, [visibleChurchLifeActionKeys]);
+  const churchLifeLogoUri = getChurchLogoUri(profile);
   const churchLifeSecondaryActions = useMemo(
     () =>
       churchLifeHomeActions
@@ -9340,6 +9551,23 @@ function ChurchLifeScreen({ navigation, route }) {
                       Apology: {String(activeServiceStatus.apologyStatus).toUpperCase()}
                     </Text>
                   ) : null}
+                  {activeServiceStatus?.apologyPastoralReply ? (
+                    <View
+                      style={{
+                        borderRadius: radius.md,
+                        backgroundColor: palette.focus,
+                        padding: spacing.sm,
+                        gap: 2,
+                      }}
+                    >
+                      <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.small }}>
+                        Pastor replied
+                      </Text>
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        {activeServiceStatus.apologyPastoralReply}
+                      </Text>
+                    </View>
+                  ) : null}
                 </Card>
               </>
             ) : (
@@ -9956,92 +10184,42 @@ function ChurchLifeScreen({ navigation, route }) {
           }}
         >
           <View style={{ gap: spacing.xl + spacing.sm }}>
-          <View style={{ gap: spacing.lg }}>
+          <View
+            style={{
+              alignItems: "center",
+              justifyContent: "center",
+              gap: spacing.sm,
+              paddingHorizontal: spacing.lg,
+            }}
+          >
+            <ChurchLogoAvatar profile={profile} size={88} />
             <Text
+              numberOfLines={1}
               style={{
-                color: memberPalette.muted,
+                color: memberPalette.text,
                 fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                fontSize: 10,
-                letterSpacing: 1.6,
-                textTransform: "uppercase",
-                paddingHorizontal: spacing.lg,
+                fontSize: 18,
+                lineHeight: 24,
+                maxWidth: "100%",
+                textAlign: "center",
               }}
             >
-              Actions
+              {profile?.churchName || "Your church"}
             </Text>
-            {canCheckInFromHome ? (
-              <Pressable
-                onPress={() => openChurchLifeAction("checkin")}
-                style={({ pressed }) => ({
-	                  minHeight: 64,
-                  borderRadius: radius.pill,
-                  backgroundColor: memberPalette.primary,
-                  paddingHorizontal: spacing.lg,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  opacity: pressed ? 0.86 : 1,
-                })}
+            {!churchLifeLogoUri ? (
+              <Text
+                style={{
+                  color: memberPalette.muted,
+                  fontFamily: Brand.fonts.body,
+                  fontSize: 12,
+                  lineHeight: 16,
+                  textAlign: "center",
+                }}
               >
-                <Text
-                  style={{
-                    color: memberPalette.onPrimary,
-                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-	                  fontSize: 16,
-                  }}
-                >
-                  Check in
-                </Text>
-                <View
-                  style={{
-	                    width: 28,
-	                    height: 28,
-	                    borderRadius: 14,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: memberPalette.focus,
-                  }}
-                >
-	                  <Ionicons name="arrow-forward" size={16} color={memberPalette.onPrimary} />
-                </View>
-              </Pressable>
+                Ask an admin to add the church logo in Church settings.
+              </Text>
             ) : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-              {churchLifeSecondaryActions.map((item) => (
-                <Pressable
-                  key={item.key}
-                  onPress={() => openChurchLifeAction(item.key)}
-                  style={({ pressed }) => ({
-	                    minHeight: 56,
-                    width: "48.8%",
-                    borderRadius: radius.pill,
-                    borderWidth: 1,
-                    borderColor: memberPalette.border,
-                    backgroundColor: memberPalette.card,
-                    paddingHorizontal: spacing.md,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: spacing.xs,
-                    opacity: pressed ? 0.72 : 1,
-                  })}
-                >
-	                  <Ionicons name={item.icon} size={16} color={memberPalette.primary} />
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: memberPalette.text,
-                      fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-	                      fontSize: 14.5,
-                    }}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
           </View>
-
 	          <View style={{ gap: spacing.md }}>
             <Text
               style={{
@@ -10055,41 +10233,141 @@ function ChurchLifeScreen({ navigation, route }) {
             >
               This Sunday
             </Text>
-            <Pressable
-              onPress={() => openChurchLifeAction("checkin")}
-              style={({ pressed }) => ({
+            <View
+              style={{
                 borderRadius: radius.md,
                 borderWidth: 1,
                 borderColor: memberPalette.border,
                 backgroundColor: memberPalette.card,
-	                minHeight: 82,
-	                paddingVertical: spacing.lg,
+                minHeight: 112,
+                paddingVertical: spacing.lg,
                 paddingHorizontal: spacing.lg,
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
                 gap: spacing.md,
-                opacity: pressed ? 0.82 : 1,
-              })}
+              }}
             >
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text
-                  style={{
-                    color: memberPalette.text,
-                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-	                    fontSize: 15,
-                  }}
-                >
-                  {sundayCardLabel}
-                </Text>
-                {selectedService?.startsAt ? (
-	                  <Text style={{ color: memberPalette.muted, fontSize: 12, fontFamily: Brand.fonts.body }}>
-                    {formatDateTimeLabel(selectedService.startsAt)}
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text
+                    style={{
+                      color: memberPalette.text,
+                      fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                      fontSize: 15,
+                    }}
+                  >
+                    {sundayCardLabel}
                   </Text>
-                ) : null}
+                  {selectedService?.startsAt ? (
+                    <Text style={{ color: memberPalette.muted, fontSize: 12, fontFamily: Brand.fonts.body }}>
+                      {formatDateTimeLabel(selectedService.startsAt)}
+                    </Text>
+                  ) : null}
+                </View>
+                <StatusChip label={sundayStatus.label} active={sundayStatus.active} />
               </View>
-              <StatusChip label={sundayStatus.label} active={sundayStatus.active} />
-            </Pressable>
+              {canCheckInFromHome ? (
+                <Pressable
+                  onPress={() => openChurchLifeAction("checkin")}
+                  style={({ pressed }) => ({
+                    minHeight: 50,
+                    borderRadius: radius.pill,
+                    backgroundColor: memberPalette.primary,
+                    paddingHorizontal: spacing.lg,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    opacity: pressed ? 0.86 : 1,
+                  })}
+                >
+                  <Text
+                    style={{
+                      color: memberPalette.onPrimary,
+                      fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                      fontSize: 15,
+                    }}
+                  >
+                    Check in now
+                  </Text>
+                  <Ionicons name="arrow-forward" size={18} color={memberPalette.onPrimary} />
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+
+          <View style={{ gap: spacing.md }}>
+            <Text
+              style={{
+                color: memberPalette.muted,
+                fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                fontSize: 10,
+                letterSpacing: 1.6,
+                textTransform: "uppercase",
+                paddingHorizontal: spacing.lg,
+              }}
+            >
+              Church tools
+            </Text>
+            <Card style={{ gap: 0, borderColor: memberPalette.border, backgroundColor: memberPalette.card }} padding={0}>
+              {churchLifeSecondaryActions.map((item, index, rows) => (
+                <Pressable
+                  key={item.key}
+                  onPress={() => openChurchLifeAction(item.key)}
+                  style={({ pressed }) => ({
+                    minHeight: 68,
+                    paddingVertical: spacing.md,
+                    paddingHorizontal: spacing.lg,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing.md,
+                    borderBottomWidth: index === rows.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                    borderBottomColor: memberPalette.border,
+                    backgroundColor: pressed ? memberPalette.focus : "transparent",
+                    opacity: pressed ? 0.88 : 1,
+                  })}
+                >
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: radius.md,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: memberPalette.focus,
+                    }}
+                  >
+                    <Ionicons name={item.icon} size={18} color={memberPalette.primary} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: memberPalette.text,
+                        fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                        fontSize: 15,
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                    <Text
+                      numberOfLines={2}
+                      style={{
+                        color: memberPalette.muted,
+                        fontFamily: Brand.fonts.body,
+                        fontSize: 12,
+                        lineHeight: 16,
+                      }}
+                    >
+                      {item.meta}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={memberPalette.muted} />
+                </Pressable>
+              ))}
+              {!churchLifeSecondaryActions.length ? (
+                <View style={{ padding: spacing.lg }}>
+                  <Body muted>No extra tools are enabled for this church yet.</Body>
+                </View>
+                ) : null}
+            </Card>
           </View>
 
           </View>
@@ -10540,6 +10818,23 @@ function ChurchLifeScreen({ navigation, route }) {
                       <Text style={{ color: palette.muted, fontSize: typography.small }}>
                         Apology: {String(activeServiceStatus.apologyStatus).toUpperCase()}
                       </Text>
+                    ) : null}
+                    {activeServiceStatus?.apologyPastoralReply ? (
+                      <View
+                        style={{
+                          borderRadius: radius.md,
+                          backgroundColor: palette.focus,
+                          padding: spacing.sm,
+                          gap: 2,
+                        }}
+                      >
+                        <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.small }}>
+                          Pastor replied
+                        </Text>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {activeServiceStatus.apologyPastoralReply}
+                        </Text>
+                      </View>
                     ) : null}
                   </Card>
                 </>
@@ -11063,6 +11358,26 @@ function ChurchLifeScreen({ navigation, route }) {
                           <StatusChip label={String(item?.status || "NEW")} active />
                         </View>
                         <Body>{item?.subject || item?.message || "-"}</Body>
+                        {item?.pastoralReply ? (
+                          <View
+                            style={{
+                              borderRadius: radius.md,
+                              backgroundColor: palette.focus,
+                              padding: spacing.sm,
+                              gap: 2,
+                            }}
+                          >
+                            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.small }}>
+                              Pastor replied
+                            </Text>
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>{item.pastoralReply}</Text>
+                            {item?.pastoralRepliedAt ? (
+                              <Text style={{ color: palette.muted, fontSize: 11 }}>
+                                {formatDateTimeLabel(item.pastoralRepliedAt)}
+                              </Text>
+                            ) : null}
+                          </View>
+                        ) : null}
                         <Text style={{ color: palette.muted, fontSize: typography.small }}>{formatDateTimeLabel(item?.createdAt)}</Text>
                       </View>
                     ))}
@@ -11350,12 +11665,14 @@ function ChurchLifeScreen({ navigation, route }) {
 function ConfirmScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
   const { profile } = useContext(AuthContext);
+  const requestedGivingFrequency = String(route?.params?.givingFrequency || "once").trim().toLowerCase();
+  const requestedRecurringFrequency = requestedGivingFrequency === "weekly" ? "weekly" : requestedGivingFrequency === "monthly" ? "monthly" : "";
   const [submitting, setSubmitting] = useState(false);
   const [cashSubmitting, setCashSubmitting] = useState(false);
   const [recurringSubmitting, setRecurringSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [otherOptionsOpen, setOtherOptionsOpen] = useState(false);
-  const [activeOptionTab, setActiveOptionTab] = useState("card");
+  const [otherOptionsOpen, setOtherOptionsOpen] = useState(!!requestedRecurringFrequency);
+  const [activeOptionTab, setActiveOptionTab] = useState(requestedRecurringFrequency ? "recurring" : "card");
   const fund = route.params?.fund;
   const amount = route.params?.amount;
   const externalGiving = route.params?.externalGiving || null;
@@ -11373,12 +11690,29 @@ function ConfirmScreen({ navigation, route }) {
   const [serviceDate, setServiceDate] = useState(nextSundayIso());
   const [notes, setNotes] = useState("");
   const [saveCard, setSaveCard] = useState(false);
-  const [recurringFrequency, setRecurringFrequency] = useState("monthly");
+  const [selectedSavedMethodId, setSelectedSavedMethodId] = useState("");
+  const [recurringFrequency, setRecurringFrequency] = useState(requestedRecurringFrequency || "monthly");
   const [recurringCycles, setRecurringCycles] = useState("0");
   const [recurringBillingDate, setRecurringBillingDate] = useState(formatDateInput(new Date()));
   const canSaveCard = Boolean(profile?.email) && !isExternalGiving;
-  const hasSavedCard = Boolean(profile?.hasSavedCard) && !isExternalGiving;
-  const preferredPaymentProvider = String(process.env.EXPO_PUBLIC_PAYMENT_PROVIDER || "").trim().toLowerCase();
+  const savedPaymentMethods = useMemo(
+    () => (Array.isArray(profile?.savedPaymentMethods) ? profile.savedPaymentMethods : Array.isArray(profile?.savedCards) ? profile.savedCards : []),
+    [profile?.savedCards, profile?.savedPaymentMethods]
+  );
+  const savedPaymentMethodDetails = useMemo(
+    () => savedPaymentMethods.map((method, index) => describeSavedPaymentMethod(method, index)),
+    [savedPaymentMethods]
+  );
+  const selectedSavedMethod = useMemo(
+    () =>
+      savedPaymentMethodDetails.find((method) => method.id && method.id === selectedSavedMethodId) ||
+      savedPaymentMethodDetails.find((method) => method.isDefault) ||
+      savedPaymentMethodDetails[0] ||
+      null,
+    [savedPaymentMethodDetails, selectedSavedMethodId]
+  );
+  const hasSavedCard = (savedPaymentMethods.length > 0 || Boolean(profile?.hasSavedCard)) && !isExternalGiving;
+  const preferredPaymentProvider = String(process.env.EXPO_PUBLIC_PAYMENT_PROVIDER || "paystack").trim().toLowerCase();
   const paymentProviderLabel = preferredPaymentProvider === "paystack" ? "Paystack" : "secure checkout";
   const primaryPaymentLabel = preferredPaymentProvider === "paystack" ? "Pay with Paystack" : "Pay securely";
   const openingPaymentLabel = preferredPaymentProvider === "paystack" ? "Opening Paystack..." : "Opening payment...";
@@ -11407,7 +11741,9 @@ function ConfirmScreen({ navigation, route }) {
     return hasSavedCard ? "Card" : "Card";
   })();
   const savedMethodLabel = hasSavedCard
-    ? `${savedMethodBrand}${savedMethodLast4 ? ` ending ${savedMethodLast4}` : ""}`
+    ? savedPaymentMethods.length > 1
+      ? `${savedPaymentMethods.length} saved Paystack methods`
+      : selectedSavedMethod?.label || `${savedMethodBrand}${savedMethodLast4 ? ` ending ${savedMethodLast4}` : ""}`
     : canSaveCard
       ? `Save a ${savedMethodProviderLabel} method during checkout`
       : "No saved method";
@@ -11433,7 +11769,17 @@ function ConfirmScreen({ navigation, route }) {
     setActiveOptionTab(optionTabs[0]?.key || "cash");
   }, [activeOptionTab, optionTabs, otherOptionsOpen]);
 
-  const createIntent = async ({ useSavedCard = false } = {}) => {
+  useEffect(() => {
+    if (!savedPaymentMethods.length) {
+      setSelectedSavedMethodId("");
+      return;
+    }
+    if (savedPaymentMethods.some((method) => String(method?.id || "") === selectedSavedMethodId)) return;
+    const preferred = savedPaymentMethods.find((method) => method?.isDefault === true || method?.default === true) || savedPaymentMethods[0];
+    setSelectedSavedMethodId(String(preferred?.id || ""));
+  }, [savedPaymentMethods, selectedSavedMethodId]);
+
+  const createIntent = async ({ useSavedCard = false, savedPaymentMethodId = "" } = {}) => {
     try {
       setSubmitting(true);
       setError("");
@@ -11449,6 +11795,7 @@ function ConfirmScreen({ navigation, route }) {
             amount: Number(amount),
             saveCard: !useSavedCard && saveCard,
             useSavedCard,
+            savedPaymentMethodId,
           });
       const payload = res?.data || res || {};
       const checkoutUrl = payload?.checkoutUrl || payload?.paymentUrl;
@@ -11472,6 +11819,16 @@ function ConfirmScreen({ navigation, route }) {
           checkoutUrl,
           provider: intent.provider,
           intent,
+        });
+      } else if (payload?.paymentIntentId || payload?.id) {
+        navigation.navigate("Pending", {
+          intent: {
+            paymentIntentId: payload?.paymentIntentId || payload?.id,
+            mPaymentId: payload?.mPaymentId || payload?.m_payment_id || null,
+            provider: payload?.provider || preferredPaymentProvider || null,
+            pricing: payload?.pricing || pricing,
+            amount: Number(amount),
+          },
         });
       } else {
         throw new Error("Checkout link missing");
@@ -11576,7 +11933,7 @@ function ConfirmScreen({ navigation, route }) {
         horizontalPadding={28}
         verticalPadding={18}
         sectionGap={spacing.lg}
-        backgroundColor={Brand.colors.light.background}
+        backgroundColor={palette.background}
       >
         <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Pressable
@@ -11587,15 +11944,15 @@ function ConfirmScreen({ navigation, route }) {
               borderRadius: 18,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: Brand.colors.light.card,
+              backgroundColor: palette.card,
               opacity: pressed ? 0.72 : 1,
             })}
           >
-            <Ionicons name="chevron-back" size={18} color={Brand.colors.light.muted} />
+            <Ionicons name="chevron-back" size={18} color={palette.muted} />
           </Pressable>
           <Text
             style={{
-              color: Brand.colors.light.text,
+              color: palette.text,
               fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
               fontSize: 16,
               lineHeight: 20,
@@ -11609,7 +11966,7 @@ function ConfirmScreen({ navigation, route }) {
         <View style={{ gap: spacing.sm }}>
           <Text
             style={{
-              color: Brand.colors.light.muted,
+              color: palette.muted,
               fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
               fontSize: 10,
               letterSpacing: 1.7,
@@ -11620,7 +11977,7 @@ function ConfirmScreen({ navigation, route }) {
           </Text>
           <Text
             style={{
-              color: Brand.colors.light.text,
+              color: palette.text,
               fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
               fontSize: 28,
               lineHeight: 32,
@@ -11645,21 +12002,21 @@ function ConfirmScreen({ navigation, route }) {
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 5,
-                  backgroundColor: isActive ? Brand.colors.light.text : Brand.colors.light.card,
+                  backgroundColor: isActive ? palette.text : palette.card,
                   borderWidth: 1,
-                  borderColor: isActive ? Brand.colors.light.text : Brand.colors.light.border,
+                  borderColor: isActive ? palette.text : palette.border,
                   opacity: pressed ? 0.76 : 1,
                 })}
               >
                 <Ionicons
                   name={isActive ? tab.iconActive : tab.icon}
                   size={18}
-                  color={isActive ? Brand.colors.light.background : palette.primary}
+                  color={isActive ? palette.background : palette.primary}
                 />
                 <Text
                   numberOfLines={2}
                   style={{
-                    color: isActive ? Brand.colors.light.background : Brand.colors.light.muted,
+                    color: isActive ? palette.background : palette.muted,
                     fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
                     fontSize: 10.5,
                     lineHeight: 13,
@@ -11676,14 +12033,14 @@ function ConfirmScreen({ navigation, route }) {
         <ErrorBanner message={error} />
 
         {activeOption?.key === "card" && (hasSavedCard || canSaveCard) ? (
-          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.colors.light.border }}>
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
               Saved method
             </Text>
             {canSaveCard ? (
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
+                  <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
                     Save {savedMethodProviderLabel} method
                   </Text>
                 </View>
@@ -11691,15 +12048,15 @@ function ConfirmScreen({ navigation, route }) {
                   value={!!saveCard}
                   onValueChange={setSaveCard}
                   disabled={submitting || cashSubmitting || recurringSubmitting}
-                  trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
-                  thumbColor={saveCard ? Brand.colors.light.card : Brand.colors.light.muted}
+                  trackColor={{ false: palette.border, true: palette.primary }}
+                  thumbColor={saveCard ? palette.card : palette.muted}
                 />
               </View>
             ) : null}
             {hasSavedCard ? (
               <PrimaryButton
-                label={submitting ? "Opening saved method..." : "Pay with saved method"}
-                onPress={() => createIntent({ useSavedCard: true })}
+                label={submitting ? "Charging saved card..." : selectedSavedMethod ? `Pay with ${selectedSavedMethod.brand}` : "Pay with saved method"}
+                onPress={() => createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedMethod?.id || selectedSavedMethodId })}
                 disabled={submitting || cashSubmitting || recurringSubmitting}
               />
             ) : null}
@@ -11707,20 +12064,20 @@ function ConfirmScreen({ navigation, route }) {
         ) : null}
 
         {activeOption?.key === "recurring" && !isExternalGiving ? (
-          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.colors.light.border }}>
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
               Recurring gift
             </Text>
             <ChoicePillRow
               options={RECURRING_FREQUENCY_OPTIONS.map((option) => ({ value: option.code, label: option.label }))}
               value={recurringFrequency}
               onChange={setRecurringFrequency}
-              activeFillColor={Brand.colors.light.text}
-              activeTextColor={Brand.colors.light.background}
-              activeBorderColor={Brand.colors.light.text}
-              inactiveFillColor={Brand.colors.light.card}
-              inactiveTextColor={Brand.colors.light.text}
-              inactiveBorderColor={Brand.colors.light.border}
+              activeFillColor={palette.text}
+              activeTextColor={palette.background}
+              activeBorderColor={palette.text}
+              inactiveFillColor={palette.card}
+              inactiveTextColor={palette.text}
+              inactiveBorderColor={palette.border}
             />
             <TextField label="Start date" value={recurringBillingDate} onChangeText={setRecurringBillingDate} placeholder={formatDateInput(new Date())} autoCapitalize="none" />
             <TextField label="Cycles (0 = ongoing)" value={recurringCycles} onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))} placeholder="0" keyboardType="number-pad" />
@@ -11729,15 +12086,15 @@ function ConfirmScreen({ navigation, route }) {
         ) : null}
 
         {activeOption?.key === "cash" ? (
-          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.colors.light.border }}>
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
               Cash giving
             </Text>
             <TextField label="Service date" value={serviceDate} onChangeText={setServiceDate} placeholder={nextSundayIso()} autoCapitalize="none" />
             <TextField label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Notes" />
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Amount</Text>
-              <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>{money(cashPricing.donationAmount)}</Text>
+              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Amount</Text>
+              <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>{money(cashPricing.donationAmount)}</Text>
             </View>
             <PrimaryButton label={cashSubmitting ? "Saving cash record..." : "Record cash"} onPress={() => saveCash("recorded")} disabled={submitting || cashSubmitting || recurringSubmitting} />
             <PrimaryButton label={cashSubmitting ? "Saving..." : "Prepare for service"} variant="secondary" onPress={() => saveCash("prepared")} disabled={submitting || cashSubmitting || recurringSubmitting} />
@@ -11745,11 +12102,11 @@ function ConfirmScreen({ navigation, route }) {
         ) : null}
 
         {activeOption?.key === "link" && !isExternalGiving ? (
-          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.colors.light.border }}>
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
               Giving link
             </Text>
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
               Create a link that someone can use to give this amount.
             </Text>
             <PrimaryButton
@@ -11767,7 +12124,7 @@ function ConfirmScreen({ navigation, route }) {
   }
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={Brand.colors.light.background}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={palette.background}>
       <View style={{ gap: 4 }}>
         <Text
           style={{
@@ -11889,6 +12246,11 @@ function ConfirmScreen({ navigation, route }) {
             {preferredPaymentProvider === "paystack" ? "Secure Paystack payment" : "Secure payment"}
           </Text>
         </View>
+        {preferredPaymentProvider === "paystack" ? (
+          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 11, lineHeight: 16 }}>
+            Card, Apple Pay, Google Pay where available, Capitec Pay, EFT, bank transfer, QR, USSD, and mobile money are handled by Paystack.
+          </Text>
+        ) : null}
         {!isExternalGiving ? (
           <View
             style={{
@@ -11896,45 +12258,124 @@ function ConfirmScreen({ navigation, route }) {
               paddingTop: spacing.sm,
               borderTopWidth: StyleSheet.hairlineWidth,
               borderTopColor: palette.border,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: spacing.md,
+              gap: spacing.sm,
             }}
           >
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text
-                style={{
-                  color: palette.text,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 12,
-                  lineHeight: 16,
-                }}
-              >
-                Saved method
-              </Text>
-              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 11, lineHeight: 16 }}>
-                {savedMethodLabel}
-              </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text
+                  style={{
+                    color: palette.text,
+                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                    fontSize: 13,
+                    lineHeight: 17,
+                  }}
+                >
+                  Saved Paystack methods
+                </Text>
+                <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 11, lineHeight: 16 }}>
+                  {savedMethodLabel}
+                </Text>
+              </View>
+              {hasSavedCard ? (
+                <View
+                  style={{
+                    paddingVertical: 6,
+                    paddingHorizontal: 10,
+                    borderRadius: 10,
+                    backgroundColor: palette.text,
+                  }}
+                >
+                  <Text style={{ color: palette.background, fontSize: 10, fontWeight: "900" }}>{selectedSavedMethod?.brand || savedMethodBrand}</Text>
+                </View>
+              ) : null}
             </View>
-            {hasSavedCard ? (
+            {canSaveCard ? (
               <View
                 style={{
-                  paddingVertical: 6,
-                  paddingHorizontal: 10,
-                  borderRadius: 10,
-                  backgroundColor: palette.text,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: spacing.md,
+                  paddingVertical: spacing.xs,
                 }}
               >
-                <Text style={{ color: palette.background, fontSize: 10, fontWeight: "900" }}>{savedMethodBrand}</Text>
+                <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 11, lineHeight: 16, flex: 1 }}>
+                  {hasSavedCard ? "Save another card from the next checkout" : "Save this card for one-tap giving next time"}
+                </Text>
+                <Switch
+                  value={!!saveCard}
+                  onValueChange={setSaveCard}
+                  disabled={submitting || cashSubmitting || recurringSubmitting}
+                  trackColor={{ false: palette.border, true: palette.primary }}
+                  thumbColor={saveCard ? palette.card : palette.muted}
+                />
               </View>
             ) : null}
+          </View>
+        ) : null}
+        {hasSavedCard ? (
+          <View style={{ gap: spacing.sm }}>
+            {savedPaymentMethods.length > 0 ? (
+              savedPaymentMethodDetails.map((method, index) => {
+                const methodId = method.id;
+                const active = methodId && methodId === (selectedSavedMethod?.id || selectedSavedMethodId);
+                return (
+                  <Pressable
+                    key={methodId || `${method.brand}-${method.last4}-${index}`}
+                    onPress={() => {
+                      if (methodId) setSelectedSavedMethodId(methodId);
+                    }}
+                    style={({ pressed }) => ({
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: spacing.md,
+                      paddingVertical: spacing.sm,
+                      paddingHorizontal: spacing.md,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: active ? palette.primary : palette.border,
+                      backgroundColor: active ? palette.focus : palette.card,
+                      opacity: pressed ? 0.72 : 1,
+                    })}
+                  >
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: radius.sm,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: active ? palette.primary : palette.focus,
+                      }}
+                    >
+                      <Ionicons name="card" size={17} color={active ? palette.background : palette.primary} />
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
+                        {method.label}
+                      </Text>
+                      <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 11 }}>
+                        {method.meta}
+                      </Text>
+                    </View>
+                    <Ionicons name={active ? "checkmark-circle" : "ellipse-outline"} size={20} color={active ? palette.primary : palette.muted} />
+                  </Pressable>
+                );
+              })
+            ) : null}
+            <PrimaryButton
+              label={submitting ? "Charging saved card..." : selectedSavedMethod ? `Pay with ${selectedSavedMethod.brand}` : "Pay with saved card"}
+              onPress={() => createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedMethod?.id || selectedSavedMethodId })}
+              disabled={submitting || cashSubmitting || recurringSubmitting}
+            />
           </View>
         ) : null}
       </Card>
       <ErrorBanner message={error} />
       <PrimaryButton
-        label={submitting ? openingPaymentLabel : primaryPaymentLabel}
+        label={submitting ? openingPaymentLabel : saveCard && canSaveCard ? `${primaryPaymentLabel} + save card` : primaryPaymentLabel}
         onPress={() => createIntent({ useSavedCard: false })}
         disabled={submitting || cashSubmitting || recurringSubmitting}
       />
@@ -12071,15 +12512,10 @@ function ConfirmScreen({ navigation, route }) {
                       />
                     </View>
                   ) : null}
-                  {canSaveCard && hasSavedCard ? (
-                    <View style={{ height: 1, backgroundColor: palette.border }} />
-                  ) : null}
                   {hasSavedCard ? (
-                    <PrimaryButton
-                      label={submitting ? "Opening saved method..." : "Pay with saved method"}
-                      onPress={() => createIntent({ useSavedCard: true })}
-                      disabled={submitting || cashSubmitting || recurringSubmitting}
-                    />
+                    <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12, lineHeight: 17 }}>
+                      Your saved method is now available on the main payment screen.
+                    </Text>
                   ) : null}
                 </Card>
               ) : null}
@@ -12287,7 +12723,7 @@ function GivingLinkScreen({ navigation, route }) {
       }
 
       const res = await createGivingLink(payload);
-      const share = res?.data?.shareUrl || "";
+      const share = normalizePublicGivingLink(res?.data?.shareUrl || "");
       if (!share) throw new Error("Share link missing");
       setResult({
         givingLink: res?.data?.givingLink || null,
@@ -12407,7 +12843,7 @@ function GivingLinkScreen({ navigation, route }) {
 }
 
 function PaymentCheckoutScreen({ navigation, route }) {
-  const { spacing, palette, typography, radius } = useTheme();
+  const { spacing, palette, typography, radius, scheme } = useTheme();
   const checkoutUrl = String(route?.params?.checkoutUrl || "").trim();
   const intent = route?.params?.intent || {};
   const provider = String(route?.params?.provider || intent?.provider || "").trim().toLowerCase();
@@ -12415,6 +12851,40 @@ function PaymentCheckoutScreen({ navigation, route }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const handledRef = useRef(false);
+  const webViewThemeScript = useMemo(() => {
+    if (scheme !== "dark") return "true;";
+    const background = palette.background || "#000000";
+    const surface = palette.card || "#000000";
+    const elevated = palette.elevated || surface;
+    const text = palette.text || "#FFFFFF";
+    const muted = palette.muted || "rgba(255,255,255,0.62)";
+    const border = palette.border || "rgba(255,255,255,0.14)";
+    const primary = palette.primary || "#09A895";
+    return `
+      (function () {
+        try {
+          var style = document.getElementById("churpay-paystack-dark-mode");
+          if (!style) {
+            style = document.createElement("style");
+            style.id = "churpay-paystack-dark-mode";
+            document.head.appendChild(style);
+          }
+          style.textContent = [
+            "html, body { background: ${background} !important; color: ${text} !important; color-scheme: dark !important; }",
+            "body, main, section, article, div { border-color: ${border} !important; }",
+            ".container, .card, .checkout, .payment-methods, .payment-method, .payment-page, .modal, .sheet, form { background: ${surface} !important; color: ${text} !important; }",
+            "header, footer, .summary, .panel, .content, .box { background: ${elevated} !important; color: ${text} !important; }",
+            "p, span, small, label, li, h1, h2, h3, h4, h5, h6, strong { color: inherit !important; }",
+            ".muted, .subtitle, .description, .amount-description { color: ${muted} !important; }",
+            "input, select, textarea { background: ${surface} !important; color: ${text} !important; border-color: ${border} !important; }",
+            "button, a[role='button'] { border-color: ${border} !important; }",
+            "a, .link, .accent, .brand, .paystack, [class*='green'], [class*='primary'] { color: ${primary} !important; }"
+          ].join("\\n");
+        } catch (e) {}
+        true;
+      })();
+    `;
+  }, [palette.background, palette.border, palette.card, palette.elevated, palette.muted, palette.primary, palette.text, scheme]);
 
   const goPending = useCallback(
     (reason = "return") => {
@@ -12459,7 +12929,7 @@ function PaymentCheckoutScreen({ navigation, route }) {
 
   if (!checkoutUrl) {
     return (
-      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={Brand.colors.light.background}>
+      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={palette.background}>
         <SectionTitle title="Payment unavailable" align="center" />
         <PrimaryButton label="Back" variant="secondary" onPress={() => navigation.goBack()} />
       </Screen>
@@ -12511,6 +12981,9 @@ function PaymentCheckoutScreen({ navigation, route }) {
           originWhitelist={["*"]}
           javaScriptEnabled
           domStorageEnabled
+          forceDarkOn={scheme === "dark"}
+          injectedJavaScriptBeforeContentLoaded={webViewThemeScript}
+          injectedJavaScript={webViewThemeScript}
           startInLoadingState
           onLoadStart={() => setLoading(true)}
           onLoadEnd={() => setLoading(false)}
@@ -12625,11 +13098,11 @@ function PendingScreen({ navigation, route }) {
   };
 
   const onCancelAndReturn = () => {
-    navigation.navigate(resolveMemberHomeRoute(profile));
+    navigation.navigate("Give");
   };
 
   return (
-    <Screen horizontalPadding={28} verticalPadding={18} sectionGap={spacing.lg} backgroundColor={Brand.colors.light.background}>
+    <Screen horizontalPadding={28} verticalPadding={18} sectionGap={spacing.lg} backgroundColor={palette.background}>
       <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Pressable
           onPress={onCancelAndReturn}
@@ -12639,13 +13112,13 @@ function PendingScreen({ navigation, route }) {
             borderRadius: 18,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: Brand.colors.light.card,
+            backgroundColor: palette.card,
             opacity: pressed ? 0.72 : 1,
           })}
         >
-          <Ionicons name="chevron-back" size={18} color={Brand.colors.light.muted} />
+          <Ionicons name="chevron-back" size={18} color={palette.muted} />
         </Pressable>
-        <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
+        <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
           Payment
         </Text>
         <View style={{ width: 36 }} />
@@ -12659,9 +13132,9 @@ function PendingScreen({ navigation, route }) {
             alignItems: "center",
             justifyContent: "center",
             alignSelf: "center",
-            backgroundColor: Brand.colors.light.card,
+            backgroundColor: palette.card,
             borderWidth: 1,
-            borderColor: Brand.colors.light.border,
+            borderColor: palette.border,
           }}
         >
           <Svg width={36} height={36} viewBox="0 0 24 24" fill="none">
@@ -12671,19 +13144,19 @@ function PendingScreen({ navigation, route }) {
           </Svg>
         </View>
         <View style={{ alignItems: "center", gap: spacing.sm }}>
-          <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 26, lineHeight: 30, letterSpacing: -0.7, textAlign: "center" }}>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 26, lineHeight: 30, letterSpacing: -0.7, textAlign: "center" }}>
             {status === "PENDING" ? `Confirming ${providerLabel}` : `Payment ${status.toLowerCase()}`}
           </Text>
-          <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 19, textAlign: "center" }}>
+          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 19, textAlign: "center" }}>
             {recipientChurchName || "ChurPay"}
           </Text>
         </View>
         {fundName ? (
-          <View style={{ paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Brand.colors.light.border, gap: spacing.sm }}>
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+          <View style={{ paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border, gap: spacing.sm }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
               Fund
             </Text>
-            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
               {fundName}
             </Text>
           </View>
@@ -12694,16 +13167,16 @@ function PendingScreen({ navigation, route }) {
             style={({ pressed }) => ({
               paddingVertical: spacing.lg,
               borderBottomWidth: StyleSheet.hairlineWidth,
-              borderColor: Brand.colors.light.border,
+              borderColor: palette.border,
               gap: spacing.sm,
               opacity: pressed ? 0.72 : 1,
             })}
           >
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
               Reference
             </Text>
             <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md, alignItems: "center" }}>
-              <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14, flex: 1 }}>
+              <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14, flex: 1 }}>
                 {fallbackRef}
               </Text>
               <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
@@ -12717,9 +13190,9 @@ function PendingScreen({ navigation, route }) {
           <View
             style={{
               borderRadius: radius.lg,
-              backgroundColor: Brand.colors.light.card,
+              backgroundColor: palette.card,
               borderWidth: 1,
-              borderColor: Brand.colors.light.border,
+              borderColor: palette.border,
               paddingVertical: spacing.md,
               paddingHorizontal: spacing.lg,
               flexDirection: "row",
@@ -12728,13 +13201,13 @@ function PendingScreen({ navigation, route }) {
             }}
           >
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: palette.primary }} />
-            <Text style={{ flex: 1, color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
+            <Text style={{ flex: 1, color: palette.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
               {notice}
             </Text>
           </View>
         ) : null}
         {status === "PENDING" && secondsWaiting >= 30 ? (
-          <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
+          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
             Still waiting for payment confirmation.
           </Text>
         ) : null}
@@ -12774,10 +13247,10 @@ function SuccessScreen({ navigation, route }) {
       horizontalPadding={28}
       verticalPadding={18}
       sectionGap={spacing.lg}
-      backgroundColor={Brand.colors.light.background}
+      backgroundColor={palette.background}
       footer={
         <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label="Back home" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
+          <PrimaryButton label="Back to giving" onPress={() => navigation.navigate("Give")} />
           <PrimaryButton
             label="View transactions"
             variant="secondary"
@@ -12795,7 +13268,7 @@ function SuccessScreen({ navigation, route }) {
     >
       <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <View style={{ width: 36 }} />
-        <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
+        <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
           Receipt
         </Text>
         <View style={{ width: 36 }} />
@@ -12809,61 +13282,61 @@ function SuccessScreen({ navigation, route }) {
             alignItems: "center",
             justifyContent: "center",
             alignSelf: "center",
-            backgroundColor: Brand.colors.light.card,
+            backgroundColor: palette.card,
             borderWidth: 1,
-            borderColor: Brand.colors.light.border,
+            borderColor: palette.border,
           }}
         >
           <BrandMark size={38} />
         </View>
         <View style={{ alignItems: "center", gap: spacing.sm }}>
-          <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 28, lineHeight: 32, letterSpacing: -0.8, textAlign: "center" }}>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 28, lineHeight: 32, letterSpacing: -0.8, textAlign: "center" }}>
             {isEventTicket ? "Ticket complete" : "Thank you for giving"}
           </Text>
-          <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 19, textAlign: "center" }}>
+          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 19, textAlign: "center" }}>
             {isPaid ? (isEventTicket ? "Ticket and registration confirmed" : "Payment confirmed") : "Payment created"}
           </Text>
         </View>
-        <View style={{ paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Brand.colors.light.border, gap: spacing.md }}>
+        <View style={{ paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border, gap: spacing.md }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Amount</Text>
-            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>{money(intent?.amount || 0)}</Text>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Amount</Text>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>{money(intent?.amount || 0)}</Text>
           </View>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>{isEventTicket ? "Event" : "Fund"}</Text>
-            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15, maxWidth: "62%", textAlign: "right" }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>{isEventTicket ? "Event" : "Fund"}</Text>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15, maxWidth: "62%", textAlign: "right" }}>
               {isEventTicket ? eventTitle : fundName || "-"}
             </Text>
           </View>
           {!isEventTicket ? (
             <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
-              <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Fee</Text>
-              <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
+              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Fee</Text>
+              <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
                 {money(intent?.pricing?.churpayFee || intent?.processingFee || 0)}
               </Text>
             </View>
           ) : null}
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
-            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
               {isEventTicket ? "Total paid" : "Total charged"}
             </Text>
-            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
               {money(intent?.pricing?.totalCharged || intent?.totalCharged || intent?.amount || 0)}
             </Text>
           </View>
         </View>
         {paymentRef ? (
           <View style={{ gap: spacing.xs }}>
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
               Reference
             </Text>
-            <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
               {paymentRef}
             </Text>
           </View>
         ) : null}
         {recipientChurchName ? (
-          <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
+          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
             {recipientChurchName}
           </Text>
         ) : null}
@@ -13180,11 +13653,12 @@ function MemberTransactionsScreen({ navigation }) {
 }
 
 function RecurringGivingsScreen({ navigation }) {
-  const { spacing, palette, typography } = useTheme();
+  const { spacing, palette, typography, radius } = useTheme();
   const { profile, token, logout } = useContext(AuthContext);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [items, setItems] = useState([]);
+  const [filter, setFilter] = useState("all");
   const [cancelingId, setCancelingId] = useState("");
 
   const load = useCallback(async () => {
@@ -13217,6 +13691,39 @@ function RecurringGivingsScreen({ navigation }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  const recurringSummary = useMemo(() => {
+    const active = items.filter((row) => String(row?.status || "").toUpperCase() === "ACTIVE").length;
+    const setup = items.filter((row) => String(row?.status || "").toUpperCase() === "PENDING_SETUP").length;
+    const attention = items.filter((row) => {
+      const status = String(row?.status || "").toUpperCase();
+      return status === "FAILED" || status === "PAUSED";
+    }).length;
+    return { active, setup, attention };
+  }, [items]);
+
+  const visibleItems = useMemo(() => {
+    const filtered = items.filter((row) => {
+      const status = String(row?.status || "").toUpperCase();
+      if (filter === "active") return status === "ACTIVE";
+      if (filter === "setup") return status === "PENDING_SETUP";
+      if (filter === "ended") return status === "CANCELLED" || status === "FAILED";
+      return true;
+    });
+    const rank = (row) => {
+      const status = String(row?.status || "").toUpperCase();
+      if (status === "PENDING_SETUP") return 0;
+      if (status === "FAILED") return 1;
+      if (status === "ACTIVE") return 2;
+      if (status === "PAUSED") return 3;
+      return 4;
+    };
+    return [...filtered].sort((a, b) => {
+      const byStatus = rank(a) - rank(b);
+      if (byStatus) return byStatus;
+      return String(a?.nextBillingDate || a?.billingDate || "").localeCompare(String(b?.nextBillingDate || b?.billingDate || ""));
+    });
+  }, [filter, items]);
 
   const onCancel = (row) => {
     const recurringId = String(row?.id || "").trim();
@@ -13257,19 +13764,58 @@ function RecurringGivingsScreen({ navigation }) {
         title="Recurring plans"
         churchName={profile?.churchName}
       />
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        {[
+          { label: "Active", value: recurringSummary.active, tone: palette.primary },
+          { label: "Setup", value: recurringSummary.setup, tone: palette.warning || palette.primary },
+          { label: "Needs attention", value: recurringSummary.attention, tone: palette.danger },
+        ].map((item) => (
+          <View
+            key={item.label}
+            style={{
+              flex: 1,
+              padding: spacing.md,
+              borderRadius: radius.lg,
+              backgroundColor: palette.focus,
+              gap: 3,
+            }}
+          >
+            <Text style={{ color: item.tone, fontFamily: Brand.fonts.display, fontSize: 20, lineHeight: 24 }}>
+              {item.value}
+            </Text>
+            <Text style={{ color: palette.muted, fontSize: typography.small, lineHeight: 16 }}>
+              {item.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <ChoicePillRow
+        options={[
+          { value: "all", label: "All" },
+          { value: "active", label: "Active" },
+          { value: "setup", label: "Setup" },
+          { value: "ended", label: "Ended" },
+        ]}
+        value={filter}
+        onChange={setFilter}
+        activeFillColor={palette.primary}
+        activeBorderColor={palette.primary}
+        inactiveTextColor={palette.muted}
+      />
       {loading ? <LoadingCards count={3} /> : null}
-      {!loading && items.length ? (
+      {!loading && visibleItems.length ? (
         <View style={{ gap: spacing.sm }}>
-          {items.map((row) => {
+          {visibleItems.map((row) => {
             const status = String(row?.status || "").toUpperCase();
             const cycles = Number(row?.cycles || 0);
             const cyclesCompleted = Number(row?.cyclesCompleted || 0);
             const canCancel = status === "ACTIVE" || status === "PENDING_SETUP" || status === "PAUSED";
             const nextChargeDate = row?.nextBillingDate || row?.billingDate;
             const cycleLabel = cycles > 0 ? `${cyclesCompleted}/${cycles} cycles` : `${cyclesCompleted} cycles`;
+            const provider = String(row?.provider || row?.paymentProvider || "Paystack").trim();
 
             return (
-              <Card key={row.id} style={{ gap: spacing.xs }}>
+              <Card key={row.id} style={{ gap: spacing.sm }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
                   <Text
                     style={{
@@ -13285,11 +13831,17 @@ function RecurringGivingsScreen({ navigation }) {
                   </Text>
                   <StatusChip label={status || "UNKNOWN"} active={isRecurringStatusActive(status)} />
                 </View>
+                <Text style={{ color: palette.text, fontSize: typography.small, lineHeight: 18 }}>
+                  {recurringStatusMessage(status)}
+                </Text>
                 <Text style={{ color: palette.muted, fontSize: typography.small }}>
                   {recurringFrequencyLabel(row?.frequency)} • Start: {row?.billingDate ? String(row.billingDate).slice(0, 10) : "-"}
                 </Text>
                 <Text style={{ color: palette.muted, fontSize: typography.small }}>
                   Next charge: {nextChargeDate ? String(nextChargeDate).slice(0, 10) : "-"} • {cycleLabel}
+                </Text>
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  Method: {provider}
                 </Text>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                   <View>
@@ -13302,25 +13854,36 @@ function RecurringGivingsScreen({ navigation }) {
                   </View>
                 </View>
                 {row?.notes ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{row.notes}</Text> : null}
-                {canCancel ? (
-                  <PrimaryButton
-                    label={cancelingId === row.id ? "Cancelling..." : "Cancel plan"}
-                    variant="ghost"
-                    onPress={() => onCancel(row)}
-                    disabled={!!cancelingId}
-                    style={{ alignSelf: "flex-start", minWidth: 160 }}
-                  />
-                ) : null}
+                <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                  {status === "PENDING_SETUP" ? (
+                    <PrimaryButton
+                      label="Create new setup"
+                      variant="secondary"
+                      onPress={() => navigation.navigate("Give")}
+                      disabled={!!cancelingId}
+                      style={{ flex: 1 }}
+                    />
+                  ) : null}
+                  {canCancel ? (
+                    <PrimaryButton
+                      label={cancelingId === row.id ? "Cancelling..." : "Cancel plan"}
+                      variant="ghost"
+                      onPress={() => onCancel(row)}
+                      disabled={!!cancelingId}
+                      style={{ flex: 1 }}
+                    />
+                  ) : null}
+                </View>
               </Card>
             );
           })}
         </View>
       ) : null}
-      {!loading && !items.length ? (
+      {!loading && !visibleItems.length ? (
         <EmptyStateCard
           icon="refresh"
-          title="No recurring plans yet"
-          actionLabel="Back to giving"
+          title={items.length ? "No plans in this view" : "No recurring plans yet"}
+          actionLabel="Set up recurring giving"
           onAction={() => navigation.navigate("Give")}
         />
       ) : null}
@@ -13331,7 +13894,7 @@ function RecurringGivingsScreen({ navigation }) {
 
 function NotificationsScreen({ navigation }) {
   const { spacing, palette, typography, radius } = useTheme();
-  const memberPalette = Brand.colors.light;
+  const memberPalette = palette;
   const {
     token,
     logout,
@@ -14141,6 +14704,7 @@ function ProfileScreen({ navigation, route }) {
   const canOpenMemberHome = !!(profile?.organizationId || profile?.churchId);
   const memberHomeRoute = resolveMemberHomeRoute(profile);
   const showMemberTabs = !requireCompletion && !isKioskMode(profile);
+  const biometricAllowed = isBiometricEligibleProfile(profile);
   const completionMissingKeys = useMemo(
     () =>
       getMissingRequiredProfileKeys({
@@ -14239,6 +14803,19 @@ function ProfileScreen({ navigation, route }) {
     (async () => {
       try {
         setBiometricLoading(true);
+        if (!biometricAllowed) {
+          await safe(disableBiometricUnlockForSharedDevice());
+          if (!cancelled) {
+            setBiometricSupported(false);
+            setBiometricSupportReason(
+              isKioskMode(profile)
+                ? "Biometric unlock is disabled for kiosk devices."
+                : "Biometric unlock is available for member and pastor accounts."
+            );
+            setBiometricEnabledState(false);
+          }
+          return;
+        }
         const capability = await canUseBiometrics();
         const enabled = await getBiometricEnabled().catch(() => false);
         if (!cancelled) {
@@ -14253,7 +14830,7 @@ function ProfileScreen({ navigation, route }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [biometricAllowed, profile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -14298,6 +14875,16 @@ function ProfileScreen({ navigation, route }) {
     try {
       setError("");
       setProfileNotice("");
+      if (!biometricAllowed) {
+        await safe(disableBiometricUnlockForSharedDevice());
+        setBiometricEnabledState(false);
+        setProfileNotice(
+          isKioskMode(profile)
+            ? "Biometric unlock is disabled for kiosk devices."
+            : "Biometric unlock is available for member and pastor accounts."
+        );
+        return;
+      }
       setBiometricLoading(true);
       const next = !!nextValue;
       const updated = await setBiometricEnabled(next);
@@ -14723,8 +15310,11 @@ function ProfileScreen({ navigation, route }) {
     </View>
   ) : null;
   const ProfileSurface = isChurchAdmin ? Card : View;
-  const profileInk = isChurchAdmin ? palette.text : Brand.colors.light.text;
-  const profileMuted = isChurchAdmin ? palette.muted : Brand.colors.light.muted;
+  const profileInk = palette.text;
+  const profileMuted = palette.muted;
+  const profileBorder = palette.border;
+  const profileCard = palette.card;
+  const profileBackground = palette.background;
   const profileFontStrong = Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body;
   const profileFontMedium = Brand.fonts.bodyMedium || Brand.fonts.body;
   const ProfilePanel = ({ children, style }) =>
@@ -14737,7 +15327,7 @@ function ProfileScreen({ navigation, route }) {
             gap: spacing.md,
             paddingVertical: spacing.lg,
             borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: Brand.colors.light.border,
+            borderBottomColor: profileBorder,
           },
           style,
         ]}
@@ -14770,11 +15360,11 @@ function ProfileScreen({ navigation, route }) {
             borderRadius: 18,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: Brand.colors.light.card,
+            backgroundColor: profileCard,
             opacity: pressed ? 0.72 : 1,
           })}
         >
-          <Ionicons name="chevron-back" size={18} color={Brand.colors.light.muted} />
+          <Ionicons name="chevron-back" size={18} color={profileMuted} />
         </Pressable>
       ) : null}
       <Text style={profileWorkspaceTitle}>{title}</Text>
@@ -14790,9 +15380,9 @@ function ProfileScreen({ navigation, route }) {
       <View
         style={{
           borderRadius: radius.lg,
-          backgroundColor: Brand.colors.light.card,
+          backgroundColor: profileCard,
           borderWidth: 1,
-          borderColor: Brand.colors.light.border,
+          borderColor: profileBorder,
           paddingVertical: spacing.md,
           paddingHorizontal: spacing.lg,
           flexDirection: "row",
@@ -14813,7 +15403,7 @@ function ProfileScreen({ navigation, route }) {
         horizontalPadding={28}
         verticalPadding={18}
         sectionGap={spacing.lg}
-        backgroundColor={Brand.colors.light.background}
+        backgroundColor={profileBackground}
       >
         <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Pressable
@@ -14824,13 +15414,13 @@ function ProfileScreen({ navigation, route }) {
               borderRadius: 18,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: Brand.colors.light.card,
+              backgroundColor: profileCard,
               opacity: pressed ? 0.72 : 1,
             })}
           >
-            <Ionicons name="chevron-back" size={18} color={Brand.colors.light.muted} />
+            <Ionicons name="chevron-back" size={18} color={profileMuted} />
           </Pressable>
-          <Text style={{ color: Brand.colors.light.text, fontFamily: profileFontStrong, fontSize: 16, lineHeight: 20 }}>
+          <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 16, lineHeight: 20 }}>
             Account
           </Text>
           <View style={{ width: 36 }} />
@@ -14842,19 +15432,19 @@ function ProfileScreen({ navigation, route }) {
                 width: 76,
                 height: 76,
                 borderRadius: 38,
-                backgroundColor: Brand.colors.light.card,
+                backgroundColor: profileCard,
                 alignItems: "center",
                 justifyContent: "center",
                 borderWidth: 1,
-                borderColor: Brand.colors.light.border,
+                borderColor: profileBorder,
               }}
             >
               <Ionicons name="trash-outline" size={28} color={palette.danger || "#EF4444"} />
             </View>
-            <Text style={{ color: Brand.colors.light.text, fontFamily: profileFontStrong, fontSize: 24, lineHeight: 28, textAlign: "center" }}>
+            <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 24, lineHeight: 28, textAlign: "center" }}>
               Delete account
             </Text>
-            <Text style={{ color: Brand.colors.light.muted, fontFamily: profileFontMedium, fontSize: 14, lineHeight: 20, textAlign: "center" }}>
+            <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 14, lineHeight: 20, textAlign: "center" }}>
               This opens the secure account deletion request page in your browser.
             </Text>
           </View>
@@ -14877,7 +15467,7 @@ function ProfileScreen({ navigation, route }) {
     <Screen
       footer={profileFooter}
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} /> : null}
-      backgroundColor={!isChurchAdmin ? Brand.colors.light.background : undefined}
+      backgroundColor={!isChurchAdmin ? profileBackground : undefined}
     >
       {isChurchAdmin ? (
         <TopHeroHeader
@@ -14890,7 +15480,7 @@ function ProfileScreen({ navigation, route }) {
       ) : (
         <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={{ width: 36 }} />
-          <Text style={{ color: Brand.colors.light.text, fontFamily: profileFontStrong, fontSize: 18, lineHeight: 22 }}>
+          <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 18, lineHeight: 22 }}>
             {requireCompletion ? "Complete profile" : "Profile"}
           </Text>
           <View style={{ width: 36 }} />
@@ -15144,8 +15734,8 @@ function ProfileScreen({ navigation, route }) {
             value={!!notificationsEnabled}
             disabled={notificationsSaving}
             onValueChange={onToggleNotifications}
-            trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
-            thumbColor={notificationsEnabled ? Brand.colors.light.card : Brand.colors.light.muted}
+            trackColor={{ false: profileBorder, true: palette.primary }}
+            thumbColor={notificationsEnabled ? profileCard : profileMuted}
           />
         </View>
         {pushLastSeenLabel ? (
@@ -15190,8 +15780,8 @@ function ProfileScreen({ navigation, route }) {
             value={!!whatsAppConsent.whatsappOptIn}
             disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
             onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, whatsappOptIn: !!nextValue }))}
-            trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
-            thumbColor={whatsAppConsent.whatsappOptIn ? Brand.colors.light.card : Brand.colors.light.muted}
+            trackColor={{ false: profileBorder, true: palette.primary }}
+            thumbColor={whatsAppConsent.whatsappOptIn ? profileCard : profileMuted}
           />
         </View>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
@@ -15202,8 +15792,8 @@ function ProfileScreen({ navigation, route }) {
             value={!!whatsAppConsent.consentContact}
             disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
             onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentContact: !!nextValue }))}
-            trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
-            thumbColor={whatsAppConsent.consentContact ? Brand.colors.light.card : Brand.colors.light.muted}
+            trackColor={{ false: profileBorder, true: palette.primary }}
+            thumbColor={whatsAppConsent.consentContact ? profileCard : profileMuted}
           />
         </View>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
@@ -15214,8 +15804,8 @@ function ProfileScreen({ navigation, route }) {
             value={!!whatsAppConsent.consentData}
             disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
             onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentData: !!nextValue }))}
-            trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
-            thumbColor={whatsAppConsent.consentData ? Brand.colors.light.card : Brand.colors.light.muted}
+            trackColor={{ false: profileBorder, true: palette.primary }}
+            thumbColor={whatsAppConsent.consentData ? profileCard : profileMuted}
           />
         </View>
         <PrimaryButton
@@ -15246,8 +15836,8 @@ function ProfileScreen({ navigation, route }) {
               value={biometricEnabled}
               disabled={biometricLoading}
               onValueChange={onToggleBiometrics}
-              trackColor={{ false: Brand.colors.light.border, true: palette.primary }}
-              thumbColor={biometricEnabled ? Brand.colors.light.card : Brand.colors.light.muted}
+              trackColor={{ false: profileBorder, true: palette.primary }}
+              thumbColor={biometricEnabled ? profileCard : profileMuted}
             />
           </View>
         ) : (
@@ -15306,6 +15896,12 @@ function AdminChurchScreen({ navigation }) {
   const [logoUrl, setLogoUrl] = useState("");
   const [error, setError] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
+  const [paystackStatus, setPaystackStatus] = useState(null);
+  const [paystackBanks, setPaystackBanks] = useState([]);
+  const [paystackBankCode, setPaystackBankCode] = useState("");
+  const [paystackAccountNumber, setPaystackAccountNumber] = useState("");
+  const [paystackAccountName, setPaystackAccountName] = useState("");
+  const [paystackBusy, setPaystackBusy] = useState(false);
 
   const isAdmin = isAdminRole(profile?.role);
 
@@ -15322,7 +15918,18 @@ function AdminChurchScreen({ navigation }) {
     try {
       setLoading(true);
       setError("");
-      const res = await getMyChurchProfile();
+      const [res, paystackRes, banksRes] = await Promise.all([
+        getMyChurchProfile(),
+        getChurchPaystackStatus().catch(() => null),
+        listChurchPaystackBanks().catch(() => null),
+      ]);
+      setPaystackStatus(paystackRes || null);
+      const banks = Array.isArray(banksRes?.banks) ? banksRes.banks : [];
+      setPaystackBanks(banks);
+      const primaryCandidate = Array.isArray(paystackRes?.bankAccountCandidates)
+        ? paystackRes.bankAccountCandidates.find((candidate) => candidate?.isPrimary) || paystackRes.bankAccountCandidates[0]
+        : null;
+      if (primaryCandidate && !paystackBankCode) setPaystackBankCode(String(primaryCandidate?.bankName || ""));
       const church = res?.church || null;
       if (!church) {
         setChurchExists(false);
@@ -15347,7 +15954,7 @@ function AdminChurchScreen({ navigation }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [paystackBankCode]);
 
   useEffect(() => {
     if (!profile) {
@@ -15388,6 +15995,7 @@ function AdminChurchScreen({ navigation }) {
       const normalizedJoinCode = String(joinCode || "").trim().toUpperCase();
       const normalizedLogoUrl = String(logoUrl || "").trim();
       if (!payload.name) throw new Error("Church name is required");
+      if (!normalizedLogoUrl) throw new Error("Church logo is required");
       if (normalizedJoinCode) payload.joinCode = normalizedJoinCode;
       payload.logoUrl = normalizedLogoUrl;
 
@@ -15400,6 +16008,58 @@ function AdminChurchScreen({ navigation }) {
       setError(e?.message || "Could not save church profile");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const onVerifyPaystackAccount = async () => {
+    try {
+      setPaystackBusy(true);
+      setError("");
+      const res = await resolveChurchPaystackAccount({
+        bankCode: paystackBankCode,
+        accountNumber: paystackAccountNumber,
+      });
+      const account = res?.account || null;
+      setPaystackAccountName(account?.accountName || "");
+      Alert.alert("Bank verified", account?.accountName || "Paystack verified this account.");
+    } catch (e) {
+      setError(e?.message || "Could not verify Paystack bank account");
+    } finally {
+      setPaystackBusy(false);
+    }
+  };
+
+  const onConnectPaystack = async () => {
+    try {
+      setPaystackBusy(true);
+      setError("");
+      await connectChurchPaystack({
+        businessName: name || profile?.churchName,
+        settlementBank: paystackBankCode || undefined,
+        accountNumber: paystackAccountNumber || undefined,
+      });
+      const nextStatus = await getChurchPaystackStatus();
+      setPaystackStatus(nextStatus || null);
+      Alert.alert("Paystack connected", "Split settlement is ready for this church.");
+    } catch (e) {
+      setError(e?.message || "Could not connect Paystack");
+    } finally {
+      setPaystackBusy(false);
+    }
+  };
+
+  const onDisconnectPaystack = async () => {
+    try {
+      setPaystackBusy(true);
+      setError("");
+      await disconnectChurchPaystack();
+      const nextStatus = await getChurchPaystackStatus();
+      setPaystackStatus(nextStatus || null);
+      Alert.alert("Paystack disconnected");
+    } catch (e) {
+      setError(e?.message || "Could not disconnect Paystack");
+    } finally {
+      setPaystackBusy(false);
     }
   };
 
@@ -15429,27 +16089,92 @@ function AdminChurchScreen({ navigation }) {
       {loading ? (
         <LoadingCards count={2} />
       ) : (
-        <Card style={{ gap: spacing.md }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-            <ChurchLogoAvatar profile={{ logoUrl }} size={56} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: palette.text, fontWeight: "800" }}>Church logo</Text>
-            </View>
-          </View>
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
-            <View style={{ flex: 1 }}>
-              <PrimaryButton label={logoPicking ? "Opening..." : "Upload logo"} variant="secondary" onPress={onPickChurchLogo} disabled={logoPicking || saving} />
-            </View>
-            {logoUrl ? (
+        <View style={{ gap: spacing.md }}>
+          <Card style={{ gap: spacing.md }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+              <ChurchLogoAvatar profile={{ logoUrl }} size={56} />
               <View style={{ flex: 1 }}>
-                <PrimaryButton label="Remove logo" variant="ghost" onPress={() => setLogoUrl("")} disabled={logoPicking || saving} />
+                <Text style={{ color: palette.text, fontWeight: "800" }}>Church logo</Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <PrimaryButton label={logoPicking ? "Opening..." : "Upload logo"} variant="secondary" onPress={onPickChurchLogo} disabled={logoPicking || saving} />
+              </View>
+              {logoUrl ? (
+                <View style={{ flex: 1 }}>
+                  <PrimaryButton label="Remove logo" variant="ghost" onPress={() => setLogoUrl("")} disabled={logoPicking || saving} />
+                </View>
+              ) : null}
+            </View>
+            <TextField label="Church name" value={name} onChangeText={setName} placeholder="Great Commission Church of Christ" />
+            <TextField label="Join code (optional)" value={joinCode} onChangeText={setJoinCode} placeholder="Auto from name (e.g. GCCOC-1234)" autoCapitalize="characters" />
+            <TextField label="Church logo URL" value={logoUrl} onChangeText={setLogoUrl} placeholder="https://example.com/church-logo.png" autoCapitalize="none" />
+          </Card>
+
+          <Card style={{ gap: spacing.md }}>
+            <View style={{ gap: 4 }}>
+              <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "800" }}>Paystack payments</Text>
+              <Text style={{ color: palette.muted, fontSize: typography.small, lineHeight: 18 }}>
+                {paystackStatus?.connected
+                  ? `Connected${paystackStatus?.accountLast4 ? ` · account ending ${paystackStatus.accountLast4}` : ""}`
+                  : "Verify the settlement account, then connect Paystack for split settlements."}
+              </Text>
+            </View>
+            <View style={{ gap: spacing.sm }}>
+              {[
+                ["Split settlement", paystackStatus?.capabilities?.splitSettlement],
+                ["Saved cards", paystackStatus?.capabilities?.savedCards],
+                ["Recurring giving", paystackStatus?.capabilities?.recurringGiving],
+                ["Bank verification", paystackStatus?.capabilities?.bankAccountVerification],
+              ].map(([label, enabled]) => (
+                <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md }}>
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>{label}</Text>
+                  <Text style={{ color: enabled ? palette.success : palette.muted, fontSize: typography.small, fontWeight: "800" }}>
+                    {enabled ? "Ready" : "Pending"}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <TextField
+              label="Paystack bank code"
+              value={paystackBankCode}
+              onChangeText={(value) => {
+                setPaystackBankCode(value);
+                setPaystackAccountName("");
+              }}
+              placeholder={paystackBanks[0]?.code ? `e.g. ${paystackBanks[0].code}` : "e.g. bank code from Paystack"}
+              autoCapitalize="none"
+            />
+            <TextField
+              label="Settlement account number"
+              value={paystackAccountNumber}
+              onChangeText={(value) => {
+                setPaystackAccountNumber(value);
+                setPaystackAccountName("");
+              }}
+              placeholder="Account number"
+              keyboardType="number-pad"
+            />
+            {paystackAccountName ? (
+              <View style={{ paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border }}>
+                <Text style={{ color: palette.success, fontWeight: "800" }}>{paystackAccountName}</Text>
               </View>
             ) : null}
-          </View>
-          <TextField label="Church name" value={name} onChangeText={setName} placeholder="Great Commission Church of Christ" />
-          <TextField label="Join code (optional)" value={joinCode} onChangeText={setJoinCode} placeholder="Auto from name (e.g. GCCOC-1234)" autoCapitalize="characters" />
-          <TextField label="Church logo URL (optional)" value={logoUrl} onChangeText={setLogoUrl} placeholder="https://example.com/church-logo.png" autoCapitalize="none" />
-        </Card>
+            <PrimaryButton
+              label={paystackBusy ? "Checking..." : "Verify bank account"}
+              variant="secondary"
+              onPress={onVerifyPaystackAccount}
+              disabled={paystackBusy || !paystackBankCode || !paystackAccountNumber}
+            />
+            <PrimaryButton
+              label={paystackBusy ? "Saving..." : paystackStatus?.connected ? "Disconnect Paystack" : "Connect Paystack"}
+              variant={paystackStatus?.connected ? "ghost" : "secondary"}
+              onPress={paystackStatus?.connected ? onDisconnectPaystack : onConnectPaystack}
+              disabled={paystackBusy}
+            />
+          </Card>
+        </View>
       )}
       <ErrorBanner message={error} />
     </Screen>
@@ -15742,6 +16467,9 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [services, setServices] = useState([]);
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [activeMode, setActiveMode] = useState(defaultCheckInMode);
+  const kioskLayoutKey = kioskMode
+    ? `kiosk-${activeMode}-${kioskLandscape ? "landscape" : "portrait"}-${Math.round(viewportWidth)}x${Math.round(viewportHeight)}`
+    : "desk";
   const [operationsView, setOperationsView] = useState(operationsHomeEnabled ? "overview" : "desk");
   const [checkInSubject, setCheckInSubject] = useState("member");
   const [visitorDetailsExpanded, setVisitorDetailsExpanded] = useState(false);
@@ -15764,6 +16492,8 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [doorCashAmount, setDoorCashAmount] = useState("");
   const [doorCashFundId, setDoorCashFundId] = useState("");
   const [doorCashFlow, setDoorCashFlow] = useState("received");
+  const [doorTerminalResult, setDoorTerminalResult] = useState(null);
+  const [doorTerminalSubmitting, setDoorTerminalSubmitting] = useState(false);
   const [liveRows, setLiveRows] = useState([]);
   const [summary, setSummary] = useState({
     total: 0,
@@ -16546,6 +17276,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       setDoorGivingMode("none");
       setDoorCashAmount("");
       setDoorCashFlow("received");
+      setDoorTerminalResult(null);
       if (canMemberLive) {
         await loadLiveCheckIns(serviceId);
       }
@@ -16959,6 +17690,61 @@ function AdminCheckInsScreen({ navigation, route }) {
   const doorCashAmountValue = Number(String(doorCashAmount || "").replace(",", "."));
   const canSubmitDoorCash =
     doorGivingMode === "cash" && !!selectedDoorCashFund && Number.isFinite(doorCashAmountValue) && doorCashAmountValue > 0;
+  const canCreateDoorTerminal =
+    doorGivingMode === "terminal" && !!selectedDoorCashFund && Number.isFinite(doorCashAmountValue) && doorCashAmountValue >= MINIMUM_GIFT_AMOUNT;
+  const onCreateDoorTerminal = async () => {
+    try {
+      setDoorTerminalSubmitting(true);
+      setError("");
+      setFeedback("");
+      if (!selectedDoorCashFund?.id) throw new Error("Choose a fund first.");
+      if (!Number.isFinite(doorCashAmountValue) || doorCashAmountValue < MINIMUM_GIFT_AMOUNT) {
+        throw new Error(`Enter an amount of at least R${MINIMUM_GIFT_AMOUNT}.`);
+      }
+      const res = await createGivingLink({
+        fundId: selectedDoorCashFund.id,
+        amountType: "FIXED",
+        amountFixed: doorCashAmountValue,
+        expiresInHours: 2,
+        maxUses: 1,
+        message: `Door terminal payment${selectedService?.serviceName ? ` for ${selectedService.serviceName}` : ""}`,
+      });
+      const visitorMode = kioskVisitorOnly || String(checkInSubject || "member").toLowerCase() === "visitor";
+      const shareUrl = appendGivingLinkPrefill(normalizePublicGivingLink(res?.data?.shareUrl || ""), {
+        payerName: visitorMode ? visitorName : selectedDoorMember?.fullName,
+        payerPhone: visitorMode ? visitorPhone : selectedDoorMember?.phone,
+        payerEmail: visitorMode ? visitorEmail : selectedDoorMember?.email,
+        notes: String(notes || "").trim(),
+      });
+      if (!shareUrl) throw new Error("Checkout link missing");
+      setDoorTerminalResult({
+        shareUrl,
+        amount: doorCashAmountValue,
+        fundName: selectedDoorCashFund?.name || selectedDoorCashFund?.code || "Fund",
+      });
+      setFeedback("Paystack terminal checkout is ready to scan.");
+    } catch (e) {
+      setError(e?.message || "Could not create terminal checkout");
+    } finally {
+      setDoorTerminalSubmitting(false);
+    }
+  };
+  const shareDoorTerminal = async () => {
+    const url = String(doorTerminalResult?.shareUrl || "").trim();
+    if (!url) return;
+    await Share.share({ title: "Churpay door payment", message: url });
+  };
+  const copyDoorTerminal = async () => {
+    const url = String(doorTerminalResult?.shareUrl || "").trim();
+    if (!url) return;
+    await Clipboard.setStringAsync(url);
+    Alert.alert("Copied", "Terminal link copied.");
+  };
+  const openDoorTerminal = async () => {
+    const url = String(doorTerminalResult?.shareUrl || "").trim();
+    if (!url) return;
+    await Linking.openURL(url);
+  };
   const roleBadge = roleKey === "teacher" ? "Teacher Workspace" : "Staff Workspace";
   const pickupPendingCount = Math.max(effectiveChildrenTotal - Number(childrenSummary.checkedOutCount || 0), 0);
   const operationsSummary = operationsOverview?.summary && typeof operationsOverview.summary === "object" ? operationsOverview.summary : {};
@@ -17293,14 +18079,25 @@ function AdminCheckInsScreen({ navigation, route }) {
     return () => clearTimeout(timer);
   }, [error, feedback, operationsView]);
 
+  useEffect(() => {
+    if (operationsView === "overview" || (!error && !feedback)) return;
+    const timer = setTimeout(() => {
+      setError("");
+      setFeedback("");
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [error, feedback, operationsView]);
+
   return (
     <Screen
+      key={kioskLayoutKey}
       scrollViewRef={checkInsScrollRef}
       horizontalPadding={kioskLandscape ? spacing.md : undefined}
       verticalPadding={kioskLandscape ? spacing.sm : undefined}
       sectionGap={kioskLandscape ? spacing.sm : undefined}
       maxWidth={kioskLandscape ? Math.max(720, viewportWidth - spacing.md * 2) : undefined}
       footerAvoidsKeyboard={!kioskMode}
+      disableKeyboardAvoiding={kioskMode}
       footerContainerStyle={kioskLandscape ? { paddingVertical: spacing.sm } : undefined}
       overlay={checkInsNoticeOverlay}
       footer={
@@ -17350,7 +18147,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         <View style={{ gap: spacing.md }}>
           <RoleStatRow items={adminOverviewStats} />
 
-          <Card style={{ gap: spacing.sm }}>
+          <View style={{ gap: spacing.sm }}>
             <SectionTitle title="Current task" />
             <View style={{ gap: spacing.md }}>
               <RoleListRow
@@ -17395,17 +18192,20 @@ function AdminCheckInsScreen({ navigation, route }) {
                 }}
               />
             </View>
-          </Card>
+          </View>
 
-          <Card style={{ gap: spacing.sm }}>
+          <View style={{ gap: spacing.sm }}>
             <SectionTitle title="Quick tools" />
             <RoleActionRow
               actions={[
-                { label: "Create service", onPress: () => navigation.navigate("ChurchLife") },
+                { label: "Church setup", onPress: () => navigation.navigate("AdminChurch") },
+                { label: "Funds", onPress: () => navigation.navigate("AdminFunds") },
+                { label: "QR", onPress: () => navigation.navigate("AdminQr") },
+                { label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") },
                 { label: "Open desk", onPress: () => setOperationsView("desk") },
               ]}
             />
-          </Card>
+          </View>
         </View>
       ) : null}
 
@@ -17422,18 +18222,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flex: 1 }}>
-              <View
-                style={{
-                  width: 46,
-                  height: 46,
-                  borderRadius: radius.md,
-                  backgroundColor: palette.text,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ color: palette.primary, fontFamily: Brand.fonts.display, fontSize: 24 }}>C</Text>
-              </View>
+              <ChurchLogoAvatar profile={profile} size={46} />
               <View style={{ flex: 1 }}>
                 <Text
                   numberOfLines={1}
@@ -17539,7 +18328,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               { label: "Walk-ins", value: String(Number(visibleWalkInChildrenCount || 0)) },
             ]}
           />
-          <Card style={{ gap: spacing.sm }}>
+          <View style={{ gap: spacing.sm }}>
             <SectionTitle title="Current service roster" />
             <View style={{ gap: spacing.md }}>
               <RoleListRow
@@ -17554,8 +18343,8 @@ function AdminCheckInsScreen({ navigation, route }) {
                 value={selectedService ? "Live" : "Setup"}
               />
             </View>
-          </Card>
-          <Card style={{ gap: spacing.sm }}>
+          </View>
+          <View style={{ gap: spacing.sm }}>
             <SectionTitle title="Desk actions" />
             <RoleActionRow
               actions={[
@@ -17577,7 +18366,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 },
               ]}
             />
-          </Card>
+          </View>
         </View>
       ) : null}
 
@@ -17819,13 +18608,20 @@ function AdminCheckInsScreen({ navigation, route }) {
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
                     <Text style={{ color: palette.text, fontSize: 20, fontWeight: "900" }}>Giving</Text>
                     <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                      {doorGivingMode === "cash" ? money(doorCashAmountValue || 0) : doorGivingMode === "alreadyDigital" ? "Noted" : "None"}
+                      {doorGivingMode === "cash"
+                        ? money(doorCashAmountValue || 0)
+                        : doorGivingMode === "terminal"
+                        ? "Paystack"
+                        : doorGivingMode === "alreadyDigital"
+                        ? "Noted"
+                        : "None"}
                     </Text>
                   </View>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.lg }}>
                     {[
                       { value: "none", label: "Attendance only" },
                       { value: "cash", label: "Cash" },
+                      { value: "terminal", label: "Paystack QR" },
                       { value: "alreadyDigital", label: "Already gave" },
                     ].map((option) => {
                       const active = doorGivingMode === option.value;
@@ -17935,6 +18731,106 @@ function AdminCheckInsScreen({ navigation, route }) {
                       )}
                     </View>
                   ) : null}
+                  {doorGivingMode === "terminal" ? (
+                    <View style={{ gap: spacing.sm }}>
+                      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                        {["50", "100", "200"].map((amountOption) => {
+                          const active = String(doorCashAmount || "") === amountOption;
+                          return (
+                            <Pressable
+                              key={amountOption}
+                              onPress={() => {
+                                setDoorCashAmount(amountOption);
+                                setDoorTerminalResult(null);
+                              }}
+                              style={{
+                                flex: 1,
+                                minHeight: 54,
+                                borderRadius: radius.lg,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                backgroundColor: active ? palette.text : palette.background,
+                              }}
+                            >
+                              <Text style={{ color: active ? palette.background : palette.text, fontSize: 18, fontWeight: "900" }}>
+                                R {amountOption}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                      <TextField
+                        label="Terminal amount"
+                        value={doorCashAmount}
+                        onChangeText={(value) => {
+                          setDoorCashAmount(value);
+                          setDoorTerminalResult(null);
+                        }}
+                        placeholder="e.g. 150"
+                        keyboardType="decimal-pad"
+                      />
+                      {activeDoorCashFunds.length ? (
+                        <View style={{ gap: spacing.xs }}>
+                          <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>FUND</Text>
+                          {activeDoorCashFunds.map((fund) => {
+                            const active = String(selectedDoorCashFund?.id || "") === String(fund.id);
+                            return (
+                              <Pressable
+                                key={String(fund.id)}
+                                onPress={() => {
+                                  setDoorCashFundId(String(fund.id || ""));
+                                  setDoorTerminalResult(null);
+                                }}
+                                style={({ pressed }) => ({
+                                  flexDirection: "row",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  paddingVertical: spacing.sm,
+                                  borderBottomWidth: StyleSheet.hairlineWidth,
+                                  borderBottomColor: palette.border,
+                                  opacity: pressed ? 0.72 : 1,
+                                })}
+                              >
+                                <Text style={{ color: active ? palette.text : palette.muted, fontSize: 14, fontWeight: "900" }}>
+                                  {fund.name || fund.code || "Fund"}
+                                </Text>
+                                {active ? <Ionicons name="checkmark" size={18} color={palette.primary} /> : null}
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      ) : (
+                        <Text style={{ color: palette.danger, fontSize: typography.small }}>No active funds available.</Text>
+                      )}
+                      <PrimaryButton
+                        label={doorTerminalSubmitting ? "Creating..." : "Create Paystack QR"}
+                        variant="secondary"
+                        onPress={onCreateDoorTerminal}
+                        disabled={doorTerminalSubmitting || !canCreateDoorTerminal}
+                      />
+                      {doorTerminalResult?.shareUrl ? (
+                        <View style={{ alignItems: "center", gap: spacing.sm, paddingTop: spacing.sm }}>
+                          <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}>
+                            <QRCode value={doorTerminalResult.shareUrl} size={180} />
+                          </View>
+                          <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
+                            {doorTerminalResult.fundName} · {money(doorTerminalResult.amount)}
+                          </Text>
+                          <View style={{ flexDirection: "row", gap: spacing.xs }}>
+                            <View style={{ flex: 1 }}>
+                              <PrimaryButton label="Open" variant="ghost" onPress={openDoorTerminal} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <PrimaryButton label="Share" variant="ghost" onPress={shareDoorTerminal} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <PrimaryButton label="Copy" variant="ghost" onPress={copyDoorTerminal} />
+                            </View>
+                          </View>
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
 
                 <Pressable
@@ -17972,6 +18868,8 @@ function AdminCheckInsScreen({ navigation, route }) {
                       ? "Saving"
                       : doorGivingMode === "cash"
                       ? `Save with ${money(doorCashAmountValue || 0)}`
+                      : doorGivingMode === "terminal"
+                      ? "Save + Paystack QR"
                       : checkInSubject === "visitor"
                       ? "Save visitor"
                       : "Save check-in"}
@@ -18366,6 +19264,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   options={[
                     { value: "none", label: "Attendance only" },
                     { value: "cash", label: "Cash giving" },
+                    { value: "terminal", label: "Paystack QR" },
                     { value: "alreadyDigital", label: "Already gave" },
                   ]}
                   value={doorGivingMode}
@@ -18465,6 +19364,112 @@ function AdminCheckInsScreen({ navigation, route }) {
                     </View>
                   </View>
                 ) : null}
+                {doorGivingMode === "terminal" ? (
+                  <View
+                    style={{
+                      gap: spacing.sm,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      borderRadius: kioskMode ? 24 : radius.lg,
+                      backgroundColor: kioskMode ? palette.elevated : palette.focus,
+                      padding: kioskMode ? spacing.lg : spacing.md,
+                    }}
+                  >
+                    <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                      {["50", "100", "200"].map((amountOption) => {
+                        const active = String(doorCashAmount || "") === amountOption;
+                        return (
+                          <Pressable
+                            key={amountOption}
+                            onPress={() => {
+                              setDoorCashAmount(amountOption);
+                              setDoorTerminalResult(null);
+                            }}
+                            style={{
+                              flex: 1,
+                              minHeight: 44,
+                              borderRadius: radius.md,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              backgroundColor: active ? kioskTeal : palette.card,
+                              borderWidth: 1,
+                              borderColor: active ? kioskTeal : palette.border,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                color: active ? kioskTealText : palette.text,
+                                fontFamily: Brand.fonts.display,
+                                fontSize: typography.body,
+                              }}
+                            >
+                              R {amountOption}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <TextField
+                      label="Terminal amount"
+                      value={doorCashAmount}
+                      onChangeText={(value) => {
+                        setDoorCashAmount(value);
+                        setDoorTerminalResult(null);
+                      }}
+                      placeholder="e.g. 150"
+                      keyboardType="decimal-pad"
+                    />
+                    {activeDoorCashFunds.length ? (
+                      <View style={{ gap: spacing.xs }}>
+                        <Text style={{ color: palette.muted, fontSize: typography.small, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
+                          Fund
+                        </Text>
+                        <ChoicePillRow
+                          options={activeDoorCashFunds.map((fund) => ({ value: fund.id, label: fund.name || fund.code || "Fund" }))}
+                          value={selectedDoorCashFund?.id || ""}
+                          onChange={(next) => {
+                            setDoorCashFundId(String(next || ""));
+                            setDoorTerminalResult(null);
+                          }}
+                          activeFillColor={kioskMode ? kioskTeal : undefined}
+                          activeTextColor={kioskMode ? kioskTealText : undefined}
+                          activeBorderColor={kioskMode ? kioskTeal : undefined}
+                        />
+                      </View>
+                    ) : (
+                      <Text style={{ color: palette.danger, fontSize: typography.small, fontFamily: Brand.fonts.body }}>
+                        No active funds available.
+                      </Text>
+                    )}
+                    <PrimaryButton
+                      label={doorTerminalSubmitting ? "Creating..." : "Create Paystack QR"}
+                      variant="secondary"
+                      onPress={onCreateDoorTerminal}
+                      disabled={doorTerminalSubmitting || !canCreateDoorTerminal}
+                    />
+                    {doorTerminalResult?.shareUrl ? (
+                      <View style={{ alignItems: "center", gap: spacing.sm, paddingTop: spacing.sm }}>
+                        <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}>
+                          <QRCode value={doorTerminalResult.shareUrl} size={kioskMode ? 220 : 180} />
+                        </View>
+                        <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center", fontFamily: Brand.fonts.body }}>
+                          {doorTerminalResult.fundName} · {money(doorTerminalResult.amount)}
+                        </Text>
+                        <View style={{ width: "100%", flexDirection: "row", gap: spacing.xs }}>
+                          <View style={{ flex: 1 }}>
+                            <PrimaryButton label="Open" variant="ghost" onPress={openDoorTerminal} />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <PrimaryButton label="Share" variant="ghost" onPress={shareDoorTerminal} />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <PrimaryButton label="Copy" variant="ghost" onPress={copyDoorTerminal} />
+                          </View>
+                        </View>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
                 {doorGivingMode === "alreadyDigital" ? (
                   <View
                     style={{
@@ -18491,6 +19496,8 @@ function AdminCheckInsScreen({ navigation, route }) {
                     ? "Saving..."
                     : doorGivingMode === "cash"
                     ? `Save + ${money(doorCashAmountValue || 0)} cash`
+                    : doorGivingMode === "terminal"
+                    ? "Save + Paystack QR"
                     : doorGivingMode === "alreadyDigital"
                     ? "Save + digital giving"
                     : checkInSubject === "visitor"
@@ -19477,14 +20484,23 @@ function AdminCheckInsScreen({ navigation, route }) {
           </View>
 
           <View style={kioskLandscape ? { width: 360, padding: spacing.lg, gap: spacing.lg } : { padding: spacing.md, gap: spacing.lg }}>
-            <View style={{ borderRadius: 34, backgroundColor: palette.text, padding: spacing.lg, gap: spacing.sm }}>
-              <Text style={{ color: withAlpha(palette.background, 0.62), fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>
+            <View
+              style={{
+                borderRadius: radius.lg,
+                backgroundColor: palette.focus,
+                borderWidth: 1,
+                borderColor: palette.border,
+                padding: spacing.lg,
+                gap: spacing.sm,
+              }}
+            >
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>
                 PROFILE
               </Text>
-              <Text style={{ color: palette.background, fontSize: 28, fontWeight: "900" }}>
+              <Text style={{ color: palette.text, fontSize: 28, fontWeight: "900" }}>
                 {registerFullName || "New member"}
               </Text>
-              <Text style={{ color: withAlpha(palette.background, 0.66), fontSize: typography.small }}>
+              <Text style={{ color: palette.muted, fontSize: typography.small }}>
                 {registerPhone || registerEmail || "Phone or email required"}
               </Text>
             </View>
@@ -19741,15 +20757,17 @@ function AdminCheckInsScreen({ navigation, route }) {
 }
 
 function AdminQrScreen({ navigation }) {
-  const { spacing, palette, typography } = useTheme();
+  const { spacing, palette, typography, radius } = useTheme();
   const { profile } = useContext(AuthContext);
   const [funds, setFunds] = useState([]);
   const [selectedFundId, setSelectedFundId] = useState("");
   const [amount, setAmount] = useState("");
+  const [qrMode, setQrMode] = useState("fund");
   const [qrValue, setQrValue] = useState("");
   const [qrPayload, setQrPayload] = useState(null);
   const [deepLink, setDeepLink] = useState("");
   const [webLink, setWebLink] = useState("");
+  const [terminalResult, setTerminalResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
@@ -19808,6 +20826,7 @@ function AdminQrScreen({ navigation }) {
       setError("");
       if (!selectedFundId) throw new Error("Select a fund");
       const amountValue = amount ? Number(amount) : undefined;
+      setTerminalResult(null);
       const res = await getChurchQr({ fundId: selectedFundId, amount: amountValue });
       setQrValue(res?.qr?.value || "");
       setQrPayload(res?.qr?.payload || res?.qrPayload || null);
@@ -19815,6 +20834,42 @@ function AdminQrScreen({ navigation }) {
       setWebLink(res?.webLink || "");
     } catch (e) {
       setError(e?.message || "Could not generate QR");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const onGenerateTerminal = async () => {
+    try {
+      setGenerating(true);
+      setError("");
+      if (!selectedFundId) throw new Error("Select a fund");
+      const amountValue = Number(amount || 0);
+      if (!Number.isFinite(amountValue) || amountValue < MINIMUM_GIFT_AMOUNT) {
+        throw new Error(`Enter an amount of at least R${MINIMUM_GIFT_AMOUNT}.`);
+      }
+      setQrValue("");
+      setQrPayload(null);
+      setDeepLink("");
+      setWebLink("");
+      const res = await createGivingLink({
+        fundId: selectedFundId,
+        amountType: "FIXED",
+        amountFixed: amountValue,
+        expiresInHours: 2,
+        maxUses: 1,
+        message: "Virtual terminal payment",
+      });
+      const shareUrl = normalizePublicGivingLink(res?.data?.shareUrl || "");
+      if (!shareUrl) throw new Error("Checkout link missing");
+      setTerminalResult({
+        shareUrl,
+        givingLink: res?.data?.givingLink || null,
+        fund: res?.data?.fund || selectedFund,
+        amount: amountValue,
+      });
+    } catch (e) {
+      setError(e?.message || "Could not create terminal checkout");
     } finally {
       setGenerating(false);
     }
@@ -19829,9 +20884,15 @@ function AdminQrScreen({ navigation }) {
   };
 
   const shareLink = async () => {
-    const message = webLink || deepLink || qrValue;
+    const message = terminalResult?.shareUrl || webLink || deepLink || qrValue;
     if (!message) return;
-    await Share.share({ title: "Churpay QR", message });
+    await Share.share({ title: qrMode === "terminal" ? "Churpay terminal payment" : "Churpay QR", message });
+  };
+
+  const openTerminalLink = async () => {
+    const url = terminalResult?.shareUrl || "";
+    if (!url) return;
+    await Linking.openURL(url);
   };
 
   return (
@@ -19854,6 +20915,37 @@ function AdminQrScreen({ navigation }) {
         ]}
       />
       <AdminTabBar navigation={navigation} activeTab="qr" />
+
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        {[
+          { key: "fund", label: "Reusable fund QR", meta: "For posters and giving stations" },
+          { key: "terminal", label: "Virtual terminal", meta: "One payment, expires fast" },
+        ].map((option) => {
+          const active = qrMode === option.key;
+          return (
+            <Pressable
+              key={option.key}
+              onPress={() => {
+                setQrMode(option.key);
+                setError("");
+              }}
+              style={({ pressed }) => ({
+                flex: 1,
+                borderRadius: radius.lg,
+                borderWidth: 1,
+                borderColor: active ? palette.primary : palette.border,
+                backgroundColor: active ? palette.focus : palette.card,
+                padding: spacing.md,
+                gap: 4,
+                opacity: pressed ? 0.78 : 1,
+              })}
+            >
+              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.small }}>{option.label}</Text>
+              <Text style={{ color: palette.muted, fontSize: 11, lineHeight: 15 }}>{option.meta}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
       {loading ? (
         <LoadingCards count={2} />
@@ -19878,12 +20970,44 @@ function AdminQrScreen({ navigation }) {
               </Pressable>
             ))}
           </ScrollView>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>2. Optional amount</Text>
-          <TextField label="Preset amount (optional)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="10.00" />
+          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
+            2. {qrMode === "terminal" ? "Payment amount" : "Optional amount"}
+          </Text>
+          <TextField
+            label={qrMode === "terminal" ? "Amount" : "Preset amount (optional)"}
+            value={amount}
+            onChangeText={setAmount}
+            keyboardType="decimal-pad"
+            placeholder="10.00"
+          />
           <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>3. Generate</Text>
-          <PrimaryButton label={generating ? "Generating..." : "Generate QR"} onPress={onGenerate} disabled={generating || !selectedFundId} />
+          <PrimaryButton
+            label={generating ? "Generating..." : qrMode === "terminal" ? "Create terminal checkout" : "Generate QR"}
+            onPress={qrMode === "terminal" ? onGenerateTerminal : onGenerate}
+            disabled={generating || !selectedFundId}
+          />
         </Card>
       )}
+
+      {terminalResult?.shareUrl ? (
+        <Card style={{ alignItems: "center", gap: spacing.md }}>
+          <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700" }}>Virtual terminal</Text>
+          <Text style={{ color: palette.muted, textAlign: "center" }}>
+            One-use Paystack checkout for {selectedFund?.name || "selected fund"} · {money(terminalResult.amount || amount || 0)}
+          </Text>
+          <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}>
+            <QRCode value={terminalResult.shareUrl} size={200} />
+          </View>
+          <View style={{ width: "100%", gap: spacing.xs }}>
+            <PrimaryButton label="Open checkout" variant="secondary" onPress={openTerminalLink} />
+            <PrimaryButton label="Share terminal link" variant="ghost" onPress={shareLink} />
+            <PrimaryButton label="Copy terminal link" variant="ghost" onPress={() => copyValue("Terminal link", terminalResult.shareUrl)} />
+          </View>
+          <Text style={{ color: palette.muted, fontSize: typography.small }} numberOfLines={2}>
+            {terminalResult.shareUrl}
+          </Text>
+        </Card>
+      ) : null}
 
       {qrValue ? (
         <Card style={{ alignItems: "center", gap: spacing.md }}>
@@ -19915,11 +21039,12 @@ function AdminQrScreen({ navigation }) {
 }
 
 function AdminTransactionsScreen({ navigation }) {
-  const { spacing, palette, typography } = useTheme();
+  const { spacing, palette, typography, radius } = useTheme();
   const { profile } = useContext(AuthContext);
   const [txns, setTxns] = useState([]);
   const [funds, setFunds] = useState([]);
   const [fundId, setFundId] = useState("");
+  const [channel, setChannel] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [grandTotal, setGrandTotal] = useState("0.00");
@@ -19956,6 +21081,7 @@ function AdminTransactionsScreen({ navigation }) {
         getAdminRecentTransactions({
           limit: 50,
           fundId: fundId || undefined,
+          channel: channel || undefined,
           from: fromDate || undefined,
           to: toDate || undefined,
         }),
@@ -19969,7 +21095,26 @@ function AdminTransactionsScreen({ navigation }) {
     } finally {
       setLoading(false);
     }
-  }, [fundId, fromDate, isAdmin, toDate]);
+  }, [channel, fundId, fromDate, isAdmin, toDate]);
+
+  const reconciliation = useMemo(() => {
+    const paidStatuses = new Set(["PAID", "CONFIRMED", "COMPLETED"]);
+    const paystackRows = txns.filter((txn) => String(txn?.provider || "").trim().toLowerCase() === "paystack");
+    const paidRows = txns.filter((txn) => paidStatuses.has(String(txn?.status || "").trim().toUpperCase()));
+    const pendingRows = txns.filter((txn) => !paidStatuses.has(String(txn?.status || "").trim().toUpperCase()));
+    const paystackPaidRows = paystackRows.filter((txn) => paidStatuses.has(String(txn?.status || "").trim().toUpperCase()));
+    const sum = (rows, key, fallbackKey) =>
+      roundCurrency(rows.reduce((total, row) => total + Number(row?.[key] ?? row?.[fallbackKey] ?? 0), 0));
+    return {
+      paystackCount: paystackRows.length,
+      paystackPaidAmount: sum(paystackPaidRows, "amountGross", "amount"),
+      pendingCount: pendingRows.length,
+      pendingAmount: sum(pendingRows, "amountGross", "amount"),
+      churpayFees: sum(paidRows, "platformFeeAmount"),
+      providerFees: sum(paidRows, "payfastFeeAmount"),
+      churchNet: sum(paidRows, "churchNetAmount", "amount"),
+    };
+  }, [txns]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -20021,6 +21166,7 @@ function AdminTransactionsScreen({ navigation }) {
       const csv = await exportAdminTransactionsCsv({
         limit: 1000,
         fundId: fundId || undefined,
+        channel: channel || undefined,
         from: fromDate || undefined,
         to: toDate || undefined,
       });
@@ -20150,12 +21296,68 @@ function AdminTransactionsScreen({ navigation }) {
         </Text>
       </Card>
 
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Paystack reconciliation</Text>
+            <Text style={{ color: palette.muted, fontSize: typography.small, lineHeight: 18 }}>
+              Current filtered view, including pending setup and confirmed gifts.
+            </Text>
+          </View>
+          <StatusChip label={`${reconciliation.paystackCount} Paystack`} active={reconciliation.paystackCount > 0} />
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+          {[
+            ["Paystack paid", money(reconciliation.paystackPaidAmount)],
+            ["Pending", `${reconciliation.pendingCount} · ${money(reconciliation.pendingAmount)}`],
+            ["ChurPay fees", money(reconciliation.churpayFees)],
+            ["Provider fees", money(reconciliation.providerFees)],
+            ["Church net", money(reconciliation.churchNet)],
+          ].map(([label, value]) => (
+            <View
+              key={label}
+              style={{
+                flexBasis: "48%",
+                flexGrow: 1,
+                borderRadius: radius.md,
+                backgroundColor: palette.focus,
+                padding: spacing.md,
+                gap: 4,
+              }}
+            >
+              <Text style={{ color: palette.muted, fontSize: typography.small }}>{label}</Text>
+              <Text style={{ color: palette.text, fontWeight: "800" }}>{value}</Text>
+            </View>
+          ))}
+        </View>
+      </Card>
+
       <Card style={{ gap: spacing.sm }}>
         <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Quick filters</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
           <QuickAmountChip label="Today" active={hasQuickRange(1)} onPress={() => applyQuickRange(1)} />
           <QuickAmountChip label="7 days" active={hasQuickRange(7)} onPress={() => applyQuickRange(7)} />
           <QuickAmountChip label="30 days" active={hasQuickRange(30)} onPress={() => applyQuickRange(30)} />
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+          {[
+            { key: "", label: "All methods" },
+            { key: "paystack", label: "Paystack" },
+            { key: "cash", label: "Cash" },
+          ].map((option) => (
+            <Pressable
+              key={option.label}
+              onPress={() => setChannel(option.key)}
+              style={{
+                paddingVertical: spacing.xs,
+                paddingHorizontal: spacing.md,
+                borderRadius: 999,
+                backgroundColor: channel === option.key ? palette.primary : palette.focus,
+              }}
+            >
+              <Text style={{ color: channel === option.key ? palette.onPrimary : palette.text, fontWeight: "600" }}>{option.label}</Text>
+            </Pressable>
+          ))}
         </ScrollView>
         <TextField label="From date" value={fromDate} onChangeText={setFromDate} placeholder="2026-02-01" />
         <TextField label="To date" value={toDate} onChangeText={setToDate} placeholder="2026-02-29" />
@@ -20218,6 +21420,9 @@ function AdminTransactionsScreen({ navigation }) {
                 <Text style={{ color: palette.muted, fontSize: typography.small }}>
                   {String(t.provider || t.channel || "app").toUpperCase()} • {formatDateTimeLabel(t.createdAt)}
                 </Text>
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  Gross {money(t.amountGross || t.amount)} • Net {money(t.churchNetAmount || t.amount)}
+                </Text>
                 <Text style={{ color: palette.muted, fontSize: typography.small }}>{t.reference}</Text>
               </Card>
             </Pressable>
@@ -20253,6 +21458,16 @@ function AdminTransactionsScreen({ navigation }) {
             <Body>Status: {String(selectedTxn?.status || "PAID").toUpperCase()}</Body>
             <Body>Created: {formatDateTimeLabel(selectedTxn?.createdAt)}</Body>
             <Body>Reference: {selectedTxn?.reference || "-"}</Body>
+            <Card style={{ gap: spacing.xs, backgroundColor: palette.focus, borderColor: palette.border }}>
+              <Body muted>Reconciliation</Body>
+              <Body>Gross charged: {money(selectedTxn?.amountGross || selectedTxn?.amount || 0)}</Body>
+              <Body>Donation amount: {money(selectedTxn?.amount || 0)}</Body>
+              <Body>ChurPay fee: {money(selectedTxn?.platformFeeAmount || 0)}</Body>
+              <Body>Provider fee: {money(selectedTxn?.payfastFeeAmount || 0)}</Body>
+              <Body>Church net: {money(selectedTxn?.churchNetAmount || selectedTxn?.amount || 0)}</Body>
+              {selectedTxn?.providerPaymentId ? <Body>Provider payment ID: {selectedTxn.providerPaymentId}</Body> : null}
+              {selectedTxn?.paymentIntentId ? <Body>Payment intent: {selectedTxn.paymentIntentId}</Body> : null}
+            </Card>
             {selectedTxn && isCashPending(selectedTxn) ? (
               <Card style={{ gap: spacing.sm, borderColor: palette.border }}>
                 <Body muted>Cash approval required</Body>
@@ -20384,7 +21599,7 @@ const styles = StyleSheet.create({
 });
 
 function RootNavigator() {
-  const { palette, spacing, typography } = useTheme();
+  const { palette, spacing, typography, scheme } = useTheme();
   const { token, profile, booting, logout } = useContext(AuthContext);
   const sessionToken = token || getToken();
   const navigationRef = useRef(null);
@@ -20430,6 +21645,7 @@ function RootNavigator() {
   const navTheme = useMemo(
     () => ({
       ...DefaultTheme,
+      dark: scheme === "dark",
       colors: {
         ...DefaultTheme.colors,
         background: palette.background,
@@ -20439,7 +21655,7 @@ function RootNavigator() {
         primary: palette.primary,
       },
     }),
-    [palette]
+    [palette, scheme]
   );
 
   useEffect(() => {
@@ -21217,12 +22433,16 @@ function RootNavigator() {
 
   return (
     <View
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: palette.background }}
       onStartShouldSetResponderCapture={() => {
         recordActivity();
         return false;
       }}
     >
+      <StatusBar
+        barStyle={scheme === "dark" ? "light-content" : "dark-content"}
+        backgroundColor={palette.background}
+      />
       <NavigationContainer ref={navigationRef} key={navKey} theme={navTheme}>
         <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
@@ -21274,6 +22494,7 @@ function RootNavigator() {
           <Stack.Screen name="PastorServices" component={PastorServicesScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorCare" component={PastorCareScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorComms" component={PastorCommsScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="PastorFinance" component={PastorFinanceScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorMore" component={PastorMoreScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="ServiceComposerScreen" component={ServiceComposerScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="BroadcastComposerScreen" component={BroadcastComposerScreen} options={{ headerShown: false, animation: "fade" }} />
@@ -21389,17 +22610,28 @@ export default function App() {
   if (__DEV__) console.log("[boot] App render");
 
   const [fontsLoaded] = useFonts({
-    // Brand — Codec Pro full family.
-    // Codec Pro names are non-standard: "Bold" is 500, "ExtraBold" is 600,
-    // "Heavy" is 700 (the real bold used for headings), and "Fat" is 900
-    // (the wordmark weight). Keys below match OS/2 weight class.
-    CodecPro_400Regular:  require("./assets/fonts/CodecPro-Regular.ttf"),
-    CodecPro_400Italic:   require("./assets/fonts/CodecPro-Italic.ttf"),
-    CodecPro_500Medium:   require("./assets/fonts/CodecPro-Bold.ttf"),
-    CodecPro_600SemiBold: require("./assets/fonts/CodecPro-ExtraBold.ttf"),
-    CodecPro_700Bold:     require("./assets/fonts/CodecPro-Heavy.ttf"),
-    CodecPro_700BoldItalic: require("./assets/fonts/CodecPro-HeavyItalic.ttf"),
-    CodecPro_900Black:    require("./assets/fonts/CodecPro-Fat.ttf"),
+    CodecPro_100Thin: require("./assets/fonts/CodecPro-Thin.ttf"),
+    CodecPro_100ThinItalic: require("./assets/fonts/CodecPro-ThinItalic.ttf"),
+    CodecPro_200ExtraLight: require("./assets/fonts/CodecPro-ExtraLight.ttf"),
+    CodecPro_200ExtraLightItalic: require("./assets/fonts/CodecPro-ExtraLightItalic.ttf"),
+    CodecPro_300Light: require("./assets/fonts/CodecPro-Light.ttf"),
+    CodecPro_300LightItalic: require("./assets/fonts/CodecPro-LightItalic.ttf"),
+    CodecPro_News: require("./assets/fonts/CodecPro-News.ttf"),
+    CodecPro_NewsItalic: require("./assets/fonts/CodecPro-NewsItalic.ttf"),
+    CodecPro_400Regular: require("./assets/fonts/CodecPro-Regular.ttf"),
+    CodecPro_400Italic: require("./assets/fonts/CodecPro-Italic.ttf"),
+    CodecPro_700Bold: require("./assets/fonts/CodecPro-Bold.ttf"),
+    CodecPro_700BoldItalic: require("./assets/fonts/CodecPro-BoldItalic.ttf"),
+    CodecPro_800ExtraBold: require("./assets/fonts/CodecPro-ExtraBold.ttf"),
+    CodecPro_800ExtraBoldItalic: require("./assets/fonts/CodecPro-ExtraBoldItalic.ttf"),
+    CodecPro_900Heavy: require("./assets/fonts/CodecPro-Heavy.ttf"),
+    CodecPro_900HeavyItalic: require("./assets/fonts/CodecPro-HeavyItalic.ttf"),
+    CodecPro_950Ultra: require("./assets/fonts/CodecPro-Ultra.ttf"),
+    CodecPro_950UltraItalic: require("./assets/fonts/CodecPro-UltraItalic.ttf"),
+    CodecPro_1000UltraBlack: require("./assets/fonts/CodecPro-UltraBlack.ttf"),
+    CodecPro_1000UltraBlackItalic: require("./assets/fonts/CodecPro-UltraBlackItalic.ttf"),
+    CodecPro_Fat: require("./assets/fonts/CodecPro-Fat.ttf"),
+    CodecPro_FatItalic: require("./assets/fonts/CodecPro-FatItalic.ttf"),
   });
   const [showBoot, setShowBoot] = useState(true);
   const otaSyncRef = useRef({

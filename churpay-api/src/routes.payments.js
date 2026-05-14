@@ -14,7 +14,8 @@ import {
   sendChurchInAppBroadcast,
 } from "./church-growth-jobs.js";
 import { upsertChurchDonor } from "./church-donors.js";
-import { PaymentGatewayFactory } from "./payments/index.js";
+import { DEFAULT_PAYMENT_PROVIDER, PaymentGatewayFactory } from "./payments/index.js";
+import { applyPaymentEvent } from "./payments/apply-payment-event.js";
 import {
   connectChurchPayfastCredentials,
   disconnectChurchPayfastCredentials,
@@ -23,11 +24,24 @@ import {
   recordChurchPayfastConnectAttempt,
   validatePayfastCredentialConnection,
 } from "./payfast-church.js";
+import {
+  connectChurchPaystackSubaccount,
+  createPaystackPlan,
+  disablePaystackSubscriptionByCode,
+  disconnectChurchPaystackSubaccount,
+  getPrimaryChurchPaystackBankAccount,
+  getChurchPaystackStatus,
+  listPaystackBanks,
+  paystackCheckoutChannels,
+  paystackHostedGrowthSubscriptionsEnabled,
+  resolvePaystackBankAccount,
+} from "./paystack-church.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
 import { sendCashReceiptNotification } from "./payment-notification-email.js";
 import { retryWebhookInboxById } from "./payments/webhook-inbox.js";
 import {
+  applySubscriptionPaymentEvent,
   churchSubscriptionPlanConfig,
   computeSubscriptionAccess,
   DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE,
@@ -46,12 +60,14 @@ import {
   parseEventTicketToken,
   resolvePublicBaseUrl,
 } from "./event-tickets.js";
+import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import crypto from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 
 const router = express.Router();
 const isProduction = (process.env.NODE_ENV || "").toLowerCase() === "production";
 const isAdminRole = (role) => role === "admin" || role === "super";
+const hostedPaystackGrowthPlanCache = new Map();
 const ADMIN_PORTAL_TABS = [
   "dashboard",
   "growth",
@@ -383,7 +399,7 @@ const CHURCH_LIFE_PERMISSIONS = Object.freeze({
   ],
 });
 const RECURRING_COMING_SOON_MESSAGE =
-  "Recurring giving is coming soon. Please use one-time PayFast or cash for now.";
+  "Recurring giving is coming soon. Please use one-time Paystack or cash for now.";
 const RECURRING_FREQUENCY_CODES = new Set([1, 2, 3, 4, 5, 6]);
 const RECURRING_DEFAULT_FREQUENCY = 3; // monthly
 const RECURRING_DEFAULT_CYCLES = 0; // 0 = indefinite in PayFast
@@ -400,7 +416,10 @@ const CHURCH_MEMBER_IMPORT_MAX_ROWS = 6000;
 const CHURCH_MEMBER_IMPORT_MAX_FILE_BYTES = 12 * 1024 * 1024;
 const CHURCH_CAMPUS_STATUSES = new Set(["ACTIVE", "INACTIVE"]);
 const EXTERNAL_GIVING_SOURCE = "EXTERNAL_GIVE";
+const ADMIN_MANUAL_DONATION_SOURCE = "ADMIN_MANUAL";
+const ADMIN_STATEMENT_IMPORT_SOURCE = "ADMIN_STATEMENT_IMPORT";
 const DONOR_ADMIN_ROLES = new Set(["super", "admin", "finance"]);
+const MANUAL_DONATION_MODES = new Set(["ANONYMOUS", "UNATTRIBUTED", "NAMED"]);
 const CHURCH_MEMBER_IMPORT_TARGET_FIELDS = Object.freeze([
   { key: "fullName", label: "Full Name" },
   { key: "memberId", label: "Member ID" },
@@ -1196,9 +1215,9 @@ function parseChurchLifeLimit(value, fallback = 20, max = 100) {
 }
 
 function normalizeReliabilityProvider(value) {
-  return String(value || "payfast")
+  return String(value || DEFAULT_PAYMENT_PROVIDER)
     .trim()
-    .toLowerCase() || "payfast";
+    .toLowerCase() || DEFAULT_PAYMENT_PROVIDER;
 }
 
 function parseWebhookInboxStatusFilter(value) {
@@ -4301,6 +4320,73 @@ async function trySyncChurchAttendanceFromCheckins(options = {}) {
   }
 }
 
+async function closeAttendanceResolvedFollowupsAfterCheckIn({
+  churchId,
+  memberPk,
+  actorId = null,
+  reason = "CHECK_IN",
+} = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  const safeMemberPk = String(memberPk || "").trim();
+  const safeActorId = parseUuidOrNull(actorId);
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(safeMemberPk)) {
+    return { closed: 0 };
+  }
+
+  try {
+    return await db.tx(async (t) => {
+      const note = `Resolved automatically after church check-in (${String(reason || "CHECK_IN").slice(0, 40)}).`;
+      const rows = await t.manyOrNone(
+        `
+        update church_followups
+        set
+          status = 'CLOSED',
+          completed_at = coalesce(completed_at, now()),
+          closed_by = coalesce($3::uuid, closed_by),
+          notes = concat_ws(E'\n', nullif(notes, ''), $4),
+          updated_by = coalesce($3::uuid, updated_by),
+          updated_at = now()
+        where church_id = $1
+          and member_pk = $2
+          and status in ('OPEN','IN_PROGRESS')
+          and followup_type = 'CARE'
+          and (
+            coalesce(details, '') like '%[AUTO_RULE:MISSED_3_WEEKS]%'
+            or coalesce(details, '') like '%[AUTO_RULE:AT_RISK_PREDICTED]%'
+            or title ilike '%missed%week%'
+            or title ilike '%at-risk%'
+          )
+        returning id
+        `,
+        [safeChurchId, safeMemberPk, safeActorId, note]
+      );
+
+      if (rows.length) {
+        await t.none(
+          `
+          update church_followup_tasks
+          set
+            status = 'DONE',
+            completed_at = coalesce(completed_at, now()),
+            updated_by = coalesce($2::uuid, updated_by),
+            updated_at = now()
+          where followup_id = any($1::uuid[])
+            and status <> 'DONE'
+          `,
+          [rows.map((row) => row.id), safeActorId]
+        );
+      }
+
+      return { closed: rows.length };
+    });
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") {
+      console.error("[church-life/followups] attendance auto-close failed", err?.message || err, err?.stack);
+    }
+    return { closed: 0 };
+  }
+}
+
 async function syncRecentChurchAttendanceFromCheckins({
   churchId,
   campusId = null,
@@ -5782,6 +5868,9 @@ function normalizeChurchApologyRow(row) {
     memberName: row?.memberName || null,
     reason: row?.reason || null,
     message: row?.message || null,
+    pastoralReply: row?.pastoralReply || null,
+    pastoralRepliedAt: row?.pastoralRepliedAt || null,
+    pastoralRepliedBy: row?.pastoralRepliedBy || null,
     status: normalizeUpperToken(row?.status || "SUBMITTED"),
     createdAt: row?.createdAt || null,
     updatedAt: row?.updatedAt || null,
@@ -5806,6 +5895,9 @@ function normalizePrayerRequestRow(row) {
     visibility: normalizeChurchLifePrayerVisibility(row?.visibility, row?.category),
     subject: row?.subject || null,
     message: row?.message || "",
+    pastoralReply: row?.pastoralReply || null,
+    pastoralRepliedAt: row?.pastoralRepliedAt || null,
+    pastoralRepliedBy: row?.pastoralRepliedBy || null,
     status: normalizeUpperToken(row?.status || "NEW"),
     assignedTeam,
     assignedToUserId,
@@ -6443,6 +6535,7 @@ function normalizeChurchFollowupRow(row) {
     campusCode: row?.campusCode || null,
     memberPk: row?.memberPk || null,
     memberId: row?.memberId || null,
+    memberRole: row?.memberRole || "member",
     personName: row?.personName || row?.visitorName || null,
     memberPhone: row?.memberPhone || null,
     memberEmail: row?.memberEmail || null,
@@ -7196,6 +7289,9 @@ async function loadPrayerRequestWithNames(churchId, requestId) {
       pr.visibility,
       pr.subject,
       pr.message,
+      pr.pastoral_reply as "pastoralReply",
+      pr.pastoral_replied_at as "pastoralRepliedAt",
+      pr.pastoral_replied_by as "pastoralRepliedBy",
       pr.status,
       coalesce(pr.assigned_team, case when pr.assigned_role = 'PASTOR' then 'PASTORAL' else pr.assigned_role end) as "assignedTeam",
       coalesce(pr.assigned_to_user_id, pr.assigned_member_id) as "assignedToUserId",
@@ -7237,6 +7333,35 @@ async function notifyPrayerRecipients({ churchId, prayerRequest }) {
         churchId,
         assignedTeam: team,
         visibility: visibilityLabel,
+      },
+      sendPush: true,
+    });
+    sent += 1;
+  }
+
+  return sent;
+}
+
+async function notifyApologyRecipients({ churchId, apology }) {
+  const recipients = await listPrayerAssignees(churchId, "PASTORAL");
+  if (!recipients.length) return 0;
+
+  const fromMember = apology?.memberName || "A member";
+  const serviceName = apology?.serviceName || "a service";
+  let sent = 0;
+
+  for (const recipient of recipients) {
+    await createNotification({
+      churchId,
+      memberId: recipient.id,
+      type: "CHURCH_APOLOGY_SUBMITTED",
+      title: "New apology",
+      body: `${fromMember} sent an apology for ${serviceName}.`,
+      data: {
+        churchId,
+        apologyId: apology?.id || null,
+        serviceId: apology?.serviceId || null,
+        serviceDate: apology?.serviceDate || null,
       },
       sendPush: true,
     });
@@ -7394,12 +7519,7 @@ async function sendChurchEventRegistrationEmail({
   });
 
   try {
-    await sendEmail({
-      to: recipient,
-      subject: mail.subject,
-      text: mail.text,
-      html: mail.html,
-    });
+    await sendEmail({ to: recipient, ...mail });
     return { ok: true };
   } catch (err) {
     console.error("[church-life/events] confirmation email failed", err?.message || err);
@@ -7442,12 +7562,7 @@ async function sendChurchEventCheckInEmail({
   });
 
   try {
-    await sendEmail({
-      to: recipient,
-      subject: mail.subject,
-      text: mail.text,
-      html: mail.html,
-    });
+    await sendEmail({ to: recipient, ...mail });
     return { ok: true };
   } catch (err) {
     console.error("[church-life/events] checkin email failed", err?.message || err);
@@ -7770,6 +7885,8 @@ function csvEscape(value) {
 
 const TX_STATUS_EXPR =
   "upper(coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else t.provider end))";
+const TX_EFFECTIVE_AT_SQL = "coalesce(pi.service_date::timestamp, t.created_at)";
+const TX_EFFECTIVE_DATE_SQL = "coalesce(pi.service_date::date, t.created_at::date)";
 const PI_NOTE_TYPE_TEXT_SQL =
   "nullif((regexp_match(coalesce(pi.notes, ''), '\"type\"\\s*:\\s*\"([A-Za-z_]+)\"'))[1], '')";
 const PI_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), ${PI_NOTE_TYPE_TEXT_SQL}, 'DIRECT_APP')`;
@@ -7995,6 +8112,16 @@ function normalizeFundCode(code, fallbackName) {
     .replace(/(^-|-$)/g, "")
     .slice(0, 50);
   return slug || null;
+}
+
+const REQUIRED_CHURCH_FUNDS = [
+  { code: "general", name: "General Offering" },
+  { code: "tithe", name: "Tithe" },
+];
+
+function isRequiredFundCode(code) {
+  const normalized = String(code || "").trim().toLowerCase();
+  return REQUIRED_CHURCH_FUNDS.some((fund) => fund.code === normalized);
 }
 
 function resolveChurchId(req, res, requestedChurchId) {
@@ -8340,34 +8467,49 @@ function mapKioskDeviceAccountRow(row) {
   };
 }
 
-async function ensureDefaultFund(churchId) {
+async function ensureRequiredChurchFunds(churchId) {
   const church = await db.oneOrNone("select id from churches where id=$1", [churchId]);
   if (!church) return;
 
-  const existing = await db.oneOrNone(
-    "select id, active from funds where church_id=$1 and code='general' limit 1",
-    [churchId]
-  );
-
-  if (existing) {
-    if (!existing.active) {
-      await db.none("update funds set active=true where id=$1", [existing.id]);
-    }
-    return;
-  }
-
-  try {
-    await db.none(
-      "insert into funds (church_id, code, name, active) values ($1, 'general', 'General Offering', true)",
-      [churchId]
+  for (const fund of REQUIRED_CHURCH_FUNDS) {
+    const existing = await db.oneOrNone(
+      "select id, active from funds where church_id=$1 and lower(code)=lower($2) limit 1",
+      [churchId, fund.code]
     );
-  } catch (err) {
-    if (err?.code === "23505") {
-      await db.none("update funds set active=true where church_id=$1 and code='general'", [churchId]);
-      return;
+
+    if (existing) {
+      await db.none(
+        `update funds
+         set active=true,
+             name=case
+               when nullif(trim(coalesce(name, '')), '') is null
+                 or lower(trim(coalesce(name, ''))) in ('general giving', 'general')
+               then $2
+               else name
+             end
+         where id=$1`,
+        [existing.id, fund.name]
+      );
+      continue;
     }
-    throw err;
+
+    try {
+      await db.none(
+        "insert into funds (church_id, code, name, active) values ($1, $2, $3, true)",
+        [churchId, fund.code, fund.name]
+      );
+    } catch (err) {
+      if (err?.code === "23505") {
+        await db.none("update funds set active=true where church_id=$1 and lower(code)=lower($2)", [churchId, fund.code]);
+        continue;
+      }
+      throw err;
+    }
   }
+}
+
+async function ensureDefaultFund(churchId) {
+  await ensureRequiredChurchFunds(churchId);
 }
 
 async function resolveChurchDefaultFundId(churchId) {
@@ -8389,16 +8531,32 @@ async function resolveChurchDefaultFundId(churchId) {
 }
 
 async function listFundsForChurch(churchId, includeInactive = false) {
+  await ensureRequiredChurchFunds(churchId);
+
   const where = includeInactive ? "church_id=$1" : "church_id=$1 and coalesce(active, true)=true";
   let funds = await db.manyOrNone(
-    `select id, code, name, active, created_at as "createdAt" from funds where ${where} order by name asc`,
+    `select id, code, name, active, created_at as "createdAt" from funds where ${where}
+     order by
+       case lower(code)
+         when 'general' then 0
+         when 'tithe' then 1
+         else 2
+       end,
+       name asc`,
     [churchId]
   );
 
   if (!includeInactive && funds.length === 0) {
-    await ensureDefaultFund(churchId);
+    await ensureRequiredChurchFunds(churchId);
     funds = await db.manyOrNone(
-      `select id, code, name, active, created_at as "createdAt" from funds where ${where} order by name asc`,
+      `select id, code, name, active, created_at as "createdAt" from funds where ${where}
+       order by
+         case lower(code)
+           when 'general' then 0
+           when 'tithe' then 1
+           else 2
+         end,
+         name asc`,
       [churchId]
     );
   }
@@ -8406,7 +8564,7 @@ async function listFundsForChurch(churchId, includeInactive = false) {
   return funds;
 }
 
-function buildTransactionFilter({ churchId, fundId, channel, status, search, from, to }) {
+function buildTransactionFilter({ churchId, fundId, channel, status, search, from, to, dateExpression = "t.created_at" }) {
   const where = ["t.church_id = $1"];
   const params = [churchId];
   let paramIndex = 2;
@@ -8418,8 +8576,13 @@ function buildTransactionFilter({ churchId, fundId, channel, status, search, fro
   }
 
   if (channel) {
-    params.push(channel);
-    where.push(`t.channel = $${paramIndex}`);
+    const channelKey = String(channel || "").trim().toLowerCase();
+    params.push(channelKey);
+    if (["payfast", "paystack", "cash", "manual", "simulated"].includes(channelKey)) {
+      where.push(`lower(coalesce(t.provider, pi.provider, '')) = $${paramIndex}`);
+    } else {
+      where.push(`lower(coalesce(t.channel, '')) = $${paramIndex}`);
+    }
     paramIndex++;
   }
 
@@ -8442,13 +8605,13 @@ function buildTransactionFilter({ churchId, fundId, channel, status, search, fro
 
   if (from && !Number.isNaN(from.getTime())) {
     params.push(from);
-    where.push(`t.created_at >= $${paramIndex}`);
+    where.push(`${dateExpression} >= $${paramIndex}`);
     paramIndex++;
   }
 
   if (to && !Number.isNaN(to.getTime())) {
     params.push(to);
-    where.push(`t.created_at <= $${paramIndex}`);
+    where.push(`${dateExpression} <= $${paramIndex}`);
     paramIndex++;
   }
 
@@ -8456,7 +8619,16 @@ function buildTransactionFilter({ churchId, fundId, channel, status, search, fro
 }
 
 function buildStatementFilter({ churchId, fundId, channel, status, search, from, to, allStatuses }) {
-  const base = buildTransactionFilter({ churchId, fundId, channel, status, search, from, to });
+  const base = buildTransactionFilter({
+    churchId,
+    fundId,
+    channel,
+    status,
+    search,
+    from,
+    to,
+    dateExpression: TX_EFFECTIVE_AT_SQL,
+  });
   const where = [...base.where];
   const params = [...base.params];
   let paramIndex = base.nextParamIndex;
@@ -8627,6 +8799,72 @@ async function loadAdminStatementData({
     params
   );
 
+  let expenseSummary = {
+    expenseTotal: 0,
+    expenseCount: 0,
+    netAfterExpenses: Number(summary.netReceivedTotal || 0),
+  };
+  let expenseByCategory = [];
+  let expenseRows = null;
+  try {
+    expenseSummary = await db.one(
+      `
+      select
+        coalesce(sum(e.amount),0)::numeric(12,2) as "expenseTotal",
+        count(*)::int as "expenseCount",
+        (coalesce($3::numeric,0) - coalesce(sum(e.amount),0))::numeric(12,2) as "netAfterExpenses"
+      from church_expenses e
+      where e.church_id = $1
+        and e.expense_date >= $2::date
+        and e.expense_date <= $4::date
+      `,
+      [churchId, fromIso, Number(summary.netReceivedTotal || 0), toIso]
+    );
+
+    expenseByCategory = await db.manyOrNone(
+      `
+      select
+        coalesce(nullif(e.category,''), nullif(e.payee,''), 'Uncategorised') as category,
+        coalesce(sum(e.amount),0)::numeric(12,2) as amount,
+        count(*)::int as "expenseCount"
+      from church_expenses e
+      where e.church_id = $1
+        and e.expense_date >= $2::date
+        and e.expense_date <= $3::date
+      group by coalesce(nullif(e.category,''), nullif(e.payee,''), 'Uncategorised')
+      order by amount desc, category asc
+      `,
+      [churchId, fromIso, toIso]
+    );
+
+    {
+      const limited = maxRows ? Math.min(Math.max(Number(maxRows || 1), 1), 50000) : 20;
+      expenseRows = await db.manyOrNone(
+        `
+        select
+          id,
+          amount,
+          category,
+          payee,
+          description,
+          reference,
+          source,
+          expense_date as "expenseDate",
+          created_at as "createdAt"
+        from church_expenses
+        where church_id = $1
+          and expense_date >= $2::date
+          and expense_date <= $3::date
+        order by expense_date desc, created_at desc
+        limit $4
+        `,
+        [churchId, fromIso, toIso, limited]
+      );
+    }
+  } catch (err) {
+    if (!(err?.code === "42P01" || err?.code === "42703")) throw err;
+  }
+
   let rows = null;
   if (maxRows) {
     const limited = Math.min(Math.max(Number(maxRows || 1), 1), 50000);
@@ -8664,7 +8902,7 @@ async function loadAdminStatementData({
         left join payment_intents pi on pi.id = t.payment_intent_id
         left join members ob on ob.id = pi.on_behalf_of_member_id
         where ${where.join(" and ")}
-        order by t.created_at desc
+        order by ${TX_EFFECTIVE_AT_SQL} desc, t.created_at desc
         limit $${limitIdx}
       `,
       rowParams
@@ -8674,6 +8912,24 @@ async function loadAdminStatementData({
   return {
     summary,
     breakdown: { byFund, byMethod },
+    expenses: {
+      summary: {
+        expenseTotal: Number(expenseSummary.expenseTotal || 0),
+        expenseCount: Number(expenseSummary.expenseCount || 0),
+        netAfterExpenses: Number(expenseSummary.netAfterExpenses || summary.netReceivedTotal || 0),
+      },
+      byCategory: expenseByCategory.map((row) => ({
+        category: row.category,
+        amount: Number(row.amount || 0),
+        expenseCount: Number(row.expenseCount || 0),
+      })),
+      rows: Array.isArray(expenseRows)
+        ? expenseRows.map((row) => ({
+            ...row,
+            amount: Number(row.amount || 0),
+          }))
+        : expenseRows,
+    },
     rows,
     meta: {
       from: fromIso,
@@ -8697,6 +8953,9 @@ async function loadMember(userId) {
          m.church_id,
          m.payfast_adhoc_token,
          m.payfast_adhoc_token_revoked_at,
+         m.paystack_authorization_code,
+         m.paystack_authorization_email,
+         m.paystack_authorization_revoked_at,
          c.name as church_name
        from members m
        left join churches c on c.id = m.church_id
@@ -8726,6 +8985,53 @@ function nextSundayIsoDate() {
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   next.setUTCDate(next.getUTCDate() + daysUntilSunday);
   return next.toISOString().slice(0, 10);
+}
+
+function isoTodayDate() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function hostedPaystackPlanEnvKey(planCode) {
+  return planCode === "GROWTH_ANNUAL" ? "PAYSTACK_GROWTH_ANNUAL_PLAN_CODE" : "PAYSTACK_GROWTH_MONTHLY_PLAN_CODE";
+}
+
+function paystackPlanInterval(planConfig) {
+  return planConfig?.code === "GROWTH_ANNUAL" ? "annually" : "monthly";
+}
+
+async function resolveHostedPaystackGrowthPlanCode(planConfig) {
+  if (!paystackHostedGrowthSubscriptionsEnabled()) return null;
+  const envKey = hostedPaystackPlanEnvKey(planConfig?.code);
+  const configured = String(process.env[envKey] || "").trim();
+  if (configured) return configured;
+  if (hostedPaystackGrowthPlanCache.has(planConfig?.code)) {
+    return hostedPaystackGrowthPlanCache.get(planConfig?.code);
+  }
+
+  try {
+    const plan = await createPaystackPlan({
+      name: planConfig?.code === "GROWTH_ANNUAL" ? "ChurPay Growth Annual" : "ChurPay Growth Monthly",
+      amountCents: Number(planConfig?.priceCents || 0),
+      interval: paystackPlanInterval(planConfig),
+      currency: planConfig?.currency || "ZAR",
+      description: "ChurPay Growth subscription for church operations.",
+    });
+    const planCode = String(plan?.plan_code || plan?.planCode || "").trim() || null;
+    if (planCode) hostedPaystackGrowthPlanCache.set(planConfig?.code, planCode);
+    return planCode;
+  } catch (err) {
+    console.error("[growth-subscription] Paystack hosted plan unavailable", err?.message || err);
+    return null;
+  }
+}
+
+function sanitizePaymentItemName(value) {
+  return String(value || "")
+    .normalize("NFKD")
+    .replace(/[^\x20-\x7E]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
 }
 
 function requireChurch(req, res) {
@@ -8803,8 +9109,9 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 100);
-  const checkoutGateway = await resolveCheckoutGateway(churchId);
-  const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
+  const checkoutGateway = PaymentGatewayFactory.getByProvider("paystack", { strict: true });
+  const checkoutProvider = "paystack";
+  const hostedSubscriptionPlanCode = await resolveHostedPaystackGrowthPlanCode(planConfig);
 
   const intent = await db.one(
     `
@@ -8856,7 +9163,7 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
   cancelUrl = appendQueryParam(cancelUrl, "pi", intent.id);
   cancelUrl = appendQueryParam(cancelUrl, "mp", intent.m_payment_id);
 
-  const notifyUrl = `${baseUrl}/webhooks/payfast/itn`;
+  const notifyUrl = `${baseUrl}/webhooks/paystack`;
   const billingDate = new Date().toISOString().slice(0, 10);
   let checkoutResult = null;
   try {
@@ -8866,7 +9173,12 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
         amount: intent.amount,
         currency: intent.currency || "ZAR",
         source: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
-        metadata: { planCode: planConfig.code, paymentIntentId: intent.id },
+        metadata: {
+          planCode: planConfig.code,
+          paymentIntentId: intent.id,
+          subscriptionKind: "church_growth",
+        },
+        paystackPlanCode: hostedSubscriptionPlanCode,
         providerIntentRef: intent.m_payment_id,
         itemName: intent.item_name,
         returnUrl,
@@ -8883,6 +9195,8 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
         recurringAmount: intent.amount,
         frequency: Number(planConfig.payfastFrequency || 3),
         cycles: RECURRING_DEFAULT_CYCLES,
+        useMainAccount: true,
+        allowMainAccountSettlement: true,
         preferGlobalCredentials: true,
         allowGlobalFallback: true,
       },
@@ -8919,6 +9233,14 @@ function normalizeWebBaseUrl() {
   return String(base || "https://churpay.com").trim().replace(/\/+$/, "");
 }
 
+function normalizeSharePageBaseUrl() {
+  const base = process.env.PUBLIC_SHARE_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com";
+  return String(base || "https://api.churpay.com")
+    .trim()
+    .replace(/\/api\/?$/i, "")
+    .replace(/\/+$/, "");
+}
+
 function appendQueryParam(url, key, value) {
   if (!url || typeof value === "undefined" || value === null || value === "") return url;
   try {
@@ -8931,11 +9253,12 @@ function appendQueryParam(url, key, value) {
   }
 }
 
-function getPayfastCallbackUrls(paymentIntentId, mPaymentId = null) {
+function getPaymentCallbackUrls(paymentIntentId, mPaymentId = null, provider = "payfast") {
   const baseUrl = normalizeBaseUrl() || "https://api.churpay.com";
-  let returnUrl = `${baseUrl}/api/payfast/return`;
-  let cancelUrl = `${baseUrl}/api/payfast/cancel`;
-  const notifyUrl = `${baseUrl}/webhooks/payfast/itn`;
+  const callbackProvider = normalizeCheckoutProvider(provider) === "paystack" ? "paystack" : "payfast";
+  let returnUrl = `${baseUrl}/api/${callbackProvider}/return`;
+  let cancelUrl = `${baseUrl}/api/${callbackProvider}/cancel`;
+  const notifyUrl = callbackProvider === "paystack" ? `${baseUrl}/webhooks/paystack` : `${baseUrl}/webhooks/payfast/itn`;
 
   returnUrl = appendQueryParam(returnUrl, "pi", paymentIntentId);
   cancelUrl = appendQueryParam(cancelUrl, "pi", paymentIntentId);
@@ -8949,10 +9272,14 @@ function getPayfastCallbackUrls(paymentIntentId, mPaymentId = null) {
   };
 }
 
+function getPayfastCallbackUrls(paymentIntentId, mPaymentId = null) {
+  return getPaymentCallbackUrls(paymentIntentId, mPaymentId, "payfast");
+}
+
 function normalizeCheckoutProvider(provider) {
-  return String(provider || "payfast")
+  return String(provider || DEFAULT_PAYMENT_PROVIDER)
     .trim()
-    .toLowerCase() || "payfast";
+    .toLowerCase() || DEFAULT_PAYMENT_PROVIDER;
 }
 
 function isCheckoutProviderUnavailableError(err) {
@@ -8961,7 +9288,10 @@ function isCheckoutProviderUnavailableError(err) {
     code === "PAYMENT_PROVIDER_DISABLED" ||
     code === "PAYMENT_PROVIDER_UNSUPPORTED" ||
     code === "PAYMENT_PROVIDER_NOT_IMPLEMENTED" ||
-    code === "PAYMENT_PROVIDER_UNAVAILABLE"
+    code === "PAYMENT_PROVIDER_UNAVAILABLE" ||
+    code === "PAYSTACK_NOT_CONNECTED" ||
+    code === "PAYSTACK_SECRET_KEY_MISSING" ||
+    code === "PAYSTACK_EMAIL_REQUIRED"
   );
 }
 
@@ -9010,6 +9340,60 @@ function renderPayfastBridgePage({ title, message, deepLink, fallbackUrl }) {
       var fallbackUrl = ${JSON.stringify(fallback)};
       if (appUrl) window.location.replace(appUrl);
       setTimeout(function () { if (fallbackUrl) window.location.href = fallbackUrl; }, 1800);
+    })();
+  </script>
+</body>
+</html>`;
+}
+
+function renderPayfastCheckoutPage({ actionUrl, fields, fallbackUrl }) {
+  const safeActionUrl = String(actionUrl || "").trim();
+  const safeFallbackUrl = String(fallbackUrl || "https://www.churpay.com").trim();
+  const entries = Object.entries(fields || {}).filter(([, value]) => value !== undefined && value !== null && String(value) !== "");
+  const hiddenInputs = entries
+    .map(([key, value]) => {
+      const safeKey = String(key)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+      const safeValue = String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+      return `<input type="hidden" name="${safeKey}" value="${safeValue}" />`;
+    })
+    .join("\n");
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Redirecting to PayFast</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:24px;color:#222;background:#f8fafc}
+    .card{max-width:560px;margin:40px auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px;background:#fff;box-shadow:0 10px 24px rgba(15,23,42,.08)}
+    .button{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:48px;border:0;border-radius:999px;background:#0BA896;color:#fff;font-weight:700;font-size:16px;cursor:pointer}
+    .link{display:block;margin-top:12px;text-align:center;color:#475569;text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Opening PayFast</h2>
+    <p>We&apos;re redirecting you to PayFast to complete your payment securely.</p>
+    <form id="payfastCheckoutForm" method="post" action="${safeActionUrl}">
+      ${hiddenInputs}
+      <button class="button" type="submit">Continue to PayFast</button>
+    </form>
+    <a class="link" href="${safeFallbackUrl}">Return to ChurPay</a>
+  </div>
+  <script>
+    (function () {
+      var form = document.getElementById("payfastCheckoutForm");
+      if (!form) return;
+      setTimeout(function () { form.submit(); }, 80);
     })();
   </script>
 </body>
@@ -9170,6 +9554,7 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
 
     // /churches/me/transactions is a member-facing history endpoint.
     // Scope rows by payer identity to prevent exposing full church transaction history.
+    let memberIdentity = null;
     if (isMeRoute) {
       const member = await loadMember(req.user.id).catch(() => null);
       const memberEmail = String(member?.email || "")
@@ -9199,6 +9584,11 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       }
 
       const identityWhere = `(${identityChecks.join(" or ")})`;
+      memberIdentity = {
+        identityWhere,
+        memberEmail,
+        memberPhoneDigits,
+      };
       params.push(EXTERNAL_GIVING_SOURCE);
       const externalSourceIdx = paramIndex;
       paramIndex++;
@@ -9207,11 +9597,14 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
 
     const countParams = [...params];
 
-    params.push(limit);
+    const queryLimit = isMeRoute ? Math.min(limit + offset, 400) : limit;
+    const queryOffset = isMeRoute ? 0 : offset;
+
+    params.push(queryLimit);
     const limitIdx = paramIndex;
     paramIndex++;
 
-    params.push(offset);
+    params.push(queryOffset);
     const offsetIdx = paramIndex;
 
     const sql = `
@@ -9257,7 +9650,7 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       limit $${limitIdx} offset $${offsetIdx}
     `;
 
-    const rows = await db.manyOrNone(sql, params);
+    const baseRows = await db.manyOrNone(sql, params);
     const countRow = await db.one(
       `
       select count(*)::int as count
@@ -9269,9 +9662,139 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       countParams
     );
 
+    let pendingRows = [];
+    let pendingCount = 0;
+    if (isMeRoute && memberIdentity) {
+      const pendingWhere = ["pi.church_id = $1", "tx_existing.id is null", "upper(coalesce(pi.status, 'PENDING')) not in ('PAID','CONFIRMED','COMPLETED')"];
+      const pendingParams = [churchId];
+      let pendingParamIndex = 2;
+
+      const pendingIdentityChecks = [];
+      if (memberIdentity.memberEmail) {
+        pendingParams.push(memberIdentity.memberEmail);
+        pendingIdentityChecks.push(`lower(coalesce(pi.payer_email, '')) = $${pendingParamIndex}`);
+        pendingParamIndex++;
+      }
+      if (memberIdentity.memberPhoneDigits) {
+        pendingParams.push(memberIdentity.memberPhoneDigits);
+        pendingIdentityChecks.push(`regexp_replace(coalesce(pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g') = $${pendingParamIndex}`);
+        pendingParamIndex++;
+      }
+      pendingWhere.push(`(${pendingIdentityChecks.join(" or ")})`);
+
+      if (fundId) {
+        pendingParams.push(fundId);
+        pendingWhere.push(`pi.fund_id = $${pendingParamIndex}`);
+        pendingParamIndex++;
+      }
+      if (channel) {
+        pendingParams.push(channel);
+        pendingWhere.push(`pi.channel = $${pendingParamIndex}`);
+        pendingParamIndex++;
+      }
+      if (status) {
+        pendingParams.push(String(status).toUpperCase());
+        pendingWhere.push(`upper(coalesce(pi.status, 'PENDING')) = $${pendingParamIndex}`);
+        pendingParamIndex++;
+      }
+      if (typeof search === "string" && search.trim()) {
+        const term = `%${search.trim()}%`;
+        pendingParams.push(term);
+        pendingWhere.push(
+          `(coalesce(pi.m_payment_id, '') ilike $${pendingParamIndex} or coalesce(pi.payer_name, pi.member_name, '') ilike $${pendingParamIndex} or coalesce(pi.payer_phone, pi.member_phone, '') ilike $${pendingParamIndex})`
+        );
+        pendingParamIndex++;
+      }
+      if (from && !Number.isNaN(from.getTime())) {
+        pendingParams.push(from);
+        pendingWhere.push(`pi.created_at >= $${pendingParamIndex}`);
+        pendingParamIndex++;
+      }
+      if (to && !Number.isNaN(to.getTime())) {
+        pendingParams.push(to);
+        pendingWhere.push(`pi.created_at <= $${pendingParamIndex}`);
+        pendingParamIndex++;
+      }
+
+      const pendingCountRow = await db.one(
+        `
+        select count(*)::int as count
+        from payment_intents pi
+        join funds f on f.id = pi.fund_id
+        join churches c on c.id = pi.church_id
+        left join transactions tx_existing on tx_existing.payment_intent_id = pi.id
+        left join members ob on ob.id = pi.on_behalf_of_member_id
+        where ${pendingWhere.join(" and ")}
+        `,
+        pendingParams
+      );
+      pendingCount = Number(pendingCountRow.count || 0);
+
+      const pendingWindow = Math.min(limit + offset, 400);
+      pendingParams.push(pendingWindow);
+      const pendingLimitIdx = pendingParamIndex;
+
+      pendingRows = await db.manyOrNone(
+        `
+        select
+          pi.id,
+          coalesce(pi.m_payment_id, pi.provider_intent_ref, pi.id::text) as reference,
+          pi.amount,
+          coalesce(pi.platform_fee_amount,0)::numeric(12,2) as "platformFeeAmount",
+          0::numeric(12,2) as "payfastFeeAmount",
+          coalesce(pi.amount,0)::numeric(12,2) as "churchNetAmount",
+          coalesce(pi.amount_gross, pi.amount)::numeric(12,2) as "amountGross",
+          coalesce(pi.superadmin_cut_amount,0)::numeric(12,2) as "superadminCutAmount",
+          pi.channel,
+          pi.provider,
+          pi.provider_payment_id as "providerPaymentId",
+          pi.id as "paymentIntentId",
+          upper(coalesce(pi.status, 'PENDING')) as status,
+          coalesce(pi.cash_verified_by_admin, false) as "cashVerifiedByAdmin",
+          pi.cash_verification_note as "cashVerificationNote",
+          pi.service_date as "serviceDate",
+          pi.created_at as "createdAt",
+          coalesce(pi.payer_name, pi.member_name) as "memberName",
+          coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
+          coalesce(pi.payer_email, null) as "memberEmail",
+          coalesce(pi.payer_type, 'member') as "payerType",
+          ${PI_SOURCE_TEXT_SQL} as "paymentSource",
+          pi.on_behalf_of_member_id as "onBehalfOfMemberId",
+          ob.full_name as "onBehalfOfMemberName",
+          ob.phone as "onBehalfOfMemberPhone",
+          ob.email as "onBehalfOfMemberEmail",
+          f.id as "fundId",
+          ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+          ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
+          c.id as "churchId",
+          c.name as "churchName"
+        from payment_intents pi
+        join funds f on f.id = pi.fund_id
+        join churches c on c.id = pi.church_id
+        left join transactions tx_existing on tx_existing.payment_intent_id = pi.id
+        left join members ob on ob.id = pi.on_behalf_of_member_id
+        where ${pendingWhere.join(" and ")}
+        order by pi.created_at desc
+        limit $${pendingLimitIdx}
+        `,
+        pendingParams
+      );
+    }
+
+    const rows = isMeRoute
+      ? [...baseRows, ...pendingRows]
+          .sort((a, b) => {
+            const aTime = Date.parse(a?.createdAt || 0) || 0;
+            const bTime = Date.parse(b?.createdAt || 0) || 0;
+            return bTime - aTime;
+          })
+          .slice(offset, offset + limit)
+      : baseRows;
+    const totalCount = Number(countRow.count || 0) + pendingCount;
+
     res.json({
       transactions: rows,
-      meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+      meta: { limit, offset, count: totalCount, returned: rows.length },
     });
   } catch (err) {
     console.error("[transactions] GET error", err?.message || err, err?.stack);
@@ -9303,6 +9826,9 @@ router.patch("/funds/:id", requireAdmin, async (req, res) => {
     }
 
     if (typeof active !== "undefined") {
+      if (isRequiredFundCode(existing.code) && active === false) {
+        return res.status(400).json({ error: "General Offering and Tithe are required funds and cannot be disabled" });
+      }
       sets.push(`active = $${idx++}`);
       params.push(!!active);
     }
@@ -9381,8 +9907,11 @@ router.delete("/funds/:id", requireAdmin, async (req, res) => {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
 
-    const existing = await db.oneOrNone("select id from funds where id=$1 and church_id=$2", [id, churchId]);
+    const existing = await db.oneOrNone("select id, code from funds where id=$1 and church_id=$2", [id, churchId]);
     if (!existing) return res.status(404).json({ error: "Fund not found" });
+    if (isRequiredFundCode(existing.code)) {
+      return res.status(400).json({ error: "General Offering and Tithe are required funds and cannot be disabled" });
+    }
 
     const updated = await db.one(
       "update funds set active=false where id=$1 and church_id=$2 returning id, code, name, active",
@@ -9396,12 +9925,65 @@ router.delete("/funds/:id", requireAdmin, async (req, res) => {
   }
 });
 
+async function listMemberPaystackPaymentMethods(memberId) {
+  if (!memberId) return [];
+  try {
+    return await db.manyOrNone(
+      `
+      select
+        id,
+        provider,
+        authorization_code as "authorizationCode",
+        authorization_email as "authorizationEmail",
+        authorization_signature as "authorizationSignature",
+        card_type as "cardType",
+        card_brand as "cardBrand",
+        card_last4 as "cardLast4",
+        card_exp_month as "cardExpMonth",
+        card_exp_year as "cardExpYear",
+        is_default as "isDefault",
+        revoked_at as "revokedAt",
+        last_used_at as "lastUsedAt",
+        created_at as "createdAt",
+        updated_at as "updatedAt"
+      from member_payment_methods
+      where member_id=$1
+        and provider='paystack'
+        and revoked_at is null
+        and coalesce(authorization_code, '') <> ''
+      order by is_default desc, created_at desc
+      `,
+      [memberId]
+    );
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return [];
+    throw err;
+  }
+}
+
+async function resolveMemberPaystackPaymentMethod(memberId, paymentMethodId) {
+  const methods = await listMemberPaystackPaymentMethods(memberId);
+  const requestedId = String(paymentMethodId || "").trim();
+  if (requestedId) {
+    const found = methods.find((method) => String(method.id || "") === requestedId);
+    if (!found) {
+      const err = new Error("Saved card was not found for this account.");
+      err.statusCode = 404;
+      err.code = "SAVED_CARD_NOT_FOUND";
+      throw err;
+    }
+    return found;
+  }
+  return methods[0] || null;
+}
+
 
 router.post("/payment-intents", requireAuth, async (req, res) => {
   try {
-    let { fundId, amount, channel = "app", saveCard, useSavedCard } = req.body || {};
+    let { fundId, amount, channel = "app", saveCard, useSavedCard, savedPaymentMethodId, paymentMethodId } = req.body || {};
     const wantsSaveCard = ["1", "true", "yes"].includes(String(saveCard || "").toLowerCase()) || saveCard === true;
     const wantsUseSavedCard = ["1", "true", "yes"].includes(String(useSavedCard || "").toLowerCase()) || useSavedCard === true;
+    const selectedPaymentMethodId = String(savedPaymentMethodId || paymentMethodId || "").trim();
     if (wantsSaveCard && wantsUseSavedCard) {
       return res.status(400).json({ error: "Choose either saveCard or useSavedCard, not both" });
     }
@@ -9426,15 +10008,12 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
     }
 
     if (wantsUseSavedCard) {
-      const enabled = ["1", "true", "yes"].includes(String(process.env.PAYFAST_SAVED_CARD_ENABLED || "").toLowerCase());
-      if (!enabled) {
-        return res.status(503).json({
-          error: "Saved card payments are coming soon. Please use PayFast for now.",
-          code: "SAVED_CARD_COMING_SOON",
-        });
-      }
-      const token = String(member.payfast_adhoc_token || "").trim();
-      if (!token || member.payfast_adhoc_token_revoked_at) {
+      const paystackMethod = await resolveMemberPaystackPaymentMethod(member.id, selectedPaymentMethodId);
+      const hasPaystackAuthorization =
+        Boolean(paystackMethod?.authorizationCode) ||
+        (String(member.paystack_authorization_code || "").trim() && !member.paystack_authorization_revoked_at);
+      const hasPayfastToken = String(member.payfast_adhoc_token || "").trim() && !member.payfast_adhoc_token_revoked_at;
+      if (!hasPaystackAuthorization && !hasPayfastToken) {
         return res.status(400).json({ error: "No saved card found for this account." });
       }
       if (!member.email) {
@@ -9542,7 +10121,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
     }
 
     const checkoutGateway = await resolveCheckoutGateway(churchId);
-    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
+    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider);
     const intent = await db.one(
       `
       insert into payment_intents
@@ -9585,24 +10164,71 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
           churchId,
           saveCardRequested: wantsSaveCard,
           useSavedCard: wantsUseSavedCard,
+          savedPaymentMethodId: selectedPaymentMethodId || null,
         }),
         checkoutProvider,
       ]
     );
 
-    const { returnUrl, cancelUrl, notifyUrl } = getPayfastCallbackUrls(intent.id, mPaymentId);
+    const { returnUrl, cancelUrl, notifyUrl } = getPaymentCallbackUrls(intent.id, mPaymentId, checkoutProvider);
 
     let checkoutResult = null;
     try {
+      if (wantsUseSavedCard && checkoutProvider === "paystack") {
+        const paystackMethod = await resolveMemberPaystackPaymentMethod(member.id, selectedPaymentMethodId);
+        const authorizationCode = paystackMethod?.authorizationCode || member.paystack_authorization_code;
+        const authorizationEmail = paystackMethod?.authorizationEmail || member.paystack_authorization_email || member.email;
+        const gateway = checkoutGateway?.provider === "paystack" ? checkoutGateway : PaymentGatewayFactory.getByProvider("paystack");
+        checkoutResult = await gateway.chargeAuthorization({
+          churchId,
+          intent,
+          amount: intent.amount_gross || pricing.amountGross,
+          currency: intent.currency || "ZAR",
+          source: "SAVED_CARD",
+          platformFeeAmount: pricing.platformFeeAmount,
+          authorizationCode,
+          payerEmail: authorizationEmail,
+          metadata: {
+            paymentIntentId: intent.id,
+            fundId,
+            fundName: fund.name,
+            churchId,
+            churchName: church.name,
+            useSavedCard: true,
+            savedPaymentMethodId: paystackMethod?.id || selectedPaymentMethodId || null,
+          },
+          providerIntentRef: mPaymentId,
+          returnUrl,
+          cancelUrl,
+        });
+        if (paystackMethod?.id) {
+          await db.none("update member_payment_methods set last_used_at=now(), updated_at=now() where id=$1", [paystackMethod.id]).catch(() => null);
+        }
+        if (!checkoutResult?.checkoutUrl && checkoutResult?.event) {
+          await applyPaymentEvent(checkoutResult.event);
+        }
+      } else {
       checkoutResult = await createCheckoutWithGateway(
         churchId,
         {
           amount: intent.amount_gross || pricing.amountGross,
           currency: intent.currency || "ZAR",
           source: wantsUseSavedCard ? "SAVED_CARD" : "DIRECT_APP",
-          metadata: { paymentIntentId: intent.id, fundId, wantsSaveCard, wantsUseSavedCard },
+          platformFeeAmount: pricing.platformFeeAmount,
+          channels: wantsSaveCard ? ["card"] : undefined,
+          metadata: {
+            paymentIntentId: intent.id,
+            fundId,
+            fundName: fund.name,
+            churchId,
+            churchName: church.name,
+            wantsSaveCard,
+            wantsUseSavedCard,
+          },
           providerIntentRef: mPaymentId,
           itemName,
+          churchName: church.name,
+          fundName: fund.name,
           returnUrl,
           cancelUrl,
           notifyUrl,
@@ -9615,11 +10241,12 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
         },
         { gateway: checkoutGateway }
       );
+      }
     } catch (err) {
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         console.error("[payments] payfast credentials error", err?.message || err, err?.stack);
         return res.status(503).json({
-          error: "Payments are not activated for this church. Ask your church admin to connect PayFast.",
+          error: "Payments are not activated for this church. Ask your church admin to connect Paystack.",
           code: "PAYFAST_NOT_CONNECTED",
         });
       }
@@ -9637,6 +10264,9 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       paymentIntentId: intent.id,
       mPaymentId: intent.m_payment_id || mPaymentId,
       checkoutUrl,
+      provider: checkoutResult.provider || checkoutProvider,
+      mode: checkoutResult.mode || null,
+      credentialSource: checkoutResult.credentialSource || "unknown",
       pricing: {
         donationAmount: pricing.amount,
         churpayFee: pricing.platformFeeAmount,
@@ -9645,6 +10275,12 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       },
     });
   } catch (err) {
+    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 500) {
+      return res.status(Number(err.statusCode)).json({
+        error: err?.message || "Payment request could not be completed.",
+        code: err?.code || "PAYMENT_REQUEST_INVALID",
+      });
+    }
     console.error("[payments] POST /payment-intents error", err);
     res.status(500).json({ error: "Internal server error" });
   }
@@ -9733,7 +10369,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
       .trim()
       .slice(0, 100);
     const checkoutGateway = await resolveCheckoutGateway(recipientChurch.id);
-    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
+    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider);
 
     const intent = await db.one(
       `
@@ -9784,7 +10420,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
       ]
     );
 
-    const callbacks = getPayfastCallbackUrls(intent.id, intent.mPaymentId || mPaymentId);
+    const callbacks = getPaymentCallbackUrls(intent.id, intent.mPaymentId || mPaymentId, checkoutProvider);
     let checkoutResult = null;
     try {
       checkoutResult = await createCheckoutWithGateway(
@@ -9793,9 +10429,19 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
           amount: intent.amountGross || pricing.amountGross,
           currency: "ZAR",
           source: EXTERNAL_GIVING_SOURCE,
-          metadata: { paymentIntentId: intent.id, fundId: fund.id, homeChurchId: member?.church_id || null },
+          platformFeeAmount: pricing.platformFeeAmount,
+          metadata: {
+            paymentIntentId: intent.id,
+            fundId: fund.id,
+            fundName: fund.name,
+            churchId: recipientChurch.id,
+            churchName: recipientChurch.name,
+            homeChurchId: member?.church_id || null,
+          },
           providerIntentRef: intent.mPaymentId || mPaymentId,
           itemName,
+          churchName: recipientChurch.name,
+          fundName: fund.name,
           returnUrl: callbacks.returnUrl,
           cancelUrl: callbacks.cancelUrl,
           notifyUrl: callbacks.notifyUrl,
@@ -9809,7 +10455,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
     } catch (err) {
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         return res.status(503).json({
-          error: "Payments are not activated for this church. Ask their admin to connect PayFast.",
+          error: "Payments are not activated for this church. Ask their admin to connect Paystack.",
           code: "PAYFAST_NOT_CONNECTED",
         });
       }
@@ -9838,7 +10484,9 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
       meta: {
         source: EXTERNAL_GIVING_SOURCE,
         payerType: "donor",
-        provider: checkoutResult.provider || "payfast",
+        provider: checkoutResult.provider || checkoutProvider,
+        mode: checkoutResult.mode || null,
+        credentialSource: checkoutResult.credentialSource || "unknown",
         homeChurchId: member?.church_id || null,
       },
     });
@@ -10128,7 +10776,7 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "Invalid amount" });
     }
     if (!frequency) {
-      return res.status(400).json({ error: "Invalid frequency. Use weekly/biweekly/monthly/quarterly/biannually/annually or PayFast code 1-6." });
+      return res.status(400).json({ error: "Invalid frequency. Use weekly/biweekly/monthly/quarterly/biannually/annually." });
     }
     if (cycles === null || cycles < 0) {
       return res.status(400).json({ error: "cycles must be an integer >= 0" });
@@ -10151,18 +10799,18 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
     const mPaymentId = makeMpaymentId();
     const itemName = `${church.name} - ${fund.name} (Recurring)`;
     const checkoutGateway = await resolveCheckoutGateway(churchId);
-    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
+    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider);
 
     const created = await db.tx(async (t) => {
       const recurring = await t.one(
         `
         insert into recurring_givings (
-          member_id, church_id, fund_id, status,
+          member_id, church_id, fund_id, provider, status,
           frequency, cycles, cycles_completed, billing_date,
           donation_amount, platform_fee_amount, gross_amount,
           currency, setup_m_payment_id, notes, created_at, updated_at
         ) values (
-          $1,$2,$3,'PENDING_SETUP',
+          $1,$2,$3,$12,'PENDING_SETUP',
           $4,$5,0,$6,
           $7,$8,$9,
           'ZAR',$10,$11,now(),now()
@@ -10187,6 +10835,7 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
           pricing.amountGross,
           mPaymentId,
           notes,
+          checkoutProvider,
         ]
       );
 
@@ -10194,17 +10843,17 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
         `
         insert into payment_intents (
           church_id, fund_id, amount, currency, status,
-          member_name, member_phone, payer_name, payer_phone, payer_type,
+          member_name, member_phone, payer_name, payer_phone, payer_email, payer_type,
           channel, provider, provider_payment_id, m_payment_id, item_name,
           platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct,
-          source, recurring_giving_id, recurring_cycle_no, service_date, notes, provider_intent_ref, metadata,
+          source, recurring_giving_id, recurring_cycle_no, service_date, notes, provider_intent_ref, metadata, save_card_requested,
           created_at, updated_at
         ) values (
           $1,$2,$3,'ZAR','PENDING',
-          $4,$5,$6,$7,'member',
+          $4,$5,$6,$7,$22,'member',
           $8,$21,null,$9,$10,
           $11,$12,$13,$14,$15,$16,
-          'RECURRING',$17,1,$18,$19,$9,$20::jsonb,
+          'RECURRING',$17,1,$18,$19,$9,$20::jsonb,true,
           now(),now()
         ) returning id, m_payment_id as "mPaymentId", amount, amount_gross as "amountGross"
         `,
@@ -10236,6 +10885,7 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
             billingDate,
           }),
           checkoutProvider,
+          member.email || null,
         ]
       );
 
@@ -10247,7 +10897,7 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
       return { recurring, intent };
     });
 
-    const callbacks = getPayfastCallbackUrls(created.intent.id, created.intent.mPaymentId || mPaymentId);
+    const callbacks = getPaymentCallbackUrls(created.intent.id, created.intent.mPaymentId || mPaymentId, checkoutProvider);
     let checkoutResult = null;
     try {
       checkoutResult = await createCheckoutWithGateway(
@@ -10256,6 +10906,8 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
           amount: pricing.amountGross,
           currency: "ZAR",
           source: "RECURRING",
+          platformFeeAmount: pricing.platformFeeAmount,
+          channels: checkoutProvider === "paystack" ? ["card"] : undefined,
           metadata: { paymentIntentId: created.intent.id, recurringGivingId: created.recurring.id, fundId },
           providerIntentRef: created.intent.mPaymentId || mPaymentId,
           itemName,
@@ -10279,7 +10931,7 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         console.error("[recurring-givings] payfast credentials error", err?.message || err, err?.stack);
         return res.status(503).json({
-          error: "Payments are not activated for this church. Ask your church admin to connect PayFast.",
+          error: "Payments are not activated for this church. Ask your church admin to connect Paystack.",
           code: "PAYFAST_NOT_CONNECTED",
         });
       }
@@ -10307,7 +10959,7 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
         },
       },
       meta: {
-        provider: checkoutResult.provider || "payfast",
+        provider: checkoutResult.provider || checkoutProvider,
         mode: checkoutResult.mode || null,
       },
     });
@@ -10337,7 +10989,10 @@ router.get("/recurring-givings", requireAuth, async (req, res) => {
         rg.platform_fee_amount as "platformFeeAmount",
         rg.gross_amount as "grossAmount",
         rg.currency,
+        rg.provider,
         rg.payfast_token as "payfastToken",
+        rg.paystack_authorization_code as "paystackAuthorizationCode",
+        rg.paystack_authorization_email as "paystackAuthorizationEmail",
         rg.setup_payment_intent_id as "setupPaymentIntentId",
         rg.setup_m_payment_id as "setupMPaymentId",
         rg.notes,
@@ -10454,7 +11109,7 @@ router.post("/payfast/initiate", requireAuth, async (req, res) => {
       .trim()
       .slice(0, 100);
     const checkoutGateway = await resolveCheckoutGateway(churchId);
-    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
+    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider);
 
     const intent = await db.one(
       `insert into payment_intents (
@@ -10483,7 +11138,7 @@ router.post("/payfast/initiate", requireAuth, async (req, res) => {
       ]
     );
 
-    const callbackUrls = getPayfastCallbackUrls(intent.id, intent.m_payment_id || intent.id);
+    const callbackUrls = getPaymentCallbackUrls(intent.id, intent.m_payment_id || intent.id, checkoutProvider);
     const returnUrl = callbackUrls.returnUrl || `${baseUrl}/give?success=true`;
     const cancelUrl = callbackUrls.cancelUrl || `${baseUrl}/give?cancelled=true`;
     const notifyUrl = callbackUrls.notifyUrl || `${baseUrl}/webhooks/payfast/itn`;
@@ -10495,6 +11150,7 @@ router.post("/payfast/initiate", requireAuth, async (req, res) => {
           amount: intent.amount_gross || pricing.amountGross,
           currency: "ZAR",
           source: "DIRECT_APP",
+          platformFeeAmount: pricing.platformFeeAmount,
           metadata: { paymentIntentId: intent.id, fundId },
           providerIntentRef: intent.m_payment_id || intent.id,
           itemName: intent.item_name || fund.name,
@@ -10510,7 +11166,7 @@ router.post("/payfast/initiate", requireAuth, async (req, res) => {
     } catch (err) {
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         return res.status(503).json({
-          error: "Payments are not activated for this church. Ask your church admin to connect PayFast.",
+          error: "Payments are not activated for this church. Ask your church admin to connect Paystack.",
           code: "PAYFAST_NOT_CONNECTED",
         });
       }
@@ -10543,7 +11199,7 @@ router.post("/payfast/initiate", requireAuth, async (req, res) => {
 router.get("/payfast/return", (req, res) => {
   const pi = typeof req.query?.pi === "string" ? req.query.pi.trim() : "";
   const mp = typeof req.query?.mp === "string" ? req.query.mp.trim() : "";
-  const deepBase = String(process.env.APP_DEEP_LINK_BASE || "churpaydemo://payfast").trim().replace(/\/+$/, "");
+  const deepBase = String(process.env.PAYFAST_APP_DEEP_LINK_BASE || process.env.APP_DEEP_LINK_BASE || "churpaydemo://payfast").trim().replace(/\/+$/, "");
   const fallbackUrl = String(process.env.PAYFAST_APP_FALLBACK_URL || process.env.PUBLIC_BASE_URL || "https://www.churpay.com")
     .trim()
     .replace(/\/+$/, "");
@@ -10563,11 +11219,87 @@ router.get("/payfast/return", (req, res) => {
   return res.status(200).send(html);
 });
 
+router.get("/payfast/checkout", (req, res) => {
+  try {
+    const payload = decodePayfastBridgePayload(req.query?.pf);
+    const mode = normalizePayfastMode(payload?.mode);
+    const fields = payload?.fields && typeof payload.fields === "object" ? payload.fields : null;
+    if (!fields || !Object.keys(fields).length) {
+      return res.status(400).send("Missing PayFast checkout payload.");
+    }
+
+    const actionUrl = payfastProcessUrl(mode);
+    const fallbackUrl = String(process.env.PAYFAST_APP_FALLBACK_URL || process.env.PUBLIC_BASE_URL || "https://www.churpay.com")
+      .trim()
+      .replace(/\/+$/, "");
+    const html = renderPayfastCheckoutPage({
+      actionUrl,
+      fields,
+      fallbackUrl,
+    });
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.status(200).send(html);
+  } catch (err) {
+    console.error("[payfast/checkout] bridge error", err?.message || err, err?.stack);
+    return res.status(400).send("Invalid PayFast checkout payload.");
+  }
+});
+
 router.get("/payfast/cancel", (req, res) => {
   const pi = typeof req.query?.pi === "string" ? req.query.pi.trim() : "";
   const mp = typeof req.query?.mp === "string" ? req.query.mp.trim() : "";
-  const deepBase = String(process.env.APP_DEEP_LINK_BASE || "churpaydemo://payfast").trim().replace(/\/+$/, "");
+  const deepBase = String(process.env.PAYFAST_APP_DEEP_LINK_BASE || process.env.APP_DEEP_LINK_BASE || "churpaydemo://payfast").trim().replace(/\/+$/, "");
   const fallbackUrl = String(process.env.PAYFAST_APP_FALLBACK_URL || process.env.PUBLIC_BASE_URL || "https://www.churpay.com")
+    .trim()
+    .replace(/\/+$/, "");
+
+  let deepLink = `${deepBase}/cancel`;
+  deepLink = appendQueryParam(deepLink, "pi", pi);
+  deepLink = appendQueryParam(deepLink, "mp", mp);
+
+  const html = renderPayfastBridgePage({
+    title: "Payment cancelled",
+    message: "Returning to Churpay app...",
+    deepLink,
+    fallbackUrl,
+  });
+
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  return res.status(200).send(html);
+});
+
+router.get("/paystack/return", (req, res) => {
+  const pi = typeof req.query?.pi === "string" ? req.query.pi.trim() : "";
+  const mp = typeof req.query?.mp === "string" ? req.query.mp.trim() : "";
+  const sharedDeepBase = String(process.env.APP_DEEP_LINK_BASE || "").trim();
+  const providerDeepBase = sharedDeepBase ? sharedDeepBase.replace(/payfast/gi, "paystack") : "";
+  const deepBase = String(process.env.PAYSTACK_APP_DEEP_LINK_BASE || providerDeepBase || "churpaydemo://paystack").trim().replace(/\/+$/, "");
+  const fallbackUrl = String(process.env.PAYSTACK_APP_FALLBACK_URL || process.env.PAYFAST_APP_FALLBACK_URL || process.env.PUBLIC_BASE_URL || "https://www.churpay.com")
+    .trim()
+    .replace(/\/+$/, "");
+
+  let deepLink = `${deepBase}/return`;
+  deepLink = appendQueryParam(deepLink, "pi", pi);
+  deepLink = appendQueryParam(deepLink, "mp", mp);
+
+  const html = renderPayfastBridgePage({
+    title: "Payment complete",
+    message: "Returning to Churpay app...",
+    deepLink,
+    fallbackUrl,
+  });
+
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  return res.status(200).send(html);
+});
+
+router.get("/paystack/cancel", (req, res) => {
+  const pi = typeof req.query?.pi === "string" ? req.query.pi.trim() : "";
+  const mp = typeof req.query?.mp === "string" ? req.query.mp.trim() : "";
+  const sharedDeepBase = String(process.env.APP_DEEP_LINK_BASE || "").trim();
+  const providerDeepBase = sharedDeepBase ? sharedDeepBase.replace(/payfast/gi, "paystack") : "";
+  const deepBase = String(process.env.PAYSTACK_APP_DEEP_LINK_BASE || providerDeepBase || "churpaydemo://paystack").trim().replace(/\/+$/, "");
+  const fallbackUrl = String(process.env.PAYSTACK_APP_FALLBACK_URL || process.env.PAYFAST_APP_FALLBACK_URL || process.env.PUBLIC_BASE_URL || "https://www.churpay.com")
     .trim()
     .replace(/\/+$/, "");
 
@@ -10594,7 +11326,7 @@ router.post("/payfast/itn", payfastItnRawParser, (req, res) => {
 
 router.get("/payment-intents/:id", requireAuth, async (req, res) => {
   try {
-    const pi = await db.one("select * from payment_intents where id=$1", [req.params.id]);
+    let pi = await db.one("select * from payment_intents where id=$1", [req.params.id]);
     const ownChurchId = req.user?.church_id || null;
     const isAdmin = isAdminRole(req.user?.role);
     const userEmail = String(req.user?.email || "").trim().toLowerCase();
@@ -10609,7 +11341,51 @@ router.get("/payment-intents/:id", requireAuth, async (req, res) => {
     if (!isAdmin && (!ownChurchId || ownChurchId !== pi.church_id) && !canAccessExternalDonorIntent) {
       return res.status(403).json({ error: "Forbidden" });
     }
-    res.json(pi);
+
+    const provider = String(pi?.provider || "").trim().toLowerCase();
+    const status = String(pi?.status || "").trim().toUpperCase();
+    if (provider === "paystack" && ["PENDING", "CREATED"].includes(status)) {
+      try {
+        const gateway = PaymentGatewayFactory.getByProvider("paystack", { strict: true });
+        const event = await gateway.verifyIntent({
+          intentId: pi.id,
+          providerIntentRef: pi.provider_intent_ref || pi.m_payment_id,
+        });
+        if (["paid", "failed", "cancelled", "canceled"].includes(String(event?.status || "").toLowerCase())) {
+          await applyPaymentEvent(event);
+          pi = await db.one("select * from payment_intents where id=$1", [req.params.id]);
+        }
+      } catch (verifyErr) {
+        console.warn("[payments] Paystack verify fallback failed", {
+          intentId: pi?.id || null,
+          reference: pi?.provider_intent_ref || pi?.m_payment_id || null,
+          error: verifyErr?.message || String(verifyErr),
+        });
+      }
+    }
+    const context = await db.oneOrNone(
+      `
+      select
+        c.id as "churchId",
+        c.name as "churchName",
+        f.id as "fundId",
+        f.code as "fundCode",
+        f.name as "fundName"
+      from payment_intents pi
+      left join churches c on c.id = pi.church_id
+      left join funds f on f.id = pi.fund_id
+      where pi.id = $1
+      limit 1
+      `,
+      [req.params.id]
+    );
+    res.json({
+      ...pi,
+      churchName: context?.churchName || null,
+      fundName: context?.fundName || null,
+      church: context?.churchId ? { id: context.churchId, name: context.churchName || null } : null,
+      fund: context?.fundId ? { id: context.fundId, code: context.fundCode || null, name: context.fundName || null } : null,
+    });
   } catch (err) {
     if (err.message.includes("Expected 1 row, got 0")) {
       return res.status(404).json({ error: "Payment intent not found" });
@@ -10897,6 +11673,161 @@ router.post("/churches/payfast/disconnect", requireAdmin, async (req, res) => {
       return res.status(503).json({ error: "PayFast credential storage is not ready. Run migrations and retry." });
     }
     console.error("[churches/payfast/disconnect] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/churches/paystack/status", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+
+    const status = await getChurchPaystackStatus(churchId);
+    const channels = Array.isArray(status?.checkoutChannels) && status.checkoutChannels.length
+      ? status.checkoutChannels
+      : paystackCheckoutChannels();
+    const channelSet = new Set(channels);
+    const connected = Boolean(status?.enabled && status?.secretConfigured && status?.connected);
+    return res.json({
+      ...status,
+      checkoutChannels: channels,
+      paymentMethods: {
+        card: channelSet.has("card"),
+        savedCardSetup: channelSet.has("card") && connected,
+        applePay: channelSet.has("apple_pay"),
+        googlePay: channelSet.has("card"),
+        capitecPay: channelSet.has("capitec_pay"),
+        eft: channelSet.has("eft"),
+        bankTransfer: channelSet.has("bank_transfer") || channelSet.has("bank"),
+        scanToPay: channelSet.has("qr"),
+        snapScan: channelSet.has("qr"),
+      },
+      capabilities: {
+        splitSettlement: Boolean(status?.enabled && (status?.connected || status?.mainAccountTestCheckoutEnabled)),
+        churchSubaccounts: Boolean(status?.enabled && status?.secretConfigured),
+        bankAccountVerification: Boolean(status?.enabled && status?.secretConfigured),
+        savedCards: Boolean(status?.publicKeyConfigured && connected && channelSet.has("card")),
+        recurringGiving: Boolean(status?.publicKeyConfigured && connected && channelSet.has("card")),
+        dedicatedVirtualAccounts: false,
+        virtualTerminal: false,
+        transfers: false,
+      },
+      capabilityNotes: {
+        savedCards: "Saved cards and recurring giving require a Paystack card authorization; Churpay uses card-only checkout for setup.",
+        dedicatedVirtualAccounts: "Paystack dedicated virtual accounts currently support NGN/GHS account assignment, not ZAR church settlement.",
+        virtualTerminal: "Virtual Terminal is a Paystack account feature and must be enabled by Paystack before Churpay can expose it.",
+        transfers: "Transfers/payouts need a separate approval and audit-control release before enabling.",
+      },
+    });
+  } catch (err) {
+    console.error("[churches/paystack/status] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/churches/paystack/banks", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const banks = await listPaystackBanks({ country: req.query?.country || "south africa" });
+    return res.json({ ok: true, banks });
+  } catch (err) {
+    const statusCode = Number(err?.statusCode || 500);
+    if (statusCode >= 400 && statusCode < 500) {
+      return res.status(statusCode).json({ error: err?.message || "Could not load Paystack banks." });
+    }
+    console.error("[churches/paystack/banks] error", err?.message || err, err?.stack);
+    return res.status(Number(err?.statusCode || 503)).json({ error: err?.message || "Paystack banks are not available." });
+  }
+});
+
+router.post("/churches/paystack/resolve-account", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const resolved = await resolvePaystackBankAccount({
+      accountNumber: req.body?.accountNumber,
+      bankCode: req.body?.bankCode || req.body?.settlementBank,
+    });
+    return res.json({ ok: true, account: resolved });
+  } catch (err) {
+    const statusCode = Number(err?.statusCode || 500);
+    if (statusCode >= 400 && statusCode < 500) {
+      return res.status(statusCode).json({ error: err?.message || "Could not verify bank account." });
+    }
+    console.error("[churches/paystack/resolve-account] error", err?.message || err, err?.stack);
+    return res.status(Number(err?.statusCode || 503)).json({ error: err?.message || "Paystack account verification is not available." });
+  }
+});
+
+router.post("/churches/paystack/connect", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const savedBankAccount = await getPrimaryChurchPaystackBankAccount(churchId);
+    const church = await db.oneOrNone("select name from churches where id = $1 limit 1", [churchId]);
+    const settlementBank = req.body?.settlementBank || req.body?.bankCode || savedBankAccount?.bankName;
+    const accountNumber = req.body?.accountNumber || savedBankAccount?.accountNumber;
+    const businessName = String(
+      req.body?.businessName || req.body?.business_name || church?.name || savedBankAccount?.accountName || ""
+    ).trim();
+    if (!settlementBank || !accountNumber) {
+      return res.status(400).json({
+        error: "Settlement bank and account number are required. Add church bank details first or submit them in this request.",
+        code: "PAYSTACK_BANK_DETAILS_REQUIRED",
+      });
+    }
+
+    const result = await connectChurchPaystackSubaccount({
+      churchId,
+      businessName,
+      settlementBank,
+      accountNumber,
+      primaryContactEmail: req.body?.primaryContactEmail || req.user?.email,
+      primaryContactName: req.body?.primaryContactName || req.user?.full_name || req.user?.name,
+      primaryContactPhone: req.body?.primaryContactPhone || req.user?.phone,
+    });
+
+    console.info("[churches/paystack/connect] connected", {
+      churchId,
+      adminId: req.user?.id || null,
+      subaccountCode: result?.subaccount?.subaccount_code || null,
+    });
+
+    return res.json({
+      status: "connected",
+      subaccountCode: result?.subaccount?.subaccount_code || null,
+      accountName: result?.subaccount?.account_name || null,
+      settlementBank: result?.subaccount?.settlement_bank || null,
+    });
+  } catch (err) {
+    const statusCode = Number(err?.statusCode || 500);
+    if (statusCode >= 400 && statusCode < 500) {
+      return res.status(statusCode).json({ error: err?.message || "Could not connect Paystack." });
+    }
+    if (["PAYSTACK_DISABLED", "PAYSTACK_STORAGE_NOT_READY", "PAYSTACK_CURRENCY_UNSUPPORTED"].includes(String(err?.code || ""))) {
+      return res.status(Number(err?.statusCode || 503)).json({ error: err?.message || "Paystack is not ready." });
+    }
+    console.error("[churches/paystack/connect] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/churches/paystack/disconnect", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+
+    await disconnectChurchPaystackSubaccount(churchId);
+    console.info("[churches/paystack/disconnect] disconnected", {
+      churchId,
+      adminId: req.user?.id || null,
+    });
+
+    return res.json({ status: "disconnected" });
+  } catch (err) {
+    console.error("[churches/paystack/disconnect] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -11755,7 +12686,7 @@ router.post("/admin/church-operations/subscription/request", requireAdmin, async
 
     const status = String(subscription?.status || "SUSPENDED").trim().toUpperCase();
     const nextAction = checkout?.checkoutUrl
-      ? "PAYFAST_CHECKOUT"
+      ? "PAYSTACK_CHECKOUT"
       : checkoutWarning
       ? "CONFIGURE_PAYFAST"
       : status === "PAST_DUE" || status === "GRACE"
@@ -11788,6 +12719,64 @@ router.post("/admin/church-operations/subscription/request", requireAdmin, async
     }
     console.error("[admin/church-operations/subscription] REQUEST error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/church-operations/subscription/cancel", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+
+    const current = await loadChurchSubscription(churchId);
+    if (!current?.id && !current?.status) {
+      return res.status(404).json({ error: "Growth subscription was not found." });
+    }
+
+    let providerCancellation = null;
+    const provider = String(current?.provider || "paystack").trim().toLowerCase();
+    const providerSubscriptionId = String(current?.providerSubscriptionId || "").trim();
+    if (provider === "paystack" && providerSubscriptionId) {
+      try {
+        providerCancellation = await disablePaystackSubscriptionByCode(providerSubscriptionId);
+      } catch (err) {
+        console.error("[admin/church-operations/subscription/cancel] Paystack disable error", err?.message || err);
+        return res.status(err?.statusCode || 502).json({
+          error: "Could not cancel the Paystack renewal. Please try again or contact ChurPay support before cancelling locally.",
+          code: err?.code || "PAYSTACK_SUBSCRIPTION_CANCEL_FAILED",
+        });
+      }
+    }
+
+    const eventKey = `admin-growth-cancel:${churchId}:${Date.now()}`;
+    const result = await applySubscriptionPaymentEvent({
+      churchId,
+      eventType: "CANCELED",
+      planCode: current?.planCode || DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE,
+      provider: provider || "paystack",
+      providerSubscriptionId: providerSubscriptionId || null,
+      eventKey,
+      actorType: "ADMIN",
+      actorId: req.user?.id || null,
+      skipConfirmationEmail: true,
+      payload: {
+        source: "admin_portal_cancel",
+        providerCancellation,
+      },
+    });
+    const subscription = normalizeChurchOperationsSubscription(result?.subscription || result);
+    return res.json({
+      ok: true,
+      canceled: true,
+      providerCancellation: providerCancellation ? { ok: true } : null,
+      subscription,
+    });
+  } catch (err) {
+    if (err?.code === "SUBSCRIPTION_NOT_READY") {
+      return res.status(503).json({ error: err.message });
+    }
+    console.error("[admin/church-operations/subscription/cancel] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not cancel Growth subscription." });
   }
 });
 
@@ -12520,6 +13509,8 @@ router.get(
           weeks: trendWeeks.map((row) => ({
             weekStart: formatDateIsoLike(row?.weekStart),
             attendance: Number(row?.attendance || 0),
+            firstTimeVisitors: Number(row?.firstTimeVisitors || 0),
+            returningVisitors: Number(row?.returningVisitors || 0),
           })),
           retention4w,
           returningRate,
@@ -12548,6 +13539,140 @@ router.get(
         });
       }
       console.error("[pastor/overview] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/pastor/finance/overview",
+  requireChurchLifeStaff,
+  requireChurchGrowthActive,
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const today = todayChurchLifeIsoDate();
+      const monthStart = today.slice(0, 7) + "-01";
+
+      const results = await db.tx(async (tx) => {
+        const todayRow = await tx.one(
+          `
+          select coalesce(sum(t.amount), 0)::numeric(12,2) as total
+          from transactions t
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1
+            and ${TX_STATUS_EXPR} = any($2)
+            and ${NON_TICKET_INTENT_SQL}
+            and (t.created_at at time zone 'UTC')::date = $3::date
+          `,
+          [churchId, STATEMENT_DEFAULT_STATUSES, today]
+        );
+
+        const monthRow = await tx.one(
+          `
+          select coalesce(sum(t.amount), 0)::numeric(12,2) as total
+          from transactions t
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1
+            and ${TX_STATUS_EXPR} = any($2)
+            and ${NON_TICKET_INTENT_SQL}
+            and (t.created_at at time zone 'UTC')::date >= $3::date
+            and (t.created_at at time zone 'UTC')::date <= $4::date
+          `,
+          [churchId, STATEMENT_DEFAULT_STATUSES, monthStart, today]
+        );
+
+        const monthlyRows = await tx.manyOrNone(
+          `
+          with months as (
+            select generate_series(
+              date_trunc('month', now() at time zone 'UTC') - interval '11 months',
+              date_trunc('month', now() at time zone 'UTC'),
+              interval '1 month'
+            )::date as month_start
+          ),
+          monthly_giving as (
+            select
+              date_trunc('month', (t.created_at at time zone 'UTC'))::date as month_start,
+              coalesce(sum(t.amount), 0)::numeric(12,2) as total
+            from transactions t
+            left join payment_intents pi on pi.id = t.payment_intent_id
+            where t.church_id = $1
+              and ${TX_STATUS_EXPR} = any($2)
+              and ${NON_TICKET_INTENT_SQL}
+              and (t.created_at at time zone 'UTC') >= (date_trunc('month', now() at time zone 'UTC') - interval '11 months')
+            group by 1
+          )
+          select
+            to_char(m.month_start, 'YYYY-MM') as month,
+            to_char(m.month_start, 'Mon') as label,
+            coalesce(mg.total, 0)::numeric(12,2) as total
+          from months m
+          left join monthly_giving mg on mg.month_start = m.month_start
+          order by m.month_start
+          `,
+          [churchId, STATEMENT_DEFAULT_STATUSES]
+        );
+
+        let expenseMonthRow = { total: 0, count: 0 };
+        let recentExpenses = [];
+        try {
+          expenseMonthRow = (await tx.oneOrNone(
+            `
+            select
+              coalesce(sum(amount), 0)::numeric(12,2) as total,
+              count(*)::int as count
+            from church_expenses
+            where church_id = $1
+              and expense_date >= $2::date
+              and expense_date <= $3::date
+            `,
+            [churchId, monthStart, today]
+          )) || { total: 0, count: 0 };
+
+          recentExpenses = await tx.manyOrNone(
+            `
+            select
+              id,
+              amount::numeric(12,2) as amount,
+              category,
+              payee,
+              description,
+              expense_date as "expenseDate"
+            from church_expenses
+            where church_id = $1
+            order by expense_date desc, created_at desc
+            limit 10
+            `,
+            [churchId]
+          );
+        } catch {
+          // expenses table may not exist yet
+        }
+
+        return { todayRow, monthRow, monthlyRows, expenseMonthRow, recentExpenses };
+      });
+
+      return res.json({
+        todayGiving: Number(results.todayRow?.total || 0),
+        thisMonthGiving: Number(results.monthRow?.total || 0),
+        thisMonthExpenses: Number(results.expenseMonthRow?.total || 0),
+        thisMonthExpenseCount: Number(results.expenseMonthRow?.count || 0),
+        monthlyGiving: (results.monthlyRows || []).map((r) => ({
+          month: r.month,
+          label: r.label,
+          amount: Number(r.total || 0),
+        })),
+        recentExpenses: (results.recentExpenses || []).map((r) => ({
+          ...r,
+          amount: Number(r.amount || 0),
+        })),
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error("[pastor/finance/overview] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -14765,6 +15890,8 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
         ci.method as "checkInMethod",
         ap.id as "apologyId",
         ap.status as "apologyStatus",
+        ap.pastoral_reply as "apologyPastoralReply",
+        ap.pastoral_replied_at as "apologyPastoralRepliedAt",
         ap.created_at as "apologyCreatedAt"
       from church_services s
       left join church_campuses cc on cc.id = s.campus_id
@@ -14792,6 +15919,8 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
           checkInMethod: row?.checkInMethod ? normalizeUpperToken(row.checkInMethod) : null,
           apologyId: row?.apologyId || null,
           apologyStatus: row?.apologyStatus ? normalizeUpperToken(row.apologyStatus) : null,
+          apologyPastoralReply: row?.apologyPastoralReply || null,
+          apologyPastoralRepliedAt: row?.apologyPastoralRepliedAt || null,
           apologyCreatedAt: row?.apologyCreatedAt || null,
         },
       })),
@@ -14917,10 +16046,17 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
       serviceId,
       actorId: req.user?.id || null,
     });
+    const resolvedFollowups = await closeAttendanceResolvedFollowupsAfterCheckIn({
+      churchId,
+      memberPk: req.user.id,
+      actorId: req.user?.id || null,
+      reason: row.idempotent === true ? "MEMBER_CHECK_IN_REFRESH" : "MEMBER_CHECK_IN",
+    });
 
     return res.status(row.idempotent === true ? 200 : 201).json({
       ok: true,
       idempotent: row.idempotent === true,
+      resolvedFollowups,
       checkIn: {
         ...normalizeChurchCheckinRow({
           ...row,
@@ -15019,6 +16155,20 @@ router.post("/church-life/apologies", requireAuth, requireChurchGrowthActive, as
       });
     } catch (notifyErr) {
       console.error("[church-life/apologies] notify member failed", notifyErr?.message || notifyErr);
+    }
+
+    try {
+      await notifyApologyRecipients({
+        churchId,
+        apology: {
+          ...normalizeChurchApologyRow(row),
+          memberName: member?.full_name || null,
+          serviceName: service.serviceName || null,
+          serviceDate: formatDateIsoLike(service.serviceDate),
+        },
+      });
+    } catch (notifyErr) {
+      console.error("[church-life/apologies] notify pastors failed", notifyErr?.message || notifyErr);
     }
 
     return res.status(201).json({
@@ -15590,7 +16740,7 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
       .trim()
       .slice(0, 100);
     const checkoutGateway = await resolveCheckoutGateway(churchId);
-    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
+    const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider);
 
     const intent = await db.one(
       `
@@ -15671,7 +16821,7 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
       ]
     );
 
-    const callbackUrls = getPayfastCallbackUrls(intent.id, intent.mPaymentId || intent.id);
+    const callbackUrls = getPaymentCallbackUrls(intent.id, intent.mPaymentId || intent.id, checkoutProvider);
     let checkoutResult = null;
     try {
       checkoutResult = await createCheckoutWithGateway(
@@ -15680,6 +16830,7 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
           amount: intent.amountGross || pricing.amountGross,
           currency: "ZAR",
           source: CHURCH_EVENT_TICKET_SOURCE,
+          platformFeeAmount: pricing.platformFeeAmount,
           metadata: { paymentIntentId: intent.id, eventId, memberPk, quantity, unitPrice },
           providerIntentRef: intent.mPaymentId || intent.id,
           itemName: intent.itemName || itemName || "Event ticket",
@@ -15699,7 +16850,7 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
       if (err?.code === "PAYFAST_NOT_CONNECTED") {
         console.error("[church-life/events] ticket-checkout credentials error", err?.message || err, err?.stack);
         return res.status(503).json({
-          error: "Ticket payments are not activated for this church. Ask your church admin to connect PayFast.",
+          error: "Ticket payments are not activated for this church. Ask your church admin to connect Paystack.",
           code: "PAYFAST_NOT_CONNECTED",
         });
       }
@@ -16711,7 +17862,7 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
       }
 
       const checkoutGateway = await resolveCheckoutGateway(churchId);
-      const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider || "payfast");
+      const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider);
       const itemName = `${String(event?.title || "Event ticket").trim() || "Event ticket"}${quantity > 1 ? ` x${quantity}` : ""}`
         .normalize("NFKD")
         .replace(/[^\x20-\x7E]/g, "")
@@ -16803,13 +17954,14 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
         ]
       );
 
-      const callbackUrls = getPayfastCallbackUrls(intent.id, intent.mPaymentId || intent.id);
+      const callbackUrls = getPaymentCallbackUrls(intent.id, intent.mPaymentId || intent.id, checkoutProvider);
       const checkoutResult = await createCheckoutWithGateway(
         churchId,
         {
           amount: intent.amountGross || pricing.amountGross,
           currency: "ZAR",
           source: CHURCH_EVENT_TICKET_SOURCE,
+          platformFeeAmount: pricing.platformFeeAmount,
           metadata: {
             paymentIntentId: intent.id,
             eventId,
@@ -16887,7 +18039,7 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
     }
     if (err?.code === "PAYFAST_NOT_CONNECTED") {
       return res.status(503).json({
-        error: "Ticket payments are not activated for this church. Ask your church admin to connect PayFast.",
+        error: "Ticket payments are not activated for this church. Ask your church admin to connect Paystack.",
         code: "PAYFAST_NOT_CONNECTED",
       });
     }
@@ -17618,6 +18770,9 @@ router.post("/church-life/prayer-requests", requireAuth, requireChurchGrowthActi
         visibility,
         subject,
         message,
+        pastoral_reply as "pastoralReply",
+        pastoral_replied_at as "pastoralRepliedAt",
+        pastoral_replied_by as "pastoralRepliedBy",
         status,
         assigned_team as "assignedTeam",
         assigned_to_user_id as "assignedToUserId",
@@ -17641,7 +18796,13 @@ router.post("/church-life/prayer-requests", requireAuth, requireChurchGrowthActi
       }),
       memberName: member?.full_name || null,
     };
-    const notifiedCount = 0;
+    let notifiedCount = 0;
+
+    try {
+      notifiedCount = await notifyPrayerRecipients({ churchId, prayerRequest });
+    } catch (notifyErr) {
+      console.error("[church-life/prayer] notify recipients failed", notifyErr?.message || notifyErr);
+    }
 
     try {
       await createNotification({
@@ -17706,6 +18867,9 @@ router.get("/church-life/prayer-requests", requireAuth, requireChurchGrowthActiv
         pr.visibility,
         pr.subject,
         pr.message,
+        pr.pastoral_reply as "pastoralReply",
+        pr.pastoral_replied_at as "pastoralRepliedAt",
+        pr.pastoral_replied_by as "pastoralRepliedBy",
         pr.status,
         coalesce(pr.assigned_team, case when pr.assigned_role = 'PASTOR' then 'PASTORAL' else pr.assigned_role end) as "assignedTeam",
         coalesce(pr.assigned_to_user_id, pr.assigned_member_id) as "assignedToUserId",
@@ -17824,6 +18988,9 @@ router.get("/church-life/prayer/inbox", requireAuth, requireChurchGrowthActive, 
         pr.visibility,
         pr.subject,
         pr.message,
+        pr.pastoral_reply as "pastoralReply",
+        pr.pastoral_replied_at as "pastoralRepliedAt",
+        pr.pastoral_replied_by as "pastoralRepliedBy",
         pr.status,
         coalesce(pr.assigned_team, case when pr.assigned_role = 'PASTOR' then 'PASTORAL' else pr.assigned_role end) as "assignedTeam",
         coalesce(pr.assigned_to_user_id, pr.assigned_member_id) as "assignedToUserId",
@@ -18228,6 +19395,7 @@ router.get(
           coalesce(ci.count, 0)::int as "checkInsCount",
           coalesce(ar."attendanceChildrenCount", 0)::int as "attendanceChildrenCount",
           coalesce(ar."attendanceTotal", 0)::int as "attendanceTotal",
+          coalesce(ar."firstTimeGuests", 0)::int as "firstTimeGuests",
           ${hasChildrenCheckins ? 'coalesce(cci.count, 0)::int as "childrenCheckInsCount",' : '0::int as "childrenCheckInsCount",'}
           ${
             hasChildrenCheckins
@@ -18246,7 +19414,8 @@ router.get(
         left join lateral (
           select
             ar.children_count as "attendanceChildrenCount",
-            ar.total_attendance as "attendanceTotal"
+            ar.total_attendance as "attendanceTotal",
+            ar.first_time_guests as "firstTimeGuests"
           from church_attendance_records ar
           where ar.church_id = s.church_id
             and (
@@ -18299,6 +19468,7 @@ router.get(
           checkInsCount: Number(row?.checkInsCount || 0),
           attendanceChildrenCount: Number(row?.attendanceChildrenCount || 0),
           attendanceTotal: Number(row?.attendanceTotal || 0),
+          firstTimeGuests: Number(row?.firstTimeGuests || 0),
           childrenCheckInsCount: Number(row?.childrenCheckInsCount || 0),
           totalCheckInsCount: Number(row?.totalCheckInsCount || 0),
           apologiesCount: Number(row?.apologiesCount || 0),
@@ -18725,6 +19895,22 @@ router.post(
         req.body?.visitorHeardAbout || req.body?.heardAbout || req.body?.howTheyHeard || req.body?.howHeardAboutUs,
         220
       );
+      const givingCapture = req.body?.givingCapture && typeof req.body.givingCapture === "object" ? req.body.givingCapture : null;
+      const givingCaptureMode = String(givingCapture?.mode || "").trim().toUpperCase();
+      const givingAlreadyDigital = toBoolean(givingCapture?.alreadyGaveDigitally) === true || givingCaptureMode === "ALREADY_DIGITAL";
+      const givingCashRequested = givingCaptureMode === "CASH_RECEIVED" || givingCaptureMode === "CASH_EXPECTED";
+      let givingAmount = 0;
+      let givingFundId = "";
+      if (givingCashRequested) {
+        givingAmount = Number(givingCapture?.amount);
+        givingFundId = String(givingCapture?.fundId || "").trim();
+        if (!Number.isFinite(givingAmount) || givingAmount <= 0) {
+          return res.status(400).json({ error: "Valid giving amount is required." });
+        }
+        if (!UUID_REGEX.test(givingFundId)) {
+          return res.status(400).json({ error: "Valid giving fundId is required." });
+        }
+      }
       const visitorDateOfBirthInput = String(req.body?.visitorDateOfBirth || req.body?.dateOfBirth || req.body?.dob || "").trim();
       const visitorDateOfBirth = visitorDateOfBirthInput ? parseChurchLifeDate(visitorDateOfBirthInput) : null;
       if (visitorDateOfBirthInput && !visitorDateOfBirth) {
@@ -18783,7 +19969,13 @@ router.post(
       } else {
         return res.status(400).json({ error: "memberId/memberRef is required for member check-in." });
       }
-      const notes = String(req.body?.notes || "").trim().slice(0, 250) || null;
+      const baseNotes = String(req.body?.notes || "").trim();
+      const givingNote = givingAlreadyDigital
+        ? "Member told usher they already gave digitally today."
+        : givingCashRequested
+        ? `Door cash ${givingCaptureMode === "CASH_EXPECTED" ? "expected" : "received"}: R ${givingAmount.toFixed(2)}.`
+        : "";
+      const notes = [baseNotes, givingNote].filter(Boolean).join(" ").trim().slice(0, 250) || null;
       const row = await db.oneOrNone(
         `
         with inserted as (
@@ -18828,11 +20020,235 @@ router.post(
         return res.status(500).json({ error: "Could not resolve check-in state." });
       }
 
+      let cashGiving = null;
+      if (givingCashRequested) {
+        let fund = null;
+        try {
+          fund = await db.one("select id, code, name, active from funds where id=$1 and church_id=$2", [givingFundId, churchId]);
+        } catch (fundErr) {
+          if (fundErr.message && fundErr.message.includes("Expected 1 row, got 0")) {
+            return res.status(404).json({ error: "Giving fund not found for this church." });
+          }
+          throw fundErr;
+        }
+        if (!fund.active) return res.status(400).json({ error: "Giving fund is inactive." });
+
+        const pricing = buildCashFeeBreakdown(givingAmount);
+        const reference = makeCashReference();
+        const status = givingCaptureMode === "CASH_EXPECTED" ? "PREPARED" : "RECORDED";
+        const serviceDate = formatDateIsoLike(service.serviceDate) || nextSundayIsoDate();
+        const cashNotes = String(givingCapture?.notes || "").trim().slice(0, 180);
+        const itemName = sanitizePaymentItemName(`${service.serviceName || service.churchName || "Church"} - ${fund.name} (Door Cash)`);
+        const hasIntentOnBehalf = await hasDbColumn("payment_intents", "on_behalf_of_member_id");
+        const hasIntentSource = await hasDbColumn("payment_intents", "source");
+        const hasTxOnBehalf = await hasDbColumn("transactions", "on_behalf_of_member_id");
+        const intentColumns = [
+          "church_id",
+          "fund_id",
+          "amount",
+          "currency",
+          "status",
+          "provider",
+          "member_name",
+          "member_phone",
+          "payer_name",
+          "payer_phone",
+          "payer_email",
+          "payer_type",
+          "channel",
+          "item_name",
+          "m_payment_id",
+          "platform_fee_amount",
+          "platform_fee_pct",
+          "platform_fee_fixed",
+          "amount_gross",
+          "superadmin_cut_amount",
+          "superadmin_cut_pct",
+          "service_date",
+          "notes",
+          "cash_verified_by_admin",
+          "created_at",
+          "updated_at",
+        ];
+        const intentValues = [
+          churchId,
+          fund.id,
+          pricing.amount,
+          "ZAR",
+          status,
+          "cash",
+          member.full_name || "",
+          member.phone || "",
+          member.full_name || "",
+          member.phone || "",
+          member.email || null,
+          visitorMode ? "visitor" : "member",
+          "door_kiosk",
+          itemName,
+          reference,
+          pricing.platformFeeAmount,
+          pricing.platformFeePct,
+          pricing.platformFeeFixed,
+          pricing.amountGross,
+          pricing.superadminCutAmount,
+          pricing.superadminCutPct,
+          serviceDate,
+          cashNotes || notes || null,
+          false,
+          "now()",
+          "now()",
+        ];
+        if (hasIntentSource) {
+          intentColumns.splice(21, 0, "source");
+          intentValues.splice(21, 0, "CASH");
+        }
+        if (hasIntentOnBehalf) {
+          intentColumns.splice(21, 0, "on_behalf_of_member_id");
+          intentValues.splice(21, 0, member.id);
+        }
+        let intentParamIndex = 0;
+        const intentParams = [];
+        const intentPlaceholders = intentValues.map((value) => {
+          if (value === "now()") return "now()";
+          intentParams.push(value);
+          intentParamIndex += 1;
+          return `$${intentParamIndex}`;
+        });
+        const intent = await db.one(
+          `
+          insert into payment_intents (${intentColumns.join(", ")})
+          values (${intentPlaceholders.join(", ")})
+          returning id, status, amount, amount_gross, platform_fee_amount, created_at
+          `,
+          intentParams
+        );
+
+        const txColumns = [
+          "church_id",
+          "fund_id",
+          "payment_intent_id",
+          "amount",
+          "platform_fee_amount",
+          "platform_fee_pct",
+          "platform_fee_fixed",
+          "amount_gross",
+          "superadmin_cut_amount",
+          "superadmin_cut_pct",
+          "payer_name",
+          "payer_phone",
+          "payer_email",
+          "payer_type",
+          "reference",
+          "channel",
+          "provider",
+          "provider_payment_id",
+          "created_at",
+        ];
+        const txValues = [
+          churchId,
+          fund.id,
+          intent.id,
+          pricing.amount,
+          pricing.platformFeeAmount,
+          pricing.platformFeePct,
+          pricing.platformFeeFixed,
+          pricing.amountGross,
+          pricing.superadminCutAmount,
+          pricing.superadminCutPct,
+          member.full_name || "",
+          member.phone || "",
+          member.email || null,
+          visitorMode ? "visitor" : "member",
+          reference,
+          "door_kiosk",
+          "cash",
+          null,
+          "now()",
+        ];
+        if (hasTxOnBehalf) {
+          txColumns.splice(14, 0, "on_behalf_of_member_id");
+          txValues.splice(14, 0, member.id);
+        }
+        let txParamIndex = 0;
+        const txParams = [];
+        const txPlaceholders = txValues.map((value) => {
+          if (value === "now()") return "now()";
+          txParams.push(value);
+          txParamIndex += 1;
+          return `$${txParamIndex}`;
+        });
+        const txRow = await db.one(
+          `
+          insert into transactions (${txColumns.join(", ")})
+          values (${txPlaceholders.join(", ")})
+          returning id, reference, created_at
+          `,
+          txParams
+        );
+
+        cashGiving = {
+          paymentIntentId: intent.id,
+          transactionId: txRow.id,
+          reference: txRow.reference,
+          method: "CASH",
+          status: intent.status,
+          amount: pricing.amount,
+          serviceDate,
+          fund: { id: fund.id, code: fund.code, name: fund.name },
+          createdAt: txRow.created_at,
+          requiresAdminConfirmation: true,
+        };
+
+        try {
+          const staff = await db.manyOrNone(
+            `
+            select id
+            from members
+            where church_id=$1 and lower(role) in ('admin','accountant','finance','pastor')
+            `,
+            [churchId]
+          );
+          for (const staffMember of staff) {
+            await createNotification({
+              memberId: staffMember.id,
+              type: "CASH_RECORDED",
+              title: "Door cash giving recorded",
+              body: `${member.full_name || "A member"} had R ${pricing.amount.toFixed(2)} cash captured at check-in for ${fund.name}.`,
+              data: {
+                paymentIntentId: intent.id,
+                transactionId: txRow.id,
+                reference,
+                churchId,
+                fundId: fund.id,
+                serviceId,
+                checkInId: row.id,
+                amount: pricing.amount,
+                status: intent.status,
+                provider: "cash",
+                payerType: visitorMode ? "visitor" : "member",
+                serviceDate,
+                requiresAdminConfirmation: true,
+              },
+            });
+          }
+        } catch (notifyErr) {
+          console.error("[admin/church-life/check-ins/usher] door cash notify failed", notifyErr?.message || notifyErr);
+        }
+      }
+
       await trySyncChurchAttendanceFromCheckins({
         churchId,
         serviceId,
         actorId: req.user?.id || null,
       });
+      const resolvedFollowups = visitorMode
+        ? { closed: 0 }
+        : await closeAttendanceResolvedFollowupsAfterCheckIn({
+            churchId,
+            memberPk: member.id,
+            actorId: req.user?.id || null,
+            reason: row.idempotent === true ? "USHER_CHECK_IN_REFRESH" : "USHER_CHECK_IN",
+          });
 
       const visitorCreatedNow = visitorProfile?.created === true;
       const visitorMatchedExistingMember = visitorProfile?.matchedExistingMember === true;
@@ -18904,12 +20320,107 @@ router.post(
                 role: normalizeChurchStaffRole(member?.role || "member"),
               }
             : null,
+        givingCapture: {
+          alreadyGaveDigitally: givingAlreadyDigital,
+          cashGiving,
+        },
+        resolvedFollowups,
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Church Life check-ins are not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/check-ins/usher] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/church-life/check-ins/members",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("checkins.usher.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const search = String(req.query?.search || "").trim();
+      const limit = Math.min(Math.max(Number(req.query?.limit || 12), 1), 25);
+      if (search.length < 2) {
+        return res.json({ members: [], meta: { limit, count: 0, returned: 0 } });
+      }
+      const escapeLike = (value) =>
+        String(value || "")
+          .replace(/[\\%_]/g, (match) => `\\${match}`)
+          .replace(/\s+/g, " ")
+          .trim();
+      const like = `%${escapeLike(search)}%`;
+      const exact = search.toLowerCase();
+      const compact = search.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      const tokens = search
+        .toLowerCase()
+        .split(/\s+/)
+        .map((part) => escapeLike(part))
+        .filter((part) => part.length >= 2)
+        .slice(0, 5);
+      const whereParts = [
+        `coalesce(m.full_name, '') ilike $2 escape '\\'`,
+        `coalesce(m.phone, '') ilike $2 escape '\\'`,
+        `coalesce(m.email, '') ilike $2 escape '\\'`,
+        `coalesce(m.member_id, '') ilike $2 escape '\\'`,
+        `lower(coalesce(m.member_id, '')) = $3`,
+        `lower(coalesce(m.email, '')) = $3`,
+      ];
+      const params = [churchId, like, exact];
+      if (compact.length >= 2) {
+        params.push(`%${compact}%`);
+        whereParts.push(`regexp_replace(lower(coalesce(m.full_name, '')), '[^a-z0-9]+', '', 'g') like $${params.length}`);
+      }
+      if (tokens.length > 1) {
+        const tokenConditions = tokens.map((token) => {
+          params.push(`%${token}%`);
+          return `coalesce(m.full_name, '') ilike $${params.length} escape '\\'`;
+        });
+        whereParts.push(`(${tokenConditions.join(" and ")})`);
+      }
+      params.push(limit);
+      const limitParam = params.length;
+      const rows = await db.manyOrNone(
+        `
+        select
+          m.id,
+          m.member_id as "memberId",
+          m.full_name as "fullName",
+          m.phone,
+          m.email,
+          m.role,
+          m.date_of_birth as "dateOfBirth"
+        from members m
+        where m.church_id=$1
+          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and (${whereParts.join("\n            or ")})
+        order by
+          case
+            when lower(coalesce(m.full_name, '')) = $3 then 0
+            when lower(coalesce(m.phone, '')) = $3 then 1
+            when lower(coalesce(m.email, '')) = $3 then 2
+            else 3
+          end,
+          m.full_name asc nulls last,
+          m.created_at desc
+        limit $${limitParam}
+        `,
+        params
+      );
+      res.json({ members: rows, meta: { limit, count: rows.length, returned: rows.length } });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church Life member search is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/check-ins/members] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -19172,6 +20683,9 @@ router.get(
           summary: {
             total: 0,
             memberTotal: 0,
+            givingCashAmount: 0,
+            givingCashCount: 0,
+            givingDigitalNotedCount: 0,
             childrenCheckIns: 0,
             childrenCheckedOut: 0,
             totalWithChildren: 0,
@@ -19190,7 +20704,7 @@ router.get(
         return res.status(409).json(buildConnectGroupCheckinBlockedError(service));
       }
 
-      const [rows, summary, childrenSummary] = await Promise.all([
+      const [rows, summary, childrenSummary, givingSummary, digitalGivingSummary] = await Promise.all([
         db.manyOrNone(
           `
           select
@@ -19249,6 +20763,32 @@ router.get(
               checkedOutCount: 0,
               lastChildCheckInAt: null,
             }),
+        db.one(
+          `
+          select
+            coalesce(sum(amount), 0)::numeric(12,2) as "cashAmount",
+            count(*)::int as "cashCount",
+            coalesce(sum(amount) filter (where status='RECORDED'), 0)::numeric(12,2) as "cashReceivedAmount",
+            coalesce(sum(amount) filter (where status='PREPARED'), 0)::numeric(12,2) as "cashExpectedAmount"
+          from payment_intents
+          where church_id=$1
+            and provider='cash'
+            and channel='door_kiosk'
+            and service_date=$2::date
+            and status in ('RECORDED','PREPARED')
+          `,
+          [churchId, formatDateIsoLike(service.serviceDate)]
+        ),
+        db.one(
+          `
+          select count(*)::int as "digitalNotedCount"
+          from church_checkins
+          where church_id=$1
+            and service_id=$2
+            and notes ilike '%already gave digitally%'
+          `,
+          [churchId, service.id]
+        ),
       ]);
       const attendanceRecord = await db.oneOrNone(
         `
@@ -19300,6 +20840,11 @@ router.get(
         summary: {
           total: memberTotal,
           memberTotal,
+          givingCashAmount: Number(givingSummary?.cashAmount || 0),
+          givingCashCount: Number(givingSummary?.cashCount || 0),
+          givingCashReceivedAmount: Number(givingSummary?.cashReceivedAmount || 0),
+          givingCashExpectedAmount: Number(givingSummary?.cashExpectedAmount || 0),
+          givingDigitalNotedCount: Number(digitalGivingSummary?.digitalNotedCount || 0),
           childrenCheckIns,
           attendanceChildrenCount,
           attendanceTotal,
@@ -19693,6 +21238,9 @@ router.get(
           m.full_name as "memberName",
           a.reason,
           a.message,
+          a.pastoral_reply as "pastoralReply",
+          a.pastoral_replied_at as "pastoralRepliedAt",
+          a.pastoral_replied_by as "pastoralRepliedBy",
           a.status,
           a.created_at as "createdAt",
           a.updated_at as "updatedAt",
@@ -19723,6 +21271,130 @@ router.get(
         return res.status(503).json({ error: "Church Life apologies are not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/apologies] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.patch(
+  "/admin/church-life/apologies/:apologyId",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("apologies.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const apologyId = String(req.params?.apologyId || "").trim();
+      if (!UUID_REGEX.test(apologyId)) return res.status(400).json({ error: "Invalid apologyId." });
+      const message = String(req.body?.message || req.body?.reply || "").trim().slice(0, 1000);
+
+      const beforeRow = await db.oneOrNone(
+        `
+        select
+          a.id,
+          a.church_id as "churchId",
+          a.service_id as "serviceId",
+          a.member_pk as "memberPk",
+          a.member_id as "memberId",
+          m.full_name as "memberName",
+          a.reason,
+          a.message,
+          a.pastoral_reply as "pastoralReply",
+          a.pastoral_replied_at as "pastoralRepliedAt",
+          a.pastoral_replied_by as "pastoralRepliedBy",
+          a.status,
+          a.created_at as "createdAt",
+          a.updated_at as "updatedAt",
+          a.resolved_at as "resolvedAt",
+          s.service_name as "serviceName",
+          s.service_date as "serviceDate"
+        from church_apologies a
+        join members m on m.id = a.member_pk
+        left join church_services s on s.id = a.service_id
+        where a.id=$1 and a.church_id=$2
+        limit 1
+        `,
+        [apologyId, churchId]
+      );
+      if (!beforeRow) return res.status(404).json({ error: "Apology not found." });
+
+      const row = await db.one(
+        `
+        update church_apologies
+        set status='ACKNOWLEDGED',
+            pastoral_reply=nullif($4, ''),
+            pastoral_replied_by=$3,
+            pastoral_replied_at=case when nullif($4, '') is not null then now() else pastoral_replied_at end,
+            resolved_by=$3,
+            resolved_at=coalesce(resolved_at, now()),
+            updated_at=now()
+        where id=$1 and church_id=$2
+        returning
+          id,
+          church_id as "churchId",
+          service_id as "serviceId",
+          member_pk as "memberPk",
+          member_id as "memberId",
+          reason,
+          message,
+          pastoral_reply as "pastoralReply",
+          pastoral_replied_at as "pastoralRepliedAt",
+          pastoral_replied_by as "pastoralRepliedBy",
+          status,
+          created_at as "createdAt",
+          updated_at as "updatedAt",
+          resolved_at as "resolvedAt"
+        `,
+        [apologyId, churchId, req.user?.id || null, message]
+      );
+
+      if (message) {
+        await createNotification({
+          churchId,
+          memberId: beforeRow.memberPk,
+          type: "CHURCH_APOLOGY_ACKNOWLEDGED",
+          title: "Apology acknowledged",
+          body: message,
+          data: {
+            churchId,
+            apologyId,
+            serviceId: beforeRow.serviceId || null,
+            serviceDate: formatDateIsoLike(beforeRow.serviceDate),
+          },
+          sendPush: true,
+        });
+      }
+
+      await writeChurchLifeAuditLog({
+        churchId,
+        actorMemberId: req.user?.id || null,
+        actorRole: req.user?.role || null,
+        action: "APOLOGY_ACKNOWLEDGED",
+        entityType: "CHURCH_APOLOGY",
+        entityId: apologyId,
+        entityRef: beforeRow?.memberId || null,
+        before: { status: beforeRow?.status || null },
+        after: { status: "ACKNOWLEDGED", replied: !!message },
+        meta: { route: "admin/church-life/apologies/:apologyId" },
+      });
+
+      return res.json({
+        ok: true,
+        apology: {
+          ...normalizeChurchApologyRow(row),
+          memberName: beforeRow.memberName || null,
+          serviceName: beforeRow.serviceName || null,
+          serviceDate: formatDateIsoLike(beforeRow.serviceDate),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church Life apologies are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/apologies] patch error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -19901,6 +21573,9 @@ router.get(
           pr.visibility,
           pr.subject,
           pr.message,
+          pr.pastoral_reply as "pastoralReply",
+          pr.pastoral_replied_at as "pastoralRepliedAt",
+          pr.pastoral_replied_by as "pastoralRepliedBy",
           pr.status,
           coalesce(pr.assigned_team, case when pr.assigned_role = 'PASTOR' then 'PASTORAL' else pr.assigned_role end) as "assignedTeam",
           coalesce(pr.assigned_to_user_id, pr.assigned_member_id) as "assignedToUserId",
@@ -19930,6 +21605,97 @@ router.get(
         return res.status(503).json({ error: "Church Life prayer inbox is not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/prayer] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/church-life/prayer-requests/:requestId/reply",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("prayer.requests.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const requestId = String(req.params?.requestId || "").trim();
+      if (!UUID_REGEX.test(requestId)) return res.status(400).json({ error: "Invalid requestId." });
+      const message = String(req.body?.message || req.body?.reply || "").trim().slice(0, 2000);
+      if (!message) return res.status(400).json({ error: "message is required." });
+
+      const policy = await resolvePrayerAccessPolicy(req, churchId);
+      if (policy.blocked) return res.status(403).json({ error: "Prayer inbox is not available for finance roles." });
+
+      const beforeRow = await loadPrayerRequestWithNames(churchId, requestId);
+      if (!beforeRow) return res.status(404).json({ error: "Prayer request not found." });
+
+      const assignedToUserId = String(beforeRow?.assignedToUserId || "");
+      const assignedTeam = normalizeChurchLifePrayerTeam(beforeRow?.assignedTeam);
+      const canReply =
+        policy.canAssign ||
+        policy.canReadAll ||
+        assignedToUserId === String(req.user?.id || "") ||
+        (assignedTeam && policy.teams.includes(assignedTeam));
+      if (!canReply) return res.status(403).json({ error: "You are not allowed to reply to this prayer request." });
+
+      const requestedStatus = normalizeUpperToken(req.body?.status);
+      const nextStatus = ["IN_PROGRESS", "CLOSED"].includes(requestedStatus) ? requestedStatus : "IN_PROGRESS";
+      await db.none(
+        `
+        update church_prayer_requests
+        set status=$3,
+            pastoral_reply=$5,
+            pastoral_replied_by=$4,
+            pastoral_replied_at=now(),
+            closed_at=case when $3='CLOSED' then coalesce(closed_at, now()) else closed_at end,
+            closed_by=case when $3='CLOSED' then $4 else closed_by end,
+            updated_at=now()
+        where church_id=$1 and id=$2
+        `,
+        [churchId, requestId, nextStatus, req.user?.id || null, message]
+      );
+
+      await createNotification({
+        churchId,
+        memberId: beforeRow.memberPk,
+        type: "PRAYER_REQUEST_REPLY",
+        title: "Pastoral reply",
+        body: message,
+        data: {
+          churchId,
+          prayerRequestId: requestId,
+          status: nextStatus,
+        },
+        sendPush: true,
+      });
+
+      const afterRow = await loadPrayerRequestWithNames(churchId, requestId);
+      const access = getChurchLifeAccess(req);
+      await writeChurchLifeAuditLog({
+        churchId,
+        actorMemberId: req.user?.id || null,
+        actorRole: req.user?.role || null,
+        action: "PRAYER_REPLY_SENT",
+        entityType: "PRAYER_REQUEST",
+        entityId: requestId,
+        entityRef: beforeRow?.memberId || null,
+        before: { status: beforeRow?.status || null },
+        after: { status: afterRow?.status || null },
+        meta: { route: "admin/church-life/prayer-requests/:requestId/reply" },
+      });
+
+      return res.json({
+        ok: true,
+        prayerRequest: redactPrayerContent(normalizePrayerRequestRow(afterRow), access),
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church Life prayer inbox is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/prayer] reply error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -20016,6 +21782,9 @@ router.patch(
           visibility,
           subject,
           message,
+          pastoral_reply as "pastoralReply",
+          pastoral_replied_at as "pastoralRepliedAt",
+          pastoral_replied_by as "pastoralRepliedBy",
           status,
           coalesce(assigned_team, case when assigned_role = 'PASTOR' then 'PASTORAL' else assigned_role end) as "assignedTeam",
           coalesce(assigned_to_user_id, assigned_member_id) as "assignedToUserId",
@@ -20041,6 +21810,9 @@ router.patch(
           pr.visibility,
           pr.subject,
           pr.message,
+          pr.pastoral_reply as "pastoralReply",
+          pr.pastoral_replied_at as "pastoralRepliedAt",
+          pr.pastoral_replied_by as "pastoralRepliedBy",
           pr.status,
           coalesce(pr.assigned_team, case when pr.assigned_role = 'PASTOR' then 'PASTORAL' else pr.assigned_role end) as "assignedTeam",
           coalesce(pr.assigned_to_user_id, pr.assigned_member_id) as "assignedToUserId",
@@ -26591,6 +28363,27 @@ router.get(
         params.push(campusId);
         idx += 1;
       }
+      where.push(`(f.member_pk is null or lower(coalesce(m.role, 'member')) = 'member')`);
+      where.push(`
+        not (
+          f.member_pk is not null
+          and f.status in ('OPEN','IN_PROGRESS')
+          and f.followup_type = 'CARE'
+          and (
+            coalesce(f.details, '') like '%[AUTO_RULE:MISSED_3_WEEKS]%'
+            or coalesce(f.details, '') like '%[AUTO_RULE:AT_RISK_PREDICTED]%'
+            or f.title ilike '%missed%week%'
+            or f.title ilike '%at-risk%'
+          )
+          and exists (
+            select 1
+            from church_checkins ci
+            where ci.church_id = f.church_id
+              and ci.member_pk = f.member_pk
+              and ci.checked_in_at >= coalesce(f.created_at, now())
+          )
+        )
+      `);
       params.push(limit);
 
       const rows = await db.manyOrNone(
@@ -26604,6 +28397,7 @@ router.get(
           f.member_pk as "memberPk",
           f.member_id as "memberId",
           m.full_name as "personName",
+          lower(coalesce(m.role, 'member')) as "memberRole",
           m.phone as "memberPhone",
           m.email as "memberEmail",
           (${buildVisitorMemberSql("m", "mp")} or nullif(btrim(coalesce(f.visitor_name, '')), '') is not null)::boolean as "isVisitorProfile",
@@ -28533,21 +30327,62 @@ router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("d
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
 
-    const rows = await db.manyOrNone(
-      `
-      select f.code, f.name, coalesce(sum(case when ${NON_TICKET_INTENT_SQL} then t.amount else 0 end),0)::numeric(12,2) as total
-      from funds f
-      left join transactions t on t.fund_id=f.id and t.church_id=f.church_id
-      left join payment_intents pi on pi.id = t.payment_intent_id
-      where f.church_id=$1
-      group by f.code, f.name
-      order by f.name asc
-      `,
-      [churchId]
-    );
+    const [rows, summary] = await Promise.all([
+      db.manyOrNone(
+        `
+        select
+          f.code,
+          f.name,
+          coalesce(sum(case when ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL} then t.amount else 0 end),0)::numeric(12,2) as total
+        from funds f
+        left join transactions t on t.fund_id=f.id and t.church_id=f.church_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where f.church_id=$1
+        group by f.code, f.name
+        order by f.name asc
+        `,
+        [churchId, STATEMENT_DEFAULT_STATUSES]
+      ),
+      db.one(
+        `
+        with bounds as (
+          select
+            date_trunc('month', now()) as this_month_start,
+            (date_trunc('month', now()) + interval '1 month') as next_month_start
+        )
+        select
+          coalesce(sum(case when ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL} then t.amount else 0 end),0)::numeric(12,2) as "allTimeTotal",
+          coalesce(
+            sum(
+              case
+                when ${TX_STATUS_EXPR} = any($2)
+                  and ${NON_TICKET_INTENT_SQL}
+                  and t.created_at >= b.this_month_start
+                  and t.created_at < b.next_month_start
+                then t.amount
+                else 0
+              end
+            ),
+            0
+          )::numeric(12,2) as "currentMonthTotal"
+        from transactions t
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        cross join bounds b
+        where t.church_id = $1
+        `,
+        [churchId, STATEMENT_DEFAULT_STATUSES]
+      ),
+    ]);
 
     const grand = rows.reduce((acc, r) => acc + Number(r.total), 0);
-    res.json({ totals: rows, grandTotal: grand.toFixed(2) });
+    res.json({
+      totals: rows,
+      grandTotal: grand.toFixed(2),
+      summary: {
+        allTimeTotal: Number(summary?.allTimeTotal || 0),
+        currentMonthTotal: Number(summary?.currentMonthTotal || 0),
+      },
+    });
   } catch (err) {
     console.error("[admin/dashboard/totals] error", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
@@ -28670,38 +30505,107 @@ router.get(
       const source = typeof req.query?.source === "string" ? req.query.source.trim().toUpperCase() : "";
       const search = typeof req.query?.search === "string" ? req.query.search.trim() : "";
 
-      const where = ["d.church_id = $1"];
-      const params = [churchId];
-      let idx = 2;
+      const where = ["1=1"];
+      const filterParams = [];
+      let idx = 3;
 
       if (source) {
-        params.push(source);
-        where.push(`upper(coalesce(d.last_source, '')) = $${idx}`);
+        filterParams.push(source);
+        where.push(`d.last_source = $${idx}`);
         idx += 1;
       }
 
       if (search) {
-        params.push(`%${search}%`);
+        filterParams.push(`%${search}%`);
         where.push(
           `(coalesce(d.full_name, '') ilike $${idx} or coalesce(d.email, '') ilike $${idx} or coalesce(d.phone, '') ilike $${idx})`
         );
         idx += 1;
       }
 
+      const donorBaseSql = `
+        with donor_base as (
+          select
+            case
+              when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed')
+                then null
+              else coalesce(
+              nullif(lower(coalesce(pi.payer_email, '')), ''),
+              nullif(coalesce(pi.payer_phone, ''), ''),
+              nullif(coalesce(pi.member_phone, ''), ''),
+              nullif(lower(coalesce(pi.payer_name, pi.member_name, '')), ''),
+              nullif(lower(coalesce(t.payer_name, '')), ''),
+              nullif(coalesce(t.payer_phone, ''), ''),
+              t.reference
+              )
+            end as donor_key,
+            coalesce(
+              nullif(pi.payer_name, ''),
+              nullif(pi.member_name, ''),
+              nullif(t.payer_name, ''),
+              'Donor'
+            ) as full_name,
+            nullif(lower(coalesce(pi.payer_email, '')), '') as email,
+            coalesce(
+              nullif(pi.payer_phone, ''),
+              nullif(pi.member_phone, ''),
+              nullif(t.payer_phone, '')
+            ) as phone,
+            upper(
+              coalesce(
+                nullif(pi.source, ''),
+                nullif(pi.payer_type, ''),
+                nullif(t.channel, ''),
+                nullif(t.provider, ''),
+                'UNKNOWN'
+              )
+            ) as last_source,
+            t.payment_intent_id as payment_intent_id,
+            t.id as transaction_id,
+            coalesce(t.amount, 0)::numeric(12,2) as amount,
+            t.created_at
+          from transactions t
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1
+            and ${TX_STATUS_EXPR} = any($2)
+            and ${NON_TICKET_INTENT_SQL}
+        ),
+        donor_rollup as (
+          select
+            donor_key,
+            (array_agg(nullif(full_name, '') order by created_at desc) filter (where nullif(full_name, '') is not null))[1] as full_name,
+            (array_agg(nullif(email, '') order by created_at desc) filter (where nullif(email, '') is not null))[1] as email,
+            (array_agg(nullif(phone, '') order by created_at desc) filter (where nullif(phone, '') is not null))[1] as phone,
+            min(created_at) as first_given_at,
+            max(created_at) as last_given_at,
+            count(*)::int as giving_count,
+            coalesce(sum(amount), 0)::numeric(14,2) as total_given_amount,
+            (array_agg(last_source order by created_at desc))[1] as last_source,
+            (array_agg(payment_intent_id order by created_at desc))[1] as last_payment_intent_id,
+            (array_agg(transaction_id order by created_at desc))[1] as last_transaction_id,
+            max(created_at) as updated_at
+          from donor_base
+          where donor_key is not null
+          group by donor_key
+        )
+      `;
+
       const countRow = await db.one(
         `
+        ${donorBaseSql}
         select count(*)::int as count
-        from church_donors d
+        from donor_rollup d
         where ${where.join(" and ")}
         `,
-        params
+        [churchId, STATEMENT_DEFAULT_STATUSES, ...filterParams]
       );
 
       const rows = await db.manyOrNone(
         `
+        ${donorBaseSql}
         select
-          d.id,
-          d.church_id as "churchId",
+          d.donor_key as id,
+          $1::uuid as "churchId",
           d.full_name as "fullName",
           d.email,
           d.phone,
@@ -28713,12 +30617,12 @@ router.get(
           d.last_payment_intent_id as "lastPaymentIntentId",
           d.last_transaction_id as "lastTransactionId",
           d.updated_at as "updatedAt"
-        from church_donors d
+        from donor_rollup d
         where ${where.join(" and ")}
         order by d.last_given_at desc, d.updated_at desc
         limit $${idx} offset $${idx + 1}
         `,
-        [...params, limit, offset]
+        [churchId, STATEMENT_DEFAULT_STATUSES, ...filterParams, limit, offset]
       );
 
       return res.json({
@@ -28746,6 +30650,480 @@ router.get(
   }
 );
 
+router.post(
+  "/admin/manual-donations",
+  requireStaff,
+  requireAdminPortalTabsAny("transactions", "dashboard", "statements"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const role = normalizeChurchStaffRole(req.user?.role);
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Only admin and finance roles can record manual donations." });
+      }
+
+      const fundId = typeof req.body?.fundId === "string" ? req.body.fundId.trim() : "";
+      const amount = toCurrencyNumber(req.body?.amount);
+      const donorMode = String(req.body?.donorMode || "ANONYMOUS").trim().toUpperCase();
+      const donorNameInput = typeof req.body?.donorName === "string" ? req.body.donorName.trim() : "";
+      const donationDate =
+        typeof req.body?.donationDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.donationDate.trim())
+          ? req.body.donationDate.trim()
+          : isoTodayDate();
+      const notes = typeof req.body?.notes === "string" ? req.body.notes.trim() : "";
+
+      if (!fundId || !UUID_REGEX.test(fundId)) {
+        return res.status(400).json({ error: "Valid fundId is required." });
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return res.status(400).json({ error: "Valid donation amount is required." });
+      }
+      if (!MANUAL_DONATION_MODES.has(donorMode)) {
+        return res.status(400).json({ error: "donorMode must be ANONYMOUS, UNATTRIBUTED, or NAMED." });
+      }
+      if (donorMode === "NAMED" && !donorNameInput) {
+        return res.status(400).json({ error: "Donor name is required for named donations." });
+      }
+
+      const fund = await db.oneOrNone(`select id, code, name, active from funds where id=$1 and church_id=$2`, [fundId, churchId]);
+      const church = await db.oneOrNone(`select id, name from churches where id=$1`, [churchId]);
+      if (!fund?.id || !church?.id) {
+        return res.status(404).json({ error: "Church or fund not found." });
+      }
+      if (!fund.active) {
+        return res.status(400).json({ error: "Fund is inactive." });
+      }
+
+      const payerName =
+        donorMode === "NAMED"
+          ? donorNameInput
+          : donorMode === "UNATTRIBUTED"
+          ? "Unattributed donation"
+          : null;
+      const payerType =
+        donorMode === "NAMED"
+          ? "donor"
+          : donorMode === "UNATTRIBUTED"
+          ? "unattributed"
+          : "anonymous";
+      const reference = makeCashReference();
+      const mPaymentId = makeMpaymentId();
+      const itemName = `${church.name} - ${fund.name} (Manual donation)`
+        .normalize("NFKD")
+        .replace(/[^\x20-\x7E]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 100);
+
+      const result = await db.tx(async (t) => {
+        const intent = await t.one(
+          `
+          insert into payment_intents (
+            church_id, fund_id, amount, currency, status, provider,
+            payer_name, payer_phone, payer_email, payer_type, channel, item_name, m_payment_id,
+            platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
+            superadmin_cut_amount, superadmin_cut_pct, service_date, notes, source, updated_at
+          ) values (
+            $1,$2,$3,'ZAR','CONFIRMED','manual',
+            $4,null,null,$5,'manual',$6,$7,
+            0,0,0,$3,
+            0,0,$8,$9,$10,now()
+          )
+          returning *
+          `,
+          [
+            churchId,
+            fundId,
+            amount,
+            payerName,
+            payerType,
+            itemName,
+            mPaymentId,
+            donationDate,
+            notes || null,
+            ADMIN_MANUAL_DONATION_SOURCE,
+          ]
+        );
+
+        const tx = await t.one(
+          `
+          insert into transactions (
+            church_id, fund_id, payment_intent_id, amount,
+            platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
+            superadmin_cut_amount, superadmin_cut_pct,
+            payer_name, payer_phone, payer_email, payer_type,
+            reference, channel, provider, provider_payment_id, created_at
+          ) values (
+            $1,$2,$3,$4,
+            0,0,0,$4,
+            0,0,
+            $5,null,null,$6,
+            $7,'manual','manual',null,now()
+          )
+          returning id, reference, created_at
+          `,
+          [churchId, fundId, intent.id, amount, payerName, payerType, reference]
+        );
+
+        return { intent, tx };
+      });
+
+      return res.status(201).json({
+        ok: true,
+        transaction: {
+          reference: result.tx.reference,
+          paymentIntentId: result.intent.id,
+          transactionId: result.tx.id,
+          amount,
+          donorMode,
+          fundId,
+          fundName: fund.name,
+          createdAt: result.tx.created_at,
+        },
+      });
+    } catch (err) {
+      console.error("[admin/manual-donations] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/statement-imports",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const role = normalizeChurchStaffRole(req.user?.role);
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Only admin and finance roles can import statement rows." });
+      }
+
+      const fundId = typeof req.body?.fundId === "string" ? req.body.fundId.trim() : "";
+      const donationMode = String(req.body?.donationMode || "UNATTRIBUTED").trim().toUpperCase();
+      const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 5000) : [];
+      if (!fundId || !UUID_REGEX.test(fundId)) {
+        return res.status(400).json({ error: "Valid fundId is required." });
+      }
+      if (!["UNATTRIBUTED", "ANONYMOUS"].includes(donationMode)) {
+        return res.status(400).json({ error: "donationMode must be UNATTRIBUTED or ANONYMOUS." });
+      }
+      if (!rows.length) {
+        return res.status(400).json({ error: "Statement rows are required." });
+      }
+
+      const activeFunds = await db.any(
+        `select id, code, name, active from funds where church_id=$1 and coalesce(active, true) = true`,
+        [churchId]
+      );
+      const fundsById = new Map(activeFunds.map((row) => [String(row.id), row]));
+      const fund = fundsById.get(fundId) || null;
+      const church = await db.oneOrNone(`select id, name from churches where id=$1`, [churchId]);
+      if (!fund?.id || !church?.id) {
+        return res.status(404).json({ error: "Church or fund not found." });
+      }
+
+      let importedIncomeCount = 0;
+      let importedExpenseCount = 0;
+      let skippedCount = 0;
+
+      await db.tx(async (t) => {
+        for (const rawRow of rows) {
+          const date =
+            typeof rawRow?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawRow.date.trim())
+              ? rawRow.date.trim()
+              : isoTodayDate();
+          const description = typeof rawRow?.description === "string" ? rawRow.description.trim().slice(0, 500) : "";
+          const reference = typeof rawRow?.reference === "string" ? rawRow.reference.trim().slice(0, 120) : "";
+          const incomeAmount = toCurrencyNumber(rawRow?.incomeAmount);
+          const expenseAmount = toCurrencyNumber(rawRow?.expenseAmount);
+          const skipReason = typeof rawRow?.skipReason === "string" ? rawRow.skipReason.trim().toUpperCase().slice(0, 80) : "";
+          const skipImport = rawRow?.skipImport === true || skipReason === "PAYSTACK_SETTLEMENT";
+          const rowFundId = typeof rawRow?.fundId === "string" && UUID_REGEX.test(rawRow.fundId.trim()) ? rawRow.fundId.trim() : "";
+          const rowFund = fundsById.get(rowFundId) || fund;
+          const expenseCategory =
+            typeof rawRow?.expenseCategory === "string" && rawRow.expenseCategory.trim()
+              ? rawRow.expenseCategory.trim().slice(0, 120)
+              : "Bank statement";
+
+          if (skipImport) {
+            skippedCount += 1;
+            continue;
+          }
+
+          if (incomeAmount > 0) {
+            if (!rowFund?.id) {
+              skippedCount += 1;
+              continue;
+            }
+            const note = [`Statement import`, description, reference].filter(Boolean).join(" · ").slice(0, 1000);
+            const existingIntent = await t.oneOrNone(
+              `
+              select id
+              from payment_intents
+              where church_id = $1
+                and fund_id = $2
+                and source = $3
+                and service_date = $4::date
+                and amount = $5
+                and coalesce(notes,'') = $6
+              limit 1
+              `,
+              [churchId, rowFund.id, ADMIN_STATEMENT_IMPORT_SOURCE, date, incomeAmount, note]
+            );
+            if (existingIntent?.id) {
+              skippedCount += 1;
+            } else {
+              const payerType = donationMode === "ANONYMOUS" ? "anonymous" : "unattributed";
+              const payerName = donationMode === "ANONYMOUS" ? null : "Unattributed statement income";
+              const itemName = `${church.name} - ${rowFund.name} (Statement import)`
+                .normalize("NFKD")
+                .replace(/[^\x20-\x7E]/g, "")
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 100);
+              const intent = await t.one(
+                `
+                insert into payment_intents (
+                  church_id, fund_id, amount, currency, status, provider,
+                  payer_name, payer_phone, payer_email, payer_type, channel, item_name, m_payment_id,
+                  platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
+                  superadmin_cut_amount, superadmin_cut_pct, service_date, notes, source, updated_at
+                ) values (
+                  $1,$2,$3,'ZAR','CONFIRMED','manual',
+                  $4,null,null,$5,'manual',$6,$7,
+                  0,0,0,$3,
+                  0,0,$8,$9,$10,now()
+                )
+                returning id
+                `,
+                [
+                  churchId,
+                  rowFund.id,
+                  incomeAmount,
+                  payerName,
+                  payerType,
+                  itemName,
+                  makeMpaymentId(),
+                  date,
+                  note || null,
+                  ADMIN_STATEMENT_IMPORT_SOURCE,
+                ]
+              );
+              await t.none(
+                `
+                insert into transactions (
+                  church_id, fund_id, payment_intent_id, amount,
+                  platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
+                  superadmin_cut_amount, superadmin_cut_pct,
+                  payer_name, payer_phone, payer_email, payer_type,
+                  reference, channel, provider, provider_payment_id, created_at
+                ) values (
+                  $1,$2,$3,$4,
+                  0,0,0,$4,
+                  0,0,
+                  $5,null,null,$6,
+                  $7,'manual','manual',null,now()
+                )
+                `,
+                [
+                  churchId,
+                  rowFund.id,
+                  intent.id,
+                  incomeAmount,
+                  payerName,
+                  payerType,
+                  reference || makeCashReference(),
+                ]
+              );
+              importedIncomeCount += 1;
+            }
+          }
+
+          if (expenseAmount > 0) {
+            const existingExpense = await t.oneOrNone(
+              `
+              select id
+              from church_expenses
+              where church_id = $1
+                and expense_date = $2::date
+                and amount = $3
+                and coalesce(reference,'') = $4
+                and coalesce(description,'') = $5
+              limit 1
+              `,
+              [churchId, date, expenseAmount, reference || "", description || ""]
+            );
+            if (existingExpense?.id) {
+              skippedCount += 1;
+            } else {
+              await t.none(
+                `
+                insert into church_expenses (
+                  church_id, amount, category, payee, description, reference, source, expense_date, notes, created_by
+                ) values (
+                  $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,$10
+                )
+                `,
+                [
+                  churchId,
+                  expenseAmount,
+                  expenseCategory,
+                  description.slice(0, 180),
+                  description,
+                  reference,
+                  ADMIN_STATEMENT_IMPORT_SOURCE,
+                  date,
+                  "Imported from bank statement",
+                  req.user.id,
+                ]
+              );
+              importedExpenseCount += 1;
+            }
+          }
+        }
+      });
+
+      return res.status(201).json({
+        ok: true,
+        summary: {
+          importedIncomeCount,
+          importedExpenseCount,
+          skippedCount,
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01") {
+        return res.status(503).json({ error: "Statement import is not available yet. Run migrations and retry.", code: "STATEMENT_IMPORT_NOT_READY" });
+      }
+      console.error("[admin/statement-imports] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/expenses",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const limit = Math.min(Math.max(Number(req.query.limit || 12), 1), 100);
+      const offset = Math.max(Number(req.query.offset || 0), 0);
+      const search = typeof req.query?.search === "string" ? req.query.search.trim() : "";
+
+      const where = ["church_id = $1"];
+      const params = [churchId];
+      let idx = 2;
+      if (search) {
+        params.push(`%${search}%`);
+        where.push(`(coalesce(payee, '') ilike $${idx} or coalesce(description, '') ilike $${idx} or coalesce(category, '') ilike $${idx} or coalesce(reference, '') ilike $${idx})`);
+        idx += 1;
+      }
+
+      const countRow = await db.one(
+        `select count(*)::int as count from church_expenses where ${where.join(" and ")}`,
+        params
+      );
+
+      const rows = await db.manyOrNone(
+        `
+        select
+          id,
+          amount,
+          category,
+          payee,
+          description,
+          reference,
+          source,
+          expense_date as "expenseDate",
+          notes,
+          created_by as "createdBy",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        from church_expenses
+        where ${where.join(" and ")}
+        order by expense_date desc, created_at desc
+        limit $${idx} offset $${idx + 1}
+        `,
+        [...params, limit, offset]
+      );
+
+      return res.json({
+        expenses: rows.map((row) => ({ ...row, amount: Number(row.amount || 0) })),
+        meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01") {
+        return res.status(503).json({ error: "Expenses are not available yet. Run migrations and retry.", code: "CHURCH_EXPENSES_NOT_READY" });
+      }
+      console.error("[admin/expenses] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/expenses",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const amount = toCurrencyNumber(req.body?.amount);
+      const category = typeof req.body?.category === "string" ? req.body.category.trim().slice(0, 120) : "";
+      const payee = typeof req.body?.payee === "string" ? req.body.payee.trim().slice(0, 180) : "";
+      const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 500) : "";
+      const reference = typeof req.body?.reference === "string" ? req.body.reference.trim().slice(0, 120) : "";
+      const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 1000) : "";
+      const source = typeof req.body?.source === "string" ? req.body.source.trim().toUpperCase().slice(0, 80) : "MANUAL";
+      const expenseDate =
+        typeof req.body?.expenseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.expenseDate.trim())
+          ? req.body.expenseDate.trim()
+          : isoTodayDate();
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return res.status(400).json({ error: "Valid expense amount is required." });
+      }
+      if (!category && !payee && !description) {
+        return res.status(400).json({ error: "Add a category, payee, or description for this expense." });
+      }
+
+      const row = await db.one(
+        `
+        insert into church_expenses (
+          church_id, amount, category, payee, description, reference, source, expense_date, notes, created_by
+        ) values (
+          $1,$2,nullif($3,''),nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,nullif($9,''),$10
+        )
+        returning
+          id, amount, category, payee, description, reference, source,
+          expense_date as "expenseDate", notes, created_by as "createdBy", created_at as "createdAt"
+        `,
+        [churchId, amount, category, payee, description, reference, source || "MANUAL", expenseDate, notes, req.user.id]
+      );
+
+      return res.status(201).json({ ok: true, expense: { ...row, amount: Number(row.amount || 0) } });
+    } catch (err) {
+      if (err?.code === "42P01") {
+        return res.status(503).json({ error: "Expenses are not available yet. Run migrations and retry.", code: "CHURCH_EXPENSES_NOT_READY" });
+      }
+      console.error("[admin/expenses] create error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabsAny("growth"), async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -28765,7 +31143,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
       ),
       agg as (
         select
-          date_trunc('week', t.created_at)::date as week_start,
+          date_trunc('week', ${TX_EFFECTIVE_DATE_SQL})::date as week_start,
           coalesce(sum(t.amount),0)::numeric(12,2) as amount_total,
           count(*)::int as tx_count
         from transactions t
@@ -28773,7 +31151,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
         where t.church_id = $1
           and ${TX_STATUS_EXPR} = any($3)
           and ${NON_TICKET_INTENT_SQL}
-          and t.created_at >= (select min(week_start)::timestamp from series)
+          and ${TX_EFFECTIVE_DATE_SQL} >= (select min(week_start) from series)
         group by 1
       )
       select
@@ -28796,17 +31174,17 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
           (date_trunc('month', now()) - interval '1 month') as prev_start
       )
       select
-        coalesce(sum(case when t.created_at >= b.this_start and t.created_at < b.next_start then t.amount end),0)::numeric(12,2) as "thisMonthAmount",
-        coalesce(sum(case when t.created_at >= b.prev_start and t.created_at < b.this_start then t.amount end),0)::numeric(12,2) as "previousMonthAmount",
-        count(case when t.created_at >= b.this_start and t.created_at < b.next_start then 1 end)::int as "thisMonthTransactions",
-        count(case when t.created_at >= b.prev_start and t.created_at < b.this_start then 1 end)::int as "previousMonthTransactions",
+        coalesce(sum(case when ${TX_EFFECTIVE_DATE_SQL} >= b.this_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.next_start::date then t.amount end),0)::numeric(12,2) as "thisMonthAmount",
+        coalesce(sum(case when ${TX_EFFECTIVE_DATE_SQL} >= b.prev_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.this_start::date then t.amount end),0)::numeric(12,2) as "previousMonthAmount",
+        count(case when ${TX_EFFECTIVE_DATE_SQL} >= b.this_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.next_start::date then 1 end)::int as "thisMonthTransactions",
+        count(case when ${TX_EFFECTIVE_DATE_SQL} >= b.prev_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.this_start::date then 1 end)::int as "previousMonthTransactions",
         count(distinct case
-          when t.created_at >= b.this_start and t.created_at < b.next_start
+          when ${TX_EFFECTIVE_DATE_SQL} >= b.this_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.next_start::date
           then coalesce(nullif(lower(pi.payer_email),''), nullif(pi.payer_phone,''), nullif(lower(pi.payer_name),''), t.reference)
           else null
         end)::int as "thisMonthDonors",
         count(distinct case
-          when t.created_at >= b.prev_start and t.created_at < b.this_start
+          when ${TX_EFFECTIVE_DATE_SQL} >= b.prev_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.this_start::date
           then coalesce(nullif(lower(pi.payer_email),''), nullif(pi.payer_phone,''), nullif(lower(pi.payer_name),''), t.reference)
           else null
         end)::int as "previousMonthDonors"
@@ -28850,12 +31228,221 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
       if (!(err?.code === "42P01" || err?.code === "42703")) throw err;
     }
 
+    let expenses = {
+      thisMonthExpenses: 0,
+      previousMonthExpenses: 0,
+    };
+    try {
+      const expenseRaw = await db.one(
+        `
+        with bounds as (
+          select
+            date_trunc('month', now()) as this_start,
+            (date_trunc('month', now()) + interval '1 month') as next_start,
+            (date_trunc('month', now()) - interval '1 month') as prev_start
+        )
+        select
+          coalesce(sum(case when e.expense_date >= b.this_start::date and e.expense_date < b.next_start::date then e.amount end),0)::numeric(12,2) as "thisMonthExpenses",
+          coalesce(sum(case when e.expense_date >= b.prev_start::date and e.expense_date < b.this_start::date then e.amount end),0)::numeric(12,2) as "previousMonthExpenses"
+        from church_expenses e
+        cross join bounds b
+        where e.church_id = $1
+        `,
+        [churchId]
+      );
+      expenses = {
+        thisMonthExpenses: Number(expenseRaw.thisMonthExpenses || 0),
+        previousMonthExpenses: Number(expenseRaw.previousMonthExpenses || 0),
+      };
+    } catch (err) {
+      if (!(err?.code === "42P01" || err?.code === "42703")) throw err;
+    }
+
+    let monthlyTrendRows = [];
+    try {
+      monthlyTrendRows = await db.manyOrNone(
+        `
+        with series as (
+          select generate_series(
+            (date_trunc('month', now()) - interval '11 months')::date,
+            date_trunc('month', now())::date,
+            interval '1 month'
+          )::date as month_start
+        ),
+        giving as (
+          select
+            date_trunc('month', ${TX_EFFECTIVE_DATE_SQL})::date as month_start,
+            coalesce(sum(t.amount),0)::numeric(12,2) as income_amount,
+            count(*)::int as tx_count
+          from transactions t
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1
+            and ${TX_STATUS_EXPR} = any($2)
+            and ${NON_TICKET_INTENT_SQL}
+            and ${TX_EFFECTIVE_DATE_SQL} >= (select min(month_start) from series)
+          group by 1
+        ),
+        expenses as (
+          select
+            date_trunc('month', e.expense_date)::date as month_start,
+            coalesce(sum(e.amount),0)::numeric(12,2) as expense_amount,
+            count(*)::int as expense_count
+          from church_expenses e
+          where e.church_id = $1
+            and e.expense_date >= (select min(month_start) from series)
+          group by 1
+        )
+        select
+          s.month_start as "monthStart",
+          coalesce(g.income_amount,0)::numeric(12,2) as income,
+          coalesce(e.expense_amount,0)::numeric(12,2) as expenses,
+          (coalesce(g.income_amount,0) - coalesce(e.expense_amount,0))::numeric(12,2) as net,
+          coalesce(g.tx_count,0)::int as "transactionCount",
+          coalesce(e.expense_count,0)::int as "expenseCount"
+        from series s
+        left join giving g on g.month_start = s.month_start
+        left join expenses e on e.month_start = s.month_start
+        order by s.month_start asc
+        `,
+        [churchId, STATEMENT_DEFAULT_STATUSES]
+      );
+    } catch (err) {
+      if (!(err?.code === "42P01" || err?.code === "42703")) throw err;
+      // church_expenses table missing — rerun without expenses so monthly giving still renders
+      try {
+        monthlyTrendRows = await db.manyOrNone(
+          `
+          with series as (
+            select generate_series(
+              (date_trunc('month', now()) - interval '11 months')::date,
+              date_trunc('month', now())::date,
+              interval '1 month'
+            )::date as month_start
+          ),
+          giving as (
+            select
+              date_trunc('month', ${TX_EFFECTIVE_DATE_SQL})::date as month_start,
+              coalesce(sum(t.amount),0)::numeric(12,2) as income_amount,
+              count(*)::int as tx_count
+            from transactions t
+            left join payment_intents pi on pi.id = t.payment_intent_id
+            where t.church_id = $1
+              and ${TX_STATUS_EXPR} = any($2)
+              and ${NON_TICKET_INTENT_SQL}
+              and ${TX_EFFECTIVE_DATE_SQL} >= (select min(month_start) from series)
+            group by 1
+          )
+          select
+            s.month_start as "monthStart",
+            coalesce(g.income_amount,0)::numeric(12,2) as income,
+            0::numeric(12,2) as expenses,
+            coalesce(g.income_amount,0)::numeric(12,2) as net,
+            coalesce(g.tx_count,0)::int as "transactionCount",
+            0::int as "expenseCount"
+          from series s
+          left join giving g on g.month_start = s.month_start
+          order by s.month_start asc
+          `,
+          [churchId, STATEMENT_DEFAULT_STATUSES]
+        );
+      } catch {
+        monthlyTrendRows = [];
+      }
+    }
+
     const thisMonthAmount = Number(monthly.thisMonthAmount || 0);
     const previousMonthAmount = Number(monthly.previousMonthAmount || 0);
+    const thisMonthExpenses = Number(expenses.thisMonthExpenses || 0);
+    const previousMonthExpenses = Number(expenses.previousMonthExpenses || 0);
     const thisMonthDonors = Number(monthly.thisMonthDonors || 0);
     const previousMonthDonors = Number(monthly.previousMonthDonors || 0);
     const thisMonthTransactions = Number(monthly.thisMonthTransactions || 0);
     const previousMonthTransactions = Number(monthly.previousMonthTransactions || 0);
+    const thisMonthNet = toCurrencyNumber(thisMonthAmount - thisMonthExpenses);
+    const previousMonthNet = toCurrencyNumber(previousMonthAmount - previousMonthExpenses);
+    const projectionNow = new Date();
+    const projectionDaysElapsed = Math.max(1, projectionNow.getUTCDate());
+    const projectionDaysInMonth = new Date(
+      Date.UTC(projectionNow.getUTCFullYear(), projectionNow.getUTCMonth() + 1, 0)
+    ).getUTCDate();
+    const projectMonthValue = (currentValue) => {
+      const current = Number(currentValue || 0);
+      if (current > 0) return toCurrencyNumber((current / projectionDaysElapsed) * projectionDaysInMonth);
+      return 0;
+    };
+    const projectedThisMonthAmount = projectMonthValue(thisMonthAmount);
+    const projectedThisMonthExpenses = projectMonthValue(thisMonthExpenses);
+    const projectedThisMonthNet = toCurrencyNumber(projectedThisMonthAmount - projectedThisMonthExpenses);
+    const projectionBasis =
+      thisMonthAmount > 0 || thisMonthExpenses > 0 ? "current_month_pace" : "not_enough_current_month_data";
+
+    const providerBreakdownRows = await db.manyOrNone(
+      `
+      with bounds as (
+        select date_trunc('month', now()) as this_start,
+               (date_trunc('month', now()) + interval '1 month') as next_start
+      )
+      select
+        coalesce(nullif(lower(t.provider), ''), 'unknown') as provider,
+        coalesce(sum(t.amount), 0)::numeric(12,2) as amount,
+        count(*)::int as count
+      from transactions t
+      left join payment_intents pi on pi.id = t.payment_intent_id
+      cross join bounds b
+      where t.church_id = $1
+        and ${TX_EFFECTIVE_DATE_SQL} >= b.this_start::date
+        and ${TX_EFFECTIVE_DATE_SQL} < b.next_start::date
+        and ${TX_STATUS_EXPR} = any($2)
+        and ${NON_TICKET_INTENT_SQL}
+      group by coalesce(nullif(lower(t.provider), ''), 'unknown')
+      order by amount desc
+      `,
+      [churchId, STATEMENT_DEFAULT_STATUSES]
+    );
+
+    const pendingCashRow = await db.oneOrNone(
+      `
+      with bounds as (
+        select date_trunc('month', now()) as this_start,
+               (date_trunc('month', now()) + interval '1 month') as next_start
+      )
+      select
+        coalesce(sum(pi.amount), 0)::numeric(12,2) as amount,
+        count(*)::int as count
+      from payment_intents pi
+      left join transactions t on t.payment_intent_id = pi.id
+      cross join bounds b
+      where pi.church_id = $1
+        and t.id is null
+        and lower(coalesce(pi.provider, '')) = 'cash'
+        and pi.created_at >= b.this_start
+        and pi.created_at < b.next_start
+        and upper(coalesce(pi.status, 'PENDING')) not in ('PAID','CONFIRMED','COMPLETED','REJECTED','CANCELLED')
+      `,
+      [churchId]
+    );
+
+    const anonymousGivingRow = await db.oneOrNone(
+      `
+      with bounds as (
+        select date_trunc('month', now()) as this_start,
+               (date_trunc('month', now()) + interval '1 month') as next_start
+      )
+      select
+        coalesce(sum(t.amount), 0)::numeric(12,2) as amount,
+        count(*)::int as count
+      from transactions t
+      left join payment_intents pi on pi.id = t.payment_intent_id
+      cross join bounds b
+      where t.church_id = $1
+        and ${TX_EFFECTIVE_DATE_SQL} >= b.this_start::date
+        and ${TX_EFFECTIVE_DATE_SQL} < b.next_start::date
+        and ${TX_STATUS_EXPR} = any($2)
+        and ${NON_TICKET_INTENT_SQL}
+        and lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed')
+      `,
+      [churchId, STATEMENT_DEFAULT_STATUSES]
+    );
 
     const now = new Date();
     const thisMonthLabel = new Intl.DateTimeFormat("en-ZA", {
@@ -28874,6 +31461,18 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
         thisMonthAmount,
         previousMonthAmount,
         amountChangePct: calcPercentChange(thisMonthAmount, previousMonthAmount),
+        thisMonthExpenses,
+        previousMonthExpenses,
+        expenseChangePct: calcPercentChange(thisMonthExpenses, previousMonthExpenses),
+        thisMonthNet,
+        previousMonthNet,
+        netChangePct: calcPercentChange(thisMonthNet, previousMonthNet),
+        projectedThisMonthAmount,
+        projectedThisMonthExpenses,
+        projectedThisMonthNet,
+        projectionBasis,
+        projectionDaysElapsed,
+        projectionDaysInMonth,
         thisMonthDonors,
         previousMonthDonors,
         donorChangePct: calcPercentChange(thisMonthDonors, previousMonthDonors),
@@ -28885,6 +31484,19 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
         activeRecurringCount: recurring.activeRecurringCount,
         monthlyRecurringGross: recurring.monthlyRecurringGross,
         monthlyRecurringDonation: recurring.monthlyRecurringDonation,
+        providerBreakdown: providerBreakdownRows.map((row) => ({
+          provider: row.provider || "unknown",
+          amount: Number(row.amount || 0),
+          count: Number(row.count || 0),
+        })),
+        pendingCash: {
+          amount: Number(pendingCashRow?.amount || 0),
+          count: Number(pendingCashRow?.count || 0),
+        },
+        anonymousGiving: {
+          amount: Number(anonymousGivingRow?.amount || 0),
+          count: Number(anonymousGivingRow?.count || 0),
+        },
       },
       labels: {
         thisMonth: thisMonthLabel,
@@ -28894,6 +31506,14 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
         weekStart: formatDateIsoLike(row.weekStart),
         amount: Number(row.amount || 0),
         transactionCount: Number(row.transactionCount || 0),
+      })),
+      monthlyTrend: monthlyTrendRows.map((row) => ({
+        monthStart: formatDateIsoLike(row.monthStart),
+        income: Number(row.income || 0),
+        expenses: Number(row.expenses || 0),
+        net: Number(row.net || 0),
+        transactionCount: Number(row.transactionCount || 0),
+        expenseCount: Number(row.expenseCount || 0),
       })),
       meta: {
         weeks,
@@ -28936,14 +31556,15 @@ router.get(
     });
     const params = [...filterParams];
     let paramIndex = nextParamIndex;
+    const mergedPageFetchLimit = limit + offset;
 
-    params.push(limit);
+    params.push(mergedPageFetchLimit);
     const limitIdx = paramIndex;
     paramIndex++;
-    params.push(offset);
+    params.push(0);
     const offsetIdx = paramIndex;
 
-    const rows = await db.manyOrNone(
+    const baseRows = await db.manyOrNone(
       `
       select
         t.id,
@@ -28999,9 +31620,137 @@ router.get(
       filterParams
     );
 
+    const pendingWhere = [
+      "pi.church_id = $1",
+      "tx_existing.id is null",
+      `${PI_SOURCE_UPPER_SQL} <> '${CHURCH_EVENT_TICKET_SOURCE}'`,
+      "upper(coalesce(pi.status, 'PENDING')) not in ('PAID','CONFIRMED','COMPLETED')",
+    ];
+    const pendingParams = [churchId];
+    let pendingParamIndex = 2;
+
+    if (fundId) {
+      pendingParams.push(fundId);
+      pendingWhere.push(`pi.fund_id = $${pendingParamIndex}`);
+      pendingParamIndex++;
+    }
+
+    if (channel) {
+      const channelKey = String(channel || "").trim().toLowerCase();
+      pendingParams.push(channelKey);
+      if (["payfast", "paystack", "cash", "manual", "simulated"].includes(channelKey)) {
+        pendingWhere.push(`lower(coalesce(pi.provider, '')) = $${pendingParamIndex}`);
+      } else {
+        pendingWhere.push(`lower(coalesce(pi.channel, '')) = $${pendingParamIndex}`);
+      }
+      pendingParamIndex++;
+    }
+
+    if (status) {
+      pendingParams.push(String(status).toUpperCase());
+      pendingWhere.push(`upper(coalesce(pi.status, 'PENDING')) = $${pendingParamIndex}`);
+      pendingParamIndex++;
+    }
+
+    if (typeof search === "string" && search.trim()) {
+      const term = `%${search.trim()}%`;
+      pendingParams.push(term);
+      pendingWhere.push(
+        `(coalesce(pi.m_payment_id, '') ilike $${pendingParamIndex}
+          or coalesce(pi.provider_intent_ref, '') ilike $${pendingParamIndex}
+          or coalesce(pi.payer_name, pi.member_name, '') ilike $${pendingParamIndex}
+          or coalesce(pi.payer_phone, pi.member_phone, '') ilike $${pendingParamIndex})`
+      );
+      pendingParamIndex++;
+    }
+
+    if (from && !Number.isNaN(from.getTime())) {
+      pendingParams.push(from);
+      pendingWhere.push(`pi.created_at >= $${pendingParamIndex}`);
+      pendingParamIndex++;
+    }
+
+    if (to && !Number.isNaN(to.getTime())) {
+      pendingParams.push(to);
+      pendingWhere.push(`pi.created_at <= $${pendingParamIndex}`);
+      pendingParamIndex++;
+    }
+
+    const pendingCountRow = await db.one(
+      `
+      select count(*)::int as count
+      from payment_intents pi
+      join funds f on f.id = pi.fund_id
+      left join transactions tx_existing on tx_existing.payment_intent_id = pi.id
+      left join members ob on ob.id = pi.on_behalf_of_member_id
+      where ${pendingWhere.join(" and ")}
+      `,
+      pendingParams
+    );
+
+    pendingParams.push(mergedPageFetchLimit);
+    const pendingLimitIdx = pendingParamIndex;
+    pendingParamIndex++;
+    pendingParams.push(0);
+    const pendingOffsetIdx = pendingParamIndex;
+
+    const pendingRows = await db.manyOrNone(
+      `
+      select
+        pi.id,
+        pi.id as "paymentIntentId",
+        coalesce(pi.m_payment_id, pi.provider_intent_ref, pi.id::text) as reference,
+        pi.amount,
+        coalesce(pi.platform_fee_amount,0)::numeric(12,2) as "platformFeeAmount",
+        0::numeric(12,2) as "payfastFeeAmount",
+        coalesce(pi.amount,0)::numeric(12,2) as "churchNetAmount",
+        coalesce(pi.amount_gross, pi.amount)::numeric(12,2) as "amountGross",
+        coalesce(pi.superadmin_cut_amount,0)::numeric(12,2) as "superadminCutAmount",
+        pi.channel,
+        pi.provider,
+        pi.provider_payment_id as "providerPaymentId",
+        upper(coalesce(pi.status, 'PENDING')) as status,
+        pi.service_date as "serviceDate",
+        coalesce(pi.cash_verified_by_admin,false) as "cashVerifiedByAdmin",
+        pi.cash_verified_at as "cashVerifiedAt",
+        pi.cash_verified_by as "cashVerifiedBy",
+        pi.cash_verification_note as "cashVerificationNote",
+        pi.created_at as "createdAt",
+        coalesce(pi.payer_name, pi.member_name) as "memberName",
+        coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
+        coalesce(pi.payer_email, null) as "memberEmail",
+        coalesce(pi.payer_type, 'member') as "payerType",
+        ${PI_SOURCE_TEXT_SQL} as "paymentSource",
+        pi.on_behalf_of_member_id as "onBehalfOfMemberId",
+        ob.full_name as "onBehalfOfMemberName",
+        ob.phone as "onBehalfOfMemberPhone",
+        ob.email as "onBehalfOfMemberEmail",
+        f.id as "fundId",
+        ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+        ${TX_FUND_NAME_DISPLAY_SQL} as "fundName"
+      from payment_intents pi
+      join funds f on f.id = pi.fund_id
+      left join transactions tx_existing on tx_existing.payment_intent_id = pi.id
+      left join members ob on ob.id = pi.on_behalf_of_member_id
+      where ${pendingWhere.join(" and ")}
+      order by pi.created_at desc
+      limit $${pendingLimitIdx} offset $${pendingOffsetIdx}
+      `,
+      pendingParams
+    );
+
+    const rows = [...baseRows, ...pendingRows]
+      .sort((a, b) => {
+        const aTime = Date.parse(a?.createdAt || 0) || 0;
+        const bTime = Date.parse(b?.createdAt || 0) || 0;
+        return bTime - aTime;
+      })
+      .slice(offset, offset + limit);
+    const totalCount = Number(countRow.count || 0) + Number(pendingCountRow.count || 0);
+
     res.json({
       transactions: rows,
-      meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+      meta: { limit, offset, count: totalCount, returned: rows.length },
     });
   } catch (err) {
     console.error("[admin/dashboard/recent] error", err?.message || err, err?.stack);
@@ -29180,6 +31929,8 @@ router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("
       maxRows,
     });
     const rows = data.rows || [];
+    const expenseRows = data.expenses?.rows || [];
+    const expenseSummary = data.expenses?.summary || {};
 
     let donationTotal = 0;
     let feeTotal = 0;
@@ -29188,6 +31939,7 @@ router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("
     let grossTotal = 0;
 
     const header = [
+      "rowType",
       "reference",
       "status",
       "provider",
@@ -29222,6 +31974,7 @@ router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("
       if (Number.isFinite(g)) grossTotal += g;
 
       lines.push([
+        csvEscape("DONATION"),
         csvEscape(row.reference),
         csvEscape(row.status),
         csvEscape(row.provider),
@@ -29244,6 +31997,7 @@ router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("
     }
 
     lines.push([
+      "DONATION_TOTAL",
       "TOTAL",
       "",
       "",
@@ -29262,6 +32016,52 @@ router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("
       "",
       "",
       "",
+    ].join(","));
+
+    lines.push("");
+    lines.push([
+      "rowType",
+      "expenseDate",
+      "payee",
+      "category",
+      "description",
+      "reference",
+      "source",
+      "amount",
+    ].join(","));
+
+    for (const row of expenseRows) {
+      lines.push([
+        csvEscape("EXPENSE"),
+        csvEscape(row.expenseDate),
+        csvEscape(row.payee),
+        csvEscape(row.category),
+        csvEscape(row.description),
+        csvEscape(row.reference),
+        csvEscape(row.source),
+        csvEscape(row.amount),
+      ].join(","));
+    }
+
+    lines.push([
+      "EXPENSE_TOTAL",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      Number(expenseSummary.expenseTotal || 0).toFixed(2),
+    ].join(","));
+    lines.push([
+      "NET_AFTER_EXPENSES",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      Number(expenseSummary.netAfterExpenses || 0).toFixed(2),
     ].join(","));
 
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
@@ -29306,6 +32106,9 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
     const summary = data.summary || {};
     const byFund = data.breakdown?.byFund || [];
     const byMethod = data.breakdown?.byMethod || [];
+    const expenseSummary = data.expenses?.summary || {};
+    const expenseByCategory = data.expenses?.byCategory || [];
+    const expenseRows = data.expenses?.rows || [];
     const ticketFund = byFund.find((row) => {
       const fundCode = String(row?.fundCode || "").trim().toLowerCase();
       const fundName = String(row?.fundName || "").trim().toLowerCase();
@@ -29323,6 +32126,9 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
       netReceivedTotal: Number(summary.netReceivedTotal || 0),
       totalCharged: Number(summary.totalCharged || 0),
       transactionCount: Number(summary.transactionCount || 0),
+      expenseTotal: Number(expenseSummary.expenseTotal || 0),
+      expenseCount: Number(expenseSummary.expenseCount || 0),
+      netAfterExpenses: Number(expenseSummary.netAfterExpenses || 0),
     };
 
     const title = `Churpay Statement - ${(church && church.name) ? church.name : "Church"} - ${fromIso} to ${toIso}`;
@@ -29408,6 +32214,8 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
           <div class="stat"><div class="k">Net received</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.netReceivedTotal))}</div></div>
           <div class="stat"><div class="k">Total charged</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.totalCharged))}</div></div>
           <div class="stat"><div class="k">Transactions</div><div class="v">${escapeHtml(String(totalsRow.transactionCount || 0))}</div></div>
+          <div class="stat"><div class="k">Expenses</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.expenseTotal))}</div></div>
+          <div class="stat"><div class="k">Net after expenses</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.netAfterExpenses))}</div></div>
         </div>
         <p class="muted" style="margin:10px 0 0;font-size:11px;">
           ${escapeHtml(data.meta?.defaultStatuses ? ("Finalized statuses: " + data.meta.defaultStatuses.join(", ")) : (allStatuses ? "All statuses included." : "Status filter applied."))}
@@ -29475,6 +32283,77 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
                     <td>${escapeHtml(String(r.transactionCount || 0))}</td>
                   </tr>
                 `).join("") : `<tr><td colspan="7" class="muted">No records.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h3>Expenses</h3>
+      <div class="card">
+        <div class="stats">
+          <div class="stat"><div class="k">Expense total</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.expenseTotal))}</div></div>
+          <div class="stat"><div class="k">Expense records</div><div class="v">${escapeHtml(String(totalsRow.expenseCount || 0))}</div></div>
+          <div class="stat"><div class="k">Net after expenses</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.netAfterExpenses))}</div></div>
+          <div class="stat"><div class="k">Period</div><div class="v">${escapeHtml(fromIso)} → ${escapeHtml(toIso)}</div></div>
+        </div>
+        <p class="print-note">${escapeHtml(String(totalsRow.expenseCount || 0))} expense record(s) are included in this statement range.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <h3>Expenses by category</h3>
+      <div class="card">
+        <div class="table-shell">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Category</th><th>Amount</th><th>Count</th></tr></thead>
+              <tbody>
+                ${expenseByCategory.length ? expenseByCategory.map((r) => `
+                  <tr>
+                    <td>${escapeHtml(r.category || "Uncategorised")}</td>
+                    <td>${escapeHtml(formatMoneyZar(r.amount))}</td>
+                    <td>${escapeHtml(String(r.expenseCount || 0))}</td>
+                  </tr>
+                `).join("") : `<tr><td colspan="3" class="muted">No expenses for this period.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h3>Expense records (most recent first)</h3>
+      <div class="card">
+        <div class="table-shell">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Payee</th>
+                  <th>Category</th>
+                  <th>Description</th>
+                  <th>Reference</th>
+                  <th>Source</th>
+                  <th>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${expenseRows.length ? expenseRows.map((r) => `
+                  <tr>
+                    <td>${escapeHtml(formatDateIsoLike(r.expenseDate))}</td>
+                    <td>${escapeHtml(r.payee || "-")}</td>
+                    <td>${escapeHtml(r.category || "Uncategorised")}</td>
+                    <td>${escapeHtml(r.description || "-")}</td>
+                    <td>${escapeHtml(r.reference || "-")}</td>
+                    <td>${escapeHtml(String(r.source || "MANUAL").toUpperCase())}</td>
+                    <td>${escapeHtml(formatMoneyZar(r.amount))}</td>
+                  </tr>
+                `).join("") : `<tr><td colspan="7" class="muted">No expense records for this period.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -29662,14 +32541,19 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
     );
     if (!memberRow) return res.status(404).json({ error: "Member not found" });
 
+    const staffRole = normalizeChurchStaffRole(req.user?.role);
     const churchOperations = await loadChurchOperationsSubscription(churchId);
-    const churchLifeEnabled = normalizeChurchStaffRole(req.user?.role) === "super" ? true : !!churchOperations?.hasAccess;
-    const canReadProfiles = churchLifeEnabled && hasChurchLifePermission(access, "profiles.read");
+    const churchLifeEnabled = staffRole === "super" ? true : !!churchOperations?.hasAccess;
+    const canReadPeopleRecord = isAdminRole(staffRole) || staffRole === "accountant" || staffRole === "finance";
+    const canReadSensitivePeopleRecord = isAdminRole(staffRole);
+    const canReadProfiles = canReadPeopleRecord || (churchLifeEnabled && hasChurchLifePermission(access, "profiles.read"));
+    const canReadConsent = canReadSensitivePeopleRecord || (churchLifeEnabled && hasChurchLifePermission(access, "profiles.consent.read"));
+    const canReadNotes = canReadSensitivePeopleRecord || (churchLifeEnabled && hasChurchLifePermission(access, "profiles.notes.read"));
     const canReadFollowups = churchLifeEnabled && hasChurchLifePermission(access, "followups.read");
     const canReadAttendance = churchLifeEnabled && hasChurchLifePermission(access, "ops.attendance.read");
     const canReadVolunteers = churchLifeEnabled && hasChurchLifePermission(access, "volunteers.read");
     const canManageVolunteerTerms = churchLifeEnabled && hasChurchLifePermission(access, "volunteers.write");
-    const canEditMemberRole = isAdminRole(normalizeChurchStaffRole(req.user?.role));
+    const canEditMemberRole = isAdminRole(staffRole);
 
     const member = {
       memberPk: memberRow.memberPk,
@@ -29758,7 +32642,15 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
           [churchId, memberPk]
         );
         if (profileRow) {
-          profile = redactChurchMemberProfile(normalizeChurchMemberProfileRow(profileRow), access);
+          profile = normalizeChurchMemberProfileRow(profileRow);
+          if (!canReadConsent) {
+            profile.consentData = false;
+            profile.consentContact = false;
+            profile.consentUpdatedAt = null;
+          }
+          if (!canReadNotes) {
+            profile.notes = null;
+          }
         }
       } catch (err) {
         if (!isMissingDataError(err)) throw err;
@@ -29869,6 +32761,8 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
             ci.checked_in_at as "checkedInAt",
             ci.method as "checkInMethod",
             ap.status as "apologyStatus",
+            ap.pastoral_reply as "apologyPastoralReply",
+            ap.pastoral_replied_at as "apologyPastoralRepliedAt",
             ap.created_at as "apologyCreatedAt"
           from church_services s
           left join church_campuses cc on cc.id = s.campus_id
@@ -29898,6 +32792,8 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
           checkedInAt: row?.checkedInAt || null,
           checkInMethod: row?.checkInMethod ? normalizeUpperToken(row.checkInMethod) : null,
           apologyStatus: row?.apologyStatus ? normalizeUpperToken(row.apologyStatus) : null,
+          apologyPastoralReply: row?.apologyPastoralReply || null,
+          apologyPastoralRepliedAt: row?.apologyPastoralRepliedAt || null,
           apologyCreatedAt: row?.apologyCreatedAt || null,
         }));
       } catch (err) {
@@ -30098,8 +32994,8 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
           },
           permissions: {
             canReadProfiles,
-            canReadConsent: churchLifeEnabled && hasChurchLifePermission(access, "profiles.consent.read"),
-            canReadNotes: churchLifeEnabled && hasChurchLifePermission(access, "profiles.notes.read"),
+            canReadConsent,
+            canReadNotes,
             canReadFollowups,
             canReadAttendance,
             canReadVolunteers,
@@ -30125,6 +33021,51 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
     const offset = Math.max(Number(req.query.offset || 0), 0);
     const role = typeof req.query.role === "string" ? req.query.role.trim().toLowerCase() : "";
     const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const hasMemberProfiles = await hasDbColumn("church_member_profiles", "member_pk");
+    const profileJoinSql = hasMemberProfiles
+      ? `
+      left join church_member_profiles p
+        on p.church_id = m.church_id
+       and p.member_pk = m.id
+      `
+      : "";
+    const profileSelectSql = hasMemberProfiles
+      ? `
+        p.household_name as "householdName",
+        p.household_role as "householdRole",
+        p.address_line1 as "addressLine1",
+        p.address_line2 as "addressLine2",
+        p.suburb,
+        p.city,
+        p.province,
+        p.postal_code as "postalCode",
+        p.country,
+        p.whatsapp_number as "whatsappNumber",
+        p.occupation,
+        p.emergency_contact_name as "emergencyContactName",
+        p.emergency_contact_phone as "emergencyContactPhone",
+        p.baptism_status as "baptismStatus",
+        p.join_date as "joinDate",
+        p.updated_at as "profileUpdatedAt",
+      `
+      : `
+        null::text as "householdName",
+        null::text as "householdRole",
+        null::text as "addressLine1",
+        null::text as "addressLine2",
+        null::text as suburb,
+        null::text as city,
+        null::text as province,
+        null::text as "postalCode",
+        null::text as country,
+        null::text as "whatsappNumber",
+        null::text as occupation,
+        null::text as "emergencyContactName",
+        null::text as "emergencyContactPhone",
+        null::text as "baptismStatus",
+        null::date as "joinDate",
+        null::timestamptz as "profileUpdatedAt",
+      `;
 
     const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'"];
     const params = [churchId];
@@ -30149,6 +33090,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
       `
       select count(*)::int as count
       from members m
+      ${profileJoinSql}
       where ${where.join(" and ")}
       `,
       params
@@ -30158,14 +33100,17 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
       `
       select
         m.id,
+        m.member_id as "memberId",
         m.full_name as "fullName",
         m.phone,
         m.email,
         m.date_of_birth as "dateOfBirth",
         m.role,
+        ${profileSelectSql}
         m.created_at as "createdAt",
         m.updated_at as "updatedAt"
       from members m
+      ${profileJoinSql}
       where ${where.join(" and ")}
       order by case when lower(m.role) in ('admin','super','accountant','finance','pastor','volunteer','usher','teacher') then 0 else 1 end, m.created_at desc
       limit $${idx} offset $${idx + 1}
@@ -30438,7 +33383,7 @@ router.post("/giving-links", requireAuth, async (req, res) => {
     }
     if (!link) return res.status(500).json({ error: "Failed to create giving link" });
 
-    const shareUrl = `${normalizeWebBaseUrl()}/l/${encodeURIComponent(link.token)}`;
+    const shareUrl = `${normalizeSharePageBaseUrl()}/l/${encodeURIComponent(link.token)}`;
 
     return res.status(201).json({
       data: {
@@ -32848,7 +35793,6 @@ router.post(
 router.post(
   "/admin/cash-givings/:paymentIntentId/reject",
   requireStaff,
-  requireAdminPortalTabsAny("transactions", "statements"),
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");

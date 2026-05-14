@@ -16,18 +16,35 @@ const inFlightGetRequests = new Map();
 let rateLimitBlockedUntil = 0;
 
 let biometricModulesPromise = null;
+let authFailureHandler = null;
+let authFailureSuspended = false;
+// Timestamp of the most recent successful login. Auth failures within POST_LOGIN_GRACE_MS
+// of a fresh login are silently ignored — a freshly-issued JWT cannot legitimately expire
+// that quickly, so any 401 in that window is a transient server/network artefact.
+let recentLoginAt = 0;
+const POST_LOGIN_GRACE_MS = 8000;
+
+export function suspendAuthFailureHandler() {
+  authFailureSuspended = true;
+}
+export function resumeAuthFailureHandler() {
+  authFailureSuspended = false;
+}
+export function markRecentLogin() {
+  recentLoginAt = Date.now();
+}
 async function loadBiometricModules() {
   if (biometricModulesPromise) return biometricModulesPromise;
   biometricModulesPromise = (async () => {
     try {
-      // Metro bundler will fail if we import missing native modules. Use eval-require to keep the app bootable
-      // even before the modules are installed. Once installed, this resolves normally.
-      // eslint-disable-next-line no-eval
-      const req = eval("require");
-      const SecureStore = req("expo-secure-store");
-      const LocalAuthentication = req("expo-local-authentication");
+      // Both packages are listed in package.json — plain require is safe.
+      // The try-catch handles environments where native modules are unavailable at runtime
+      // (e.g. simulators without biometric hardware, or restricted Expo Go builds).
+      const SecureStore = require("expo-secure-store");
+      const LocalAuthentication = require("expo-local-authentication");
       return { SecureStore, LocalAuthentication };
     } catch (_) {
+      // Biometric unavailable — app continues without secure storage / face-ID prompt.
       return null;
     }
   })();
@@ -79,6 +96,10 @@ export function getToken() {
   return cachedToken;
 }
 
+export function setAuthFailureHandler(handler) {
+  authFailureHandler = typeof handler === "function" ? handler : null;
+}
+
 export async function getBiometricEnabled() {
   const raw = await AsyncStorage.getItem(BIOMETRIC_ENABLED_KEY);
   return raw === "1";
@@ -111,36 +132,108 @@ export async function canUseBiometrics() {
   }
 }
 
-async function readSecureToken() {
+async function promptBiometricAuthentication(promptMessage = "Unlock ChurPay") {
+  const mods = await loadBiometricModules();
+  if (!mods) return { ok: false, reason: "Biometric modules not installed" };
+  const { LocalAuthentication } = mods;
+  const auth = await LocalAuthentication.authenticateAsync({
+    promptMessage,
+    cancelLabel: "Cancel",
+    disableDeviceFallback: false,
+  });
+  if (!auth?.success) {
+    throw new Error("Biometric authentication cancelled");
+  }
+  return auth;
+}
+
+function buildSecureTokenOptions(SecureStore, { requireAuthentication = false, promptMessage = "Unlock ChurPay" } = {}) {
+  const options = {};
+  if (SecureStore?.WHEN_UNLOCKED_THIS_DEVICE_ONLY) {
+    options.keychainAccessible = SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY;
+  }
+  if (requireAuthentication) {
+    options.requireAuthentication = true;
+    options.authenticationPrompt = promptMessage;
+  }
+  return options;
+}
+
+function isBiometricCancellationError(err) {
+  const message = String(err?.message || err || "").toLowerCase();
+  return (
+    message.includes("cancel") ||
+    message.includes("canceled") ||
+    message.includes("cancelled") ||
+    message.includes("authentication failed") ||
+    message.includes("user interaction is not allowed")
+  );
+}
+
+async function readSecureToken({ authenticate = false, promptMessage = "Unlock ChurPay" } = {}) {
   try {
     const mods = await loadBiometricModules();
     if (!mods) return null;
     const { SecureStore } = mods;
-    // If stored with requireAuthentication, this will prompt automatically.
-    const token = await SecureStore.getItemAsync(SECURE_TOKEN_KEY);
-    return token || null;
+
+    if (authenticate) {
+      await promptBiometricAuthentication(promptMessage);
+    }
+
+    try {
+      const token = await SecureStore.getItemAsync(SECURE_TOKEN_KEY);
+      if (token) return token;
+    } catch (err) {
+      if (!authenticate) throw err;
+    }
+
+    if (authenticate) {
+      try {
+        const protectedOptions = buildSecureTokenOptions(SecureStore, {
+          requireAuthentication: true,
+          promptMessage,
+        });
+        const protectedToken = await SecureStore.getItemAsync(SECURE_TOKEN_KEY, protectedOptions);
+        if (protectedToken) return protectedToken;
+      } catch (err) {
+        if (isBiometricCancellationError(err)) return null;
+      }
+    }
+
+    return null;
   } catch (_) {
     // User cancelled biometric prompt or device auth unavailable.
     return null;
   }
 }
 
-async function writeSecureToken(token) {
+async function writeSecureToken(token, { requireAuthentication = false, promptMessage = "Unlock ChurPay" } = {}) {
   const mods = await loadBiometricModules();
   if (!mods) {
-    throw new Error('Biometric modules not installed. Run: "npx expo install expo-secure-store expo-local-authentication"');
+    throw new Error(
+      'Biometric modules not installed. Run: "npx expo install expo-secure-store expo-local-authentication"'
+    );
   }
   const { SecureStore } = mods;
+  const normalizedToken = typeof token === "string" ? token.trim() : String(token || "").trim();
 
-  if (!token) {
+  if (!normalizedToken) {
     await SecureStore.deleteItemAsync(SECURE_TOKEN_KEY).catch(() => {});
     return;
   }
 
-  // Store in secure enclave/keystore; prompt required to read token later.
-  await SecureStore.setItemAsync(SECURE_TOKEN_KEY, token, {
-    requireAuthentication: true,
+  const options = buildSecureTokenOptions(SecureStore, {
+    requireAuthentication,
+    promptMessage,
   });
+  try {
+    if (requireAuthentication) {
+      await SecureStore.deleteItemAsync(SECURE_TOKEN_KEY).catch(() => {});
+    }
+    await SecureStore.setItemAsync(SECURE_TOKEN_KEY, normalizedToken, options);
+  } catch (error) {
+    throw error;
+  }
 }
 
 async function clearSecureToken() {
@@ -168,18 +261,32 @@ async function readTokenFromStorage() {
 export async function loadSessionToken() {
   const biometricEnabled = await getBiometricEnabled().catch(() => false);
   if (biometricEnabled) {
-    // Prefer secure token. If missing but legacy token exists, migrate it into SecureStore.
-    const secure = await readSecureToken();
+    // Prefer an OS-protected token. Older secure tokens are migrated below.
+    const secure = await readSecureToken({
+      authenticate: true,
+      promptMessage: "Unlock ChurPay",
+    });
     if (secure) {
+      await writeSecureToken(secure, {
+        requireAuthentication: true,
+        promptMessage: "Unlock ChurPay",
+      }).catch(() => {});
       cachedToken = secure;
       return cachedToken;
     }
 
     const legacy = await readTokenFromStorage();
     if (legacy) {
-      await writeSecureToken(legacy);
-      // Remove plaintext token after migration.
-      await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+      const secureWriteOk = await writeSecureToken(legacy, {
+        requireAuthentication: true,
+        promptMessage: "Unlock ChurPay",
+      })
+        .then(() => true)
+        .catch(() => false);
+      // Remove plaintext token only after secure migration succeeds.
+      if (secureWriteOk) {
+        await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+      }
       cachedToken = legacy;
       return cachedToken;
     }
@@ -204,23 +311,34 @@ async function ensureSessionTokenLoaded() {
 }
 
 export async function setSessionToken(token) {
-  cachedToken = token || null;
+  const normalizedToken = typeof token === "string" ? token.trim() : String(token || "").trim();
+  cachedToken = normalizedToken || null;
   const biometricEnabled = await getBiometricEnabled().catch(() => false);
 
-  if (!token) {
+  if (!normalizedToken) {
     await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
     await clearSecureToken();
     return;
   }
 
   if (biometricEnabled) {
-    await writeSecureToken(token);
-    await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+    const secureWriteOk = await writeSecureToken(normalizedToken, {
+      requireAuthentication: true,
+      promptMessage: "Unlock ChurPay",
+    })
+      .then(() => true)
+      .catch(() => false);
+    if (secureWriteOk) {
+      await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+    } else {
+      await AsyncStorage.setItem(TOKEN_KEY, normalizedToken);
+      await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
+    }
     return;
   }
 
   await clearSecureToken();
-  await AsyncStorage.setItem(TOKEN_KEY, token);
+  await AsyncStorage.setItem(TOKEN_KEY, normalizedToken);
   await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
 }
 
@@ -233,7 +351,9 @@ export async function setBiometricEnabled(enabled) {
 
     const mods = await loadBiometricModules();
     if (!mods) {
-      throw new Error('Biometric modules not installed. Run: "npx expo install expo-secure-store expo-local-authentication"');
+      throw new Error(
+        'Biometric modules not installed. Run: "npx expo install expo-secure-store expo-local-authentication"'
+      );
     }
     const { LocalAuthentication } = mods;
 
@@ -245,25 +365,48 @@ export async function setBiometricEnabled(enabled) {
     });
     if (!auth?.success) throw new Error("Biometric authentication cancelled");
 
-    await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "1");
-
-    // Migrate existing token into SecureStore if present.
-    const legacy = await readTokenFromStorage();
+    // Migrate existing token into OS-protected SecureStore if present.
+    const legacy = (await readTokenFromStorage()) || cachedToken;
     if (legacy) {
-      await writeSecureToken(legacy);
-      await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+      const secureWriteOk = await writeSecureToken(legacy, {
+        requireAuthentication: true,
+        promptMessage: "Unlock ChurPay",
+      })
+        .then(() => true)
+        .catch(() => false);
+      if (secureWriteOk) {
+        await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+      } else {
+        await AsyncStorage.setItem(TOKEN_KEY, String(legacy || "").trim());
+        await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
+      }
       cachedToken = legacy;
     }
+    await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "1");
     return true;
   }
 
   await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "0");
-  const secure = await readSecureToken();
+  const secure = await readSecureToken({
+    authenticate: true,
+    promptMessage: "Disable biometric unlock",
+  });
   await clearSecureToken();
   if (secure) {
     // Fall back to plaintext session storage.
     await AsyncStorage.setItem(TOKEN_KEY, secure);
     cachedToken = secure;
+  }
+  return false;
+}
+
+export async function disableBiometricUnlockForSharedDevice() {
+  const existingToken = String(cachedToken || "").trim();
+  await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "0");
+  await clearSecureToken();
+  if (existingToken) {
+    await AsyncStorage.setItem(TOKEN_KEY, existingToken);
+    await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
   }
   return false;
 }
@@ -289,7 +432,8 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = DE
   }
 
   const url = resolveUrl(path);
-  const requestKey = methodUpper === "GET" ? `${methodUpper}:${auth ? "auth" : "anon"}:${cachedToken || ""}:${url}` : "";
+  const requestKey =
+    methodUpper === "GET" ? `${methodUpper}:${auth ? "auth" : "anon"}:${cachedToken || ""}:${url}` : "";
   if (requestKey && inFlightGetRequests.has(requestKey)) {
     return inFlightGetRequests.get(requestKey);
   }
@@ -315,7 +459,9 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = DE
     let json = null;
     try {
       json = text ? JSON.parse(text) : null;
-    } catch (_) {}
+    } catch (_) {
+      /* best-effort: non-JSON body (HTML error page etc) — json stays null, raw text used for error message */
+    }
 
     if (!res.ok) {
       const ct = String(res.headers?.get?.("content-type") || "");
@@ -345,6 +491,30 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = DE
         const waitSeconds = parseRetryAfterSeconds(res.headers?.get?.("Retry-After"));
         rateLimitBlockedUntil = Date.now() + waitSeconds * 1000;
         err.message = `Too many requests. Retry in ${waitSeconds}s.`;
+      }
+      if (auth && res.status === 401) {
+        const withinLoginGrace = recentLoginAt > 0 && Date.now() - recentLoginAt < POST_LOGIN_GRACE_MS;
+        if (!authFailureSuspended && !withinLoginGrace) {
+          if (__DEV__) console.warn("[auth] failure handler fired", res.status, path);
+          cachedToken = null;
+          await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]).catch(() => {});
+          await clearSecureToken();
+          try {
+            await authFailureHandler?.({ status: res.status, error: err, path, method: methodUpper });
+          } catch (_handlerErr) {
+            // Keep auth failure cleanup best-effort.
+          }
+        } else if (__DEV__) {
+          console.warn(
+            "[auth] failure suppressed (suspended:",
+            authFailureSuspended,
+            "grace:",
+            withinLoginGrace,
+            ")",
+            res.status,
+            path
+          );
+        }
       }
       throw err;
     }
@@ -409,6 +579,14 @@ export async function verifyAdminTwoFactor({ challengeId, code } = {}) {
   return data;
 }
 
+export async function resendAdminTwoFactor({ challengeId } = {}) {
+  return request("/auth/login/admin/resend-2fa", {
+    method: "POST",
+    body: { challengeId },
+    auth: false,
+  });
+}
+
 export async function verifyMemberEmail({ identifier, email, code, token } = {}) {
   const body = {};
   if (identifier) body.identifier = identifier;
@@ -461,16 +639,18 @@ export function getMyChurchProfile() {
   return request("/auth/church/me");
 }
 
-export function createMyChurchProfile({ name, joinCode }) {
+export function createMyChurchProfile({ name, joinCode, logoUrl }) {
   const body = { name };
   if (joinCode) body.joinCode = joinCode;
+  if (typeof logoUrl !== "undefined") body.logoUrl = logoUrl;
   return request("/auth/church/me", { method: "POST", body });
 }
 
-export function updateMyChurchProfile({ name, joinCode }) {
+export function updateMyChurchProfile({ name, joinCode, logoUrl }) {
   const body = {};
   if (typeof name !== "undefined") body.name = name;
   if (joinCode) body.joinCode = joinCode;
+  if (typeof logoUrl !== "undefined") body.logoUrl = logoUrl;
   return request("/auth/church/me", { method: "PATCH", body });
 }
 
@@ -488,7 +668,9 @@ export function searchChurchesPublic(query, { limit = 10 } = {}) {
 }
 
 export function getPublicGiveContext({ joinCode, fundCode, amount } = {}) {
-  const code = String(joinCode || "").trim().toUpperCase();
+  const code = String(joinCode || "")
+    .trim()
+    .toUpperCase();
   if (!code) return Promise.reject(new Error("joinCode is required"));
   const params = new URLSearchParams();
   params.append("joinCode", code);
@@ -523,10 +705,44 @@ export function updateFund({ fundId, name, active }) {
   return request(`/funds/${fundId}`, { method: "PATCH", body: { name, active } });
 }
 
-export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard } = {}) {
+export function getChurchPaystackStatus() {
+  return request("/churches/paystack/status");
+}
+
+export function listChurchPaystackBanks({ country = "south africa" } = {}) {
+  const params = new URLSearchParams();
+  if (country) params.append("country", String(country));
+  const qs = params.toString();
+  return request(`/churches/paystack/banks${qs ? `?${qs}` : ""}`);
+}
+
+export function resolveChurchPaystackAccount({ accountNumber, bankCode } = {}) {
+  return request("/churches/paystack/resolve-account", {
+    method: "POST",
+    body: { accountNumber, bankCode },
+  });
+}
+
+export function connectChurchPaystack({ businessName, settlementBank, accountNumber, percentageCharge } = {}) {
+  const body = {};
+  if (businessName) body.businessName = businessName;
+  if (settlementBank) body.settlementBank = settlementBank;
+  if (accountNumber) body.accountNumber = accountNumber;
+  if (typeof percentageCharge !== "undefined" && percentageCharge !== null && percentageCharge !== "") {
+    body.percentageCharge = percentageCharge;
+  }
+  return request("/churches/paystack/connect", { method: "POST", body });
+}
+
+export function disconnectChurchPaystack() {
+  return request("/churches/paystack/disconnect", { method: "POST", body: {} });
+}
+
+export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId } = {}) {
   const body = { fundId, amount };
   if (saveCard) body.saveCard = true;
   if (useSavedCard) body.useSavedCard = true;
+  if (savedPaymentMethodId) body.savedPaymentMethodId = savedPaymentMethodId;
   return request("/payment-intents", { method: "POST", body });
 }
 
@@ -538,7 +754,16 @@ export function createExternalGivingPaymentIntent({ joinCode, fundId, fundCode, 
   return request("/external-giving/payment-intents", { method: "POST", body });
 }
 
-export function createExternalCashGiving({ joinCode, fundId, fundCode, amount, flow, serviceDate, notes, channel } = {}) {
+export function createExternalCashGiving({
+  joinCode,
+  fundId,
+  fundCode,
+  amount,
+  flow,
+  serviceDate,
+  notes,
+  channel,
+} = {}) {
   const body = { joinCode, amount };
   if (fundId) body.fundId = fundId;
   if (fundCode) body.fundCode = fundCode;
@@ -655,7 +880,13 @@ export function listChurchLifeGroupMeetings(groupId, { status, limit = 40, inclu
   return request(`/church-life/groups/${encodeURIComponent(id)}/meetings${qs ? `?${qs}` : ""}`);
 }
 
-export function listChurchLifeVolunteerTerms({ status, limit = 80, includeHistory = false, dueWithinDays, campusId } = {}) {
+export function listChurchLifeVolunteerTerms({
+  status,
+  limit = 80,
+  includeHistory = false,
+  dueWithinDays,
+  campusId,
+} = {}) {
   const params = new URLSearchParams();
   if (status) params.append("status", String(status));
   if (limit) params.append("limit", String(limit));
@@ -751,6 +982,10 @@ export function listChurchLifePrayerRequests({ limit = 40 } = {}) {
   if (limit) params.append("limit", String(limit));
   const qs = params.toString();
   return request(`/church-life/prayer-requests${qs ? `?${qs}` : ""}`);
+}
+
+export function closePrayerRequest(requestId) {
+  return request(`/church-life/prayer/${encodeURIComponent(requestId)}/close`, { method: "POST" });
 }
 
 export function listChurchLifeFamilyRelationships({ includeInactive = false, limit = 120 } = {}) {
@@ -878,7 +1113,8 @@ export function updateChurchLifeHouseholdChild(
   if (typeof active !== "undefined") body.active = !!active;
   if (typeof shareAddress !== "undefined") body.shareAddress = shareAddress !== false;
   if (typeof overwriteAddress !== "undefined") body.overwriteAddress = overwriteAddress === true;
-  if (typeof overwriteEmergencyContact !== "undefined") body.overwriteEmergencyContact = overwriteEmergencyContact === true;
+  if (typeof overwriteEmergencyContact !== "undefined")
+    body.overwriteEmergencyContact = overwriteEmergencyContact === true;
   return request(`/church-life/household/children/${encodeURIComponent(id)}`, { method: "PATCH", body });
 }
 
@@ -924,6 +1160,25 @@ export function getPastorOverview() {
   return request("/pastor/overview");
 }
 
+export function getPastorFinanceOverview() {
+  return request("/pastor/finance/overview");
+}
+
+export function listAdminExpenses({ limit = 20, offset = 0, search } = {}) {
+  const params = new URLSearchParams();
+  params.append("limit", String(limit));
+  params.append("offset", String(offset));
+  if (search) params.append("search", search);
+  return request(`/admin/expenses?${params.toString()}`);
+}
+
+export function createAdminExpense({ amount, category, payee, description, expenseDate, reference, notes } = {}) {
+  return request("/admin/expenses", {
+    method: "POST",
+    body: { amount, category, payee, description, expenseDate, reference, notes },
+  });
+}
+
 export function getAdminOperationsInsights({ weeks = 12, serviceLimit = 20, campusId } = {}) {
   const params = new URLSearchParams();
   if (weeks) params.append("weeks", String(weeks));
@@ -933,14 +1188,38 @@ export function getAdminOperationsInsights({ weeks = 12, serviceLimit = 20, camp
   return request(`/admin/operations/insights${qs ? `?${qs}` : ""}`);
 }
 
-export function listAdminChurchLifeFollowups({
-  status,
-  type,
-  assignedMemberId,
-  search,
+export function getAdminOperationsAttendance({ limit = 24, campusId } = {}) {
+  const params = new URLSearchParams();
+  if (limit) params.append("limit", String(limit));
+  if (campusId) params.append("campusId", String(campusId));
+  const qs = params.toString();
+  return request(`/admin/operations/attendance${qs ? `?${qs}` : ""}`);
+}
+
+export function createAdminChurchLifeService({
+  serviceName,
+  serviceDate,
+  startsAt,
+  endsAt,
+  location,
+  notes,
+  published = true,
   campusId,
-  limit = 120,
 } = {}) {
+  const payload = {
+    serviceName: String(serviceName || "").trim(),
+    serviceDate: String(serviceDate || "").trim(),
+    published: published !== false,
+  };
+  if (startsAt) payload.startsAt = String(startsAt).trim();
+  if (endsAt) payload.endsAt = String(endsAt).trim();
+  if (location) payload.location = String(location).trim();
+  if (notes) payload.notes = String(notes).trim();
+  if (campusId) payload.campusId = String(campusId).trim();
+  return request("/admin/church-life/services", { method: "POST", body: payload });
+}
+
+export function listAdminChurchLifeFollowups({ status, type, assignedMemberId, search, campusId, limit = 120 } = {}) {
   const params = new URLSearchParams();
   if (status) params.append("status", String(status));
   if (type) params.append("type", String(type));
@@ -950,6 +1229,12 @@ export function listAdminChurchLifeFollowups({
   if (limit) params.append("limit", String(limit));
   const qs = params.toString();
   return request(`/admin/church-life/followups${qs ? `?${qs}` : ""}`);
+}
+
+export function updateAdminChurchLifeFollowup(followupId, body = {}) {
+  const id = String(followupId || "").trim();
+  if (!id) return Promise.reject(new Error("followupId is required"));
+  return request(`/admin/church-life/followups/${encodeURIComponent(id)}`, { method: "PATCH", body });
 }
 
 export function listAdminChurchLifePrayerRequests({
@@ -973,6 +1258,32 @@ export function listAdminChurchLifePrayerRequests({
   return request(`/admin/church-life/prayer-requests${qs ? `?${qs}` : ""}`);
 }
 
+export function updateAdminChurchLifePrayerRequest(requestId, body = {}) {
+  const id = String(requestId || "").trim();
+  if (!id) return Promise.reject(new Error("requestId is required"));
+  return request(`/admin/church-life/prayer-requests/${encodeURIComponent(id)}`, { method: "PATCH", body });
+}
+
+export function replyAdminChurchLifePrayerRequest(requestId, body = {}) {
+  const id = String(requestId || "").trim();
+  if (!id) return Promise.reject(new Error("requestId is required"));
+  return request(`/admin/church-life/prayer-requests/${encodeURIComponent(id)}/reply`, { method: "POST", body });
+}
+
+export function listAdminChurchLifeApologies({ serviceId, limit = 120 } = {}) {
+  const params = new URLSearchParams();
+  if (serviceId) params.append("serviceId", String(serviceId));
+  if (limit) params.append("limit", String(limit));
+  const qs = params.toString();
+  return request(`/admin/church-life/apologies${qs ? `?${qs}` : ""}`);
+}
+
+export function acknowledgeAdminChurchLifeApology(apologyId, body = {}) {
+  const id = String(apologyId || "").trim();
+  if (!id) return Promise.reject(new Error("apologyId is required"));
+  return request(`/admin/church-life/apologies/${encodeURIComponent(id)}`, { method: "PATCH", body });
+}
+
 export function listAdminChurchLifeBroadcasts({ status, limit = 80, offset = 0 } = {}) {
   const params = new URLSearchParams();
   if (status) params.append("status", String(status));
@@ -984,6 +1295,22 @@ export function listAdminChurchLifeBroadcasts({ status, limit = 80, offset = 0 }
 
 export function listAdminChurchLifeBroadcastSegments() {
   return request("/admin/church-life/broadcast-segments");
+}
+
+export function listAdminChurchLifeBroadcastAudiences({ limit = 80, offset = 0 } = {}) {
+  const params = new URLSearchParams();
+  if (limit) params.append("limit", String(limit));
+  if (offset) params.append("offset", String(offset));
+  const qs = params.toString();
+  return request(`/admin/church-life/broadcast-audiences${qs ? `?${qs}` : ""}`);
+}
+
+export function listAdminChurchLifeBroadcastTemplates({ limit = 80, offset = 0 } = {}) {
+  const params = new URLSearchParams();
+  if (limit) params.append("limit", String(limit));
+  if (offset) params.append("offset", String(offset));
+  const qs = params.toString();
+  return request(`/admin/church-life/broadcast-templates${qs ? `?${qs}` : ""}`);
 }
 
 export function createAdminChurchLifeBroadcast({
@@ -1014,14 +1341,7 @@ export function getAdminChurchLifeVolunteerTermAttention({ days = 30, campusId }
   return request(`/admin/church-life/volunteer-terms/attention${qs ? `?${qs}` : ""}`);
 }
 
-export function listAdminChurchLifeSchedules({
-  status,
-  ministryId,
-  fromDate,
-  toDate,
-  campusId,
-  limit = 120,
-} = {}) {
+export function listAdminChurchLifeSchedules({ status, ministryId, fromDate, toDate, campusId, limit = 120 } = {}) {
   const params = new URLSearchParams();
   if (status) params.append("status", String(status));
   if (ministryId) params.append("ministryId", String(ministryId));
@@ -1045,6 +1365,7 @@ export function createAdminChurchLifeUsherCheckIn({
   visitorCameWith,
   visitorHeardAbout,
   notes,
+  givingCapture,
 } = {}) {
   const body = { serviceId };
   if (memberRef) body.memberRef = memberRef;
@@ -1057,6 +1378,7 @@ export function createAdminChurchLifeUsherCheckIn({
   if (visitorCameWith) body.visitorCameWith = visitorCameWith;
   if (visitorHeardAbout) body.visitorHeardAbout = visitorHeardAbout;
   if (notes) body.notes = notes;
+  if (givingCapture && typeof givingCapture === "object") body.givingCapture = givingCapture;
   return request("/admin/church-life/check-ins/usher", { method: "POST", body });
 }
 
@@ -1071,6 +1393,13 @@ export function registerAdminChurchLifeMember({
   province,
   postalCode,
   country,
+  whatsappNumber,
+  alternatePhone,
+  occupation,
+  emergencyContactName,
+  emergencyContactPhone,
+  emergencyContactRelation,
+  baptismStatus,
 } = {}) {
   const body = {
     fullName,
@@ -1083,6 +1412,13 @@ export function registerAdminChurchLifeMember({
     province,
     postalCode,
     country,
+    whatsappNumber,
+    alternatePhone,
+    occupation,
+    emergencyContactName,
+    emergencyContactPhone,
+    emergencyContactRelation,
+    baptismStatus,
   };
   return request("/admin/church-life/check-ins/register-member", { method: "POST", body });
 }
@@ -1093,6 +1429,15 @@ export function listAdminChurchLifeLiveCheckIns({ serviceId, limit = 120 } = {})
   if (limit) params.append("limit", String(limit));
   const qs = params.toString();
   return request(`/admin/church-life/check-ins/live${qs ? `?${qs}` : ""}`);
+}
+
+export function searchAdminChurchLifeCheckInMembers({ search, limit = 12 } = {}) {
+  const params = new URLSearchParams();
+  const q = String(search || "").trim();
+  if (q) params.append("search", q);
+  if (limit) params.append("limit", String(limit));
+  const qs = params.toString();
+  return request(`/admin/church-life/check-ins/members${qs ? `?${qs}` : ""}`);
 }
 
 export function listAdminChurchLifeEvents({
@@ -1186,7 +1531,14 @@ export function pickupAdminChurchLifeChildCheckIn(checkInId, { checkoutMethod, c
   return request(`/admin/church-life/children-check-ins/${encodeURIComponent(id)}/pickup`, { method: "POST", body });
 }
 
-export function createGivingLink({ fundId, amountType = "FIXED", amountFixed, message, expiresInHours = 48, maxUses = 1 } = {}) {
+export function createGivingLink({
+  fundId,
+  amountType = "FIXED",
+  amountFixed,
+  message,
+  expiresInHours = 48,
+  maxUses = 1,
+} = {}) {
   const body = {
     fundId,
     amountType,
@@ -1398,7 +1750,9 @@ export async function exportAdminTransactionsCsv({ limit = 5000, fundId, channel
     let json = null;
     try {
       json = text ? JSON.parse(text) : null;
-    } catch (_) {}
+    } catch (_) {
+      /* best-effort: non-JSON body — json stays null, raw text used for error message */
+    }
     throw new Error(json?.error || `HTTP ${res.status}: ${text}`);
   }
 
