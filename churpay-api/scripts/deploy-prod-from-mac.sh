@@ -87,14 +87,18 @@ fi
 
 if git -C "${LOCAL_API_DIR}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   GIT_SHA="$(git -C "${LOCAL_API_DIR}" rev-parse --short HEAD)"
-  GIT_DIRTY_COUNT="$(git -C "${LOCAL_API_DIR}" status --porcelain | wc -l | awk '{print $1}')"
+  GIT_DIRTY_COUNT="$(git -C "${LOCAL_API_DIR}" status --porcelain -- . | wc -l | awk '{print $1}')"
+  GIT_TOTAL_DIRTY_COUNT="$(git -C "${LOCAL_API_DIR}" status --porcelain | wc -l | awk '{print $1}')"
   GIT_RELEASE_TAG="$(git -C "${LOCAL_API_DIR}" tag --points-at HEAD | head -n 1 || true)"
   echo "[mac-deploy] git_sha=${GIT_SHA}"
-  echo "[mac-deploy] git_dirty_files=${GIT_DIRTY_COUNT}"
+  echo "[mac-deploy] git_dirty_files=${GIT_DIRTY_COUNT} (scoped to churpay-api)"
+  if [[ "${GIT_TOTAL_DIRTY_COUNT}" != "${GIT_DIRTY_COUNT}" ]]; then
+    echo "[mac-deploy] git_dirty_files_total=${GIT_TOTAL_DIRTY_COUNT} (non-API changes ignored)"
+  fi
   echo "[mac-deploy] git_release_tag=${GIT_RELEASE_TAG:-<none>}"
   if [[ "${REQUIRE_CLEAN_GIT}" == "1" && "${GIT_DIRTY_COUNT}" != "0" ]]; then
-    echo "[mac-deploy] refusing deploy because REQUIRE_CLEAN_GIT=1 and working tree is dirty" >&2
-    echo "[mac-deploy] commit, stash, or clean local changes before deploying a tagged release" >&2
+    echo "[mac-deploy] refusing deploy because REQUIRE_CLEAN_GIT=1 and churpay-api has uncommitted changes" >&2
+    echo "[mac-deploy] commit, stash, or clean churpay-api changes before deploying a tagged API release" >&2
     exit 1
   fi
   if [[ "${REQUIRE_TAGGED_RELEASE}" == "1" && -z "${GIT_RELEASE_TAG}" ]]; then
