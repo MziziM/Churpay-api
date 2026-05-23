@@ -33437,28 +33437,14 @@ function serializePayoutRow(row = {}) {
 }
 
 const PAYOUT_MONEY_SELECT = `
-  coalesce(sum(coalesce(tx.platform_fee_amount,0)), p.platform_fee_amount, 0)::numeric(14,2) as "platformFeeAmount",
+  coalesce(sum(coalesce(tx.platform_fee_amount,0)), 0)::numeric(14,2) as "platformFeeAmount",
   (
     coalesce(
       nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric,
       p.amount_zar * 100
     ) / 100
   )::numeric(14,2) as "grossProcessedAmount",
-  greatest(
-    (
-      coalesce(
-        nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric,
-        p.amount_zar * 100
-      ) -
-      coalesce(
-        nullif(p.paystack_event_json #>> '{data,effective_amount}', '')::numeric,
-        nullif(p.paystack_event_json #>> '{data,total_amount}', '')::numeric,
-        nullif(p.paystack_event_json #>> '{data,amount}', '')::numeric,
-        p.amount_zar * 100
-      )
-    ) / 100,
-    0
-  )::numeric(14,2) as "providerFeeAmount"
+  coalesce(sum(coalesce(tx.payfast_fee_amount,0)), 0)::numeric(14,2) as "providerFeeAmount"
 `;
 
 async function loadAdminPayoutSummary(churchId) {

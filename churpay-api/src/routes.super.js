@@ -5320,28 +5320,14 @@ function serializeSuperPayout(row = {}) {
 }
 
 const SUPER_PAYOUT_MONEY_SELECT = `
-  coalesce(sum(coalesce(tx.platform_fee_amount,0)), p.platform_fee_amount, 0)::numeric(14,2) as "platformFeeAmount",
+  coalesce(sum(coalesce(tx.platform_fee_amount,0)), 0)::numeric(14,2) as "platformFeeAmount",
   (
     coalesce(
       nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric,
       p.amount_zar * 100
     ) / 100
   )::numeric(14,2) as "grossProcessedAmount",
-  greatest(
-    (
-      coalesce(
-        nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric,
-        p.amount_zar * 100
-      ) -
-      coalesce(
-        nullif(p.paystack_event_json #>> '{data,effective_amount}', '')::numeric,
-        nullif(p.paystack_event_json #>> '{data,total_amount}', '')::numeric,
-        nullif(p.paystack_event_json #>> '{data,amount}', '')::numeric,
-        p.amount_zar * 100
-      )
-    ) / 100,
-    0
-  )::numeric(14,2) as "providerFeeAmount"
+  coalesce(sum(coalesce(tx.payfast_fee_amount,0)), 0)::numeric(14,2) as "providerFeeAmount"
 `;
 
 router.get("/payouts/anomalies", requireSuperAdmin, async (_req, res) => {
@@ -5430,6 +5416,8 @@ router.get("/payouts/anomalies", requireSuperAdmin, async (_req, res) => {
       join churches c on c.id = p.church_id
       left join church_payout_transactions cpt on cpt.payout_id = p.id
       left join transactions tx on tx.id = cpt.transaction_id
+      where p.status = 'SUCCESS'
+        and p.settled_at is not null
       group by p.id, c.name
       having abs(coalesce(sum(cpt.amount_share_zar),0) - p.net_to_church_amount) > 1
       order by "driftAmountZar" desc
