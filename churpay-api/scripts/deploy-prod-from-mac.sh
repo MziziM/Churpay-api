@@ -18,7 +18,8 @@ API_BASE_URL="${API_BASE_URL:-https://api.churpay.com}"
 UPSTREAM_PORT="${UPSTREAM_PORT:-8080}"
 UPSTREAM_WAIT_RETRIES="${UPSTREAM_WAIT_RETRIES:-90}"
 REMOTE_SCHEMA_CHECKS="${REMOTE_SCHEMA_CHECKS:-1}"
-REQUIRE_CLEAN_GIT="${REQUIRE_CLEAN_GIT:-0}"
+REQUIRE_CLEAN_GIT="${REQUIRE_CLEAN_GIT:-1}"
+REQUIRE_TAGGED_RELEASE="${REQUIRE_TAGGED_RELEASE:-1}"
 DRY_RUN="${DRY_RUN:-0}"
 SSH_CONTROL_PATH="${SSH_CONTROL_PATH:-${TMPDIR:-/tmp}/churpay-deploy-%r@%h:%p}"
 
@@ -87,10 +88,18 @@ fi
 if git -C "${LOCAL_API_DIR}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   GIT_SHA="$(git -C "${LOCAL_API_DIR}" rev-parse --short HEAD)"
   GIT_DIRTY_COUNT="$(git -C "${LOCAL_API_DIR}" status --porcelain | wc -l | awk '{print $1}')"
+  GIT_RELEASE_TAG="$(git -C "${LOCAL_API_DIR}" tag --points-at HEAD | head -n 1 || true)"
   echo "[mac-deploy] git_sha=${GIT_SHA}"
   echo "[mac-deploy] git_dirty_files=${GIT_DIRTY_COUNT}"
+  echo "[mac-deploy] git_release_tag=${GIT_RELEASE_TAG:-<none>}"
   if [[ "${REQUIRE_CLEAN_GIT}" == "1" && "${GIT_DIRTY_COUNT}" != "0" ]]; then
     echo "[mac-deploy] refusing deploy because REQUIRE_CLEAN_GIT=1 and working tree is dirty" >&2
+    echo "[mac-deploy] commit, stash, or clean local changes before deploying a tagged release" >&2
+    exit 1
+  fi
+  if [[ "${REQUIRE_TAGGED_RELEASE}" == "1" && -z "${GIT_RELEASE_TAG}" ]]; then
+    echo "[mac-deploy] refusing deploy because REQUIRE_TAGGED_RELEASE=1 and HEAD is not tagged" >&2
+    echo "[mac-deploy] create a release tag for this commit before deploying" >&2
     exit 1
   fi
 fi
