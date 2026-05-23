@@ -11,7 +11,7 @@ function normalize(value) {
 }
 
 function normalizeProvider(value) {
-  return normalize(value || "payfast").toLowerCase() || "payfast";
+  return normalize(value || "paystack").toLowerCase() || "paystack";
 }
 
 function toPositiveInt(value, fallback, { min = 1, max = Number.MAX_SAFE_INTEGER } = {}) {
@@ -328,7 +328,7 @@ async function notifyChurchAdmins(incident, scope, { windowMinutes, count }) {
   const title = severity === "CRITICAL" ? "Critical payment webhook alert" : "Payment webhook alert";
   const body =
     severity === "CRITICAL"
-      ? `${count} payment webhooks failed in the last ${windowMinutes} minutes. Check PayFast ITN delivery now.`
+      ? `${count} payment webhooks failed in the last ${windowMinutes} minutes. Check Paystack webhook delivery now.`
       : `${count} payment webhooks failed in the last ${windowMinutes} minutes. Please review payment webhook health.`;
 
   for (const recipient of recipients) {
@@ -360,7 +360,7 @@ async function notifyChurchAdmins(incident, scope, { windowMinutes, count }) {
 }
 
 export async function runWebhookDeadLetterAlertJobs(options = {}) {
-  const provider = normalizeProvider(options.provider || process.env.WEBHOOK_ALERT_PROVIDER || "payfast");
+  const provider = normalizeProvider(options.provider || process.env.WEBHOOK_ALERT_PROVIDER || "paystack");
   const windowMinutes = toPositiveInt(
     options.windowMinutes ?? process.env.WEBHOOK_ALERT_WINDOW_MINUTES,
     15,

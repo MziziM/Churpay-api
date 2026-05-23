@@ -1,0 +1,406 @@
+(function () {
+  "use strict";
+
+  const THEME_KEY = "churpay.admin.theme.vessel";
+  const TOKEN_KEY = "churpay.super.token";
+
+  function applyTheme() {
+    try {
+      const rawPreference = String(window.localStorage.getItem(THEME_KEY) || "light").toLowerCase();
+      const resolvedTheme = rawPreference === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", resolvedTheme);
+    } catch (_err) {
+      document.documentElement.setAttribute("data-theme", "light");
+    }
+  }
+
+  function parseJson(text) {
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  async function promptAction(options) {
+    const settings = options || {};
+    const dialog = document.getElementById("promptDialog");
+    const title = document.getElementById("promptTitle");
+    const body = document.getElementById("promptBody");
+    const label = document.getElementById("promptLabel");
+    const input = document.getElementById("promptInput");
+    const cancelBtn = document.getElementById("promptCancelBtn");
+    const okBtn = document.getElementById("promptOkBtn");
+    const blockingDialogOpen =
+      !!dialog &&
+      !dialog.open &&
+      !!Array.from(document.querySelectorAll("dialog[open]")).find((node) => node !== dialog);
+
+    if (!dialog || !title || !body || !label || !input || !cancelBtn || !okBtn || typeof dialog.showModal !== "function" || blockingDialogOpen) {
+      const typed = window.prompt(settings.body || settings.title || "Enter value", settings.value || "");
+      return typed === null ? null : String(typed);
+    }
+
+    return new Promise((resolve) => {
+      title.textContent = settings.title || "Enter details";
+      body.textContent = settings.body || "Please enter a value.";
+      label.textContent = settings.label || "Value";
+      input.type = settings.inputType || "text";
+      input.placeholder = settings.placeholder || "";
+      input.value = settings.value == null ? "" : String(settings.value);
+      cancelBtn.textContent = settings.cancelLabel || "Cancel";
+      okBtn.textContent = settings.okLabel || "Submit";
+      okBtn.className = `btn ${settings.okVariant === "danger" ? "danger" : "primary"}`;
+
+      const onEnter = (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        okBtn.click();
+      };
+
+      const onClose = () => {
+        const accepted = dialog.returnValue === "ok";
+        const typed = accepted ? String(input.value || "") : null;
+        input.removeEventListener("keydown", onEnter);
+        dialog.removeEventListener("close", onClose);
+        resolve(typed);
+      };
+
+      input.addEventListener("keydown", onEnter);
+      dialog.addEventListener("close", onClose);
+      dialog.showModal();
+      window.setTimeout(() => input.focus(), 20);
+    });
+  }
+
+  async function alertAction(options) {
+    const settings = options || {};
+    const dialog = document.getElementById("confirmDialog");
+    const title = document.getElementById("confirmTitle");
+    const body = document.getElementById("confirmBody");
+    const cancelBtn = document.getElementById("confirmCancelBtn");
+    const okBtn = document.getElementById("confirmOkBtn");
+    const blockingDialogOpen =
+      !!dialog &&
+      !dialog.open &&
+      !!Array.from(document.querySelectorAll("dialog[open]")).find((node) => node !== dialog);
+
+    if (!dialog || !title || !body || !cancelBtn || !okBtn || typeof dialog.showModal !== "function" || blockingDialogOpen) {
+      window.alert(settings.body || settings.title || "Done");
+      return;
+    }
+
+    return new Promise((resolve) => {
+      title.textContent = settings.title || "Notice";
+      body.textContent = settings.body || "";
+      okBtn.textContent = settings.okLabel || "OK";
+      okBtn.className = `btn ${settings.okVariant === "danger" ? "danger" : "primary"}`;
+      cancelBtn.classList.add("hidden");
+
+      const onCancel = (event) => {
+        event.preventDefault();
+        dialog.close("ok");
+      };
+
+      const onClose = () => {
+        cancelBtn.classList.remove("hidden");
+        cancelBtn.removeEventListener("click", onCancel);
+        dialog.removeEventListener("close", onClose);
+        resolve();
+      };
+
+      cancelBtn.addEventListener("click", onCancel);
+      dialog.addEventListener("close", onClose);
+      dialog.showModal();
+    });
+  }
+
+  async function handlePasswordResetFromUrl(showError, showStatus) {
+    const urlParams = new URLSearchParams(window.location.search);
+    const token = String(urlParams.get("token") || "").trim();
+    if (!token) return;
+
+    showError("");
+    showStatus("");
+    try {
+      const statusResponse = await fetch(`/api/super/reset-password/status?token=${encodeURIComponent(token)}`);
+      const statusData = parseJson(await statusResponse.text()) || {};
+      if (!statusResponse.ok || statusData?.valid !== true) {
+        showError(statusData?.error || "This reset link is invalid or has already been used.");
+        const cleanUrl = `${window.location.origin}/super/login/`;
+        window.history.replaceState({}, "", cleanUrl);
+        return;
+      }
+    } catch (_err) {
+      showError("We could not verify this reset link. Please request a new one.");
+      return;
+    }
+
+    const newPassword = String(
+      (await promptAction({
+        title: "Set a new password",
+        body: "Enter your new password to finish resetting your super admin account.",
+        label: "New password",
+        placeholder: "Minimum 8 characters",
+        okLabel: "Reset password",
+        cancelLabel: "Cancel",
+        okVariant: "primary",
+        inputType: "password",
+      })) || ""
+    ).trim();
+    if (!newPassword) return;
+    if (newPassword.length < 8) {
+      showError("Password must be at least 8 characters.");
+      return;
+    }
+
+    try {
+      showStatus("Resetting your password...");
+      const response = await fetch("/api/super/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, newPassword }),
+      });
+      const data = parseJson(await response.text()) || {};
+      if (!response.ok) throw new Error(data?.error || "Failed to reset password");
+      showStatus("");
+      const cleanUrl = `${window.location.origin}/super/login/`;
+      window.history.replaceState({}, "", cleanUrl);
+      await alertAction({
+        title: "Password reset",
+        body: data?.message || "Password reset successful.",
+        okLabel: "Back to sign in",
+      });
+      window.location.replace(cleanUrl);
+    } catch (err) {
+      showStatus("");
+      showError(err?.message || "Failed to reset password. Please try again.");
+    }
+  }
+
+  function init() {
+    applyTheme();
+
+    const form = document.getElementById("loginForm");
+    const credentialFields = document.getElementById("credentialFields");
+    const identifierInput = document.getElementById("identifierInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const twoFactorFields = document.getElementById("twoFactorFields");
+    const twoFactorHint = document.getElementById("twoFactorHint");
+    const twoFactorCodeInput = document.getElementById("twoFactorCodeInput");
+    const twoFactorResendBtn = document.getElementById("twoFactorResendBtn");
+    const twoFactorBackBtn = document.getElementById("twoFactorBackBtn");
+    const forgotPasswordLink = document.getElementById("forgotPasswordLink");
+    const loginBtn = document.getElementById("loginBtn");
+    const authError = document.getElementById("authError");
+    const authStatus = document.getElementById("authStatus");
+
+    if (!form || !identifierInput || !passwordInput || !loginBtn || !authError) return;
+
+    const state = {
+      twoFactor: null,
+    };
+
+    const existingToken = window.localStorage.getItem(TOKEN_KEY);
+    if (existingToken) {
+      fetch("/api/super/me", { headers: { Authorization: `Bearer ${existingToken}` } })
+        .then((res) => {
+          if (res.ok) {
+            window.location.assign("/super/");
+            return;
+          }
+          window.localStorage.removeItem(TOKEN_KEY);
+        })
+        .catch(() => window.localStorage.removeItem(TOKEN_KEY));
+    }
+
+    function showError(message) {
+      if (!message) {
+        authError.classList.add("hidden");
+        authError.textContent = "";
+        return;
+      }
+      authError.classList.remove("hidden");
+      authError.textContent = message;
+    }
+
+    function showStatus(message) {
+      if (!authStatus) return;
+      if (!message) {
+        authStatus.classList.add("hidden");
+        authStatus.textContent = "";
+        return;
+      }
+      authStatus.classList.remove("hidden");
+      authStatus.textContent = message;
+    }
+
+    function setAuthStep(twoFactorPayload) {
+      const challengeId = String(twoFactorPayload?.challengeId || "").trim();
+      const active = !!challengeId;
+      state.twoFactor = active
+        ? {
+            challengeId,
+            emailMasked: String(twoFactorPayload?.emailMasked || "").trim(),
+          }
+        : null;
+
+      credentialFields?.classList.toggle("hidden", active);
+      twoFactorFields?.classList.toggle("hidden", !active);
+      identifierInput.required = !active;
+      passwordInput.required = !active;
+      if (twoFactorCodeInput) {
+        twoFactorCodeInput.required = active;
+        if (!active) twoFactorCodeInput.value = "";
+      }
+      if (twoFactorHint) {
+        const masked = state.twoFactor?.emailMasked || "your email";
+        twoFactorHint.textContent = active
+          ? `Enter the 6-digit sign-in code sent to ${masked}.`
+          : "Enter the 6-digit sign-in code.";
+      }
+      loginBtn.textContent = active ? "Verify code" : "Sign in";
+      window.setTimeout(() => {
+        if (active && twoFactorCodeInput) twoFactorCodeInput.focus();
+        else identifierInput.focus();
+      }, 0);
+    }
+
+    twoFactorBackBtn?.addEventListener("click", function () {
+      setAuthStep(null);
+      showError("");
+    });
+
+    twoFactorResendBtn?.addEventListener("click", async function () {
+      const challengeId = state.twoFactor?.challengeId || "";
+      if (!challengeId) {
+        showError("Two-factor challenge is missing. Please sign in again.");
+        return;
+      }
+      const previousLabel = twoFactorResendBtn.textContent;
+      twoFactorResendBtn.disabled = true;
+      twoFactorResendBtn.textContent = "Sending...";
+      try {
+        showError("");
+        showStatus("");
+        const response = await fetch("/api/super/login/resend-2fa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ challengeId }),
+        });
+        const json = parseJson(await response.text()) || {};
+        if (!response.ok) throw new Error(json?.error || "Could not resend verification code");
+        if (!json?.requiresTwoFactor || !json?.twoFactor?.challengeId) {
+          throw new Error("Could not resend verification code");
+        }
+        setAuthStep(json.twoFactor || {});
+        showStatus(`New verification code sent to ${json?.twoFactor?.emailMasked || "your email"}.`);
+      } catch (err) {
+        showStatus("");
+        showError(err?.message || "Could not resend verification code.");
+      } finally {
+        twoFactorResendBtn.disabled = false;
+        twoFactorResendBtn.textContent = previousLabel || "Resend code";
+      }
+    });
+
+    forgotPasswordLink?.addEventListener("click", async function (event) {
+      event.preventDefault();
+      const email = String(
+        (await promptAction({
+          title: "Reset super admin password",
+          body: "Enter the email you use to sign in. We’ll send password reset instructions if the account exists.",
+          label: "Email",
+          placeholder: "super@churpay.com",
+          value: identifierInput.value || "",
+          okLabel: "Send reset",
+          cancelLabel: "Cancel",
+          okVariant: "primary",
+          inputType: "email",
+        })) || ""
+      ).trim();
+      if (!email) return;
+
+      try {
+        showError("");
+        showStatus("Sending reset instructions...");
+        const response = await fetch("/api/super/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const data = parseJson(await response.text()) || {};
+        if (!response.ok) throw new Error(data?.error || "Failed to send reset link");
+        showStatus(data?.message || "If that email exists, a reset link has been sent.");
+      } catch (err) {
+        showStatus("");
+        showError(err?.message || "Failed to send reset link. Please try again.");
+      }
+    });
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      showError("");
+      loginBtn.disabled = true;
+      loginBtn.textContent = state.twoFactor ? "Verifying..." : "Signing in...";
+
+      try {
+        let finalPayload = null;
+
+        if (state.twoFactor) {
+          const code = String(twoFactorCodeInput?.value || "").trim();
+          if (!code) throw new Error("Two-factor code is required");
+
+          const verifyResponse = await fetch("/api/super/login/verify-2fa", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              challengeId: state.twoFactor.challengeId,
+              code,
+            }),
+          });
+          const verifyJson = parseJson(await verifyResponse.text()) || {};
+          if (!verifyResponse.ok) throw new Error(verifyJson?.error || "Two-factor verification failed");
+          finalPayload = verifyJson;
+        } else {
+          const signInResponse = await fetch("/api/super/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              identifier: identifierInput.value,
+              password: passwordInput.value,
+            }),
+          });
+          const signInJson = parseJson(await signInResponse.text()) || {};
+          if (!signInResponse.ok) throw new Error(signInJson?.error || "Login failed");
+
+          if (signInJson?.requiresTwoFactor) {
+            setAuthStep(signInJson.twoFactor || {});
+            showError(`Verification code sent to ${signInJson?.twoFactor?.emailMasked || "your email"}.`);
+            return;
+          }
+
+          finalPayload = signInJson;
+        }
+
+        if (!finalPayload?.token) throw new Error("Login failed");
+        window.localStorage.setItem(TOKEN_KEY, finalPayload.token);
+        window.location.assign("/super/");
+      } catch (err) {
+        showError(err?.message || "Login failed");
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = state.twoFactor ? "Verify code" : "Sign in";
+      }
+    });
+
+    void handlePasswordResetFromUrl(showError, showStatus);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
+})();

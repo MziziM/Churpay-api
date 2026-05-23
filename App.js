@@ -79,6 +79,7 @@ import {
   createChurchLifeFamilyRelationship,
   deleteChurchLifeFamilyRelationship,
   listChurchLifeHouseholdChildren,
+  getMyActiveChildrenCheckins,
   listChurchLifeHouseholdMemberCandidates,
   createChurchLifeHouseholdChild,
   updateChurchLifeHouseholdChild,
@@ -108,6 +109,7 @@ import {
   createAdminChurchLifeChildCheckIn,
   listAdminChurchLifeChildrenCheckIns,
   pickupAdminChurchLifeChildCheckIn,
+  verifyAdminChurchLifeChildPickupToken,
   createGivingLink,
   createCashGiving,
   getPaymentIntent,
@@ -137,6 +139,7 @@ import {
   registerPushToken,
   unregisterPushToken,
   getMyPushTokens,
+  listChurpayProjects,
   listNotifications,
   getUnreadNotificationCount,
   markNotificationRead,
@@ -148,14 +151,20 @@ import {
   confirmAdminCashGiving,
   rejectAdminCashGiving,
 } from "./src/api";
+import {
+  discoverPrinters as discoverBrotherPrinters,
+  getSavedPrinter,
+  printLabel,
+  saveSelectedPrinter,
+} from "./src/kiosk/brotherPrinter";
 
 import { AuthContext } from "./src/context/AuthContext";
 import {
   PastorHomeScreen,
   PastorServicesScreen,
+  PastorFinanceScreen,
   PastorCareScreen,
   PastorCommsScreen,
-  PastorFinanceScreen,
   PastorMoreScreen,
   ServiceComposerScreen,
   BroadcastComposerScreen,
@@ -363,7 +372,7 @@ const getProfilePhotoInitials = (value) => {
   return initials || "CP";
 };
 
-const MEMBER_ROOT_TABS = new Set(["Give", "ChurchLife", "Notifications", "PastorHome", "Profile"]);
+const MEMBER_ROOT_TABS = new Set(["Give", "ChurchLife", "Projects", "Notifications", "PastorHome", "Profile"]);
 const GIVING_MODE_ROUTE_ANIMATION = Platform.OS === "android" ? "none" : "fade";
 
 const switchMemberRootTab = (navigation, targetTab, activeTab) => {
@@ -419,7 +428,7 @@ WebBrowser.maybeCompleteAuthSession();
 async function openIntegratedCheckout(checkoutUrl, { provider } = {}) {
   const startUrl = String(checkoutUrl || "").trim();
   if (!startUrl) throw new Error("Checkout link missing");
-  const providerKey = String(provider || "").trim().toLowerCase() === "paystack" ? "paystack" : "payfast";
+  const providerKey = "paystack";
   const returnUrl = `churpaydemo://${providerKey}`;
   try {
     const result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl, {
@@ -704,8 +713,15 @@ async function requestGoogleIdentityToken() {
 }
 
 const money = (n) => `R ${Number(n || 0).toFixed(2)}`;
-const PLATFORM_FEE_FIXED = 2.5;
-const PLATFORM_FEE_PCT = 0.0075;
+const PLATFORM_FEE_TIERS = Object.freeze({
+  STARTER: { fixed: 2.5, pct: 0.015, label: "Starter" },
+  GROWTH: { fixed: 2.5, pct: 0.0125, label: "Growth" },
+  CHURCH_PLUS: { fixed: 2.5, pct: 0.01, label: "Church+" },
+  ENTERPRISE: { fixed: 2.5, pct: 0.0075, label: "Enterprise" },
+});
+const DEFAULT_PLATFORM_FEE_TIER = PLATFORM_FEE_TIERS.ENTERPRISE;
+const PLATFORM_FEE_FIXED = DEFAULT_PLATFORM_FEE_TIER.fixed;
+const PLATFORM_FEE_PCT = DEFAULT_PLATFORM_FEE_TIER.pct;
 const PROFILE_CACHE_KEY = "churpay.profile.cache.v1";
 const GOOGLE_SIGNUP_COMPLETION_PENDING_KEY = "churpay.google_signup.completion_pending.v1";
 const BIOMETRIC_SETUP_ALERT_TITLE = "Enable biometric login";
@@ -838,6 +854,22 @@ const extractEventTicketTokenFromValue = (value) => {
     // Ignore parse errors.
   }
   return raw;
+};
+const extractPickupTokenFromValue = (value) => {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw, "https://api.churpay.com");
+    if (String(parsed.protocol || "").toLowerCase() === "churpay:" && parsed.pathname.startsWith("/pickup/")) {
+      return String(parsed.pathname.split("/").filter(Boolean).pop() || "").trim().toUpperCase();
+    }
+    const fromQuery = parsed.searchParams.get("pickup") || parsed.searchParams.get("token");
+    if (fromQuery) return String(fromQuery).trim().toUpperCase();
+  } catch (_err) {
+    // Plain codes are valid too.
+  }
+  const match = raw.match(/pickup\/([A-Za-z0-9]+)/i);
+  return String(match?.[1] || raw).replace(/[\s-]+/g, "").toUpperCase();
 };
 const normalizeStaffRole = (role) => {
   const key = String(role || "")
@@ -2321,6 +2353,21 @@ const GIVING_MODE_OPTIONS = [
   { value: "EXTERNAL", label: "External" },
 ];
 
+const CHURPAY_PROJECTS_PREVIEW = [
+  {
+    id: "church-projects-build",
+    title: "Church building projects",
+    meta: "Support verified churches raising for buildings, renovations, and equipment.",
+    icon: "business-outline",
+  },
+  {
+    id: "church-projects-outreach",
+    title: "Outreach and missions",
+    meta: "Give into approved feeding, youth, missions, and community projects.",
+    icon: "heart-outline",
+  },
+];
+
 const GivingModeTabs = ({ navigation, mode = "OWN", params }) => {
   const { spacing } = useTheme();
   return (
@@ -2965,6 +3012,14 @@ const MemberTabIcon = ({ tabKey, color }) => {
           <Path d="M9.5 20v-5h5v5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       );
+    case "Projects":
+      return (
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path d="M5 19.5V8.5l7-4 7 4v11" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M8.5 19.5v-5h7v5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M9 10.5h6" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
+        </Svg>
+      );
     case "Give":
       return (
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -3013,12 +3068,6 @@ const MemberTabIcon = ({ tabKey, color }) => {
           <Path d="M2 8.5l10 6.5 10-6.5" stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       );
-    case "PastorFinance":
-      return (
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-          <Path d="M4.5 17.5v-5M9.5 17.5V9M14.5 17.5v-8M19.5 17.5V6" stroke={color} strokeWidth={1.85} strokeLinecap="round" />
-        </Svg>
-      );
     case "PastorMore":
       return (
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -3036,6 +3085,47 @@ const MemberTabIcon = ({ tabKey, color }) => {
         </Svg>
       );
   }
+};
+
+const MemberAlertsButton = ({ navigation, size = 38 }) => {
+  const { palette, radius } = useTheme();
+  const { unreadNotificationCount } = useContext(AuthContext);
+  const count = Number(unreadNotificationCount || 0);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count > 0 ? `Alerts, ${count} unread` : "Alerts"}
+      onPress={() => navigation.navigate("Notifications")}
+      style={({ pressed }) => ({
+        width: size,
+        height: size,
+        borderRadius: Math.min(radius.md, Math.round(size / 2)),
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: palette.card,
+        borderWidth: 1,
+        borderColor: palette.border,
+        opacity: pressed ? 0.72 : 1,
+      })}
+    >
+      <Ionicons name={count > 0 ? "notifications" : "notifications-outline"} size={20} color={palette.text} />
+      {count > 0 ? (
+        <View
+          style={{
+            position: "absolute",
+            top: 7,
+            right: 7,
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: palette.primary,
+            borderWidth: 1.5,
+            borderColor: palette.card,
+          }}
+        />
+      ) : null}
+    </Pressable>
+  );
 };
 
 const CalculatorLineIcon = ({ color = "#09A895", size = 16 }) => (
@@ -3619,7 +3709,7 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
   const tabs = [
     { key: "Give", label: "Give" },
     { key: "ChurchLife", label: "Church" },
-    { key: "Notifications", label: "Alerts" },
+    { key: "Projects", label: "Projects" },
     ...(showPastorTab ? [{ key: "PastorHome", label: "Pastor" }] : []),
     { key: "Profile", label: "Profile" },
   ];
@@ -3745,6 +3835,7 @@ function MemberTabsNavigator({ navigation }) {
     >
       <Tab.Screen name="Give" component={GiveScreen} initialParams={{ __memberTabs: true }} />
       <Tab.Screen name="ChurchLife" component={ChurchLifeScreen} initialParams={{ __memberTabs: true }} />
+      <Tab.Screen name="Projects" component={ProjectsScreen} initialParams={{ __memberTabs: true }} />
       <Tab.Screen name="Notifications" component={NotificationsScreen} initialParams={{ __memberTabs: true }} />
       {showPastorTab ? <Tab.Screen name="PastorHome" component={PastorHomeScreen} initialParams={{ __memberTabs: true }} /> : null}
       <Tab.Screen name="Profile" component={ProfileScreen} initialParams={{ __memberTabs: true }} />
@@ -4021,7 +4112,7 @@ function AuthProvider({ children }) {
         if (__DEV__) console.log("[boot] start");
         await withTimeout(
           (async () => {
-            const stored = await safe(loadSessionToken());
+            const stored = await safe(loadSessionToken({ authenticateBiometric: false }));
             if (__DEV__) console.log("[boot] token loaded", !!stored);
       if (stored) {
         setTokenState(stored);
@@ -4775,10 +4866,15 @@ function LoginScreen({ navigation, route }) {
       } catch (profileErr) {
         const status = Number(profileErr?.status || 0);
         if (status === 401) {
-          await setSessionToken(null);
-          throw new Error("Biometric session expired. Sign in once to re-enable.");
+          await new Promise((resolve) => setTimeout(resolve, 350));
+          try {
+            me = await getProfile();
+          } catch (_retryErr) {
+            throw new Error("Biometric session expired. Sign in once to re-enable.");
+          }
+        } else {
+          throw profileErr;
         }
-        throw profileErr;
       } finally {
         resumeAuthFailureHandler();
       }
@@ -7272,7 +7368,7 @@ function GiveScreen({ navigation, route }) {
             {String(profile?.firstName || profile?.fullName || "Member").split(/\s+/)[0] || "Member"}
           </Text>
         </View>
-        <View style={{ width: 36 }} />
+        <MemberAlertsButton navigation={navigation} />
       </View>
 
       {loading ? <LoadingCards count={2} /> : null}
@@ -8048,7 +8144,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
         <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 16, lineHeight: 20 }}>
           Give externally
         </Text>
-        <View style={{ width: 36 }} />
+        <MemberAlertsButton navigation={navigation} size={36} />
       </View>
 
       <View style={{ gap: spacing.md }}>
@@ -8244,6 +8340,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const [volunteerSchedules, setVolunteerSchedules] = useState([]);
   const [prayerRequests, setPrayerRequests] = useState([]);
   const [childrenCheckIns, setChildrenCheckIns] = useState([]);
+  const [activeChildrenPickupItems, setActiveChildrenPickupItems] = useState([]);
   const [householdChildren, setHouseholdChildren] = useState([]);
   const [householdCandidates, setHouseholdCandidates] = useState([]);
   const [householdSearch, setHouseholdSearch] = useState("");
@@ -8371,7 +8468,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
     if (!kioskMode) {
       const hasHouseholdChildren = householdChildren.length > 0;
-      const hasChildrenAccess = childrenCheckIns.length > 0 || hasHouseholdChildren;
+      const hasChildrenAccess = childrenCheckIns.length > 0 || activeChildrenPickupItems.length > 0 || hasHouseholdChildren;
       return baseActions.filter((action) => {
         const key = String(action?.key || "").trim().toLowerCase();
         if (CHURCH_LIFE_MEMBER_ACTIONS.has(key)) return true;
@@ -8389,6 +8486,7 @@ function ChurchLifeScreen({ navigation, route }) {
     return baseActions;
   }, [
     activeVolunteerTerms,
+    activeChildrenPickupItems.length,
     childrenCheckIns.length,
     hasPendingVolunteerTerms,
     householdChildren.length,
@@ -8495,13 +8593,19 @@ function ChurchLifeScreen({ navigation, route }) {
       { key: "checkin", label: "Check in", meta: "Mark yourself present" },
       { key: "apologies", label: "Can't attend", meta: "Send an apology" },
       { key: "prayer", label: "Prayer", meta: "Share a request" },
-      { key: "children", label: "Children", meta: "Family check-in" },
+      {
+        key: "children",
+        label: "Children",
+        meta: activeChildrenPickupItems.length
+          ? `${activeChildrenPickupItems.length} child${activeChildrenPickupItems.length === 1 ? "" : "ren"} checked in now`
+          : "Family check-in",
+      },
       { key: "events", label: "Events", meta: "Register or view tickets" },
       { key: "volunteer", label: "Volunteer", meta: "Serving availability" },
       { key: "family", label: "Family", meta: "Household and family" },
     ];
     return desired.filter((item) => visibleChurchLifeActionKeys.has(item.key));
-  }, [visibleChurchLifeActionKeys]);
+  }, [activeChildrenPickupItems.length, visibleChurchLifeActionKeys]);
   const churchLifeLogoUri = getChurchLogoUri(profile);
   const churchLifeSecondaryActions = useMemo(
     () =>
@@ -8835,6 +8939,7 @@ function ChurchLifeScreen({ navigation, route }) {
         setVolunteerSchedules([]);
         setPrayerRequests([]);
         setChildrenCheckIns([]);
+        setActiveChildrenPickupItems([]);
         setHouseholdChildren([]);
         setHouseholdCandidates([]);
         householdCandidatesPrefetchedRef.current = false;
@@ -8845,7 +8950,18 @@ function ChurchLifeScreen({ navigation, route }) {
         return;
       }
 
-      const [servicesRes, eventsRes, groupsRes, volunteerTermsRes, volunteerSchedulesRes, prayersRes, childrenRes, householdRes, familyRes] =
+      const [
+        servicesRes,
+        eventsRes,
+        groupsRes,
+        volunteerTermsRes,
+        volunteerSchedulesRes,
+        prayersRes,
+        childrenRes,
+        householdRes,
+        familyRes,
+        activeChildrenPickupRes,
+      ] =
         await Promise.all([
         listChurchLifeServices({ limit: 80 }).catch((err) => {
           if (shouldIgnoreChurchLifeModuleError(err)) {
@@ -8901,6 +9017,12 @@ function ChurchLifeScreen({ navigation, route }) {
           }
           throw err;
         }),
+        getMyActiveChildrenCheckins().catch((err) => {
+          if (shouldIgnoreChurchLifeModuleError(err)) {
+            return { items: [], unavailable: true };
+          }
+          throw err;
+        }),
       ]);
       const todayServiceIso = new Date().toISOString().slice(0, 10);
       const serviceRows = Array.isArray(servicesRes?.services) ? servicesRes.services : [];
@@ -8930,6 +9052,7 @@ function ChurchLifeScreen({ navigation, route }) {
       setChildrenCheckIns(Array.isArray(childrenRes?.checkIns) ? childrenRes.checkIns : []);
       setHouseholdChildren(Array.isArray(householdRes?.children) ? householdRes.children : []);
       setFamilyRelationships(Array.isArray(familyRes?.relationships) ? familyRes.relationships : []);
+      setActiveChildrenPickupItems(Array.isArray(activeChildrenPickupRes?.items) ? activeChildrenPickupRes.items : []);
     } catch (err) {
       setError(err?.message || "Could not load Home.");
     } finally {
@@ -8945,6 +9068,26 @@ function ChurchLifeScreen({ navigation, route }) {
     });
     return unsubscribe;
   }, [navigation, loadChurchLife]);
+
+  useEffect(() => {
+    if (!status?.active || kioskMode) return undefined;
+    let cancelled = false;
+    const refreshActiveChildren = async () => {
+      try {
+        const res = await getMyActiveChildrenCheckins();
+        if (!cancelled) {
+          setActiveChildrenPickupItems(Array.isArray(res?.items) ? res.items : []);
+        }
+      } catch (_err) {
+        // Best-effort refresh; the full Church Life loader owns visible errors.
+      }
+    };
+    const timer = setInterval(refreshActiveChildren, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [kioskMode, status?.active]);
 
   useEffect(() => {
     const groupId = String(selectedGroup?.id || "").trim();
@@ -9331,7 +9474,7 @@ function ChurchLifeScreen({ navigation, route }) {
     const response = await cancelChurchLifeEventRegistration(eventId);
     const title = String(response?.event?.title || eventRow?.title || "event").trim() || "event";
     const reused = response?.idempotent === true;
-    setFeedback(reused ? `Registration was already cancelled for ${title}.` : `Cancelled registration for ${title}.`);
+    setFeedback(reused ? `Registration already cancelled for ${title}.` : `Registration cancelled for ${title}.`);
     await loadChurchLife({ silent: true });
   };
 
@@ -9453,6 +9596,66 @@ function ChurchLifeScreen({ navigation, route }) {
     fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
     fontSize: 14,
   });
+  const renderActiveChildrenPickupCards = () => {
+    if (!activeChildrenPickupItems.length) return null;
+    return (
+      <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+        <SectionTitle title="Children to pick up" subtitle="Show this QR at the kids desk." />
+        <View style={{ gap: spacing.md }}>
+          {activeChildrenPickupItems.map((item, index) => {
+            const pickup = item?.pickup || {};
+            const qrPayload = String(pickup?.qrPayload || "").trim();
+            const tokenValue = String(pickup?.token || "").trim();
+            const cardKey = String(item?.checkinId || tokenValue || item?.checkedInAt || `pickup-${index}`);
+            return (
+              <Card
+                key={cardKey}
+                padding={spacing.md}
+                style={{ gap: spacing.sm, alignItems: "center", borderWidth: 1, borderColor: palette.border }}
+              >
+                <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 20, lineHeight: 24, textAlign: "center" }}>
+                  {item?.childName || "Child"}
+                </Text>
+                <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
+                  {[item?.serviceName, item?.roomName, formatDateTimeLabel(item?.checkedInAt)].filter(Boolean).join(" • ")}
+                </Text>
+                {qrPayload ? (
+                  <View
+                    style={{
+                      padding: spacing.sm,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      backgroundColor: "#ffffff",
+                    }}
+                  >
+                    <QRCode value={qrPayload} size={170} />
+                  </View>
+                ) : null}
+                {tokenValue ? (
+                  <Text
+                    style={{
+                      color: palette.text,
+                      fontFamily: Brand.fonts.display,
+                      fontSize: 22,
+                      lineHeight: 26,
+                      letterSpacing: 1.2,
+                      textAlign: "center",
+                    }}
+                  >
+                    {tokenValue}
+                  </Text>
+                ) : null}
+                <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
+                  {pickup?.instructions || "Show this to the kids' desk volunteer."}
+                </Text>
+              </Card>
+            );
+          })}
+        </View>
+      </Card>
+    );
+  };
   if (!loading && status?.active && churchLifeActionOpen) {
     return (
       <Screen
@@ -9816,37 +10019,40 @@ function ChurchLifeScreen({ navigation, route }) {
         ) : null}
 
         {activeAction === "children" ? (
-          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title="Children pickup" />
-            {childrenCheckIns.length ? (
-              <View style={{ gap: spacing.sm }}>
-                {childrenCheckIns.map((row) => {
-                  const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
-                  const childLabel = row?.childName || row?.childMemberId || "Child";
-                  return (
-                    <Card key={String(row?.id || `${row?.childMemberId || "child"}-${row?.checkedInAt || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
-                      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                        <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{childLabel}</Text>
-                        <StatusChip label={checkedOut ? "CHECKED OUT" : "CHECKED IN"} active={!checkedOut} />
-                      </View>
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                        Checked in: {formatDateTimeLabel(row?.checkedInAt)}
-                      </Text>
-                      {!checkedOut ? (
-                        <PrimaryButton
-                          label={busy ? "Confirming..." : "Confirm pickup"}
-                          onPress={() => performAction(() => submitChildPickup(row?.id, childLabel))}
-                          disabled={busy || !row?.id}
-                        />
-                      ) : null}
-                    </Card>
-                  );
-                })}
-              </View>
-            ) : (
-              <EmptyStateCard icon="child" title="No children to collect" />
-            )}
-          </Card>
+          <>
+            {renderActiveChildrenPickupCards()}
+            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+              <SectionTitle title="Children pickup" />
+              {childrenCheckIns.length ? (
+                <View style={{ gap: spacing.sm }}>
+                  {childrenCheckIns.map((row) => {
+                    const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
+                    const childLabel = row?.childName || row?.childMemberId || "Child";
+                    return (
+                      <Card key={String(row?.id || `${row?.childMemberId || "child"}-${row?.checkedInAt || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{childLabel}</Text>
+                          <StatusChip label={checkedOut ? "CHECKED OUT" : "CHECKED IN"} active={!checkedOut} />
+                        </View>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          Checked in: {formatDateTimeLabel(row?.checkedInAt)}
+                        </Text>
+                        {!checkedOut ? (
+                          <PrimaryButton
+                            label={busy ? "Confirming..." : "Confirm pickup"}
+                            onPress={() => performAction(() => submitChildPickup(row?.id, childLabel))}
+                            disabled={busy || !row?.id}
+                          />
+                        ) : null}
+                      </Card>
+                    );
+                  })}
+                </View>
+              ) : (
+                <EmptyStateCard icon="child" title="No children to collect" />
+              )}
+            </Card>
+          </>
         ) : null}
 
         {activeAction === "family" ? (
@@ -10146,7 +10352,7 @@ function ChurchLifeScreen({ navigation, route }) {
             </Text>
           ) : null}
         </View>
-        <View style={{ width: 36 }} />
+        <MemberAlertsButton navigation={navigation} size={36} />
       </View>
 
       <ErrorBanner message={error} />
@@ -12847,7 +13053,7 @@ function PaymentCheckoutScreen({ navigation, route }) {
   const checkoutUrl = String(route?.params?.checkoutUrl || "").trim();
   const intent = route?.params?.intent || {};
   const provider = String(route?.params?.provider || intent?.provider || "").trim().toLowerCase();
-  const providerLabel = provider === "paystack" ? "Paystack" : provider === "payfast" ? "PayFast" : "payment";
+  const providerLabel = provider === "paystack" ? "Paystack" : provider === "payfast" ? "Legacy provider" : "payment";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const handledRef = useRef(false);
@@ -13029,7 +13235,7 @@ function PendingScreen({ navigation, route }) {
   const [intentContext, setIntentContext] = useState(null);
   const fundName = String(intentContext?.fundName || intentContext?.fund?.name || intent?.fundName || intent?.fund?.name || "").trim();
   const providerName = String(intentContext?.provider || intent?.provider || "").trim().toLowerCase();
-  const providerLabel = providerName === "paystack" ? "Paystack" : providerName === "payfast" ? "PayFast" : "payment";
+  const providerLabel = providerName === "paystack" ? "Paystack" : providerName === "payfast" ? "Legacy provider" : "payment";
   const [status, setStatus] = useState("PENDING");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
@@ -13451,6 +13657,8 @@ function CashReceiptScreen({ navigation, route }) {
 
 function MemberTransactionsScreen({ navigation }) {
   const { spacing, palette } = useTheme();
+  const historyFontStrong = Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body;
+  const historyFontMedium = Brand.fonts.bodyMedium || Brand.fonts.body;
   const { profile, token, logout } = useContext(AuthContext);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -13492,7 +13700,7 @@ function MemberTransactionsScreen({ navigation }) {
       horizontalPadding={28}
       verticalPadding={18}
       sectionGap={spacing.lg}
-      backgroundColor={Brand.colors.light.background}
+      backgroundColor={palette.background}
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} />}
     >
       <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -13504,22 +13712,22 @@ function MemberTransactionsScreen({ navigation }) {
             borderRadius: 18,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: Brand.colors.light.card,
+            backgroundColor: palette.card,
             opacity: pressed ? 0.72 : 1,
           })}
         >
-          <Ionicons name="chevron-back" size={18} color={Brand.colors.light.muted} />
+          <Ionicons name="chevron-back" size={18} color={palette.muted} />
         </Pressable>
-        <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
+        <Text style={{ color: palette.text, fontFamily: historyFontStrong, fontSize: 16 }}>
           Giving
         </Text>
         <View style={{ width: 36 }} />
       </View>
       <View style={{ gap: spacing.sm }}>
-        <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
+        <Text style={{ color: palette.muted, fontFamily: historyFontStrong, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
           {profile?.churchName || "ChurPay"}
         </Text>
-        <Text style={{ color: Brand.colors.light.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 28, lineHeight: 32, letterSpacing: -0.8 }}>
+        <Text style={{ color: palette.text, fontFamily: historyFontStrong, fontSize: 28, lineHeight: 32, letterSpacing: -0.8 }}>
           Giving history
         </Text>
       </View>
@@ -13544,7 +13752,7 @@ function MemberTransactionsScreen({ navigation }) {
                 ? `${t.fundName || t.fundCode || "Fund"} (Pending)`
                 : t.fundName || t.fundCode || "Fund";
             const when = t.serviceDate || t.createdAt;
-            const providerLabel = isCash ? "Cash" : provider === "paystack" ? "Paystack" : provider === "payfast" ? "PayFast" : provider ? provider.toUpperCase() : "Payment";
+            const providerLabel = isCash ? "Cash" : provider === "paystack" ? "Paystack" : provider === "payfast" ? "Legacy provider" : provider ? provider.toUpperCase() : "Payment";
             const dateLabel = formatDateLabel(when);
             const reference = String(t.reference || t.mPaymentId || t.m_payment_id || t.providerIntentRef || t.provider_intent_ref || "").trim();
             const meta = [];
@@ -13569,7 +13777,7 @@ function MemberTransactionsScreen({ navigation }) {
                   gap: spacing.md,
                   paddingVertical: 18,
                   borderBottomWidth: index === txns.length - 1 ? 0 : StyleSheet.hairlineWidth,
-                  borderBottomColor: Brand.colors.light.border,
+                  borderBottomColor: palette.border,
                 }}
               >
                 <View
@@ -13579,15 +13787,15 @@ function MemberTransactionsScreen({ navigation }) {
                     borderRadius: 4,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: statusToneActive ? palette.primary : Brand.colors.light.border,
+                    backgroundColor: statusToneActive ? palette.primary : palette.border,
                   }}
                 />
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={{ gap: 3 }}>
                     <Text
                       style={{
-                        color: Brand.colors.light.text,
-                        fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                        color: palette.text,
+                        fontFamily: historyFontStrong,
                         fontSize: 15,
                         lineHeight: 20,
                         letterSpacing: -0.2,
@@ -13599,8 +13807,8 @@ function MemberTransactionsScreen({ navigation }) {
                   {meta.length ? (
                     <Text
                       style={{
-                        color: Brand.colors.light.muted,
-                        fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                        color: palette.muted,
+                        fontFamily: historyFontMedium,
                         fontSize: 12,
                         lineHeight: 16,
                       }}
@@ -13608,15 +13816,15 @@ function MemberTransactionsScreen({ navigation }) {
                       {dateLabel} · {providerLabel} · {meta.join(" · ")}
                     </Text>
                   ) : (
-                    <Text style={{ color: Brand.colors.light.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12, lineHeight: 16 }}>
+                    <Text style={{ color: palette.muted, fontFamily: historyFontMedium, fontSize: 12, lineHeight: 16 }}>
                       {dateLabel} · {providerLabel}
                     </Text>
                   )}
                 </View>
                 <Text
                   style={{
-                    color: Brand.colors.light.text,
-                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                    color: palette.text,
+                    fontFamily: historyFontStrong,
                     fontSize: 17,
                     lineHeight: 20,
                     letterSpacing: -0.34,
@@ -13630,11 +13838,11 @@ function MemberTransactionsScreen({ navigation }) {
         </View>
       ) : null}
       {!loading && !txns.length ? (
-        <View style={{ gap: spacing.sm, paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Brand.colors.light.border }}>
+        <View style={{ gap: spacing.sm, paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border }}>
           <Text
             style={{
-              color: Brand.colors.light.text,
-              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+              color: palette.text,
+              fontFamily: historyFontStrong,
               fontSize: 16,
               lineHeight: 20,
               letterSpacing: -0.32,
@@ -13888,6 +14096,472 @@ function RecurringGivingsScreen({ navigation }) {
         />
       ) : null}
       <ErrorBanner message={error} />
+    </Screen>
+  );
+}
+
+function ProjectsScreen({ navigation, route }) {
+  const { spacing, palette, radius } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const { token, logout, profile } = useContext(AuthContext);
+  const linkedProjectKey = String(
+    route?.params?.projectSlug ||
+      route?.params?.projectId ||
+      route?.params?.project ||
+      ""
+  )
+    .trim()
+    .toLowerCase();
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [projects, setProjects] = useState([]);
+  const [galleryViewer, setGalleryViewer] = useState(null);
+  const galleryScrollRef = useRef(null);
+  const galleryImages = Array.isArray(galleryViewer?.images) ? galleryViewer.images : [];
+  const galleryIndex = Math.max(0, Math.min(Number(galleryViewer?.index || 0), Math.max(0, galleryImages.length - 1)));
+  const galleryPageWidth = Math.max(1, windowWidth - 32);
+
+  const openGallery = useCallback((images, index = 0) => {
+    const cleanImages = Array.isArray(images) ? images.filter(Boolean).slice(0, 8) : [];
+    if (!cleanImages.length) return;
+    setGalleryViewer({ images: cleanImages, index: Math.max(0, Math.min(index, cleanImages.length - 1)) });
+  }, []);
+
+  const closeGallery = useCallback(() => setGalleryViewer(null), []);
+
+  const buildProjectShareUrl = useCallback((project) => {
+    const joinCode = String(project?.joinCode || "").trim().toUpperCase();
+    if (!joinCode) return "";
+    const params = new URLSearchParams();
+    const fundCode = String(project?.fundCode || "").trim();
+    const slug = String(project?.slug || "").trim();
+    if (fundCode) params.set("fund", fundCode);
+    if (slug) params.set("project", slug);
+    const qs = params.toString();
+    return `https://churpay.com/g/${encodeURIComponent(joinCode)}${qs ? `?${qs}` : ""}`;
+  }, []);
+
+  const shareProject = useCallback(async (project) => {
+    const url = buildProjectShareUrl(project);
+    if (!url) {
+      Alert.alert("Project link unavailable", "This project does not have a public share link yet.");
+      return;
+    }
+    const message = [
+      project?.title || "ChurPay project",
+      project?.churchName ? `Church: ${project.churchName}` : null,
+      project?.summary || null,
+      `Link: ${url}`,
+    ].filter(Boolean).join("\n");
+    try {
+      await Share.share({ title: project?.title || "ChurPay project", message });
+    } catch (_err) {
+      await Clipboard.setStringAsync(url);
+      Alert.alert("Copied", "Project link copied.");
+    }
+  }, [buildProjectShareUrl]);
+
+  useEffect(() => {
+    if (!galleryViewer || !galleryScrollRef.current || !galleryImages.length) return;
+    const scrollTimer = setTimeout(() => {
+      galleryScrollRef.current?.scrollTo({
+        x: galleryIndex * galleryPageWidth,
+        animated: false,
+      });
+    }, 0);
+    return () => clearTimeout(scrollTimer);
+  }, [galleryIndex, galleryImages.length, galleryPageWidth, galleryViewer]);
+
+  const onGalleryMomentumEnd = useCallback((event) => {
+    const pageWidth = Number(event?.nativeEvent?.layoutMeasurement?.width || galleryPageWidth);
+    const offsetX = Number(event?.nativeEvent?.contentOffset?.x || 0);
+    const nextIndex = Math.round(offsetX / Math.max(1, pageWidth));
+    setGalleryViewer((current) => {
+      const items = Array.isArray(current?.images) ? current.images : [];
+      if (!items.length) return current;
+      const boundedIndex = Math.max(0, Math.min(items.length - 1, nextIndex));
+      if (boundedIndex === Number(current?.index || 0)) return current;
+      return { ...current, index: boundedIndex };
+    });
+  }, [galleryPageWidth]);
+
+  const projectItems = useMemo(() => {
+    const source = projects.length
+      ? projects
+      : CHURPAY_PROJECTS_PREVIEW.map((project) => ({
+          ...project,
+          churchName: "Verified churches",
+          progressLabel: "Pilot",
+          fallback: true,
+        }));
+    if (!linkedProjectKey) return source;
+    const matchesLinkedProject = (project) => {
+      const keys = [
+        project?.id,
+        project?.slug,
+        project?.projectSlug,
+        project?.code,
+      ].map((value) => String(value || "").trim().toLowerCase());
+      return keys.includes(linkedProjectKey);
+    };
+    return [...source].sort((a, b) => Number(matchesLinkedProject(b)) - Number(matchesLinkedProject(a)));
+  }, [linkedProjectKey, projects]);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!token) {
+      navigation.replace("Login");
+      return;
+    }
+    try {
+      if (!silent) setLoading(true);
+      setError("");
+      const res = await listChurpayProjects({ limit: 30 });
+      setProjects(Array.isArray(res?.projects) ? res.projects : []);
+    } catch (e) {
+      const message = e?.message || "Could not load projects";
+      if (String(message).toLowerCase().includes("unauthorized")) {
+        await logout();
+        navigation.replace("Login");
+        return;
+      }
+      setError(message);
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [logout, navigation, token]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
+  useEffect(() => {
+    load();
+    const unsub = navigation.addListener("focus", () => load({ silent: true }));
+    return unsub;
+  }, [load, navigation]);
+
+  return (
+    <Screen
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
+      bottomBar={<MemberTabBar navigation={navigation} activeTab="Projects" profile={profile} />}
+      backgroundColor={palette.background}
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={16}
+      contentContainerStyle={{ paddingBottom: spacing.xl }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: spacing.md,
+          minHeight: 42,
+          paddingVertical: spacing.xs,
+        }}
+      >
+        <View style={{ width: 38 }} />
+        <View style={{ flex: 1, alignItems: "center", gap: 2 }}>
+          <Text
+            style={{
+              color: palette.text,
+              fontFamily: Brand.fonts.display,
+              fontSize: 18,
+              lineHeight: 22,
+              letterSpacing: -0.54,
+            }}
+          >
+            Projects
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: palette.muted,
+              fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+              fontSize: 11,
+              lineHeight: 14,
+              maxWidth: "100%",
+            }}
+          >
+            Support verified church projects
+          </Text>
+        </View>
+        <MemberAlertsButton navigation={navigation} />
+      </View>
+
+      {loading ? <LoadingCards count={3} /> : null}
+
+      {!loading ? (
+        <View style={{ gap: spacing.md }}>
+          <Card
+            style={{
+              gap: spacing.sm,
+              backgroundColor: palette.card,
+              borderColor: palette.border,
+            }}
+            padding={spacing.lg}
+          >
+            <Text
+              style={{
+                color: palette.text,
+                fontFamily: Brand.fonts.display,
+                fontSize: 22,
+                lineHeight: 26,
+                letterSpacing: -0.65,
+              }}
+            >
+              ChurPay Projects
+            </Text>
+            <Text
+              style={{
+                color: palette.muted,
+                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                fontSize: 13,
+                lineHeight: 19,
+              }}
+            >
+              Verified church projects you can support. Gifts settle through each church Paystack account and are tracked against the chosen project fund.
+            </Text>
+          </Card>
+
+          {projectItems.map((project) => {
+            const projectJoinCode = String(project?.joinCode || "").trim().toUpperCase();
+            const projectFundCode = String(project?.fundCode || "").trim().toLowerCase();
+            const raised = Number(project?.raisedAmount || 0);
+            const target = Number(project?.targetAmount || 0);
+            const progressPct = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : 0;
+            const projectImages = Array.isArray(project?.imageUrls)
+              ? project.imageUrls.filter(Boolean).slice(0, 6)
+              : [];
+            const galleryImages = projectImages.length
+              ? projectImages
+              : String(project?.coverImageUrl || "").trim()
+                ? [String(project.coverImageUrl).trim()]
+                : [];
+            const projectMeta = project?.fallback
+              ? project.meta
+              : [
+                  project?.churchName,
+                  target > 0 ? `${money(raised)} raised of ${money(target)}` : project?.summary,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+            return (
+              <Card
+                key={String(project.id || project.title)}
+                style={{
+                  gap: spacing.md,
+                  backgroundColor: palette.card,
+                  borderColor: palette.border,
+                }}
+                padding={spacing.lg}
+              >
+                {galleryImages.length ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <Pressable onPress={() => openGallery(galleryImages, 0)}>
+                      <Image
+                        source={{ uri: galleryImages[0] }}
+                        style={{
+                          width: "100%",
+                          height: 150,
+                          borderRadius: radius.lg,
+                          backgroundColor: palette.focus,
+                        }}
+                        resizeMode="cover"
+                      />
+                      <View
+                        style={{
+                          position: "absolute",
+                          right: 10,
+                          bottom: 10,
+                          borderRadius: radius.pill,
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          backgroundColor: "rgba(0,0,0,0.58)",
+                        }}
+                      >
+                        <Text style={{ color: "#fff", fontFamily: Brand.fonts.bodyBold || Brand.fonts.body, fontSize: 11 }}>
+                          View pictures
+                        </Text>
+                      </View>
+                    </Pressable>
+                    {galleryImages.length > 1 ? (
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+                        {galleryImages.slice(1).map((uri, index) => (
+                          <Pressable
+                            key={`${String(project.id || project.title)}-${index}-${uri}`}
+                            onPress={() => openGallery(galleryImages, index + 1)}
+                          >
+                            <Image
+                              source={{ uri }}
+                              style={{
+                                width: 74,
+                                height: 54,
+                                borderRadius: radius.md,
+                                backgroundColor: palette.focus,
+                              }}
+                              resizeMode="cover"
+                            />
+                          </Pressable>
+                        ))}
+                      </ScrollView>
+                    ) : null}
+                  </View>
+                ) : null}
+                <View style={{ flexDirection: "row", gap: spacing.md, alignItems: "flex-start" }}>
+                  <View
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: radius.md,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: palette.focus,
+                    }}
+                  >
+                    <Ionicons name={project?.fallback ? project.icon : "business-outline"} size={21} color={palette.primary} />
+                  </View>
+                  <View style={{ flex: 1, gap: 5 }}>
+                    <Text
+                      style={{
+                        color: palette.text,
+                        fontFamily: Brand.fonts.display,
+                        fontSize: 17,
+                        lineHeight: 21,
+                        letterSpacing: -0.35,
+                      }}
+                    >
+                      {project.title}
+                    </Text>
+                    <Text
+                      style={{
+                        color: palette.muted,
+                        fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+                        fontSize: 12.5,
+                        lineHeight: 18,
+                      }}
+                    >
+                      {projectMeta}
+                    </Text>
+                    {!project?.fallback && target > 0 ? (
+                      <View style={{ gap: 6, paddingTop: 4 }}>
+                        <View
+                          style={{
+                            height: 6,
+                            borderRadius: radius.pill,
+                            backgroundColor: palette.focus,
+                            overflow: "hidden",
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: `${progressPct}%`,
+                              height: "100%",
+                              borderRadius: radius.pill,
+                              backgroundColor: palette.primary,
+                            }}
+                          />
+                        </View>
+                        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 11 }}>
+                          {progressPct}% funded
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+                <PrimaryButton
+                  label="Support a project"
+                  variant="secondary"
+                  onPress={() => {
+                    const stackNavigation = findStackNavigationWithRoute(navigation, "ExternalGiving") || navigation;
+                    stackNavigation.navigate("ExternalGiving", {
+                      joinCode: projectJoinCode || undefined,
+                      fundCode: projectFundCode || undefined,
+                    });
+                  }}
+                />
+                {!project?.fallback ? (
+                  <PrimaryButton
+                    label="Share project"
+                    variant="secondary"
+                    onPress={() => shareProject(project)}
+                  />
+                ) : null}
+              </Card>
+            );
+          })}
+        </View>
+      ) : null}
+
+      <ErrorBanner message={error} />
+      <Modal visible={!!galleryViewer} transparent animationType="fade" onRequestClose={closeGallery}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.94)", paddingTop: 52, paddingHorizontal: 16, paddingBottom: 28 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+            <Text style={{ color: "#fff", fontFamily: Brand.fonts.bodyBold || Brand.fonts.body, fontSize: 14 }}>
+              {galleryImages.length ? `${galleryIndex + 1} of ${galleryImages.length}` : "Pictures"}
+            </Text>
+            <Pressable
+              onPress={closeGallery}
+              style={{ borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(255,255,255,0.28)", paddingHorizontal: 16, paddingVertical: 9 }}
+            >
+              <Text style={{ color: "#fff", fontFamily: Brand.fonts.bodyBold || Brand.fonts.body, fontSize: 13 }}>Close</Text>
+            </Pressable>
+          </View>
+          <ScrollView
+            ref={galleryScrollRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={onGalleryMomentumEnd}
+            scrollEventThrottle={16}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ alignItems: "center" }}
+          >
+            {galleryImages.map((uri, index) => (
+              <View
+                key={`${uri}-${index}`}
+                style={{
+                  width: galleryPageWidth,
+                  height: "100%",
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <Image
+                  source={{ uri }}
+                  style={{
+                    width: galleryPageWidth,
+                    height: "76%",
+                    borderRadius: radius.lg,
+                  }}
+                  resizeMode="contain"
+                />
+              </View>
+            ))}
+          </ScrollView>
+          {galleryImages.length > 1 ? (
+            <View style={{ flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center", paddingTop: 14 }}>
+              {galleryImages.map((uri, index) => (
+                <View
+                  key={`dot-${uri}-${index}`}
+                  style={{
+                    width: index === galleryIndex ? 18 : 7,
+                    height: 7,
+                    borderRadius: radius.pill,
+                    backgroundColor: index === galleryIndex ? "#fff" : "rgba(255,255,255,0.38)",
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -16453,6 +17127,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const canOpenMemberHome = !!(profile?.organizationId || profile?.churchId) && !kioskMode;
   const canProvisionMembers =
     canAccessStaffPortal && (kioskMode || canMemberCheckIn || canChildrenCheckIn || canEventDeskCheckIn);
+  const canManageKioskPrinter = kioskMode && canAccessStaffPortal;
   const defaultCheckInMode = canMemberMode
     ? "members"
     : canEventDeskCheckIn
@@ -16520,6 +17195,17 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [eventScannerVisible, setEventScannerVisible] = useState(false);
   const [eventScannerBusy, setEventScannerBusy] = useState(false);
   const [eventScannerLocked, setEventScannerLocked] = useState(false);
+  const [pickupScannerVisible, setPickupScannerVisible] = useState(false);
+  const [pickupScannerBusy, setPickupScannerBusy] = useState(false);
+  const [pickupScannerLocked, setPickupScannerLocked] = useState(false);
+  const [pickupManualCode, setPickupManualCode] = useState("");
+  const [pickupResult, setPickupResult] = useState(null);
+  const [pickupCodeModal, setPickupCodeModal] = useState(null);
+  const [printerConfig, setPrinterConfig] = useState(null);
+  const [printerSettingsOpen, setPrinterSettingsOpen] = useState(false);
+  const [printerDiscoveryLoading, setPrinterDiscoveryLoading] = useState(false);
+  const [printerResults, setPrinterResults] = useState([]);
+  const [printerStatusMessage, setPrinterStatusMessage] = useState("");
   const [childrenParentRef, setChildrenParentRef] = useState("");
   const [childrenDeskFlow, setChildrenDeskFlow] = useState("PROFILED");
   const [childrenRosterMode, setChildrenRosterMode] = useState("");
@@ -16591,6 +17277,17 @@ function AdminCheckInsScreen({ navigation, route }) {
     },
     [kioskMode, roleKey]
   );
+  useEffect(() => {
+    let cancelled = false;
+    getSavedPrinter()
+      .then((printer) => {
+        if (!cancelled) setPrinterConfig(printer || null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const signOutTablet = useCallback(async () => {
     try {
       await logout();
@@ -17226,9 +17923,23 @@ function AdminCheckInsScreen({ navigation, route }) {
         notes: String(notes || "").trim() || undefined,
         givingCapture,
       });
+      let visitorPrinterWarning = "";
+      if (visitorMode && printerConfig) {
+        const printResult = await printKioskLabel({
+          template: "VISITOR_BADGE",
+          data: {
+            visitorName: visitorNameValue.split(/\s+/).filter(Boolean)[0] || visitorNameValue || "Visitor",
+            serviceName: selectedService?.serviceName || selectedService?.name || "Service",
+            churchName: profile?.churchName || profile?.organizationName || "",
+          },
+        });
+        if (!printResult?.ok) {
+          visitorPrinterWarning = " Printer not reachable — badge was not printed.";
+        }
+      }
       if (kioskMode) {
         if (visitorMode) {
-          setFeedback(res?.idempotent ? "Visitor was already checked in." : "Visitor checked in successfully.");
+          setFeedback(`${res?.idempotent ? "Visitor was already checked in." : "Visitor checked in successfully."}${visitorPrinterWarning}`);
         } else {
           const cashGiving = res?.givingCapture?.cashGiving;
           const digitalNote = res?.givingCapture?.alreadyGaveDigitally;
@@ -17246,7 +17957,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         if (visitorMode) {
           const visitorLabel = res?.visitor?.name || visitorNameValue || "Visitor";
           const actionLabel = res?.idempotent ? "was already checked in (existing record reused)" : "checked in successfully";
-          setFeedback(`${visitorLabel} ${actionLabel}.`);
+          setFeedback(`${visitorLabel} ${actionLabel}.${visitorPrinterWarning}`);
         } else {
           const memberLabel = formatChurchLifeMemberLabel(res?.checkIn, member);
           const actionLabel = res?.idempotent ? "was already checked in (existing record reused)" : "checked in successfully";
@@ -17497,6 +18208,234 @@ function AdminCheckInsScreen({ navigation, route }) {
     [eventScannerLocked]
   );
 
+  const printKioskLabel = useCallback(
+    async ({ template, data }) => {
+      if (!printerConfig) {
+        return { ok: false, skipped: true, error: "NO_PRINTER" };
+      }
+      return printLabel({ template, data: { churchName: profile?.churchName || profile?.organizationName || "", ...data } });
+    },
+    [printerConfig, profile?.churchName, profile?.organizationName]
+  );
+
+  const handleDiscoverPrinters = useCallback(async () => {
+    try {
+      setPrinterStatusMessage("");
+      setPrinterDiscoveryLoading(true);
+      const found = await discoverBrotherPrinters();
+      setPrinterResults(Array.isArray(found) ? found : []);
+      setPrinterStatusMessage(found?.length ? `${found.length} printer${found.length === 1 ? "" : "s"} found.` : "No Brother printer found.");
+    } catch (err) {
+      setPrinterResults([]);
+      setPrinterStatusMessage(err?.message || "Could not find Brother printers.");
+    } finally {
+      setPrinterDiscoveryLoading(false);
+    }
+  }, []);
+
+  const handleSavePrinter = useCallback(async (printer) => {
+    try {
+      await saveSelectedPrinter(printer);
+      setPrinterConfig(printer || null);
+      setPrinterStatusMessage(printer?.name || printer?.model ? `Saved ${printer.name || printer.model}.` : "Printer saved.");
+    } catch (err) {
+      setPrinterStatusMessage(err?.message || "Could not save printer.");
+    }
+  }, []);
+
+  const handleTestPrint = useCallback(async () => {
+    try {
+      setPrinterStatusMessage("Sending test label...");
+      const service = services.find((row) => String(row?.id || "") === String(selectedServiceId || "")) || null;
+      const result = await printKioskLabel({
+        template: "VISITOR_BADGE",
+        data: {
+          visitorName: "Test",
+          serviceName: service?.serviceName || service?.name || "Service",
+        },
+      });
+      setPrinterStatusMessage(result?.ok ? "Test label sent." : result?.error || "Printer not reachable.");
+    } catch (err) {
+      setPrinterStatusMessage(err?.message || "Printer not reachable.");
+    }
+  }, [printKioskLabel, selectedServiceId, services]);
+
+  const renderKioskPrinterSettingsCard = () => {
+    if (!canManageKioskPrinter) return null;
+    return (
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+          <SectionTitle
+            title="Label printer"
+            subtitle={
+              printerConfig
+                ? `Saved: ${printerConfig.name || printerConfig.model || printerConfig.ip || "Brother printer"}`
+                : "No Brother printer configured."
+            }
+          />
+          <PrimaryButton
+            label={printerSettingsOpen ? "Hide" : "Printer settings"}
+            variant="ghost"
+            onPress={() => setPrinterSettingsOpen((prev) => !prev)}
+          />
+        </View>
+        {printerSettingsOpen ? (
+          <View style={{ gap: spacing.sm }}>
+            {printerStatusMessage ? (
+              <Text style={{ color: palette.muted, fontSize: typography.small }}>{printerStatusMessage}</Text>
+            ) : null}
+            <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <PrimaryButton
+                  label={printerDiscoveryLoading ? "Searching..." : "Find printer"}
+                  variant="secondary"
+                  onPress={() => {
+                    void handleDiscoverPrinters();
+                  }}
+                  disabled={printerDiscoveryLoading}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <PrimaryButton
+                  label="Test print"
+                  variant="ghost"
+                  onPress={() => {
+                    void handleTestPrint();
+                  }}
+                  disabled={!printerConfig}
+                />
+              </View>
+            </View>
+            {printerResults.length ? (
+              <View style={{ gap: spacing.xs }}>
+                {printerResults.map((printer, index) => {
+                  const label = printer?.name || printer?.model || printer?.ip || `Brother printer ${index + 1}`;
+                  const active =
+                    String(printerConfig?.ip || "") &&
+                    String(printerConfig?.ip || "") === String(printer?.ip || "");
+                  return (
+                    <Pressable
+                      key={`${String(printer?.ip || "")}-${index}`}
+                      onPress={() => {
+                        void handleSavePrinter(printer);
+                      }}
+                      style={({ pressed }) => ({
+                        borderWidth: 1,
+                        borderColor: active ? palette.primary : palette.border,
+                        borderRadius: radius.md,
+                        backgroundColor: active ? palette.focus : palette.card,
+                        padding: spacing.sm,
+                        opacity: pressed ? 0.78 : 1,
+                      })}
+                    >
+                      <Text style={{ color: palette.text, fontWeight: "800" }}>{label}</Text>
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        {[printer?.model, printer?.ip].filter(Boolean).join(" • ") || "Tap to save"}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </Card>
+    );
+  };
+
+  const onClosePickupScanner = useCallback(() => {
+    setPickupScannerVisible(false);
+    setPickupScannerLocked(false);
+  }, []);
+
+  const onOpenPickupScanner = useCallback(async () => {
+    try {
+      setError("");
+      setFeedback("");
+      setPickupResult(null);
+      if (!canChildrenCheckIn) throw new Error("Your role cannot process children pickup.");
+      if (!ExpoCameraView) {
+        throw new Error("Camera scanner is unavailable in this app build. Please update the app.");
+      }
+      setPickupScannerBusy(true);
+      let permission = null;
+      if (typeof getExpoCameraPermissionsAsync === "function") {
+        permission = await getExpoCameraPermissionsAsync();
+      }
+      if (!isCameraPermissionGranted(permission) && typeof requestExpoCameraPermissionsAsync === "function") {
+        permission = await requestExpoCameraPermissionsAsync();
+      }
+      if (!isCameraPermissionGranted(permission) && typeof requestExpoCameraPermissionsAsync === "function") {
+        throw new Error("Camera permission denied. Enable camera access in phone settings.");
+      }
+      setPickupScannerLocked(false);
+      setPickupScannerVisible(true);
+    } catch (err) {
+      setError(err?.message || "Could not open pickup scanner");
+    } finally {
+      setPickupScannerBusy(false);
+    }
+  }, [canChildrenCheckIn]);
+
+  const submitPickupToken = useCallback(
+    async (rawToken) => {
+      const token = extractPickupTokenFromValue(rawToken);
+      if (!token) {
+        setError("Enter or scan a pickup code.");
+        return;
+      }
+      try {
+        setError("");
+        setFeedback("");
+        setPickupResult(null);
+        setChildrenSubmitting(true);
+        const res = await verifyAdminChurchLifeChildPickupToken(token);
+        const child = res?.child || {};
+        setPickupResult(child);
+        setPickupManualCode("");
+        setFeedback(`Picked up: ${child?.childName || "Child"}.`);
+        if (selectedServiceId) {
+          await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter);
+        }
+        setTimeout(() => {
+          setPickupResult((current) =>
+            String(current?.checkinId || "") === String(child?.checkinId || "") ? null : current
+          );
+        }, 4000);
+      } catch (err) {
+        const code = String(err?.code || err?.error || "").trim().toUpperCase();
+        const message =
+          code === "NOT_FOUND"
+            ? "Code not recognised."
+            : code === "ALREADY_PICKED_UP"
+            ? "This child has already been picked up."
+            : code === "TOKEN_USED"
+            ? "This code has been used — ask parent for a new one."
+            : err?.message || "Could not verify pickup code.";
+        setError(message);
+      } finally {
+        setChildrenSubmitting(false);
+      }
+    },
+    [childrenStatusFilter, loadChildrenCheckIns, selectedServiceId]
+  );
+
+  const onPickupQrScanned = useCallback(
+    (scanResult) => {
+      if (pickupScannerLocked) return;
+      const rawValue = String(scanResult?.data || "").trim();
+      if (!rawValue) return;
+      const token = extractPickupTokenFromValue(rawValue);
+      if (!token) return;
+      setPickupScannerLocked(true);
+      setPickupScannerVisible(false);
+      void submitPickupToken(token).finally(() => {
+        setTimeout(() => setPickupScannerLocked(false), 600);
+      });
+    },
+    [pickupScannerLocked, submitPickupToken]
+  );
+
   const onFindChildrenHousehold = async (source = "HOUSEHOLD") => {
     try {
       setError("");
@@ -17601,6 +18540,29 @@ function AdminCheckInsScreen({ navigation, route }) {
         checkInNotes: String(childrenNotes || "").trim() || undefined,
       });
       const childLabel = res?.checkIn?.childName || res?.checkIn?.childMemberId || "Child";
+      const pickup = res?.pickup || res?.checkIn?.pickup || {};
+      const pickupToken = String(pickup?.token || "").trim().toUpperCase();
+      const pickupQrPayload = String(pickup?.qrPayload || (pickupToken ? `churpay://pickup/${pickupToken}` : "")).trim();
+      let childPrinterWarning = "";
+      if (pickupToken) {
+        const labelData = {
+          childName: childLabel,
+          parentName: effectiveParentName || effectiveParentPhone || "Parent",
+          serviceName: selectedService?.serviceName || selectedService?.name || "Service",
+          roomName: selectedService?.roomName || selectedService?.venue || "",
+          qrPayload: pickupQrPayload,
+          token: pickupToken,
+          churchName: profile?.churchName || profile?.organizationName || "",
+        };
+        if (printerConfig) {
+          const printResult = await printKioskLabel({ template: "KIDS_PICKUP", data: labelData });
+          if (!printResult?.ok) {
+            childPrinterWarning = ` Printer not reachable — give the parent the pickup code: ${pickupToken}.`;
+          }
+        } else {
+          setPickupCodeModal({ token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel });
+        }
+      }
       setChildrenNotes("");
       if (!householdChildId) {
         setWalkInChildName("");
@@ -17608,7 +18570,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         setWalkInGuardianPhone("");
         setWalkInGuardianExpanded(false);
       }
-      setFeedback(kioskMode ? "Child checked in successfully." : `${childLabel} checked in successfully.`);
+      setFeedback(`${kioskMode ? "Child checked in successfully." : `${childLabel} checked in successfully.`}${childPrinterWarning}`);
       const tasks = [loadChildrenCheckIns(serviceId, childrenStatusFilter)];
       if (childrenRosterMode) {
         tasks.push(
@@ -18304,6 +19266,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               );
             })}
           </ScrollView>
+          {renderKioskPrinterSettingsCard()}
         </View>
       ) : null}
 
@@ -20212,6 +21175,55 @@ function AdminCheckInsScreen({ navigation, route }) {
                 <Text style={{ color: palette.muted, fontSize: typography.small }}>
                   Open children stay at the top so teachers can see who is still waiting.
                 </Text>
+                {pickupResult ? (
+                  <View
+                    style={{
+                      borderWidth: 1,
+                      borderColor: withAlpha(palette.primary, 0.52),
+                      borderRadius: radius.lg,
+                      backgroundColor: palette.focus,
+                      padding: spacing.md,
+                      gap: spacing.xs,
+                    }}
+                  >
+                    <Text style={{ color: palette.primary, fontSize: 28, fontWeight: "900" }}>
+                      ✓ Picked up: {pickupResult?.childName || "Child"}
+                    </Text>
+                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                      {formatDateTimeLabel(pickupResult?.pickedUpAt)}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <PrimaryButton
+                      label={pickupScannerBusy ? "Opening camera..." : "Scan pickup QR"}
+                      variant="secondary"
+                      onPress={() => {
+                        void onOpenPickupScanner();
+                      }}
+                      disabled={pickupScannerBusy || childrenSubmitting}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <TextField
+                      label="Manual code"
+                      value={pickupManualCode}
+                      onChangeText={(value) => setPickupManualCode(String(value || "").toUpperCase())}
+                      placeholder="B7K9XQ2M4PRA"
+                      autoCapitalize="characters"
+                    />
+                  </View>
+                  <View style={{ flex: 1, justifyContent: "flex-end" }}>
+                    <PrimaryButton
+                      label={childrenSubmitting ? "Verifying..." : "Verify code"}
+                      onPress={() => {
+                        void submitPickupToken(pickupManualCode);
+                      }}
+                      disabled={childrenSubmitting || !String(pickupManualCode || "").trim()}
+                    />
+                  </View>
+                </View>
                 <ChoicePillRow
                   options={[
                     { value: "open", label: "Checked in" },
@@ -20342,6 +21354,26 @@ function AdminCheckInsScreen({ navigation, route }) {
 
           <Card style={{ gap: spacing.md }}>
             <SectionTitle title="Kids desk" />
+            <ChoicePillRow
+              options={[
+                { value: "checkin", label: "Check in" },
+                { value: "pickup", label: "Pickup" },
+              ]}
+              value={childrenSurfaceValue}
+              onChange={(next) => {
+                setChildrenDeskFlow(next === "pickup" ? "PICKUP" : "PROFILED");
+                setError("");
+                setFeedback("");
+                setPickupResult(null);
+                if (next === "checkin") {
+                  setSelectedHouseholdChildId("");
+                  setWalkInChildName("");
+                  setWalkInGuardianName("");
+                  setWalkInGuardianPhone("");
+                  void onFindChildrenHousehold("HOUSEHOLD");
+                }
+              }}
+            />
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
               {[
                 {
@@ -20750,6 +21782,75 @@ function AdminCheckInsScreen({ navigation, route }) {
       ) : operationsView !== "overview" && activeMode === "members" && canMemberLive && !kioskMode ? (
         <EmptyStateCard icon="check" title="No check-ins yet" />
       ) : null}
+
+      <Modal transparent animationType="slide" visible={pickupScannerVisible} onRequestClose={onClosePickupScanner}>
+        <View style={styles.modalBackdrop}>
+          <Card style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
+            <SectionTitle title="Scan pickup QR" subtitle="Scan the QR code shown in the parent app or on the printed label." />
+            {ExpoCameraView ? (
+              <View
+                style={{
+                  height: 340,
+                  borderRadius: radius.md,
+                  overflow: "hidden",
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                  backgroundColor: "#000000",
+                }}
+              >
+                <ExpoCameraView
+                  style={{ flex: 1 }}
+                  facing={EXPO_CAMERA_FACING_BACK}
+                  type={EXPO_CAMERA_FACING_BACK}
+                  barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                  barCodeScannerSettings={{ barCodeTypes: ["qr"] }}
+                  onBarcodeScanned={pickupScannerLocked ? undefined : onPickupQrScanned}
+                  onBarCodeScanned={pickupScannerLocked ? undefined : onPickupQrScanned}
+                />
+              </View>
+            ) : (
+              <Body muted>Camera scanner unavailable in this build. Update the app to the latest version.</Body>
+            )}
+            <PrimaryButton label="Close scanner" variant="ghost" onPress={onClosePickupScanner} />
+          </Card>
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        animationType="fade"
+        visible={!!pickupCodeModal}
+        onRequestClose={() => setPickupCodeModal(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Card style={{ width: "100%", maxWidth: 460, gap: spacing.md, alignItems: "center" }}>
+            <SectionTitle
+              title="Give parent this pickup code"
+              subtitle={pickupCodeModal?.childName || "Child checked in"}
+            />
+            {pickupCodeModal?.qrPayload ? (
+              <View
+                style={{
+                  padding: spacing.md,
+                  borderRadius: radius.lg,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                  backgroundColor: "#ffffff",
+                }}
+              >
+                <QRCode value={pickupCodeModal.qrPayload} size={190} />
+              </View>
+            ) : null}
+            <Text style={{ color: palette.text, fontSize: 30, fontWeight: "900", letterSpacing: 2 }}>
+              {pickupCodeModal?.token || ""}
+            </Text>
+            <Text style={{ color: palette.muted, fontSize: typography.body, textAlign: "center" }}>
+              Parent can show this QR or code to the kids desk volunteer at pickup.
+            </Text>
+            <PrimaryButton label="Done" onPress={() => setPickupCodeModal(null)} />
+          </Card>
+        </View>
+      </Modal>
 
       {operationsView === "overview" ? <ErrorBanner message={error} /> : null}
     </Screen>
@@ -21604,6 +22705,7 @@ function RootNavigator() {
   const sessionToken = token || getToken();
   const navigationRef = useRef(null);
   const pendingGiveLinkRef = useRef(null);
+  const pendingProjectLinkRef = useRef(null);
   const pendingCheckInLinkRef = useRef(null);
   const pendingEventLinkRef = useRef(null);
   const pendingEventTicketLinkRef = useRef(null);
@@ -21799,6 +22901,43 @@ function RootNavigator() {
     return true;
   }, [kioskSession, profile?.organizationId || profile?.churchId, sessionToken]);
 
+  const applyProjectLink = useCallback((payload) => {
+    if (!payload || !navigationRef.current) return false;
+    if (kioskSession) return false;
+
+    const joinCode = payload.joinCode ? String(payload.joinCode).trim().toUpperCase() : "";
+    const fundCode = payload.fundCode ? String(payload.fundCode).trim() : "";
+    const projectValue = payload.projectSlug || payload.projectId || payload.project;
+    const projectSlug = projectValue ? String(projectValue).trim() : "";
+    const amount = payload.amount;
+
+    if (!projectSlug) return false;
+
+    if (!sessionToken) {
+      pendingProjectLinkRef.current = {
+        joinCode: joinCode || null,
+        fundCode: fundCode || null,
+        projectSlug,
+        amount: amount || null,
+      };
+      navigationRef.current.navigate("Login");
+      return true;
+    }
+
+    pendingProjectLinkRef.current = null;
+    navigationRef.current.navigate("MemberTabs", {
+      screen: "Projects",
+      params: {
+        joinCode: joinCode || undefined,
+        fundCode: fundCode || undefined,
+        projectSlug: projectSlug || undefined,
+        amount: amount || undefined,
+        source: "project_link",
+      },
+    });
+    return true;
+  }, [kioskSession, sessionToken]);
+
   const applyServiceActionLink = useCallback((payload) => {
     if (!payload || !navigationRef.current) return false;
     const serviceId = String(payload.serviceId || "").trim();
@@ -21905,18 +23044,20 @@ function RootNavigator() {
     const path = String(parsed.pathname || "").toLowerCase();
     const proto = String(parsed.protocol || "").toLowerCase();
 
-    const isPayfastLink =
+    const isPaymentCallbackLink =
       host.includes("payfast") ||
+      host.includes("paystack") ||
       path.includes("/payfast/") ||
+      path.includes("/paystack/") ||
       path === "/return" ||
       path === "/cancel";
 
-    if (isPayfastLink) {
+    if (isPaymentCallbackLink) {
       if (!token) return;
 
       const paymentIntentId = parsed.searchParams.get("pi");
       const mPaymentId = parsed.searchParams.get("mp");
-      const provider = host.includes("paystack") || path.includes("/paystack/") ? "paystack" : "payfast";
+      const provider = "paystack";
       const isCancel = path.endsWith("/cancel") || path === "/cancel";
 
       if (isCancel) {
@@ -22000,15 +23141,32 @@ function RootNavigator() {
       : String(parsed.searchParams.get("joinCode") || "");
 
     const fundCode = String(parsed.searchParams.get("fund") || parsed.searchParams.get("fundCode") || "");
+    const projectSlug = String(
+      parsed.searchParams.get("project") ||
+        parsed.searchParams.get("projectSlug") ||
+        parsed.searchParams.get("projectId") ||
+        ""
+    ).trim();
     const amountRaw = parsed.searchParams.get("amount");
     const amount = amountRaw ? Number(amountRaw) : null;
+    const safeAmount = Number.isFinite(amount) && amount > 0 ? amount : null;
+
+    if (projectSlug) {
+      applyProjectLink({
+        joinCode: joinCode ? decodeURIComponent(joinCode) : "",
+        fundCode: fundCode || null,
+        projectSlug,
+        amount: safeAmount,
+      });
+      return;
+    }
 
     applyGiveLink({
       joinCode: joinCode ? decodeURIComponent(joinCode) : "",
       fundCode: fundCode || null,
-      amount: Number.isFinite(amount) && amount > 0 ? amount : null,
+      amount: safeAmount,
     });
-  }, [applyEventLink, applyEventTicketLink, applyGiveLink, applyServiceActionLink, token]);
+  }, [applyEventLink, applyEventTicketLink, applyGiveLink, applyProjectLink, applyServiceActionLink, token]);
 
   useEffect(() => {
     const processIncomingUrl = (url) => {
@@ -22086,6 +23244,17 @@ function RootNavigator() {
     }, 350);
     return () => clearTimeout(t);
   }, [applyGiveLink, profile?.organizationId || profile?.churchId, profile?.role, token]);
+
+  useEffect(() => {
+    if (!token) return;
+    if (!pendingProjectLinkRef.current) return;
+    const t = setTimeout(() => {
+      if (pendingProjectLinkRef.current) {
+        applyProjectLink(pendingProjectLinkRef.current);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [applyProjectLink, token]);
 
   useEffect(() => {
     if (!token) return;
@@ -22467,6 +23636,7 @@ function RootNavigator() {
           <Stack.Screen name="Give" component={MemberTabRedirectScreen} options={{ animation: GIVING_MODE_ROUTE_ANIMATION }} />
           <Stack.Screen name="ExternalGiving" component={ExternalGivingScreen} options={{ animation: GIVING_MODE_ROUTE_ANIMATION }} />
           <Stack.Screen name="ChurchLife" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
+          <Stack.Screen name="Projects" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen name="Confirm" component={ConfirmScreen} />
           <Stack.Screen name="GivingLink" component={GivingLinkScreen} />
           <Stack.Screen name="PaymentCheckout" component={PaymentCheckoutScreen} options={{ headerShown: false, animation: "slide_from_bottom" }} />
@@ -22492,9 +23662,9 @@ function RootNavigator() {
           />
           <Stack.Screen name="PastorHome" component={PastorHomeScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorServices" component={PastorServicesScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="PastorFinance" component={PastorFinanceScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorCare" component={PastorCareScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorComms" component={PastorCommsScreen} options={{ headerShown: false, animation: "fade" }} />
-          <Stack.Screen name="PastorFinance" component={PastorFinanceScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorMore" component={PastorMoreScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="ServiceComposerScreen" component={ServiceComposerScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="BroadcastComposerScreen" component={BroadcastComposerScreen} options={{ headerShown: false, animation: "fade" }} />

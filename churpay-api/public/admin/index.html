@@ -50,11 +50,11 @@
     @font-face { font-family: "Codec Pro Fat"; src: url("/admin/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260512nativeportal24" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260512nativeportal24" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260523pendingbadge1" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
-        navigator.serviceWorker.register("/admin/sw.js?v=20260512nativeportal24", { scope: "/admin/" }).catch(function () {
+        navigator.serviceWorker.register("/admin/sw.js?v=20260519projectpreview1", { scope: "/admin/" }).catch(function () {
           // Ignore service worker errors so admin login flow stays unaffected.
         });
       });
@@ -100,6 +100,25 @@
         <button id="promptOkBtn" value="ok" type="submit" class="btn primary">Submit</button>
       </menu>
     </form>
+  </dialog>
+
+  <dialog id="statementImportReviewDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog statement-review-dialog" aria-labelledby="statementImportReviewTitle">
+    <div class="confirm-card dialog-form portal-form-card statement-review-card">
+      <div class="dialog-head portal-form-head">
+        <div>
+          <p class="meta-line">Statement import</p>
+          <h3 id="statementImportReviewTitle">Review before import</h3>
+          <p id="statementImportReviewSummary" class="confirm-copy">Only clear rows will be imported.</p>
+        </div>
+      </div>
+      <div id="statementImportReviewBody" class="dialog-body portal-form-body statement-review-body">
+        Loading statement rows...
+      </div>
+      <menu class="dialog-foot portal-form-foot">
+        <button id="statementImportReviewCancelBtn" type="button" class="btn ghost">Cancel</button>
+        <button id="statementImportReviewConfirmBtn" type="button" class="btn primary">Import ready rows</button>
+      </menu>
+    </div>
   </dialog>
 
   <dialog id="memberRecordDialog" class="confirm-dialog confirm-dialog-wide portal-form-dialog people-record-dialog" aria-labelledby="memberDetailTitle">
@@ -516,6 +535,44 @@
           <section class="portal-form-section">
             <div class="portal-form-section-head">
               <div>
+                <p class="meta-line">Channels</p>
+                <h4>Where to send it</h4>
+              </div>
+              <p id="communicationsBroadcastUsageEstimate" class="meta-line">Loading this month's allowance...</p>
+            </div>
+            <div class="filter-actions">
+              <label class="btn ghost workspace-tab">
+                <input id="communicationsBroadcastWhatsappInput" type="checkbox" checked />
+                WhatsApp
+              </label>
+              <label class="btn ghost workspace-tab">
+                <input id="communicationsBroadcastSmsInput" type="checkbox" checked />
+                SMS
+              </label>
+              <label class="btn ghost workspace-tab">
+                <input id="communicationsBroadcastInAppInput" type="checkbox" checked />
+                In-app
+              </label>
+            </div>
+            <label class="field">
+              <span>Twilio template</span>
+              <select id="communicationsBroadcastTemplateKeySelect">
+                <option value="">Choose a channel template</option>
+                <option value="service_reminder">Service reminder</option>
+                <option value="event_invite">Event invite</option>
+                <option value="visitor_welcome">Visitor welcome</option>
+                <option value="giving_receipt">Giving receipt</option>
+                <option value="prayer_reply">Prayer reply</option>
+                <option value="checkin_confirm">Check-in confirmation</option>
+                <option value="pickup_code">Pickup code</option>
+                <option value="otp_code">OTP code</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="portal-form-section">
+            <div class="portal-form-section-head">
+              <div>
                 <p class="meta-line">Message setup</p>
                 <h4>What members will receive</h4>
               </div>
@@ -758,6 +815,9 @@
       <nav id="navTabs" class="sidebar-nav" aria-label="Admin navigation">
         <button class="nav-link ni active a" data-tab="dashboard" data-icon="home" type="button">Home</button>
         <button class="nav-link ni" data-tab="finance" data-icon="finance" type="button">Finance</button>
+        <button class="nav-link ni" data-tab="payouts" data-icon="transactions" type="button">Payouts</button>
+        <button class="nav-link ni" data-tab="projects" data-icon="jobs" type="button">Projects</button>
+        <button class="nav-link ni" data-tab="jobs" data-icon="jobs" type="button">Church Jobs</button>
         <button class="nav-link ni" data-tab="members" data-icon="people" type="button">People</button>
         <button class="nav-link ni" data-tab="operations" data-icon="church" type="button">Church Life</button>
         <button class="nav-link ni" data-tab="communications" data-icon="comms" type="button">Comms</button>
@@ -861,7 +921,7 @@
                   <thead>
                     <tr>
                       <th>Member</th>
-                      <th>Amount</th>
+                      <th>Amount / fees</th>
                       <th>Fund</th>
                       <th>Status</th>
                     </tr>
@@ -933,6 +993,8 @@
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
+                <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
               </div>
               <div id="financeReconcileStrip" class="finance-reconcile-strip" aria-label="Finance reconciliation coverage">
@@ -944,10 +1006,12 @@
             <div class="finance-toolbar-inline">
               <button id="refreshFinanceBtn" class="btn ghost" type="button">Refresh</button>
               <button id="recordManualDonationBtn" class="btn primary" type="button">Record donation</button>
+              <button id="recordOtherIncomeBtn" class="btn ghost" type="button">Record income</button>
               <button id="recordExpenseBtn" class="btn ghost" type="button">Record expense</button>
               <button id="importStatementBtn" class="btn ghost" type="button">Import statement</button>
-              <input id="statementImportFileInput" class="hidden" type="file" accept=".csv,text/csv" />
-              <span id="financeTrendCount" class="meta-line">Last 12 months</span>
+              <input id="statementImportFileInput" class="hidden" type="file" accept=".csv,.pdf,text/csv,application/pdf" multiple />
+              <input id="expenseReceiptFileInput" class="hidden" type="file" accept=".pdf,image/png,image/jpeg,image/webp,application/pdf" />
+              <span id="financeTrendCount" class="meta-line">Last 12 statement months</span>
             </div>
           </div>
 
@@ -958,12 +1022,12 @@
               <div class="meta-line">Live</div>
             </article>
             <article class="stat-card">
-              <p>This month</p>
+              <p>Income this month</p>
               <h3 id="financeThisMonthAmount">R 0.00</h3>
               <div id="financeAmountChange" class="meta-line">-</div>
             </article>
             <article class="stat-card">
-              <p>Previous month</p>
+              <p>Previous month income</p>
               <h3 id="financePreviousMonthAmount">R 0.00</h3>
               <div class="meta-line">Reference period</div>
             </article>
@@ -983,17 +1047,68 @@
               <div id="financeExpenseChange" class="meta-line">-</div>
             </article>
             <article class="stat-card">
+              <p>Previous month expenses</p>
+              <h3 id="financePreviousMonthExpenses">R 0.00</h3>
+              <div class="meta-line">Reference period</div>
+            </article>
+            <article class="stat-card">
               <p>Net this month</p>
               <h3 id="financeThisMonthNet">R 0.00</h3>
-              <div id="financeNetChange" class="meta-line">-</div>
+              <div id="financeNetChange" class="meta-line">Income minus expenses</div>
             </article>
           </div>
+
+          <section id="financePayoutsSection" class="home-table-card finance-section">
+            <div class="home-table-head">
+              <div>
+                <h2>Payouts</h2>
+                <p id="financePayoutsMeta" class="meta-line">Paystack settlements into your church bank account.</p>
+              </div>
+              <button id="refreshPayoutsBtn" class="btn ghost" type="button">Refresh</button>
+            </div>
+            <div id="financePayoutsDisconnected" class="empty-state hidden">Connect Paystack in Settings to start receiving payouts.</div>
+            <div id="financePayoutsContent">
+              <div class="admin-vessel-stat-grid finance-stat-grid">
+                <article class="stat-card">
+                  <p>Next payout</p>
+                  <h3 id="financeNextPayoutAmount">R 0.00</h3>
+                  <div id="financeNextPayoutMeta" class="meta-line">-</div>
+                </article>
+                <article class="stat-card">
+                  <p>Last payout</p>
+                  <h3 id="financeLastPayoutAmount">R 0.00</h3>
+                  <div id="financeLastPayoutMeta" class="meta-line">-</div>
+                </article>
+                <article class="stat-card">
+                  <p>This month</p>
+                  <h3 id="financeMonthPayoutAmount">R 0.00</h3>
+                  <div id="financeMonthPayoutMeta" class="meta-line">0 payouts</div>
+                </article>
+              </div>
+              <div id="financePayoutsEmpty" class="empty-state hidden">No payouts yet. Once a donation is collected and Paystack settles your account, payouts will appear here.</div>
+              <div class="table-wrap finance-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Amount</th>
+                      <th>Status</th>
+                      <th>Bank</th>
+                      <th>Reference</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="financePayoutsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
 
           <div class="finance-two-col-grid">
             <section class="home-table-card finance-section">
               <div class="home-table-head">
-                <h2>Monthly income and expenses</h2>
-                <span id="financeTrendCount" class="home-table-count">Last 12 months</span>
+                <h2>Accounting overview</h2>
+                <span id="financeGraphTrendCount" class="home-table-count">Last 12 statement months</span>
               </div>
               <div id="financeMonthlyGraph" class="finance-monthly-graph" aria-label="Monthly income and expenses graph"></div>
               <p id="financeProjectionMeta" class="finance-projection-meta"></p>
@@ -1031,7 +1146,7 @@
             </section>
           </div>
 
-          <section class="home-table-card finance-donor-card">
+          <section class="home-table-card finance-donor-card finance-expense-card">
             <div class="home-table-head">
               <h2>Church donors</h2>
               <span id="financeDonorsMeta" class="home-table-count">0 active</span>
@@ -1085,13 +1200,196 @@
                     <th>Payee / category</th>
                     <th>Amount</th>
                     <th>Source</th>
+                    <th>Status</th>
                     <th>Date</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody id="financeExpensesBody"></tbody>
               </table>
             </div>
           </section>
+
+          <section class="home-table-card finance-donor-card">
+            <div class="home-table-head">
+              <div>
+                <h2>Cash giving verification</h2>
+                <p class="meta-line">Confirm or reject cash records before they become trusted finance records.</p>
+              </div>
+              <span id="financeCashMeta" class="home-table-count">0 pending</span>
+            </div>
+            <div class="table-wrap finance-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Donor</th>
+                    <th>Fund</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="financeCashBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="home-table-card finance-donor-card">
+            <div class="home-table-head">
+              <div>
+                <h2>Recurring giving overview</h2>
+                <p class="meta-line">Forecast active member commitments and cancel plans when needed.</p>
+              </div>
+              <span id="financeRecurringMeta" class="home-table-count">No recurring plans yet.</span>
+            </div>
+            <div class="table-wrap finance-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fund</th>
+                    <th>Frequency</th>
+                    <th>Status</th>
+                    <th>Next billing</th>
+                    <th>Amount</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="financeRecurringBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="home-table-card finance-donor-card">
+            <div class="home-table-head">
+              <div>
+                <h2>Pledge commitments</h2>
+                <p class="meta-line">Track promised giving against funds without changing payment records.</p>
+              </div>
+              <div class="finance-head-actions">
+                <span id="financePledgesMeta" class="home-table-count">No pledges yet.</span>
+                <button id="recordPledgeBtn" class="btn ghost" type="button">Record pledge</button>
+              </div>
+            </div>
+            <div class="table-wrap finance-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Donor</th>
+                    <th>Fund</th>
+                    <th>Pledged</th>
+                    <th>Received</th>
+                    <th>Target</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="financePledgesBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="home-table-card finance-donor-card">
+            <div class="home-table-head">
+              <div>
+                <h2>Section 18A certificates</h2>
+                <p class="meta-line">Issue tax certificates from eligible donor giving after settings are enabled.</p>
+              </div>
+              <div class="finance-head-actions">
+                <label class="finance-year-filter" for="financeSection18aTaxYearInput">
+                  <span>Tax year</span>
+                  <input id="financeSection18aTaxYearInput" type="number" min="2020" max="2100" step="1" />
+                </label>
+                <span id="financeSection18aMeta" class="home-table-count">Checking eligibility</span>
+                <button id="refreshSection18aBtn" class="btn ghost" type="button">Refresh</button>
+              </div>
+            </div>
+            <div class="table-wrap finance-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Donor</th>
+                    <th>Total</th>
+                    <th>Gifts</th>
+                    <th>Certificate</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="financeSection18aBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="finance-two-col-grid">
+            <section class="home-table-card finance-section">
+              <div class="home-table-head">
+                <div>
+                  <h2>Annual financial summary</h2>
+                  <p class="meta-line">Income, expenses, and surplus for the current financial year.</p>
+                </div>
+                <div class="admin-inline-actions">
+                  <span id="financeAnnualMeta" class="home-table-count">Loading year</span>
+                  <button id="printAnnualReportBtn" class="btn ghost" type="button">Print report</button>
+                </div>
+              </div>
+              <div class="finance-annual-summary-grid" aria-label="Annual finance totals">
+                <div class="finance-annual-summary-item">
+                  <span>Income</span>
+                  <strong id="financeAnnualIncomeTotal">R 0.00</strong>
+                </div>
+                <div class="finance-annual-summary-item">
+                  <span>Expenses</span>
+                  <strong id="financeAnnualExpenseTotal">R 0.00</strong>
+                </div>
+                <div class="finance-annual-summary-item">
+                  <span>Surplus / deficit</span>
+                  <strong id="financeAnnualNetTotal">R 0.00</strong>
+                </div>
+                <div class="finance-annual-summary-item">
+                  <span>Strongest month</span>
+                  <strong id="financeAnnualBestMonth">-</strong>
+                </div>
+              </div>
+              <div class="table-wrap finance-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Month</th>
+                      <th>Income</th>
+                      <th>Expenses</th>
+                      <th>Net</th>
+                    </tr>
+                  </thead>
+                  <tbody id="financeAnnualBody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="home-table-card finance-section">
+              <div class="home-table-head">
+                <div>
+                  <h2>Expense change history</h2>
+                  <p class="meta-line">Every edit and void is kept for finance review.</p>
+                </div>
+                <span id="financeExpenseAuditMeta" class="home-table-count">0 changes</span>
+              </div>
+              <div class="table-wrap finance-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Action</th>
+                      <th>By</th>
+                      <th>Expense</th>
+                      <th>Change</th>
+                      <th>Reason</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody id="financeExpenseAuditBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         </section>
 
         <section id="panel-transactions" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
@@ -1111,6 +1409,8 @@
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
           </div>
@@ -1227,6 +1527,8 @@
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
           </div>
@@ -1267,11 +1569,11 @@
             </div>
 
             <div class="card card-grid" style="margin-top:12px;">
-              <article class="stat-card"><p>Donation total</p><h3 id="statementDonationTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>Churpay fee</p><h3 id="statementFeeTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>Provider fees (church cost)</p><h3 id="statementPayfastFeeTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>Net received</p><h3 id="statementNetReceivedTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>Total charged</p><h3 id="statementTotalCharged">R 0.00</h3></article>
+              <article class="stat-card"><p>Gross giving</p><h3 id="statementDonationTotal">R 0.00</h3></article>
+              <article class="stat-card"><p>ChurPay platform fee</p><h3 id="statementFeeTotal">R 0.00</h3></article>
+              <article class="stat-card"><p>Paystack fee deducted</p><h3 id="statementProviderFeeTotal">R 0.00</h3></article>
+              <article class="stat-card"><p>Net to church</p><h3 id="statementNetReceivedTotal">R 0.00</h3></article>
+              <article class="stat-card"><p>Member paid</p><h3 id="statementTotalCharged">R 0.00</h3></article>
               <article class="stat-card"><p>Transactions</p><h3 id="statementTxCount">0</h3></article>
               <article class="stat-card"><p>Expenses</p><h3 id="statementExpenseTotal">R 0.00</h3></article>
               <article class="stat-card"><p>Net after expenses</p><h3 id="statementNetAfterExpenses">R 0.00</h3></article>
@@ -1287,10 +1589,10 @@
               <p id="statementTicketsMeta" class="meta-line">Ticket sales in this statement range.</p>
               <div class="card card-grid" style="margin-top:12px;">
                 <article class="stat-card"><p>Ticket sales</p><h3 id="statementTicketsDonationTotal">R 0.00</h3></article>
-                <article class="stat-card"><p>Churpay fee</p><h3 id="statementTicketsFeeTotal">R 0.00</h3></article>
-                <article class="stat-card"><p>Provider fees</p><h3 id="statementTicketsPayfastFeeTotal">R 0.00</h3></article>
-                <article class="stat-card"><p>Net received</p><h3 id="statementTicketsNetReceivedTotal">R 0.00</h3></article>
-                <article class="stat-card"><p>Total charged</p><h3 id="statementTicketsTotalCharged">R 0.00</h3></article>
+                <article class="stat-card"><p>ChurPay platform fee</p><h3 id="statementTicketsFeeTotal">R 0.00</h3></article>
+                <article class="stat-card"><p>Paystack fee deducted</p><h3 id="statementTicketsProviderFeeTotal">R 0.00</h3></article>
+                <article class="stat-card"><p>Net to church</p><h3 id="statementTicketsNetReceivedTotal">R 0.00</h3></article>
+                <article class="stat-card"><p>Member paid</p><h3 id="statementTicketsTotalCharged">R 0.00</h3></article>
                 <article class="stat-card"><p>Ticket payments</p><h3 id="statementTicketsTxCount">0</h3></article>
               </div>
             </section>
@@ -1300,7 +1602,7 @@
                 <h3 style="margin:0 0 10px;">By fund</h3>
                 <div class="table-wrap">
                   <table>
-                    <thead><tr><th>Fund</th><th>Donation</th><th>Processing fee</th><th>Provider fee</th><th>Net received</th><th>Total charged</th><th>Count</th></tr></thead>
+                    <thead><tr><th>Fund</th><th>Gross giving</th><th>ChurPay platform fee</th><th>Paystack fee deducted</th><th>Net to church</th><th>Member paid</th><th>Count</th></tr></thead>
                     <tbody id="statementByFundBody"></tbody>
                   </table>
                 </div>
@@ -1309,7 +1611,7 @@
                 <h3 style="margin:0 0 10px;">By method</h3>
                 <div class="table-wrap">
                   <table>
-                    <thead><tr><th>Method</th><th>Donation</th><th>Processing fee</th><th>Provider fee</th><th>Net received</th><th>Total charged</th><th>Count</th></tr></thead>
+                    <thead><tr><th>Method</th><th>Gross giving</th><th>ChurPay platform fee</th><th>Paystack fee deducted</th><th>Net to church</th><th>Member paid</th><th>Count</th></tr></thead>
                     <tbody id="statementByMethodBody"></tbody>
                   </table>
                 </div>
@@ -1335,13 +1637,181 @@
                   <h3 style="margin:0 0 10px;">Recent expenses</h3>
                   <div class="table-wrap">
                     <table>
-                      <thead><tr><th>Payee / category</th><th>Amount</th><th>Source</th><th>Date</th></tr></thead>
+                      <thead><tr><th>Payee / category</th><th>Amount</th><th>VAT</th><th>Source</th><th>Date</th></tr></thead>
                       <tbody id="statementExpenseRowsBody"></tbody>
                     </table>
                   </div>
                 </section>
               </div>
             </section>
+
+            <section style="margin-top:16px;">
+              <div class="card-head">
+                <h3>Bank reconciliation</h3>
+              </div>
+              <p id="statementReconciliationMeta" class="meta-line">Imported bank rows matched against posted accounting records.</p>
+              <div class="finance-reconciliation-grid" aria-label="Bank reconciliation status">
+                <div class="finance-reconciliation-item">
+                  <span>Posted</span>
+                  <strong id="statementReconcilePosted">0 rows</strong>
+                </div>
+                <div class="finance-reconciliation-item">
+                  <span>Needs action</span>
+                  <strong id="statementReconcileNeedsAction">0 rows</strong>
+                </div>
+                <div class="finance-reconciliation-item">
+                  <span>Duplicates</span>
+                  <strong id="statementReconcileDuplicates">0 rows</strong>
+                </div>
+                <div class="finance-reconciliation-item">
+                  <span>Skipped safely</span>
+                  <strong id="statementReconcileSkipped">0 rows</strong>
+                </div>
+              </div>
+            </section>
+
+            <section style="margin-top:16px;">
+              <div class="card-head">
+                <h3>Statement import rows</h3>
+              </div>
+              <p id="statementImportRowsMeta" class="meta-line">Posted, skipped, and duplicate statement rows for this period.</p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Reference / statement text</th>
+                      <th>Money in</th>
+                      <th>Money out</th>
+                      <th>Status</th>
+                      <th>Review note</th>
+                      <th>Posted / allocation</th>
+                    </tr>
+                  </thead>
+                  <tbody id="statementImportRowsBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="panel-payouts" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
+          <div class="card super-workspace-shell-card admin-finance-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Finance</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Payouts</h2>
+                  <p class="meta-line super-workspace-summary">Track Paystack settlements, fees, and the money that lands in your church bank account.</p>
+                </div>
+              </div>
+            </div>
+            <div class="admin-vessel-pill-row admin-finance-subnav">
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
+              <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="payouts">Payouts</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
+            </div>
+          </div>
+          <div id="payoutsPanelMount"></div>
+        </section>
+
+        <section id="panel-budget" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
+          <div class="card super-workspace-shell-card admin-finance-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Finance</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Budget</h2>
+                  <p class="meta-line super-workspace-summary">Plan monthly expense categories and compare them with real spending.</p>
+                </div>
+                <button id="refreshBudgetBtn" class="btn ghost" type="button">Refresh</button>
+              </div>
+            </div>
+            <div class="admin-vessel-pill-row admin-finance-subnav">
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
+              <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="budget">Budget</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
+            </div>
+          </div>
+
+          <div class="card super-workspace-surface-card admin-finance-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Monthly budget</h2>
+                <p id="budgetMeta" class="meta-line super-workspace-summary">Loading budget...</p>
+              </div>
+            </div>
+
+            <div class="budget-workspace-grid">
+              <section class="budget-form-card">
+                <h3>Set category budget</h3>
+                <form id="budgetForm" class="budget-form-grid">
+                  <label class="field">
+                    <span>Month</span>
+                    <input id="budgetMonthInput" type="month" required />
+                  </label>
+                  <label class="field">
+                    <span>Expense category</span>
+                    <input id="budgetCategoryInput" type="text" placeholder="Rent, outreach, utilities" required />
+                  </label>
+                  <label class="field">
+                    <span>Budget amount</span>
+                    <input id="budgetAmountInput" type="number" min="0" step="0.01" placeholder="5000" required />
+                  </label>
+                  <label class="field field-wide">
+                    <span>Notes</span>
+                    <textarea id="budgetNotesInput" rows="3" placeholder="Optional notes for this budget line"></textarea>
+                  </label>
+                  <button id="saveBudgetBtn" class="btn primary" type="submit">Save budget</button>
+                </form>
+              </section>
+
+              <section class="budget-chart-card">
+                <div class="home-table-head">
+                  <h3>Expense pie</h3>
+                  <span id="budgetExpenseMeta" class="home-table-count">This month</span>
+                </div>
+                <div id="budgetExpensePie" class="finance-expense-pie budget-expense-pie" aria-label="Budget expense pie chart"></div>
+              </section>
+            </div>
+
+            <div class="admin-vessel-stat-grid budget-stat-grid">
+              <article class="stat-card">
+                <p>Budgeted</p>
+                <h3 id="budgetTotalAmount">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>Actual expenses</p>
+                <h3 id="budgetActualAmount">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>Remaining</p>
+                <h3 id="budgetRemainingAmount">R 0.00</h3>
+              </article>
+            </div>
+
+            <div class="table-wrap finance-table-wrap budget-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th>Budget</th>
+                    <th>Actual</th>
+                    <th>Remaining</th>
+                    <th>Used</th>
+                  </tr>
+                </thead>
+                <tbody id="budgetRowsBody"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -1362,6 +1832,8 @@
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="funds">Funds</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
           </div>
@@ -1404,6 +1876,243 @@
                 <tbody id="fundsBody"></tbody>
               </table>
             </div>
+
+          </div>
+        </section>
+
+        <section id="panel-projects" class="panel hidden super-workspace-panel admin-projects-workspace-panel">
+          <div class="card super-workspace-shell-card admin-finance-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Church projects</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Projects</h2>
+                  <p class="meta-line super-workspace-summary">Create public church projects with pictures, details, targets, and a linked giving fund.</p>
+                </div>
+                <button id="refreshProjectsBtn" class="btn ghost" type="button">Refresh</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card super-workspace-surface-card admin-projects-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Project setup</h2>
+                <p class="meta-line super-workspace-summary">Projects are submitted to Super for approval before members see them in the app.</p>
+              </div>
+            </div>
+
+            <div class="project-builder-grid">
+              <div class="project-picture-panel">
+                <div id="projectImagePreview" class="project-image-preview">
+                  <span>Project picture preview</span>
+                </div>
+                <label class="project-upload-dropzone" for="projectCoverFileInput">
+                  <span class="project-upload-mark">+</span>
+                  <span class="project-upload-copy">
+                    <strong>Upload project pictures</strong>
+                    <small>Add pictures one batch at a time. Review, remove, or change the cover before submitting.</small>
+                  </span>
+                  <span class="project-upload-action">Choose pictures</span>
+                  <input id="projectCoverFileInput" class="project-upload-input" type="file" accept="image/png,image/jpeg,image/webp" multiple />
+                </label>
+                <p id="projectImageHelp" class="meta-line">Add up to 6 clear pictures. The first picture becomes the cover.</p>
+              </div>
+
+              <form id="createProjectForm" class="project-form-grid">
+                <label class="field field-wide">
+                  <span>Project title</span>
+                  <input id="projectTitleInput" type="text" placeholder="New auditorium chairs" required />
+                </label>
+                <label class="field">
+                  <span>Project fund</span>
+                  <select id="projectFundSelect" required></select>
+                </label>
+                <label class="field">
+                  <span>Target amount</span>
+                  <input id="projectTargetInput" type="number" min="0" step="0.01" placeholder="50000" />
+                </label>
+                <label class="field">
+                  <span>Target finish date (optional)</span>
+                  <input id="projectEndsAtInput" type="date" />
+                </label>
+                <label class="field field-wide">
+                  <span>Project picture URL</span>
+                  <input id="projectCoverImageInput" type="text" placeholder="https://yourchurch.org/project-photo.jpg or upload a file" />
+                </label>
+                <label class="field field-wide">
+                  <span>More picture URLs</span>
+                  <textarea id="projectGalleryInput" rows="3" placeholder="Optional: paste extra image URLs, one per line"></textarea>
+                </label>
+                <label class="field field-wide">
+                  <span>Short summary</span>
+                  <textarea id="projectSummaryInput" rows="3" placeholder="Tell members what the project is and why it matters." required></textarea>
+                </label>
+                <label class="field field-wide">
+                  <span>Full project details</span>
+                  <textarea id="projectStoryInput" rows="5" placeholder="Add the full story, timeline, needs, and what support will unlock."></textarea>
+                </label>
+                <label class="field field-checkbox project-visibility-check">
+                  <input id="projectPublicInput" type="checkbox" checked />
+                  <span>Show publicly in ChurPay Projects after approval</span>
+                </label>
+                <button id="createProjectBtn" class="btn primary" type="submit">Submit project</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="card super-workspace-surface-card admin-projects-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Submitted projects</h2>
+                <p class="meta-line super-workspace-summary">Track approval status and giving progress for every project.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Project</th>
+                    <th>Fund</th>
+                    <th>Target</th>
+                    <th>Raised</th>
+                    <th>Status</th>
+                    <th>Visibility</th>
+                    <th>Timeline</th>
+                    <th>Review note</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="projectsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="panel-jobs" class="panel hidden super-workspace-panel admin-jobs-workspace-panel">
+          <div class="card super-workspace-shell-card admin-finance-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Church jobs</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Church Jobs</h2>
+                  <p class="meta-line super-workspace-summary">Post staff, ministry, volunteer, and contract needs. Super reviews jobs before they appear publicly.</p>
+                </div>
+                <button id="refreshJobsBtn" class="btn ghost" type="button">Refresh</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card super-workspace-surface-card admin-jobs-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Job setup</h2>
+                <p class="meta-line super-workspace-summary">Create a clean role post. It stays pending until Super publishes it to the public jobs page.</p>
+              </div>
+            </div>
+
+            <form id="createJobForm" class="project-form-grid">
+              <input id="adminJobIdInput" type="hidden" />
+              <label class="field field-wide">
+                <span>Role title</span>
+                <input id="adminJobTitleInput" type="text" placeholder="Worship director" required />
+              </label>
+              <label class="field">
+                <span>Employment type</span>
+                <select id="adminJobEmploymentTypeSelect">
+                  <option value="FULL_TIME">Full-time</option>
+                  <option value="PART_TIME">Part-time</option>
+                  <option value="CONTRACT">Contract</option>
+                  <option value="INTERNSHIP">Internship</option>
+                  <option value="VOLUNTEER">Volunteer</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Location</span>
+                <input id="adminJobLocationInput" type="text" placeholder="Johannesburg, Gauteng" />
+              </label>
+              <label class="field">
+                <span>Department</span>
+                <input id="adminJobDepartmentInput" type="text" placeholder="Worship, Youth, Finance" />
+              </label>
+              <label class="field">
+                <span>Closing date (optional)</span>
+                <input id="adminJobExpiresAtInput" type="date" />
+              </label>
+              <label class="field field-wide">
+                <span>Short summary</span>
+                <textarea id="adminJobSummaryInput" rows="3" placeholder="One or two sentences about the role."></textarea>
+              </label>
+              <label class="field field-wide">
+                <span>Role description</span>
+                <textarea id="adminJobDescriptionInput" rows="5" placeholder="Responsibilities, working pattern, ministry context, and expectations." required></textarea>
+              </label>
+              <label class="field field-wide">
+                <span>Requirements</span>
+                <textarea id="adminJobRequirementsInput" rows="4" placeholder="Experience, skills, qualifications, or ministry requirements."></textarea>
+              </label>
+              <label class="field">
+                <span>Application email</span>
+                <input id="adminJobApplicationEmailInput" type="email" placeholder="jobs@church.org" />
+              </label>
+              <label class="field">
+                <span>Application link</span>
+                <input id="adminJobApplicationUrlInput" type="url" placeholder="https://church.org/apply" />
+              </label>
+              <div class="form-actions field-wide">
+                <button id="createJobBtn" class="btn primary" type="submit">Submit job</button>
+                <button id="resetJobBtn" class="btn ghost" type="button">Clear</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card super-workspace-surface-card admin-jobs-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Submitted jobs</h2>
+                <p class="meta-line super-workspace-summary">Draft jobs are waiting for Super review. Published jobs are visible on the public website.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Role</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Location</th>
+                    <th>Closes</th>
+                    <th>Apply contact</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="jobsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card super-workspace-surface-card admin-jobs-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Recent applications</h2>
+                <p class="meta-line super-workspace-summary">Applications submitted from the public jobs page. CV downloads are only available to signed-in church staff.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Role</th>
+                    <th>Applicant</th>
+                    <th>Contact</th>
+                    <th>Message</th>
+                    <th>Submitted</th>
+                    <th>CV</th>
+                  </tr>
+                </thead>
+                <tbody id="jobApplicationsBody"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -1423,6 +2132,8 @@
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
           </div>
@@ -1559,7 +2270,7 @@
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="followups">Care</button>
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="prayer">Prayer</button>
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="events">Events</button>
-              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="broadcasts">Broadcasts</button>
+              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="volunteers">Volunteers</button>
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="children">Children</button>
             </div>
           </div>
@@ -1637,6 +2348,13 @@
                     <tbody id="operationsTrendBody"></tbody>
                   </table>
                 </div>
+              </section>
+              <section class="home-table-card">
+                <div class="home-table-head">
+                  <h2>Recent broadcasts</h2>
+                  <button class="btn ghost" type="button" data-home-launch="communications:broadcasts">Open Comms</button>
+                </div>
+                <p class="meta-line">WhatsApp, SMS, and in-app messages now live in Comms, with usage tracking and audience tools in one place.</p>
               </section>
               <section class="home-table-card">
                 <div class="home-table-head">
@@ -2533,41 +3251,6 @@
             </div>
           </section>
 
-          <section id="operationsViewApologies" class="operations-view hidden">
-            <div class="card">
-              <div class="card-head">
-                <h2>Apologies</h2>
-              </div>
-              <p id="operationsApologiesMeta" class="meta-line">Keep service apologies visible for pastors, ushers, and service planning.</p>
-            </div>
-
-            <div class="card card-grid">
-              <article class="stat-card"><p>Open</p><h3 id="operationsApologiesOpen">0</h3></article>
-              <article class="stat-card"><p>New today</p><h3 id="operationsApologiesToday">0</h3></article>
-              <article class="stat-card"><p>Resolved</p><h3 id="operationsApologiesResolved">0</h3></article>
-            </div>
-
-            <div class="card">
-              <div class="card-head">
-                <h2>Recent apologies</h2>
-              </div>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Member</th>
-                      <th>Service</th>
-                      <th>Reason</th>
-                      <th>Status</th>
-                      <th>Submitted</th>
-                    </tr>
-                  </thead>
-                  <tbody id="operationsApologiesBody"></tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-
           <section id="operationsViewEvents" class="operations-view hidden">
             <div class="card">
               <div class="card-head">
@@ -2650,13 +3333,25 @@
             </div>
           </section>
 
-          <section id="operationsViewBroadcasts" class="operations-view hidden">
+          <section id="communicationsViewBroadcasts" class="operations-view hidden">
             <div id="communicationsBroadcastsStack" class="operations-substack">
               <div id="communicationsBroadcastsCard" class="card">
                 <div class="card-head">
                   <h2 id="operationsBroadcastsTitle">Broadcasts</h2>
                 </div>
                 <p id="operationsBroadcastsMeta" class="meta-line">View broadcast history and send new messages.</p>
+              </div>
+
+              <div id="communicationsMessagingUsageCard" class="card">
+                <div class="card-head">
+                  <div>
+                    <p class="meta-line">This month's usage</p>
+                    <h3 id="communicationsMessagingUsageTitle">Loading allowance...</h3>
+                    <p id="communicationsMessagingUsageMeta" class="meta-line">WhatsApp, SMS, and in-app usage will appear here.</p>
+                  </div>
+                  <button id="communicationsMessagingUsageRefreshBtn" class="btn ghost" type="button">Refresh</button>
+                </div>
+                <div id="communicationsMessagingUsageBreakdown" class="filter-actions"></div>
               </div>
 
               <div class="card card-grid">
@@ -2749,165 +3444,16 @@
           <section id="operationsViewVolunteers" class="operations-view hidden">
             <div class="card">
               <div class="card-head">
-                <h2>Volunteer teams &amp; rotas</h2>
-              </div>
-              <p id="operationsVolunteersMeta" class="meta-line">Keep today&apos;s run sheet visible while you watch volunteer load, term reviews, and ministry setup.</p>
-            </div>
-
-            <div class="card operations-tab-focus-card">
-              <div class="card-head operations-tab-focus-head">
                 <div>
-                  <p id="operationsVolunteersFocusKicker" class="meta-line">Volunteer health</p>
-                  <h2 id="operationsVolunteersFocusTitle">Review today&apos;s teams before the service starts</h2>
-                  <p id="operationsVolunteersFocusMeta" class="meta-line">Use this workspace to see who needs support, what is staffed today, and which ministry terms need review next.</p>
+                  <h2>Volunteer Teams</h2>
+                  <p id="operationsVolunteersMeta" class="meta-line">Loading this month&apos;s commitment...</p>
                 </div>
-                <span id="operationsVolunteersFocusBadge" class="badge pending">Volunteer view</span>
+                <button id="volunteerManageTeamsBtn" class="btn ghost" type="button">Manage Teams</button>
               </div>
-              <p id="operationsVolunteersFocusContext" class="meta-line">No volunteer summary yet.</p>
+              <div id="volunteerTeamsLoading" class="meta-line">Loading teams...</div>
+              <div id="volunteerTeamsEmpty" class="meta-line hidden">No volunteer teams set up yet. Click Manage Teams to add one.</div>
             </div>
-
-            <div class="card card-grid">
-              <article class="stat-card"><p>Open terms</p><h3 id="operationsVolunteersOpenTerms">0</h3></article>
-              <article class="stat-card"><p>Reviews due</p><h3 id="operationsVolunteersReviewsDue">0</h3></article>
-              <article class="stat-card"><p>High load</p><h3 id="operationsVolunteersHighLoad">0</h3></article>
-              <article class="stat-card"><p>Overload</p><h3 id="operationsVolunteersOverload">0</h3></article>
-            </div>
-
-            <div class="operations-workflow-grid">
-              <section class="card operations-workflow-card">
-                <p class="meta-line">Primary workflow</p>
-                <h3>Run today&apos;s rota and staffing review</h3>
-                <p class="meta-line">Move from today&apos;s run sheet into the full rota view without hiding the ministry schedule behind another section.</p>
-                <div class="filter-actions operations-workflow-actions">
-                  <button id="operationsVolunteersSchedulesBtn" class="btn primary" type="button">Open rota schedules</button>
-                  <button id="operationsVolunteersRunSheetBtn" class="btn ghost" type="button">View run sheet</button>
-                </div>
-              </section>
-              <section class="card operations-workflow-card">
-                <p class="meta-line">Setup and governance</p>
-                <h3>Keep setup, reviews, and audit visible</h3>
-                <p class="meta-line">Ministry setup, role setup, term reviews, and recent activity stay on the page instead of being hidden behind admin-only flows.</p>
-                <div class="filter-actions operations-workflow-actions">
-                  <button id="operationsVolunteersSetupBtn" class="btn ghost" type="button">View setup</button>
-                  <button id="operationsVolunteersReviewsBtn" class="btn ghost" type="button">View reviews</button>
-                </div>
-              </section>
-            </div>
-
-            <div class="card two-col-grid">
-              <section id="operationsVolunteersSupportSection">
-                <div class="card-head">
-                  <h2>Who needs support</h2>
-                </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Volunteer</th>
-                        <th>Active roles</th>
-                        <th>Attention</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsVolunteersBody"></tbody>
-                  </table>
-                </div>
-              </section>
-              <section id="operationsVolunteersRunSheetSection">
-                <div class="card-head">
-                  <h2>Today&apos;s run sheet</h2>
-                </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Schedule</th>
-                        <th>Assignments</th>
-                        <th>Served</th>
-                        <th>No-show</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsVolunteerScheduleBody"></tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
-
-            <div id="operationsVolunteersSetupSection" class="card two-col-grid">
-              <section>
-                <div class="card-head">
-                  <h2>Ministry setup</h2>
-                </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Campus</th>
-                        <th>Roles</th>
-                        <th>Volunteers</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsVolunteerMinistriesBody"></tbody>
-                  </table>
-                </div>
-              </section>
-              <section>
-                <div class="card-head">
-                  <h2>Role setup</h2>
-                </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Role</th>
-                        <th>Ministry</th>
-                        <th>Term</th>
-                        <th>Active terms</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsVolunteerRolesBody"></tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
-
-            <div id="operationsVolunteersReviewsSection" class="card two-col-grid">
-              <section>
-                <div class="card-head">
-                  <h2>Term reviews due</h2>
-                </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Volunteer</th>
-                        <th>Role</th>
-                        <th>Ends</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsVolunteerReviewsBody"></tbody>
-                  </table>
-                </div>
-              </section>
-              <section>
-                <div class="card-head">
-                  <h2>Recent volunteer activity</h2>
-                </div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>When</th>
-                        <th>Action</th>
-                        <th>Actor</th>
-                      </tr>
-                    </thead>
-                    <tbody id="operationsVolunteerAuditBody"></tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
+            <div id="volunteerTeamsGrid" class="card-grid"></div>
           </section>
 
           <section id="operationsViewGroups" class="operations-view hidden">
@@ -3130,38 +3676,6 @@
             </div>
           </section>
 
-          <section id="operationsViewSchedules" class="operations-view hidden">
-            <div class="card">
-              <div class="card-head">
-                <h2>Rota schedules</h2>
-              </div>
-              <p id="operationsSchedulesMeta" class="meta-line">Keep today&apos;s run sheet and upcoming schedule coverage visible in one rota view.</p>
-            </div>
-
-            <div class="card card-grid">
-              <article class="stat-card"><p>Today schedules</p><h3 id="operationsSchedulesToday">0</h3></article>
-              <article class="stat-card"><p>Assignments</p><h3 id="operationsSchedulesAssignments">0</h3></article>
-              <article class="stat-card"><p>Served</p><h3 id="operationsSchedulesServed">0</h3></article>
-              <article class="stat-card"><p>No-show</p><h3 id="operationsSchedulesNoShow">0</h3></article>
-            </div>
-
-            <div class="card">
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Title</th>
-                      <th>Date</th>
-                      <th>Ministry</th>
-                      <th>Status</th>
-                      <th>Assignments</th>
-                    </tr>
-                  </thead>
-                  <tbody id="operationsSchedulesBody"></tbody>
-                </table>
-              </div>
-            </div>
-          </section>
         </section>
 
         <section id="panel-settings" class="panel hidden">
@@ -3193,14 +3707,10 @@
                   </div>
                   <div class="church-logo-controls">
                     <label class="field">
-                      <span>Church logo</span>
-                      <input id="churchLogoFileInput" type="file" accept="image/jpeg,image/png,image/webp" />
-                    </label>
-                    <label class="field">
                       <span>Logo URL</span>
-                      <input id="churchLogoUrlInput" type="text" placeholder="Upload a logo or paste a logo URL" />
+                      <input id="churchLogoUrlInput" type="text" placeholder="https://example.com/church-logo.png" />
                     </label>
-                    <p class="meta-line">Required. Use a clean square PNG, JPG, or WEBP so your church appears correctly in the app and website.</p>
+                    <p class="meta-line">Paste a public URL to your church logo (JPG, PNG, or SVG).</p>
                   </div>
                 </div>
                 <label class="field">
@@ -3364,6 +3874,8 @@
               <div>
                 <h2>Paystack subaccount</h2>
                 <p id="paystackSetupMeta" class="meta-line">Connect this church's settlement bank account for Paystack payouts.</p>
+                <p id="platformFeeTierMeta" class="meta-line">Platform fee tier: Enterprise - R2.50 + 0.75%</p>
+                <p id="platformTierFeaturesMeta" class="meta-line">Enterprise features: everything in Church+, plus VAT support where needed, custom reports, migration assistance, custom onboarding, dedicated support, and negotiated fees.</p>
               </div>
               <span id="paystackSetupBadge" class="badge inactive">Not connected</span>
             </div>
@@ -3390,6 +3902,57 @@
                 <button id="disconnectPaystackBtn" class="btn ghost" type="button">Disconnect</button>
               </div>
             </div>
+          </div>
+
+          <div id="section18aSettingsCard" class="card">
+            <div class="card-head settings-alerts-head">
+              <div>
+                <h2>Section 18A</h2>
+                <p id="section18aMeta" class="meta-line">Capture tax-certificate details only for churches that are eligible to issue Section 18A certificates.</p>
+              </div>
+              <span id="section18aStatusBadge" class="badge inactive">Not enabled</span>
+            </div>
+            <form id="section18aSettingsForm" class="form-grid">
+              <label class="field field-checkbox">
+                <input id="section18aEnabledInput" type="checkbox" />
+                <span>Church is eligible for Section 18A certificates</span>
+              </label>
+              <label class="field">
+                <span>Legal name</span>
+                <input id="section18aLegalNameInput" type="text" placeholder="Registered legal church name" />
+              </label>
+              <label class="field">
+                <span>PBO number</span>
+                <input id="section18aPboNumberInput" type="text" placeholder="PBO reference" />
+              </label>
+              <label class="field">
+                <span>Tax reference</span>
+                <input id="section18aTaxReferenceInput" type="text" placeholder="Optional tax reference" />
+              </label>
+              <label class="field">
+                <span>Receipt prefix</span>
+                <input id="section18aReceiptPrefixInput" type="text" placeholder="e.g. GCC-18A" />
+              </label>
+              <label class="field">
+                <span>Signatory name</span>
+                <input id="section18aSignatoryNameInput" type="text" placeholder="Authorised person" />
+              </label>
+              <label class="field">
+                <span>Signatory title</span>
+                <input id="section18aSignatoryTitleInput" type="text" placeholder="Senior pastor / treasurer" />
+              </label>
+              <label class="field field-full-span">
+                <span>Registered address</span>
+                <textarea id="section18aRegisteredAddressInput" rows="3" placeholder="Registered address used on certificates"></textarea>
+              </label>
+              <label class="field field-full-span">
+                <span>Internal notes</span>
+                <textarea id="section18aNotesInput" rows="3" placeholder="Eligibility notes, document references, or reminders"></textarea>
+              </label>
+              <div class="filter-actions">
+                <button id="saveSection18aSettingsBtn" class="btn primary" type="submit">Save Section 18A details</button>
+              </div>
+            </form>
           </div>
 
           <div id="accountantAccessCard" class="card">
@@ -3439,6 +4002,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260512nativeportal24"></script>
+  <script src="/admin/app.js?v=20260523payoutstatus1"></script>
 </body>
 </html>

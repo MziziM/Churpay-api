@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { db } from "../db.js";
+import { applySubscriptionPaymentEvent, buildSubscriptionEventKey } from "../church-subscriptions.js";
 import { applyPaymentEvent } from "./apply-payment-event.js";
 import { PaymentGatewayFactory } from "./index.js";
 
@@ -12,7 +13,7 @@ function normalize(value) {
 }
 
 function normalizeProvider(value) {
-  return normalize(value || "payfast").toLowerCase() || "payfast";
+  return normalize(value || "paystack").toLowerCase() || "paystack";
 }
 
 function normalizeStatus(value) {
@@ -52,7 +53,16 @@ function dedupeKey({ provider, endpoint, rawBody, query, body }) {
 }
 
 function extractProviderEventId({ provider, rawBody, body }) {
-  if (normalize(provider).toLowerCase() !== "payfast") return null;
+  const providerKey = normalize(provider).toLowerCase();
+  if (providerKey === "paystack") {
+    const raw = normalize(rawBody) || "";
+    const payload = raw ? safeParseJson(raw) : safeJsonObject(body);
+    const data = payload?.data && typeof payload.data === "object" ? payload.data : {};
+    const reference = normalize(data?.reference);
+    const event = normalize(payload?.event);
+    return [event || "paystack.event", reference].filter(Boolean).join(":") || null;
+  }
+  if (providerKey !== "payfast") return null;
   const raw = normalize(rawBody) || "";
   const params = raw ? Object.fromEntries(new URLSearchParams(raw)) : safeJsonObject(body);
   const pfPaymentId = normalize(params?.pf_payment_id);
@@ -63,6 +73,15 @@ function extractProviderEventId({ provider, rawBody, body }) {
   const paymentDate = normalize(params?.payment_date);
   const fallback = [mPaymentId, paymentStatus, paymentDate].filter(Boolean).join(":");
   return fallback || null;
+}
+
+function safeParseJson(value) {
+  try {
+    const parsed = JSON.parse(String(value || ""));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (_err) {
+    return {};
+  }
 }
 
 function classifyTerminalError(err) {
@@ -345,6 +364,52 @@ async function processWebhookRow(row, { gateway, retryBaseMs, maxAttempts }) {
       query: safeJsonObject(row.queryJson),
       body: safeJsonObject(row.bodyJson),
     });
+    if (normalizedEvent?.kind === "IGNORED_WEBHOOK") {
+      await markRowProcessed(row.id, {
+        paymentEventId: null,
+        normalizedEvent,
+      });
+      return {
+        succeeded: 1,
+        retries: 0,
+        failed: 0,
+        deadLettered: 0,
+        idempotent: 0,
+      };
+    }
+    if (normalizedEvent?.kind === "CHURCH_SUBSCRIPTION_EVENT") {
+      await applySubscriptionPaymentEvent({
+        churchId: normalizedEvent.churchId,
+        eventType: normalizedEvent.eventType,
+        planCode: normalizedEvent.planCode || null,
+        provider: normalizedEvent.provider || "paystack",
+        providerPaymentId: normalizedEvent.providerPaymentId || null,
+        providerSubscriptionId: normalizedEvent.providerSubscriptionId || null,
+        eventKey:
+          normalizedEvent.eventKey ||
+          buildSubscriptionEventKey({
+            eventType: normalizedEvent.eventType,
+            providerPaymentId: normalizedEvent.providerPaymentId || null,
+            churchId: normalizedEvent.churchId,
+          }),
+        payload: normalizedEvent.payload || {},
+        actorType: "SYSTEM",
+        actorId: null,
+        amountCents: normalizedEvent.amountCents || null,
+        currency: normalizedEvent.currency || "ZAR",
+      });
+      await markRowProcessed(row.id, {
+        paymentEventId: null,
+        normalizedEvent,
+      });
+      return {
+        succeeded: 1,
+        retries: 0,
+        failed: 0,
+        deadLettered: 0,
+        idempotent: 0,
+      };
+    }
     const applied = await applyPaymentEvent(normalizedEvent);
     await markRowProcessed(row.id, {
       paymentEventId: applied?.paymentEventId || null,
@@ -370,7 +435,7 @@ async function processWebhookRow(row, { gateway, retryBaseMs, maxAttempts }) {
 }
 
 export async function processWebhookInboxBatch(options = {}) {
-  const provider = normalizeProvider(options.provider || "payfast");
+  const provider = normalizeProvider(options.provider || "paystack");
   const limit = Math.max(1, Math.trunc(Number(options.limit || process.env.WEBHOOK_INBOX_BATCH_SIZE || 20)));
   const maxAttempts = Math.max(1, Math.trunc(Number(options.maxAttempts || process.env.WEBHOOK_INBOX_MAX_ATTEMPTS || 8)));
   const retryBaseMs = Math.max(1000, Math.trunc(Number(options.retryBaseMs || process.env.WEBHOOK_INBOX_RETRY_BASE_MS || 15000)));
@@ -433,7 +498,7 @@ export async function processWebhookInboxById(id, options = {}) {
     return { ok: true, processed: 0, reason: "terminal" };
   }
 
-  const provider = normalizeProvider(rowMeta.provider || options.provider || "payfast");
+  const provider = normalizeProvider(rowMeta.provider || options.provider || "paystack");
   const maxAttempts = Math.max(1, Math.trunc(Number(options.maxAttempts || process.env.WEBHOOK_INBOX_MAX_ATTEMPTS || 8)));
   const retryBaseMs = Math.max(1000, Math.trunc(Number(options.retryBaseMs || process.env.WEBHOOK_INBOX_RETRY_BASE_MS || 15000)));
   const lockTimeoutSeconds = Math.max(
@@ -457,7 +522,7 @@ export async function processWebhookInboxById(id, options = {}) {
 }
 
 export async function listWebhookInboxRows(options = {}) {
-  const provider = normalizeProvider(options.provider || "payfast");
+  const provider = normalizeProvider(options.provider || "paystack");
   const limit = toPositiveInt(options.limit ?? process.env.WEBHOOK_INBOX_LIST_LIMIT, 50, { min: 1, max: 500 });
   const statusRaw = normalizeStatus(options.status || "");
   const status = statusRaw && statusRaw !== "ALL" ? statusRaw : null;
@@ -493,7 +558,7 @@ export async function listWebhookInboxRows(options = {}) {
 }
 
 export async function getWebhookInboxSummary(options = {}) {
-  const provider = normalizeProvider(options.provider || "payfast");
+  const provider = normalizeProvider(options.provider || "paystack");
   return db.one(
     `
     select
@@ -521,7 +586,7 @@ export async function retryWebhookInboxById(id, options = {}) {
     err.statusCode = 400;
     throw err;
   }
-  const provider = normalizeProvider(options.provider || "payfast");
+  const provider = normalizeProvider(options.provider || "paystack");
   const force = options.force === true;
 
   const row = await db.oneOrNone(
@@ -570,7 +635,7 @@ export async function retryWebhookInboxById(id, options = {}) {
 }
 
 export async function retryWebhookInboxBatch(options = {}) {
-  const provider = normalizeProvider(options.provider || "payfast");
+  const provider = normalizeProvider(options.provider || "paystack");
   const limit = toPositiveInt(options.limit ?? process.env.WEBHOOK_INBOX_RETRY_BATCH_LIMIT, 50, { min: 1, max: 500 });
   const statusRaw = normalizeStatus(options.status || "DEAD_LETTER");
   const statuses = statusRaw === "ALL"

@@ -2,7 +2,7 @@
   "use strict";
 
   const TOKEN_KEY = "churpay.super.token";
-  const THEME_KEY = "churpay.admin.theme";
+  const THEME_KEY = "churpay.admin.theme.vessel";
   const LAST_ACTIVITY_KEY = "churpay.super.lastActivityAt";
   const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000;
   const INACTIVITY_WARNING_BEFORE_MS = 60 * 1000;
@@ -11,8 +11,12 @@
 
   const TAB_PATHS = {
     dashboard: "/super/dashboard",
+    financial: "/super/financial",
+    analytics: "/super/analytics",
     churches: "/super/churches",
+    projects: "/super/projects",
     onboarding: "/super/onboarding",
+    bookings: "/super/growth-ops",
     jobs: "/super/jobs",
     transactions: "/super/transactions",
     funds: "/super/funds",
@@ -22,14 +26,34 @@
   };
 
   const TAB_TITLES = {
-    dashboard: "Dashboard",
+    dashboard: "Home",
+    financial: "Financial",
+    analytics: "Analytics",
     churches: "Churches",
+    projects: "Projects",
     onboarding: "Onboarding",
-    jobs: "Jobs",
+    bookings: "Growth Ops",
+    jobs: "Church Jobs",
     transactions: "Transactions",
     funds: "Funds",
     members: "Members",
     settings: "Settings",
+    audit: "Audit Logs",
+  };
+
+  const TAB_KICKERS = {
+    dashboard: "Super Admin Portal",
+    financial: "Advanced Finance",
+    analytics: "Website Analytics",
+    churches: "Church Network",
+    projects: "Project Reviews",
+    onboarding: "Church Setup",
+    bookings: "Growth Ops",
+    jobs: "Church Jobs",
+    transactions: "Giving & Payments",
+    funds: "Funds",
+    members: "People & Roles",
+    settings: "Platform Setup",
     audit: "Audit Logs",
   };
 
@@ -57,6 +81,9 @@
     selectedOnboardingDetail: null,
     onboardingEditDraft: null,
     jobsRows: [],
+    companyJobsRows: [],
+    projects: [],
+    selectedProjectId: "",
     selectedOnboardingId: "",
     selectedJobId: "",
     previewObjectUrl: "",
@@ -65,8 +92,12 @@
     legalDocEditingKey: "",
     loaded: {
       dashboard: false,
+      financial: false,
+      analytics: false,
       churches: false,
+      projects: false,
       onboarding: false,
+      bookings: false,
       jobs: false,
       transactions: false,
       funds: false,
@@ -98,6 +129,12 @@
       limit: 50,
       offset: 0,
     },
+    bookingsFilters: {
+      status: "",
+      search: "",
+      limit: 50,
+      offset: 0,
+    },
   };
 
   const $ = (id) => document.getElementById(id);
@@ -114,8 +151,10 @@
     promptDialog: $("promptDialog"),
     promptTitle: $("promptTitle"),
     promptBody: $("promptBody"),
+    promptDetail: $("promptDetail"),
     promptLabel: $("promptLabel"),
     promptInput: $("promptInput"),
+    promptTextarea: $("promptTextarea"),
     promptCancelBtn: $("promptCancelBtn"),
     promptOkBtn: $("promptOkBtn"),
     messageDialog: $("messageDialog"),
@@ -150,23 +189,101 @@
     statTotalProcessed: $("statTotalProcessed"),
     statTotalPayfastFees: $("statTotalPayfastFees"),
     statTotalFeesCollected: $("statTotalFeesCollected"),
+    statFeeBreakdownFeesCollected: $("statFeeBreakdownFeesCollected"),
     statTotalSuperadminCut: $("statTotalSuperadminCut"),
     statNetPlatformRevenue: $("statNetPlatformRevenue"),
+    statCompanyNetPlatformRevenue: $("statCompanyNetPlatformRevenue"),
+    statSubscriptionMonthTotal: $("statSubscriptionMonthTotal"),
+    statSubscriptionTotal: $("statSubscriptionTotal"),
+    statSubscriptionTransactions: $("statSubscriptionTransactions"),
+    statMonthFeeTotal: $("statMonthFeeTotal"),
+    statProviderPayoutGross: $("statProviderPayoutGross"),
+    statProviderPayoutFees: $("statProviderPayoutFees"),
+    statProviderPayoutChurpayFees: $("statProviderPayoutChurpayFees"),
+    statProviderPayoutNetPayable: $("statProviderPayoutNetPayable"),
+    financialBarChart: $("financialBarChart"),
     statChurches: $("statChurches"),
     statFunds: $("statFunds"),
     statFailed: $("statFailed"),
+    statActiveSubscriptions: $("statActiveSubscriptions"),
+    statTrialingSubscriptions: $("statTrialingSubscriptions"),
+    statPastDueSubscriptions: $("statPastDueSubscriptions"),
+    statProjectedMrr: $("statProjectedMrr"),
+    statProjectedArr: $("statProjectedArr"),
+    statRenewalsNext30Days: $("statRenewalsNext30Days"),
     dashboardRecentBody: $("dashboardRecentBody"),
+    providerPayoutsBody: $("providerPayoutsBody"),
+    refreshPayoutsBtn: $("refreshPayoutsBtn"),
+    payoutAnomalyStrip: $("payoutAnomalyStrip"),
+    payoutSettledTotal: $("payoutSettledTotal"),
+    payoutPendingTotal: $("payoutPendingTotal"),
+    payoutSuccessCount: $("payoutSuccessCount"),
+    payoutFailedCount: $("payoutFailedCount"),
+    payoutsMeta: $("payoutsMeta"),
+    payoutStatusSelect: $("payoutStatusSelect"),
+    payoutChurchSearchInput: $("payoutChurchSearchInput"),
+    payoutFromInput: $("payoutFromInput"),
+    payoutToInput: $("payoutToInput"),
+    payoutAnomaliesOnlyInput: $("payoutAnomaliesOnlyInput"),
+    applyPayoutFiltersBtn: $("applyPayoutFiltersBtn"),
+    payoutsBody: $("payoutsBody"),
+    analyticsMeta: $("analyticsMeta"),
+    refreshAnalyticsBtn: $("refreshAnalyticsBtn"),
+    analyticsDaysSelect: $("analyticsDaysSelect"),
+    analyticsSessionsTotal: $("analyticsSessionsTotal"),
+    analyticsPageViewsTotal: $("analyticsPageViewsTotal"),
+    analyticsBookingsTotal: $("analyticsBookingsTotal"),
+    analyticsContactMessagesTotal: $("analyticsContactMessagesTotal"),
+    analyticsTrialsTotal: $("analyticsTrialsTotal"),
+    analyticsNewMembersTotal: $("analyticsNewMembersTotal"),
+    analyticsTrafficChart: $("analyticsTrafficChart"),
+    analyticsPipelineChart: $("analyticsPipelineChart"),
+    analyticsTopPagesBody: $("analyticsTopPagesBody"),
+    analyticsGrowthBody: $("analyticsGrowthBody"),
+    refreshBookingsBtn: $("refreshBookingsBtn"),
+    bookingsMeta: $("bookingsMeta"),
+    crmLeadsTotal: $("crmLeadsTotal"),
+    crmBookedTotal: $("crmBookedTotal"),
+    crmPendingOnboardingTotal: $("crmPendingOnboardingTotal"),
+    crmGrowthActiveTotal: $("crmGrowthActiveTotal"),
+    crmAtRiskTotal: $("crmAtRiskTotal"),
+    crmPipelineRowsTotal: $("crmPipelineRowsTotal"),
+    crmPipelineMeta: $("crmPipelineMeta"),
+    crmPipelineBody: $("crmPipelineBody"),
+    crmTrendMeta: $("crmTrendMeta"),
+    crmTrendChart: $("crmTrendChart"),
+    bookingsStatusSelect: $("bookingsStatusSelect"),
+    bookingsSearchInput: $("bookingsSearchInput"),
+    bookingsLimitInput: $("bookingsLimitInput"),
+    applyBookingsFiltersBtn: $("applyBookingsFiltersBtn"),
+    bookingsBody: $("bookingsBody"),
 
     openCreateChurchBtn: $("openCreateChurchBtn"),
     churchSearchInput: $("churchSearchInput"),
     churchLimitInput: $("churchLimitInput"),
     applyChurchFiltersBtn: $("applyChurchFiltersBtn"),
+    churchesMeta: $("churchesMeta"),
     churchesBody: $("churchesBody"),
+    churchDetailDialog: $("churchDetailDialog"),
+    churchDetailDialogTitle: $("churchDetailDialogTitle"),
     churchDetailsMeta: $("churchDetailsMeta"),
+    churchDetailGrowthStatus: $("churchDetailGrowthStatus"),
+    churchDetailPlatformFeeTier: $("churchDetailPlatformFeeTier"),
+    churchDetailProcessedTotal: $("churchDetailProcessedTotal"),
+    churchDetailRecentTxCount: $("churchDetailRecentTxCount"),
+    churchDetailStaffCount: $("churchDetailStaffCount"),
+    churchDetailFundsCount: $("churchDetailFundsCount"),
+    churchDetailLastActivity: $("churchDetailLastActivity"),
+    inviteChurchAdminBtn: $("inviteChurchAdminBtn"),
+    startChurchGrowthTrialBtn: $("startChurchGrowthTrialBtn"),
+    markChurchGrowthPastDueBtn: $("markChurchGrowthPastDueBtn"),
+    cancelChurchGrowthBtn: $("cancelChurchGrowthBtn"),
+    churchGrowthActionMeta: $("churchGrowthActionMeta"),
     churchDetailFundsBody: $("churchDetailFundsBody"),
     churchDetailAdminsBody: $("churchDetailAdminsBody"),
     churchDetailTransactionsBody: $("churchDetailTransactionsBody"),
     churchBankAccountsMeta: $("churchBankAccountsMeta"),
+    churchPaystackSummary: $("churchPaystackSummary"),
     churchBankAccountsBody: $("churchBankAccountsBody"),
     editChurchBankAccountsBtn: $("editChurchBankAccountsBtn"),
     churchAccountantAccessSection: $("churchAccountantAccessSection"),
@@ -178,6 +295,36 @@
     churchAccTabMembers: $("churchAccTabMembers"),
     saveChurchAccountantAccessBtn: $("saveChurchAccountantAccessBtn"),
     churchAccountantAccessMeta: $("churchAccountantAccessMeta"),
+
+    projectStatusSelect: $("projectStatusSelect"),
+    projectChurchSelect: $("projectChurchSelect"),
+    projectSearchInput: $("projectSearchInput"),
+    applyProjectFiltersBtn: $("applyProjectFiltersBtn"),
+    projectsMeta: $("projectsMeta"),
+    projectsBody: $("projectsBody"),
+    projectReviewDialog: $("projectReviewDialog"),
+    projectReviewForm: $("projectReviewForm"),
+    projectReviewTitle: $("projectReviewTitle"),
+    projectReviewMeta: $("projectReviewMeta"),
+    projectReviewLockNotice: $("projectReviewLockNotice"),
+    projectReviewGallery: $("projectReviewGallery"),
+    projectReviewChurch: $("projectReviewChurch"),
+    projectReviewFund: $("projectReviewFund"),
+    projectReviewTarget: $("projectReviewTarget"),
+    projectReviewRaised: $("projectReviewRaised"),
+    projectReviewVisibility: $("projectReviewVisibility"),
+    projectReviewStatus: $("projectReviewStatus"),
+    projectReviewSummary: $("projectReviewSummary"),
+    projectReviewStory: $("projectReviewStory"),
+    projectReviewComment: $("projectReviewComment"),
+    projectCriteriaPictures: $("projectCriteriaPictures"),
+    projectCriteriaDetails: $("projectCriteriaDetails"),
+    projectCriteriaTarget: $("projectCriteriaTarget"),
+    projectCriteriaFund: $("projectCriteriaFund"),
+    projectCriteriaPublicFit: $("projectCriteriaPublicFit"),
+    projectReviewRejectBtn: $("projectReviewRejectBtn"),
+    projectReviewArchiveBtn: $("projectReviewArchiveBtn"),
+    projectReviewApproveBtn: $("projectReviewApproveBtn"),
 
     onboardingStatusSelect: $("onboardingStatusSelect"),
     onboardingSearchInput: $("onboardingSearchInput"),
@@ -193,6 +340,7 @@
     onboardingEditBtn: $("onboardingEditBtn"),
     onboardingReplaceCipcBtn: $("onboardingReplaceCipcBtn"),
     onboardingReplaceBankBtn: $("onboardingReplaceBankBtn"),
+    onboardingConfirmBankProofBtn: $("onboardingConfirmBankProofBtn"),
     onboardingApproveBtn: $("onboardingApproveBtn"),
     onboardingRejectBtn: $("onboardingRejectBtn"),
     onboardingDeleteBtn: $("onboardingDeleteBtn"),
@@ -213,6 +361,8 @@
     applyJobsFiltersBtn: $("applyJobsFiltersBtn"),
     jobsMeta: $("jobsMeta"),
     jobsBody: $("jobsBody"),
+    companyJobsMeta: $("companyJobsMeta"),
+    companyJobsBody: $("companyJobsBody"),
     jobForm: $("jobForm"),
     jobFormHeading: $("jobFormHeading"),
     jobIdInput: $("jobIdInput"),
@@ -239,8 +389,17 @@
     churchDialogMeta: $("churchDialogMeta"),
     churchDialogName: $("churchDialogName"),
     churchDialogJoinCode: $("churchDialogJoinCode"),
+    churchDialogPlatformFeeTier: $("churchDialogPlatformFeeTier"),
     churchDialogActive: $("churchDialogActive"),
     churchDialogSaveBtn: $("churchDialogSaveBtn"),
+
+    adminInviteDialog: $("adminInviteDialog"),
+    adminInviteDialogForm: $("adminInviteDialogForm"),
+    adminInviteFullName: $("adminInviteFullName"),
+    adminInvitePhone: $("adminInvitePhone"),
+    adminInviteEmail: $("adminInviteEmail"),
+    adminInviteSaveBtn: $("adminInviteSaveBtn"),
+    adminInviteResult: $("adminInviteResult"),
 
     churchBankDialog: $("churchBankDialog"),
     churchBankDialogForm: $("churchBankDialogForm"),
@@ -256,6 +415,18 @@
     onboardingEditDialogMeta: $("onboardingEditDialogMeta"),
     onboardingEditChurchName: $("onboardingEditChurchName"),
     onboardingEditJoinCode: $("onboardingEditJoinCode"),
+    onboardingEditChurchAddressLine1: $("onboardingEditChurchAddressLine1"),
+    onboardingEditChurchAddressLine2: $("onboardingEditChurchAddressLine2"),
+    onboardingEditChurchCity: $("onboardingEditChurchCity"),
+    onboardingEditChurchProvince: $("onboardingEditChurchProvince"),
+    onboardingEditChurchPostalCode: $("onboardingEditChurchPostalCode"),
+    onboardingEditChurchCountry: $("onboardingEditChurchCountry"),
+    onboardingEditChurchContactName: $("onboardingEditChurchContactName"),
+    onboardingEditChurchContactPhone: $("onboardingEditChurchContactPhone"),
+    onboardingEditChurchContactEmail: $("onboardingEditChurchContactEmail"),
+    onboardingEditPastorFullName: $("onboardingEditPastorFullName"),
+    onboardingEditPastorPhone: $("onboardingEditPastorPhone"),
+    onboardingEditPastorEmail: $("onboardingEditPastorEmail"),
     onboardingEditAdminName: $("onboardingEditAdminName"),
     onboardingEditAdminPhone: $("onboardingEditAdminPhone"),
     onboardingEditAdminEmail: $("onboardingEditAdminEmail"),
@@ -334,6 +505,9 @@
     settingsWebhook: $("settingsWebhook"),
     settingsRateLimits: $("settingsRateLimits"),
     settingsMaintenance: $("settingsMaintenance"),
+    settingsMaintenanceStatus: $("settingsMaintenanceStatus"),
+    settingsLegalDocsCount: $("settingsLegalDocsCount"),
+    settingsPlatformTiersGrid: $("settingsPlatformTiersGrid"),
     legalDocsMeta: $("legalDocsMeta"),
     legalDocsBody: $("legalDocsBody"),
     legalDocDialog: $("legalDocDialog"),
@@ -393,6 +567,12 @@
     const n = Number(value || 0);
     if (!Number.isFinite(n)) return "R 0.00";
     return `R ${n.toFixed(2)}`;
+  }
+
+  function formatCount(value) {
+    const n = Number(value || 0);
+    if (!Number.isFinite(n)) return "0";
+    return new Intl.NumberFormat("en-ZA", { maximumFractionDigits: 0 }).format(n);
   }
 
   function formatDate(value) {
@@ -477,52 +657,127 @@
     const list = Array.isArray(accounts) ? accounts : [];
     const primaryGroup = String(options.primaryGroup || "primaryBankAccount");
     const allowRemove = list.length > 1;
+    const fragment = document.createDocumentFragment();
 
-    container.innerHTML = list
-      .map((acct, idx) => {
-        const primaryLabel = acct?.isPrimary ? `<span class="badge active">Primary</span>` : "";
-        const removeBtn = allowRemove
-          ? `<button type="button" class="btn danger ghost" data-bank-action="remove" data-bank-index="${idx}">Remove</button>`
-          : "";
-        return `
-          <div class="card" style="padding:14px;box-shadow:none;">
-            <div class="card-head" style="gap:10px;align-items:center;justify-content:space-between;">
-              <div style="display:flex;align-items:center;gap:10px;">
-                <h4 style="margin:0;">Account ${idx + 1}</h4>
-                ${primaryLabel}
-              </div>
-              ${removeBtn}
-            </div>
-            <div class="form-grid">
-              <label class="field">
-                <span>Bank name</span>
-                <input type="text" data-bank-field="bankName" data-bank-index="${idx}" value="${escapeHtml(acct?.bankName || "")}" placeholder="e.g. Capitec" required />
-              </label>
-              <label class="field">
-                <span>Account name</span>
-                <input type="text" data-bank-field="accountName" data-bank-index="${idx}" value="${escapeHtml(acct?.accountName || "")}" placeholder="Account holder name" required />
-              </label>
-              <label class="field">
-                <span>Account number</span>
-                <input type="text" inputmode="numeric" data-bank-field="accountNumber" data-bank-index="${idx}" value="${escapeHtml(acct?.accountNumber || "")}" placeholder="Digits only" required />
-              </label>
-              <label class="field">
-                <span>Branch code (optional)</span>
-                <input type="text" inputmode="numeric" data-bank-field="branchCode" data-bank-index="${idx}" value="${escapeHtml(acct?.branchCode || "")}" placeholder="e.g. 470010" />
-              </label>
-              <label class="field">
-                <span>Account type (optional)</span>
-                <input type="text" data-bank-field="accountType" data-bank-index="${idx}" value="${escapeHtml(acct?.accountType || "")}" placeholder="Cheque / Savings" />
-              </label>
-              <label class="field field-checkbox">
-                <input type="radio" name="${escapeHtml(primaryGroup)}" data-bank-action="primary" data-bank-index="${idx}" ${acct?.isPrimary ? "checked" : ""} />
-                <span>Primary</span>
-              </label>
-            </div>
-          </div>
-        `;
-      })
-      .join("");
+    const createField = ({ label, field, value = "", placeholder = "", type = "text", inputMode = "", required = false }) => {
+      const wrapper = document.createElement("label");
+      wrapper.className = "field";
+      const labelNode = document.createElement("span");
+      labelNode.textContent = label;
+      const input = document.createElement("input");
+      input.type = type;
+      input.value = String(value || "");
+      input.setAttribute("data-bank-field", field);
+      input.setAttribute("data-bank-index", String(idxForField));
+      if (placeholder) input.placeholder = placeholder;
+      if (inputMode) input.setAttribute("inputmode", inputMode);
+      if (required) input.required = true;
+      wrapper.append(labelNode, input);
+      return wrapper;
+    };
+
+    let idxForField = 0;
+    list.forEach((acct, idx) => {
+      idxForField = idx;
+      const card = document.createElement("div");
+      card.className = "card";
+      card.style.padding = "14px";
+      card.style.boxShadow = "none";
+
+      const head = document.createElement("div");
+      head.className = "card-head";
+      head.style.gap = "10px";
+      head.style.alignItems = "center";
+      head.style.justifyContent = "space-between";
+
+      const headLeft = document.createElement("div");
+      headLeft.style.display = "flex";
+      headLeft.style.alignItems = "center";
+      headLeft.style.gap = "10px";
+
+      const title = document.createElement("h4");
+      title.style.margin = "0";
+      title.textContent = `Account ${idx + 1}`;
+      headLeft.appendChild(title);
+
+      if (acct?.isPrimary) {
+        const badge = document.createElement("span");
+        badge.className = "badge active";
+        badge.textContent = "Primary";
+        headLeft.appendChild(badge);
+      }
+
+      head.appendChild(headLeft);
+
+      if (allowRemove) {
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "btn danger ghost";
+        removeBtn.setAttribute("data-bank-action", "remove");
+        removeBtn.setAttribute("data-bank-index", String(idx));
+        removeBtn.textContent = "Remove";
+        head.appendChild(removeBtn);
+      }
+
+      const formGrid = document.createElement("div");
+      formGrid.className = "form-grid";
+      formGrid.append(
+        createField({
+          label: "Bank name",
+          field: "bankName",
+          value: acct?.bankName || "",
+          placeholder: "e.g. Capitec",
+          required: true,
+        }),
+        createField({
+          label: "Account name",
+          field: "accountName",
+          value: acct?.accountName || "",
+          placeholder: "Account holder name",
+          required: true,
+        }),
+        createField({
+          label: "Account number",
+          field: "accountNumber",
+          value: acct?.accountNumber || "",
+          placeholder: "Digits only",
+          inputMode: "numeric",
+          required: true,
+        }),
+        createField({
+          label: "Branch code (optional)",
+          field: "branchCode",
+          value: acct?.branchCode || "",
+          placeholder: "e.g. 470010",
+          inputMode: "numeric",
+        }),
+        createField({
+          label: "Account type (optional)",
+          field: "accountType",
+          value: acct?.accountType || "",
+          placeholder: "Cheque / Savings",
+        }),
+        (() => {
+          const wrapper = document.createElement("label");
+          wrapper.className = "field field-checkbox";
+          const input = document.createElement("input");
+          input.type = "radio";
+          input.name = primaryGroup;
+          input.checked = acct?.isPrimary === true;
+          input.setAttribute("data-bank-action", "primary");
+          input.setAttribute("data-bank-index", String(idx));
+          const text = document.createElement("span");
+          text.textContent = "Primary";
+          wrapper.append(input, text);
+          return wrapper;
+        })()
+      );
+
+      card.append(head, formGrid);
+      fragment.appendChild(card);
+    });
+
+    container.replaceChildren(fragment);
   }
 
   function fileToPayload(file, { label = "Document", maxBytes = 10 * 1024 * 1024 } = {}) {
@@ -610,6 +865,157 @@
     });
     const qs = sp.toString();
     return qs ? `?${qs}` : "";
+  }
+
+  function formatShortDate(value) {
+    if (!value) return "-";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  function renderInlineChart(container, rows, series, emptyMessage) {
+    if (!container) return;
+    const list = Array.isArray(rows) ? rows : [];
+    const visibleRows = list.slice(-14);
+    const visibleSeries = Array.isArray(series) ? series : [];
+    if (!visibleRows.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = emptyMessage || "No chart data yet.";
+      container.replaceChildren(empty);
+      return;
+    }
+
+    const maxValue = Math.max(
+      1,
+      ...visibleRows.flatMap((row) =>
+        visibleSeries.map((item) => Number(row?.[item.key] || 0))
+      )
+    );
+
+    const ns = "http://www.w3.org/2000/svg";
+    const width = 760;
+    const height = 300;
+    const pad = { top: 28, right: 28, bottom: 48, left: 54 };
+    const innerWidth = width - pad.left - pad.right;
+    const innerHeight = height - pad.top - pad.bottom;
+    const xFor = (index) => pad.left + (visibleRows.length === 1 ? innerWidth / 2 : (index / (visibleRows.length - 1)) * innerWidth);
+    const yFor = (value) => pad.top + innerHeight - (Number(value || 0) / maxValue) * innerHeight;
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "analytics-chart-svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Analytics trend graph");
+
+    for (let i = 0; i <= 4; i += 1) {
+      const y = pad.top + (i / 4) * innerHeight;
+      const value = Math.round(maxValue - (i / 4) * maxValue);
+      const grid = document.createElementNS(ns, "line");
+      grid.setAttribute("x1", String(pad.left));
+      grid.setAttribute("x2", String(width - pad.right));
+      grid.setAttribute("y1", String(y));
+      grid.setAttribute("y2", String(y));
+      grid.setAttribute("class", "analytics-chart-gridline");
+      svg.appendChild(grid);
+
+      const label = document.createElementNS(ns, "text");
+      label.setAttribute("x", String(pad.left - 12));
+      label.setAttribute("y", String(y + 4));
+      label.setAttribute("class", "analytics-chart-axis analytics-chart-axis-y");
+      label.textContent = String(value);
+      svg.appendChild(label);
+    }
+
+    visibleRows.forEach((row, index) => {
+      if (index % Math.ceil(visibleRows.length / 7) !== 0 && index !== visibleRows.length - 1) return;
+      const label = document.createElementNS(ns, "text");
+      label.setAttribute("x", String(xFor(index)));
+      label.setAttribute("y", String(height - 16));
+      label.setAttribute("class", "analytics-chart-axis analytics-chart-axis-x");
+      label.textContent = formatShortDate(row?.date);
+      svg.appendChild(label);
+    });
+
+    visibleSeries.forEach((item) => {
+      const points = visibleRows
+        .map((row, index) => `${xFor(index).toFixed(2)},${yFor(row?.[item.key]).toFixed(2)}`)
+        .join(" ");
+      const line = document.createElementNS(ns, "polyline");
+      line.setAttribute("points", points);
+      line.setAttribute("class", "analytics-chart-line");
+      line.setAttribute("stroke", item.color || "var(--primary)");
+      svg.appendChild(line);
+
+      visibleRows.forEach((row, index) => {
+        const value = Number(row?.[item.key] || 0);
+        if (!value && visibleRows.length > 8) return;
+        const dot = document.createElementNS(ns, "circle");
+        dot.setAttribute("cx", String(xFor(index)));
+        dot.setAttribute("cy", String(yFor(value)));
+        dot.setAttribute("r", "4");
+        dot.setAttribute("class", "analytics-chart-point");
+        dot.setAttribute("fill", item.color || "var(--primary)");
+        const title = document.createElementNS(ns, "title");
+        title.textContent = `${item.label}: ${value} on ${formatShortDate(row?.date)}`;
+        dot.appendChild(title);
+        svg.appendChild(dot);
+      });
+    });
+
+    const legend = document.createElement("div");
+    legend.className = "analytics-chart-legend";
+    visibleSeries.forEach((item) => {
+      const entry = document.createElement("span");
+      entry.className = "analytics-chart-legend-item";
+      const dot = document.createElement("span");
+      dot.className = "analytics-chart-legend-dot";
+      dot.style.background = item.color || "var(--primary)";
+      const label = document.createElement("span");
+      label.textContent = item.label;
+      entry.append(dot, label);
+      legend.appendChild(entry);
+    });
+
+    const chart = document.createElement("div");
+    chart.className = "analytics-chart";
+    chart.append(svg, legend);
+    container.replaceChildren(chart);
+  }
+
+  function renderFinancialBarChart(summary = {}) {
+    if (!el.financialBarChart) return;
+    const rows = [
+      { label: "Growth paid", value: Number(summary.subscriptionTotal || 0), tone: "primary" },
+      { label: "ChurPay fees", value: Number(summary.totalFeesCollected || 0), tone: "teal" },
+      { label: "Provider fees", value: Number(summary.providerPayoutFees || 0), tone: "muted" },
+      { label: "Net to churches", value: Number(summary.providerPayoutNetPayable || 0), tone: "success" },
+    ];
+    const max = Math.max(1, ...rows.map((row) => Math.abs(row.value || 0)));
+    const fragment = document.createDocumentFragment();
+    rows.forEach((row) => {
+      const item = document.createElement("div");
+      item.className = `super-financial-bar-row ${row.tone}`;
+
+      const label = document.createElement("span");
+      label.className = "super-financial-bar-label";
+      label.textContent = row.label;
+
+      const track = document.createElement("span");
+      track.className = "super-financial-bar-track";
+      const fill = document.createElement("span");
+      fill.className = "super-financial-bar-fill";
+      fill.style.width = `${Math.max(6, Math.round((Math.abs(row.value || 0) / max) * 100))}%`;
+      track.appendChild(fill);
+
+      const value = document.createElement("strong");
+      value.className = "super-financial-bar-value";
+      value.textContent = formatMoney(row.value);
+
+      item.append(label, track, value);
+      fragment.appendChild(item);
+    });
+    el.financialBarChart.replaceChildren(fragment);
   }
 
   function showLoading(show) {
@@ -808,59 +1214,39 @@
   }
 
   function normalizeThemePreference(theme) {
-    if (theme === "light" || theme === "dark" || theme === "system") return theme;
-    return "system";
+    return "light";
   }
 
   function systemTheme() {
-    if (!systemThemeMedia) return "dark";
-    return systemThemeMedia.matches ? "dark" : "light";
+    return "light";
   }
 
   function resolveTheme(themePreference) {
-    const preference = normalizeThemePreference(themePreference);
-    if (preference === "system") return systemTheme();
-    return preference;
+    return normalizeThemePreference(themePreference);
   }
 
   function currentThemePreference() {
-    return normalizeThemePreference(window.localStorage.getItem(THEME_KEY) || "system");
+    return normalizeThemePreference(window.localStorage.getItem(THEME_KEY) || "light");
   }
 
   function renderThemeToggleLabel(preference, resolvedTheme) {
-    if (el.themeToggleBtn) {
-      if (preference === "system") {
-        el.themeToggleBtn.textContent = `Device mode: ${resolvedTheme === "dark" ? "Dark" : "Light"}`;
-        return;
-      }
-      el.themeToggleBtn.textContent = `Locked: ${resolvedTheme === "dark" ? "Dark" : "Light"} (use device mode)`;
-    }
+    if (!el.themeToggleBtn) return;
+    el.themeToggleBtn.classList.add("hidden");
+    el.themeToggleBtn.setAttribute("hidden", "");
   }
 
   function applyTheme(themePreference) {
-    const preference = normalizeThemePreference(themePreference);
-    const resolvedTheme = resolveTheme(preference);
-    document.documentElement.setAttribute("data-theme", resolvedTheme);
-    window.localStorage.setItem(THEME_KEY, preference);
-    renderThemeToggleLabel(preference, resolvedTheme);
+    document.documentElement.setAttribute("data-theme", "light");
+    window.localStorage.setItem(THEME_KEY, "light");
+    renderThemeToggleLabel("light", "light");
   }
 
   function startSystemThemeSync() {
-    if (!systemThemeMedia || systemThemeListening) return;
-    const onSystemThemeChange = () => {
-      if (currentThemePreference() !== "system") return;
-      applyTheme("system");
-    };
-    if (typeof systemThemeMedia.addEventListener === "function") {
-      systemThemeMedia.addEventListener("change", onSystemThemeChange);
-    } else if (typeof systemThemeMedia.addListener === "function") {
-      systemThemeMedia.addListener(onSystemThemeChange);
-    }
-    systemThemeListening = true;
+    applyTheme("light");
   }
 
   function currentTheme() {
-    return document.documentElement.getAttribute("data-theme") || "dark";
+    return "light";
   }
 
   function installLogoFallback() {
@@ -870,10 +1256,10 @@
       if (!src.includes("/assets/brand/")) return;
       const fallback = [
         src,
-        "/assets/brand/churpay-logo.svg",
-        "/assets/brand/churpay-logo-500x250.png",
-        "/assets/brand/churpay-logo.png",
-        "/assets/brand/churpay-mark.svg",
+        "/assets/brand/churpay-brandheader-light.png?v=20260510header1",
+        "/assets/brand/churpay-logo-light.png?v=20260509finalpng1",
+        "/assets/brand/churpay-logo.png?v=20260509finalpng1",
+        "/assets/brand/churpay-mark.png?v=20260509finalpng1",
         "/favicon.png",
       ];
       const list = Array.from(new Set(fallback));
@@ -913,7 +1299,7 @@
 
   function closeDocumentPreviewDialog() {
     revokePreviewObjectUrl();
-    if (el.documentPreviewContainer) el.documentPreviewContainer.innerHTML = "";
+    if (el.documentPreviewContainer) el.documentPreviewContainer.replaceChildren();
     if (el.documentPreviewMeta) el.documentPreviewMeta.textContent = "";
     if (el.documentPreviewOpenNewTab) el.documentPreviewOpenNewTab.removeAttribute("href");
     if (el.documentPreviewDownloadLink) el.documentPreviewDownloadLink.removeAttribute("href");
@@ -923,12 +1309,16 @@
     const path = pathname || "/super/";
     const clean = path.replace(/\/+$/, "") || "/super";
     if (clean === "/super" || clean === "/super/dashboard") return { tab: "dashboard", churchId: "" };
+    if (clean === "/super/financial") return { tab: "financial", churchId: "" };
+    if (clean === "/super/analytics" || clean === "/super/revenue") return { tab: "analytics", churchId: "" };
     if (clean === "/super/churches") return { tab: "churches", churchId: "" };
     if (clean.startsWith("/super/churches/")) {
       const churchId = decodeURIComponent(clean.split("/super/churches/")[1] || "").trim();
       return { tab: "churches", churchId };
     }
+    if (clean === "/super/projects") return { tab: "projects", churchId: "" };
     if (clean === "/super/onboarding") return { tab: "onboarding", churchId: "" };
+    if (clean === "/super/growth-ops") return { tab: "bookings", churchId: "" };
     if (clean === "/super/jobs") return { tab: "jobs", churchId: "" };
     if (clean === "/super/transactions") return { tab: "transactions", churchId: "" };
     if (clean === "/super/funds") return { tab: "funds", churchId: "" };
@@ -1015,12 +1405,14 @@
     title,
     body,
     label = "Value",
+    detail = "",
     placeholder = "",
     value = "",
     okLabel = "Submit",
     cancelLabel = "Cancel",
     okVariant = "primary",
     inputType = "text",
+    multiline = null,
   }) {
     if (!el.promptDialog || typeof el.promptDialog.showModal !== "function" || hasBlockingDialogOpen(el.promptDialog)) {
       const typed = window.prompt(body || title || "Enter value", value == null ? "" : String(value));
@@ -1028,12 +1420,30 @@
     }
 
     return new Promise((resolve) => {
+      const promptNeedsMultiline =
+        multiline === true ||
+        inputType === "textarea" ||
+        /message|body|details|description|note|reason|summary/i.test(`${title || ""} ${label || ""}`);
+      const activeInput = promptNeedsMultiline && el.promptTextarea ? el.promptTextarea : el.promptInput;
+      const inactiveInput = activeInput === el.promptInput ? el.promptTextarea : el.promptInput;
       el.promptTitle.textContent = title || "Enter details";
       el.promptBody.textContent = body || "Please enter a value.";
+      if (el.promptDetail) {
+        const extra = String(detail || "").trim();
+        el.promptDetail.textContent = extra;
+        el.promptDetail.classList.toggle("hidden", !extra);
+      }
       el.promptLabel.textContent = label || "Value";
-      el.promptInput.type = inputType || "text";
-      el.promptInput.placeholder = placeholder || "";
-      el.promptInput.value = value == null ? "" : String(value);
+      if (activeInput === el.promptInput) {
+        el.promptInput.type = inputType || "text";
+      }
+      activeInput.placeholder = placeholder || "";
+      activeInput.value = value == null ? "" : String(value);
+      activeInput.classList.remove("hidden");
+      if (inactiveInput) {
+        inactiveInput.value = "";
+        inactiveInput.classList.add("hidden");
+      }
       el.promptCancelBtn.textContent = cancelLabel || "Cancel";
       el.promptOkBtn.textContent = okLabel || "Submit";
       el.promptOkBtn.className = `btn ${okVariant === "danger" ? "danger" : "primary"}`;
@@ -1046,16 +1456,20 @@
 
       const onClose = () => {
         const accepted = el.promptDialog.returnValue === "ok";
-        const typed = accepted ? String(el.promptInput.value || "") : null;
-        el.promptInput.removeEventListener("keydown", onEnter);
+        const typed = accepted ? String(activeInput.value || "") : null;
+        if (activeInput === el.promptInput) {
+          el.promptInput.removeEventListener("keydown", onEnter);
+        }
         el.promptDialog.removeEventListener("close", onClose);
         resolve(typed);
       };
 
-      el.promptInput.addEventListener("keydown", onEnter);
+      if (activeInput === el.promptInput) {
+        el.promptInput.addEventListener("keydown", onEnter);
+      }
       el.promptDialog.addEventListener("close", onClose);
       el.promptDialog.showModal();
-      window.setTimeout(() => el.promptInput.focus(), 20);
+      window.setTimeout(() => activeInput.focus(), 20);
     });
   }
 
@@ -1118,22 +1532,31 @@
     if (!tbody) return;
     const colCount = Math.max(1, Number(cols || 1));
     const rowCount = Math.max(1, Number(rows || 1));
-    let html = "";
+    const fragment = document.createDocumentFragment();
     for (let i = 0; i < rowCount; i += 1) {
-      html += `<tr class=\"skeleton-row\">${"<td>&nbsp;</td>".repeat(colCount)}</tr>`;
+      const tr = document.createElement("tr");
+      tr.className = "skeleton-row";
+      for (let j = 0; j < colCount; j += 1) {
+        const td = document.createElement("td");
+        td.textContent = "\u00a0";
+        tr.appendChild(td);
+      }
+      fragment.appendChild(tr);
     }
-    tbody.innerHTML = html;
+    tbody.replaceChildren(fragment);
   }
 
   function renderEmpty(tbody, cols, message) {
     if (!tbody) return;
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="${Number(cols || 1)}">
-          <div class="empty-state">${escapeHtml(message || "No records found.")}</div>
-        </td>
-      </tr>
-    `;
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = Number(cols || 1);
+    const div = document.createElement("div");
+    div.className = "empty-state";
+    div.textContent = message || "No records found.";
+    td.appendChild(div);
+    tr.appendChild(td);
+    tbody.replaceChildren(tr);
   }
 
   function statusBadgeClass(status) {
@@ -1143,9 +1566,49 @@
     return "failed";
   }
 
+  function normalizeGrowthStatus(status) {
+    const normalized = String(status || "").trim().toUpperCase();
+    if (!normalized) return "";
+    if (normalized === "TRIALING") return "TRIAL";
+    if (normalized === "PENDING") return "TRIAL";
+    if (normalized === "CANCELED") return "CANCELLED";
+    return normalized;
+  }
+
+  function resolveDisplayedGrowthStatus(subscription, fallbackStatus = "") {
+    const normalized = normalizeGrowthStatus(subscription?.status || fallbackStatus);
+    const graceEndsAt = String(subscription?.graceEndsAt || "").trim();
+    if (normalized && normalized !== "INACTIVE") return normalized;
+    if (graceEndsAt) {
+      const parsed = new Date(graceEndsAt);
+      if (Number.isFinite(parsed.getTime()) && parsed.getTime() >= Date.now()) {
+        return "GRACE";
+      }
+    }
+    return normalized;
+  }
+
+  function pickLatestTimestamp(values) {
+    const rows = Array.isArray(values) ? values : [];
+    let latestValue = "";
+    let latestTime = 0;
+    rows.forEach((value) => {
+      const text = String(value || "").trim();
+      if (!text) return;
+      const parsed = new Date(text);
+      const time = parsed.getTime();
+      if (!Number.isFinite(time)) return;
+      if (!latestValue || time > latestTime) {
+        latestValue = text;
+        latestTime = time;
+      }
+    });
+    return latestValue || "";
+  }
+
   function setPageMeta(tab) {
-    if (el.pageTitle) el.pageTitle.textContent = TAB_TITLES[tab] || "Dashboard";
-    if (el.pageKicker) el.pageKicker.textContent = tab === "dashboard" ? "Super Admin Portal" : "Platform Control";
+    if (el.pageTitle) el.pageTitle.textContent = TAB_TITLES[tab] || "Home";
+    if (el.pageKicker) el.pageKicker.textContent = TAB_KICKERS[tab] || "Super Admin Portal";
   }
 
   function activateTab(tab, pushHistory = true) {
@@ -1168,6 +1631,48 @@
     }
 
     void ensureTabLoaded(tab);
+  }
+
+  async function openDashboardTarget(targetName, options = {}) {
+    const target = String(targetName || "").trim().toLowerCase();
+    if (!target) return;
+
+    if (target === "transactions") {
+      if (el.txStatusSelect) {
+        const nextStatus = String(options.status || "PAID").trim().toUpperCase();
+        el.txStatusSelect.value = nextStatus || "PAID";
+      }
+      if (el.txChurchSelect) {
+        el.txChurchSelect.value = el.dashChurchSelect?.value || "";
+      }
+      if (el.txFromInput) {
+        el.txFromInput.value = el.dashFromInput?.value || "";
+      }
+      if (el.txToInput) {
+        el.txToInput.value = el.dashToInput?.value || "";
+      }
+      activateTab("transactions", true);
+      await loadTransactions();
+      return;
+    }
+
+    if (target === "funds") {
+      if (el.fundChurchSelect) {
+        el.fundChurchSelect.value = el.dashChurchSelect?.value || "";
+      }
+      activateTab("funds", true);
+      await loadFunds();
+      return;
+    }
+
+    if (target === "churches") {
+      state.selectedChurchId = "";
+      activateTab("churches", true);
+      await loadChurches();
+      return;
+    }
+
+    activateTab(target, true);
   }
 
   async function ensureAuth() {
@@ -1208,7 +1713,10 @@
     targets.forEach((select) => {
       if (!select) return;
       const current = select.value;
-      select.innerHTML = '<option value="">All funds</option>';
+      const firstOption = document.createElement("option");
+      firstOption.value = "";
+      firstOption.textContent = "All funds";
+      select.replaceChildren(firstOption);
       state.funds.forEach((fund) => {
         const option = document.createElement("option");
         option.value = fund.id;
@@ -1225,8 +1733,8 @@
       from: el.dashFromInput?.value || "",
       to: el.dashToInput?.value || "",
     };
-
-    renderSkeletonRows(el.dashboardRecentBody, 6, 9);
+    renderSkeletonRows(el.dashboardRecentBody, 6, 6);
+    renderSkeletonRows(el.providerPayoutsBody, 7, 4);
     const data = await apiRequest("/api/super/dashboard/summary" + buildQuery(query));
 
     const summary = data.summary || {};
@@ -1234,50 +1742,442 @@
     el.statWeekTotal.textContent = formatMoney(summary.weekTotal);
     el.statMonthTotal.textContent = formatMoney(summary.monthTotal);
     if (el.statTotalProcessed) el.statTotalProcessed.textContent = formatMoney(summary.totalProcessed);
-    if (el.statTotalPayfastFees) el.statTotalPayfastFees.textContent = formatMoney(summary.totalPayfastFees);
+    if (el.statTotalPayfastFees) {
+      el.statTotalPayfastFees.textContent = formatMoney(summary.totalProviderFees ?? summary.totalPayfastFees);
+    }
     if (el.statTotalFeesCollected) el.statTotalFeesCollected.textContent = formatMoney(summary.totalFeesCollected);
+    if (el.statFeeBreakdownFeesCollected) {
+      el.statFeeBreakdownFeesCollected.textContent = formatMoney(summary.totalFeesCollected);
+    }
     if (el.statTotalSuperadminCut) el.statTotalSuperadminCut.textContent = formatMoney(summary.totalSuperadminCut);
     if (el.statNetPlatformRevenue) el.statNetPlatformRevenue.textContent = formatMoney(summary.netPlatformRevenue);
+    if (el.statCompanyNetPlatformRevenue) {
+      el.statCompanyNetPlatformRevenue.textContent = formatMoney(summary.netPlatformRevenue);
+    }
+    if (el.statSubscriptionMonthTotal) {
+      el.statSubscriptionMonthTotal.textContent = formatMoney(summary.subscriptionMonthTotal);
+    }
+    if (el.statSubscriptionTotal) {
+      el.statSubscriptionTotal.textContent = formatMoney(summary.subscriptionTotal);
+    }
+    if (el.statSubscriptionTransactions) {
+      el.statSubscriptionTransactions.textContent = String(summary.subscriptionTransactions || 0);
+    }
+    if (el.statMonthFeeTotal) {
+      el.statMonthFeeTotal.textContent = formatMoney(summary.monthFeeTotal);
+    }
+    if (el.statProviderPayoutGross) {
+      el.statProviderPayoutGross.textContent = formatMoney(summary.providerPayoutGross);
+    }
+    if (el.statProviderPayoutFees) {
+      el.statProviderPayoutFees.textContent = formatMoney(summary.providerPayoutFees);
+    }
+    if (el.statProviderPayoutChurpayFees) {
+      el.statProviderPayoutChurpayFees.textContent = formatMoney(summary.providerPayoutChurpayFees);
+    }
+    if (el.statProviderPayoutNetPayable) {
+      el.statProviderPayoutNetPayable.textContent = formatMoney(summary.providerPayoutNetPayable);
+    }
+    renderFinancialBarChart(summary);
     el.statChurches.textContent = String(summary.totalChurches || 0);
     el.statFunds.textContent = String(summary.activeFunds || 0);
     el.statFailed.textContent = String(summary.failedPayments || 0);
+    if (el.statActiveSubscriptions) el.statActiveSubscriptions.textContent = String(summary.activeSubscriptions || 0);
+    if (el.statTrialingSubscriptions) el.statTrialingSubscriptions.textContent = String(summary.trialingSubscriptions || 0);
+    if (el.statPastDueSubscriptions) el.statPastDueSubscriptions.textContent = String(summary.pastDueSubscriptions || 0);
+    if (el.statProjectedMrr) el.statProjectedMrr.textContent = formatMoney(summary.projectedMrr);
+    if (el.statProjectedArr) el.statProjectedArr.textContent = formatMoney(summary.projectedArr);
+    if (el.statRenewalsNext30Days) el.statRenewalsNext30Days.textContent = String(summary.renewalsNext30Days || 0);
 
     if (Array.isArray(data.churches) && data.churches.length) {
       state.churches = data.churches;
       await populateChurchSelectsFromState();
     }
 
+    const payoutRows = Array.isArray(data.providerPayouts) ? data.providerPayouts : [];
+    if (!payoutRows.length) {
+      renderEmpty(el.providerPayoutsBody, 7, "No provider payout rows yet.");
+    } else {
+      renderRowsWithFragment(
+        el.providerPayoutsBody,
+        payoutRows.map((row) => {
+          const tr = document.createElement("tr");
+          const provider = String(row.provider || "manual").toUpperCase();
+          tr.appendChild(createTableCell(row.churchName || "-"));
+          tr.appendChild(createTableCell(provider));
+          tr.appendChild(createTableCell(`${formatMoney(row.grossAmount)} · ${row.transactionCount || 0}`));
+          tr.appendChild(createTableCell(formatMoney(row.providerFeeAmount)));
+          tr.appendChild(createTableCell(formatMoney(row.churpayFeeAmount)));
+          tr.appendChild(createTableCell(formatMoney(row.churchPayableAmount)));
+          tr.appendChild(createTableCell(formatDate(row.lastTransactionAt)));
+          return tr;
+        })
+      );
+    }
+
     const rows = Array.isArray(data.recentTransactions) ? data.recentTransactions : [];
     if (!rows.length) {
-      renderEmpty(el.dashboardRecentBody, 9, "No transactions found for this filter.");
+      renderEmpty(el.dashboardRecentBody, 6, "No recent platform transactions yet.");
       return;
     }
 
-    el.dashboardRecentBody.innerHTML = rows
-      .map((row) => {
+    renderRowsWithFragment(
+      el.dashboardRecentBody,
+      rows.map((row) => {
+        const tr = document.createElement("tr");
         const status = String(row.status || "PAID").toUpperCase();
-        return `
-          <tr>
-            <td>${escapeHtml(row.reference || "-")}</td>
-            <td>${escapeHtml(formatMoney(row.amount))}</td>
-            <td>${escapeHtml(formatMoney(row.platformFeeAmount))}</td>
-            <td>${escapeHtml(formatMoney(row.amountGross || row.amount))}</td>
-            <td>${escapeHtml(formatMoney(row.superadminCutAmount))}</td>
-            <td>${escapeHtml(row.churchName || "-")}</td>
-            <td>${escapeHtml(row.fundName || "-")}</td>
-            <td><span class="badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span></td>
-            <td>${escapeHtml(formatDate(row.createdAt))}</td>
-          </tr>
-        `;
+        tr.appendChild(createTableCell(row.reference || "-"));
+        tr.appendChild(createTableCell(formatMoney(row.amount)));
+        tr.appendChild(createTableCell(formatMoney(row.platformFeeAmount)));
+        tr.appendChild(createTableCell(row.churchName || "-"));
+        tr.appendChild(createTableCellWithBadge(statusBadgeClass(status), status));
+        tr.appendChild(createTableCell(formatDate(row.createdAt)));
+        return tr;
       })
-      .join("");
+    );
+  }
+
+  function payoutStatusBadgeClass(status) {
+    const normalized = String(status || "").toUpperCase();
+    if (normalized === "SUCCESS") return "paid";
+    if (normalized === "PENDING" || normalized === "UNKNOWN") return "pending";
+    return "failed";
+  }
+
+  function payoutDisplayDate(row) {
+    return row?.settlementDate || row?.settledAt || row?.initiatedAt || row?.createdAt || null;
+  }
+
+  function payoutReferenceCell(row) {
+    const td = document.createElement("td");
+    const code = String(row?.paystackTransferCode || "").trim();
+    if (!code) {
+      td.textContent = "-";
+      return td;
+    }
+    const link = document.createElement("a");
+    link.href = `https://dashboard.paystack.com/#/transfers/${encodeURIComponent(code)}`;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = code;
+    td.appendChild(link);
+    return td;
+  }
+
+  function renderPayoutAnomalies(anomalies = {}) {
+    if (!el.payoutAnomalyStrip) return new Set();
+    const overdue = Array.isArray(anomalies.overdue) ? anomalies.overdue : [];
+    const failed = Array.isArray(anomalies.failed) ? anomalies.failed : [];
+    const drift = Array.isArray(anomalies.drift) ? anomalies.drift : [];
+    const ids = new Set([...overdue, ...failed, ...drift].map((row) => row?.id).filter(Boolean));
+    const total = overdue.length + failed.length + drift.length;
+    if (!total) {
+      el.payoutAnomalyStrip.classList.add("hidden");
+      el.payoutAnomalyStrip.textContent = "";
+      return ids;
+    }
+    el.payoutAnomalyStrip.classList.remove("hidden");
+    el.payoutAnomalyStrip.textContent = `${overdue.length} overdue · ${failed.length} failed/reversed · ${drift.length} drift`;
+    return ids;
+  }
+
+  function renderPayoutSummary(data = {}, rows = []) {
+    const summary = data.summary || {};
+    const settled = summary.settled || {};
+    const pending = summary.pending || {};
+    const failedCount = rows.filter((row) => ["FAILED", "REVERSED"].includes(String(row.status || "").toUpperCase())).length;
+    if (el.payoutSettledTotal) el.payoutSettledTotal.textContent = formatMoney(settled.totalZar || 0);
+    if (el.payoutPendingTotal) el.payoutPendingTotal.textContent = formatMoney(pending.totalZar || 0);
+    if (el.payoutSuccessCount) el.payoutSuccessCount.textContent = formatCount(settled.count || 0);
+    if (el.payoutFailedCount) el.payoutFailedCount.textContent = formatCount(failedCount);
+  }
+
+  async function loadPayouts() {
+    renderSkeletonRows(el.payoutsBody, 6, 6);
+    if (el.payoutsMeta) el.payoutsMeta.textContent = "Loading payouts...";
+    const query = {
+      status: el.payoutStatusSelect?.value || "ALL",
+      churchSearch: el.payoutChurchSearchInput?.value || "",
+      from: el.payoutFromInput?.value || "",
+      to: el.payoutToInput?.value || "",
+      limit: 100,
+      offset: 0,
+    };
+
+    const [data, anomalies] = await Promise.all([
+      apiRequest("/api/super/payouts" + buildQuery(query)),
+      apiRequest("/api/super/payouts/anomalies"),
+    ]);
+    const anomalyIds = renderPayoutAnomalies(anomalies);
+    let rows = Array.isArray(data.payouts) ? data.payouts : [];
+    renderPayoutSummary(data, rows);
+    if (el.payoutAnomaliesOnlyInput?.checked) {
+      rows = rows.filter((row) => anomalyIds.has(row.id));
+    }
+
+    if (!rows.length) {
+      renderEmpty(el.payoutsBody, 6, "No payouts match these filters.");
+      if (el.payoutsMeta) el.payoutsMeta.textContent = "Showing 0 payouts";
+      return;
+    }
+
+    renderRowsWithFragment(
+      el.payoutsBody,
+      rows.map((row) => {
+        const tr = document.createElement("tr");
+        const status = String(row.status || "UNKNOWN").toUpperCase();
+        const bank = [row.bankName, row.bankAccountLast4 ? `•••• ${row.bankAccountLast4}` : ""].filter(Boolean).join(" ");
+        tr.appendChild(createTableCell(row.churchName || "-"));
+        tr.appendChild(createTableCell(formatDate(payoutDisplayDate(row))));
+        tr.appendChild(createTableCell([
+          `Gross ${formatMoney(row.grossProcessedAmount || row.amountZar)}`,
+          `Net ${formatMoney(row.netToChurchAmount || row.amountZar)}`,
+          `Paystack ${formatMoney(row.providerFeeAmount || 0)}`,
+          `ChurPay ${formatMoney(row.platformFeeAmount || 0)}`,
+        ].join(" · ")));
+        tr.appendChild(createTableCellWithBadge(payoutStatusBadgeClass(status), status));
+        tr.appendChild(createTableCell(bank || "-"));
+        tr.appendChild(payoutReferenceCell(row));
+        return tr;
+      })
+    );
+    const total = Number(data.meta?.count || rows.length);
+    if (el.payoutsMeta) el.payoutsMeta.textContent = `Showing ${formatCount(rows.length)} of ${formatCount(total)} payouts`;
+  }
+
+  async function loadAnalytics() {
+    const days = Math.min(Math.max(Number(el.analyticsDaysSelect?.value || 30), 7), 90);
+    if (el.analyticsMeta) el.analyticsMeta.textContent = "Loading website analytics...";
+    renderSkeletonRows(el.analyticsTopPagesBody, 4, 5);
+    renderSkeletonRows(el.analyticsGrowthBody, 5, 5);
+    renderInlineChart(el.analyticsTrafficChart, [], [], "Loading traffic trend...");
+    renderInlineChart(el.analyticsPipelineChart, [], [], "Loading growth trend...");
+
+    const data = await apiRequest("/api/super/analytics/overview" + buildQuery({ days }));
+    const analytics = data.analytics || {};
+    const internal = analytics.internal || {};
+    const ga4 = analytics.ga4 || {};
+    const summary = ga4.summary || {};
+    const totals = internal.totals || {};
+
+    if (el.analyticsSessionsTotal) el.analyticsSessionsTotal.textContent = String(summary.sessions || 0);
+    if (el.analyticsPageViewsTotal) el.analyticsPageViewsTotal.textContent = String(summary.pageViews || 0);
+    if (el.analyticsBookingsTotal) el.analyticsBookingsTotal.textContent = String(totals.demoBookings || 0);
+    if (el.analyticsContactMessagesTotal) el.analyticsContactMessagesTotal.textContent = String(totals.contactMessages || 0);
+    if (el.analyticsTrialsTotal) el.analyticsTrialsTotal.textContent = String(totals.trialStarts || 0);
+    if (el.analyticsNewMembersTotal) el.analyticsNewMembersTotal.textContent = String(totals.newMembers || 0);
+
+    if (el.analyticsMeta) {
+      const parts = [`Last ${days} days`];
+      if (ga4.lastRefreshedAt) parts.push(`GA4 refreshed ${formatDate(ga4.lastRefreshedAt)}`);
+      if (ga4.error) parts.push(`GA4 issue: ${ga4.error}`);
+      el.analyticsMeta.textContent = parts.join(" | ");
+    }
+
+    const topPages = Array.isArray(ga4.topPages) ? ga4.topPages : [];
+    if (!topPages.length) {
+      renderEmpty(el.analyticsTopPagesBody, 4, "No top page data available.");
+    } else {
+      renderRowsWithFragment(
+        el.analyticsTopPagesBody,
+        topPages.slice(0, 8).map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(row.pagePath || "/"));
+          tr.appendChild(createTableCell(row.pageViews || 0));
+          tr.appendChild(createTableCell(row.sessions || 0));
+          tr.appendChild(createTableCell(row.activeUsers || 0));
+          return tr;
+        })
+      );
+    }
+
+    const growthRows = Array.isArray(internal.daily) ? internal.daily : [];
+    if (!growthRows.length) {
+      renderEmpty(el.analyticsGrowthBody, 5, "No growth trend data available.");
+    } else {
+      renderRowsWithFragment(
+        el.analyticsGrowthBody,
+        growthRows.slice(-10).map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(row.date || "-"));
+          tr.appendChild(createTableCell(row.demoBookings || 0));
+          tr.appendChild(createTableCell(row.contactMessages || 0));
+          tr.appendChild(createTableCell(row.trialStarts || 0));
+          tr.appendChild(createTableCell(row.newMembers || 0));
+          return tr;
+        })
+      );
+    }
+
+    renderInlineChart(
+      el.analyticsTrafficChart,
+      Array.isArray(ga4.trend) ? ga4.trend : [],
+      [
+        { key: "sessions", label: "Sessions", color: "var(--primary)" },
+        { key: "pageViews", label: "Page views", color: "var(--cp-teal, #09A895)" },
+      ],
+      "No traffic trend available."
+    );
+
+    renderInlineChart(
+      el.analyticsPipelineChart,
+      growthRows,
+      [
+        { key: "demoBookings", label: "Bookings", color: "var(--primary)" },
+        { key: "contactMessages", label: "Messages", color: "var(--cp-teal, #09A895)" },
+        { key: "trialStarts", label: "Trials", color: "var(--cp-navy, #000000)" },
+        { key: "newMembers", label: "New members", color: "var(--admin-color-text-muted)" },
+      ],
+      "No growth trend available."
+    );
+  }
+
+  function bookingStatusBadgeClass(status) {
+    const value = String(status || "").toUpperCase();
+    if (value === "CONFIRMED") return "active";
+    if (value === "BOOKED") return "pending";
+    return "inactive";
+  }
+
+  function bookingNextStepLabel(status) {
+    const value = String(status || "").toUpperCase();
+    if (value === "CONFIRMED") return "Start onboarding";
+    if (value === "BOOKED") return "Confirm slot";
+    return "Re-engage lead";
+  }
+
+  async function updateBookingStatus(bookingId, status) {
+    await apiRequest(`/api/super/bookings/demo/${encodeURIComponent(String(bookingId || ""))}`, {
+      method: "PATCH",
+      body: { status },
+    });
+    toast(`Booking marked ${String(status || "").toLowerCase()}`, "success");
+    await loadBookings();
+  }
+
+  async function loadBookings() {
+    const query = {
+      status: el.bookingsStatusSelect?.value || "",
+      search: el.bookingsSearchInput?.value || "",
+      limit: el.bookingsLimitInput?.value || 50,
+      offset: 0,
+    };
+    state.bookingsFilters = {
+      ...state.bookingsFilters,
+      status: query.status,
+      search: query.search,
+      limit: Number(query.limit || 50),
+      offset: 0,
+    };
+
+    renderSkeletonRows(el.bookingsBody, 7, 5);
+    renderSkeletonRows(el.crmPipelineBody, 7, 5);
+    renderInlineChart(el.crmTrendChart, [], [], "Loading growth demand graph...");
+    if (el.bookingsMeta) el.bookingsMeta.textContent = "Loading growth ops...";
+    if (el.crmPipelineMeta) el.crmPipelineMeta.textContent = "Loading growth pipeline...";
+
+    const [bookingsData, churchesData, onboardingData, analyticsData] = await Promise.all([
+      apiRequest("/api/super/bookings/demo" + buildQuery(query)),
+      apiRequest("/api/super/churches" + buildQuery({ limit: 200, offset: 0 })),
+      apiRequest("/api/super/church-onboarding" + buildQuery({ status: "pending", limit: 1, offset: 0 })),
+      apiRequest("/api/super/analytics/overview" + buildQuery({ days: 30 })),
+    ]);
+
+    const bookings = Array.isArray(bookingsData.bookings) ? bookingsData.bookings : [];
+    const churches = Array.isArray(churchesData.churches) ? churchesData.churches : [];
+    const pendingOnboarding = Number(onboardingData?.meta?.count || 0);
+    const activeGrowth = churches.filter((church) => resolveDisplayedGrowthStatus(church.operationsSubscription, church.growthStatus) === "ACTIVE").length;
+    const atRisk = churches.filter((church) => {
+      const status = resolveDisplayedGrowthStatus(church.operationsSubscription, church.growthStatus);
+      return status === "PAST_DUE" || status === "GRACE";
+    }).length;
+    const bookedTotal = bookings.filter((row) => ["BOOKED", "CONFIRMED"].includes(String(row.bookingStatus || "").toUpperCase())).length;
+
+    if (el.crmLeadsTotal) el.crmLeadsTotal.textContent = String(bookingsData?.meta?.count || bookings.length || 0);
+    if (el.crmBookedTotal) el.crmBookedTotal.textContent = String(bookedTotal);
+    if (el.crmPendingOnboardingTotal) el.crmPendingOnboardingTotal.textContent = String(pendingOnboarding);
+    if (el.crmGrowthActiveTotal) el.crmGrowthActiveTotal.textContent = String(activeGrowth);
+    if (el.crmAtRiskTotal) el.crmAtRiskTotal.textContent = String(atRisk);
+    if (el.crmPipelineRowsTotal) el.crmPipelineRowsTotal.textContent = String(bookings.length);
+
+    if (el.bookingsMeta) {
+      const returned = Number(bookingsData?.meta?.returned || bookings.length || 0);
+      const total = Number(bookingsData?.meta?.count || bookings.length || 0);
+      el.bookingsMeta.textContent = `Showing ${returned} of ${total} demo bookings.`;
+    }
+    if (el.crmPipelineMeta) {
+      el.crmPipelineMeta.textContent = `Live queue: ${bookings.length} rows | Pending onboarding: ${pendingOnboarding} | At risk: ${atRisk}`;
+    }
+
+    if (!bookings.length) {
+      renderEmpty(el.bookingsBody, 7, "No demo bookings found.");
+      renderEmpty(el.crmPipelineBody, 7, "No growth pipeline rows found.");
+    } else {
+      renderRowsWithFragment(
+        el.crmPipelineBody,
+        bookings.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(row.churchName || "-"));
+          tr.appendChild(createTableCell(String(row.bookingStatus || "BOOKED").toUpperCase()));
+          tr.appendChild(createTableCell(row.meetingType || "Demo"));
+          tr.appendChild(createTableCell(row.fullName || row.email || row.phone || "-"));
+          tr.appendChild(createTableCell("Demo request"));
+          tr.appendChild(createTableCell(bookingNextStepLabel(row.bookingStatus)));
+          tr.appendChild(createTableCell(formatDate(row.createdAt)));
+          return tr;
+        })
+      );
+
+      renderRowsWithFragment(
+        el.bookingsBody,
+        bookings.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(row.churchName || "-"));
+          tr.appendChild(createTableCell(row.fullName || row.email || row.phone || "-"));
+          tr.appendChild(createTableCell([row.preferredDate || "-", row.preferredTime || ""].filter(Boolean).join(" ")));
+          tr.appendChild(createTableCell(row.meetingType || "-"));
+          tr.appendChild(createTableCellWithBadge(bookingStatusBadgeClass(row.bookingStatus), String(row.bookingStatus || "BOOKED").toUpperCase()));
+          tr.appendChild(createTableCell(formatDate(row.createdAt)));
+          const actionsTd = document.createElement("td");
+          actionsTd.style.whiteSpace = "nowrap";
+          if (String(row.bookingStatus || "").toUpperCase() !== "CONFIRMED") {
+            const confirmBtn = createSuperRowActionButton("Confirm", "booking-confirm", row.id, "btn ghost");
+            actionsTd.appendChild(confirmBtn);
+          }
+          if (String(row.bookingStatus || "").toUpperCase() !== "CANCELED") {
+            const cancelBtn = createSuperRowActionButton("Cancel", "booking-cancel", row.id, "btn ghost");
+            actionsTd.appendChild(cancelBtn);
+          }
+          tr.appendChild(actionsTd);
+          return tr;
+        })
+      );
+    }
+
+    const internal = analyticsData?.analytics?.internal || {};
+    const daily = Array.isArray(internal.daily) ? internal.daily : [];
+    if (el.crmTrendMeta) {
+      el.crmTrendMeta.textContent = `Bookings and trials trend over the last ${Number(internal.days || 30)} days.`;
+    }
+    renderInlineChart(
+      el.crmTrendChart,
+      daily,
+      [
+        { key: "demoBookings", label: "Bookings", color: "var(--primary)" },
+        { key: "trialStarts", label: "Trials", color: "var(--cp-teal, #09A895)" },
+      ],
+      "No growth demand data available."
+    );
   }
 
   async function populateChurchSelectsFromState() {
     function fillChurchSelect(select, firstOptionLabel) {
       if (!select) return;
       const current = select.value;
-      select.innerHTML = `<option value="">${escapeHtml(firstOptionLabel)}</option>`;
+      const firstOption = document.createElement("option");
+      firstOption.value = "";
+      firstOption.textContent = firstOptionLabel;
+      select.replaceChildren(firstOption);
       state.churches.forEach((church) => {
         const option = document.createElement("option");
         option.value = church.id;
@@ -1291,6 +2191,7 @@
       el.dashChurchSelect,
       el.txChurchSelect,
       el.fundChurchSelect,
+      el.projectChurchSelect,
       el.memberChurchSelect,
       el.jobsChurchSelect,
     ];
@@ -1327,31 +2228,84 @@
     const rows = Array.isArray(data.churches) ? data.churches : [];
     state.churchRows = rows;
 
+    if (el.churchesMeta) {
+      el.churchesMeta.textContent = `Showing ${rows.length} church${rows.length === 1 ? "" : "es"} in the workspace.`;
+    }
+
     if (!rows.length) {
-      renderEmpty(el.churchesBody, 5, "No churches found.");
+      renderEmpty(el.churchesBody, 6, "No churches found.");
       return;
     }
 
-    el.churchesBody.innerHTML = rows
-      .map((church) => {
+    renderRowsWithFragment(
+      el.churchesBody,
+      rows.map((church) => {
+        const tr = document.createElement("tr");
         const active = !!church.active;
-        const deleteDisabled = active ? 'disabled title="Disable this church before deleting"' : "";
-        return `
-          <tr>
-            <td>${escapeHtml(church.name || "-")}</td>
-            <td>${escapeHtml(church.joinCode || "-")}</td>
-            <td><span class="badge ${active ? "active" : "inactive"}">${active ? "Active" : "Disabled"}</span></td>
-            <td>${escapeHtml(formatDate(church.createdAt))}</td>
-            <td class="actions-cell">
-              <button class="btn ghost" type="button" data-action="view" data-id="${escapeHtml(church.id)}">View</button>
-              <button class="btn ghost" type="button" data-action="edit" data-id="${escapeHtml(church.id)}">Edit</button>
-              <button class="btn ghost" type="button" data-action="toggle" data-id="${escapeHtml(church.id)}" data-active="${active ? "1" : "0"}">${active ? "Disable" : "Enable"}</button>
-              <button class="btn danger" type="button" data-action="delete" data-id="${escapeHtml(church.id)}" ${deleteDisabled}>Delete</button>
-            </td>
-          </tr>
-        `;
+        const growthStatus = resolveDisplayedGrowthStatus(church.churchOperationsSubscription, church.operationsSubscriptionStatus || church.subscriptionStatus || church.growthStatus);
+        const growthBadgeClass =
+          growthStatus === "ACTIVE"
+            ? "active"
+            : growthStatus === "TRIAL" || growthStatus === "TRIALING"
+              ? "pending"
+              : growthStatus === "PAST_DUE" || growthStatus === "CANCELLED" || growthStatus === "INACTIVE"
+                ? "inactive"
+                : "pending";
+        const canActivateGrowth = growthStatus !== "ACTIVE" && growthStatus !== "TRIAL" && growthStatus !== "TRIALING";
+        const createdLabel = formatDate(church.createdAt);
+
+        const nameTd = document.createElement("td");
+        nameTd.className = "super-church-name-cell";
+        const nameDiv = document.createElement("div");
+        nameDiv.className = "super-church-name";
+        nameDiv.textContent = church.name || "-";
+        const sublineDiv = document.createElement("div");
+        sublineDiv.className = "super-church-subline";
+        const tierDisplay = church.platformFeeTierDisplay || church.platformFeeTierLabel || "Enterprise";
+        sublineDiv.textContent = `${active ? "Live church workspace" : "Disabled church workspace"} · ${tierDisplay}`;
+        nameTd.append(nameDiv, sublineDiv);
+        tr.appendChild(nameTd);
+
+        const codeTd = document.createElement("td");
+        const codePill = document.createElement("span");
+        codePill.className = "super-church-code-pill";
+        codePill.textContent = church.joinCode || "-";
+        codeTd.appendChild(codePill);
+        tr.appendChild(codeTd);
+
+        tr.appendChild(createTableCellWithBadge(active ? "active" : "inactive", active ? "Active" : "Disabled"));
+        tr.appendChild(createTableCellWithBadge(growthBadgeClass, growthStatus || "Setup"));
+
+        const dateTd = createTableCell(createdLabel);
+        dateTd.className = "super-church-date-cell";
+        tr.appendChild(dateTd);
+
+        const actionsTd = document.createElement("td");
+        actionsTd.className = "actions-cell super-church-actions-cell";
+        actionsTd.appendChild(createSuperRowActionButton("Open", "view", church.id));
+        actionsTd.appendChild(createSuperRowActionButton("Edit", "edit", church.id));
+        if (canActivateGrowth) {
+          actionsTd.appendChild(createSuperRowActionButton("Activate Growth", "activate-growth", church.id));
+        }
+        actionsTd.appendChild(
+          createSuperRowActionButton("Disable", "toggle", church.id, "btn ghost", { active: active ? "1" : "0" })
+        );
+        actionsTd.lastChild.textContent = active ? "Disable" : "Enable";
+        actionsTd.appendChild(
+          createSuperRowActionButton(
+            "Delete",
+            "delete",
+            church.id,
+            "btn danger",
+            {},
+            active,
+            active ? "Disable this church before deleting" : ""
+          )
+        );
+        tr.appendChild(actionsTd);
+        return tr;
       })
-      .join("");
+    );
   }
 
   function openChurchDialog(church) {
@@ -1367,6 +2321,9 @@
     el.churchDialogSaveBtn.textContent = church ? "Update church" : "Create church";
     el.churchDialogName.value = church?.name || "";
     el.churchDialogJoinCode.value = church?.joinCode || "";
+    if (el.churchDialogPlatformFeeTier) {
+      el.churchDialogPlatformFeeTier.value = church?.platformFeeTier || "ENTERPRISE";
+    }
     el.churchDialogActive.checked = church ? !!church.active : true;
 
     if (el.churchDialog && typeof el.churchDialog.showModal === "function") {
@@ -1378,6 +2335,7 @@
   async function saveChurchFromDialog() {
     const name = String(el.churchDialogName.value || "").trim();
     const joinCode = String(el.churchDialogJoinCode.value || "").trim();
+    const platformFeeTier = String(el.churchDialogPlatformFeeTier?.value || "ENTERPRISE").trim();
     const active = !!el.churchDialogActive.checked;
 
     if (!name) {
@@ -1387,6 +2345,7 @@
 
     const body = { name };
     if (joinCode) body.joinCode = joinCode;
+    if (platformFeeTier) body.platformFeeTier = platformFeeTier;
     if (state.churchDialogMode === "edit") body.active = active;
 
     if (state.churchDialogMode === "create") {
@@ -1406,6 +2365,127 @@
     el.churchDialog.close("ok");
     await loadChurches();
     await loadChurchDetail(state.selectedChurchId);
+    openChurchDetailDialog();
+  }
+
+  function createTableCell(value) {
+    const td = document.createElement("td");
+    td.textContent = value == null || value === "" ? "-" : String(value);
+    return td;
+  }
+
+  function createBadge(className, label) {
+    const badge = document.createElement("span");
+    badge.className = `badge ${className}`;
+    badge.textContent = label;
+    return badge;
+  }
+
+  function createTableCellWithBadge(className, label) {
+    const td = document.createElement("td");
+    td.appendChild(createBadge(className, label));
+    return td;
+  }
+
+  function renderRowsWithFragment(tbody, rows) {
+    const fragment = document.createDocumentFragment();
+    rows.forEach((row) => fragment.appendChild(row));
+    tbody.replaceChildren(fragment);
+  }
+
+  function createActionButton(label, action, id, className = "btn ghost") {
+    const button = document.createElement("button");
+    button.className = className;
+    button.type = "button";
+    button.dataset.onboardingAction = action;
+    button.dataset.id = id;
+    button.textContent = label;
+    return button;
+  }
+
+  function createSuperRowActionButton(label, action, id, className = "btn ghost", extraData = {}, disabled = false, title = "") {
+    const button = document.createElement("button");
+    button.className = className;
+    button.type = "button";
+    button.dataset.action = action;
+    button.dataset.id = id;
+    Object.entries(extraData || {}).forEach(([key, value]) => {
+      button.dataset[key] = value;
+    });
+    button.disabled = !!disabled;
+    if (title) button.title = title;
+    button.textContent = label;
+    return button;
+  }
+
+  function createDatasetButton(label, datasetEntries, className = "btn ghost", disabled = false, title = "") {
+    const button = document.createElement("button");
+    button.className = className;
+    button.type = "button";
+    Object.entries(datasetEntries || {}).forEach(([key, value]) => {
+      button.dataset[key] = value;
+    });
+    button.disabled = !!disabled;
+    if (title) button.title = title;
+    button.textContent = label;
+    return button;
+  }
+
+  function createChurchSummaryItem(label, value, options = {}) {
+    const item = document.createElement("div");
+    item.className = `church-paystack-summary-item${options.emphasis ? " is-emphasis" : ""}`;
+    const labelEl = document.createElement("span");
+    labelEl.textContent = label;
+    const valueEl = document.createElement("strong");
+    valueEl.textContent = value || "-";
+    item.append(labelEl, valueEl);
+    return item;
+  }
+
+  function renderChurchPaystackSummary(paystackStatus) {
+    if (!el.churchPaystackSummary) return;
+    el.churchPaystackSummary.replaceChildren();
+    const hasPaystackDetail = !!(
+      paystackStatus?.connected ||
+      paystackStatus?.accountName ||
+      paystackStatus?.accountLast4 ||
+      paystackStatus?.settlementBank ||
+      paystackStatus?.subaccountCode ||
+      paystackStatus?.lastAttemptStatus ||
+      paystackStatus?.lastAttemptError
+    );
+    if (!hasPaystackDetail) {
+      el.churchPaystackSummary.classList.add("hidden");
+      return;
+    }
+
+    const statusText = paystackStatus?.connected
+      ? "Connected"
+      : paystackStatus?.lastAttemptStatus || "Pending setup";
+    const items = [
+      createChurchSummaryItem("Paystack", statusText, { emphasis: paystackStatus?.connected }),
+      createChurchSummaryItem("Account name", paystackStatus?.accountName || "Not provided"),
+      createChurchSummaryItem("Settlement bank", paystackStatus?.settlementBank || "Not provided"),
+      createChurchSummaryItem("Account", paystackStatus?.accountLast4 ? `Ending ${paystackStatus.accountLast4}` : "Not provided"),
+    ];
+    if (paystackStatus?.subaccountCode) {
+      items.push(createChurchSummaryItem("Subaccount", paystackStatus.subaccountCode));
+    }
+    if (paystackStatus?.lastAttemptError && !paystackStatus?.connected) {
+      items.push(createChurchSummaryItem("Last Paystack error", paystackStatus.lastAttemptError));
+    }
+    el.churchPaystackSummary.append(...items);
+    el.churchPaystackSummary.classList.remove("hidden");
+  }
+
+  function openChurchDetailDialog() {
+    const church = state.selectedChurchDetail?.church || selectedChurchById(state.selectedChurchId);
+    if (el.churchDetailDialogTitle) {
+      el.churchDetailDialogTitle.textContent = church?.name || "Church details";
+    }
+    if (el.churchDetailDialog && typeof el.churchDetailDialog.showModal === "function" && !el.churchDetailDialog.open) {
+      el.churchDetailDialog.showModal();
+    }
   }
 
   async function loadChurchDetail(churchId) {
@@ -1416,6 +2496,7 @@
       renderEmpty(el.churchDetailTransactionsBody, 5, "No church selected.");
       renderEmpty(el.churchBankAccountsBody, 6, "No church selected.");
       if (el.churchBankAccountsMeta) el.churchBankAccountsMeta.textContent = "Select a church to view bank accounts.";
+      renderChurchPaystackSummary(null);
       if (el.editChurchBankAccountsBtn) el.editChurchBankAccountsBtn.disabled = true;
       el.churchAccountantAccessSection?.classList.add("hidden");
       if (el.churchAccountantAccessMeta) el.churchAccountantAccessMeta.textContent = "Select a church to configure access.";
@@ -1435,11 +2516,14 @@
     state.selectedChurchDetail = data || null;
     const church = data.church || fallbackChurch;
     const growthSubscription = data.churchOperationsSubscription || null;
-    const growthStatus = normalizeGrowthStatus(growthSubscription?.status || church?.operationsSubscriptionStatus);
+    const growthStatus = resolveDisplayedGrowthStatus(growthSubscription, church?.operationsSubscriptionStatus);
     const detailUnavailable = data?.unavailable === true;
     const unavailableMessage = String(data?.error || "Advanced church detail is unavailable right now.").trim();
 
     if (church) {
+      if (el.churchDetailDialogTitle) {
+        el.churchDetailDialogTitle.textContent = church.name || "Church details";
+      }
       const metaParts = [
         church.name || "Church",
         `Join code: ${church.joinCode || "-"}`,
@@ -1447,6 +2531,10 @@
       ];
       if (growthStatus) {
         metaParts.push(`Growth: ${growthStatus}`);
+      }
+      const tierDisplay = church.platformFeeTierDisplay || church.platformFeeTierLabel || "";
+      if (tierDisplay) {
+        metaParts.push(`Fees: ${tierDisplay}`);
       }
       if (detailUnavailable) {
         metaParts.push("Advanced detail unavailable");
@@ -1461,63 +2549,102 @@
     if (!funds.length) {
       renderEmpty(el.churchDetailFundsBody, 4, detailUnavailable ? unavailableMessage : "No funds found for this church.");
     } else {
-      el.churchDetailFundsBody.innerHTML = funds
-        .map((fund) => {
-          return `
-            <tr>
-              <td>${escapeHtml(fund.name || "-")}</td>
-              <td>${escapeHtml(fund.code || "-")}</td>
-              <td><span class="badge ${fund.active ? "active" : "inactive"}">${fund.active ? "Active" : "Disabled"}</span></td>
-              <td>${escapeHtml(formatDate(fund.createdAt))}</td>
-            </tr>
-          `;
+      renderRowsWithFragment(
+        el.churchDetailFundsBody,
+        funds.map((fund) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(fund.name || "-"));
+          tr.appendChild(createTableCell(fund.code || "-"));
+          tr.appendChild(createTableCellWithBadge(fund.active ? "active" : "inactive", fund.active ? "Active" : "Disabled"));
+          tr.appendChild(createTableCell(formatDate(fund.createdAt)));
+          return tr;
         })
-        .join("");
+      );
     }
 
+    const paystackStatus = data?.paystackStatus && typeof data.paystackStatus === "object" ? data.paystackStatus : null;
     const bankAccounts = Array.isArray(data.bankAccounts) ? data.bankAccounts : [];
+    const paystackBankCandidates = Array.isArray(paystackStatus?.bankAccountCandidates)
+      ? paystackStatus.bankAccountCandidates
+      : [];
+    const paystackSettlementRows = [];
+    if (paystackStatus?.connected || paystackStatus?.accountName || paystackStatus?.accountLast4 || paystackStatus?.settlementBank) {
+      paystackSettlementRows.push({
+        bankName: paystackStatus?.settlementBank || "Paystack settlement",
+        accountName: paystackStatus?.accountName || "Paystack subaccount",
+        accountNumber: paystackStatus?.accountLast4 ? `Ending ${paystackStatus.accountLast4}` : "-",
+        branchCode: paystackStatus?.subaccountCode || "-",
+        accountType: paystackStatus?.connected ? "Paystack connected" : "Paystack pending",
+        isPrimary: true,
+        source: "paystack",
+      });
+    } else if (paystackBankCandidates.length) {
+      paystackBankCandidates.forEach((candidate, idx) => {
+        paystackSettlementRows.push({
+          bankName: candidate.bankName || "Saved setup bank",
+          accountName: candidate.accountName || "-",
+          accountNumber: candidate.accountLast4 ? `Ending ${candidate.accountLast4}` : "-",
+          branchCode: "-",
+          accountType: "Setup bank details",
+          isPrimary: idx === 0,
+          source: "setup",
+        });
+      });
+    }
+    const visibleBankAccounts = bankAccounts.length ? bankAccounts : paystackSettlementRows;
+    renderChurchPaystackSummary(paystackStatus);
     if (el.churchBankAccountsMeta) {
       if (bankAccounts.length) {
-        el.churchBankAccountsMeta.textContent = `${bankAccounts.length} bank account${bankAccounts.length === 1 ? "" : "s"} on file`;
+        const paystackNote = paystackStatus?.connected
+          ? ` Paystack connected${paystackStatus?.accountLast4 ? ` · account ending ${paystackStatus.accountLast4}` : ""}.`
+          : "";
+        el.churchBankAccountsMeta.textContent = `${bankAccounts.length} bank account${bankAccounts.length === 1 ? "" : "s"} on file.${paystackNote}`;
+      } else if (paystackSettlementRows.length) {
+        el.churchBankAccountsMeta.textContent = paystackStatus?.connected
+          ? `Paystack settlement connected${paystackStatus?.accountLast4 ? ` · account ending ${paystackStatus.accountLast4}` : ""}.`
+          : "Banking details are available from setup but Paystack is not fully connected yet.";
       } else {
-        el.churchBankAccountsMeta.textContent = detailUnavailable ? unavailableMessage : "No bank accounts saved yet.";
+        el.churchBankAccountsMeta.textContent = detailUnavailable ? unavailableMessage : "No bank or Paystack settlement details saved yet.";
       }
     }
-    if (!bankAccounts.length) {
-      renderEmpty(el.churchBankAccountsBody, 6, detailUnavailable ? unavailableMessage : "No bank accounts found for this church.");
+    if (!visibleBankAccounts.length) {
+      renderEmpty(el.churchBankAccountsBody, 6, detailUnavailable ? unavailableMessage : "No bank or Paystack settlement details found for this church.");
     } else {
-      el.churchBankAccountsBody.innerHTML = bankAccounts
-        .map((acct) => {
-          return `
-            <tr>
-              <td>${escapeHtml(acct.bankName || "-")}</td>
-              <td>${escapeHtml(acct.accountName || "-")}</td>
-              <td>${escapeHtml(acct.accountNumber || "-")}</td>
-              <td>${escapeHtml(acct.branchCode || "-")}</td>
-              <td>${escapeHtml(acct.accountType || "-")}</td>
-              <td>${acct.isPrimary ? '<span class="badge active">Yes</span>' : '<span class="badge pending">No</span>'}</td>
-            </tr>
-          `;
+      renderRowsWithFragment(
+        el.churchBankAccountsBody,
+        visibleBankAccounts.map((acct) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(acct.bankName || "-"));
+          tr.appendChild(createTableCell(acct.accountName || "-"));
+          tr.appendChild(createTableCell(acct.accountNumber || "-"));
+          tr.appendChild(createTableCell(acct.branchCode || "-"));
+          tr.appendChild(createTableCell(acct.accountType || "-"));
+          tr.appendChild(createTableCellWithBadge(acct.isPrimary ? "active" : "pending", acct.isPrimary ? "Yes" : "No"));
+          return tr;
         })
-        .join("");
+      );
     }
 
     const admins = Array.isArray(data.admins) ? data.admins : [];
     if (!admins.length) {
       renderEmpty(el.churchDetailAdminsBody, 4, detailUnavailable ? unavailableMessage : "No church admins found.");
     } else {
-      el.churchDetailAdminsBody.innerHTML = admins
-        .map((member) => {
-          return `
-            <tr>
-              <td>${escapeHtml(member.fullName || "-")}</td>
-              <td>${escapeHtml(member.phone || "-")}</td>
-              <td>${escapeHtml(member.email || "-")}</td>
-              <td><span class="badge ${member.role === "super" ? "pending" : "active"}">${escapeHtml(String(member.role || "member").toUpperCase())}</span></td>
-            </tr>
-          `;
+      renderRowsWithFragment(
+        el.churchDetailAdminsBody,
+        admins.map((member) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(member.fullName || "-"));
+          tr.appendChild(createTableCell(member.phone || "-"));
+          tr.appendChild(createTableCell(member.email || "-"));
+          tr.appendChild(
+            createTableCellWithBadge(
+              member.role === "super" ? "pending" : "active",
+              String(member.role || "member").toUpperCase()
+            )
+          );
+          return tr;
         })
-        .join("");
+      );
     }
 
     const portalSettings = church?.adminPortalSettings && typeof church.adminPortalSettings === "object" ? church.adminPortalSettings : {};
@@ -1549,40 +2676,54 @@
       church?.createdAt,
     ]);
     if (el.churchDetailGrowthStatus) el.churchDetailGrowthStatus.textContent = growthStatus || "-";
+    if (el.churchDetailPlatformFeeTier) {
+      el.churchDetailPlatformFeeTier.textContent = church?.platformFeeTierDisplay || church?.platformFeeTierLabel || "Enterprise";
+    }
     if (el.churchDetailProcessedTotal) el.churchDetailProcessedTotal.textContent = formatMoney(totalProcessed);
     if (el.churchDetailRecentTxCount) el.churchDetailRecentTxCount.textContent = formatCount(txs.length);
+    if (el.churchDetailStaffCount) el.churchDetailStaffCount.textContent = formatCount(admins.length);
+    if (el.churchDetailFundsCount) el.churchDetailFundsCount.textContent = formatCount(funds.length);
     if (el.churchDetailLastActivity) el.churchDetailLastActivity.textContent = lastActivityAt ? formatDate(lastActivityAt) : "-";
     if (el.inviteChurchAdminBtn) el.inviteChurchAdminBtn.disabled = !church;
-    if (el.markChurchGrowthPastDueBtn) el.markChurchGrowthPastDueBtn.disabled = !church;
+    if (el.startChurchGrowthTrialBtn) {
+      el.startChurchGrowthTrialBtn.disabled = !church || growthStatus === "ACTIVE" || growthStatus === "TRIAL";
+      el.startChurchGrowthTrialBtn.textContent = growthStatus === "TRIAL" ? "Growth trial active" : "Start 30-day trial";
+    }
+    if (el.markChurchGrowthPastDueBtn) {
+      el.markChurchGrowthPastDueBtn.disabled = !church;
+      el.markChurchGrowthPastDueBtn.textContent = "Start 30-day grace";
+    }
     if (el.cancelChurchGrowthBtn) el.cancelChurchGrowthBtn.disabled = !church;
     if (el.churchGrowthActionMeta) {
       const actionHint = detailUnavailable
         ? `${unavailableMessage} Core Growth actions are still available.`
         : growthStatus === "ACTIVE"
         ? "Growth is active. Use manual actions only for intervention or support."
+        : growthStatus === "TRIAL"
+        ? "This church is currently on a 30-day Growth trial."
+        : growthStatus === "GRACE"
+        ? "This church is inside the Growth grace window. Update billing before access locks."
         : ["PAST_DUE", "CANCELLED"].includes(growthStatus)
         ? "This church needs subscription intervention before Growth can continue."
-        : "Invite admins, confirm setup, and move this church into active Growth.";
+        : "Invite admins, confirm setup, and start a 30-day Growth trial.";
       el.churchGrowthActionMeta.textContent = actionHint;
     }
     if (!txs.length) {
       renderEmpty(el.churchDetailTransactionsBody, 5, detailUnavailable ? unavailableMessage : "No transactions for this church yet.");
     } else {
-      el.churchDetailTransactionsBody.innerHTML = txs
-        .slice(0, 50)
-        .map((tx) => {
+      renderRowsWithFragment(
+        el.churchDetailTransactionsBody,
+        txs.slice(0, 50).map((tx) => {
+          const tr = document.createElement("tr");
           const status = String(tx.status || "PAID").toUpperCase();
-          return `
-            <tr>
-              <td>${escapeHtml(tx.reference || "-")}</td>
-              <td>${escapeHtml(formatMoney(tx.amount))}</td>
-              <td>${escapeHtml(tx.fundName || "-")}</td>
-              <td><span class="badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span></td>
-              <td>${escapeHtml(formatDate(tx.createdAt))}</td>
-            </tr>
-          `;
+          tr.appendChild(createTableCell(tx.reference || "-"));
+          tr.appendChild(createTableCell(formatMoney(tx.amount)));
+          tr.appendChild(createTableCell(tx.fundName || "-"));
+          tr.appendChild(createTableCellWithBadge(statusBadgeClass(status), status));
+          tr.appendChild(createTableCell(formatDate(tx.createdAt)));
+          return tr;
         })
-        .join("");
+      );
     }
 
     state.selectedChurchId = churchId;
@@ -1610,6 +2751,57 @@
       body: { active: willActivate },
     });
     toast(`Church ${willActivate ? "enabled" : "disabled"}`, "success");
+    await loadChurches();
+    if (state.selectedChurchId === churchId) {
+      await loadChurchDetail(churchId);
+    }
+  }
+
+  async function updateChurchGrowthStatus(churchId, status, options = {}) {
+    const normalizedStatus = String(status || "").trim().toUpperCase();
+    if (!churchId) {
+      toast("Select a church first", "error");
+      return;
+    }
+    const confirmed = await confirmAction({
+      title: options.title || "Update Growth status",
+      body: options.body || "Apply this Growth change?",
+      okLabel: options.okLabel || "Continue",
+      okVariant: options.okVariant || "primary",
+    });
+    if (!confirmed) return;
+
+    await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/operations-subscription`, {
+      method: "PATCH",
+      body: {
+        status: normalizedStatus,
+        note: options.note || null,
+      },
+    });
+    toast(options.successMessage || "Growth status updated", "success");
+    await loadChurches();
+    if (state.selectedChurchId === churchId) {
+      await loadChurchDetail(churchId);
+    }
+  }
+
+  async function startChurchGrowthTrial(churchId, options = {}) {
+    if (!churchId) {
+      toast("Select a church first", "error");
+      return;
+    }
+    const confirmed = await confirmAction({
+      title: options.title || "Activate Growth trial",
+      body: options.body || "Start a 30-day Growth trial for this church?",
+      okLabel: options.okLabel || "Activate trial",
+      okVariant: options.okVariant || "primary",
+    });
+    if (!confirmed) return;
+
+    await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/operations-subscription/trial`, {
+      method: "POST",
+    });
+    toast(options.successMessage || "30-day Growth trial started", "success");
     await loadChurches();
     if (state.selectedChurchId === churchId) {
       await loadChurchDetail(churchId);
@@ -1646,8 +2838,8 @@
     if (state.selectedOnboardingId === requestId) {
       state.selectedOnboardingId = "";
       if (el.onboardingDetailsMeta) el.onboardingDetailsMeta.textContent = "Select a request to view details.";
-      if (el.onboardingDetailsChurch) el.onboardingDetailsChurch.innerHTML = "";
-      if (el.onboardingDetailsAdmin) el.onboardingDetailsAdmin.innerHTML = "";
+      if (el.onboardingDetailsChurch) el.onboardingDetailsChurch.replaceChildren();
+      if (el.onboardingDetailsAdmin) el.onboardingDetailsAdmin.replaceChildren();
       if (el.onboardingReviewNoteInput) el.onboardingReviewNoteInput.value = "";
       if (el.onboardingActionMeta) el.onboardingActionMeta.textContent = "Approval creates/promotes the church admin account.";
     }
@@ -1805,10 +2997,16 @@
   function renderOnboardingDetailPlaceholder(message) {
     if (el.onboardingDetailsMeta) el.onboardingDetailsMeta.textContent = message || "Select a request to view details.";
     if (el.onboardingDetailsChurch) {
-      el.onboardingDetailsChurch.innerHTML = `<p class="meta-line">${escapeHtml(message || "No request selected.")}</p>`;
+      const line = document.createElement("p");
+      line.className = "meta-line";
+      line.textContent = message || "No request selected.";
+      el.onboardingDetailsChurch.replaceChildren(line);
     }
     if (el.onboardingDetailsAdmin) {
-      el.onboardingDetailsAdmin.innerHTML = `<p class="meta-line">${escapeHtml(message || "No request selected.")}</p>`;
+      const line = document.createElement("p");
+      line.className = "meta-line";
+      line.textContent = message || "No request selected.";
+      el.onboardingDetailsAdmin.replaceChildren(line);
     }
     if (el.onboardingActionMeta) {
       el.onboardingActionMeta.textContent = "Approval creates/promotes the church admin account.";
@@ -1821,6 +3019,7 @@
     if (el.onboardingEditBtn) el.onboardingEditBtn.disabled = true;
     if (el.onboardingReplaceCipcBtn) el.onboardingReplaceCipcBtn.disabled = true;
     if (el.onboardingReplaceBankBtn) el.onboardingReplaceBankBtn.disabled = true;
+    if (el.onboardingConfirmBankProofBtn) el.onboardingConfirmBankProofBtn.disabled = true;
     if (el.onboardingApproveBtn) el.onboardingApproveBtn.disabled = true;
     if (el.onboardingRejectBtn) el.onboardingRejectBtn.disabled = true;
     if (el.onboardingDeleteBtn) el.onboardingDeleteBtn.disabled = true;
@@ -1833,13 +3032,23 @@
     }
 
     const status = onboardingStatusText(request.verificationStatus);
-    const verifiedEmail = request.adminEmailVerified ? "Yes" : "No";
+    const verifiedEmail = request.adminEmailVerified ? "Yes - ready for approval" : "No - ask church admin to verify first";
     const cipcName = request.cipcFilename || "-";
     const bankName = request.bankConfirmationFilename || "-";
     const cipcBytes = request.cipcBytes ? ` (${formatBytes(request.cipcBytes)})` : "";
     const bankBytes = request.bankConfirmationBytes ? ` (${formatBytes(request.bankConfirmationBytes)})` : "";
+    const bankProofFreshness = request.bankProofFreshnessConfirmedAt
+      ? `Confirmed ${formatDate(request.bankProofFreshnessConfirmedAt)}`
+      : "Not confirmed";
     const currentNote = String(request.verificationNote || "");
     const bankAccounts = Array.isArray(request.bankAccounts) ? request.bankAccounts : [];
+    const directSettlementRequested = bankAccounts.length > 0;
+    const bankProofFreshnessReady = !!request.bankProofFreshnessConfirmedAt;
+    const launchFunds = Array.isArray(request.launchFunds) && request.launchFunds.length
+      ? request.launchFunds.join(", ")
+      : "general, tithe";
+    const subscriptionPlan = request.subscriptionPlanLabel ||
+      (request.subscriptionPlanCode === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly");
 
     if (el.onboardingDetailsMeta) {
       el.onboardingDetailsMeta.textContent =
@@ -1847,49 +3056,93 @@
     }
 
     if (el.onboardingDetailsChurch) {
-      const bankAccountsHtml = bankAccounts.length
-        ? bankAccounts
-            .map((acct, idx) => {
-              const labelParts = [
-                acct.bankName ? String(acct.bankName) : "",
-                acct.accountName ? String(acct.accountName) : "",
-                acct.accountNumber ? String(acct.accountNumber) : "",
-                acct.branchCode ? `Branch: ${String(acct.branchCode)}` : "",
-                acct.accountType ? `Type: ${String(acct.accountType)}` : "",
-              ].filter(Boolean);
-              const suffix = acct.isPrimary ? " (primary)" : "";
-              const title = labelParts.join(" | ");
-              return `<p class="meta-line"><strong>Account ${idx + 1}:</strong> ${escapeHtml(title)}${escapeHtml(suffix)}</p>`;
-            })
-            .join("")
-        : `<p class="meta-line"><strong>Bank accounts:</strong> -</p>`;
-
-      el.onboardingDetailsChurch.innerHTML = `
-        <p class="meta-line"><strong>Name:</strong> ${escapeHtml(request.churchName || "-")}</p>
-        <p class="meta-line"><strong>Requested join code:</strong> ${escapeHtml(request.requestedJoinCode || "-")}</p>
-        <p class="meta-line"><strong>Approved church ID:</strong> ${escapeHtml(request.approvedChurchId || "-")}</p>
-        ${bankAccountsHtml}
-        <p class="meta-line"><strong>CIPC document:</strong> ${escapeHtml(cipcName)}${escapeHtml(cipcBytes)}</p>
-        <p class="meta-line"><strong>Bank letter:</strong> ${escapeHtml(bankName)}${escapeHtml(bankBytes)}</p>
-      `;
+      const churchFragment = document.createDocumentFragment();
+      const appendMetaRow = (container, label, value) => {
+        const row = document.createElement("p");
+        row.className = "meta-line";
+        const strong = document.createElement("strong");
+        strong.textContent = `${label}:`;
+        row.append(strong, document.createTextNode(` ${value || "-"}`));
+        container.appendChild(row);
+      };
+      appendMetaRow(churchFragment, "Name", request.churchName || "-");
+      appendMetaRow(churchFragment, "Requested join code", request.requestedJoinCode || "-");
+      appendMetaRow(churchFragment, "Address", [request.churchAddressLine1, request.churchAddressLine2].filter(Boolean).join(", ") || "-");
+      appendMetaRow(
+        churchFragment,
+        "City / province",
+        [request.churchCity, request.churchProvince, request.churchPostalCode].filter(Boolean).join(", ") || "-"
+      );
+      appendMetaRow(churchFragment, "Country", request.churchCountry || "-");
+      appendMetaRow(churchFragment, "Church contact", request.churchContactName || "-");
+      appendMetaRow(churchFragment, "Church contact phone", request.churchContactPhone || "-");
+      appendMetaRow(churchFragment, "Church contact email", request.churchContactEmail || "-");
+      appendMetaRow(churchFragment, "Pastor", request.pastorFullName || "-");
+      appendMetaRow(churchFragment, "Pastor phone", request.pastorPhone || "-");
+      appendMetaRow(churchFragment, "Pastor email", request.pastorEmail || "-");
+      appendMetaRow(churchFragment, "Approved church ID", request.approvedChurchId || "-");
+      appendMetaRow(churchFragment, "Selected plan", subscriptionPlan);
+      appendMetaRow(churchFragment, "Launch funds", launchFunds);
+      appendMetaRow(
+        churchFragment,
+        "Payment setup",
+        bankAccounts.length
+          ? "Direct settlement requested - connect/verify Paystack after approval"
+          : request["pay" + "fastConnectRequested"]
+            ? "Payment activation requested"
+            : "Not requested"
+      );
+      if (bankAccounts.length) {
+        bankAccounts.forEach((acct, idx) => {
+          const labelParts = [
+            acct.bankName ? String(acct.bankName) : "",
+            acct.accountName ? String(acct.accountName) : "",
+            acct.accountNumber ? String(acct.accountNumber) : "",
+            acct.branchCode ? `Branch: ${String(acct.branchCode)}` : "",
+            acct.accountType ? `Type: ${String(acct.accountType)}` : "",
+          ].filter(Boolean);
+          const suffix = acct.isPrimary ? " (primary)" : "";
+          appendMetaRow(churchFragment, `Account ${idx + 1}`, `${labelParts.join(" | ")}${suffix}`);
+        });
+      } else {
+        appendMetaRow(churchFragment, "Bank accounts", "-");
+      }
+      appendMetaRow(churchFragment, "CIPC document", `${cipcName}${cipcBytes}`);
+      appendMetaRow(churchFragment, "Bank proof", `${bankName}${bankBytes}`);
+      appendMetaRow(churchFragment, "Bank proof freshness", bankProofFreshness);
+      el.onboardingDetailsChurch.replaceChildren(churchFragment);
     }
 
     if (el.onboardingDetailsAdmin) {
-      el.onboardingDetailsAdmin.innerHTML = `
-        <p class="meta-line"><strong>Full name:</strong> ${escapeHtml(request.adminFullName || "-")}</p>
-        <p class="meta-line"><strong>Phone:</strong> ${escapeHtml(request.adminPhone || "-")}</p>
-        <p class="meta-line"><strong>Email:</strong> ${escapeHtml(request.adminEmail || "-")}</p>
-        <p class="meta-line"><strong>Email verified:</strong> ${escapeHtml(verifiedEmail)}</p>
-        <p class="meta-line"><strong>Verified by:</strong> ${escapeHtml(request.verifiedBy || "-")}</p>
-        <p class="meta-line"><strong>Verified at:</strong> ${escapeHtml(formatDate(request.verifiedAt))}</p>
-        <p class="meta-line"><strong>Current review note:</strong> ${escapeHtml(currentNote || "-")}</p>
-      `;
+      const adminFragment = document.createDocumentFragment();
+      const appendMetaRow = (container, label, value) => {
+        const row = document.createElement("p");
+        row.className = "meta-line";
+        const strong = document.createElement("strong");
+        strong.textContent = `${label}:`;
+        row.append(strong, document.createTextNode(` ${value || "-"}`));
+        container.appendChild(row);
+      };
+      appendMetaRow(adminFragment, "Full name", request.adminFullName || "-");
+      appendMetaRow(adminFragment, "Phone", request.adminPhone || "-");
+      appendMetaRow(adminFragment, "Email", request.adminEmail || "-");
+      appendMetaRow(adminFragment, "Email verified", verifiedEmail);
+      appendMetaRow(adminFragment, "Verified by", request.verifiedBy || "-");
+      appendMetaRow(adminFragment, "Verified at", formatDate(request.verifiedAt));
+      appendMetaRow(adminFragment, "Current review note", currentNote || "-");
+      el.onboardingDetailsAdmin.replaceChildren(adminFragment);
     }
 
     if (el.onboardingActionMeta) {
-      el.onboardingActionMeta.textContent = request.adminEmailVerified
-        ? "Email verified. You can approve or reject this request."
-        : "Admin email is not verified yet. Approval will be blocked.";
+      if (!request.adminEmailVerified) {
+        el.onboardingActionMeta.textContent =
+          "Admin email is not verified yet. Approval is disabled until the church admin verifies their onboarding email.";
+      } else if (directSettlementRequested && !bankProofFreshnessReady) {
+        el.onboardingActionMeta.textContent =
+          "Direct settlement was requested. Approval is disabled until bank proof freshness is confirmed.";
+      } else {
+        el.onboardingActionMeta.textContent = "Email and KYC checks are ready. You can approve or reject this request.";
+      }
     }
 
     if (el.onboardingReviewNoteInput) {
@@ -1904,7 +3157,17 @@
     if (el.onboardingEditBtn) el.onboardingEditBtn.disabled = false;
     if (el.onboardingReplaceCipcBtn) el.onboardingReplaceCipcBtn.disabled = false;
     if (el.onboardingReplaceBankBtn) el.onboardingReplaceBankBtn.disabled = false;
-    if (el.onboardingApproveBtn) el.onboardingApproveBtn.disabled = !(isPending && request.adminEmailVerified);
+    if (el.onboardingConfirmBankProofBtn) {
+      el.onboardingConfirmBankProofBtn.disabled = !(isPending && hasBank && directSettlementRequested && !bankProofFreshnessReady);
+      el.onboardingConfirmBankProofBtn.textContent = bankProofFreshnessReady ? "Bank proof confirmed" : "Confirm bank proof";
+    }
+    if (el.onboardingApproveBtn) {
+      el.onboardingApproveBtn.disabled = !(
+        isPending &&
+        request.adminEmailVerified &&
+        (!directSettlementRequested || bankProofFreshnessReady)
+      );
+    }
     if (el.onboardingRejectBtn) el.onboardingRejectBtn.disabled = !isPending;
     if (el.onboardingDeleteBtn) el.onboardingDeleteBtn.disabled = !isRejected;
   }
@@ -1934,38 +3197,56 @@
       return;
     }
 
-    el.onboardingBody.innerHTML = rows
-      .map((request) => {
+    renderRowsWithFragment(
+      el.onboardingBody,
+      rows.map((request) => {
+        const tr = document.createElement("tr");
         const status = onboardingStatusText(request.verificationStatus);
         const statusClass = onboardingBadgeClass(request.verificationStatus);
         const rejected = String(request.verificationStatus || "").toLowerCase() === "rejected";
         const cipcReady = !!request.cipcFilename || Number(request.cipcBytes || 0) > 0;
         const bankReady = !!request.bankConfirmationFilename || Number(request.bankConfirmationBytes || 0) > 0;
+        const bankFreshnessReady = !!request.bankProofFreshnessConfirmedAt;
         const notePreview = String(request.verificationNote || "").trim();
         const shortNote = notePreview.length > 64 ? `${notePreview.slice(0, 64)}...` : notePreview || "-";
-        return `
-          <tr>
-            <td>${escapeHtml(request.churchName || "-")}</td>
-            <td>${escapeHtml(request.requestedJoinCode || "-")}</td>
-            <td>${escapeHtml(request.adminFullName || "-")}</td>
-            <td><span class="badge ${request.adminEmailVerified ? "active" : "pending"}">${request.adminEmailVerified ? "Verified" : "Pending"}</span></td>
-            <td>
-              <span class="badge ${cipcReady ? "active" : "pending"}">CIPC ${cipcReady ? "Yes" : "No"}</span>
-              <span class="badge ${bankReady ? "active" : "pending"}">Bank ${bankReady ? "Yes" : "No"}</span>
-            </td>
-            <td><span class="badge ${statusClass}">${escapeHtml(status)}</span></td>
-            <td>${escapeHtml(formatDate(request.createdAt))}</td>
-            <td title="${escapeHtml(notePreview || "")}">${escapeHtml(shortNote)}</td>
-            <td class="actions-cell">
-              <button class="btn ghost" type="button" data-onboarding-action="view" data-id="${escapeHtml(request.id)}">View</button>
-              <button class="btn ghost" type="button" data-onboarding-action="cipc" data-id="${escapeHtml(request.id)}">CIPC</button>
-              <button class="btn ghost" type="button" data-onboarding-action="bank" data-id="${escapeHtml(request.id)}">Bank</button>
-              ${rejected ? `<button class="btn danger ghost" type="button" data-onboarding-action="delete" data-id="${escapeHtml(request.id)}">Delete</button>` : ""}
-            </td>
-          </tr>
-        `;
+
+        tr.appendChild(createTableCell(request.churchName || "-"));
+        tr.appendChild(createTableCell(request.requestedJoinCode || "-"));
+        tr.appendChild(createTableCell(request.adminFullName || "-"));
+        tr.appendChild(createTableCellWithBadge(request.adminEmailVerified ? "active" : "pending", request.adminEmailVerified ? "Verified" : "Pending"));
+
+        const docsTd = document.createElement("td");
+        docsTd.append(
+          createBadge(cipcReady ? "active" : "pending", `CIPC ${cipcReady ? "Yes" : "No"}`),
+          document.createTextNode(" "),
+          createBadge(bankReady ? "active" : "pending", `Bank ${bankReady ? "Yes" : "No"}`),
+          document.createTextNode(" "),
+          createBadge(bankFreshnessReady ? "active" : "pending", `Recent ${bankFreshnessReady ? "Yes" : "No"}`)
+        );
+        tr.appendChild(docsTd);
+
+        tr.appendChild(createTableCellWithBadge(statusClass, status));
+        tr.appendChild(createTableCell(formatDate(request.createdAt)));
+
+        const noteTd = document.createElement("td");
+        noteTd.title = notePreview || "";
+        noteTd.textContent = shortNote;
+        tr.appendChild(noteTd);
+
+        const actionsTd = document.createElement("td");
+        actionsTd.className = "actions-cell";
+        actionsTd.append(
+          createActionButton("View", "view", request.id),
+          createActionButton("CIPC", "cipc", request.id),
+          createActionButton("Bank", "bank", request.id)
+        );
+        if (rejected) {
+          actionsTd.append(createActionButton("Delete", "delete", request.id, "btn danger ghost"));
+        }
+        tr.appendChild(actionsTd);
+        return tr;
       })
-      .join("");
+    );
 
     if (!state.selectedOnboardingId || !findOnboardingRequest(state.selectedOnboardingId)) {
       state.selectedOnboardingId = rows[0].id;
@@ -2009,7 +3290,7 @@
     state.previewObjectUrl = URL.createObjectURL(blob);
 
     if (el.documentPreviewTitle) {
-      const label = documentType === "cipc" ? "CIPC document" : "Bank confirmation letter";
+      const label = documentType === "cipc" ? "CIPC document" : "Proof of bank account";
       el.documentPreviewTitle.textContent = `Preview: ${label}`;
     }
     if (el.documentPreviewMeta) {
@@ -2025,11 +3306,31 @@
 
     if (el.documentPreviewContainer) {
       if (mime.includes("pdf")) {
-        el.documentPreviewContainer.innerHTML = `<iframe title="Document preview" src="${state.previewObjectUrl}" style="width:100%;height:70vh;border:0;"></iframe>`;
+        const iframe = document.createElement("iframe");
+        iframe.title = "Document preview";
+        iframe.src = state.previewObjectUrl;
+        iframe.style.width = "100%";
+        iframe.style.height = "70vh";
+        iframe.style.border = "0";
+        el.documentPreviewContainer.replaceChildren(iframe);
       } else if (mime.startsWith("image/")) {
-        el.documentPreviewContainer.innerHTML = `<div style="padding:12px;text-align:center;"><img alt="Document preview" src="${state.previewObjectUrl}" style="max-width:100%;max-height:70vh;object-fit:contain;" /></div>`;
+        const wrapper = document.createElement("div");
+        wrapper.style.padding = "12px";
+        wrapper.style.textAlign = "center";
+        const img = document.createElement("img");
+        img.alt = "Document preview";
+        img.src = state.previewObjectUrl;
+        img.style.maxWidth = "100%";
+        img.style.maxHeight = "70vh";
+        img.style.objectFit = "contain";
+        wrapper.appendChild(img);
+        el.documentPreviewContainer.replaceChildren(wrapper);
       } else {
-        el.documentPreviewContainer.innerHTML = `<div class="meta-line" style="padding:14px;">Inline preview is not available for this file type. Use Open in new tab or Download.</div>`;
+        const message = document.createElement("div");
+        message.className = "meta-line";
+        message.style.padding = "14px";
+        message.textContent = "Inline preview is not available for this file type. Use Open in new tab or Download.";
+        el.documentPreviewContainer.replaceChildren(message);
       }
     }
 
@@ -2116,6 +3417,18 @@
 
     if (el.onboardingEditChurchName) el.onboardingEditChurchName.value = request.churchName || "";
     if (el.onboardingEditJoinCode) el.onboardingEditJoinCode.value = String(request.requestedJoinCode || "").toUpperCase();
+    if (el.onboardingEditChurchAddressLine1) el.onboardingEditChurchAddressLine1.value = request.churchAddressLine1 || "";
+    if (el.onboardingEditChurchAddressLine2) el.onboardingEditChurchAddressLine2.value = request.churchAddressLine2 || "";
+    if (el.onboardingEditChurchCity) el.onboardingEditChurchCity.value = request.churchCity || "";
+    if (el.onboardingEditChurchProvince) el.onboardingEditChurchProvince.value = request.churchProvince || "";
+    if (el.onboardingEditChurchPostalCode) el.onboardingEditChurchPostalCode.value = request.churchPostalCode || "";
+    if (el.onboardingEditChurchCountry) el.onboardingEditChurchCountry.value = request.churchCountry || "South Africa";
+    if (el.onboardingEditChurchContactName) el.onboardingEditChurchContactName.value = request.churchContactName || "";
+    if (el.onboardingEditChurchContactPhone) el.onboardingEditChurchContactPhone.value = request.churchContactPhone || "";
+    if (el.onboardingEditChurchContactEmail) el.onboardingEditChurchContactEmail.value = request.churchContactEmail || "";
+    if (el.onboardingEditPastorFullName) el.onboardingEditPastorFullName.value = request.pastorFullName || "";
+    if (el.onboardingEditPastorPhone) el.onboardingEditPastorPhone.value = request.pastorPhone || "";
+    if (el.onboardingEditPastorEmail) el.onboardingEditPastorEmail.value = request.pastorEmail || "";
     if (el.onboardingEditAdminName) el.onboardingEditAdminName.value = request.adminFullName || "";
     if (el.onboardingEditAdminPhone) el.onboardingEditAdminPhone.value = request.adminPhone || "";
     if (el.onboardingEditAdminEmail) el.onboardingEditAdminEmail.value = request.adminEmail || "";
@@ -2136,6 +3449,18 @@
 
     const churchName = String(el.onboardingEditChurchName?.value || "").trim();
     const requestedJoinCode = String(el.onboardingEditJoinCode?.value || "").trim().toUpperCase();
+    const churchAddressLine1 = String(el.onboardingEditChurchAddressLine1?.value || "").trim();
+    const churchAddressLine2 = String(el.onboardingEditChurchAddressLine2?.value || "").trim();
+    const churchCity = String(el.onboardingEditChurchCity?.value || "").trim();
+    const churchProvince = String(el.onboardingEditChurchProvince?.value || "").trim();
+    const churchPostalCode = String(el.onboardingEditChurchPostalCode?.value || "").trim();
+    const churchCountry = String(el.onboardingEditChurchCountry?.value || "").trim() || "South Africa";
+    const churchContactName = String(el.onboardingEditChurchContactName?.value || "").trim();
+    const churchContactPhone = String(el.onboardingEditChurchContactPhone?.value || "").trim();
+    const churchContactEmail = String(el.onboardingEditChurchContactEmail?.value || "").trim();
+    const pastorFullName = String(el.onboardingEditPastorFullName?.value || "").trim();
+    const pastorPhone = String(el.onboardingEditPastorPhone?.value || "").trim();
+    const pastorEmail = String(el.onboardingEditPastorEmail?.value || "").trim();
     const adminFullName = String(el.onboardingEditAdminName?.value || "").trim();
     const adminPhone = String(el.onboardingEditAdminPhone?.value || "").trim();
     const adminEmail = String(el.onboardingEditAdminEmail?.value || "").trim();
@@ -2143,6 +3468,18 @@
     const body = {
       churchName,
       requestedJoinCode,
+      churchAddressLine1,
+      churchAddressLine2,
+      churchCity,
+      churchProvince,
+      churchPostalCode,
+      churchCountry,
+      churchContactName,
+      churchContactPhone,
+      churchContactEmail,
+      pastorFullName,
+      pastorPhone,
+      pastorEmail,
       adminFullName,
       adminPhone,
       adminEmail,
@@ -2176,7 +3513,7 @@
 
       void (async () => {
         try {
-          const label = normalizedType === "cipc" ? "CIPC document" : "Bank confirmation letter";
+          const label = normalizedType === "cipc" ? "CIPC document" : "Proof of bank account";
           const payload = await fileToPayload(file, { label, maxBytes: 10 * 1024 * 1024 });
           await apiRequest(
             `/api/super/church-onboarding/${encodeURIComponent(requestId)}/documents/${encodeURIComponent(normalizedType)}`,
@@ -2193,6 +3530,39 @@
     input.click();
   }
 
+  async function confirmOnboardingBankProofFreshness(requestId) {
+    if (!requestId) {
+      toast("Select an onboarding request first", "error");
+      return;
+    }
+    const confirmed = await confirmAction({
+      title: "Confirm bank proof",
+      body: "Confirm you reviewed the bank proof and it is in the church name and not older than 3 months.",
+      okLabel: "Confirm proof",
+      okVariant: "primary",
+    });
+    if (!confirmed) return;
+
+    let shouldRefresh = false;
+    try {
+      setBusy(el.onboardingConfirmBankProofBtn, true, "Confirming...", "Confirm bank proof");
+      await apiRequest(`/api/super/church-onboarding/${encodeURIComponent(requestId)}`, {
+        method: "PATCH",
+        body: { bankProofFreshnessConfirmed: true },
+      });
+      toast("Bank proof confirmed", "success");
+      shouldRefresh = true;
+    } catch (err) {
+      toast(err?.message || "Could not confirm bank proof", "error");
+    } finally {
+      setBusy(el.onboardingConfirmBankProofBtn, false, "Confirming...", "Confirm bank proof");
+      if (shouldRefresh) {
+        await loadOnboardingRequests();
+        await loadOnboardingDetail(requestId);
+      }
+    }
+  }
+
   async function approveOnboardingRequest(requestId) {
     if (!requestId) {
       toast("Select an onboarding request first", "error");
@@ -2200,10 +3570,25 @@
     }
 
     const note = String(el.onboardingReviewNoteInput?.value || "").trim();
-    const data = await apiRequest(`/api/super/church-onboarding/${encodeURIComponent(requestId)}/approve`, {
-      method: "POST",
-      body: { verificationNote: note },
-    });
+    let data;
+    try {
+      data = await apiRequest(`/api/super/church-onboarding/${encodeURIComponent(requestId)}/approve`, {
+        method: "POST",
+        body: { verificationNote: note },
+      });
+    } catch (err) {
+      if (err?.payload?.code === "ONBOARDING_ADMIN_EMAIL_NOT_VERIFIED") {
+        toast("Ask the church admin to verify their onboarding email before approval.", "error");
+        await loadOnboardingDetail(requestId);
+        return;
+      }
+      if (err?.payload?.code === "ONBOARDING_BANK_PROOF_FRESHNESS_REQUIRED") {
+        toast("Confirm the bank proof is in the church name and not older than 3 months before approval.", "error");
+        await loadOnboardingDetail(requestId);
+        return;
+      }
+      throw err;
+    }
 
     const tempPassword = data?.admin?.temporaryPassword || "";
     if (tempPassword) {
@@ -2260,8 +3645,37 @@
     return "inactive";
   }
 
+  function jobsStatusLabel(status) {
+    const s = String(status || "").toUpperCase();
+    if (s === "DRAFT") return "Pending review";
+    if (s === "PUBLISHED") return "Published";
+    if (s === "CLOSED") return "Closed";
+    return s || "-";
+  }
+
+  function createJobsMetaLine(text) {
+    const line = document.createElement("p");
+    line.className = "meta-line";
+    line.textContent = text || "";
+    return line;
+  }
+
+  function jobPublicUrl(job) {
+    const slug = String(job?.slug || "").trim();
+    if (!slug) return "";
+    return `${window.location.origin.replace(/api\./, "")}/jobs/${encodeURIComponent(slug)}`;
+  }
+
   function selectedJobById(jobId) {
-    return state.jobsRows.find((job) => job.id === jobId) || null;
+    return state.companyJobsRows.find((job) => job.id === jobId) || null;
+  }
+
+  function selectedAnyJobById(jobId) {
+    return (
+      state.companyJobsRows.find((job) => job.id === jobId) ||
+      state.jobsRows.find((job) => job.id === jobId) ||
+      null
+    );
   }
 
   function setJobFormMeta(message, kind = "info") {
@@ -2273,12 +3687,11 @@
   function resetJobForm() {
     state.selectedJobId = "";
     if (el.jobIdInput) el.jobIdInput.value = "";
-    if (el.jobFormHeading) el.jobFormHeading.textContent = "Create job advert";
+    if (el.jobFormHeading) el.jobFormHeading.textContent = "Create ChurPay job";
     if (el.saveJobBtn) el.saveJobBtn.textContent = "Save advert";
     if (el.deleteJobBtn) el.deleteJobBtn.disabled = true;
 
     if (el.jobTitleInput) el.jobTitleInput.value = "";
-    if (el.jobChurchSelect) el.jobChurchSelect.value = "";
     if (el.jobStatusSelect) el.jobStatusSelect.value = "DRAFT";
     if (el.jobEmploymentTypeSelect) el.jobEmploymentTypeSelect.value = "FULL_TIME";
     if (el.jobLocationInput) el.jobLocationInput.value = "South Africa";
@@ -2294,14 +3707,18 @@
 
   function fillJobForm(job) {
     if (!job) return;
+    if (job.churchId) {
+      void previewJob(job.id);
+      toast("Church jobs are reviewed here. Edit them from the church admin side.", "info");
+      return;
+    }
     state.selectedJobId = job.id;
     if (el.jobIdInput) el.jobIdInput.value = job.id;
-    if (el.jobFormHeading) el.jobFormHeading.textContent = "Edit job advert";
+    if (el.jobFormHeading) el.jobFormHeading.textContent = "Edit ChurPay job";
     if (el.saveJobBtn) el.saveJobBtn.textContent = "Save changes";
     if (el.deleteJobBtn) el.deleteJobBtn.disabled = false;
 
     if (el.jobTitleInput) el.jobTitleInput.value = job.title || "";
-    if (el.jobChurchSelect) el.jobChurchSelect.value = job.churchId || "";
     if (el.jobStatusSelect) el.jobStatusSelect.value = String(job.status || "DRAFT").toUpperCase();
     if (el.jobEmploymentTypeSelect) el.jobEmploymentTypeSelect.value = String(job.employmentType || "FULL_TIME").toUpperCase();
     if (el.jobLocationInput) el.jobLocationInput.value = job.location || "South Africa";
@@ -2317,12 +3734,89 @@
 
   function currentJobsFilters() {
     return {
+      scope: "church",
       status: String(el.jobsStatusSelect?.value || "").toUpperCase(),
       churchId: el.jobsChurchSelect?.value || "",
       search: el.jobsSearchInput?.value || "",
       limit: Math.max(1, Math.min(200, Number(el.jobsLimitInput?.value || 50))),
       offset: 0,
     };
+  }
+
+  function currentCompanyJobsFilters() {
+    return {
+      scope: "churpay",
+      limit: 50,
+      offset: 0,
+    };
+  }
+
+  function renderJobRows(tbody, rows, mode = "church") {
+    const colSpan = mode === "company" ? 7 : 8;
+    if (!tbody) return;
+    if (!rows.length) {
+      renderEmpty(tbody, colSpan, mode === "company" ? "No ChurPay job adverts yet." : "No church job adverts found.");
+      return;
+    }
+
+    renderRowsWithFragment(
+      tbody,
+      rows.map((job) => {
+        const tr = document.createElement("tr");
+        const status = String(job.status || "DRAFT").toUpperCase();
+        const nextAction =
+          status === "DRAFT"
+            ? { status: "PUBLISHED", label: "Publish" }
+            : status === "PUBLISHED"
+              ? { status: "CLOSED", label: "Close" }
+            : { status: "DRAFT", label: "Reopen review" };
+
+        const titleTd = document.createElement("td");
+        const strong = document.createElement("strong");
+        strong.textContent = job.title || "-";
+        titleTd.appendChild(strong);
+        if (status === "DRAFT" && mode === "church") {
+          titleTd.appendChild(createJobsMetaLine("Pending Super review before publishing"));
+        }
+        tr.appendChild(titleTd);
+        if (mode === "church") {
+          tr.appendChild(createTableCell(job.churchName || "-"));
+        }
+        tr.appendChild(createTableCell(String(job.employmentType || "").replaceAll("_", " ") || "-"));
+        tr.appendChild(createTableCellWithBadge(jobsStatusBadgeClass(status), jobsStatusLabel(status)));
+        tr.appendChild(createTableCell(formatDate(job.publishedAt)));
+        tr.appendChild(createTableCell(formatDate(job.expiresAt)));
+
+        const applyTd = document.createElement("td");
+        if (job.applicationUrl) {
+          const anchor = document.createElement("a");
+          anchor.href = String(job.applicationUrl);
+          anchor.target = "_blank";
+          anchor.rel = "noopener noreferrer";
+          anchor.textContent = "Link";
+          applyTd.appendChild(anchor);
+        } else {
+          applyTd.textContent = job.applicationEmail || "-";
+        }
+        tr.appendChild(applyTd);
+
+        const actionsTd = document.createElement("td");
+        actionsTd.className = "actions-cell";
+        actionsTd.appendChild(createDatasetButton("Preview", { jobAction: "preview", id: job.id }));
+        if (mode === "company") {
+          actionsTd.appendChild(createDatasetButton("Edit", { jobAction: "edit", id: job.id }));
+        }
+        actionsTd.appendChild(createDatasetButton(nextAction.label, { jobAction: "status", id: job.id, nextStatus: nextAction.status }));
+        if (status === "PUBLISHED" && job.slug) {
+          actionsTd.appendChild(createDatasetButton("Copy link", { jobAction: "copyLink", id: job.id }));
+        }
+        if (mode === "company") {
+          actionsTd.appendChild(createDatasetButton("Delete", { jobAction: "delete", id: job.id }, "btn danger ghost"));
+        }
+        tr.appendChild(actionsTd);
+        return tr;
+      })
+    );
   }
 
   async function loadJobs() {
@@ -2336,46 +3830,24 @@
     state.jobsRows = rows;
 
     if (el.jobsMeta) {
-      el.jobsMeta.textContent = `Showing ${meta.returned || rows.length} of ${meta.count || 0}`;
+      el.jobsMeta.textContent = `Showing ${meta.returned || rows.length} of ${meta.count || 0} church-submitted adverts`;
     }
 
-    if (!rows.length) {
-      renderEmpty(el.jobsBody, 8, "No job adverts found.");
-      return;
+    renderJobRows(el.jobsBody, rows, "church");
+  }
+
+  async function loadCompanyJobs() {
+    renderSkeletonRows(el.companyJobsBody, 7, 5);
+    const data = await apiRequest("/api/super/jobs" + buildQuery(currentCompanyJobsFilters()));
+    const rows = Array.isArray(data.jobs) ? data.jobs : [];
+    const meta = data.meta || { count: 0, returned: rows.length };
+    state.companyJobsRows = rows;
+
+    if (el.companyJobsMeta) {
+      el.companyJobsMeta.textContent = `Showing ${meta.returned || rows.length} of ${meta.count || 0} ChurPay adverts`;
     }
 
-    el.jobsBody.innerHTML = rows
-      .map((job) => {
-        const status = String(job.status || "DRAFT").toUpperCase();
-        const nextAction =
-          status === "DRAFT"
-            ? { status: "PUBLISHED", label: "Publish" }
-            : status === "PUBLISHED"
-            ? { status: "CLOSED", label: "Close" }
-            : { status: "DRAFT", label: "Move to draft" };
-
-        const applyDisplay = job.applicationUrl
-          ? `<a href="${escapeHtml(job.applicationUrl)}" target="_blank" rel="noopener noreferrer">Link</a>`
-          : escapeHtml(job.applicationEmail || "-");
-
-        return `
-          <tr>
-            <td><strong>${escapeHtml(job.title || "-")}</strong></td>
-            <td>${escapeHtml(job.churchName || "All churches")}</td>
-            <td>${escapeHtml(String(job.employmentType || "").replaceAll("_", " ") || "-")}</td>
-            <td><span class="badge ${jobsStatusBadgeClass(status)}">${escapeHtml(status)}</span></td>
-            <td>${escapeHtml(formatDate(job.publishedAt))}</td>
-            <td>${escapeHtml(formatDate(job.expiresAt))}</td>
-            <td>${applyDisplay}</td>
-            <td class="actions-cell">
-              <button class="btn ghost" type="button" data-job-action="edit" data-id="${escapeHtml(job.id)}">Edit</button>
-              <button class="btn ghost" type="button" data-job-action="status" data-id="${escapeHtml(job.id)}" data-next-status="${escapeHtml(nextAction.status)}">${escapeHtml(nextAction.label)}</button>
-              <button class="btn danger ghost" type="button" data-job-action="delete" data-id="${escapeHtml(job.id)}">Delete</button>
-            </td>
-          </tr>
-        `;
-      })
-      .join("");
+    renderJobRows(el.companyJobsBody, rows, "company");
 
     if (state.selectedJobId) {
       const selected = selectedJobById(state.selectedJobId);
@@ -2384,11 +3856,44 @@
     }
   }
 
+  async function previewJob(jobId) {
+    const job = selectedAnyJobById(jobId);
+    if (!job) {
+      toast("Job advert not found", "error");
+      return;
+    }
+    const url = jobPublicUrl(job);
+    const detail = [
+      job.churchName ? `Church: ${job.churchName}` : "Owner: ChurPay",
+      `Status: ${jobsStatusLabel(job.status)}`,
+      `Type: ${String(job.employmentType || "").replaceAll("_", " ") || "-"}`,
+      `Location: ${job.location || "-"}`,
+      job.department ? `Department: ${job.department}` : "",
+      job.summary ? `Summary: ${job.summary}` : "",
+      "",
+      job.description ? `Description:\n${job.description}` : "",
+      job.requirements ? `Requirements:\n${job.requirements}` : "",
+      "",
+      job.applicationUrl ? `Apply URL: ${job.applicationUrl}` : "",
+      job.applicationEmail ? `Apply email: ${job.applicationEmail}` : "",
+      url ? `Public link: ${url}` : "",
+    ]
+      .filter((line) => line !== "")
+      .join("\n");
+
+    await showMessageAction({
+      title: job.title || "Job advert",
+      body: job.churchId ? "Church-submitted advert preview." : "ChurPay company advert preview.",
+      detail,
+      okLabel: "Done",
+      copyValue: url || "",
+    });
+  }
+
   async function saveJobFromForm() {
     const jobId = String(el.jobIdInput?.value || "").trim();
     const payload = {
       title: String(el.jobTitleInput?.value || "").trim(),
-      churchId: String(el.jobChurchSelect?.value || "").trim(),
       status: String(el.jobStatusSelect?.value || "DRAFT").trim().toUpperCase(),
       employmentType: String(el.jobEmploymentTypeSelect?.value || "FULL_TIME").trim().toUpperCase(),
       location: String(el.jobLocationInput?.value || "").trim(),
@@ -2419,7 +3924,7 @@
 
     const body = {
       title: payload.title,
-      churchId: payload.churchId || null,
+      churchId: null,
       status: payload.status,
       employmentType: payload.employmentType,
       location: payload.location || "South Africa",
@@ -2439,7 +3944,7 @@
     const saved = data?.job || null;
 
     toast(isEdit ? "Job advert updated" : "Job advert created", "success");
-    await loadJobs();
+    await loadCompanyJobs();
     if (saved) fillJobForm(saved);
     else resetJobForm();
   }
@@ -2451,8 +3956,9 @@
       method: "PATCH",
       body: { status: targetStatus },
     });
-    toast(`Job moved to ${targetStatus.toLowerCase()}`, "success");
+    toast(`Job moved to ${jobsStatusLabel(targetStatus).toLowerCase()}`, "success");
     await loadJobs();
+    await loadCompanyJobs();
     const refreshed = selectedJobById(jobId);
     if (refreshed && state.selectedJobId === jobId) fillJobForm(refreshed);
   }
@@ -2472,15 +3978,16 @@
     await apiRequest(`/api/super/jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" });
     toast("Job advert deleted", "success");
     if (state.selectedJobId === jobId) resetJobForm();
-    await loadJobs();
+    await loadCompanyJobs();
   }
 
   function currentTxFilters() {
+    const rawStatus = String(el.txStatusSelect?.value || "PAID").trim().toUpperCase();
     return {
       churchId: el.txChurchSelect?.value || "",
       fundId: el.txFundSelect?.value || "",
       provider: el.txProviderSelect?.value || "",
-      status: el.txStatusSelect?.value || "",
+      status: rawStatus,
       search: el.txSearchInput?.value || "",
       from: el.txFromInput?.value || "",
       to: el.txToInput?.value || "",
@@ -2505,26 +4012,25 @@
       return;
     }
 
-    el.transactionsBody.innerHTML = rows
-      .map((tx) => {
+    renderRowsWithFragment(
+      el.transactionsBody,
+      rows.map((tx) => {
+        const tr = document.createElement("tr");
         const status = String(tx.status || "PAID").toUpperCase();
-        return `
-          <tr>
-            <td>${escapeHtml(tx.reference || "-")}</td>
-            <td>${escapeHtml(formatMoney(tx.amount))}</td>
-            <td>${escapeHtml(formatMoney(tx.platformFeeAmount))}</td>
-            <td>${escapeHtml(formatMoney(tx.amountGross || tx.amount))}</td>
-            <td>${escapeHtml(formatMoney(tx.superadminCutAmount))}</td>
-            <td>${escapeHtml(tx.churchName || "-")}</td>
-            <td>${escapeHtml(tx.fundName || "-")}</td>
-            <td>${escapeHtml(formatPayerDisplay(tx))}</td>
-            <td>${escapeHtml((tx.provider || tx.channel || "-").toUpperCase())}</td>
-            <td><span class="badge ${statusBadgeClass(status)}">${escapeHtml(status)}</span></td>
-            <td>${escapeHtml(formatDate(tx.createdAt))}</td>
-          </tr>
-        `;
+        tr.appendChild(createTableCell(tx.reference || "-"));
+        tr.appendChild(createTableCell(formatMoney(tx.amount)));
+        tr.appendChild(createTableCell(formatMoney(tx.platformFeeAmount)));
+        tr.appendChild(createTableCell(formatMoney(tx.amountGross || tx.amount)));
+        tr.appendChild(createTableCell(formatMoney(tx.superadminCutAmount)));
+        tr.appendChild(createTableCell(tx.churchName || "-"));
+        tr.appendChild(createTableCell(tx.fundName || "-"));
+        tr.appendChild(createTableCell(formatPayerDisplay(tx)));
+        tr.appendChild(createTableCell((tx.provider || tx.channel || "-").toUpperCase()));
+        tr.appendChild(createTableCellWithBadge(statusBadgeClass(status), status));
+        tr.appendChild(createTableCell(formatDate(tx.createdAt)));
+        return tr;
       })
-      .join("");
+    );
   }
 
   async function exportTransactions() {
@@ -2561,24 +4067,200 @@
       return;
     }
 
-    el.fundsBody.innerHTML = rows
-      .map((fund) => {
-        return `
-          <tr>
-            <td>${escapeHtml(fund.name || "-")}</td>
-            <td>${escapeHtml(fund.code || "-")}</td>
-            <td>${escapeHtml(fund.churchName || "-")}</td>
-            <td><span class="badge ${fund.active ? "active" : "inactive"}">${fund.active ? "Active" : "Inactive"}</span></td>
-            <td>${escapeHtml(formatDate(fund.createdAt))}</td>
-            <td class="actions-cell">
-              <button class="btn ghost" type="button" data-fund-action="qr" data-id="${escapeHtml(fund.id)}">View QR</button>
-              <button class="btn ghost" type="button" data-fund-action="edit" data-id="${escapeHtml(fund.id)}">Edit</button>
-              <button class="btn ghost" type="button" data-fund-action="toggle" data-id="${escapeHtml(fund.id)}" data-active="${fund.active ? "1" : "0"}">${fund.active ? "Disable" : "Enable"}</button>
-            </td>
-          </tr>
-        `;
+    renderRowsWithFragment(
+      el.fundsBody,
+      rows.map((fund) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(createTableCell(fund.name || "-"));
+        tr.appendChild(createTableCell(fund.code || "-"));
+        tr.appendChild(createTableCell(fund.churchName || "-"));
+        tr.appendChild(createTableCellWithBadge(fund.active ? "active" : "inactive", fund.active ? "Active" : "Inactive"));
+        tr.appendChild(createTableCell(formatDate(fund.createdAt)));
+        const actionsTd = document.createElement("td");
+        actionsTd.className = "actions-cell";
+        actionsTd.appendChild(createDatasetButton("View QR", { fundAction: "qr", id: fund.id }));
+        actionsTd.appendChild(createDatasetButton("Edit", { fundAction: "edit", id: fund.id }));
+        actionsTd.appendChild(createDatasetButton(fund.active ? "Disable" : "Enable", { fundAction: "toggle", id: fund.id, active: fund.active ? "1" : "0" }));
+        tr.appendChild(actionsTd);
+        return tr;
       })
-      .join("");
+    );
+  }
+
+  async function loadProjects() {
+    renderSkeletonRows(el.projectsBody, 7, 5);
+    const query = {
+      status: el.projectStatusSelect?.value || "",
+      churchId: el.projectChurchSelect?.value || "",
+      search: el.projectSearchInput?.value || "",
+      limit: 200,
+      offset: 0,
+    };
+    const data = await apiRequest("/api/super/projects" + buildQuery(query));
+    const rows = Array.isArray(data.projects) ? data.projects : [];
+    state.projects = rows;
+    const meta = data.meta || {};
+    if (el.projectsMeta) {
+      el.projectsMeta.textContent = `Showing ${meta.returned || rows.length} of ${meta.count || rows.length} project${Number(meta.count || rows.length) === 1 ? "" : "s"}`;
+    }
+    if (!rows.length) {
+      renderEmpty(el.projectsBody, 7, "No projects found.");
+      return;
+    }
+    renderRowsWithFragment(
+      el.projectsBody,
+      rows.map((project) => {
+        const tr = document.createElement("tr");
+        const status = String(project.status || "PENDING").toUpperCase();
+        const displayStatus = status === "REJECTED" ? "PENDING" : status;
+        tr.appendChild(createTableCell(project.title || "-"));
+        tr.appendChild(createTableCell(project.churchName || "-"));
+        tr.appendChild(createTableCell(project.fundName || project.fundCode || "-"));
+        tr.appendChild(createTableCell(formatMoney(project.targetAmount || 0)));
+        tr.appendChild(createTableCell(formatMoney(project.raisedAmount || 0)));
+        tr.appendChild(createTableCellWithBadge(displayStatus.toLowerCase(), displayStatus));
+        const actionsTd = document.createElement("td");
+        actionsTd.className = "actions-cell";
+        actionsTd.appendChild(createDatasetButton("Review", { projectAction: "review", id: project.id }, "btn ghost"));
+        tr.appendChild(actionsTd);
+        return tr;
+      })
+    );
+  }
+
+  function getProjectReviewCriteria() {
+    return {
+      pictures: !!el.projectCriteriaPictures?.checked,
+      details: !!el.projectCriteriaDetails?.checked,
+      target: !!el.projectCriteriaTarget?.checked,
+      fund: !!el.projectCriteriaFund?.checked,
+      publicFit: !!el.projectCriteriaPublicFit?.checked,
+    };
+  }
+
+  function setProjectReviewCriteria(criteria) {
+    const value = criteria && typeof criteria === "object" ? criteria : {};
+    if (el.projectCriteriaPictures) el.projectCriteriaPictures.checked = !!value.pictures;
+    if (el.projectCriteriaDetails) el.projectCriteriaDetails.checked = !!value.details;
+    if (el.projectCriteriaTarget) el.projectCriteriaTarget.checked = !!value.target;
+    if (el.projectCriteriaFund) el.projectCriteriaFund.checked = !!value.fund;
+    if (el.projectCriteriaPublicFit) el.projectCriteriaPublicFit.checked = !!value.publicFit;
+  }
+
+  function projectImages(project) {
+    const raw = Array.isArray(project?.imageUrls) ? project.imageUrls : [];
+    const urls = [project?.coverImageUrl, ...raw]
+      .map((item) => String(item || "").trim())
+      .filter(Boolean);
+    return Array.from(new Set(urls)).slice(0, 8);
+  }
+
+  function openProjectReview(projectId) {
+    const project = state.projects.find((item) => item.id === projectId);
+    if (!project) {
+      toast("Project not found.", "error");
+      return;
+    }
+    state.selectedProjectId = project.id;
+    const status = String(project.status || "PENDING").toUpperCase();
+    const displayStatus = status === "REJECTED" ? "PENDING" : status;
+    if (el.projectReviewTitle) el.projectReviewTitle.textContent = project.title || "Review project";
+    if (el.projectReviewMeta) {
+      const timeline = project.endsAt ? ` · Target ${formatDate(project.endsAt)}` : "";
+      el.projectReviewMeta.textContent = `${project.churchName || "Church"} · ${project.fundName || project.fundCode || "No fund"} · ${formatDate(project.createdAt)}${timeline}`;
+    }
+    if (el.projectReviewChurch) el.projectReviewChurch.textContent = project.churchName || "-";
+    if (el.projectReviewFund) el.projectReviewFund.textContent = project.fundName || project.fundCode || "-";
+    if (el.projectReviewTarget) el.projectReviewTarget.textContent = formatMoney(project.targetAmount || 0);
+    if (el.projectReviewRaised) el.projectReviewRaised.textContent = formatMoney(project.raisedAmount || 0);
+    if (el.projectReviewVisibility) el.projectReviewVisibility.textContent = project.visibility || "PUBLIC";
+    if (el.projectReviewStatus) el.projectReviewStatus.textContent = displayStatus;
+    if (el.projectReviewSummary) el.projectReviewSummary.textContent = project.summary || "-";
+    if (el.projectReviewStory) el.projectReviewStory.textContent = project.story || "-";
+    if (el.projectReviewComment) el.projectReviewComment.value = project.reviewComment || "";
+    setProjectReviewCriteria(project.reviewCriteria);
+    if (el.projectReviewGallery) {
+      const urls = projectImages(project);
+      if (!urls.length) {
+        el.projectReviewGallery.innerHTML = `<div class="project-review-empty">No pictures uploaded yet.</div>`;
+      } else {
+        el.projectReviewGallery.replaceChildren(
+          ...urls.map((url, index) => {
+            const tile = document.createElement("a");
+            tile.className = `project-review-image${index === 0 ? " is-cover" : ""}`;
+            tile.href = url;
+            tile.target = "_blank";
+            tile.rel = "noopener";
+            tile.title = index === 0 ? "Cover picture" : "Open picture";
+            const img = document.createElement("img");
+            img.src = url;
+            img.alt = index === 0 ? `${project.title || "Project"} cover picture` : `${project.title || "Project"} picture ${index + 1}`;
+            img.loading = "lazy";
+            tile.appendChild(img);
+            return tile;
+          })
+        );
+      }
+    }
+    const locked = status === "APPROVED" || status === "ARCHIVED";
+    el.projectReviewForm?.classList.toggle("is-locked", locked);
+    if (el.projectReviewLockNotice) {
+      el.projectReviewLockNotice.classList.toggle("hidden", !locked);
+      el.projectReviewLockNotice.textContent =
+        status === "APPROVED"
+          ? "This project is approved and locked. Ask the church to submit a new revision if details need to change."
+          : "This project is archived and locked.";
+    }
+    [
+      el.projectReviewComment,
+      el.projectCriteriaPictures,
+      el.projectCriteriaDetails,
+      el.projectCriteriaTarget,
+      el.projectCriteriaFund,
+      el.projectCriteriaPublicFit,
+    ].forEach((field) => {
+      if (field) field.disabled = locked;
+    });
+    if (el.projectReviewApproveBtn) el.projectReviewApproveBtn.disabled = locked || status === "APPROVED";
+    if (el.projectReviewRejectBtn) el.projectReviewRejectBtn.disabled = locked;
+    if (el.projectReviewArchiveBtn) {
+      el.projectReviewArchiveBtn.classList.toggle("hidden", status !== "APPROVED");
+      el.projectReviewArchiveBtn.disabled = status === "ARCHIVED";
+    }
+    if (el.projectReviewDialog?.showModal) el.projectReviewDialog.showModal();
+  }
+
+  async function updateProjectStatus(projectId, action, options = {}) {
+    const verb = String(action || "").toLowerCase();
+    if (!projectId || !verb) return;
+    const reviewComment = String(options.reviewComment || "").trim();
+    if (verb === "reject" && !reviewComment) {
+      toast("Write a comment so the church knows what to fix.", "error");
+      return;
+    }
+    await apiRequest(`/api/super/projects/${encodeURIComponent(projectId)}`, {
+      method: "PATCH",
+      body: {
+        action: verb,
+        reviewComment,
+        reviewCriteria: options.reviewCriteria || {},
+      },
+    });
+    toast("Project updated.", "success");
+    if (el.projectReviewDialog?.open) el.projectReviewDialog.close("ok");
+    if (el.projectStatusSelect && el.projectStatusSelect.value === "PENDING" && ["approve", "archive"].includes(verb)) {
+      el.projectStatusSelect.value = "";
+    }
+    await loadProjects();
+  }
+
+  function submitProjectReview(action) {
+    const projectId = state.selectedProjectId;
+    if (!projectId) return;
+    void updateProjectStatus(projectId, action, {
+      reviewComment: el.projectReviewComment?.value || "",
+      reviewCriteria: getProjectReviewCriteria(),
+    });
   }
 
   function findFund(id) {
@@ -3067,8 +4749,10 @@
       return;
     }
 
-    el.membersBody.innerHTML = rows
-      .map((member) => {
+    renderRowsWithFragment(
+      el.membersBody,
+      rows.map((member) => {
+        const tr = document.createElement("tr");
         const role = String(member.role || "member").toUpperCase();
         const rawDateOfBirth =
           typeof member.dateOfBirth === "string"
@@ -3083,33 +4767,32 @@
           String(member.role || "").toLowerCase() !== "member"
             ? "Only role=member can be deleted."
             : "Member must be inactive for at least 1 year.";
-        return `
-          <tr>
-            <td>${escapeHtml(member.fullName || "-")}</td>
-            <td>${escapeHtml(member.phone || "-")}</td>
-            <td>${escapeHtml(member.email || "-")}</td>
-            <td>${escapeHtml(dateOfBirth || "-")}</td>
-            <td>${escapeHtml(member.churchName || "-")}</td>
-            <td><span class="badge ${role === "MEMBER" ? "pending" : "active"}">${escapeHtml(role)}</span></td>
-            <td>${escapeHtml(lastActiveAt ? formatDate(lastActiveAt) : "-")}</td>
-            <td><span class="badge ${inactivityBadgeClass(inactiveSeconds)}">${escapeHtml(formatInactiveFor(inactiveSeconds))}</span></td>
-            <td>${escapeHtml(formatDate(member.createdAt))}</td>
-            <td class="actions-cell member-actions-cell">
-              <button
-                class="btn ghost member-manage-btn"
-                type="button"
-                data-member-action="manage"
-                data-id="${escapeHtml(member.id)}"
-                data-can-delete="${canDeleteForInactivity ? "1" : "0"}"
-                title="${canDeleteForInactivity ? "Open member actions" : escapeHtml(deleteDisabledTitle)}"
-              >
-                Manage
-              </button>
-            </td>
-          </tr>
-        `;
+        const nameTd = createTableCell(member.fullName || "-");
+        nameTd.className = "super-member-name-cell";
+        tr.appendChild(nameTd);
+        tr.appendChild(createTableCell(member.phone || "-"));
+        tr.appendChild(createTableCell(member.email || "-"));
+        tr.appendChild(createTableCell(dateOfBirth || "-"));
+        tr.appendChild(createTableCell(member.churchName || "-"));
+        tr.appendChild(createTableCellWithBadge(role === "MEMBER" ? "pending" : "active", role));
+        tr.appendChild(createTableCell(lastActiveAt ? formatDate(lastActiveAt) : "-"));
+        tr.appendChild(createTableCellWithBadge(inactivityBadgeClass(inactiveSeconds), formatInactiveFor(inactiveSeconds)));
+        tr.appendChild(createTableCell(formatDate(member.createdAt)));
+        const actionsTd = document.createElement("td");
+        actionsTd.className = "actions-cell member-actions-cell";
+        actionsTd.appendChild(
+          createDatasetButton(
+            "Manage",
+            { memberAction: "manage", id: member.id, canDelete: canDeleteForInactivity ? "1" : "0" },
+            "btn ghost member-manage-btn",
+            false,
+            canDeleteForInactivity ? "Open member actions" : deleteDisabledTitle
+          )
+        );
+        tr.appendChild(actionsTd);
+        return tr;
       })
-      .join("");
+    );
   }
 
   async function loadLegalDocuments() {
@@ -3123,6 +4806,9 @@
     if (el.legalDocsMeta) {
       el.legalDocsMeta.textContent = docs.length ? `${docs.length} documents` : "No legal documents configured yet.";
     }
+    if (el.settingsLegalDocsCount) {
+      el.settingsLegalDocsCount.textContent = docs.length ? `${formatCount(docs.length)} live document${docs.length === 1 ? "" : "s"}` : "No documents configured";
+    }
 
     if (!el.legalDocsBody) return;
     if (!docs.length) {
@@ -3130,21 +4816,25 @@
       return;
     }
 
-    el.legalDocsBody.innerHTML = docs
-      .map((doc) => {
-        return `
-          <tr>
-            <td><code>${escapeHtml(doc.key || "-")}</code></td>
-            <td>${escapeHtml(doc.title || "-")}</td>
-            <td>${escapeHtml(String(doc.version || "-"))}</td>
-            <td>${escapeHtml(formatDate(doc.updatedAt))}</td>
-            <td class="actions-cell">
-              <button class="btn ghost" type="button" data-legal-action="edit" data-key="${escapeHtml(doc.key)}">Edit</button>
-            </td>
-          </tr>
-        `;
+    renderRowsWithFragment(
+      el.legalDocsBody,
+      docs.map((doc) => {
+        const tr = document.createElement("tr");
+        const keyTd = document.createElement("td");
+        const code = document.createElement("code");
+        code.textContent = doc.key || "-";
+        keyTd.appendChild(code);
+        tr.appendChild(keyTd);
+        tr.appendChild(createTableCell(doc.title || "-"));
+        tr.appendChild(createTableCell(String(doc.version || "-")));
+        tr.appendChild(createTableCell(formatDate(doc.updatedAt)));
+        const actionsTd = document.createElement("td");
+        actionsTd.className = "actions-cell";
+        actionsTd.appendChild(createDatasetButton("Edit", { legalAction: "edit", key: doc.key }));
+        tr.appendChild(actionsTd);
+        return tr;
       })
-      .join("");
+    );
   }
 
   async function openLegalDocDialog(docKey) {
@@ -3213,11 +4903,49 @@
     const rate = settings.rateLimits || {};
 
     el.settingsEnvironment.textContent = settings.environment || "-";
-    el.settingsWebhook.textContent = settings.webhooks?.payfastNotifyUrl || "Not configured";
+    const providerWebhookUrl =
+      settings.webhooks?.paymentNotifyUrl ||
+      settings.webhooks?.providerNotifyUrl ||
+      settings.webhooks?.["pay" + "fastNotifyUrl"] ||
+      "";
+    el.settingsWebhook.textContent = providerWebhookUrl ? "Configured" : "Not configured";
     el.settingsRateLimits.textContent = `Global: ${rate.globalMax || "-"} / ${rate.globalWindowMs || "-"}ms | Auth: ${rate.authMax || "-"} / ${rate.authWindowMs || "-"}ms`;
     el.settingsMaintenance.checked = !!settings.maintenanceMode;
+    if (el.settingsMaintenanceStatus) {
+      el.settingsMaintenanceStatus.textContent = settings.maintenanceMode ? "Maintenance is on (read-only)" : "Maintenance is off (read-only)";
+    }
+    renderSettingsPlatformTiers(settings.platformTiers || []);
 
     await loadLegalDocuments();
+  }
+
+  function renderSettingsPlatformTiers(tiers) {
+    if (!el.settingsPlatformTiersGrid) return;
+    const rows = Array.isArray(tiers) ? tiers : [];
+    if (!rows.length) return;
+    el.settingsPlatformTiersGrid.replaceChildren(
+      ...rows.map((tier) => {
+        const card = document.createElement("article");
+        card.className = "settings-feature-card";
+
+        const kicker = document.createElement("span");
+        kicker.className = "settings-feature-kicker";
+        kicker.textContent = tier.label || tier.code || "Tier";
+        card.appendChild(kicker);
+
+        const title = document.createElement("h3");
+        title.textContent = tier.feeDisplay || "-";
+        card.appendChild(title);
+
+        const summary = document.createElement("p");
+        summary.className = "meta-line settings-feature-value";
+        const features = Array.isArray(tier.features) ? tier.features : [];
+        summary.textContent = features.length ? features.join(", ") + "." : tier.summary || "";
+        card.appendChild(summary);
+
+        return card;
+      })
+    );
   }
 
   async function loadAuditLogs() {
@@ -3230,24 +4958,35 @@
       return;
     }
 
-    el.auditBody.innerHTML = rows
-      .map((row) => {
-        return `
-          <tr>
-            <td>${escapeHtml(formatDate(row.createdAt))}</td>
-            <td>${escapeHtml(row.actor || "-")}</td>
-            <td>${escapeHtml(row.action || "-")}</td>
-          </tr>
-        `;
+    renderRowsWithFragment(
+      el.auditBody,
+      rows.map((row) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(createTableCell(formatDate(row.createdAt)));
+        tr.appendChild(createTableCell(row.actor || "-"));
+        tr.appendChild(createTableCell(row.action || "-"));
+        return tr;
       })
-      .join("");
+    );
   }
 
   async function ensureTabLoaded(tab) {
     try {
-      if (tab === "dashboard") {
+      if (tab === "dashboard" || tab === "financial") {
         await loadDashboard();
-        state.loaded.dashboard = true;
+        state.loaded[tab] = true;
+        return;
+      }
+
+      if (tab === "analytics") {
+        await loadAnalytics();
+        state.loaded.analytics = true;
+        return;
+      }
+
+      if (tab === "payouts") {
+        await loadPayouts();
+        state.loaded.payouts = true;
         return;
       }
 
@@ -3255,16 +4994,32 @@
         await loadChurches();
         if (state.selectedChurchId) {
           await loadChurchDetail(state.selectedChurchId);
+          openChurchDetailDialog();
         } else {
-          await loadChurchDetail("");
+          state.selectedChurchDetail = null;
         }
         state.loaded.churches = true;
+        return;
+      }
+
+      if (tab === "projects") {
+        if (!state.churches.length) await loadChurches();
+        await loadProjects();
+        state.loaded.projects = true;
         return;
       }
 
       if (tab === "onboarding") {
         await loadOnboardingRequests();
         state.loaded.onboarding = true;
+        return;
+      }
+
+      if (tab === "bookings") {
+        await loadBookings();
+        await loadCompanyJobs();
+        if (!state.selectedJobId) resetJobForm();
+        state.loaded.bookings = true;
         return;
       }
 
@@ -3320,14 +5075,10 @@
   }
 
   function bindEvents() {
-    el.themeToggleBtn?.addEventListener("click", () => {
-      const preference = currentThemePreference();
-      if (preference === "system") {
-        applyTheme(currentTheme() === "dark" ? "light" : "dark");
-        return;
-      }
-      applyTheme("system");
-    });
+    if (el.themeToggleBtn) {
+      el.themeToggleBtn.classList.add("hidden");
+      el.themeToggleBtn.setAttribute("hidden", "");
+    }
 
     el.sidebarToggleBtn?.addEventListener("click", () => {
       const open = !(el.appView && el.appView.classList.contains("sidebar-open"));
@@ -3341,6 +5092,10 @@
       if (!target) return;
       const tab = target.getAttribute("data-tab");
       if (!tab) return;
+      if (tab === "churches") {
+        state.selectedChurchId = "";
+        state.selectedChurchDetail = null;
+      }
       activateTab(tab, true);
     });
 
@@ -3357,10 +5112,73 @@
       void loadDashboard();
     });
 
+    el.refreshAnalyticsBtn?.addEventListener("click", () => {
+      void loadAnalytics();
+    });
+
+    el.refreshPayoutsBtn?.addEventListener("click", () => {
+      void loadPayouts();
+    });
+
+    el.applyPayoutFiltersBtn?.addEventListener("click", () => {
+      void loadPayouts();
+    });
+
+    el.payoutAnomalyStrip?.addEventListener("click", () => {
+      if (el.payoutAnomaliesOnlyInput) el.payoutAnomaliesOnlyInput.checked = true;
+      void loadPayouts();
+    });
+
+    el.analyticsDaysSelect?.addEventListener("change", () => {
+      void loadAnalytics();
+    });
+
+    el.refreshBookingsBtn?.addEventListener("click", () => {
+      void loadBookings();
+    });
+
+    el.applyBookingsFiltersBtn?.addEventListener("click", () => {
+      void loadBookings();
+    });
+
+    const onDashboardTarget = (event) => {
+      const targetEl = event.target.closest("[data-dashboard-target]");
+      if (!targetEl) return;
+      if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+      if (event.type === "keydown") event.preventDefault();
+      const target = targetEl.getAttribute("data-dashboard-target");
+      const status = targetEl.getAttribute("data-dashboard-status");
+      void openDashboardTarget(target, { status });
+    };
+
+    document.getElementById("panel-dashboard")?.addEventListener("click", onDashboardTarget);
+    document.getElementById("panel-dashboard")?.addEventListener("keydown", onDashboardTarget);
+
     el.openCreateChurchBtn?.addEventListener("click", () => openChurchDialog(null));
     el.applyChurchFiltersBtn?.addEventListener("click", () => {
       void loadChurches();
     });
+
+    el.applyProjectFiltersBtn?.addEventListener("click", () => {
+      void loadProjects();
+    });
+    el.projectStatusSelect?.addEventListener("change", () => {
+      void loadProjects();
+    });
+    el.projectsBody?.addEventListener("click", (event) => {
+      const actionEl = event.target.closest("button[data-project-action][data-id]");
+      if (!actionEl) return;
+      const action = actionEl.getAttribute("data-project-action");
+      const id = actionEl.getAttribute("data-id");
+      if (action === "review") {
+        openProjectReview(id);
+        return;
+      }
+      void updateProjectStatus(id, action);
+    });
+    el.projectReviewApproveBtn?.addEventListener("click", () => submitProjectReview("approve"));
+    el.projectReviewRejectBtn?.addEventListener("click", () => submitProjectReview("reject"));
+    el.projectReviewArchiveBtn?.addEventListener("click", () => submitProjectReview("archive"));
 
     el.churchesBody?.addEventListener("click", (event) => {
       const actionEl = event.target.closest("button[data-action][data-id]");
@@ -3371,7 +5189,14 @@
 
       if (action === "view") {
         state.selectedChurchId = id;
-        void loadChurchDetail(id);
+        void (async () => {
+          try {
+            await loadChurchDetail(id);
+            openChurchDetailDialog();
+          } catch (err) {
+            toast(err?.message || "Failed to open church details", "error");
+          }
+        })();
         return;
       }
 
@@ -3387,8 +5212,37 @@
         return;
       }
 
+      if (action === "activate-growth") {
+        const church = selectedChurchById(id);
+        void startChurchGrowthTrial(id, {
+          title: "Activate Growth",
+          body:
+            `Start a 30-day Growth trial${church?.name ? ` for "${church.name}"` : ""}?\n\n` +
+            "This will activate Growth access immediately.",
+          okLabel: "Activate Growth",
+          okVariant: "primary",
+          successMessage: "Growth trial activated",
+        });
+        return;
+      }
+
       if (action === "delete") {
         void deleteChurch(id);
+      }
+    });
+
+    el.bookingsBody?.addEventListener("click", (event) => {
+      const actionEl = event.target.closest("button[data-action][data-id]");
+      if (!actionEl) return;
+      const action = actionEl.getAttribute("data-action");
+      const id = actionEl.getAttribute("data-id");
+      if (!id) return;
+      if (action === "booking-confirm") {
+        void updateBookingStatus(id, "CONFIRMED");
+        return;
+      }
+      if (action === "booking-cancel") {
+        void updateBookingStatus(id, "CANCELED");
       }
     });
 
@@ -3417,6 +5271,116 @@
           toast(err?.message || "Failed to save access", "error");
         }
       })();
+    });
+
+    el.inviteChurchAdminBtn?.addEventListener("click", () => {
+      const churchId = String(state.selectedChurchId || "").trim();
+      if (!churchId) {
+        toast("Select a church first", "error");
+        return;
+      }
+      // Reset form
+      if (el.adminInviteFullName) el.adminInviteFullName.value = "";
+      if (el.adminInvitePhone) el.adminInvitePhone.value = "";
+      if (el.adminInviteEmail) el.adminInviteEmail.value = "";
+      if (el.adminInviteResult) { el.adminInviteResult.classList.remove("visible"); el.adminInviteResult.textContent = ""; }
+      if (el.adminInviteSaveBtn) { el.adminInviteSaveBtn.disabled = false; el.adminInviteSaveBtn.textContent = "Send invite"; }
+      if (el.adminInviteDialog && typeof el.adminInviteDialog.showModal === "function") {
+        el.adminInviteDialog.showModal();
+        window.setTimeout(() => el.adminInviteFullName?.focus(), 20);
+      }
+    });
+
+    el.adminInviteDialogForm?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const submitter = event.submitter;
+      if (!submitter || submitter.value !== "ok") {
+        el.adminInviteDialog?.close("cancel");
+        return;
+      }
+      const churchId = String(state.selectedChurchId || "").trim();
+      if (!churchId) { toast("No church selected", "error"); return; }
+      const fullName = String(el.adminInviteFullName?.value || "").trim();
+      const phone = String(el.adminInvitePhone?.value || "").trim();
+      const email = String(el.adminInviteEmail?.value || "").trim();
+      if (!fullName) { toast("Full name is required", "error"); return; }
+      if (!phone && !email) { toast("Phone or email is required", "error"); return; }
+
+      el.adminInviteSaveBtn.disabled = true;
+      el.adminInviteSaveBtn.textContent = "Inviting…";
+
+      void (async () => {
+        try {
+          const result = await apiRequest(
+            `/api/super/churches/${encodeURIComponent(churchId)}/admins/invite`,
+            { method: "POST", body: { fullName, phone: phone || undefined, email: email || undefined } }
+          );
+          const tempPwd = result?.invite?.temporaryPassword;
+          if (el.adminInviteResult) {
+            const strong = document.createElement("strong");
+            strong.textContent = "Admin invited.";
+            const code = document.createElement("code");
+            code.textContent = tempPwd || "-";
+            const tail = document.createTextNode(" Share this with the admin to complete setup.");
+            el.adminInviteResult.replaceChildren(
+              strong,
+              document.createTextNode(" Temporary password: "),
+              code,
+              document.createElement("br"),
+              tail
+            );
+            el.adminInviteResult.classList.add("visible");
+          }
+          if (el.adminInviteSaveBtn) { el.adminInviteSaveBtn.disabled = true; el.adminInviteSaveBtn.textContent = "Invited ✓"; }
+          toast("Admin invited successfully", "success");
+          await loadChurchDetail(churchId);
+        } catch (err) {
+          if (el.adminInviteSaveBtn) { el.adminInviteSaveBtn.disabled = false; el.adminInviteSaveBtn.textContent = "Send invite"; }
+          toast(err?.message || "Failed to invite admin", "error");
+        }
+      })();
+    });
+
+    el.startChurchGrowthTrialBtn?.addEventListener("click", () => {
+      const churchId = String(state.selectedChurchId || "").trim();
+      const church = selectedChurchById(churchId);
+      void startChurchGrowthTrial(churchId, {
+        title: "Start 30-day trial",
+        body:
+          `Start a 30-day Growth trial${church?.name ? ` for "${church.name}"` : ""}?\n\n` +
+          "This will activate Growth access immediately.",
+        okLabel: "Start trial",
+        okVariant: "primary",
+        successMessage: "30-day Growth trial started",
+      });
+    });
+
+    el.markChurchGrowthPastDueBtn?.addEventListener("click", () => {
+      const churchId = String(state.selectedChurchId || "").trim();
+      const church = selectedChurchById(churchId);
+      void updateChurchGrowthStatus(churchId, "GRACE", {
+        title: "Start 30-day grace",
+        body:
+          `Start a 30-day Growth grace window${church?.name ? ` for "${church.name}"` : ""}?\n\n` +
+          "The church keeps access during grace while billing is being resolved.",
+        okLabel: "Start grace",
+        okVariant: "primary",
+        successMessage: "30-day grace started",
+      });
+    });
+
+    el.cancelChurchGrowthBtn?.addEventListener("click", () => {
+      const churchId = String(state.selectedChurchId || "").trim();
+      const church = selectedChurchById(churchId);
+      void updateChurchGrowthStatus(churchId, "CANCELLED", {
+        title: "Cancel Growth access",
+        body:
+          `Cancel Growth access${church?.name ? ` for "${church.name}"` : ""}?\n\n` +
+          "This removes Growth access until the subscription is restored.",
+        okLabel: "Cancel Growth",
+        okVariant: "danger",
+        successMessage: "Growth access cancelled",
+      });
     });
 
     el.churchDialogForm?.addEventListener("submit", (event) => {
@@ -3554,6 +5518,10 @@
       void replaceOnboardingDocumentFromPicker("bank");
     });
 
+    el.onboardingConfirmBankProofBtn?.addEventListener("click", () => {
+      void confirmOnboardingBankProofFreshness(state.selectedOnboardingId);
+    });
+
     el.onboardingEditDialogForm?.addEventListener("submit", (event) => {
       event.preventDefault();
       const submitter = event.submitter;
@@ -3657,6 +5625,11 @@
       const id = actionEl.getAttribute("data-id");
       if (!action || !id) return;
 
+      if (action === "preview") {
+        void previewJob(id);
+        return;
+      }
+
       if (action === "edit") {
         const job = selectedJobById(id);
         if (!job) {
@@ -3670,6 +5643,73 @@
       if (action === "status") {
         const nextStatus = actionEl.getAttribute("data-next-status");
         void updateJobStatus(id, nextStatus);
+        return;
+      }
+
+      if (action === "copyLink") {
+        const job = selectedAnyJobById(id);
+        const url = jobPublicUrl(job);
+        if (!url) {
+          toast("This job does not have a public link yet.", "error");
+          return;
+        }
+        void showMessageAction({
+          title: "Public job link",
+          body: "This job is published and can be shared.",
+          detail: url,
+          okLabel: "Done",
+          copyValue: url,
+        });
+        return;
+      }
+
+      if (action === "delete") {
+        void deleteJobAdvert(id);
+      }
+    });
+
+    el.companyJobsBody?.addEventListener("click", (event) => {
+      const actionEl = event.target.closest("button[data-job-action][data-id]");
+      if (!actionEl) return;
+      const action = actionEl.getAttribute("data-job-action");
+      const id = actionEl.getAttribute("data-id");
+      if (!action || !id) return;
+
+      if (action === "preview") {
+        void previewJob(id);
+        return;
+      }
+
+      if (action === "edit") {
+        const job = selectedJobById(id);
+        if (!job) {
+          toast("ChurPay job advert not found", "error");
+          return;
+        }
+        fillJobForm(job);
+        return;
+      }
+
+      if (action === "status") {
+        const nextStatus = actionEl.getAttribute("data-next-status");
+        void updateJobStatus(id, nextStatus);
+        return;
+      }
+
+      if (action === "copyLink") {
+        const job = selectedJobById(id);
+        const url = jobPublicUrl(job);
+        if (!url) {
+          toast("This job does not have a public link yet.", "error");
+          return;
+        }
+        void showMessageAction({
+          title: "Public job link",
+          body: "This job is published and can be shared.",
+          detail: url,
+          okLabel: "Done",
+          copyValue: url,
+        });
         return;
       }
 
@@ -3998,14 +6038,19 @@
     el.appView.classList.remove("hidden");
 
     try {
-      await loadChurchOptions();
-      await loadFundsOptions();
-      await refreshOnboardingPendingBadge();
-
       const parsed = pathToTab(window.location.pathname);
       state.selectedChurchId = parsed.churchId || "";
       activateTab(parsed.tab, false);
       showInlineStatus("");
+      window.setTimeout(() => {
+        Promise.all([
+          state.churches.length ? Promise.resolve() : loadChurchOptions(),
+          state.funds.length ? Promise.resolve() : loadFundsOptions(),
+          refreshOnboardingPendingBadge(),
+        ]).catch((err) => {
+          console.warn("[super/init] deferred portal data failed", err?.message || err);
+        });
+      }, 80);
     } catch (err) {
       console.error("[super/init] error", err?.message || err, err?.stack);
       showInlineStatus(err?.message || "Failed to initialize super portal", "error");

@@ -16,11 +16,8 @@ DEPLOY_DIR="${DEPLOY_DIR:-/var/www/churpay/repo/churpay-web/dist}"
 
 cd "$ROOT_DIR"
 
-if [ ! -d dist ]; then
-  echo "[deploy] dist/ missing; building..."
-  npm ci
-  npm run build
-fi
+echo "[deploy] building fresh dist/"
+npm run build
 
 echo "[deploy] ensuring remote dir exists: ${DEPLOY_HOST}:${DEPLOY_DIR}"
 ssh "$DEPLOY_HOST" "mkdir -p '$DEPLOY_DIR'"

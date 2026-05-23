@@ -258,9 +258,14 @@ async function readTokenFromStorage() {
   return legacy;
 }
 
-export async function loadSessionToken() {
+export async function loadSessionToken({ authenticateBiometric = true } = {}) {
   const biometricEnabled = await getBiometricEnabled().catch(() => false);
   if (biometricEnabled) {
+    if (!authenticateBiometric) {
+      cachedToken = null;
+      return null;
+    }
+
     // Prefer an OS-protected token. Older secure tokens are migrated below.
     const secure = await readSecureToken({
       authenticate: true,
@@ -268,7 +273,7 @@ export async function loadSessionToken() {
     });
     if (secure) {
       await writeSecureToken(secure, {
-        requireAuthentication: true,
+        requireAuthentication: false,
         promptMessage: "Unlock ChurPay",
       }).catch(() => {});
       cachedToken = secure;
@@ -278,7 +283,7 @@ export async function loadSessionToken() {
     const legacy = await readTokenFromStorage();
     if (legacy) {
       const secureWriteOk = await writeSecureToken(legacy, {
-        requireAuthentication: true,
+        requireAuthentication: false,
         promptMessage: "Unlock ChurPay",
       })
         .then(() => true)
@@ -323,7 +328,7 @@ export async function setSessionToken(token) {
 
   if (biometricEnabled) {
     const secureWriteOk = await writeSecureToken(normalizedToken, {
-      requireAuthentication: true,
+      requireAuthentication: false,
       promptMessage: "Unlock ChurPay",
     })
       .then(() => true)
@@ -369,7 +374,7 @@ export async function setBiometricEnabled(enabled) {
     const legacy = (await readTokenFromStorage()) || cachedToken;
     if (legacy) {
       const secureWriteOk = await writeSecureToken(legacy, {
-        requireAuthentication: true,
+        requireAuthentication: false,
         promptMessage: "Unlock ChurPay",
       })
         .then(() => true)
@@ -388,8 +393,7 @@ export async function setBiometricEnabled(enabled) {
 
   await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "0");
   const secure = await readSecureToken({
-    authenticate: true,
-    promptMessage: "Disable biometric unlock",
+    authenticate: false,
   });
   await clearSecureToken();
   if (secure) {
@@ -665,6 +669,14 @@ export function searchChurchesPublic(query, { limit = 10 } = {}) {
   if (limit) params.append("limit", String(limit));
   const qs = params.toString();
   return request(`/public/churches/search${qs ? `?${qs}` : ""}`, { auth: false });
+}
+
+export function listChurpayProjects({ limit = 30, offset = 0 } = {}) {
+  const params = new URLSearchParams();
+  if (limit) params.append("limit", String(limit));
+  if (offset) params.append("offset", String(offset));
+  const qs = params.toString();
+  return request(`/public/projects${qs ? `?${qs}` : ""}`, { auth: false });
 }
 
 export function getPublicGiveContext({ joinCode, fundCode, amount } = {}) {
@@ -1133,6 +1145,10 @@ export function listChurchLifeChildrenCheckIns({ serviceId, status = "open", lim
   return request(`/church-life/children-check-ins${qs ? `?${qs}` : ""}`);
 }
 
+export function getMyActiveChildrenCheckins() {
+  return request("/me/children-checkins/active");
+}
+
 export function pickupChurchLifeChildCheckIn(checkInId, { checkoutMethod = "PARENT", checkoutNotes } = {}) {
   const id = String(checkInId || "").trim();
   if (!id) return Promise.reject(new Error("checkInId is required"));
@@ -1529,6 +1545,15 @@ export function pickupAdminChurchLifeChildCheckIn(checkInId, { checkoutMethod, c
   if (checkoutMethod) body.checkoutMethod = checkoutMethod;
   if (checkoutNotes) body.checkoutNotes = checkoutNotes;
   return request(`/admin/church-life/children-check-ins/${encodeURIComponent(id)}/pickup`, { method: "POST", body });
+}
+
+export function verifyAdminChurchLifeChildPickupToken(token) {
+  const value = String(token || "").trim();
+  if (!value) return Promise.reject(new Error("Pickup code is required"));
+  return request("/admin/church-life/children-check-ins/verify-pickup", {
+    method: "POST",
+    body: { token: value },
+  });
 }
 
 export function createGivingLink({

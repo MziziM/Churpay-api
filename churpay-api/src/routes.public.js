@@ -13,7 +13,8 @@ import {
 } from "./email-verification.js";
 import { encryptSecret, hasSecretEncryptionKey, maskSecret } from "./secrets-crypto.js";
 import { upsertChurchDonor } from "./church-donors.js";
-import { PaymentGatewayFactory } from "./payments/index.js";
+import { DEFAULT_PAYMENT_PROVIDER, PaymentGatewayFactory } from "./payments/index.js";
+import { readPlatformFeeConfig, resolveChurchPlatformFeeConfig } from "./platform-fees.js";
 import {
   buildBookDemoAdminEmail,
   buildBookDemoCustomerEmail,
@@ -23,8 +24,6 @@ import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.j
 
 const router = express.Router();
 
-const DEFAULT_PLATFORM_FEE_FIXED = 2.5;
-const DEFAULT_PLATFORM_FEE_PCT = 0.0075;
 const DEFAULT_SUPERADMIN_CUT_PCT = 1.0;
 const DEFAULT_CASH_RECORD_FEE_ENABLED = false;
 const DEFAULT_CASH_RECORD_FEE_RATE = 0.0075;
@@ -59,6 +58,118 @@ const BOOK_DEMO_TIME_SLOTS = Object.freeze([
   "17:00",
   "17:30",
 ]);
+
+router.get("/platform-stats", async (_req, res) => {
+  try {
+    const row = await db.one(
+      `select
+         coalesce((
+           select sum(coalesce(t.amount, 0))::numeric
+           from transactions t
+           left join payment_intents pi on pi.id = t.payment_intent_id
+           where upper(coalesce(
+             pi.status,
+             case
+               when t.provider in ('payfast', 'simulated', 'manual', 'cash') then 'PAID'
+               when t.provider is null then 'PAID'
+               else upper(t.provider)
+             end
+           )) in ('PAID', 'CONFIRMED', 'COMPLETED')
+         ), 0) as giving_processed,
+         coalesce((
+           select count(*)::int
+           from members m
+           where coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+         ), 0) as members_managed,
+         coalesce(
+           (
+             select avg(ar.total_attendance)::numeric
+             from church_attendance_records ar
+             where ar.total_attendance > 0
+               and ar.service_date >= current_date - interval '12 weeks'
+           ),
+           (
+             select avg(checkins.checkin_count)::numeric
+             from (
+               select count(*)::numeric as checkin_count
+               from church_checkins ci
+               where ci.checked_in_at >= now() - interval '12 weeks'
+               group by ci.church_id, ci.service_id
+             ) checkins
+           ),
+           0
+         ) as avg_weekly_attendance`
+    );
+
+    const avgAttendance = Math.round(Number(row.avg_weekly_attendance || 0));
+    res.set("Cache-Control", "public, max-age=300");
+    res.json({
+      stats: [
+        {
+          key: "givingProcessed",
+          value: formatCompactRand(row.giving_processed),
+          amount: Number(row.giving_processed || 0),
+          format: "zarCompact",
+          label: "Giving processed",
+        },
+        {
+          key: "membersManaged",
+          value: formatCompactNumber(row.members_managed),
+          amount: Number(row.members_managed || 0),
+          format: "compact",
+          label: "Members managed",
+        },
+        {
+          key: "avgWeeklyAttendance",
+          value: formatCompactNumber(avgAttendance),
+          amount: avgAttendance,
+          format: "compact",
+          label: "Avg. weekly attendance",
+        },
+        {
+          key: "southAfricanBuilt",
+          value: "100%",
+          amount: 100,
+          format: "percent",
+          label: "South African built",
+        },
+      ],
+      generatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error("platform stats failed", err);
+    res.status(500).json({ error: "platform_stats_failed" });
+  }
+});
+
+router.get("/churches/logos", async (req, res) => {
+  try {
+    const limitRaw = Number(req.query?.limit || 18);
+    const limit = Math.min(Math.max(Number.isFinite(limitRaw) ? Math.round(limitRaw) : 18, 1), 48);
+    const rows = await db.manyOrNone(
+      `
+      select id, name, logo_url, created_at
+      from churches
+      where nullif(trim(coalesce(logo_url, '')), '') is not null
+      order by created_at desc nulls last, name asc
+      limit $1
+      `,
+      [limit]
+    );
+    res.set("Cache-Control", "public, max-age=300");
+    return res.json({
+      churches: rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        logoUrl: row.logo_url,
+      })),
+    });
+  } catch (err) {
+    console.error("[public/churches/logos] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load church logos" });
+  }
+});
+
 const ONBOARDING_EMAIL_VERIFICATION_COLUMNS = [
   "admin_email_verified",
   "admin_email_verified_at",
@@ -80,10 +191,74 @@ const allowedJobCvMimeTypes = new Set([
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
+
+const REQUIRED_CHURCH_FUNDS = [
+  { code: "general", name: "General Offering" },
+  { code: "tithe", name: "Tithe" },
+];
+const ONBOARDING_LAUNCH_FUNDS = [
+  ...REQUIRED_CHURCH_FUNDS,
+  { code: "building", name: "Building fund" },
+  { code: "missions", name: "Missions" },
+  { code: "welfare", name: "Welfare" },
+];
+const ONBOARDING_LAUNCH_FUND_CODES = new Set(ONBOARDING_LAUNCH_FUNDS.map((fund) => fund.code));
+
+async function ensureRequiredChurchFunds(churchId) {
+  const normalizedChurchId = normalize(churchId);
+  if (!normalizedChurchId) return;
+
+  for (const fund of REQUIRED_CHURCH_FUNDS) {
+    await db.none(
+      `insert into funds (church_id, code, name, active)
+       values ($1, $2, $3, true)
+       on conflict (church_id, code)
+       do update set
+         active=true,
+         name=case
+           when nullif(trim(coalesce(funds.name, '')), '') is null
+             or lower(trim(coalesce(funds.name, ''))) in ('general giving', 'general')
+           then excluded.name
+           else funds.name
+         end`,
+      [normalizedChurchId, fund.code, fund.name]
+    );
+  }
+}
+
+function normalizeLaunchFunds(value) {
+  const rawList = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : [];
+  const selected = new Set(["general", "tithe"]);
+  for (const item of rawList) {
+    const code = normalize(item).toLowerCase();
+    if (ONBOARDING_LAUNCH_FUND_CODES.has(code)) selected.add(code);
+  }
+  return Array.from(selected);
+}
 let onboardingColumnsPromise = null;
 
 function normalize(value) {
   return String(value || "").trim();
+}
+
+function formatCompactNumber(value) {
+  const amount = Number(value || 0);
+  if (!Number.isFinite(amount) || amount <= 0) return "0";
+  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1).replace(/\.0$/, "")}M+`;
+  if (amount >= 1_000) return `${Math.floor(amount / 1_000)}k+`;
+  return String(Math.round(amount));
+}
+
+function formatCompactRand(value) {
+  const amount = Number(value || 0);
+  if (!Number.isFinite(amount) || amount <= 0) return "R 0";
+  if (amount >= 1_000_000) return `R ${(amount / 1_000_000).toFixed(1).replace(/\.0$/, "")}M+`;
+  if (amount >= 1_000) return `R ${Math.floor(amount / 1_000)}k+`;
+  return `R ${Math.round(amount).toLocaleString("en-ZA")}`;
 }
 
 function isUuid(value) {
@@ -348,12 +523,19 @@ async function supportsOnboardingEmailVerification() {
 }
 
 function readFeeConfig() {
-  const fixed = Number(process.env.PLATFORM_FEE_FIXED ?? DEFAULT_PLATFORM_FEE_FIXED);
-  const pct = Number(process.env.PLATFORM_FEE_PCT ?? DEFAULT_PLATFORM_FEE_PCT);
+  const platformFee = readPlatformFeeConfig();
   const superPct = Number(process.env.SUPERADMIN_CUT_PCT ?? DEFAULT_SUPERADMIN_CUT_PCT);
   return {
-    fixed: Number.isFinite(fixed) ? fixed : DEFAULT_PLATFORM_FEE_FIXED,
-    pct: Number.isFinite(pct) ? pct : DEFAULT_PLATFORM_FEE_PCT,
+    ...platformFee,
+    superPct: Number.isFinite(superPct) ? superPct : DEFAULT_SUPERADMIN_CUT_PCT,
+  };
+}
+
+async function readFeeConfigForChurch(churchId) {
+  const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
+  const superPct = Number(process.env.SUPERADMIN_CUT_PCT ?? DEFAULT_SUPERADMIN_CUT_PCT);
+  return {
+    ...platformFee,
     superPct: Number.isFinite(superPct) ? superPct : DEFAULT_SUPERADMIN_CUT_PCT,
   };
 }
@@ -368,9 +550,9 @@ function readCashFeeConfig() {
   };
 }
 
-function buildFeeBreakdown(amountRaw) {
+async function buildFeeBreakdown(amountRaw, churchId = null) {
   const amount = toCurrencyNumber(amountRaw);
-  const cfg = readFeeConfig();
+  const cfg = churchId ? await readFeeConfigForChurch(churchId) : readFeeConfig();
   const platformFeeAmount = toCurrencyNumber(cfg.fixed + amount * cfg.pct);
   const amountGross = toCurrencyNumber(amount + platformFeeAmount);
   const superadminCutAmount = toCurrencyNumber(platformFeeAmount * cfg.superPct);
@@ -379,6 +561,8 @@ function buildFeeBreakdown(amountRaw) {
     platformFeeAmount,
     platformFeePct: cfg.pct,
     platformFeeFixed: cfg.fixed,
+    platformFeeTierCode: cfg.tierCode || null,
+    platformFeeTierLabel: cfg.tierLabel || null,
     amountGross,
     superadminCutAmount,
     superadminCutPct: cfg.superPct,
@@ -489,11 +673,12 @@ function renderVerificationResultHtml({ title, message, ok = false }) {
 </html>`;
 }
 
-function getPayfastCallbackUrls(paymentIntentId, mPaymentId = null) {
+function getPaymentCallbackUrls(paymentIntentId, mPaymentId = null, provider = "paystack") {
   const baseUrl = normalizeApiBaseUrl();
-  let returnUrl = `${baseUrl}/api/payfast/return`;
-  let cancelUrl = `${baseUrl}/api/payfast/cancel`;
-  const notifyUrl = `${baseUrl}/webhooks/payfast/itn`;
+  const providerKey = "paystack";
+  let returnUrl = `${baseUrl}/api/${providerKey}/return`;
+  let cancelUrl = `${baseUrl}/api/${providerKey}/cancel`;
+  const notifyUrl = `${baseUrl}/webhooks/paystack`;
 
   returnUrl = appendQueryParam(returnUrl, "pi", paymentIntentId);
   cancelUrl = appendQueryParam(cancelUrl, "pi", paymentIntentId);
@@ -503,9 +688,17 @@ function getPayfastCallbackUrls(paymentIntentId, mPaymentId = null) {
   return { returnUrl, cancelUrl, notifyUrl };
 }
 
+function getPayfastCallbackUrls(paymentIntentId, mPaymentId = null) {
+  return getPaymentCallbackUrls(paymentIntentId, mPaymentId, "paystack");
+}
+
 async function createCheckoutWithGateway(churchId, payload) {
   const gateway = await PaymentGatewayFactory.get(churchId);
-  return gateway.createIntent({ churchId, ...payload });
+  const result = await gateway.createIntent({ churchId, ...payload });
+  return {
+    ...result,
+    provider: String(result?.provider || gateway?.provider || DEFAULT_PAYMENT_PROVIDER).trim().toLowerCase() || DEFAULT_PAYMENT_PROVIDER,
+  };
 }
 
 function makeMpaymentId() {
@@ -561,7 +754,7 @@ async function sendChurchOnboardingVerificationEmail({
     actionUrl: verifyLink,
     webBaseUrl: normalizeWebBaseUrl(),
   });
-  const delivery = await sendEmail({ to: adminEmail, subject: mail.subject, text: mail.text, html: mail.html });
+  const delivery = await sendEmail({ to: adminEmail, ...mail });
   return { delivery, verifyLink };
 }
 
@@ -616,7 +809,7 @@ async function sendChurchOnboardingPendingReviewEmail({ requestId }) {
     webBaseUrl: base,
   });
 
-  const delivery = await sendEmail({ to: adminEmail, subject: mail.subject, text: mail.text, html: mail.html });
+  const delivery = await sendEmail({ to: adminEmail, ...mail });
   return { ok: true, delivery, trackUrl };
 }
 
@@ -937,12 +1130,7 @@ router.post("/book-demo", async (req, res) => {
         bookingId: row?.id || "",
         webBaseUrl,
       });
-      await sendEmail({
-        to: email,
-        subject: customerEmail.subject,
-        text: customerEmail.text,
-        html: customerEmail.html,
-      });
+      await sendEmail({ to: email, ...customerEmail });
     } catch (err) {
       console.error("[public/book-demo] requester email failed", err?.message || err, err?.stack);
     }
@@ -964,12 +1152,7 @@ router.post("/book-demo", async (req, res) => {
           bookingId: row?.id || "",
           webBaseUrl,
         });
-        await sendEmail({
-          to: recipient,
-          subject: adminEmail.subject,
-          text: adminEmail.text,
-          html: adminEmail.html,
-        });
+        await sendEmail({ to: recipient, ...adminEmail });
       } catch (err) {
         console.error("[public/book-demo] notify email failed", recipient, err?.message || err, err?.stack);
       }
@@ -1070,10 +1253,109 @@ router.get("/churches/search", async (req, res) => {
   }
 });
 
+router.get("/projects", async (req, res) => {
+  try {
+    const exists = await hasTable("church_projects").catch(() => false);
+    const limitRaw = Number(req.query?.limit || 30);
+    const offsetRaw = Number(req.query?.offset || 0);
+    const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(60, Math.floor(limitRaw))) : 30;
+    const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+
+    if (!exists) {
+      res.set("Cache-Control", "public, max-age=60");
+      return res.json({ projects: [], meta: { limit, offset, returned: 0 } });
+    }
+
+    const rows = await db.any(
+      `
+      with project_giving as (
+        select
+          cp.id as project_id,
+          coalesce(sum(coalesce(t.amount, 0))::numeric, 0) as raised_amount
+        from church_projects cp
+        left join transactions t
+          on t.church_id = cp.church_id
+         and cp.fund_id is not null
+         and t.fund_id = cp.fund_id
+        left join payment_intents pi
+          on pi.id = t.payment_intent_id
+        where upper(coalesce(cp.status, 'DRAFT')) = 'APPROVED'
+          and upper(coalesce(cp.visibility, 'PUBLIC')) = 'PUBLIC'
+          and upper(coalesce(
+            pi.status,
+            case
+              when t.provider in ('paystack', 'payfast', 'simulated', 'manual', 'cash') then 'PAID'
+              when t.provider is null then 'PAID'
+              else upper(t.provider)
+            end
+          )) in ('PAID', 'CONFIRMED', 'COMPLETED')
+        group by cp.id
+      )
+      select
+        cp.id,
+        cp.title,
+        cp.slug,
+        cp.summary,
+        cp.story,
+        cp.cover_image_url as "coverImageUrl",
+        coalesce(cp.image_urls, '[]'::jsonb) as "imageUrls",
+        coalesce(cp.target_amount, 0)::numeric as "targetAmount",
+        coalesce(pg.raised_amount, 0)::numeric as "raisedAmount",
+        coalesce(nullif(cp.currency, ''), 'ZAR') as currency,
+        cp.ends_at as "endsAt",
+        cp.created_at as "createdAt",
+        c.name as "churchName",
+        c.join_code as "joinCode",
+        f.id as "fundId",
+        f.name as "fundName",
+        f.code as "fundCode"
+      from church_projects cp
+      join churches c
+        on c.id = cp.church_id
+       and coalesce(c.active, true) = true
+      left join funds f
+        on f.id = cp.fund_id
+      left join project_giving pg
+        on pg.project_id = cp.id
+      where upper(coalesce(cp.status, 'DRAFT')) = 'APPROVED'
+        and upper(coalesce(cp.visibility, 'PUBLIC')) = 'PUBLIC'
+        and (cp.starts_at is null or cp.starts_at <= now())
+        and (cp.ends_at is null or cp.ends_at >= now())
+      order by cp.approved_at desc nulls last, cp.created_at desc
+      limit $1 offset $2
+      `,
+      [limit, offset]
+    );
+
+    const projects = rows.map((row) => {
+      const target = Number(row.targetAmount || 0);
+      const raised = Number(row.raisedAmount || 0);
+      const progress = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : null;
+      return {
+        ...row,
+        targetAmount: target,
+        raisedAmount: raised,
+        progressPercent: progress,
+        progressLabel: progress === null ? "Open project" : `${progress}% funded`,
+      };
+    });
+
+    res.set("Cache-Control", "public, max-age=120");
+    return res.json({
+      projects,
+      meta: { limit, offset, returned: projects.length },
+    });
+  } catch (err) {
+    console.error("[public/projects]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load projects" });
+  }
+});
+
 router.get("/jobs", async (req, res) => {
   try {
     const search = normalize(req.query?.search);
     const churchId = normalize(req.query?.churchId);
+    const scope = normalize(req.query?.scope).toLowerCase();
     const employmentType = normalizeEmploymentType(req.query?.employmentType);
     const limitRaw = Number(req.query?.limit || 20);
     const offsetRaw = Number(req.query?.offset || 0);
@@ -1096,6 +1378,10 @@ router.get("/jobs", async (req, res) => {
       where.push(`j.church_id = $${idx}`);
       params.push(churchId);
       idx += 1;
+    } else if (scope === "church" || scope === "churches") {
+      where.push("j.church_id is not null");
+    } else if (["churpay", "company", "platform"].includes(scope)) {
+      where.push("j.church_id is null");
     }
 
     if (employmentType) {
@@ -1341,9 +1627,8 @@ router.post("/jobs/:slug/apply", async (req, res) => {
         });
         await sendEmail({
           to: destinationEmail,
-          subject: adminMail.subject,
+          ...adminMail,
           text: adminMail.text || notifyLines.join("\n"),
-          html: adminMail.html,
         });
       } catch (err) {
         console.error("[public/jobs] application notify failed", err?.message || err, err?.stack);
@@ -1367,12 +1652,7 @@ router.post("/jobs/:slug/apply", async (req, res) => {
         actionUrl: `${normalizeWebBaseUrl()}/`,
         webBaseUrl: normalizeWebBaseUrl(),
       });
-      await sendEmail({
-        to: email,
-        subject: applicantMail.subject,
-        text: applicantMail.text,
-        html: applicantMail.html,
-      });
+      await sendEmail({ to: email, ...applicantMail });
     } catch (err) {
       console.error("[public/jobs] application confirm failed", err?.message || err, err?.stack);
     }
@@ -1462,6 +1742,18 @@ router.get("/church-onboarding/join-code-suggestion", async (req, res) => {
 router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
   try {
     const churchName = normalize(req.body?.churchName);
+    const churchAddressLine1 = normalize(req.body?.churchAddressLine1);
+    const churchAddressLine2 = normalize(req.body?.churchAddressLine2);
+    const churchCity = normalize(req.body?.churchCity);
+    const churchProvince = normalize(req.body?.churchProvince);
+    const churchPostalCode = normalize(req.body?.churchPostalCode);
+    const churchCountry = normalize(req.body?.churchCountry) || "South Africa";
+    const churchContactName = normalize(req.body?.churchContactName);
+    const churchContactPhone = normalizePhone(req.body?.churchContactPhone);
+    const churchContactEmail = validateEmail(req.body?.churchContactEmail);
+    const pastorFullName = normalize(req.body?.pastorFullName);
+    const pastorPhone = normalizePhone(req.body?.pastorPhone);
+    const pastorEmail = validateEmail(req.body?.pastorEmail);
     const requestedJoinCodeRaw = normalizeJoinCode(req.body?.requestedJoinCode);
     const adminFullName = normalize(req.body?.adminFullName);
     const adminPhone = normalizePhone(req.body?.adminPhone);
@@ -1472,13 +1764,33 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     const subscriptionPlanCode = normalizeOnboardingSubscriptionPlanCode(
       req.body?.subscriptionPlanCode || req.body?.planCode || req.body?.growthPlanCode
     );
-    const payfastConnectRequested = parseBool(
-      req.body?.activatePayments ?? req.body?.payfastConnectRequested ?? req.body?.connectPayfast,
+    const paymentProvider = normalize(req.body?.paymentProvider).toLowerCase();
+    const isPaystackOnboarding = paymentProvider === "paystack";
+    // PayFast is retired. Keep legacy DB columns nullable/empty while all new onboarding uses Paystack.
+    const payfastConnectRequested = false;
+    const payfastMerchantId = "";
+    const payfastMerchantKey = "";
+    const payfastPassphrase = "";
+    const paystackConnectRequested = parseBool(
+      req.body?.paystackConnectRequested ?? req.body?.connectPaystack ?? req.body?.activatePayments,
       false
     );
-    const payfastMerchantId = normalize(req.body?.payfastMerchantId ?? req.body?.merchantId);
-    const payfastMerchantKey = normalize(req.body?.payfastMerchantKey ?? req.body?.merchantKey);
-    const payfastPassphrase = normalize(req.body?.payfastPassphrase ?? req.body?.passphrase);
+    const settlementBankName = normalize(
+      req.body?.settlementBankName ?? req.body?.paystackSettlementBank ?? req.body?.bankName
+    );
+    const settlementAccountName = normalize(
+      req.body?.settlementAccountName ?? req.body?.paystackAccountName ?? req.body?.accountName
+    );
+    const settlementAccountNumber = normalizeAccountNumber(
+      req.body?.settlementAccountNumber ?? req.body?.paystackAccountNumber ?? req.body?.accountNumber
+    );
+    const settlementBranchCodeRaw = normalize(
+      req.body?.settlementBranchCode ?? req.body?.paystackBranchCode ?? req.body?.branchCode
+    );
+    const settlementBranchCode = normalizeBranchCode(settlementBranchCodeRaw);
+    const settlementAccountType = normalize(
+      req.body?.settlementAccountType ?? req.body?.paystackAccountType ?? req.body?.accountType
+    ) || "Current";
     const termsAccepted = parseBool(
       req.body?.acceptTerms ?? req.body?.termsAccepted ?? req.body?.acceptedTerms,
       false
@@ -1487,11 +1799,40 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       req.body?.acceptCookies ?? req.body?.cookiesAccepted ?? req.body?.acceptedCookies ?? req.body?.cookieConsent,
       false
     );
+    const bankProofFreshnessConfirmed = parseBool(
+      req.body?.bankProofFreshnessConfirmed ?? req.body?.bankProofRecentConfirmed ?? req.body?.bankProofIsRecent,
+      false
+    );
 
     const cipcDocument = parseUploadedDocument(req.body?.cipcDocument, "cipc-document");
+    const bankProofDocument = parseUploadedDocument(
+      req.body?.bankProofDocument ?? req.body?.bankConfirmationDocument,
+      "bank-proof-document"
+    );
+    const churchLogoDocument = parseUploadedDocument(
+      req.body?.churchLogoDocument ?? req.body?.churchLogo,
+      "church-logo"
+    );
+    const launchFunds = normalizeLaunchFunds(req.body?.launchFunds ?? req.body?.firstFunds);
 
     if (!churchName || !adminFullName || !adminPhone || !adminEmail) {
       return res.status(400).json({ error: "churchName, adminFullName, adminPhone, and adminEmail are required" });
+    }
+    if (
+      !churchAddressLine1 ||
+      !churchCity ||
+      !churchProvince ||
+      !churchCountry ||
+      !churchContactName ||
+      !churchContactPhone ||
+      !churchContactEmail ||
+      !pastorFullName ||
+      !pastorPhone ||
+      !pastorEmail
+    ) {
+      return res.status(400).json({
+        error: "church address, church contact details, and pastor details are required",
+      });
     }
     if (!adminEmailConfirm) {
       return res.status(400).json({ error: "adminEmailConfirm is required" });
@@ -1514,11 +1855,38 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     if (!cipcDocument) {
       return res.status(400).json({ error: "CIPC document is required" });
     }
+    if (!churchLogoDocument) {
+      return res.status(400).json({ error: "Church logo is required" });
+    }
     if (cipcDocument?.error) {
       return res.status(400).json({ error: `CIPC document error: ${cipcDocument.error}` });
     }
+    if (bankProofDocument?.error) {
+      return res.status(400).json({ error: `Proof of bank account error: ${bankProofDocument.error}` });
+    }
+    if (churchLogoDocument?.error) {
+      return res.status(400).json({ error: `Church logo error: ${churchLogoDocument.error}` });
+    }
     if (payfastConnectRequested && (!payfastMerchantId || !payfastMerchantKey)) {
       return res.status(400).json({ error: "payfastMerchantId and payfastMerchantKey are required when Activate Payments is enabled" });
+    }
+    if (paystackConnectRequested && (!settlementBankName || !settlementAccountName || !settlementAccountNumber)) {
+      return res.status(400).json({
+        error: "settlementBankName, settlementAccountName, and settlementAccountNumber are required for direct settlement setup",
+      });
+    }
+    if (paystackConnectRequested && !bankProofDocument) {
+      return res.status(400).json({
+        error: "Proof of bank account in the church name (not older than 3 months) is required for direct settlement setup",
+      });
+    }
+    if (paystackConnectRequested && !bankProofFreshnessConfirmed) {
+      return res.status(400).json({
+        error: "Confirm the proof of bank account is in the church name and not older than 3 months.",
+      });
+    }
+    if (paystackConnectRequested && settlementBranchCodeRaw && !settlementBranchCode) {
+      return res.status(400).json({ error: "settlementBranchCode must be 4 to 10 digits" });
     }
     if (payfastConnectRequested && !hasSecretEncryptionKey()) {
       return res.status(503).json({
@@ -1535,17 +1903,34 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       "church_onboarding_requests",
       "subscription_plan_code"
     ).catch(() => false);
+    const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts").catch(() => false);
+    const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
+    const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
+    const hasOnboardingProfileDetails = await hasColumn(
+      "church_onboarding_requests",
+      "church_address_line1"
+    ).catch(() => false);
+    const hasBankProofFreshnessConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "bank_proof_freshness_confirmed_at"
+    ).catch(() => false);
     if (!hasOnboardingPasswordHash) {
       return res.status(503).json({ error: "Onboarding upgrade in progress. Please retry in a minute." });
     }
     if (!(await supportsOnboardingEmailVerification())) {
       return res.status(503).json({ error: "Onboarding verification upgrade in progress. Please retry shortly." });
     }
+    if (!hasOnboardingProfileDetails) {
+      return res.status(503).json({ error: "Onboarding profile details upgrade in progress. Please retry shortly." });
+    }
     if (!(await hasTable("legal_documents"))) {
       return res.status(503).json({ error: "Terms upgrade in progress. Please retry shortly." });
     }
     if (payfastConnectRequested && !hasOnboardingPayfastActivation) {
       return res.status(503).json({ error: "Payments activation upgrade in progress. Please retry shortly." });
+    }
+    if (paystackConnectRequested && !hasOnboardingBankAccounts) {
+      return res.status(503).json({ error: "Settlement bank account upgrade in progress. Please retry shortly." });
     }
 
     const termsVersion = (await getLegalDocumentVersion("terms")) || 1;
@@ -1560,16 +1945,21 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       }));
     const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
     const challenge = createVerificationChallenge();
-    // Legacy onboarding schema still has additional onboarding document columns as NOT NULL.
-    // Persist the CIPC file into those columns for backward compatibility.
-    const persistedBankConfirmationDocument = {
-      buffer: cipcDocument.buffer,
-      filename: cipcDocument.filename,
-      mime: cipcDocument.mime,
-    };
-    const encryptedPayfastMerchantKey = payfastConnectRequested ? encryptSecret(payfastMerchantKey) : "";
-    const encryptedPayfastPassphrase =
-      payfastConnectRequested && payfastPassphrase ? encryptSecret(payfastPassphrase) : "";
+    // Legacy onboarding schema keeps these columns as NOT NULL, so use the real bank proof
+    // when provided and fall back to CIPC only for old/non-settlement submissions.
+    const persistedBankConfirmationDocument = bankProofDocument
+      ? {
+          buffer: bankProofDocument.buffer,
+          filename: bankProofDocument.filename,
+          mime: bankProofDocument.mime,
+        }
+      : {
+          buffer: cipcDocument.buffer,
+          filename: cipcDocument.filename,
+          mime: cipcDocument.mime,
+        };
+    const encryptedPayfastMerchantKey = "";
+    const encryptedPayfastPassphrase = "";
 
     const row = await db.tx(async (t) => {
       const inserted = await t.one(
@@ -1645,6 +2035,42 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         if (err?.code !== "42703" && err?.code !== "42P01") throw err;
       }
 
+      await t.none(
+        `
+        update church_onboarding_requests
+        set
+          church_address_line1 = $2,
+          church_address_line2 = nullif($3, ''),
+          church_city = $4,
+          church_province = $5,
+          church_postal_code = nullif($6, ''),
+          church_country = $7,
+          church_contact_name = $8,
+          church_contact_phone = $9,
+          church_contact_email = $10,
+          pastor_full_name = $11,
+          pastor_phone = $12,
+          pastor_email = $13,
+          updated_at = now()
+        where id = $1
+        `,
+        [
+          inserted.id,
+          churchAddressLine1,
+          churchAddressLine2,
+          churchCity,
+          churchProvince,
+          churchPostalCode,
+          churchCountry,
+          churchContactName,
+          churchContactPhone,
+          churchContactEmail,
+          pastorFullName,
+          pastorPhone,
+          pastorEmail,
+        ]
+      );
+
       if (hasOnboardingPayfastActivation) {
         await t.none(
           `
@@ -1682,6 +2108,71 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         );
       }
 
+      if (paystackConnectRequested && hasOnboardingBankAccounts) {
+        await t.none(
+          `
+          insert into church_onboarding_bank_accounts (
+            request_id,
+            bank_name,
+            account_name,
+            account_number,
+            branch_code,
+            account_type,
+            is_primary,
+            created_at,
+            updated_at
+          ) values (
+            $1, $2, $3, $4, nullif($5, ''), nullif($6, ''), true, now(), now()
+          )
+          `,
+          [
+            inserted.id,
+            settlementBankName,
+            settlementAccountName,
+            settlementAccountNumber,
+            settlementBranchCode,
+            settlementAccountType,
+          ]
+        );
+      }
+
+      if (hasOnboardingLogo && churchLogoDocument) {
+        await t.none(
+          `
+          update church_onboarding_requests
+          set
+            church_logo_document = $2,
+            church_logo_filename = $3,
+            church_logo_mime = $4,
+            updated_at = now()
+          where id = $1
+          `,
+          [inserted.id, churchLogoDocument.buffer, churchLogoDocument.filename, churchLogoDocument.mime]
+        );
+      }
+
+      if (hasOnboardingLaunchFunds) {
+        await t.none(
+          `
+          update church_onboarding_requests
+          set launch_funds = $2::jsonb, updated_at = now()
+          where id = $1
+          `,
+          [inserted.id, JSON.stringify(launchFunds)]
+        );
+      }
+
+      if (hasBankProofFreshnessConfirmed && paystackConnectRequested && bankProofFreshnessConfirmed) {
+        await t.none(
+          `
+          update church_onboarding_requests
+          set bank_proof_freshness_confirmed_at = now(), updated_at = now()
+          where id = $1
+          `,
+          [inserted.id]
+        );
+      }
+
       return inserted;
     });
 
@@ -1698,6 +2189,18 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         id: row.id,
         requestedJoinCode: row.requestedJoinCode,
         verificationStatus: row.verificationStatus,
+        churchAddressLine1,
+        churchAddressLine2,
+        churchCity,
+        churchProvince,
+        churchPostalCode,
+        churchCountry,
+        churchContactName,
+        churchContactPhone,
+        churchContactEmail,
+        pastorFullName,
+        pastorPhone,
+        pastorEmail,
         adminEmail,
         adminEmailVerified: false,
         subscriptionPlanCode,
@@ -1707,11 +2210,17 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         payfastMerchantIdMasked: payfastConnectRequested
           ? maskSecret(payfastMerchantId, { prefix: 3, suffix: 2 })
           : "",
+        paystackConnectRequested,
+        primaryBankName: paystackConnectRequested ? settlementBankName : "",
+        bankAccountLast4: paystackConnectRequested ? settlementAccountNumber.slice(-4) : "",
+        bankConfirmationFilename: persistedBankConfirmationDocument.filename,
+        churchLogoFilename: churchLogoDocument?.filename || "",
+        launchFunds,
       },
       meta: {
         createdAt: row.createdAt,
         verificationRequired: true,
-        paymentsActivationRequested: payfastConnectRequested,
+        paymentsActivationRequested: payfastConnectRequested || paystackConnectRequested,
         verification: {
           channel: "email",
           email: adminEmail,
@@ -1987,6 +2496,17 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
       "church_onboarding_requests",
       "subscription_plan_code"
     ).catch(() => false);
+    const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts").catch(() => false);
+    const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_filename").catch(() => false);
+    const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
+    const hasOnboardingProfileDetails = await hasColumn(
+      "church_onboarding_requests",
+      "church_address_line1"
+    ).catch(() => false);
+    const hasBankProofFreshnessConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "bank_proof_freshness_confirmed_at"
+    ).catch(() => false);
 
     const row = await db.oneOrNone(
       `
@@ -1994,6 +2514,33 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
         id,
         church_name as "churchName",
         requested_join_code as "requestedJoinCode",
+        ${
+          hasOnboardingProfileDetails
+            ? `church_address_line1 as "churchAddressLine1",
+        church_address_line2 as "churchAddressLine2",
+        church_city as "churchCity",
+        church_province as "churchProvince",
+        church_postal_code as "churchPostalCode",
+        church_country as "churchCountry",
+        church_contact_name as "churchContactName",
+        church_contact_phone as "churchContactPhone",
+        church_contact_email as "churchContactEmail",
+        pastor_full_name as "pastorFullName",
+        pastor_phone as "pastorPhone",
+        pastor_email as "pastorEmail",`
+            : `null::text as "churchAddressLine1",
+        null::text as "churchAddressLine2",
+        null::text as "churchCity",
+        null::text as "churchProvince",
+        null::text as "churchPostalCode",
+        null::text as "churchCountry",
+        null::text as "churchContactName",
+        null::text as "churchContactPhone",
+        null::text as "churchContactEmail",
+        null::text as "pastorFullName",
+        null::text as "pastorPhone",
+        null::text as "pastorEmail",`
+        }
         admin_full_name as "adminFullName",
         admin_phone as "adminPhone",
         admin_email as "adminEmail",
@@ -2012,6 +2559,24 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
         cipc_filename as "cipcFilename",
         cipc_mime as "cipcMime",
         octet_length(cipc_document) as "cipcBytes",
+        bank_confirmation_filename as "bankConfirmationFilename",
+        bank_confirmation_mime as "bankConfirmationMime",
+        octet_length(bank_confirmation_document) as "bankConfirmationBytes",
+        ${
+          hasOnboardingLogo
+            ? 'church_logo_filename as "churchLogoFilename", church_logo_mime as "churchLogoMime", octet_length(church_logo_document) as "churchLogoBytes",'
+            : 'null::text as "churchLogoFilename", null::text as "churchLogoMime", null::int as "churchLogoBytes",'
+        }
+        ${
+          hasOnboardingLaunchFunds
+            ? 'launch_funds as "launchFunds",'
+            : `'["general","tithe"]'::jsonb as "launchFunds",`
+        }
+        ${
+          hasBankProofFreshnessConfirmed
+            ? 'bank_proof_freshness_confirmed_at as "bankProofFreshnessConfirmedAt",'
+            : 'null::timestamptz as "bankProofFreshnessConfirmedAt",'
+        }
         ${
           hasOnboardingPayfastActivation
             ? 'coalesce(payfast_connect_requested, false) as "payfastConnectRequested",'
@@ -2037,6 +2602,15 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
             ? 'payfast_merchant_id as "payfastMerchantId",'
             : 'null::text as "payfastMerchantId",'
         }
+        ${
+          hasOnboardingBankAccounts
+            ? `(select count(*)::int from church_onboarding_bank_accounts ba where ba.request_id = church_onboarding_requests.id) as "bankAccountsCount",
+        (select ba.bank_name from church_onboarding_bank_accounts ba where ba.request_id = church_onboarding_requests.id and ba.is_primary = true order by ba.created_at asc limit 1) as "primaryBankName",
+        (select right(ba.account_number, 4) from church_onboarding_bank_accounts ba where ba.request_id = church_onboarding_requests.id and ba.is_primary = true order by ba.created_at asc limit 1) as "bankAccountLast4",`
+            : `0::int as "bankAccountsCount",
+        null::text as "primaryBankName",
+        null::text as "bankAccountLast4",`
+        }
         created_at as "createdAt",
         updated_at as "updatedAt",
         verified_at as "verifiedAt"
@@ -2055,6 +2629,7 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
         subscriptionPlanCode: normalizeOnboardingSubscriptionPlanCode(row?.subscriptionPlanCode),
         subscriptionPlanLabel: onboardingSubscriptionPlanLabel(row?.subscriptionPlanCode),
         payfastMerchantIdMasked: payfastMerchantId ? maskSecret(payfastMerchantId, { prefix: 3, suffix: 2 }) : "",
+        paystackConnectRequested: Number(row?.bankAccountsCount || 0) > 0,
         verificationStatus: normalizeVerificationStatus(row.verificationStatus),
       },
     });
@@ -2068,6 +2643,7 @@ router.get("/give/context", async (req, res) => {
   try {
     const joinCode = normalize(req.query?.joinCode).toUpperCase();
     const fundCode = normalize(req.query?.fund).toLowerCase();
+    const projectKey = normalize(req.query?.project).toLowerCase();
     const amount = req.query?.amount;
     if (!joinCode) return res.status(400).json({ error: "joinCode is required" });
 
@@ -2079,31 +2655,117 @@ router.get("/give/context", async (req, res) => {
     );
     if (!church) return res.status(404).json({ error: "Church not found" });
 
+    await ensureRequiredChurchFunds(church.id);
+
     let funds = await db.manyOrNone(
       `select id, code, name, coalesce(active, true) as active, created_at as "createdAt"
        from funds
        where church_id=$1 and coalesce(active, true)=true
-       order by name asc`,
+       order by
+         case lower(code)
+           when 'general' then 0
+           when 'tithe' then 1
+           else 2
+         end,
+         name asc`,
       [church.id]
     );
 
     if (!funds.length) {
-      await db.none(
-        `insert into funds (church_id, code, name, active)
-         values ($1, 'general', 'General Offering', true)
-         on conflict (church_id, code) do update set active=true`,
-        [church.id]
-      );
+      await ensureRequiredChurchFunds(church.id);
       funds = await db.manyOrNone(
         `select id, code, name, coalesce(active, true) as active, created_at as "createdAt"
          from funds
          where church_id=$1 and coalesce(active, true)=true
-         order by name asc`,
+         order by
+           case lower(code)
+             when 'general' then 0
+             when 'tithe' then 1
+             else 2
+           end,
+           name asc`,
         [church.id]
       );
     }
 
+    let selectedProject = null;
+    if (projectKey) {
+      selectedProject = await db.oneOrNone(
+        `
+        with project_giving as (
+          select
+            cp.id as project_id,
+            coalesce(sum(coalesce(t.amount, 0))::numeric, 0) as raised_amount
+          from church_projects cp
+          left join transactions t
+            on t.church_id = cp.church_id
+           and cp.fund_id is not null
+           and t.fund_id = cp.fund_id
+          left join payment_intents pi
+            on pi.id = t.payment_intent_id
+          where cp.church_id = $1
+            and upper(coalesce(cp.status, 'DRAFT')) = 'APPROVED'
+            and upper(coalesce(cp.visibility, 'PUBLIC')) = 'PUBLIC'
+            and upper(coalesce(
+              pi.status,
+              case
+                when t.provider in ('paystack', 'payfast', 'simulated', 'manual', 'cash') then 'PAID'
+                when t.provider is null then 'PAID'
+                else upper(t.provider)
+              end
+            )) in ('PAID', 'CONFIRMED', 'COMPLETED')
+          group by cp.id
+        )
+        select
+          cp.id,
+          cp.title,
+          cp.slug,
+          cp.summary,
+          cp.story,
+          cp.cover_image_url as "coverImageUrl",
+          coalesce(cp.image_urls, '[]'::jsonb) as "imageUrls",
+          coalesce(cp.target_amount, 0)::numeric as "targetAmount",
+          coalesce(pg.raised_amount, 0)::numeric as "raisedAmount",
+          coalesce(nullif(cp.currency, ''), 'ZAR') as currency,
+          cp.ends_at as "endsAt",
+          cp.created_at as "createdAt",
+          f.id as "fundId",
+          f.name as "fundName",
+          f.code as "fundCode"
+        from church_projects cp
+        left join funds f
+          on f.id = cp.fund_id
+        left join project_giving pg
+          on pg.project_id = cp.id
+        where cp.church_id = $1
+          and upper(coalesce(cp.status, 'DRAFT')) = 'APPROVED'
+          and upper(coalesce(cp.visibility, 'PUBLIC')) = 'PUBLIC'
+          and (cp.starts_at is null or cp.starts_at <= now())
+          and (cp.ends_at is null or cp.ends_at >= now())
+          and (lower(cp.slug) = $2 or cp.id::text = $2)
+        limit 1
+        `,
+        [church.id, projectKey]
+      );
+      if (selectedProject) {
+        const target = Number(selectedProject.targetAmount || 0);
+        const raised = Number(selectedProject.raisedAmount || 0);
+        selectedProject.targetAmount = target;
+        selectedProject.raisedAmount = raised;
+        selectedProject.progressPercent = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : null;
+        selectedProject.progressLabel =
+          selectedProject.progressPercent === null ? "Open project" : `${selectedProject.progressPercent}% funded`;
+      } else {
+        return res.status(404).json({ error: "Project not found" });
+      }
+    }
+
+    const projectFundFallback = selectedProject?.fundId
+      ? { id: selectedProject.fundId, code: selectedProject.fundCode, name: selectedProject.fundName, active: true }
+      : null;
     const selectedFund =
+      (selectedProject?.fundId ? funds.find((f) => f.id === selectedProject.fundId) : null) ||
+      projectFundFallback ||
       funds.find((f) => f.code === fundCode) ||
       funds.find((f) => f.code === "general") ||
       funds[0] ||
@@ -2111,12 +2773,15 @@ router.get("/give/context", async (req, res) => {
 
     const parsedAmount = amount ? parseAmount(amount) : null;
 
+    const pricing = await readFeeConfigForChurch(church.id);
+
     res.json({
       data: {
         church,
         fund: selectedFund,
         funds,
-        pricing: readFeeConfig(),
+        project: selectedProject,
+        pricing,
         cashPricing: readCashFeeConfig(),
         suggestedAmount: parsedAmount,
         webLink: `${normalizeWebBaseUrl()}/g/${encodeURIComponent(church.joinCode)}${selectedFund ? `?fund=${encodeURIComponent(selectedFund.code)}` : ""}`,
@@ -2154,6 +2819,7 @@ router.get("/giving-links/:token", async (req, res) => {
         c.id as "churchId",
         c.name as "churchName",
         c.join_code as "churchJoinCode",
+        c.logo_url as "churchLogoUrl",
         f.id as "fundId",
         f.code as "fundCode",
         f.name as "fundName",
@@ -2178,6 +2844,8 @@ router.get("/giving-links/:token", async (req, res) => {
     if (active && expired) status = "EXPIRED";
     if (active && usedOut) status = "PAID";
 
+    const pricing = await readFeeConfigForChurch(row.churchId);
+
     return res.json({
       data: {
         id: row.id,
@@ -2189,9 +2857,9 @@ router.get("/giving-links/:token", async (req, res) => {
         status: status.toLowerCase(),
         expiresAt: row.expiresAt,
         shareUrl: `${normalizeShareWebBaseUrl()}/l/${encodeURIComponent(row.token)}`,
-        church: { id: row.churchId, name: row.churchName, joinCode: row.churchJoinCode },
+        church: { id: row.churchId, name: row.churchName, joinCode: row.churchJoinCode, logoUrl: row.churchLogoUrl || null },
         fund: { id: row.fundId, code: row.fundCode, name: row.fundName },
-        pricing: readFeeConfig(),
+        pricing,
       },
       meta: {
         token: row.token,
@@ -2256,10 +2924,11 @@ router.post("/giving-links/:token/pay", async (req, res) => {
     const amount = amountType === "OPEN" ? parseAmount(req.body?.amount) : toCurrencyNumber(link.amountFixed);
     if (!amount || amount <= 0) return res.status(400).json({ error: "Invalid amount" });
 
-    const pricing = buildFeeBreakdown(amount);
+    const pricing = await buildFeeBreakdown(amount, link.churchId);
     const mPaymentId = makeMpaymentId();
     const itemName = sanitizeItemName(`${link.churchName} - ${link.fundName}`);
     const nameFirst = payerName.split(/\s+/).filter(Boolean)[0] || "Guest";
+    const checkoutProvider = await PaymentGatewayFactory.resolveProvider(link.churchId);
 
     const intent = await db.one(
       `insert into payment_intents (
@@ -2275,7 +2944,7 @@ router.post("/giving-links/:token/pay", async (req, res) => {
         $1,$2,$3,'ZAR','PENDING',
         $4,$5,
         $6,$7,$8,'on_behalf',
-        'web','payfast',null,$9,$10,
+        'web',$22,null,$9,$10,
         $11,$12,$13,$14,$15,$16,
         'SHARE_LINK',$17,$18,
         $19,$20,$9,$21::jsonb,
@@ -2309,10 +2978,11 @@ router.post("/giving-links/:token/pay", async (req, res) => {
           givingLinkId: link.id,
           onBehalfOfMemberId: link.requesterMemberId || null,
         }),
+        checkoutProvider,
       ]
     );
 
-    const callbacks = getPayfastCallbackUrls(intent.id, mPaymentId);
+    const callbacks = getPaymentCallbackUrls(intent.id, mPaymentId, checkoutProvider);
 
     let checkoutResult = null;
     try {
@@ -2320,14 +2990,20 @@ router.post("/giving-links/:token/pay", async (req, res) => {
         amount: pricing.amountGross,
         currency: "ZAR",
         source: "SHARE_LINK",
+        platformFeeAmount: pricing.platformFeeAmount,
         metadata: {
           paymentIntentId: intent.id,
           givingLinkId: link.id,
           fundId: link.fundId,
+          fundName: link.fundName,
+          churchId: link.churchId,
+          churchName: link.churchName,
           onBehalfOfMemberId: link.requesterMemberId || null,
         },
         providerIntentRef: mPaymentId,
         itemName,
+        churchName: link.churchName,
+        fundName: link.fundName,
         returnUrl: callbacks.returnUrl,
         cancelUrl: callbacks.cancelUrl,
         notifyUrl: callbacks.notifyUrl,
@@ -2337,10 +3013,10 @@ router.post("/giving-links/:token/pay", async (req, res) => {
         payerEmail: payerEmail || undefined,
       });
     } catch (err) {
-      if (err?.code === "PAYFAST_NOT_CONNECTED") {
+      if (err?.code === "PAYFAST_NOT_CONNECTED" || err?.code === "PAYSTACK_NOT_CONNECTED") {
         return res.status(503).json({
-          error: "Payments are not activated for this church. Ask your church admin to connect PayFast.",
-          code: "PAYFAST_NOT_CONNECTED",
+          error: "Payments are not activated for this church. Ask your church admin to connect Paystack.",
+          code: "PAYSTACK_NOT_CONNECTED",
         });
       }
       throw err;
@@ -2361,7 +3037,9 @@ router.post("/giving-links/:token/pay", async (req, res) => {
       },
       meta: {
         payerType: "on_behalf",
-        provider: checkoutResult.provider || "payfast",
+        provider: checkoutResult.provider || DEFAULT_PAYMENT_PROVIDER,
+        mode: checkoutResult.mode || null,
+        credentialSource: checkoutResult.credentialSource || "unknown",
         source: "SHARE_LINK",
       },
     });
@@ -2376,13 +3054,16 @@ router.post("/give/payment-intents", async (req, res) => {
     const joinCode = normalize(req.body?.joinCode).toUpperCase();
     const fundCode = normalize(req.body?.fundCode).toLowerCase();
     const fundId = normalize(req.body?.fundId);
-    const payerName = normalize(req.body?.payerName);
-    const payerPhone = normalize(req.body?.payerPhone);
+    const anonymous = ["1", "true", "yes", "on"].includes(String(req.body?.anonymous || "").toLowerCase());
+    const payerName = anonymous ? "Anonymous donor" : normalize(req.body?.payerName);
+    const payerPhone = anonymous ? "anonymous" : normalize(req.body?.payerPhone);
     const payerEmail = validateEmail(req.body?.payerEmail);
+    const projectIdInput = normalize(req.body?.projectId);
+    const projectSlugInput = normalize(req.body?.projectSlug).toLowerCase();
     const channel = "web";
     const amount = parseAmount(req.body?.amount);
 
-    if (!joinCode || !payerName || !payerPhone || !amount) {
+    if (!joinCode || !amount || (!anonymous && (!payerName || !payerPhone))) {
       return res.status(400).json({ error: "joinCode, payerName, payerPhone and amount are required" });
     }
 
@@ -2393,6 +3074,8 @@ router.post("/give/payment-intents", async (req, res) => {
       [joinCode]
     );
     if (!church) return res.status(404).json({ error: "Church not found" });
+
+    await ensureRequiredChurchFunds(church.id);
 
     let fund = null;
     if (fundId) {
@@ -2426,10 +3109,36 @@ router.post("/give/payment-intents", async (req, res) => {
     if (!fund) return res.status(404).json({ error: "Fund not found" });
     if (!fund.active) return res.status(400).json({ error: "Fund is inactive" });
 
-    const pricing = buildFeeBreakdown(amount);
+    let project = null;
+    if (projectIdInput || projectSlugInput) {
+      project = await db.oneOrNone(
+        `
+        select id, title, slug
+        from church_projects
+        where church_id = $1
+          and fund_id = $2
+          and upper(coalesce(status, 'DRAFT')) = 'APPROVED'
+          and upper(coalesce(visibility, 'PUBLIC')) = 'PUBLIC'
+          and (starts_at is null or starts_at <= now())
+          and (ends_at is null or ends_at >= now())
+          and (
+            ($3 <> '' and id::text = $3)
+            or ($4 <> '' and lower(slug) = $4)
+          )
+        limit 1
+        `,
+        [church.id, fund.id, projectIdInput, projectSlugInput]
+      );
+      if (!project) {
+        return res.status(400).json({ error: "Project is no longer available for giving" });
+      }
+    }
+
+    const pricing = await buildFeeBreakdown(amount, church.id);
     const mPaymentId = makeMpaymentId();
     const itemName = sanitizeItemName(`${church.name} - ${fund.name}`);
     const nameFirst = payerName.split(/\s+/).filter(Boolean)[0] || "Guest";
+    const checkoutProvider = await PaymentGatewayFactory.resolveProvider(church.id);
 
     const intent = await db.one(
       `insert into payment_intents (
@@ -2443,8 +3152,8 @@ router.post("/give/payment-intents", async (req, res) => {
       ) values (
         $1,$2,$3,'ZAR','PENDING',
         $4,$5,
-        $6,$7,$8,'visitor',
-        $9,'payfast',null,$10,$11,
+        $6,$7,$8,$20,
+        $9,$19,null,$10,$11,
         $12,$13,$14,$15,$16,$17,
         'PUBLIC_GIVE',$10,$18::jsonb,
         now(),now()
@@ -2472,11 +3181,17 @@ router.post("/give/payment-intents", async (req, res) => {
           churchId: church.id,
           fundId: fund.id,
           joinCode,
+          anonymous,
+          projectId: project?.id || null,
+          projectSlug: project?.slug || null,
+          projectTitle: project?.title || null,
         }),
+        checkoutProvider,
+        anonymous ? "anonymous" : "visitor",
       ]
     );
 
-    const callbacks = getPayfastCallbackUrls(intent.id, mPaymentId);
+    const callbacks = getPaymentCallbackUrls(intent.id, mPaymentId, checkoutProvider);
 
     let checkoutResult = null;
     try {
@@ -2484,22 +3199,35 @@ router.post("/give/payment-intents", async (req, res) => {
         amount: pricing.amountGross,
         currency: "ZAR",
         source: "PUBLIC_GIVE",
-        metadata: { paymentIntentId: intent.id, fundId: fund.id, joinCode },
+        platformFeeAmount: pricing.platformFeeAmount,
+        metadata: {
+          paymentIntentId: intent.id,
+          fundId: fund.id,
+          fundName: fund.name,
+          churchId: church.id,
+          churchName: church.name,
+          joinCode,
+          projectId: project?.id || undefined,
+          projectSlug: project?.slug || undefined,
+          projectTitle: project?.title || undefined,
+        },
         providerIntentRef: mPaymentId,
         itemName,
+        churchName: church.name,
+        fundName: fund.name,
         returnUrl: callbacks.returnUrl,
         cancelUrl: callbacks.cancelUrl,
         notifyUrl: callbacks.notifyUrl,
         reference1: church.id,
         reference2: fund.id,
-        payerName: nameFirst,
+        payerName: anonymous ? "Anonymous" : nameFirst,
         payerEmail: payerEmail || undefined,
       });
     } catch (err) {
-      if (err?.code === "PAYFAST_NOT_CONNECTED") {
+      if (err?.code === "PAYFAST_NOT_CONNECTED" || err?.code === "PAYSTACK_NOT_CONNECTED") {
         return res.status(503).json({
-          error: "Payments are not activated for this church. Ask your church admin to connect PayFast.",
-          code: "PAYFAST_NOT_CONNECTED",
+          error: "Payments are not activated for this church. Ask your church admin to connect Paystack.",
+          code: "PAYSTACK_NOT_CONNECTED",
         });
       }
       throw err;
@@ -2519,8 +3247,10 @@ router.post("/give/payment-intents", async (req, res) => {
         fund: { id: fund.id, code: fund.code, name: fund.name },
       },
       meta: {
-        payerType: "visitor",
-        provider: checkoutResult.provider || "payfast",
+        payerType: anonymous ? "anonymous" : "visitor",
+        provider: checkoutResult.provider || DEFAULT_PAYMENT_PROVIDER,
+        mode: checkoutResult.mode || null,
+        credentialSource: checkoutResult.credentialSource || "unknown",
       },
     });
   } catch (err) {
@@ -2554,6 +3284,8 @@ router.post("/give/cash-givings", async (req, res) => {
       [joinCode]
     );
     if (!church) return res.status(404).json({ error: "Church not found" });
+
+    await ensureRequiredChurchFunds(church.id);
 
     let fund = null;
     if (fundId) {

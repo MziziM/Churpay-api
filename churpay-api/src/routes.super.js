@@ -1,34 +1,59 @@
 import express from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { authenticateSuperAdmin, getSuperAdminConfig, requireSuperAdmin, signSuperToken } from "./auth.js";
+import {
+  authenticateSuperAdmin,
+  getResolvedSuperAdminConfig,
+  getSuperAdminConfig,
+  persistSuperAdminPasswordHash,
+  requireSuperAdmin,
+  signSuperToken,
+} from "./auth.js";
 import { db } from "./db.js";
 import { ensureUniqueJoinCode } from "./join-code.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
-import { createVerificationChallenge } from "./email-verification.js";
+import {
+  createVerificationChallenge,
+  verificationExpired,
+  verificationTokenMatches,
+} from "./email-verification.js";
 import { connectChurchPaymentProviderCredentials, validatePaymentProviderConnection } from "./payments/provider-admin-service.js";
 import { decryptSecret, encryptSecret, hasSecretEncryptionKey, maskSecret } from "./secrets-crypto.js";
 import {
   issueLoginTwoFactorChallenge,
+  resendLoginTwoFactorChallenge,
   superTwoFactorEnabled,
   verifyLoginTwoFactorChallenge,
 } from "./login-two-factor.js";
 import { buildBookDemoCustomerEmail, resolveBookDemoDetails } from "./book-demo-email.js";
-import { churchSubscriptionPlanConfig, loadChurchSubscription } from "./church-subscriptions.js";
+import { churchSubscriptionPlanConfig, DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS, loadChurchSubscription, startChurchTrialSubscription } from "./church-subscriptions.js";
+import { disablePaystackSubscriptionByCode, getChurchPaystackStatus } from "./paystack-church.js";
+import { readPlatformFeeConfigForTier } from "./platform-fees.js";
+import { serializePlatformTierCatalog, serializePlatformTierEntitlements } from "./platform-features.js";
 
 const router = express.Router();
 
 const MAX_ONBOARDING_DOC_BYTES = 10 * 1024 * 1024;
 const CHURCH_OPERATIONS_STATUS_DEFAULT = "INACTIVE";
-const CHURCH_OPERATIONS_STATUS_VALUES = new Set(["INACTIVE", "PENDING", "ACTIVE", "PAST_DUE", "CANCELLED"]);
-const CHURCH_OPERATIONS_MANUAL_STATUS_VALUES = new Set(["PAST_DUE", "CANCELLED"]);
+const CHURCH_OPERATIONS_STATUS_VALUES = new Set(["INACTIVE", "PENDING", "ACTIVE", "PAST_DUE", "GRACE", "CANCELLED"]);
+const CHURCH_OPERATIONS_MANUAL_STATUS_VALUES = new Set(["PAST_DUE", "GRACE", "CANCELLED"]);
 const CHURCH_OPERATIONS_PLAN_DEFAULT = "churpay_growth_monthly_499";
 const CHURCH_OPERATIONS_PRICE_CENTS_DEFAULT = 49900;
 const CHURCH_OPERATIONS_CURRENCY_DEFAULT = "ZAR";
+const PLATFORM_FEE_TIER_INPUT_ALIASES = new Map([
+  ["STARTER", "STARTER"],
+  ["GROWTH", "GROWTH"],
+  ["CHURCH_PLUS", "CHURCH_PLUS"],
+  ["CHURCHPLUS", "CHURCH_PLUS"],
+  ["CHURCH_PLUS_PLAN", "CHURCH_PLUS"],
+  ["GROWTH_PLUS", "CHURCH_PLUS"],
+  ["ENTERPRISE", "ENTERPRISE"],
+]);
 const PI_NOTE_TYPE_TEXT_SQL =
   "nullif((regexp_match(coalesce(pi.notes, ''), '\"type\"\\s*:\\s*\"([A-Za-z_]+)\"'))[1], '')";
 const PI_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), ${PI_NOTE_TYPE_TEXT_SQL}, 'DIRECT_APP')`;
+const PI_DIRECT_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'noteType', ''), 'DIRECT_APP')`;
 const NON_TICKET_INTENT_SQL = `upper(${PI_SOURCE_TEXT_SQL}) <> 'EVENT_TICKET'`;
 const TX_FUND_CODE_DISPLAY_SQL = `case when upper(${PI_SOURCE_TEXT_SQL}) = 'EVENT_TICKET' then 'tickets' else f.code end`;
 const TX_FUND_NAME_DISPLAY_SQL = `case when upper(${PI_SOURCE_TEXT_SQL}) = 'EVENT_TICKET' then 'Tickets' else f.name end`;
@@ -38,6 +63,58 @@ const allowedOnboardingMimeTypes = new Set([
   "image/png",
   "image/webp",
 ]);
+const ONBOARDING_LAUNCH_FUNDS = [
+  { code: "general", name: "General Offering" },
+  { code: "tithe", name: "Tithe" },
+  { code: "building", name: "Building fund" },
+  { code: "missions", name: "Missions" },
+  { code: "welfare", name: "Welfare" },
+];
+
+function parsePlatformFeeTierInput(value) {
+  const key = String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_")
+    .replace(/\+/g, "_PLUS");
+  return PLATFORM_FEE_TIER_INPUT_ALIASES.get(key) || null;
+}
+const ONBOARDING_LAUNCH_FUND_CODES = new Set(ONBOARDING_LAUNCH_FUNDS.map((fund) => fund.code));
+const superAuthRateWindowMs = 15 * 60 * 1000;
+const superLoginRateMax = 10;
+const superRecoveryRateMax = 5;
+
+function createRouteRateLimiter({ windowMs, max, keyPrefix }) {
+  const buckets = new Map();
+  return (req, res, next) => {
+    const now = Date.now();
+    const identity = `${keyPrefix}:${String(req.ip || req.socket?.remoteAddress || "unknown")}`;
+    let bucket = buckets.get(identity);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+    }
+    bucket.count += 1;
+    buckets.set(identity, bucket);
+    if (bucket.count > max) {
+      const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      res.setHeader("Retry-After", String(retryAfter));
+      return res.status(429).json({ error: "Too many requests" });
+    }
+    return next();
+  };
+}
+
+const superLoginRateLimiter = createRouteRateLimiter({
+  windowMs: superAuthRateWindowMs,
+  max: superLoginRateMax,
+  keyPrefix: "super-login",
+});
+
+const superRecoveryRateLimiter = createRouteRateLimiter({
+  windowMs: superAuthRateWindowMs,
+  max: superRecoveryRateMax,
+  keyPrefix: "super-recovery",
+});
 
 function parseDate(value, endOfDay = false) {
   if (!value) return null;
@@ -56,10 +133,99 @@ function normalizeEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
 }
 
+function isMissingSuperAdminCredentialTable(err) {
+  const code = String(err?.code || "").trim();
+  if (code === "42P01") return true;
+  const message = String(err?.message || "").toLowerCase();
+  return message.includes("super_admin_credentials") && message.includes("does not exist");
+}
+
+function normalizePublicWebBaseUrl() {
+  const fallback = process.env.PUBLIC_BASE_URL || "https://api.churpay.com";
+  return String(process.env.PUBLIC_WEB_BASE_URL || fallback)
+    .trim()
+    .replace(/\/+$/, "");
+}
+
+async function loadSuperAdminCredentialResetRow(email) {
+  const normalizedEmail = normalizeEmail(email);
+  if (!normalizedEmail) return null;
+  try {
+    return await db.oneOrNone(
+      `
+      select
+        lower(email) as email,
+        password_hash as "passwordHash",
+        reset_token_hash as "resetTokenHash",
+        reset_code_hash as "resetCodeHash",
+        reset_expires_at as "resetExpiresAt",
+        reset_used_at as "resetUsedAt"
+      from super_admin_credentials
+      where lower(email) = $1
+      limit 1
+      `,
+      [normalizedEmail]
+    );
+  } catch (err) {
+    if (isMissingSuperAdminCredentialTable(err)) return null;
+    throw err;
+  }
+}
+
+async function ensureStoredSuperAdminCredential(config) {
+  const normalizedEmail = normalizeEmail(config?.email);
+  if (!normalizedEmail) {
+    throw new Error("Super admin account needs an email address before password recovery can be used.");
+  }
+
+  const existing = await loadSuperAdminCredentialResetRow(normalizedEmail);
+  if (existing?.passwordHash) {
+    return { email: normalizedEmail, passwordHash: existing.passwordHash };
+  }
+
+  const fallbackHash = String(config?.passwordHash || "").trim();
+  if (fallbackHash) {
+    await persistSuperAdminPasswordHash(normalizedEmail, fallbackHash);
+    return { email: normalizedEmail, passwordHash: fallbackHash };
+  }
+
+  const fallbackPassword = String(config?.password || "").trim();
+  if (!fallbackPassword) {
+    throw new Error("Super admin password hash is not configured yet.");
+  }
+
+  const migratedHash = await bcrypt.hash(fallbackPassword, 10);
+  await persistSuperAdminPasswordHash(normalizedEmail, migratedHash);
+  return { email: normalizedEmail, passwordHash: migratedHash };
+}
+
 function normalizePhone(value) {
   const phone = normalize(value).replace(/\s+/g, "");
   if (!phone) return "";
   return /^[+\d][\d-]{6,20}$/.test(phone) ? phone : "";
+}
+
+function isTwoFactorDeliveryFailure(err) {
+  const message = String(err?.message || "").toLowerCase();
+  if (!message) return false;
+  return (
+    message.includes("resend email failed") ||
+    message.includes("webhook email failed") ||
+    message.includes("email delivery") ||
+    message.includes("resend_api_key is missing") ||
+    message.includes("email_webhook_url is missing")
+  );
+}
+
+function twoFactorDeliveryErrorPayload(err) {
+  const payload = {
+    error: "Super admin sign-in two-factor delivery is temporarily unavailable. Please contact support.",
+    code: "TWO_FACTOR_DELIVERY_FAILED",
+  };
+  if (process.env.NODE_ENV !== "production") {
+    payload.detail = err?.message || String(err);
+  }
+  return payload;
 }
 
 function normalizeAccountNumber(value) {
@@ -80,6 +246,47 @@ function normalizeBranchCode(value) {
 
 function sanitizeFilename(value) {
   return normalize(value).replace(/[^\w.\-()\s]/g, "").slice(0, 120);
+}
+
+function normalizeLaunchFunds(value) {
+  const rawList = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : [];
+  const selected = new Set(["general", "tithe"]);
+  for (const item of rawList) {
+    const code = normalize(item).toLowerCase();
+    if (ONBOARDING_LAUNCH_FUND_CODES.has(code)) selected.add(code);
+  }
+  return Array.from(selected);
+}
+
+async function ensureLaunchFunds(t, churchId, launchFunds) {
+  const selected = new Set(normalizeLaunchFunds(launchFunds));
+  for (const fund of ONBOARDING_LAUNCH_FUNDS.filter((item) => selected.has(item.code))) {
+    await t.none(
+      `insert into funds (church_id, code, name, active)
+       values ($1, $2, $3, true)
+       on conflict (church_id, code)
+       do update set
+         active = true,
+         name = case
+           when nullif(trim(coalesce(funds.name, '')), '') is null
+             or lower(trim(coalesce(funds.name, ''))) in ('general giving', 'general')
+           then excluded.name
+           else funds.name
+         end`,
+      [churchId, fund.code, fund.name]
+    );
+  }
+}
+
+function onboardingLogoDataUrl(documentBuffer, mime) {
+  if (!documentBuffer || !mime || !String(mime).startsWith("image/")) return "";
+  const buffer = Buffer.isBuffer(documentBuffer) ? documentBuffer : Buffer.from(documentBuffer);
+  if (!buffer.length) return "";
+  return `data:${mime};base64,${buffer.toString("base64")}`;
 }
 
 function parseUploadedDocument(raw, fallbackName) {
@@ -686,7 +893,11 @@ async function sendOnboardingStatusEmailApproved({
   to,
   adminFullName,
   churchName,
+  churchId,
   joinCode,
+  subscriptionPlanCode,
+  paymentsActivationRequested,
+  paymentSetupLabel,
   requestId,
   approvedAt,
   temporaryPassword,
@@ -696,6 +907,15 @@ async function sendOnboardingStatusEmailApproved({
 
   const portalUrl = adminPortalUrl();
   const trackUrl = `${normalizeWebBaseUrl()}/onboarding?requestId=${encodeURIComponent(String(requestId || ""))}`;
+  const notes = temporaryPassword
+    ? [`Temporary password: ${temporaryPassword}`, "If this is a production account, change it immediately after sign-in."]
+    : [
+        "Use the password you chose during onboarding to sign in.",
+        "Your church can now complete setup, upload/update church details, create funds, and invite the team from the admin portal.",
+      ];
+  if (String(paymentSetupLabel || "").toLowerCase().includes("direct settlement")) {
+    notes.push("Direct settlement details were captured for review. Paystack settlement is active only after the subaccount is connected and verified.");
+  }
   const mail = buildBrandedInfoEmail({
     subject: "Your Churpay church onboarding was approved",
     recipientName: adminFullName || "there",
@@ -703,20 +923,22 @@ async function sendOnboardingStatusEmailApproved({
     intro: `Good news. Your church onboarding for ${churchName || "your church"} was approved.`,
     statusPill: "APPROVED",
     details: [
+      churchName ? ["Church", churchName] : null,
+      churchId ? ["Church ID", churchId] : null,
       joinCode ? ["Join code", joinCode] : null,
+      subscriptionPlanCode ? ["Selected plan", onboardingSubscriptionPlanLabel(subscriptionPlanCode)] : null,
+      ["Payments setup", paymentSetupLabel || (paymentsActivationRequested ? "Requested" : "Not requested")],
       approvedAt ? ["Approved at", formatTimestamp(approvedAt)] : null,
       ["Admin portal", portalUrl],
       ["Track request", trackUrl],
     ].filter(Boolean),
-    notes: temporaryPassword
-      ? [`Temporary password: ${temporaryPassword}`, "If this is a production account, change it immediately after sign-in."]
-      : ["Use the password you chose during onboarding to sign in."],
+    notes,
     actionLabel: "Open Admin Portal",
     actionUrl: portalUrl,
     webBaseUrl: normalizeWebBaseUrl(),
   });
 
-  const delivery = await sendEmail({ to: email, subject: mail.subject, text: mail.text, html: mail.html });
+  const delivery = await sendEmail({ to: email, ...mail });
   return { ok: true, delivery, portalUrl, trackUrl };
 }
 
@@ -734,27 +956,29 @@ async function sendOnboardingStatusEmailRejected({
 
   const trackUrl = `${normalizeWebBaseUrl()}/onboarding?requestId=${encodeURIComponent(String(requestId || ""))}`;
   const mail = buildBrandedInfoEmail({
-    subject: "Your Churpay church onboarding was rejected",
+    subject: "Churpay onboarding needs attention",
     recipientName: adminFullName || "there",
     headline: "Onboarding Needs Attention",
     intro: `Your church onboarding for ${churchName || "your church"} was rejected.`,
     statusPill: "ACTION REQUIRED",
     accent: "#b45309",
     details: [
+      churchName ? ["Church", churchName] : null,
       requestedJoinCode ? ["Requested join code", requestedJoinCode] : null,
+      verificationNote ? ["Reason", verificationNote] : null,
       rejectedAt ? ["Reviewed at", formatTimestamp(rejectedAt)] : null,
       ["Track request", trackUrl],
     ].filter(Boolean),
     notes: [
-      verificationNote || "",
-      "You can submit a new onboarding request after fixing the issue.",
+      "Review the reason above, fix the issue, then submit a new onboarding request.",
+      "If you believe this was a mistake, contact Churpay support with your request ID.",
     ].filter(Boolean),
     actionLabel: "Track Onboarding",
     actionUrl: trackUrl,
     webBaseUrl: normalizeWebBaseUrl(),
   });
 
-  const delivery = await sendEmail({ to: email, subject: mail.subject, text: mail.text, html: mail.html });
+  const delivery = await sendEmail({ to: email, ...mail });
   return { ok: true, delivery, trackUrl };
 }
 
@@ -822,6 +1046,8 @@ function normalizeChurchOperationsSubscriptionRow(row) {
     requestedAt: row?.requestedAt || null,
     startedAt: row?.startedAt || null,
     currentPeriodEnd: row?.currentPeriodEnd || null,
+    graceEndsAt: row?.graceEndsAt || null,
+    pastDueAt: row?.pastDueAt || null,
     cancelledAt: row?.cancelledAt || null,
     note: note || null,
   };
@@ -831,7 +1057,8 @@ function mapCanonicalSubscriptionStatusToOperations(status) {
   const key = normalize(status).toUpperCase();
   if (key === "ACTIVE") return "ACTIVE";
   if (key === "TRIALING") return "PENDING";
-  if (key === "PAST_DUE" || key === "GRACE") return "PAST_DUE";
+  if (key === "PAST_DUE") return "PAST_DUE";
+  if (key === "GRACE") return "GRACE";
   if (key === "CANCELED") return "CANCELLED";
   return "INACTIVE";
 }
@@ -862,6 +1089,8 @@ function normalizeChurchOperationsSubscriptionFromCanonical(canonical, legacyFal
     requestedAt: canonical.requestedAt || canonical.createdAt || null,
     startedAt: canonical.currentPeriodStart || canonical.trialStartsAt || null,
     currentPeriodEnd: canonical.currentPeriodEnd || canonical.trialEndsAt || null,
+    graceEndsAt: canonical.graceEndsAt || null,
+    pastDueAt: canonical.pastDueAt || null,
     cancelledAt: canonical.canceledAt || null,
     note: canonical.note || legacyFallback?.note || null,
   });
@@ -872,7 +1101,8 @@ async function resolveSuperChurchOperationsSubscription(churchId, legacyFallback
   if (!id) return normalizeChurchOperationsSubscriptionRow(legacyFallback || null);
   try {
     const canonical = await loadChurchSubscription(id);
-    if (canonical?.id) {
+    // canonical?.id is null for the synthetic auto-trial; use churchId as the presence check instead.
+    if (canonical?.churchId || canonical?.id) {
       return normalizeChurchOperationsSubscriptionFromCanonical(canonical, legacyFallback);
     }
   } catch (err) {
@@ -1184,9 +1414,9 @@ function buildTransactionFilter({ churchId, fundId, provider, status, source, se
   return { where, params, nextParamIndex: idx };
 }
 
-router.post("/login", async (req, res) => {
+router.post("/login", superLoginRateLimiter, async (req, res) => {
   try {
-    const result = authenticateSuperAdmin(req.body?.identifier || req.body?.email, req.body?.password);
+    const result = await authenticateSuperAdmin(req.body?.identifier || req.body?.email, req.body?.password);
     if (!result.ok) return res.status(result.status).json({ error: result.error });
 
     if (!superTwoFactorEnabled()) {
@@ -1229,12 +1459,168 @@ router.post("/login", async (req, res) => {
     if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
       return res.status(503).json({ error: err.message });
     }
+    if (isTwoFactorDeliveryFailure(err)) {
+      return res.status(503).json(twoFactorDeliveryErrorPayload(err));
+    }
     console.error("[super/login] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
 
-router.post("/login/verify-2fa", async (req, res) => {
+// Super admin forgot password - generates reset token and sends email
+router.post("/forgot-password", superRecoveryRateLimiter, async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    if (!email) {
+      return res.status(400).json({ error: "Email is required" });
+    }
+
+    const config = await getResolvedSuperAdminConfig();
+    if (!config.email || email !== config.email) {
+      // Don't reveal whether email exists for security
+      return res.json({ ok: true, message: "If that email exists, a reset link has been sent." });
+    }
+
+    await ensureStoredSuperAdminCredential(config);
+    const challenge = createVerificationChallenge();
+    const resetLink = `${normalizePublicWebBaseUrl()}/super/login/?token=${encodeURIComponent(challenge.token)}`;
+
+    await db.none(
+      `
+      update super_admin_credentials
+      set
+        reset_token_hash = $2,
+        reset_code_hash = $3,
+        reset_expires_at = $4,
+        reset_sent_at = now(),
+        reset_used_at = null,
+        updated_at = now()
+      where lower(email) = $1
+      `,
+      [email, challenge.tokenHash, challenge.codeHash, challenge.expiresAt]
+    );
+
+    const mail = buildBrandedInfoEmail({
+      subject: "Reset your Churpay super admin password",
+      recipientName: "Super Admin",
+      headline: "Password Reset Requested",
+      intro: "Use the secure link below to reset your Churpay super admin password.",
+      statusPill: "SUPER ADMIN RESET",
+      details: [
+        ["Email", email],
+        ["Expires", new Date(challenge.expiresAt).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" })],
+      ],
+      notes: ["If you did not request this reset, you can ignore this email."],
+      actionLabel: "Reset Password",
+      actionUrl: resetLink,
+      webBaseUrl: normalizePublicWebBaseUrl(),
+    });
+    const delivery = await sendEmail({ to: email, ...mail });
+
+    if (process.env.NODE_ENV !== "production") {
+      console.log("[super/forgot-password] delivery", delivery);
+      console.log("[super/forgot-password] Reset link:", resetLink);
+    }
+
+    return res.json({ ok: true, message: "If that email exists, a reset link has been sent." });
+  } catch (err) {
+    console.error("[super/forgot-password] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/reset-password/status", superRecoveryRateLimiter, async (req, res) => {
+  try {
+    const token = String(req.query?.token || "").trim();
+    if (!token) {
+      return res.status(400).json({ error: "Reset token is required" });
+    }
+
+    const config = await getResolvedSuperAdminConfig();
+    const email = normalizeEmail(config?.email);
+    if (!email) {
+      return res.status(503).json({ error: "Super admin password reset is not configured yet." });
+    }
+
+    const credential = await loadSuperAdminCredentialResetRow(email);
+    const valid =
+      !!credential?.resetTokenHash &&
+      !credential?.resetUsedAt &&
+      !verificationExpired(credential.resetExpiresAt) &&
+      verificationTokenMatches(token, credential.resetTokenHash);
+
+    if (!valid) {
+      return res.status(401).json({ valid: false, error: "This reset link is invalid or has already been used." });
+    }
+
+    return res.json({ ok: true, valid: true });
+  } catch (err) {
+    console.error("[super/reset-password/status] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Super admin reset password - validates token and updates password
+router.post("/reset-password", superRecoveryRateLimiter, async (req, res) => {
+  try {
+    const { token, newPassword } = req.body || {};
+
+    if (!token || !newPassword) {
+      return res.status(400).json({ error: "Token and new password are required" });
+    }
+
+    if (typeof newPassword !== "string" || newPassword.length < 8) {
+      return res.status(400).json({ error: "Password must be at least 8 characters" });
+    }
+
+    const config = await getResolvedSuperAdminConfig();
+    const email = normalizeEmail(config?.email);
+    if (!email) {
+      return res.status(503).json({ error: "Super admin password reset is not configured yet." });
+    }
+
+    const credential = await loadSuperAdminCredentialResetRow(email);
+    if (!credential?.resetTokenHash) {
+      return res.status(401).json({ error: "Invalid or expired reset token" });
+    }
+
+    if (credential.resetUsedAt) {
+      return res.status(401).json({ error: "This reset link has already been used. Request a new one." });
+    }
+
+    if (verificationExpired(credential.resetExpiresAt)) {
+      return res.status(401).json({ error: "Invalid or expired reset token" });
+    }
+
+    if (!verificationTokenMatches(token, credential.resetTokenHash)) {
+      return res.status(401).json({ error: "Invalid or expired reset token" });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await db.none(
+      `
+      update super_admin_credentials
+      set
+        password_hash = $2,
+        reset_token_hash = null,
+        reset_code_hash = null,
+        reset_expires_at = null,
+        reset_sent_at = now(),
+        reset_used_at = now(),
+        updated_at = now()
+      where lower(email) = $1
+      `,
+      [email, passwordHash]
+    );
+
+    return res.json({ ok: true, message: "Password reset successful." });
+  } catch (err) {
+    console.error("[super/reset-password] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/login/verify-2fa", superLoginRateLimiter, async (req, res) => {
   try {
     const verification = await verifyLoginTwoFactorChallenge({
       challengeId: req.body?.challengeId,
@@ -1246,7 +1632,7 @@ router.post("/login/verify-2fa", async (req, res) => {
       return res.status(verification.status || 400).json({ error: verification.error, code: verification.code });
     }
 
-    const config = getSuperAdminConfig();
+    const config = await getResolvedSuperAdminConfig();
     const challengeEmail = normalizeEmail(verification.challenge?.email);
     if (!config?.email || !challengeEmail || challengeEmail !== config.email) {
       return res.status(401).json({ error: "Invalid credentials" });
@@ -1262,6 +1648,40 @@ router.post("/login/verify-2fa", async (req, res) => {
       return res.status(503).json({ error: err.message });
     }
     console.error("[super/login/verify-2fa] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/login/resend-2fa", superLoginRateLimiter, async (req, res) => {
+  try {
+    const result = await resendLoginTwoFactorChallenge({
+      challengeId: req.body?.challengeId,
+      role: "super",
+    });
+    if (!result.ok) {
+      return res.status(result.status || 400).json({ error: result.error, code: result.code });
+    }
+    const challenge = result.challenge;
+    return res.json({
+      ok: true,
+      requiresTwoFactor: true,
+      code: "TWO_FACTOR_REQUIRED",
+      twoFactor: {
+        challengeId: challenge.challengeId,
+        channel: challenge.channel,
+        emailMasked: challenge.emailMasked,
+        expiresAt: challenge.expiresAt,
+        role: challenge.role,
+      },
+    });
+  } catch (err) {
+    if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
+      return res.status(503).json({ error: err.message });
+    }
+    if (isTwoFactorDeliveryFailure(err)) {
+      return res.status(503).json(twoFactorDeliveryErrorPayload(err));
+    }
+    console.error("[super/login/resend-2fa] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -1357,6 +1777,29 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, asy
       churchId ? [churchId] : []
     );
 
+    const growthPaidRow = await db.one(
+      `
+      select
+        count(*)::int as transactions,
+        coalesce(sum(coalesce(pi.amount_gross, pi.amount)), 0)::numeric(12,2) as total,
+        coalesce(
+          sum(
+            case
+              when coalesce(pi.updated_at, pi.created_at) >= now() - interval '30 day'
+                then coalesce(pi.amount_gross, pi.amount)
+              else 0
+            end
+          ),
+          0
+        )::numeric(12,2) as month_total
+      from payment_intents pi
+      where upper(${PI_DIRECT_SOURCE_TEXT_SQL}) = 'CHURPAY_GROWTH_SUBSCRIPTION'
+        and upper(coalesce(pi.status, '')) in ('PAID', 'COMPLETE', 'COMPLETED', 'CONFIRMED', 'SUCCESS', 'SUCCESSFUL')
+        ${churchId ? "and pi.church_id = $1" : ""}
+      `,
+      churchId ? [churchId] : []
+    );
+
     const subscriptionSummary = {
       total: 0,
       active: 0,
@@ -1376,11 +1819,33 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, asy
       const subscriptionRows = await db.manyOrNone(
         `
         select
-          plan_code as "planCode",
-          status,
-          current_period_end as "currentPeriodEnd"
-        from church_subscriptions
-        ${churchId ? "where church_id = $1" : ""}
+          coalesce(
+            nullif(s.plan_code, ''),
+            case
+              when upper(coalesce(c.operations_subscription_plan, '')) in ('GROWTH_ANNUAL', 'CHURPAY_GROWTH_ANNUAL_4990') then 'GROWTH_ANNUAL'
+              else 'GROWTH_MONTHLY'
+            end
+          ) as "planCode",
+          case
+            when upper(coalesce(c.operations_subscription_status, '')) = 'ACTIVE' then 'ACTIVE'
+            when upper(coalesce(c.operations_subscription_status, '')) = 'PENDING'
+              and c.operations_subscription_started_at is not null
+              and (c.operations_subscription_current_period_end is null or c.operations_subscription_current_period_end >= now())
+              then 'TRIALING'
+            when upper(coalesce(c.operations_subscription_status, '')) = 'PAST_DUE' then 'PAST_DUE'
+            when upper(coalesce(c.operations_subscription_status, '')) = 'CANCELLED' then 'CANCELED'
+            else coalesce(s.status, 'SUSPENDED')
+          end as status,
+          coalesce(s.current_period_end, c.operations_subscription_current_period_end) as "currentPeriodEnd"
+        from churches c
+        left join lateral (
+          select *
+          from church_subscriptions latest_subscription
+          where latest_subscription.church_id = c.id
+          order by latest_subscription.updated_at desc nulls last, latest_subscription.created_at desc nulls last
+          limit 1
+        ) s on true
+        ${churchId ? "where c.id = $1" : ""}
         `,
         churchId ? [churchId] : []
       );
@@ -1483,6 +1948,51 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, asy
       whereParams
     );
 
+    const providerPayoutRows = await db.manyOrNone(
+      `
+      select
+        c.id as "churchId",
+        c.name as "churchName",
+        lower(coalesce(nullif(t.provider, ''), 'manual')) as provider,
+        count(*)::int as "transactionCount",
+        coalesce(sum(coalesce(t.amount_gross, t.amount)), 0)::numeric(12,2) as "grossAmount",
+        coalesce(sum(coalesce(t.payfast_fee_amount, 0)), 0)::numeric(12,2) as "providerFeeAmount",
+        coalesce(sum(coalesce(t.platform_fee_amount, 0)), 0)::numeric(12,2) as "churpayFeeAmount",
+        coalesce(sum(coalesce(t.church_net_amount, t.amount)), 0)::numeric(12,2) as "churchPayableAmount",
+        max(t.created_at) as "lastTransactionAt"
+      from transactions t
+      join churches c on c.id = t.church_id
+      left join payment_intents pi on pi.id = t.payment_intent_id
+      where ${whereData.length ? whereData.join(" and ") + " and " : ""}
+        ${NON_TICKET_INTENT_SQL}
+        and upper(coalesce(${PI_SOURCE_TEXT_SQL}, '')) <> 'CHURPAY_GROWTH_SUBSCRIPTION'
+        and upper(coalesce(
+          pi.status,
+          case
+            when t.provider in ('paystack', 'payfast', 'simulated', 'manual', 'cash') then 'PAID'
+            when t.provider is null then 'PAID'
+            else upper(t.provider)
+          end
+        )) in ('PAID', 'CONFIRMED', 'COMPLETED')
+      group by c.id, c.name, lower(coalesce(nullif(t.provider, ''), 'manual'))
+      order by "churchPayableAmount" desc, c.name asc
+      limit 25
+      `,
+      whereParams
+    );
+
+    const providerPayoutSummary = providerPayoutRows.reduce(
+      (acc, row) => {
+        acc.grossAmount += Number(row.grossAmount || 0);
+        acc.providerFeeAmount += Number(row.providerFeeAmount || 0);
+        acc.churpayFeeAmount += Number(row.churpayFeeAmount || 0);
+        acc.churchPayableAmount += Number(row.churchPayableAmount || 0);
+        acc.transactionCount += Number(row.transactionCount || 0);
+        return acc;
+      },
+      { grossAmount: 0, providerFeeAmount: 0, churpayFeeAmount: 0, churchPayableAmount: 0, transactionCount: 0 }
+    );
+
     const churches = await db.manyOrNone(
       `select id, name, join_code as "joinCode", created_at as "createdAt" from churches order by created_at desc limit 500`
     );
@@ -1499,18 +2009,24 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, asy
         totalTransactions: Number(totalRow.total_transactions || 0),
         totalProcessed: Number(totalRow.processed_total || 0).toFixed(2),
         totalFeesCollected: Number(totalRow.fee_total || 0).toFixed(2),
+        totalProviderFees: Number(totalRow.payfast_fee_total || 0).toFixed(2),
         totalPayfastFees: Number(totalRow.payfast_fee_total || 0).toFixed(2),
         totalSuperadminCut: Number(totalRow.superadmin_cut_total || 0).toFixed(2),
-        netPlatformRevenue: (Number(totalRow.fee_total || 0) - Number(totalRow.superadmin_cut_total || 0)).toFixed(2),
+        netPlatformRevenue: (Number(totalRow.fee_total || 0) - Number(totalRow.payfast_fee_total || 0)).toFixed(2),
         todayFeeTotal: Number(totalRow.today_fee_total || 0).toFixed(2),
         weekFeeTotal: Number(totalRow.week_fee_total || 0).toFixed(2),
         monthFeeTotal: Number(totalRow.month_fee_total || 0).toFixed(2),
         todaySuperadminCutTotal: Number(totalRow.today_superadmin_cut_total || 0).toFixed(2),
         weekSuperadminCutTotal: Number(totalRow.week_superadmin_cut_total || 0).toFixed(2),
         monthSuperadminCutTotal: Number(totalRow.month_superadmin_cut_total || 0).toFixed(2),
-        subscriptionTransactions: Number(totalRow.subscription_transactions || 0),
-        subscriptionTotal: Number(totalRow.subscription_total || 0).toFixed(2),
-        subscriptionMonthTotal: Number(totalRow.subscription_month_total || 0).toFixed(2),
+        subscriptionTransactions: Number(growthPaidRow.transactions || totalRow.subscription_transactions || 0),
+        subscriptionTotal: Number(growthPaidRow.total || totalRow.subscription_total || 0).toFixed(2),
+        subscriptionMonthTotal: Number(growthPaidRow.month_total || totalRow.subscription_month_total || 0).toFixed(2),
+        providerPayoutGross: providerPayoutSummary.grossAmount.toFixed(2),
+        providerPayoutFees: providerPayoutSummary.providerFeeAmount.toFixed(2),
+        providerPayoutChurpayFees: providerPayoutSummary.churpayFeeAmount.toFixed(2),
+        providerPayoutNetPayable: providerPayoutSummary.churchPayableAmount.toFixed(2),
+        providerPayoutTransactions: Number(providerPayoutSummary.transactionCount || 0),
         activeSubscriptions: Number(subscriptionSummary.active || 0),
         trialingSubscriptions: Number(subscriptionSummary.trialing || 0),
         pastDueSubscriptions: Number(subscriptionSummary.pastDue || 0),
@@ -1524,6 +2040,13 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, asy
         renewalsNext30Days: Number(subscriptionSummary.renewalsNext30Days || 0),
       },
       recentTransactions: recent,
+      providerPayouts: providerPayoutRows.map((row) => ({
+        ...row,
+        grossAmount: Number(row.grossAmount || 0),
+        providerFeeAmount: Number(row.providerFeeAmount || 0),
+        churpayFeeAmount: Number(row.churpayFeeAmount || 0),
+        churchPayableAmount: Number(row.churchPayableAmount || 0),
+      })),
       churches,
     });
   } catch (err) {
@@ -1550,6 +2073,7 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
     ).catch(() => false);
     const hasOpsSubCancelledAt = await hasColumn("churches", "operations_subscription_cancelled_at").catch(() => false);
     const hasOpsSubNote = await hasColumn("churches", "operations_subscription_note").catch(() => false);
+    const hasPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
 
     const where = [];
     const params = [];
@@ -1586,6 +2110,7 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
         } as "operationsSubscriptionCurrentPeriodEnd",
         ${hasOpsSubCancelledAt ? "c.operations_subscription_cancelled_at" : "null::timestamptz"} as "operationsSubscriptionCancelledAt",
         ${hasOpsSubNote ? "c.operations_subscription_note" : "null::text"} as "operationsSubscriptionNote",
+        ${hasPlatformFeeTier ? "coalesce(c.platform_fee_tier, 'ENTERPRISE')" : "'ENTERPRISE'"} as "platformFeeTier",
         c.created_at as "createdAt"
       from churches c
       ${where.length ? `where ${where.join(" and ")}` : ""}
@@ -1609,6 +2134,8 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
             trial_starts_at as "trialStartsAt",
             current_period_start as "currentPeriodStart",
             current_period_end as "currentPeriodEnd",
+            past_due_at as "pastDueAt",
+            grace_ends_at as "graceEndsAt",
             canceled_at as "canceledAt",
             created_at as "createdAt",
             updated_at as "updatedAt"
@@ -1636,12 +2163,36 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
         cancelledAt: row?.operationsSubscriptionCancelledAt,
         note: row?.operationsSubscriptionNote,
       };
-      const canonical = canonicalByChurchId.get(normalize(row?.id));
+      let canonical = canonicalByChurchId.get(normalize(row?.id));
+      // No subscription row → synthesise a 30-day auto-trial if the church is new enough.
+      if (!canonical && row?.createdAt) {
+        const createdAt = new Date(row.createdAt);
+        const trialEndsAt = new Date(createdAt.getTime() + DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS * 24 * 60 * 60 * 1000);
+        if (trialEndsAt.getTime() >= Date.now()) {
+          canonical = {
+            churchId: normalize(row.id),
+            planCode: "GROWTH_MONTHLY",
+            status: "TRIALING",
+            trialStartsAt: createdAt,
+            trialEndsAt,
+            currentPeriodStart: createdAt,
+            currentPeriodEnd: trialEndsAt,
+            pastDueAt: null,
+            graceEndsAt: null,
+            canceledAt: null,
+          };
+        }
+      }
       const churchOperationsSubscription = canonical
         ? normalizeChurchOperationsSubscriptionFromCanonical(canonical, legacySubscription)
         : normalizeChurchOperationsSubscriptionRow(legacySubscription);
+      const platformFee = readPlatformFeeConfigForTier(row?.platformFeeTier, process.env, { allowEnvOverride: false });
       return {
         ...row,
+        platformFeeTier: platformFee.tierCode,
+        platformFeeTierLabel: platformFee.tierLabel,
+        platformFeeTierDisplay: platformFee.tierDisplay,
+        platformTier: serializePlatformTierEntitlements(platformFee.tierCode),
         churchOperationsSubscription,
         operationsSubscriptionStatus: churchOperationsSubscription.status,
       };
@@ -1669,15 +2220,41 @@ router.post("/churches", requireSuperAdmin, async (req, res) => {
       desiredJoinCode: requestedJoinCode || null,
     });
     const hasActive = await hasColumn("churches", "active");
-    const row = hasActive
-      ? await db.one(
-          `insert into churches (name, join_code, active) values ($1, $2, true) returning id, name, join_code as "joinCode", coalesce(active, true) as active, created_at as "createdAt"`,
-          [name, joinCode]
-        )
-      : await db.one(
-          `insert into churches (name, join_code) values ($1, $2) returning id, name, join_code as "joinCode", true as active, created_at as "createdAt"`,
-          [name, joinCode]
-        );
+    const hasPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
+    let platformFeeTier = "ENTERPRISE";
+    if (typeof req.body?.platformFeeTier !== "undefined") {
+      const rawTier = String(req.body.platformFeeTier || "").trim();
+      const normalizedTier = parsePlatformFeeTierInput(rawTier);
+      if (!normalizedTier) {
+        return res.status(400).json({ error: "Choose a valid platform fee tier" });
+      }
+      platformFeeTier = normalizedTier;
+    }
+    const columns = ["name", "join_code"];
+    const values = ["$1", "$2"];
+    const params = [name, joinCode];
+    if (hasActive) {
+      columns.push("active");
+      values.push("true");
+    }
+    if (hasPlatformFeeTier) {
+      params.push(platformFeeTier);
+      columns.push("platform_fee_tier");
+      values.push(`$${params.length}`);
+    }
+    const row = await db.one(
+      `insert into churches (${columns.join(", ")}) values (${values.join(", ")})
+       returning id, name, join_code as "joinCode", ${hasActive ? "coalesce(active, true)" : "true"} as active,
+       ${hasPlatformFeeTier ? "platform_fee_tier" : "'ENTERPRISE'"} as "platformFeeTier",
+       created_at as "createdAt"`,
+      params
+    );
+    const platformFee = readPlatformFeeConfigForTier(row.platformFeeTier, process.env, { allowEnvOverride: false });
+    row.platformFeeTier = platformFee.tierCode;
+    row.platformFeeTierLabel = platformFee.tierLabel;
+    row.platformFeeTierDisplay = platformFee.tierDisplay;
+    row.platformTier = serializePlatformTierEntitlements(platformFee.tierCode);
+    await ensureLaunchFunds(db, row.id, ["general", "tithe"]);
 
     res.status(201).json({ church: row });
   } catch (err) {
@@ -1692,6 +2269,7 @@ router.patch("/churches/:churchId", requireSuperAdmin, async (req, res) => {
     const churchId = String(req.params.churchId || "").trim();
     if (!churchId) return res.status(400).json({ error: "Church ID is required" });
     const hasActive = await hasColumn("churches", "active");
+    const hasPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
 
     const updates = [];
     const params = [];
@@ -1716,6 +2294,17 @@ router.patch("/churches/:churchId", requireSuperAdmin, async (req, res) => {
       params.push(!!req.body.active);
     }
 
+    if (typeof req.body?.platformFeeTier !== "undefined") {
+      const rawTier = String(req.body.platformFeeTier || "").trim();
+      const tierCode = parsePlatformFeeTierInput(rawTier);
+      if (!tierCode) {
+        return res.status(400).json({ error: "Invalid platform fee tier" });
+      }
+      if (!hasPlatformFeeTier) return res.status(400).json({ error: "Platform fee tiers are not available yet" });
+      updates.push(`platform_fee_tier = $${idx++}`);
+      params.push(tierCode);
+    }
+
     if (!updates.length) return res.status(400).json({ error: "No updates supplied" });
 
     params.push(churchId);
@@ -1724,11 +2313,22 @@ router.patch("/churches/:churchId", requireSuperAdmin, async (req, res) => {
       update churches
       set ${updates.join(", ")}
       where id = $${idx}
-      returning id, name, join_code as "joinCode", ${hasActive ? "coalesce(active, true)" : "true"} as active, created_at as "createdAt"
+      returning
+        id,
+        name,
+        join_code as "joinCode",
+        ${hasActive ? "coalesce(active, true)" : "true"} as active,
+        ${hasPlatformFeeTier ? "platform_fee_tier" : "'ENTERPRISE'"} as "platformFeeTier",
+        created_at as "createdAt"
       `,
       params
     );
     if (!row) return res.status(404).json({ error: "Church not found" });
+    const platformFee = readPlatformFeeConfigForTier(row.platformFeeTier, process.env, { allowEnvOverride: false });
+    row.platformFeeTier = platformFee.tierCode;
+    row.platformFeeTierLabel = platformFee.tierLabel;
+    row.platformFeeTierDisplay = platformFee.tierDisplay;
+    row.platformTier = serializePlatformTierEntitlements(platformFee.tierCode);
     res.json({ church: row });
   } catch (err) {
     if (err?.code === "23505") return res.status(409).json({ error: "Join code already exists" });
@@ -1965,6 +2565,7 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
     ).catch(() => false);
     const hasOpsSubCancelledAt = await hasColumn("churches", "operations_subscription_cancelled_at").catch(() => false);
     const hasOpsSubNote = await hasColumn("churches", "operations_subscription_note").catch(() => false);
+    const hasPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
 
     const church = await db.oneOrNone(
       `
@@ -1987,6 +2588,7 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         } as "operationsSubscriptionCurrentPeriodEnd",
         ${hasOpsSubCancelledAt ? "c.operations_subscription_cancelled_at" : "null::timestamptz"} as "operationsSubscriptionCancelledAt",
         ${hasOpsSubNote ? "c.operations_subscription_note" : "null::text"} as "operationsSubscriptionNote",
+        ${hasPlatformFeeTier ? "coalesce(c.platform_fee_tier, 'ENTERPRISE')" : "'ENTERPRISE'"} as "platformFeeTier",
         c.created_at as "createdAt"
       from churches c
       where c.id = $1
@@ -1994,6 +2596,11 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
       [churchId]
     );
     if (!church) return res.status(404).json({ error: "Church not found" });
+    const churchPlatformFee = readPlatformFeeConfigForTier(church.platformFeeTier, process.env, { allowEnvOverride: false });
+    church.platformFeeTier = churchPlatformFee.tierCode;
+    church.platformFeeTierLabel = churchPlatformFee.tierLabel;
+    church.platformFeeTierDisplay = churchPlatformFee.tierDisplay;
+    church.platformTier = serializePlatformTierEntitlements(churchPlatformFee.tierCode);
 
     const legacySubscription = {
       status: church.operationsSubscriptionStatus,
@@ -2100,7 +2707,12 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         )
       : [];
 
-    res.json({ church, churchOperationsSubscription, funds, transactions, admins, bankAccounts });
+    const paystackStatus = await getChurchPaystackStatus(churchId).catch((err) => ({
+      connected: false,
+      error: err?.message || "Paystack status unavailable",
+    }));
+
+    res.json({ church, churchOperationsSubscription, funds, transactions, admins, bankAccounts, paystackStatus });
   } catch (err) {
     console.error("[super/church] detail error", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
@@ -2292,13 +2904,31 @@ router.patch("/churches/:churchId/operations-subscription", requireSuperAdmin, a
 
     const status = normalize(req.body?.status).toUpperCase();
     if (!status) {
-      return res.status(400).json({ error: "status is required (PAST_DUE or CANCELLED)." });
+      return res.status(400).json({ error: "status is required (PAST_DUE, GRACE, or CANCELLED)." });
     }
     if (!CHURCH_OPERATIONS_MANUAL_STATUS_VALUES.has(status)) {
-      return res.status(400).json({ error: "Super can only set status to PAST_DUE or CANCELLED." });
+      return res.status(400).json({ error: "Super can only set status to PAST_DUE, GRACE, or CANCELLED." });
     }
 
     const note = normalize(req.body?.note).slice(0, 500) || null;
+    let providerCancellation = null;
+    if (status === "CANCELLED") {
+      const currentSubscription = await loadChurchSubscription(churchId);
+      const provider = normalize(currentSubscription?.provider).toLowerCase();
+      const providerSubscriptionId = normalize(currentSubscription?.providerSubscriptionId);
+      if (provider === "paystack" && providerSubscriptionId) {
+        try {
+          providerCancellation = await disablePaystackSubscriptionByCode(providerSubscriptionId);
+        } catch (err) {
+          console.error("[super/churches/operations-subscription] Paystack disable error", err?.message || err);
+          return res.status(err?.statusCode || 502).json({
+            error: "Could not cancel the Paystack renewal. Please try again before cancelling Growth locally.",
+            code: err?.code || "PAYSTACK_SUBSCRIPTION_CANCEL_FAILED",
+          });
+        }
+      }
+    }
+    const legacyStatus = status === "GRACE" ? "PAST_DUE" : status;
     const legacyRow = await db.tx(async (t) => {
       const row = await t.oneOrNone(
         `
@@ -2325,11 +2955,11 @@ router.patch("/churches/:churchId/operations-subscription", requireSuperAdmin, a
           operations_subscription_cancelled_at as "cancelledAt",
           operations_subscription_note as note
         `,
-        [churchId, status, note]
+        [churchId, legacyStatus, note]
       );
       if (!row) return null;
 
-      const canonicalStatus = status === "CANCELLED" ? "CANCELED" : "PAST_DUE";
+      const canonicalStatus = status === "CANCELLED" ? "CANCELED" : status === "GRACE" ? "GRACE" : "PAST_DUE";
       const canonicalPlanCode = mapLegacyPlanToCanonicalCode(row?.plan);
       const canonicalPlan = churchSubscriptionPlanConfig(canonicalPlanCode);
       try {
@@ -2363,9 +2993,12 @@ router.patch("/churches/:churchId/operations-subscription", requireSuperAdmin, a
             update church_subscriptions
             set
               status = $2,
-              has_access = false,
-              past_due_at = case when $2 = 'PAST_DUE' then coalesce(past_due_at, now()) else null end,
-              grace_ends_at = case when $2 = 'PAST_DUE' then coalesce(grace_ends_at, now() + interval '7 days') else null end,
+              has_access = case
+                when $2 = 'CANCELED' and current_period_end is not null and current_period_end >= now() then true
+                else false
+              end,
+              past_due_at = case when $2 in ('PAST_DUE', 'GRACE') then coalesce(past_due_at, now()) else null end,
+              grace_ends_at = case when $2 in ('PAST_DUE', 'GRACE') then coalesce(grace_ends_at, now() + ($4::int * interval '1 day')) else null end,
               suspended_at = case when $2 = 'CANCELED' then coalesce(suspended_at, now()) else suspended_at end,
               canceled_at = case when $2 = 'CANCELED' then coalesce(canceled_at, now()) else null end,
               note = coalesce($3::text, note),
@@ -2373,7 +3006,7 @@ router.patch("/churches/:churchId/operations-subscription", requireSuperAdmin, a
               last_event_at = now()
             where church_id = $1
             `,
-            [churchId, canonicalStatus, note]
+            [churchId, canonicalStatus, note, DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS]
           );
         } else {
           await t.none(
@@ -2388,15 +3021,23 @@ router.patch("/churches/:churchId/operations-subscription", requireSuperAdmin, a
             values (
               $1, $2, $3, false,
               null, null,
-              case when $3 = 'PAST_DUE' then now() else null end,
-              case when $3 = 'PAST_DUE' then now() + interval '7 days' else null end,
+              case when $3 in ('PAST_DUE', 'GRACE') then now() else null end,
+              case when $3 in ('PAST_DUE', 'GRACE') then now() + ($7::int * interval '1 day') else null end,
               case when $3 = 'CANCELED' then now() else null end,
               case when $3 = 'CANCELED' then now() else null end,
-              'payfast', now(), now(), now(), $4,
+              'paystack', now(), now(), now(), $4,
               $5, $6
             )
             `,
-            [churchId, canonicalPlanCode, canonicalStatus, note, Number(row?.priceCents || canonicalPlan.priceCents), row?.currency || canonicalPlan.currency]
+            [
+              churchId,
+              canonicalPlanCode,
+              canonicalStatus,
+              note,
+              Number(row?.priceCents || canonicalPlan.priceCents),
+              row?.currency || canonicalPlan.currency,
+              DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
+            ]
           );
         }
       } catch (err) {
@@ -2408,12 +3049,33 @@ router.patch("/churches/:churchId/operations-subscription", requireSuperAdmin, a
 
     if (!legacyRow) return res.status(404).json({ error: "Church not found" });
     const subscription = await resolveSuperChurchOperationsSubscription(churchId, legacyRow);
-    return res.json({ ok: true, churchId, subscription });
+    return res.json({ ok: true, churchId, subscription, providerCancellation: providerCancellation ? { ok: true } : null });
   } catch (err) {
     if (err?.code === "42703") {
       return res.status(503).json({ error: "ChurPay Growth subscription is not available yet. Run migrations and retry." });
     }
     console.error("[super/churches/operations-subscription] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/churches/:churchId/operations-subscription/trial", requireSuperAdmin, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const result = await startChurchTrialSubscription({
+      churchId,
+      trialDays: DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
+      actorType: "SUPER",
+      actorId: req.superAdmin?.email || null,
+    });
+    const subscription = normalizeChurchOperationsSubscriptionFromCanonical(result);
+    return res.json({ ok: true, churchId, subscription });
+  } catch (err) {
+    if (err?.code === "SUBSCRIPTION_NOT_READY" || err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "ChurPay Growth subscription is not available yet. Run migrations and retry." });
+    }
+    console.error("[super/churches/trial] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -2430,6 +3092,16 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
     let idx = 1;
     const hasOnboardingEmailVerification = await hasColumn("church_onboarding_requests", "admin_email_verified");
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts");
+    const hasOnboardingSubscriptionPlan = await hasColumn("church_onboarding_requests", "subscription_plan_code").catch(() => false);
+    const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
+    const hasBankProofFreshnessConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "bank_proof_freshness_confirmed_at"
+    ).catch(() => false);
+    const hasOnboardingProfileDetails = await hasColumn(
+      "church_onboarding_requests",
+      "church_address_line1"
+    ).catch(() => false);
     const hasOnboardingPayfastActivation = await hasColumn(
       "church_onboarding_requests",
       "payfast_connect_requested"
@@ -2442,9 +3114,22 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
     }
 
     if (search) {
-      where.push(
-        `(coalesce(r.church_name, '') ilike $${idx} or coalesce(r.admin_full_name, '') ilike $${idx} or coalesce(r.admin_email, '') ilike $${idx} or coalesce(r.admin_phone, '') ilike $${idx} or coalesce(r.requested_join_code, '') ilike $${idx})`
-      );
+      const searchColumns = [
+        "r.church_name",
+        "r.admin_full_name",
+        "r.admin_email",
+        "r.admin_phone",
+        "r.requested_join_code",
+      ];
+      if (hasOnboardingProfileDetails) {
+        searchColumns.push(
+          "r.church_contact_name",
+          "r.church_contact_email",
+          "r.pastor_full_name",
+          "r.pastor_email"
+        );
+      }
+      where.push(`(${searchColumns.map((column) => `coalesce(${column}, '') ilike $${idx}`).join(" or ")})`);
       params.push(`%${search}%`);
       idx++;
     }
@@ -2460,6 +3145,33 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
         r.id,
         r.church_name as "churchName",
         r.requested_join_code as "requestedJoinCode",
+        ${
+          hasOnboardingProfileDetails
+            ? `r.church_address_line1 as "churchAddressLine1",
+        r.church_address_line2 as "churchAddressLine2",
+        r.church_city as "churchCity",
+        r.church_province as "churchProvince",
+        r.church_postal_code as "churchPostalCode",
+        r.church_country as "churchCountry",
+        r.church_contact_name as "churchContactName",
+        r.church_contact_phone as "churchContactPhone",
+        r.church_contact_email as "churchContactEmail",
+        r.pastor_full_name as "pastorFullName",
+        r.pastor_phone as "pastorPhone",
+        r.pastor_email as "pastorEmail",`
+            : `null::text as "churchAddressLine1",
+        null::text as "churchAddressLine2",
+        null::text as "churchCity",
+        null::text as "churchProvince",
+        null::text as "churchPostalCode",
+        null::text as "churchCountry",
+        null::text as "churchContactName",
+        null::text as "churchContactPhone",
+        null::text as "churchContactEmail",
+        null::text as "pastorFullName",
+        null::text as "pastorPhone",
+        null::text as "pastorEmail",`
+        }
         r.admin_full_name as "adminFullName",
         r.admin_phone as "adminPhone",
         r.admin_email as "adminEmail",
@@ -2495,6 +3207,11 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
         null::text as "payfastConnectStatus",
         null::timestamptz as "payfastConnectedAt",`
         }
+        ${
+          hasBankProofFreshnessConfirmed
+            ? 'r.bank_proof_freshness_confirmed_at as "bankProofFreshnessConfirmedAt",'
+            : 'null::timestamptz as "bankProofFreshnessConfirmedAt",'
+        }
         r.created_at as "createdAt",
         r.updated_at as "updatedAt"
       from church_onboarding_requests r
@@ -2526,9 +3243,24 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
     if (!requestId) return res.status(400).json({ error: "requestId is required" });
     const hasOnboardingEmailVerification = await hasColumn("church_onboarding_requests", "admin_email_verified");
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts");
+    const hasOnboardingSubscriptionPlan = await hasColumn(
+      "church_onboarding_requests",
+      "subscription_plan_code"
+    ).catch(() => false);
+    const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(
+      () => false
+    );
     const hasOnboardingPayfastActivation = await hasColumn(
       "church_onboarding_requests",
       "payfast_connect_requested"
+    ).catch(() => false);
+    const hasBankProofFreshnessConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "bank_proof_freshness_confirmed_at"
+    ).catch(() => false);
+    const hasOnboardingProfileDetails = await hasColumn(
+      "church_onboarding_requests",
+      "church_address_line1"
     ).catch(() => false);
 
     const row = await db.oneOrNone(
@@ -2537,6 +3269,33 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
         r.id,
         r.church_name as "churchName",
         r.requested_join_code as "requestedJoinCode",
+        ${
+          hasOnboardingProfileDetails
+            ? `r.church_address_line1 as "churchAddressLine1",
+        r.church_address_line2 as "churchAddressLine2",
+        r.church_city as "churchCity",
+        r.church_province as "churchProvince",
+        r.church_postal_code as "churchPostalCode",
+        r.church_country as "churchCountry",
+        r.church_contact_name as "churchContactName",
+        r.church_contact_phone as "churchContactPhone",
+        r.church_contact_email as "churchContactEmail",
+        r.pastor_full_name as "pastorFullName",
+        r.pastor_phone as "pastorPhone",
+        r.pastor_email as "pastorEmail",`
+            : `null::text as "churchAddressLine1",
+        null::text as "churchAddressLine2",
+        null::text as "churchCity",
+        null::text as "churchProvince",
+        null::text as "churchPostalCode",
+        null::text as "churchCountry",
+        null::text as "churchContactName",
+        null::text as "churchContactPhone",
+        null::text as "churchContactEmail",
+        null::text as "pastorFullName",
+        null::text as "pastorPhone",
+        null::text as "pastorEmail",`
+        }
         r.admin_full_name as "adminFullName",
         r.admin_phone as "adminPhone",
         r.admin_email as "adminEmail",
@@ -2550,12 +3309,27 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
         r.approved_admin_member_id as "approvedAdminMemberId",
         r.created_at as "createdAt",
         r.updated_at as "updatedAt",
+        ${
+          hasOnboardingSubscriptionPlan
+            ? 'r.subscription_plan_code as "subscriptionPlanCode",'
+            : `'GROWTH_MONTHLY'::text as "subscriptionPlanCode",`
+        }
+        ${
+          hasOnboardingLaunchFunds
+            ? 'r.launch_funds as "launchFunds",'
+            : `'["general","tithe"]'::jsonb as "launchFunds",`
+        }
         r.cipc_filename as "cipcFilename",
         r.cipc_mime as "cipcMime",
         octet_length(r.cipc_document) as "cipcBytes",
         r.bank_confirmation_filename as "bankConfirmationFilename",
         r.bank_confirmation_mime as "bankConfirmationMime",
         octet_length(r.bank_confirmation_document) as "bankConfirmationBytes",
+        ${
+          hasBankProofFreshnessConfirmed
+            ? 'r.bank_proof_freshness_confirmed_at as "bankProofFreshnessConfirmedAt",'
+            : 'null::timestamptz as "bankProofFreshnessConfirmedAt",'
+        }
         ${
           hasOnboardingPayfastActivation
             ? 'coalesce(r.payfast_connect_requested, false) as "payfastConnectRequested",'
@@ -2730,9 +3504,18 @@ router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res
       "church_onboarding_requests",
       "payfast_connect_requested"
     ).catch(() => false);
+    const hasBankProofFreshnessConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "bank_proof_freshness_confirmed_at"
+    ).catch(() => false);
+    const hasOnboardingProfileDetails = await hasColumn(
+      "church_onboarding_requests",
+      "church_address_line1"
+    ).catch(() => false);
 
     const rawBankAccounts = req.body?.bankAccounts;
     const shouldUpdateBankAccounts = Array.isArray(rawBankAccounts);
+    const shouldUpdateBankProofFreshness = typeof req.body?.bankProofFreshnessConfirmed !== "undefined";
     const hasPayfastPayload =
       typeof req.body?.activatePayments !== "undefined" ||
       typeof req.body?.payfastConnectRequested !== "undefined" ||
@@ -2746,6 +3529,33 @@ router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res
           r.id,
           r.church_name as "churchName",
           r.requested_join_code as "requestedJoinCode",
+          ${
+            hasOnboardingProfileDetails
+              ? `r.church_address_line1 as "churchAddressLine1",
+          r.church_address_line2 as "churchAddressLine2",
+          r.church_city as "churchCity",
+          r.church_province as "churchProvince",
+          r.church_postal_code as "churchPostalCode",
+          r.church_country as "churchCountry",
+          r.church_contact_name as "churchContactName",
+          r.church_contact_phone as "churchContactPhone",
+          r.church_contact_email as "churchContactEmail",
+          r.pastor_full_name as "pastorFullName",
+          r.pastor_phone as "pastorPhone",
+          r.pastor_email as "pastorEmail",`
+              : `null::text as "churchAddressLine1",
+          null::text as "churchAddressLine2",
+          null::text as "churchCity",
+          null::text as "churchProvince",
+          null::text as "churchPostalCode",
+          null::text as "churchCountry",
+          null::text as "churchContactName",
+          null::text as "churchContactPhone",
+          null::text as "churchContactEmail",
+          null::text as "pastorFullName",
+          null::text as "pastorPhone",
+          null::text as "pastorEmail",`
+          }
           r.admin_full_name as "adminFullName",
           r.admin_phone as "adminPhone",
           r.admin_email as "adminEmail",
@@ -2765,6 +3575,11 @@ router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res
           r.bank_confirmation_filename as "bankConfirmationFilename",
           r.bank_confirmation_mime as "bankConfirmationMime",
           octet_length(r.bank_confirmation_document) as "bankConfirmationBytes",
+          ${
+            hasBankProofFreshnessConfirmed
+              ? 'r.bank_proof_freshness_confirmed_at as "bankProofFreshnessConfirmedAt",'
+              : 'null::timestamptz as "bankProofFreshnessConfirmedAt",'
+          }
           ${
             hasOnboardingPayfastActivation
               ? 'coalesce(r.payfast_connect_requested, false) as "payfastConnectRequested",'
@@ -2845,6 +3660,54 @@ router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res
         params.push(value);
       }
 
+      const textProfileFields = [
+        ["churchAddressLine1", "church_address_line1", true],
+        ["churchAddressLine2", "church_address_line2", false],
+        ["churchCity", "church_city", true],
+        ["churchProvince", "church_province", true],
+        ["churchPostalCode", "church_postal_code", false],
+        ["churchCountry", "church_country", true],
+        ["churchContactName", "church_contact_name", true],
+        ["pastorFullName", "pastor_full_name", true],
+      ];
+      const phoneProfileFields = [
+        ["churchContactPhone", "church_contact_phone", true],
+        ["pastorPhone", "pastor_phone", true],
+      ];
+      const emailProfileFields = [
+        ["churchContactEmail", "church_contact_email", true],
+        ["pastorEmail", "pastor_email", true],
+      ];
+
+      const hasProfilePayload = [...textProfileFields, ...phoneProfileFields, ...emailProfileFields].some(
+        ([key]) => typeof req.body?.[key] !== "undefined"
+      );
+      if (hasProfilePayload && !hasOnboardingProfileDetails) {
+        throw new Error("Onboarding profile details upgrade in progress. Run migrations and retry.");
+      }
+
+      for (const [key, column, required] of textProfileFields) {
+        if (typeof req.body?.[key] === "undefined") continue;
+        const value = normalize(req.body[key]);
+        if (required && !value) throw new Error(`${key} is required`);
+        updates.push(`${column} = $${idx++}`);
+        params.push(value || null);
+      }
+      for (const [key, column, required] of phoneProfileFields) {
+        if (typeof req.body?.[key] === "undefined") continue;
+        const value = normalizePhone(req.body[key]);
+        if (required && !value) throw new Error(`${key} must be a valid phone number`);
+        updates.push(`${column} = $${idx++}`);
+        params.push(value || null);
+      }
+      for (const [key, column, required] of emailProfileFields) {
+        if (typeof req.body?.[key] === "undefined") continue;
+        const value = normalizeEmail(req.body[key]);
+        if (required && !value) throw new Error(`${key} must be a valid email`);
+        updates.push(`${column} = $${idx++}`);
+        params.push(value || null);
+      }
+
       if (typeof req.body?.adminFullName !== "undefined") {
         const value = normalize(req.body.adminFullName);
         if (!value) throw new Error("adminFullName is required");
@@ -2878,6 +3741,14 @@ router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res
         updates.push(`admin_email_verification_attempts = 0`);
       }
 
+      if (shouldUpdateBankProofFreshness) {
+        if (!hasBankProofFreshnessConfirmed) {
+          throw new Error("bank proof freshness upgrade in progress. Run migrations and retry.");
+        }
+        const confirmed = isTruthy(req.body?.bankProofFreshnessConfirmed);
+        updates.push(`bank_proof_freshness_confirmed_at = ${confirmed ? "coalesce(bank_proof_freshness_confirmed_at, now())" : "null"}`);
+      }
+
       let updatedRow = null;
       if (updates.length) {
         updatedRow = await t.one(
@@ -2898,7 +3769,7 @@ router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res
 
       if (hasPayfastPayload) {
         if (!hasOnboardingPayfastActivation) {
-          throw new Error("PayFast onboarding activation upgrade in progress. Run migrations and retry.");
+          throw new Error("Payment activation upgrade in progress. Run migrations and retry.");
         }
 
         const requestedRaw =
@@ -2921,7 +3792,7 @@ router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res
           const plainMerchantKey = normalize(req.body?.payfastMerchantKey);
           if (plainMerchantKey) {
             if (!hasSecretEncryptionKey()) {
-              throw new Error("PAYFAST_CREDENTIAL_ENCRYPTION_KEY is missing on server");
+              throw new Error("PAYMENT_CREDENTIAL_ENCRYPTION_KEY is missing on server");
             }
             nextMerchantKeyEncrypted = encryptSecret(plainMerchantKey);
           }
@@ -2932,7 +3803,7 @@ router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res
           const plainPassphrase = normalize(req.body?.payfastPassphrase);
           if (plainPassphrase) {
             if (!hasSecretEncryptionKey()) {
-              throw new Error("PAYFAST_CREDENTIAL_ENCRYPTION_KEY is missing on server");
+              throw new Error("PAYMENT_CREDENTIAL_ENCRYPTION_KEY is missing on server");
             }
             nextPassphraseEncrypted = encryptSecret(plainPassphrase);
           }
@@ -2957,7 +3828,7 @@ router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res
           );
         } else {
           if (!nextMerchantId || !nextMerchantKeyEncrypted) {
-            throw new Error("payfastMerchantId and payfastMerchantKey are required when Activate Payments is enabled");
+            throw new Error("Payment merchant ID and merchant key are required when Activate Payments is enabled");
           }
           await t.none(
             `
@@ -3086,8 +3957,11 @@ router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res
     if (message.includes("upgrade in progress")) {
       return res.status(503).json({ error: message });
     }
-    if (message.includes("PAYFAST_CREDENTIAL_ENCRYPTION_KEY")) {
-      return res.status(500).json({ error: "Server misconfigured: PAYFAST_CREDENTIAL_ENCRYPTION_KEY missing" });
+    if (
+      message.includes("PAYFAST_CREDENTIAL_ENCRYPTION_KEY") ||
+      message.includes("PAYMENT_CREDENTIAL_ENCRYPTION_KEY")
+    ) {
+      return res.status(500).json({ error: "Server misconfigured: payment credential encryption key missing" });
     }
     console.error("[super/church-onboarding] patch error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
@@ -3109,6 +3983,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     const hasOnboardingPasswordHash = await hasColumn("church_onboarding_requests", "admin_password_hash");
     const hasOnboardingEmailVerification = await hasColumn("church_onboarding_requests", "admin_email_verified");
     const hasOnboardingTerms = await hasColumn("church_onboarding_requests", "terms_version").catch(() => false);
+    const hasOnboardingSubscriptionPlan = await hasColumn("church_onboarding_requests", "subscription_plan_code").catch(() => false);
     const hasChurchTerms = await hasColumn("churches", "terms_version").catch(() => false);
     const hasOnboardingCookie = await hasColumn("church_onboarding_requests", "cookie_consent_version").catch(
       () => false
@@ -3116,6 +3991,18 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     const hasChurchCookie = await hasColumn("churches", "cookie_consent_version").catch(() => false);
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts");
     const hasChurchBankAccounts = await hasTable("church_bank_accounts");
+    const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
+    const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
+    const hasChurchLogoUrl = await hasColumn("churches", "logo_url").catch(() => false);
+    const hasOnboardingProfileDetails = await hasColumn(
+      "church_onboarding_requests",
+      "church_address_line1"
+    ).catch(() => false);
+    const hasChurchProfileDetails = await hasColumn("churches", "address_line1").catch(() => false);
+    const hasBankProofFreshnessConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "bank_proof_freshness_confirmed_at"
+    ).catch(() => false);
     const hasOnboardingPayfastActivation = await hasColumn(
       "church_onboarding_requests",
       "payfast_connect_requested"
@@ -3133,6 +4020,11 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           r.admin_email,
           ${hasOnboardingPasswordHash ? "r.admin_password_hash" : "null::text as admin_password_hash"},
           ${hasOnboardingEmailVerification ? "coalesce(r.admin_email_verified, false) as admin_email_verified" : "true as admin_email_verified"},
+          ${
+            hasOnboardingSubscriptionPlan
+              ? "r.subscription_plan_code,"
+              : "'GROWTH_MONTHLY'::text as subscription_plan_code,"
+          }
           ${hasOnboardingTerms ? "r.terms_accepted_at, r.terms_version," : "null::timestamptz as terms_accepted_at, null::int as terms_version,"}
           ${
             hasOnboardingCookie
@@ -3143,6 +4035,48 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
             hasOnboardingPayfastActivation
               ? "coalesce(r.payfast_connect_requested, false) as payfast_connect_requested, r.payfast_merchant_id, r.payfast_merchant_key, r.payfast_passphrase,"
               : "false as payfast_connect_requested, null::text as payfast_merchant_id, null::text as payfast_merchant_key, null::text as payfast_passphrase,"
+          }
+          ${
+            hasOnboardingLogo
+              ? "r.church_logo_document, r.church_logo_filename, r.church_logo_mime,"
+              : "null::bytea as church_logo_document, null::text as church_logo_filename, null::text as church_logo_mime,"
+          }
+          ${
+            hasOnboardingLaunchFunds
+              ? "r.launch_funds,"
+              : `'["general","tithe"]'::jsonb as launch_funds,`
+          }
+          ${
+            hasOnboardingProfileDetails
+              ? `r.church_address_line1,
+          r.church_address_line2,
+          r.church_city,
+          r.church_province,
+          r.church_postal_code,
+          r.church_country,
+          r.church_contact_name,
+          r.church_contact_phone,
+          r.church_contact_email,
+          r.pastor_full_name,
+          r.pastor_phone,
+          r.pastor_email,`
+              : `null::text as church_address_line1,
+          null::text as church_address_line2,
+          null::text as church_city,
+          null::text as church_province,
+          null::text as church_postal_code,
+          null::text as church_country,
+          null::text as church_contact_name,
+          null::text as church_contact_phone,
+          null::text as church_contact_email,
+          null::text as pastor_full_name,
+          null::text as pastor_phone,
+          null::text as pastor_email,`
+          }
+          ${
+            hasBankProofFreshnessConfirmed
+              ? "r.bank_proof_freshness_confirmed_at,"
+              : "null::timestamptz as bank_proof_freshness_confirmed_at,"
           }
           r.verification_status,
           r.approved_church_id,
@@ -3159,11 +4093,22 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       }
       const originalStatus = String(request.verification_status || "").toLowerCase();
 
+      if (hasOnboardingBankAccounts) {
+        const onboardingBankCount = await t.one(
+          `select count(*)::int as count from church_onboarding_bank_accounts where request_id = $1`,
+          [requestId]
+        );
+        if (Number(onboardingBankCount?.count || 0) > 0 && !request.bank_proof_freshness_confirmed_at) {
+          return { bankProofFreshnessPending: true };
+        }
+      }
+
       const churchName = overrideChurchName || normalize(request.church_name);
       if (!churchName) throw new Error("Church name is required to approve");
 
+      const legacyPayfastActivationRetired = true;
       let payfastActivation = null;
-      if (hasOnboardingPayfastActivation && request.payfast_connect_requested) {
+      if (!legacyPayfastActivationRetired && hasOnboardingPayfastActivation && request.payfast_connect_requested) {
         const merchantId = normalize(request.payfast_merchant_id);
         let merchantKey = "";
         let passphrase = "";
@@ -3172,7 +4117,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           passphrase = normalize(decryptSecret(request.payfast_passphrase));
         } catch (_err) {
           const failedMessage =
-            "PayFast credentials could not be decrypted. Confirm PAYFAST_CREDENTIAL_ENCRYPTION_KEY and retry.";
+            "Payment credentials could not be decrypted. Confirm the server encryption key and retry.";
           await t.none(
             `
             update church_onboarding_requests
@@ -3190,7 +4135,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
 
         if (!merchantId || !merchantKey) {
           const failedMessage =
-            "PayFast activation is enabled but credentials are incomplete. Update merchant details and retry approval.";
+            "Payment activation is enabled but credentials are incomplete. Update merchant details and retry approval.";
           await t.none(
             `
             update church_onboarding_requests
@@ -3289,9 +4234,64 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
         );
       }
 
+      if (hasChurchLogoUrl) {
+        const logoUrl = onboardingLogoDataUrl(request.church_logo_document, request.church_logo_mime);
+        if (logoUrl) {
+          await t.none(
+            `
+            update churches
+            set logo_url = $2, updated_at = now()
+            where id = $1
+            `,
+            [churchId, logoUrl]
+          );
+        }
+      }
+
+      if (hasChurchProfileDetails && hasOnboardingProfileDetails) {
+        await t.none(
+          `
+          update churches
+          set
+            address_line1 = nullif($2, ''),
+            address_line2 = nullif($3, ''),
+            city = nullif($4, ''),
+            province = nullif($5, ''),
+            postal_code = nullif($6, ''),
+            country = nullif($7, ''),
+            contact_name = nullif($8, ''),
+            contact_phone = nullif($9, ''),
+            contact_email = nullif($10, ''),
+            pastor_full_name = nullif($11, ''),
+            pastor_phone = nullif($12, ''),
+            pastor_email = nullif($13, ''),
+            updated_at = now()
+          where id = $1
+          `,
+          [
+            churchId,
+            normalize(request.church_address_line1),
+            normalize(request.church_address_line2),
+            normalize(request.church_city),
+            normalize(request.church_province),
+            normalize(request.church_postal_code),
+            normalize(request.church_country) || "South Africa",
+            normalize(request.church_contact_name),
+            normalizePhone(request.church_contact_phone) || normalize(request.church_contact_phone),
+            normalizeEmail(request.church_contact_email) || normalize(request.church_contact_email),
+            normalize(request.pastor_full_name),
+            normalizePhone(request.pastor_phone) || normalize(request.pastor_phone),
+            normalizeEmail(request.pastor_email) || normalize(request.pastor_email),
+          ]
+        );
+      }
+
+      await ensureLaunchFunds(t, churchId, request.launch_funds);
+
       const adminFullName = overrideAdminFullName || normalize(request.admin_full_name);
       const adminPhone = overrideAdminPhone || normalizePhone(request.admin_phone);
       const adminEmail = overrideAdminEmail || normalizeEmail(request.admin_email);
+      let bankAccountsCopied = false;
 
       if (hasOnboardingBankAccounts && hasChurchBankAccounts) {
         const accounts = await t.manyOrNone(
@@ -3311,6 +4311,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
         );
 
         if (accounts.length) {
+          bankAccountsCopied = true;
           // On approval, treat onboarding-provided bank accounts as the source of truth.
           await t.none(`delete from church_bank_accounts where church_id = $1`, [churchId]);
           for (const account of accounts) {
@@ -3413,8 +4414,13 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           adminEmail: adminEmail || null,
           adminFullName: adminFullName || null,
           requestedJoinCode: request.requested_join_code || null,
-          payfastActivationRequested: !!request.payfast_connect_requested,
+          payfastActivationRequested: false,
           payfastConnected: !!payfastActivation,
+          subscriptionPlanCode: request.subscription_plan_code || "GROWTH_MONTHLY",
+          paymentsActivationRequested: bankAccountsCopied,
+          paymentSetupLabel: bankAccountsCopied
+            ? "Direct settlement requested"
+            : "Not requested",
         },
       };
     });
@@ -3422,12 +4428,21 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     if (result?.notFound) return res.status(404).json({ error: "Onboarding request not found" });
     if (result?.payfastFailed) {
       return res.status(409).json({
-        error: result.payfastError || "PayFast activation failed. Update credentials and retry approval.",
-        code: "PAYFAST_CONNECT_FAILED",
+        error: result.payfastError || "Payment activation failed. Update credentials and retry approval.",
+        code: "PAYMENT_CONNECT_FAILED",
       });
     }
     if (result?.verificationPending) {
-      return res.status(409).json({ error: "Admin email must be verified before onboarding approval" });
+      return res.status(409).json({
+        error: "Admin email must be verified before onboarding approval",
+        code: "ONBOARDING_ADMIN_EMAIL_NOT_VERIFIED",
+      });
+    }
+    if (result?.bankProofFreshnessPending) {
+      return res.status(409).json({
+        error: "Bank proof freshness must be confirmed before direct settlement onboarding approval",
+        code: "ONBOARDING_BANK_PROOF_FRESHNESS_REQUIRED",
+      });
     }
 
     let email = null;
@@ -3437,7 +4452,11 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           to: result.meta.adminEmail,
           adminFullName: result.meta.adminFullName,
           churchName: result.church?.name,
+          churchId: result.church?.id,
           joinCode: result.church?.joinCode,
+          subscriptionPlanCode: result.meta.subscriptionPlanCode,
+          paymentsActivationRequested: result.meta.paymentsActivationRequested,
+          paymentSetupLabel: result.meta.paymentSetupLabel,
           requestId,
           approvedAt: result.request?.verifiedAt,
           temporaryPassword: result.admin?.temporaryPassword || null,
@@ -3451,7 +4470,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     return res.json({ ...result, email });
   } catch (err) {
     if (String(err?.code || "") === "PAYFAST_CREDENTIAL_ENCRYPTION_KEY_MISSING") {
-      return res.status(500).json({ error: "Server misconfigured: PAYFAST_CREDENTIAL_ENCRYPTION_KEY missing" });
+      return res.status(500).json({ error: "Server misconfigured: payment credential encryption key missing" });
     }
     if (String(err?.message || "").toLowerCase().includes("required")) {
       return res.status(400).json({ error: err.message });
@@ -3742,12 +4761,7 @@ router.patch("/bookings/demo/:bookingId", requireSuperAdmin, async (req, res) =>
             bookingId: row?.id || "",
             webBaseUrl: normalizeWebBaseUrl(),
           });
-          await sendEmail({
-            to: recipient,
-            subject: customerEmail.subject,
-            text: customerEmail.text,
-            html: customerEmail.html,
-          });
+          await sendEmail({ to: recipient, ...customerEmail });
         } catch (emailErr) {
           console.error("[super/bookings] status email failed", emailErr?.message || emailErr, emailErr?.stack);
         }
@@ -3837,6 +4851,7 @@ router.get("/jobs", requireSuperAdmin, async (req, res) => {
     const status = JOB_STATUS.has(statusRaw) ? statusRaw : "";
     const search = normalize(req.query.search);
     const churchId = normalize(req.query.churchId);
+    const scope = normalize(req.query.scope).toLowerCase();
     const limit = Math.min(Math.max(Number(req.query.limit || 50), 1), 200);
     const offset = Math.max(Number(req.query.offset || 0), 0);
 
@@ -3855,6 +4870,16 @@ router.get("/jobs", requireSuperAdmin, async (req, res) => {
       where.push(`j.church_id = $${idx}`);
       params.push(churchId);
       idx += 1;
+    }
+
+    if (scope) {
+      if (["church", "churches"].includes(scope)) {
+        where.push(`j.church_id is not null`);
+      } else if (["churpay", "company", "platform"].includes(scope)) {
+        where.push(`j.church_id is null`);
+      } else {
+        return res.status(400).json({ error: "scope must be church or churpay" });
+      }
     }
 
     if (search) {
@@ -4065,6 +5090,15 @@ router.patch("/jobs/:jobId", requireSuperAdmin, async (req, res) => {
     );
     if (!existing) return res.status(404).json({ error: "Job advert not found" });
 
+    if (existing.churchId) {
+      const allowedChurchJobFields = new Set(["status", "publishedAt"]);
+      const suppliedFields = Object.keys(req.body || {});
+      const hasDisallowedField = suppliedFields.some((field) => !allowedChurchJobFields.has(field));
+      if (hasDisallowedField) {
+        return res.status(403).json({ error: "Church job adverts can only be reviewed from Super. Edit them from the church admin portal." });
+      }
+    }
+
     const sets = [];
     const params = [];
     let idx = 1;
@@ -4255,12 +5289,271 @@ router.delete("/jobs/:jobId", requireSuperAdmin, async (req, res) => {
   }
 });
 
+const SUPER_PAYOUT_STATUSES = new Set(["PENDING", "SUCCESS", "FAILED", "REVERSED", "ALL"]);
+
+function normalizeSuperPayoutStatus(value) {
+  const status = String(value || "ALL").trim().toUpperCase();
+  return SUPER_PAYOUT_STATUSES.has(status) ? status : "ALL";
+}
+
+function serializeSuperPayout(row = {}) {
+  return {
+    id: row.id,
+    churchId: row.churchId || row.church_id,
+    churchName: row.churchName || row.church_name,
+    status: row.status || "UNKNOWN",
+    amountZar: Number(Number(row.amountZar ?? row.amount_zar ?? 0).toFixed(2)),
+    grossProcessedAmount: Number(Number(row.grossProcessedAmount ?? row.gross_processed_amount ?? row.amountZar ?? row.amount_zar ?? 0).toFixed(2)),
+    providerFeeAmount: Number(Number(row.providerFeeAmount ?? row.provider_fee_amount ?? 0).toFixed(2)),
+    platformFeeAmount: Number(Number(row.platformFeeAmount ?? row.platform_fee_amount ?? 0).toFixed(2)),
+    netToChurchAmount: Number(Number(row.netToChurchAmount ?? row.net_to_church_amount ?? 0).toFixed(2)),
+    settlementDate: row.settlementDate || row.settlement_date || null,
+    initiatedAt: row.initiatedAt || row.initiated_at || null,
+    settledAt: row.settledAt || row.settled_at || null,
+    bankName: row.bankName || row.bank_name || null,
+    bankAccountLast4: row.bankAccountLast4 || row.bank_account_last4 || null,
+    recipientName: row.recipientName || row.recipient_name || null,
+    paystackTransferCode: row.paystackTransferCode || row.paystack_transfer_code || null,
+    transactionCount: Number(row.transactionCount ?? row.transaction_count ?? 0),
+    failureReason: row.failureReason || row.failure_reason || null,
+  };
+}
+
+const SUPER_PAYOUT_MONEY_SELECT = `
+  coalesce(sum(coalesce(tx.platform_fee_amount,0)), p.platform_fee_amount, 0)::numeric(14,2) as "platformFeeAmount",
+  (
+    coalesce(
+      nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric,
+      p.amount_zar * 100
+    ) / 100
+  )::numeric(14,2) as "grossProcessedAmount",
+  greatest(
+    (
+      coalesce(
+        nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric,
+        p.amount_zar * 100
+      ) -
+      coalesce(
+        nullif(p.paystack_event_json #>> '{data,effective_amount}', '')::numeric,
+        nullif(p.paystack_event_json #>> '{data,total_amount}', '')::numeric,
+        nullif(p.paystack_event_json #>> '{data,amount}', '')::numeric,
+        p.amount_zar * 100
+      )
+    ) / 100,
+    0
+  )::numeric(14,2) as "providerFeeAmount"
+`;
+
+router.get("/payouts/anomalies", requireSuperAdmin, async (_req, res) => {
+  try {
+    const overdue = await db.any(
+      `
+      select
+        p.id,
+        p.church_id as "churchId",
+        c.name as "churchName",
+        p.status,
+        p.amount_zar as "amountZar",
+        ${SUPER_PAYOUT_MONEY_SELECT},
+        p.net_to_church_amount as "netToChurchAmount",
+        p.settlement_date as "settlementDate",
+        p.initiated_at as "initiatedAt",
+        p.settled_at as "settledAt",
+        p.bank_name as "bankName",
+        p.bank_account_last4 as "bankAccountLast4",
+        p.recipient_name as "recipientName",
+        p.paystack_transfer_code as "paystackTransferCode",
+        p.failure_reason as "failureReason",
+        count(cpt.id)::int as "transactionCount"
+      from church_payouts p
+      join churches c on c.id = p.church_id
+      left join church_payout_transactions cpt on cpt.payout_id = p.id
+      left join transactions tx on tx.id = cpt.transaction_id
+      where p.status = 'PENDING'
+        and coalesce(p.settlement_date, p.created_at::date) < (now()::date - interval '3 days')::date
+      group by p.id, c.name
+      order by coalesce(p.settlement_date, p.created_at::date) asc
+      limit 100
+      `
+    );
+    const failed = await db.any(
+      `
+      select
+        p.id,
+        p.church_id as "churchId",
+        c.name as "churchName",
+        p.status,
+        p.amount_zar as "amountZar",
+        ${SUPER_PAYOUT_MONEY_SELECT},
+        p.net_to_church_amount as "netToChurchAmount",
+        p.settlement_date as "settlementDate",
+        p.initiated_at as "initiatedAt",
+        p.settled_at as "settledAt",
+        p.bank_name as "bankName",
+        p.bank_account_last4 as "bankAccountLast4",
+        p.recipient_name as "recipientName",
+        p.paystack_transfer_code as "paystackTransferCode",
+        p.failure_reason as "failureReason",
+        count(cpt.id)::int as "transactionCount"
+      from church_payouts p
+      join churches c on c.id = p.church_id
+      left join church_payout_transactions cpt on cpt.payout_id = p.id
+      left join transactions tx on tx.id = cpt.transaction_id
+      where p.status in ('FAILED','REVERSED')
+        and p.updated_at >= now() - interval '7 days'
+      group by p.id, c.name
+      order by p.updated_at desc
+      limit 100
+      `
+    );
+    const drift = await db.any(
+      `
+      select
+        p.id,
+        p.church_id as "churchId",
+        c.name as "churchName",
+        p.status,
+        p.amount_zar as "amountZar",
+        ${SUPER_PAYOUT_MONEY_SELECT},
+        p.net_to_church_amount as "netToChurchAmount",
+        p.settlement_date as "settlementDate",
+        p.initiated_at as "initiatedAt",
+        p.settled_at as "settledAt",
+        p.bank_name as "bankName",
+        p.bank_account_last4 as "bankAccountLast4",
+        p.recipient_name as "recipientName",
+        p.paystack_transfer_code as "paystackTransferCode",
+        p.failure_reason as "failureReason",
+        count(cpt.id)::int as "transactionCount",
+        abs(coalesce(sum(cpt.amount_share_zar),0) - p.net_to_church_amount)::numeric(14,2) as "driftAmountZar"
+      from church_payouts p
+      join churches c on c.id = p.church_id
+      left join church_payout_transactions cpt on cpt.payout_id = p.id
+      left join transactions tx on tx.id = cpt.transaction_id
+      group by p.id, c.name
+      having abs(coalesce(sum(cpt.amount_share_zar),0) - p.net_to_church_amount) > 1
+      order by "driftAmountZar" desc
+      limit 100
+      `
+    );
+
+    return res.json({
+      overdue: overdue.map(serializeSuperPayout),
+      failed: failed.map(serializeSuperPayout),
+      drift: drift.map((row) => ({ ...serializeSuperPayout(row), driftAmountZar: Number(row.driftAmountZar || 0) })),
+    });
+  } catch (err) {
+    console.error("[super/payouts/anomalies] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/payouts", requireSuperAdmin, async (req, res) => {
+  try {
+    const status = normalizeSuperPayoutStatus(req.query.status);
+    const churchSearch = typeof req.query.churchSearch === "string" ? req.query.churchSearch.trim() : "";
+    const from = parseDate(req.query.from, false);
+    const to = parseDate(req.query.to, true);
+    const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 500);
+    const offset = Math.max(Number(req.query.offset || 0), 0);
+    const where = ["1=1"];
+    const params = [];
+    let idx = 1;
+
+    if (status !== "ALL") {
+      where.push(`p.status = $${idx}`);
+      params.push(status);
+      idx += 1;
+    }
+    if (churchSearch) {
+      where.push(`c.name ilike $${idx}`);
+      params.push(`%${churchSearch}%`);
+      idx += 1;
+    }
+    if (from) {
+      where.push(`coalesce(p.settlement_date::timestamptz, p.created_at) >= $${idx}`);
+      params.push(from);
+      idx += 1;
+    }
+    if (to) {
+      where.push(`coalesce(p.settlement_date::timestamptz, p.created_at) <= $${idx}`);
+      params.push(to);
+      idx += 1;
+    }
+
+    const rows = await db.any(
+      `
+      select
+        p.id,
+        p.church_id as "churchId",
+        c.name as "churchName",
+        p.status,
+        p.amount_zar as "amountZar",
+        ${SUPER_PAYOUT_MONEY_SELECT},
+        p.net_to_church_amount as "netToChurchAmount",
+        p.settlement_date as "settlementDate",
+        p.initiated_at as "initiatedAt",
+        p.settled_at as "settledAt",
+        p.bank_name as "bankName",
+        p.bank_account_last4 as "bankAccountLast4",
+        p.recipient_name as "recipientName",
+        p.paystack_transfer_code as "paystackTransferCode",
+        p.failure_reason as "failureReason",
+        count(cpt.id)::int as "transactionCount"
+      from church_payouts p
+      join churches c on c.id = p.church_id
+      left join church_payout_transactions cpt on cpt.payout_id = p.id
+      left join transactions tx on tx.id = cpt.transaction_id
+      where ${where.join(" and ")}
+      group by p.id, c.name
+      order by coalesce(p.settlement_date, p.created_at::date) desc, p.created_at desc
+      limit $${idx} offset $${idx + 1}
+      `,
+      [...params, limit, offset]
+    );
+    const countRow = await db.one(
+      `
+      select count(*)::int as count
+      from church_payouts p
+      join churches c on c.id = p.church_id
+      where ${where.join(" and ")}
+      `,
+      params
+    );
+    const summaryRows = await db.any(
+      `
+      select status, count(*)::int as count, coalesce(sum(net_to_church_amount),0)::numeric(14,2) as total
+      from church_payouts
+      where date_trunc('month', coalesce(settlement_date::timestamptz, created_at)) = date_trunc('month', now())
+      group by status
+      `
+    );
+    const summary = { settled: { count: 0, totalZar: 0 }, pending: { count: 0, totalZar: 0 }, byStatus: {} };
+    for (const row of summaryRows) {
+      const totalZar = Number(Number(row.total || 0).toFixed(2));
+      summary.byStatus[row.status] = { count: Number(row.count || 0), totalZar };
+      if (row.status === "SUCCESS") summary.settled = { count: Number(row.count || 0), totalZar };
+      if (row.status === "PENDING") summary.pending = { count: Number(row.count || 0), totalZar };
+    }
+
+    return res.json({
+      payouts: rows.map(serializeSuperPayout),
+      summary,
+      meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+    });
+  } catch (err) {
+    console.error("[super/payouts] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/transactions", requireSuperAdmin, async (req, res) => {
   try {
     const churchId = typeof req.query.churchId === "string" && req.query.churchId.trim() ? req.query.churchId.trim() : null;
     const fundId = typeof req.query.fundId === "string" && req.query.fundId.trim() ? req.query.fundId.trim() : null;
     const provider = typeof req.query.provider === "string" && req.query.provider.trim() ? req.query.provider.trim() : null;
-    const status = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : null;
+    const statusParam = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : "PAID";
+    const status = String(statusParam).toUpperCase() === "ALL" ? null : statusParam;
     const source = typeof req.query.source === "string" && req.query.source.trim() ? req.query.source.trim() : null;
     const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
     const from = parseDate(req.query.from, false);
@@ -4348,7 +5641,8 @@ router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
     const churchId = typeof req.query.churchId === "string" && req.query.churchId.trim() ? req.query.churchId.trim() : null;
     const fundId = typeof req.query.fundId === "string" && req.query.fundId.trim() ? req.query.fundId.trim() : null;
     const provider = typeof req.query.provider === "string" && req.query.provider.trim() ? req.query.provider.trim() : null;
-    const status = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : null;
+    const statusParam = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : "PAID";
+    const status = String(statusParam).toUpperCase() === "ALL" ? null : statusParam;
     const source = typeof req.query.source === "string" && req.query.source.trim() ? req.query.source.trim() : null;
     const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
     const from = parseDate(req.query.from, false);
@@ -4411,7 +5705,7 @@ router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
       "reference",
       "donationAmount",
       "feeAmount",
-      "payfastFeeAmount",
+      "providerFeeAmount",
       "churchNetAmount",
       "totalCharged",
       "superadminCutAmount",
@@ -4527,10 +5821,186 @@ router.get("/funds", requireSuperAdmin, async (req, res) => {
   }
 });
 
+router.get("/projects", requireSuperAdmin, async (req, res) => {
+  try {
+    const hasProjects = await hasTable("church_projects").catch(() => false);
+    if (!hasProjects) return res.json({ projects: [], meta: { count: 0, returned: 0 } });
+
+    const status = normalize(req.query.status).toUpperCase();
+    const churchId = normalize(req.query.churchId);
+    const search = normalize(req.query.search);
+    const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 300);
+    const offset = Math.max(Number(req.query.offset || 0), 0);
+    const where = ["1=1"];
+    const params = [];
+    let idx = 1;
+
+    if (status) {
+      where.push(`upper(coalesce(cp.status, 'DRAFT')) = $${idx++}`);
+      params.push(status);
+    }
+    if (churchId) {
+      where.push(`cp.church_id = $${idx++}`);
+      params.push(churchId);
+    }
+    if (search) {
+      where.push(`(cp.title ilike $${idx} or cp.summary ilike $${idx} or c.name ilike $${idx} or f.name ilike $${idx})`);
+      params.push(`%${search}%`);
+      idx++;
+    }
+
+    const countRow = await db.one(
+      `
+      select count(*)::int as count
+      from church_projects cp
+      join churches c on c.id = cp.church_id
+      left join funds f on f.id = cp.fund_id
+      where ${where.join(" and ")}
+      `,
+      params
+    );
+
+    const rows = await db.manyOrNone(
+      `
+      with project_giving as (
+        select
+          cp.id as project_id,
+          coalesce(sum(coalesce(t.amount, 0))::numeric, 0) as raised_amount
+        from church_projects cp
+        left join transactions t
+          on t.church_id = cp.church_id
+         and cp.fund_id is not null
+         and t.fund_id = cp.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where 1=1
+          and upper(coalesce(
+            pi.status,
+            case
+              when t.provider in ('paystack', 'payfast', 'simulated', 'manual', 'cash') then 'PAID'
+              when t.provider is null then 'PAID'
+              else upper(t.provider)
+            end
+          )) in ('PAID', 'CONFIRMED', 'COMPLETED')
+        group by cp.id
+      )
+      select
+        cp.id,
+        cp.church_id as "churchId",
+        c.name as "churchName",
+        c.join_code as "joinCode",
+        cp.title,
+        cp.summary,
+        cp.story,
+        cp.cover_image_url as "coverImageUrl",
+        coalesce(cp.image_urls, '[]'::jsonb) as "imageUrls",
+        cp.review_comment as "reviewComment",
+        coalesce(cp.review_criteria, '{}'::jsonb) as "reviewCriteria",
+        cp.reviewed_at as "reviewedAt",
+        cp.starts_at as "startsAt",
+        cp.ends_at as "endsAt",
+        coalesce(cp.target_amount, 0)::numeric as "targetAmount",
+        coalesce(pg.raised_amount, 0)::numeric as "raisedAmount",
+        upper(coalesce(cp.status, 'DRAFT')) as status,
+        upper(coalesce(cp.visibility, 'PUBLIC')) as visibility,
+        cp.created_at as "createdAt",
+        cp.approved_at as "approvedAt",
+        f.id as "fundId",
+        f.name as "fundName",
+        f.code as "fundCode"
+      from church_projects cp
+      join churches c on c.id = cp.church_id
+      left join funds f on f.id = cp.fund_id
+      left join project_giving pg on pg.project_id = cp.id
+      where ${where.join(" and ")}
+      order by
+        case upper(coalesce(cp.status, 'DRAFT')) when 'PENDING' then 0 when 'APPROVED' then 1 else 2 end,
+        cp.created_at desc
+      limit $${idx} offset $${idx + 1}
+      `,
+      [...params, limit, offset]
+    );
+
+    res.json({
+      projects: rows.map((row) => ({
+        ...row,
+        targetAmount: Number(row.targetAmount || 0),
+        raisedAmount: Number(row.raisedAmount || 0),
+      })),
+      meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+    });
+  } catch (err) {
+    console.error("[super/projects] list error", err?.message || err, err?.stack);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/projects/:id", requireSuperAdmin, async (req, res) => {
+  try {
+    const id = normalize(req.params.id);
+    if (!id) return res.status(400).json({ error: "Project ID is required" });
+    const action = normalize(req.body?.action).toUpperCase();
+    if (!["APPROVE", "REJECT", "ARCHIVE"].includes(action)) {
+      return res.status(400).json({ error: "Project action must be approve, reject, or archive" });
+    }
+    const reviewComment = normalize(req.body?.reviewComment).slice(0, 2000);
+    const criteriaInput =
+      req.body?.reviewCriteria && typeof req.body.reviewCriteria === "object" && !Array.isArray(req.body.reviewCriteria)
+        ? req.body.reviewCriteria
+        : {};
+    const reviewCriteria = {
+      pictures: !!criteriaInput.pictures,
+      details: !!criteriaInput.details,
+      target: !!criteriaInput.target,
+      fund: !!criteriaInput.fund,
+      publicFit: !!criteriaInput.publicFit,
+    };
+    if (action === "REJECT" && !reviewComment) {
+      return res.status(400).json({ error: "Add a review comment so the church knows what to fix." });
+    }
+    const existing = await db.oneOrNone("select id, title from church_projects where id=$1", [id]);
+    if (!existing) return res.status(404).json({ error: "Project not found" });
+
+    const nextStatus = action === "APPROVE" ? "APPROVED" : action === "REJECT" ? "PENDING" : "ARCHIVED";
+    const actor = req.user?.email || req.user?.id || "super";
+    const row = await db.one(
+      `
+      update church_projects
+      set
+        status = $2,
+        approved_at = case when $2 = 'APPROVED' then now() else approved_at end,
+        approved_by = case when $2 = 'APPROVED' and $3::uuid is not null then $3::uuid else approved_by end,
+        review_comment = $4,
+        review_criteria = $5::jsonb,
+        reviewed_at = now(),
+        reviewed_by = case when $3::uuid is not null then $3::uuid else reviewed_by end,
+        updated_at = now()
+      where id = $1
+      returning id, title, status, review_comment as "reviewComment", review_criteria as "reviewCriteria", reviewed_at as "reviewedAt", updated_at as "updatedAt"
+      `,
+      [
+        id,
+        nextStatus,
+        /^[0-9a-fA-F-]{36}$/.test(String(req.user?.id || "")) ? req.user.id : null,
+        reviewComment || null,
+        JSON.stringify(reviewCriteria),
+      ]
+    );
+    console.info("[super/projects] status", { id, status: nextStatus, actor });
+    res.json({ project: row });
+  } catch (err) {
+    console.error("[super/projects] update error", err?.message || err, err?.stack);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.patch("/funds/:id", requireSuperAdmin, async (req, res) => {
   try {
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ error: "Fund ID is required" });
+
+    const existing = await db.oneOrNone(`select id, code from funds where id = $1`, [id]);
+    if (!existing) return res.status(404).json({ error: "Fund not found" });
+    const isRequiredFund = ["general", "tithe"].includes(String(existing.code || "").trim().toLowerCase());
 
     const sets = [];
     const params = [];
@@ -4546,13 +6016,20 @@ router.patch("/funds/:id", requireSuperAdmin, async (req, res) => {
     if (typeof req.body?.code !== "undefined") {
       const code = String(req.body.code || "").trim().toLowerCase();
       if (!code) return res.status(400).json({ error: "Fund code is required" });
+      if (isRequiredFund && code !== String(existing.code || "").trim().toLowerCase()) {
+        return res.status(400).json({ error: "General Offering and Tithe fund codes cannot be changed" });
+      }
       sets.push(`code = $${idx++}`);
       params.push(code);
     }
 
     if (typeof req.body?.active !== "undefined") {
+      const requestedActive = !["false", "0", "no", "off"].includes(String(req.body.active).trim().toLowerCase());
+      if (isRequiredFund && requestedActive === false) {
+        return res.status(400).json({ error: "General Offering and Tithe are required funds and cannot be disabled" });
+      }
       sets.push(`active = $${idx++}`);
-      params.push(!!req.body.active);
+      params.push(requestedActive);
     }
 
     if (!sets.length) return res.status(400).json({ error: "No updates supplied" });
@@ -4567,7 +6044,6 @@ router.patch("/funds/:id", requireSuperAdmin, async (req, res) => {
       `,
       params
     );
-    if (!row) return res.status(404).json({ error: "Fund not found" });
     res.json({ fund: row });
   } catch (err) {
     if (err?.code === "23505") return res.status(409).json({ error: "Fund code already exists for this church" });
@@ -5124,7 +6600,7 @@ router.post("/members/:memberId/password-reset", requireSuperAdmin, async (req, 
       webBaseUrl: normalizeWebBaseUrl(),
     });
 
-    const delivery = await sendEmail({ to: email, subject: mail.subject, text: mail.text, html: mail.html });
+    const delivery = await sendEmail({ to: email, ...mail });
 
     return res.json({
       ok: true,
@@ -5150,6 +6626,10 @@ router.get("/settings", requireSuperAdmin, async (_req, res) => {
         authMax: Number(process.env.AUTH_RATE_LIMIT_MAX || 30),
       },
       webhooks: {
+        paymentNotifyUrl:
+          process.env.PAYSTACK_NOTIFY_URL || process.env.PAYMENT_NOTIFY_URL || process.env.PAYFAST_NOTIFY_URL || "",
+        providerNotifyUrl:
+          process.env.PAYSTACK_NOTIFY_URL || process.env.PAYMENT_NOTIFY_URL || process.env.PAYFAST_NOTIFY_URL || "",
         payfastNotifyUrl: process.env.PAYFAST_NOTIFY_URL || "",
       },
       maintenanceMode: process.env.MAINTENANCE_MODE === "1",
@@ -5158,6 +6638,7 @@ router.get("/settings", requireSuperAdmin, async (_req, res) => {
         propertyId: analyticsConfig.propertyId || null,
         configured: !!analyticsConfig.configured,
       },
+      platformTiers: serializePlatformTierCatalog(),
     },
   });
 });

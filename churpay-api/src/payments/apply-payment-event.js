@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { db } from "../db.js";
 import { createNotification } from "../notifications.js";
 import { sendEmail } from "../email-delivery.js";
+import { buildBrandedInfoEmail } from "../email-branding.js";
 import { shouldTrackExternalDonorIntent, upsertChurchDonor } from "../church-donors.js";
 import {
   applySubscriptionPaymentEvent,
@@ -17,11 +18,14 @@ import {
   resolvePublicBaseUrl,
 } from "../event-tickets.js";
 import { buildGrowthSubscriptionConfirmationEmail } from "../subscription-email.js";
-import { sendPaymentSuccessNotification, sendPaymentFailedNotification } from "../payment-notification-email.js";
+import {
+  buildSuperAdminPaymentSuccessNotifications,
+  sendPaymentSuccessNotification,
+  sendPaymentFailedNotification,
+} from "../payment-notification-email.js";
 import { createReceiptToken } from "../routes.receipts.js";
+import { readPlatformFeeConfig } from "../platform-fees.js";
 
-const DEFAULT_PLATFORM_FEE_FIXED = 2.5;
-const DEFAULT_PLATFORM_FEE_PCT = 0.0075;
 const DEFAULT_SUPERADMIN_CUT_PCT = 1.0;
 const CHURPAY_GROWTH_SUBSCRIPTION_SOURCE = "CHURPAY_GROWTH_SUBSCRIPTION";
 const CHURCH_EVENT_TICKET_SOURCE = "EVENT_TICKET";
@@ -65,17 +69,45 @@ function extractPayfastToken(params) {
   return "";
 }
 
+function extractPaystackAuthorization(params) {
+  const authorization = params?.authorization && typeof params.authorization === "object" ? params.authorization : {};
+  const customer = params?.customer && typeof params.customer === "object" ? params.customer : {};
+  const reusable = authorization?.reusable === true || String(authorization?.reusable || "").toLowerCase() === "true";
+  return {
+    authorizationCode: normalize(authorization.authorization_code || authorization.authorizationCode),
+    email: normalize(customer.email || params?.customer_email || params?.email),
+    signature: normalize(authorization.signature),
+    cardType: normalize(authorization.card_type || authorization.cardType),
+    brand: normalize(authorization.brand),
+    last4: normalize(authorization.last4).replace(/\D/g, "").slice(-4),
+    expMonth: normalize(authorization.exp_month || authorization.expMonth),
+    expYear: normalize(authorization.exp_year || authorization.expYear),
+    reusable,
+  };
+}
+
+function extractPaystackSubscriptionCode(params) {
+  const subscription = params?.subscription && typeof params.subscription === "object" ? params.subscription : {};
+  const plan = params?.plan && typeof params.plan === "object" ? params.plan : {};
+  return normalize(
+    subscription.subscription_code ||
+      subscription.subscriptionCode ||
+      params?.subscription_code ||
+      params?.subscriptionCode ||
+      plan.subscription_code ||
+      plan.subscriptionCode
+  );
+}
+
 function isGrowthSubscriptionSource(value) {
   return normalize(value).toUpperCase() === CHURPAY_GROWTH_SUBSCRIPTION_SOURCE;
 }
 
 function readFeeConfig() {
-  const fixed = Number(process.env.PLATFORM_FEE_FIXED ?? DEFAULT_PLATFORM_FEE_FIXED);
-  const pct = Number(process.env.PLATFORM_FEE_PCT ?? DEFAULT_PLATFORM_FEE_PCT);
+  const platformFee = readPlatformFeeConfig();
   const superPct = Number(process.env.SUPERADMIN_CUT_PCT ?? DEFAULT_SUPERADMIN_CUT_PCT);
   return {
-    fixed: Number.isFinite(fixed) ? fixed : DEFAULT_PLATFORM_FEE_FIXED,
-    pct: Number.isFinite(pct) ? pct : DEFAULT_PLATFORM_FEE_PCT,
+    ...platformFee,
     superPct: Number.isFinite(superPct) ? superPct : DEFAULT_SUPERADMIN_CUT_PCT,
   };
 }
@@ -234,83 +266,56 @@ function buildEventTicketReceiptEmail({ recipientName, eventRow, quantity, unitP
     "ChurPay",
   ].filter(Boolean);
 
-  const html = [
-    '<!doctype html><html><head><meta charset="utf-8" />',
-    '<meta name="viewport" content="width=device-width, initial-scale=1" />',
-    `<title>${escapeHtml(`Ticket receipt: ${eventTitle}`)}</title></head>`,
-    '<body style="margin:0;padding:0;background:#f2f6fb;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">',
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f6fb;padding:24px 10px;">',
-    '<tr><td align="center">',
-    '<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #d7e4f2;">',
-    '<tr><td style="padding:18px 24px;background:linear-gradient(135deg,#0f2f57 0%,#00a9c0 100%);">',
-    '<p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#cde8ff;">ChurPay Event Ticket</p>',
-    `<h1 style="margin:8px 0 0;font-size:24px;line-height:1.25;color:#ffffff;">${escapeHtml(eventTitle)}</h1>`,
-    "</td></tr>",
-    '<tr><td style="padding:22px 24px 10px;">',
-    `<p style="margin:0 0 10px;font-size:16px;color:#0f172a;">Hi ${escapeHtml(safeName)}, your ticket purchase is confirmed.</p>`,
-    '<p style="margin:0;font-size:14px;color:#52607a;">Use the QR ticket below for venue check-in.</p>',
-    "</td></tr>",
-    '<tr><td style="padding:0 24px 12px;">',
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d8e5f3;border-radius:14px;background:#f8fbff;">',
-    '<tr><td style="padding:14px 16px;">',
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">',
-    `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">When</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:600;">${escapeHtml(whenLabel)}</td></tr>`,
-    venue
-      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Venue</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:600;">${escapeHtml(venue)}</td></tr>`
-      : "",
-    `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Tickets</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:600;">${qty}</td></tr>`,
-    unit != null
-      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Ticket price</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:600;">R ${escapeHtml(unit.toFixed(2))}</td></tr>`
-      : "",
-    total != null
-      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Total paid</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:700;">R ${escapeHtml(total.toFixed(2))}</td></tr>`
-      : "",
-    reference
-      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Reference</td><td align="right" style="padding:4px 0;font-size:14px;color:#0f172a;font-weight:600;">${escapeHtml(reference)}</td></tr>`
-      : "",
-    "</table>",
-    "</td></tr></table>",
-    "</td></tr>",
-    ticket
-      ? [
-          '<tr><td style="padding:4px 24px 22px;">',
-          '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed #8ac5dc;border-radius:14px;background:#ffffff;">',
-          '<tr><td align="center" style="padding:18px 16px;">',
-          '<p style="margin:0 0 8px;font-size:13px;color:#52607a;letter-spacing:0.5px;text-transform:uppercase;">Ticket code</p>',
-          `<p style="margin:0 0 14px;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:1px;color:#08345a;">${escapeHtml(
-            ticket.ticketCode || "N/A"
-          )}</p>`,
-          ticket.qrImageUrl
-            ? `<img src="${escapeHtml(
-                ticket.qrImageUrl
-              )}" alt="Event ticket QR code" width="220" height="220" style="display:block;margin:0 auto 12px;border:1px solid #d8e5f3;border-radius:12px;background:#fff;" />`
-            : "",
-          '<p style="margin:0;font-size:13px;color:#52607a;">Present this QR code at check-in.</p>',
-          ticket.webTicketUrl
-            ? `<p style="margin:12px 0 0;"><a href="${escapeHtml(
-                ticket.webTicketUrl
-              )}" style="display:inline-block;padding:10px 14px;border-radius:999px;background:#00a9c0;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;">Open web ticket</a></p>`
-            : "",
-          "</td></tr></table>",
-          "</td></tr>",
-        ]
-          .filter(Boolean)
-          .join("")
-      : "",
-    '<tr><td style="padding:0 24px 24px;">',
-    '<p style="margin:0;font-size:13px;color:#64748b;">Keep this email as proof of purchase.</p>',
-    "</td></tr>",
-    "</table>",
-    "</td></tr></table>",
-    "</body></html>",
-  ]
-    .filter(Boolean)
-    .join("");
+  const ticketHtml = ticket
+    ? [
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 0;border:2px dashed #0CA896;border-radius:16px;background:#F6F7F5;">',
+        '<tr><td align="center" style="padding:18px 16px;">',
+        '<p style="margin:0 0 8px;font-size:12px;color:#6F756E;letter-spacing:1px;text-transform:uppercase;font-weight:800;">Ticket code</p>',
+        `<p style="margin:0 0 14px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:1px;color:#111111;">${escapeHtml(
+          ticket.ticketCode || "N/A"
+        )}</p>`,
+        ticket.qrImageUrl
+          ? `<img src="${escapeHtml(
+              ticket.qrImageUrl
+            )}" alt="Event ticket QR code" width="220" height="220" style="display:block;margin:0 auto 12px;border:1px solid #E4E6E1;border-radius:14px;background:#fff;" />`
+          : "",
+        '<p style="margin:0;font-size:13px;color:#6F756E;">Present this QR code at check-in.</p>',
+        ticket.webTicketUrl
+          ? `<p style="margin:12px 0 0;"><a href="${escapeHtml(
+              ticket.webTicketUrl
+            )}" style="display:inline-block;padding:10px 16px;border-radius:999px;background:#0CA896;color:#ffffff;text-decoration:none;font-size:13px;font-weight:800;">Open web ticket</a></p>`
+          : "",
+        "</td></tr></table>",
+      ]
+        .filter(Boolean)
+        .join("")
+    : "";
+
+  const mail = buildBrandedInfoEmail({
+    subject: `Ticket receipt: ${eventTitle}`,
+    recipientName: safeName,
+    headline: "Ticket Purchase Confirmed",
+    intro: `Your ticket purchase is confirmed for ${eventTitle}.`,
+    statusPill: "EVENT TICKET",
+    details: [
+      ["When", whenLabel],
+      venue ? ["Venue", venue] : null,
+      ["Tickets", String(qty)],
+      unit != null ? ["Ticket price", `R ${unit.toFixed(2)}`] : null,
+      total != null ? ["Amount", `R ${total.toFixed(2)}`] : null,
+      reference ? ["Reference", reference] : null,
+    ].filter(Boolean),
+    notes: ["Keep this email as proof of purchase and check-in."],
+    extraHtml: ticketHtml,
+    actionLabel: ticket?.webTicketUrl ? "Open web ticket" : "",
+    actionUrl: ticket?.webTicketUrl || "",
+    webBaseUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
+  });
 
   return {
-    subject: `Ticket receipt: ${eventTitle}`,
+    subject: mail.subject,
     text: lines.join("\n"),
-    html,
+    html: mail.html,
   };
 }
 
@@ -761,6 +766,28 @@ async function resolveTransactionFundIdTx(t, churchId, preferredFundId = null) {
     if (preferredRow?.id) return preferredRow.id;
   }
 
+  const requiredFunds = [
+    { code: "general", name: "General Offering" },
+    { code: "tithe", name: "Tithe" },
+  ];
+
+  for (const fund of requiredFunds) {
+    await t.none(
+      `insert into funds (church_id, code, name, active)
+       values ($1, $2, $3, true)
+       on conflict (church_id, code)
+       do update set
+         active=true,
+         name=case
+           when nullif(trim(coalesce(funds.name, '')), '') is null
+             or lower(trim(coalesce(funds.name, ''))) in ('general giving', 'general')
+           then excluded.name
+           else funds.name
+         end`,
+      [normalizedChurchId, fund.code, fund.name]
+    );
+  }
+
   const general = await t.oneOrNone(
     "select id from funds where church_id=$1 and lower(code)='general' and coalesce(active, true)=true limit 1",
     [normalizedChurchId]
@@ -772,15 +799,6 @@ async function resolveTransactionFundIdTx(t, churchId, preferredFundId = null) {
     [normalizedChurchId]
   );
   if (anyActive?.id) return anyActive.id;
-
-  try {
-    await t.none("insert into funds (church_id, code, name, active) values ($1, 'general', 'General Offering', true)", [
-      normalizedChurchId,
-    ]);
-  } catch (err) {
-    if (err?.code !== "23505") throw err;
-    await t.none("update funds set active=true where church_id=$1 and lower(code)='general'", [normalizedChurchId]);
-  }
 
   const createdGeneral = await t.oneOrNone(
     "select id from funds where church_id=$1 and lower(code)='general' limit 1",
@@ -804,7 +822,7 @@ function makeEventType(event, status) {
 }
 
 async function recordPaymentEventTx(t, event, intent, status, occurredAt, params) {
-  const provider = normalize(event?.provider).toLowerCase() || "payfast";
+  const provider = normalize(event?.provider).toLowerCase() || "paystack";
   const providerEventId = normalize(event?.providerEventId || event?.providerRef || "");
   const eventType = makeEventType(event, status);
   const bodyPayload = params && typeof params === "object" ? params : {};
@@ -919,18 +937,27 @@ export async function applyPaymentEvent(event) {
   if (!event || typeof event !== "object") {
     throw makeApplyError("payment event is required", 400);
   }
-  if (normalize(event.provider).toLowerCase() !== "payfast") {
+  const provider = normalize(event.provider).toLowerCase() || "paystack";
+  if (!["payfast", "paystack"].includes(provider)) {
     throw makeApplyError("unsupported payment provider", 400);
   }
+  const providerDisplayName = provider === "paystack" ? "Paystack" : "Legacy provider";
 
   const payloadParams =
     (event.payload && typeof event.payload === "object" ? event.payload : null) ||
     (event.metadata?.rawParams && typeof event.metadata.rawParams === "object" ? event.metadata.rawParams : {});
   const normalizedStatus = toIntentStatus(event.status);
   const occurredAt = normalizeOccurredAt(event.occurredAt);
-  const providerRef = normalize(event.providerRef || payloadParams?.pf_payment_id) || null;
-  const payfastToken = extractPayfastToken(payloadParams);
-  const planCode = normalizeChurchSubscriptionPlanCode(payloadParams?.custom_str2 || null);
+  const providerRef = normalize(event.providerRef || payloadParams?.pf_payment_id || payloadParams?.id || payloadParams?.reference) || null;
+  const payfastToken = provider === "payfast" ? extractPayfastToken(payloadParams) : "";
+  const paystackAuthorization = provider === "paystack" ? extractPaystackAuthorization(payloadParams) : null;
+  const paystackSubscriptionCode = provider === "paystack" ? extractPaystackSubscriptionCode(payloadParams) : "";
+  const planCode = normalizeChurchSubscriptionPlanCode(
+    payloadParams?.custom_str2 ||
+      event?.metadata?.paystackMetadata?.planCode ||
+      event?.metadata?.paystackMetadata?.plan_code ||
+      null
+  );
 
   const txResult = await db.tx(async (t) => {
     let intent = null;
@@ -965,8 +992,8 @@ export async function applyPaymentEvent(event) {
     if (!intent && recurring && normalizedStatus === "PAID") {
       if (providerRef) {
         const alreadyTx = await t.oneOrNone(
-          "select id from transactions where provider='payfast' and provider_payment_id=$1 limit 1",
-          [providerRef]
+          "select id from transactions where provider=$1 and provider_payment_id=$2 limit 1",
+          [provider, providerRef]
         );
         if (alreadyTx) {
           const evt = await recordPaymentEventTx(t, event, null, normalizedStatus, occurredAt, payloadParams);
@@ -1066,9 +1093,9 @@ export async function applyPaymentEvent(event) {
           churchId: fallbackChurchId,
           eventType: subscriptionEventType,
           planCode,
-          provider: "payfast",
+          provider,
           providerPaymentId: providerRef || mPaymentId || event?.providerEventId || null,
-          providerSubscriptionId: payfastToken || null,
+          providerSubscriptionId: paystackSubscriptionCode || payfastToken || null,
           eventKey: buildSubscriptionEventKey({
             eventType: subscriptionEventType,
             providerPaymentId: providerRef || mPaymentId || event?.providerEventId || null,
@@ -1078,6 +1105,7 @@ export async function applyPaymentEvent(event) {
           payload: {
             mPaymentId,
             pfPaymentId: providerRef,
+            paystackSubscriptionCode: paystackSubscriptionCode || null,
             customStr2: payloadParams?.custom_str2 || null,
             customStr3: payloadParams?.custom_str3 || null,
             fallbackMode: true,
@@ -1135,7 +1163,7 @@ export async function applyPaymentEvent(event) {
           update payment_intents
           set
             status='PAID',
-            provider='payfast',
+            provider=$7,
             provider_payment_id=$2,
             payfast_fee_amount=$3,
             church_net_amount=$4,
@@ -1150,7 +1178,8 @@ export async function applyPaymentEvent(event) {
             payfastFeeAmount,
             churchNetAmount,
             mPaymentId,
-            JSON.stringify({ webhookSource: "payfast", providerEventId: event.providerEventId || null }),
+            JSON.stringify({ webhookSource: provider, providerEventId: event.providerEventId || null }),
+            provider,
           ]
         );
 
@@ -1158,9 +1187,9 @@ export async function applyPaymentEvent(event) {
           churchId: intent.church_id,
           eventType: "PAYMENT_OK",
           planCode,
-          provider: "payfast",
+          provider,
           providerPaymentId: providerRef || intent.id,
-          providerSubscriptionId: payfastToken || null,
+          providerSubscriptionId: paystackSubscriptionCode || payfastToken || null,
           eventKey: buildSubscriptionEventKey({
             eventType: "PAYMENT_OK",
             providerPaymentId: providerRef,
@@ -1170,6 +1199,7 @@ export async function applyPaymentEvent(event) {
           payload: {
             mPaymentId,
             pfPaymentId: providerRef,
+            paystackSubscriptionCode: paystackSubscriptionCode || null,
             customStr2: payloadParams?.custom_str2 || null,
             customStr3: payloadParams?.custom_str3 || null,
           },
@@ -1209,7 +1239,7 @@ export async function applyPaymentEvent(event) {
         update payment_intents
         set
           status='PAID',
-          provider='payfast',
+          provider=$8,
           provider_payment_id=$2,
           payfast_fee_amount=$3,
           church_net_amount=$4,
@@ -1225,8 +1255,9 @@ export async function applyPaymentEvent(event) {
           payfastFeeAmount,
           churchNetAmount,
           mPaymentId,
-          JSON.stringify({ webhookSource: "payfast", providerEventId: event.providerEventId || null }),
+          JSON.stringify({ webhookSource: provider, providerEventId: event.providerEventId || null }),
           transactionFundId,
+          provider,
         ]
       );
 
@@ -1291,7 +1322,7 @@ export async function applyPaymentEvent(event) {
             intent.payer_type || "member",
             intent.m_payment_id,
             intent.channel || "app",
-            "payfast",
+            provider,
             providerRef,
           ]
         );
@@ -1357,6 +1388,11 @@ export async function applyPaymentEvent(event) {
           update recurring_givings
           set
             payfast_token = coalesce(payfast_token, nullif($2, '')),
+            provider = coalesce(provider, $4),
+            paystack_authorization_code = coalesce(paystack_authorization_code, nullif($5, '')),
+            paystack_authorization_email = coalesce(paystack_authorization_email, nullif($6, '')),
+            paystack_authorization_signature = coalesce(paystack_authorization_signature, nullif($7, '')),
+            paystack_last_reference = case when $4 = 'paystack' then $8 else paystack_last_reference end,
             cycles_completed = greatest(coalesce(cycles_completed, 0), $3),
             status = case
               when coalesce(status, '') in ('CANCELLED', 'FAILED') then status
@@ -1364,10 +1400,30 @@ export async function applyPaymentEvent(event) {
               else 'ACTIVE'
             end,
             last_charged_at = now(),
+            next_billing_date = case
+              when coalesce(cycles, 0) > 0 and greatest(coalesce(cycles_completed, 0), $3) >= cycles then null
+              when frequency = 1 then (current_date + interval '7 days')::date
+              when frequency = 2 then (current_date + interval '14 days')::date
+              when frequency = 3 then (current_date + interval '1 month')::date
+              when frequency = 4 then (current_date + interval '3 months')::date
+              when frequency = 5 then (current_date + interval '6 months')::date
+              when frequency = 6 then (current_date + interval '1 year')::date
+              else next_billing_date
+            end,
+            last_error = null,
             updated_at = now()
           where id = $1
           `,
-          [intent.recurring_giving_id, payfastToken || null, cycleNo]
+          [
+            intent.recurring_giving_id,
+            payfastToken || null,
+            cycleNo,
+            provider,
+            paystackAuthorization?.authorizationCode || null,
+            paystackAuthorization?.email || normalize(intent.payer_email) || null,
+            paystackAuthorization?.signature || null,
+            providerRef || intent.m_payment_id || null,
+          ]
         );
       }
 
@@ -1393,6 +1449,163 @@ export async function applyPaymentEvent(event) {
             `,
             [email, phone, payfastToken]
           );
+        }
+      }
+
+      if (
+        intent.save_card_requested &&
+        provider === "paystack" &&
+        paystackAuthorization?.reusable &&
+        paystackAuthorization?.authorizationCode
+      ) {
+        const email = normalize(intent.payer_email || paystackAuthorization.email);
+        const phone = normalize(intent.payer_phone || intent.member_phone);
+        if (email || phone) {
+          await t.none(
+            `
+            update members
+            set
+              paystack_authorization_code = nullif($3, ''),
+              paystack_authorization_email = nullif($4, ''),
+              paystack_authorization_signature = nullif($5, ''),
+              paystack_card_type = nullif($6, ''),
+              paystack_card_brand = nullif($7, ''),
+              paystack_card_last4 = nullif($8, ''),
+              paystack_card_exp_month = nullif($9, ''),
+              paystack_card_exp_year = nullif($10, ''),
+              paystack_authorization_created_at = case
+                when nullif($3, '') is null then paystack_authorization_created_at
+                when coalesce(paystack_authorization_code,'') <> $3 then now()
+                else paystack_authorization_created_at
+              end,
+              paystack_authorization_revoked_at = null,
+              updated_at = now()
+            where
+              ($1 <> '' and lower(email) = lower($1))
+              or ($2 <> '' and phone = $2)
+            `,
+            [
+              email,
+              phone,
+              paystackAuthorization.authorizationCode,
+              paystackAuthorization.email || email,
+              paystackAuthorization.signature || null,
+              paystackAuthorization.cardType || null,
+              paystackAuthorization.brand || null,
+              paystackAuthorization.last4 || null,
+              paystackAuthorization.expMonth || null,
+              paystackAuthorization.expYear || null,
+            ]
+          );
+          try {
+            await t.none(
+              `
+              with target_member as (
+                select m.id
+                from members m
+                where ($1 <> '' and lower(m.email) = lower($1))
+                   or ($2 <> '' and m.phone = $2)
+                order by m.updated_at desc nulls last
+                limit 1
+              ),
+              updated_by_signature as (
+                update member_payment_methods p
+                set
+                  member_id = tm.id,
+                  authorization_code = nullif($3, ''),
+                  authorization_email = nullif($4, ''),
+                  card_type = nullif($6, ''),
+                  card_brand = nullif($7, ''),
+                  card_last4 = nullif($8, ''),
+                  card_exp_month = nullif($9, ''),
+                  card_exp_year = nullif($10, ''),
+                  is_default = true,
+                  revoked_at = null,
+                  updated_at = now()
+                from target_member tm
+                where nullif($5, '') is not null
+                  and p.provider = 'paystack'
+                  and p.authorization_signature = $5
+                returning p.id
+              )
+              insert into member_payment_methods (
+                member_id,
+                provider,
+                authorization_code,
+                authorization_email,
+                authorization_signature,
+                card_type,
+                card_brand,
+                card_last4,
+                card_exp_month,
+                card_exp_year,
+                is_default,
+                revoked_at,
+                updated_at
+              )
+              select
+                tm.id,
+                'paystack',
+                nullif($3, ''),
+                nullif($4, ''),
+                nullif($5, ''),
+                nullif($6, ''),
+                nullif($7, ''),
+                nullif($8, ''),
+                nullif($9, ''),
+                nullif($10, ''),
+                true,
+                null,
+                now()
+              from target_member tm
+              where not exists (select 1 from updated_by_signature)
+              on conflict (member_id, provider, authorization_code)
+              do update set
+                authorization_email = excluded.authorization_email,
+                authorization_signature = excluded.authorization_signature,
+                card_type = excluded.card_type,
+                card_brand = excluded.card_brand,
+                card_last4 = excluded.card_last4,
+                card_exp_month = excluded.card_exp_month,
+                card_exp_year = excluded.card_exp_year,
+                is_default = true,
+                revoked_at = null,
+                updated_at = now()
+              `,
+              [
+                email,
+                phone,
+                paystackAuthorization.authorizationCode,
+                paystackAuthorization.email || email,
+                paystackAuthorization.signature || null,
+                paystackAuthorization.cardType || null,
+                paystackAuthorization.brand || null,
+                paystackAuthorization.last4 || null,
+                paystackAuthorization.expMonth || null,
+                paystackAuthorization.expYear || null,
+              ]
+            );
+            await t.none(
+              `
+              update member_payment_methods
+              set is_default = false, updated_at = now()
+              where provider = 'paystack'
+                and revoked_at is null
+                and authorization_code <> $3
+                and member_id in (
+                  select id
+                  from members
+                  where ($1 <> '' and lower(email) = lower($1))
+                     or ($2 <> '' and phone = $2)
+                )
+              `,
+              [email, phone, paystackAuthorization.authorizationCode]
+            );
+          } catch (methodErr) {
+            if (methodErr?.code !== "42P01" && methodErr?.code !== "42703") {
+              throw methodErr;
+            }
+          }
         }
       }
 
@@ -1427,6 +1640,43 @@ export async function applyPaymentEvent(event) {
       }
       if (ticketOutcome?.ticket) {
         result.ticket = ticketOutcome.ticket;
+      }
+
+      const isEventTicketPayment =
+        normalize(intent.source || parseEventTicketNote(intent.notes).source).toUpperCase() === CHURCH_EVENT_TICKET_SOURCE;
+      if (createdTransactionId && !isGrowthSubscription && !isEventTicketPayment) {
+        const member = await findMemberByContactTx(t, intent.church_id, {
+          email: intent.payer_email,
+          phone: intent.payer_phone || intent.member_phone,
+        });
+        if (member?.id) {
+          const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
+          const amountValue = toCurrencyNumber(intent.amount || 0);
+          const fundName = normalize(fund?.name) || "your church fund";
+          result.extraNotifications = [
+            ...(result.extraNotifications || []),
+            {
+              memberId: member.id,
+              churchId: intent.church_id,
+              type: "GIVING_CONFIRMED",
+              title: "Giving confirmed",
+              body: `Your ${providerDisplayName} gift of R ${amountValue.toFixed(2)} to ${fundName} was confirmed.`,
+              data: {
+                paymentIntentId: intent.id,
+                transactionId: createdTransactionId,
+                reference: intent.m_payment_id,
+                churchId: intent.church_id,
+                fundId: transactionFundId,
+                amount: amountValue,
+                provider,
+                source: intent.source || null,
+                senderType: "payment",
+                senderName: "ChurPay",
+              },
+              sendPush: true,
+            },
+          ];
+        }
       }
 
       if (createdTransactionId && intent.on_behalf_of_member_id) {
@@ -1473,7 +1723,7 @@ export async function applyPaymentEvent(event) {
               fundId: transactionFundId,
               amount: amountValue,
               payerType,
-              provider: "payfast",
+              provider,
               source: intent.source || null,
             },
           }));
@@ -1495,12 +1745,23 @@ export async function applyPaymentEvent(event) {
             amount: toCurrencyNumber(intent.amount || 0),
             fundName: normalize(fund?.name),
             churchName: normalize(church?.name),
-            provider: "PayFast",
+            provider: providerDisplayName,
             reference: normalize(intent.m_payment_id),
             createdAt: new Date().toISOString(),
           });
           if (emailPayload) {
-            result.emails = [...(result.emails || []), emailPayload];
+            const superAdminCopies = buildSuperAdminPaymentSuccessNotifications({
+              giverEmail: emailPayload.to,
+              memberName,
+              memberEmail,
+              amount: toCurrencyNumber(intent.amount || 0),
+              fundName: normalize(fund?.name),
+              churchName: normalize(church?.name),
+              provider: providerDisplayName,
+              reference: normalize(intent.m_payment_id),
+              createdAt: new Date().toISOString(),
+            });
+            result.emails = [...(result.emails || []), emailPayload, ...superAdminCopies];
           }
         } catch (emailErr) {
           console.error("[payment-events] giving receipt email failed", emailErr?.message || emailErr);
@@ -1516,7 +1777,7 @@ export async function applyPaymentEvent(event) {
         update payment_intents
         set
           status='FAILED',
-          provider='payfast',
+          provider=$5,
           provider_payment_id=$2,
           provider_intent_ref = coalesce(provider_intent_ref, nullif($3, '')),
           metadata = coalesce(metadata, '{}'::jsonb) || $4::jsonb,
@@ -1527,7 +1788,8 @@ export async function applyPaymentEvent(event) {
           intent.id,
           providerRef,
           mPaymentId,
-          JSON.stringify({ webhookSource: "payfast", providerEventId: event.providerEventId || null }),
+          JSON.stringify({ webhookSource: provider, providerEventId: event.providerEventId || null }),
+          provider,
         ]
       );
       if (isGrowthSubscription) {
@@ -1535,9 +1797,9 @@ export async function applyPaymentEvent(event) {
           churchId: intent.church_id,
           eventType: "PAYMENT_FAILED",
           planCode,
-          provider: "payfast",
+          provider,
           providerPaymentId: providerRef || intent.id,
-          providerSubscriptionId: payfastToken || null,
+          providerSubscriptionId: paystackSubscriptionCode || payfastToken || null,
           eventKey: buildSubscriptionEventKey({
             eventType: "PAYMENT_FAILED",
             providerPaymentId: providerRef,
@@ -1547,6 +1809,7 @@ export async function applyPaymentEvent(event) {
           payload: {
             mPaymentId,
             pfPaymentId: providerRef,
+            paystackSubscriptionCode: paystackSubscriptionCode || null,
             customStr2: payloadParams?.custom_str2 || null,
           },
           actorType: "SYSTEM",
@@ -1592,7 +1855,7 @@ export async function applyPaymentEvent(event) {
             amount: toCurrencyNumber(intent.amount || 0),
             fundName: normalize(fund?.name),
             churchName: normalize(church?.name),
-            provider: "PayFast",
+            provider: providerDisplayName,
             reason: "Payment could not be completed",
             createdAt: new Date().toISOString(),
           });
@@ -1613,7 +1876,7 @@ export async function applyPaymentEvent(event) {
         update payment_intents
         set
           status='CANCELLED',
-          provider='payfast',
+          provider=$5,
           provider_payment_id=$2,
           provider_intent_ref = coalesce(provider_intent_ref, nullif($3, '')),
           metadata = coalesce(metadata, '{}'::jsonb) || $4::jsonb,
@@ -1624,7 +1887,8 @@ export async function applyPaymentEvent(event) {
           intent.id,
           providerRef,
           mPaymentId,
-          JSON.stringify({ webhookSource: "payfast", providerEventId: event.providerEventId || null }),
+          JSON.stringify({ webhookSource: provider, providerEventId: event.providerEventId || null }),
+          provider,
         ]
       );
       if (isGrowthSubscription) {
@@ -1632,9 +1896,9 @@ export async function applyPaymentEvent(event) {
           churchId: intent.church_id,
           eventType: "CANCELED",
           planCode,
-          provider: "payfast",
+          provider,
           providerPaymentId: providerRef || intent.id,
-          providerSubscriptionId: payfastToken || null,
+          providerSubscriptionId: paystackSubscriptionCode || payfastToken || null,
           eventKey: buildSubscriptionEventKey({
             eventType: "CANCELED",
             providerPaymentId: providerRef,
@@ -1644,6 +1908,7 @@ export async function applyPaymentEvent(event) {
           payload: {
             mPaymentId,
             pfPaymentId: providerRef,
+            paystackSubscriptionCode: paystackSubscriptionCode || null,
             customStr2: payloadParams?.custom_str2 || null,
           },
           actorType: "SYSTEM",

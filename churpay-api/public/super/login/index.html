@@ -3,39 +3,68 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="Churpay super admin login" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#ffffff" />
   <title>Churpay Super Admin Login</title>
+  <link rel="icon" type="image/png" href="/favicon.png?v=20260510transparentfavicon1" />
+  <link rel="shortcut icon" href="/favicon.png?v=20260510transparentfavicon1" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260510transparentfavicon1" />
   <script>
     (function () {
-      const THEME_KEY = "churpay.admin.theme";
-      const systemThemeQuery = "(prefers-color-scheme: dark)";
-      const media = window.matchMedia ? window.matchMedia(systemThemeQuery) : null;
       try {
-        const rawPreference = String(window.localStorage.getItem(THEME_KEY) || "system").toLowerCase();
-        const preference = rawPreference === "light" || rawPreference === "dark" || rawPreference === "system"
-          ? rawPreference
-          : "system";
-        const resolvedTheme = preference === "system"
-          ? (media && media.matches ? "dark" : "light")
-          : preference;
-        document.documentElement.setAttribute("data-theme", resolvedTheme);
+        window.localStorage.setItem("churpay.admin.theme.vessel", "light");
       } catch (_err) {
-        const fallbackTheme = media && media.matches ? "dark" : "light";
-        document.documentElement.setAttribute("data-theme", fallbackTheme);
       }
+      document.documentElement.setAttribute("data-theme", "light");
     })();
   </script>
-  <link rel="icon" type="image/svg+xml" href="/assets/brand/churpay-logo.svg?v=20260216e" />
-  <link rel="shortcut icon" href="/assets/brand/churpay-logo.svg?v=20260216e" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/brand/tokens.css?v=20260212c" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260216e" />
+  <link rel="stylesheet" href="/brand/tokens.css?v=20260512nativeportal24" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260512nativeportal24" />
+  <script src="/super/login/app.js?v=20260512nativeportal24" defer></script>
 </head>
 <body>
+  <dialog id="confirmDialog" class="confirm-dialog">
+    <form method="dialog" class="confirm-card dialog-form">
+      <div class="dialog-head">
+        <h3 id="confirmTitle">Confirm action</h3>
+        <p id="confirmBody" class="confirm-copy">Are you sure?</p>
+      </div>
+      <menu class="dialog-foot">
+        <button id="confirmCancelBtn" value="cancel" type="submit" class="btn ghost">Cancel</button>
+        <button id="confirmOkBtn" value="ok" type="submit" class="btn primary">OK</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="promptDialog" class="confirm-dialog">
+    <form method="dialog" class="confirm-card dialog-form">
+      <div class="dialog-head">
+        <h3 id="promptTitle">Enter details</h3>
+        <p id="promptBody" class="confirm-copy">Please enter a value.</p>
+      </div>
+      <div class="dialog-body">
+        <label class="field">
+          <span id="promptLabel">Value</span>
+          <input id="promptInput" type="text" placeholder="Type here..." />
+        </label>
+      </div>
+      <menu class="dialog-foot">
+        <button id="promptCancelBtn" value="cancel" type="submit" class="btn ghost">Cancel</button>
+        <button id="promptOkBtn" value="ok" type="submit" class="btn primary">Submit</button>
+      </menu>
+    </form>
+  </dialog>
+
   <section class="auth-view">
     <div class="auth-card">
-      <img src="/assets/brand/churpay-logo-bold.svg?v=20260216e" alt="Churpay" class="auth-logo" data-logo />
-      <h1>Welcome back</h1>
-      <p class="auth-sub">Super Admin — Manage churches, funds, and transactions platform-wide.</p>
+      <div class="auth-brand-lockup">
+        <img src="/assets/brand/churpay-brandheader.png?v=20260510header2" alt="Churpay" class="auth-logo auth-logo-lockup" data-logo />
+      </div>
+      <div class="auth-copy">
+        <h1>Sign in</h1>
+        <p class="auth-sub">Super Admin</p>
+      </div>
       <form id="loginForm" class="form-grid">
         <div id="credentialFields" class="form-grid">
           <label class="field">
@@ -53,151 +82,17 @@
             <span>Verification code</span>
             <input id="twoFactorCodeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" />
           </label>
-          <button id="twoFactorBackBtn" type="button" class="btn ghost full">Use another account</button>
+          <button id="twoFactorResendBtn" type="button" class="btn ghost full">Resend code</button>
         </div>
-        <button id="loginBtn" type="submit" class="btn primary full">Sign in</button>
+        <div id="authError" class="inline-error hidden" aria-live="assertive"></div>
+        <div id="authStatus" class="inline-note hidden" aria-live="polite"></div>
+        <button id="loginBtn" type="submit" class="btn primary full auth-submit">Sign in</button>
       </form>
-      <div id="authError" class="inline-error hidden"></div>
+      <div id="forgotPasswordSection">
+        <button id="forgotPasswordLink" type="button" class="btn ghost full auth-secondary-action">Forgot password?</button>
+      </div>
     </div>
   </section>
 
-  <script>
-    (function () {
-      const TOKEN_KEY = "churpay.super.token";
-      const form = document.getElementById("loginForm");
-      const credentialFields = document.getElementById("credentialFields");
-      const identifierInput = document.getElementById("identifierInput");
-      const passwordInput = document.getElementById("passwordInput");
-      const twoFactorFields = document.getElementById("twoFactorFields");
-      const twoFactorHint = document.getElementById("twoFactorHint");
-      const twoFactorCodeInput = document.getElementById("twoFactorCodeInput");
-      const twoFactorBackBtn = document.getElementById("twoFactorBackBtn");
-      const loginBtn = document.getElementById("loginBtn");
-      const authError = document.getElementById("authError");
-
-      const state = {
-        twoFactor: null,
-      };
-
-      const existingToken = window.localStorage.getItem(TOKEN_KEY);
-      if (existingToken) {
-        fetch("/api/super/me", { headers: { Authorization: `Bearer ${existingToken}` } })
-          .then((res) => {
-            if (res.ok) {
-              window.location.assign("/super/");
-              return;
-            }
-            window.localStorage.removeItem(TOKEN_KEY);
-          })
-          .catch(() => window.localStorage.removeItem(TOKEN_KEY));
-      }
-
-      function showError(message) {
-        if (!message) {
-          authError.classList.add("hidden");
-          authError.textContent = "";
-          return;
-        }
-        authError.classList.remove("hidden");
-        authError.textContent = message;
-      }
-
-      function setAuthStep(twoFactorPayload = null) {
-        const challengeId = String(twoFactorPayload?.challengeId || "").trim();
-        const active = !!challengeId;
-        state.twoFactor = active
-          ? {
-              challengeId,
-              emailMasked: String(twoFactorPayload?.emailMasked || "").trim(),
-            }
-          : null;
-
-        if (credentialFields) credentialFields.classList.toggle("hidden", active);
-        if (twoFactorFields) twoFactorFields.classList.toggle("hidden", !active);
-        if (identifierInput) identifierInput.required = !active;
-        if (passwordInput) passwordInput.required = !active;
-        if (twoFactorCodeInput) {
-          twoFactorCodeInput.required = active;
-          if (!active) twoFactorCodeInput.value = "";
-        }
-        if (twoFactorHint) {
-          const masked = state.twoFactor?.emailMasked || "your email";
-          twoFactorHint.textContent = active
-            ? `Enter the 6-digit sign-in code sent to ${masked}.`
-            : "Enter the 6-digit sign-in code.";
-        }
-        if (loginBtn) loginBtn.textContent = active ? "Verify code" : "Sign in";
-        if (active && twoFactorCodeInput) {
-          window.setTimeout(() => twoFactorCodeInput.focus(), 0);
-        } else if (!active && identifierInput) {
-          window.setTimeout(() => identifierInput.focus(), 0);
-        }
-      }
-
-      if (twoFactorBackBtn) {
-        twoFactorBackBtn.addEventListener("click", () => {
-          setAuthStep(null);
-          showError("");
-        });
-      }
-
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        showError("");
-        loginBtn.disabled = true;
-        loginBtn.textContent = state.twoFactor ? "Verifying..." : "Signing in...";
-        try {
-          let finalPayload = null;
-
-          if (state.twoFactor) {
-            const code = String(twoFactorCodeInput?.value || "").trim();
-            if (!code) throw new Error("Two-factor code is required");
-
-            const verifyResponse = await fetch("/api/super/login/verify-2fa", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                challengeId: state.twoFactor.challengeId,
-                code,
-              }),
-            });
-            const verifyRaw = await verifyResponse.text();
-            const verifyJson = verifyRaw ? JSON.parse(verifyRaw) : null;
-            if (!verifyResponse.ok) throw new Error(verifyJson?.error || "Two-factor verification failed");
-            finalPayload = verifyJson;
-          } else {
-            const signInResponse = await fetch("/api/super/login", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                identifier: identifierInput.value,
-                password: passwordInput.value,
-              }),
-            });
-
-            const signInRaw = await signInResponse.text();
-            const signInJson = signInRaw ? JSON.parse(signInRaw) : null;
-            if (!signInResponse.ok) throw new Error(signInJson?.error || "Login failed");
-
-            if (signInJson?.requiresTwoFactor) {
-              setAuthStep(signInJson.twoFactor || {});
-              showError(`Verification code sent to ${signInJson?.twoFactor?.emailMasked || "your email"}.`);
-              return;
-            }
-            finalPayload = signInJson;
-          }
-
-          if (!finalPayload?.token) throw new Error("Login failed");
-          window.localStorage.setItem(TOKEN_KEY, finalPayload.token);
-          window.location.assign("/super/");
-        } catch (err) {
-          showError(err?.message || "Login failed");
-        } finally {
-          loginBtn.disabled = false;
-          loginBtn.textContent = state.twoFactor ? "Verify code" : "Sign in";
-        }
-      });
-    })();
-  </script>
 </body>
 </html>

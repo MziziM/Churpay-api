@@ -1,0 +1,573 @@
+import { db } from "./db.js";
+
+const PAYSTACK_CHURCH_COLUMNS = [
+  "payment_provider",
+  "paystack_subaccount_code",
+  "paystack_connected",
+  "paystack_connected_at",
+  "paystack_last_connect_attempt_at",
+  "paystack_last_connect_status",
+  "paystack_last_connect_error",
+  "paystack_settlement_bank",
+  "paystack_account_last4",
+  "paystack_account_name",
+  "paystack_disconnected_at",
+];
+
+let churchColumnsPromise = null;
+let churchBankAccountsTablePromise = null;
+
+function normalize(value) {
+  return String(value || "").trim();
+}
+
+function parseBool(value, fallback = false) {
+  if (typeof value === "undefined" || value === null || value === "") return fallback;
+  return ["1", "true", "yes", "on"].includes(String(value).trim().toLowerCase());
+}
+
+function paystackSecretKey() {
+  return normalize(process.env.PAYSTACK_SECRET_KEY);
+}
+
+function paystackApiBase() {
+  return normalize(process.env.PAYSTACK_API_BASE_URL) || "https://api.paystack.co";
+}
+
+export function paystackEnabled() {
+  return parseBool(process.env.PAYMENTS_ENABLE_PAYSTACK) || parseBool(process.env.PAYMENT_PROVIDER_ENABLE_PAYSTACK);
+}
+
+export function paystackPublicKey() {
+  return normalize(process.env.PAYSTACK_PUBLIC_KEY);
+}
+
+export function paystackMode() {
+  const explicit = normalize(process.env.PAYSTACK_MODE).toLowerCase();
+  if (["test", "live"].includes(explicit)) return explicit;
+  const secretKey = paystackSecretKey();
+  const publicKey = paystackPublicKey();
+  if (secretKey.startsWith("sk_test_") || publicKey.startsWith("pk_test_")) return "test";
+  if (secretKey.startsWith("sk_live_") || publicKey.startsWith("pk_live_")) return "live";
+  return explicit || "unknown";
+}
+
+export function paystackTestMode() {
+  return paystackMode() === "test";
+}
+
+export function paystackAllowMainAccountSettlement() {
+  return paystackTestMode() && parseBool(process.env.PAYSTACK_TEST_ALLOW_MAIN_ACCOUNT);
+}
+
+export function paystackPlatformPercentageCharge() {
+  const pct = Number(process.env.PAYSTACK_PLATFORM_PERCENTAGE_CHARGE ?? 0);
+  if (!Number.isFinite(pct) || pct < 0) return 0;
+  return Math.min(pct, 100);
+}
+
+export function paystackFeeBearer() {
+  const raw = normalize(process.env.PAYSTACK_FEE_BEARER).toLowerCase();
+  return raw === "account" ? "account" : "subaccount";
+}
+
+export function paystackCheckoutChannels() {
+  const configured = String(process.env.PAYSTACK_CHECKOUT_CHANNELS || "")
+    .split(",")
+    .map((item) => normalize(item).toLowerCase())
+    .filter(Boolean);
+  if (configured.length) return configured;
+  return [
+    "card",
+    "apple_pay",
+    "bank",
+    "bank_transfer",
+    "eft",
+    "capitec_pay",
+    "qr",
+    "mobile_money",
+    "ussd",
+    "payattitude",
+  ];
+}
+
+export function paystackHostedGrowthSubscriptionsEnabled() {
+  return parseBool(process.env.PAYSTACK_HOSTED_GROWTH_SUBSCRIPTIONS, true);
+}
+
+export function hasPaystackSecretKey() {
+  return Boolean(paystackSecretKey());
+}
+
+export function toPaystackSubunit(amount) {
+  const cents = Math.round(Number(amount || 0) * 100);
+  return Number.isFinite(cents) ? Math.max(0, cents) : 0;
+}
+
+function normalizePaystackCountry(value) {
+  const raw = normalize(value).toLowerCase();
+  if (!raw) return "south africa";
+  if (raw === "za" || raw === "zaf" || raw === "south-africa") return "south africa";
+  return raw;
+}
+
+async function getChurchColumns() {
+  if (!churchColumnsPromise) {
+    churchColumnsPromise = db
+      .any(
+        `
+        select column_name
+        from information_schema.columns
+        where table_schema = 'public' and table_name = 'churches'
+        `
+      )
+      .then((rows) => new Set((rows || []).map((row) => row.column_name)))
+      .catch((err) => {
+        churchColumnsPromise = null;
+        throw err;
+      });
+  }
+  return churchColumnsPromise;
+}
+
+export async function hasChurchPaystackColumns() {
+  try {
+    const columns = await getChurchColumns();
+    return PAYSTACK_CHURCH_COLUMNS.every((name) => columns.has(name));
+  } catch (_err) {
+    return false;
+  }
+}
+
+async function hasChurchBankAccountsTable() {
+  if (!churchBankAccountsTablePromise) {
+    churchBankAccountsTablePromise = db
+      .oneOrNone(
+        `
+        select 1
+        from information_schema.tables
+        where table_schema = 'public' and table_name = 'church_bank_accounts'
+        limit 1
+        `
+      )
+      .then(Boolean)
+      .catch((err) => {
+        churchBankAccountsTablePromise = null;
+        throw err;
+      });
+  }
+  return churchBankAccountsTablePromise;
+}
+
+export async function listChurchPaystackBankAccountCandidates(churchId) {
+  if (!churchId || !(await hasChurchBankAccountsTable())) return [];
+  const rows = await db.manyOrNone(
+    `
+    select
+      bank_name as "bankName",
+      account_name as "accountName",
+      account_number as "accountNumber",
+      branch_code as "branchCode",
+      account_type as "accountType",
+      coalesce(is_primary, false) as "isPrimary"
+    from church_bank_accounts
+    where church_id = $1
+    order by coalesce(is_primary, false) desc, created_at asc
+    limit 5
+    `,
+    [churchId]
+  );
+  return rows.map((row) => {
+    const accountNumber = normalize(row?.accountNumber);
+    return {
+      bankName: normalize(row?.bankName) || null,
+      accountName: normalize(row?.accountName) || null,
+      accountLast4: accountNumber.slice(-4) || null,
+      branchCode: normalize(row?.branchCode) || null,
+      accountType: normalize(row?.accountType) || null,
+      isPrimary: row?.isPrimary === true,
+    };
+  });
+}
+
+export async function getPrimaryChurchPaystackBankAccount(churchId) {
+  if (!churchId || !(await hasChurchBankAccountsTable())) return null;
+  return db.oneOrNone(
+    `
+    select
+      bank_name as "bankName",
+      account_name as "accountName",
+      account_number as "accountNumber",
+      branch_code as "branchCode",
+      account_type as "accountType",
+      coalesce(is_primary, false) as "isPrimary"
+    from church_bank_accounts
+    where church_id = $1
+    order by coalesce(is_primary, false) desc, created_at asc
+    limit 1
+    `,
+    [churchId]
+  );
+}
+
+async function paystackRequest(path, { method = "GET", body } = {}) {
+  const secretKey = paystackSecretKey();
+  if (!secretKey) {
+    const err = new Error("PAYSTACK_SECRET_KEY is not configured");
+    err.code = "PAYSTACK_SECRET_KEY_MISSING";
+    err.statusCode = 500;
+    throw err;
+  }
+
+  const response = await fetch(`${paystackApiBase()}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      "Content-Type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await response.text();
+  let payload = null;
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch (_err) {
+    payload = { message: text };
+  }
+
+  if (!response.ok || payload?.status === false) {
+    const err = new Error(payload?.message || `Paystack request failed (${response.status})`);
+    err.code = "PAYSTACK_API_ERROR";
+    err.statusCode = response.status || 502;
+    err.details = payload;
+    throw err;
+  }
+  return payload;
+}
+
+export async function createPaystackSubaccount({
+  businessName,
+  settlementBank,
+  accountNumber,
+  percentageCharge,
+  description,
+  primaryContactEmail,
+  primaryContactName,
+  primaryContactPhone,
+  metadata,
+}) {
+  const mainAccountPercentageCharge = Number(percentageCharge ?? paystackPlatformPercentageCharge());
+  const body = {
+    business_name: normalize(businessName),
+    settlement_bank: normalize(settlementBank),
+    account_number: normalize(accountNumber),
+    percentage_charge: Number.isFinite(mainAccountPercentageCharge) ? Math.min(Math.max(mainAccountPercentageCharge, 0), 100) : 0,
+  };
+  if (description) body.description = normalize(description);
+  if (primaryContactEmail) body.primary_contact_email = normalize(primaryContactEmail);
+  if (primaryContactName) body.primary_contact_name = normalize(primaryContactName);
+  if (primaryContactPhone) body.primary_contact_phone = normalize(primaryContactPhone);
+  if (metadata) body.metadata = typeof metadata === "string" ? metadata : JSON.stringify(metadata);
+
+  if (!body.business_name) throw Object.assign(new Error("businessName is required"), { statusCode: 400 });
+  if (!body.settlement_bank) throw Object.assign(new Error("settlementBank is required"), { statusCode: 400 });
+  if (!body.account_number) throw Object.assign(new Error("accountNumber is required"), { statusCode: 400 });
+  if (!Number.isFinite(body.percentage_charge) || body.percentage_charge < 0 || body.percentage_charge > 100) {
+    throw Object.assign(new Error("percentageCharge must be between 0 and 100"), { statusCode: 400 });
+  }
+
+  try {
+    const result = await paystackRequest("/subaccount", { method: "POST", body });
+    return result?.data || null;
+  } catch (err) {
+    const message = normalize(err?.details?.message || err?.message);
+    if (/valid currencies|NGN|GHS|KES/i.test(message)) {
+      const friendly = new Error(
+        "This Paystack integration does not support ZAR subaccount splits. Verify the Paystack account is enabled for South Africa/ZAR, then reconnect."
+      );
+      friendly.code = "PAYSTACK_CURRENCY_UNSUPPORTED";
+      friendly.statusCode = 400;
+      friendly.details = err?.details || null;
+      throw friendly;
+    }
+    throw err;
+  }
+}
+
+export async function createPaystackPlan({
+  name,
+  amountCents,
+  interval = "monthly",
+  currency = "ZAR",
+  description,
+} = {}) {
+  const body = {
+    name: normalize(name),
+    amount: Math.max(0, Math.trunc(Number(amountCents || 0))),
+    interval: normalize(interval).toLowerCase(),
+    currency: normalize(currency || "ZAR").toUpperCase() || "ZAR",
+  };
+  if (description) body.description = normalize(description);
+  if (!body.name) throw Object.assign(new Error("name is required"), { statusCode: 400 });
+  if (!body.amount) throw Object.assign(new Error("amountCents is required"), { statusCode: 400 });
+  if (!body.interval) throw Object.assign(new Error("interval is required"), { statusCode: 400 });
+
+  const result = await paystackRequest("/plan", { method: "POST", body });
+  return result?.data || null;
+}
+
+export async function fetchPaystackSubscription(subscriptionCode) {
+  const code = normalize(subscriptionCode);
+  if (!code) throw Object.assign(new Error("subscriptionCode is required"), { statusCode: 400 });
+  const result = await paystackRequest(`/subscription/${encodeURIComponent(code)}`);
+  return result?.data || null;
+}
+
+export async function disablePaystackSubscription({ subscriptionCode, emailToken } = {}) {
+  const code = normalize(subscriptionCode);
+  const token = normalize(emailToken);
+  if (!code) throw Object.assign(new Error("subscriptionCode is required"), { statusCode: 400 });
+  if (!token) throw Object.assign(new Error("Paystack subscription email token is required"), { statusCode: 400 });
+  const result = await paystackRequest("/subscription/disable", {
+    method: "POST",
+    body: { code, token },
+  });
+  return result?.data || result || null;
+}
+
+export async function disablePaystackSubscriptionByCode(subscriptionCode) {
+  const subscription = await fetchPaystackSubscription(subscriptionCode);
+  const emailToken = normalize(subscription?.email_token || subscription?.emailToken);
+  if (!emailToken) {
+    const err = new Error("Paystack did not return the subscription email token needed to cancel renewals.");
+    err.code = "PAYSTACK_SUBSCRIPTION_TOKEN_MISSING";
+    err.statusCode = 502;
+    err.details = { subscriptionCode };
+    throw err;
+  }
+  return disablePaystackSubscription({ subscriptionCode, emailToken });
+}
+
+export async function listPaystackBanks({ country = "south africa", perPage = 100 } = {}) {
+  const params = new URLSearchParams();
+  params.set("country", normalizePaystackCountry(country));
+  params.set("perPage", String(Math.min(Math.max(Number(perPage || 100), 1), 100)));
+  const result = await paystackRequest(`/bank?${params.toString()}`);
+  return Array.isArray(result?.data)
+    ? result.data.map((bank) => ({
+        id: bank?.id || null,
+        name: normalize(bank?.name),
+        slug: normalize(bank?.slug) || null,
+        code: normalize(bank?.code),
+        longCode: normalize(bank?.longcode || bank?.longCode) || null,
+        country: normalize(bank?.country) || null,
+        currency: normalize(bank?.currency) || null,
+        type: normalize(bank?.type) || null,
+      }))
+    : [];
+}
+
+export async function resolvePaystackBankAccount({ accountNumber, bankCode } = {}) {
+  const safeAccountNumber = normalize(accountNumber).replace(/\s+/g, "");
+  const safeBankCode = normalize(bankCode);
+  if (!safeAccountNumber) throw Object.assign(new Error("accountNumber is required"), { statusCode: 400 });
+  if (!safeBankCode) throw Object.assign(new Error("bankCode is required"), { statusCode: 400 });
+  const params = new URLSearchParams();
+  params.set("account_number", safeAccountNumber);
+  params.set("bank_code", safeBankCode);
+  const result = await paystackRequest(`/bank/resolve?${params.toString()}`);
+  const data = result?.data || {};
+  return {
+    accountNumber: normalize(data?.account_number || safeAccountNumber),
+    accountName: normalize(data?.account_name),
+    bankCode: safeBankCode,
+  };
+}
+
+export async function getChurchPaystackStatus(churchId) {
+  const storageReady = await hasChurchPaystackColumns();
+  if (!storageReady) {
+    return {
+      storageReady: false,
+      enabled: paystackEnabled(),
+      mode: paystackMode(),
+      testMode: paystackTestMode(),
+      secretConfigured: hasPaystackSecretKey(),
+      publicKeyConfigured: Boolean(paystackPublicKey()),
+      mainAccountTestCheckoutEnabled: paystackAllowMainAccountSettlement(),
+      checkoutChannels: paystackCheckoutChannels(),
+      connected: false,
+      subaccountCode: "",
+    };
+  }
+
+  const row = churchId
+    ? await db.oneOrNone(
+        `
+        select
+          payment_provider,
+          paystack_subaccount_code,
+          paystack_connected,
+          paystack_connected_at,
+          paystack_last_connect_attempt_at,
+          paystack_last_connect_status,
+          paystack_last_connect_error,
+          paystack_settlement_bank,
+          paystack_account_last4,
+          paystack_account_name,
+          paystack_disconnected_at
+        from churches
+        where id=$1
+        limit 1
+        `,
+        [churchId]
+      )
+    : null;
+
+  const subaccountCode = normalize(row?.paystack_subaccount_code);
+  return {
+    storageReady: true,
+    enabled: paystackEnabled(),
+    mode: paystackMode(),
+    testMode: paystackTestMode(),
+    secretConfigured: hasPaystackSecretKey(),
+    publicKeyConfigured: Boolean(paystackPublicKey()),
+    mainAccountTestCheckoutEnabled: paystackAllowMainAccountSettlement(),
+    checkoutChannels: paystackCheckoutChannels(),
+    connected: Boolean(row?.paystack_connected && subaccountCode),
+    activeProvider: "paystack",
+    subaccountCode,
+    connectedAt: row?.paystack_connected_at || null,
+    lastAttemptAt: row?.paystack_last_connect_attempt_at || null,
+    lastAttemptStatus: normalize(row?.paystack_last_connect_status) || null,
+    lastAttemptError: normalize(row?.paystack_last_connect_error) || null,
+    settlementBank: normalize(row?.paystack_settlement_bank) || null,
+    accountLast4: normalize(row?.paystack_account_last4) || null,
+    accountName: normalize(row?.paystack_account_name) || null,
+    disconnectedAt: row?.paystack_disconnected_at || null,
+    bankAccountCandidates: await listChurchPaystackBankAccountCandidates(churchId),
+  };
+}
+
+export async function resolveChurchPaystackSubaccount(churchId) {
+  if (!churchId || !(await hasChurchPaystackColumns())) return null;
+  const row = await db.oneOrNone(
+    `
+    select paystack_subaccount_code, paystack_connected
+    from churches
+    where id=$1
+    limit 1
+    `,
+    [churchId]
+  );
+  const code = normalize(row?.paystack_subaccount_code);
+  if (!row?.paystack_connected || !code) return null;
+  return { subaccountCode: code };
+}
+
+async function recordPaystackConnectAttempt({ churchId, status = "failed", error = "" }) {
+  if (!churchId || !(await hasChurchPaystackColumns())) return;
+  const safeStatus = ["connected", "failed", "disconnected"].includes(normalize(status).toLowerCase())
+    ? normalize(status).toLowerCase()
+    : "failed";
+  await db.none(
+    `
+    update churches
+    set
+      paystack_last_connect_attempt_at=now(),
+      paystack_last_connect_status=$2,
+      paystack_last_connect_error=$3
+    where id=$1
+    `,
+    [churchId, safeStatus, normalize(error).slice(0, 1000) || null]
+  );
+}
+
+export async function connectChurchPaystackSubaccount({
+  churchId,
+  businessName,
+  settlementBank,
+  accountNumber,
+  percentageCharge,
+  primaryContactEmail,
+  primaryContactName,
+  primaryContactPhone,
+}) {
+  if (!paystackEnabled()) {
+    const err = new Error("Paystack is disabled. Set PAYMENT_PROVIDER_ENABLE_PAYSTACK=1 first.");
+    err.code = "PAYSTACK_DISABLED";
+    err.statusCode = 503;
+    throw err;
+  }
+  if (!(await hasChurchPaystackColumns())) {
+    const err = new Error("Paystack church storage is not ready. Run migrations and retry.");
+    err.code = "PAYSTACK_STORAGE_NOT_READY";
+    err.statusCode = 503;
+    throw err;
+  }
+
+  try {
+    const subaccount = await createPaystackSubaccount({
+      businessName,
+      settlementBank,
+      accountNumber,
+      percentageCharge: 0,
+      primaryContactEmail,
+      primaryContactName,
+      primaryContactPhone,
+      metadata: { churchId },
+    });
+    const subaccountCode = normalize(subaccount?.subaccount_code);
+    if (!subaccountCode) throw new Error("Paystack did not return a subaccount code.");
+
+    await db.none(
+      `
+      update churches
+      set
+        payment_provider='paystack',
+        paystack_subaccount_code=$2,
+        paystack_connected=true,
+        paystack_connected_at=now(),
+        paystack_last_connect_attempt_at=now(),
+        paystack_last_connect_status='connected',
+        paystack_last_connect_error=null,
+        paystack_settlement_bank=$3,
+        paystack_account_last4=$4,
+        paystack_account_name=$5,
+        paystack_disconnected_at=null
+      where id=$1
+      `,
+      [
+        churchId,
+        subaccountCode,
+        normalize(subaccount?.settlement_bank || settlementBank) || null,
+        normalize(accountNumber).slice(-4) || null,
+        normalize(subaccount?.account_name) || null,
+      ]
+    );
+
+    return { ok: true, subaccount };
+  } catch (err) {
+    await recordPaystackConnectAttempt({ churchId, status: "failed", error: err?.message || err });
+    throw err;
+  }
+}
+
+export async function disconnectChurchPaystackSubaccount(churchId) {
+  if (!churchId || !(await hasChurchPaystackColumns())) return { ok: true };
+  await db.none(
+    `
+    update churches
+    set
+      payment_provider='paystack',
+      paystack_connected=false,
+      paystack_disconnected_at=now(),
+      paystack_last_connect_attempt_at=now(),
+      paystack_last_connect_status='disconnected',
+      paystack_last_connect_error=null
+    where id=$1
+    `,
+    [churchId]
+  );
+  return { ok: true };
+}

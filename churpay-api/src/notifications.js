@@ -398,6 +398,7 @@ export async function sendPushForNotification(notification) {
     type: notification.type,
     ...(notification.data || {}),
   };
+  const categoryIdentifier = String(payloadData.categoryIdentifier || payloadData.categoryId || "").trim();
 
   const messages = deliverableExpoRows.map((row) => {
     const message = {
@@ -410,6 +411,9 @@ export async function sendPushForNotification(notification) {
     };
     if (row.platform === "android") {
       message.channelId = ANDROID_PUSH_CHANNEL_ID;
+    }
+    if (categoryIdentifier) {
+      message.categoryId = categoryIdentifier;
     }
     return message;
   });

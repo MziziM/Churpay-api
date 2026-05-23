@@ -1,340 +1,330 @@
-# ChurPay Codex Rules
+# ChurPay AGENTS.md — Pastor App Redesign Rules
 
-Never:
-- rewrite backend routes
-- modify auth system
-- modify migrations
-- delete portal files
-src/routes.*
-src/auth.*
-migrations/
-deploy/
-scripts/
-
-Only allowed:
-- UI layout refactors
-- component improvements
-- navigation improvements
-- CSS improvements
-
-All changes must be incremental patches.
-
-
-# ChurPay Codex Operating Instructions
-
-This file is the high-level operating policy for Codex.
-If a `CODEX_TASK_RULES.md` file exists in the repository root, Codex must also follow it as the task-execution companion file for branch safety, diff control, and phased delivery.
-
-## Mandatory Git Safety
-Before making any code change:
-1. create a new branch
-2. show the files to be modified
-3. make only small patch-based edits
-4. never overwrite a whole file unless explicitly approved
-5. provide a rollback path
-
-
-## Mission
-Codex is working inside the ChurPay codebase.
-Your job is to improve the ChurPay admin portal and super admin portal safely, incrementally, and without breaking production behavior.
-
-ChurPay is not a greenfield app.
-It is a live production system with existing workflows, deployment scripts, payment flows, auth rules, portal routes, and smoke-test expectations.
-
-You must behave like a careful senior engineer working on a regulated operational platform.
+This file is the binding specification for implementing the pastor app redesign.
+Every task below must be executed exactly as written.
+Do not improvise beyond the spec. Do not rewrite working screens that are not listed here.
 
 ---
 
-## Primary Objective
-When making portal changes, optimize for all of the following in this order:
+## Design Reference
 
-1. Preserve working production behavior.
-2. Preserve API compatibility.
-3. Preserve authentication and authorization behavior.
-4. Preserve deploy and smoke-test reliability.
-5. Improve workflow clarity and navigation.
-6. Reduce UI confusion without rewriting stable backend logic.
+The approved layout is defined inline in this file (see Screen Specifications below).
+The visual language uses the existing ChurPay brand system — warm, clean, card-based.
+Do not invent colors or spacing outside the token table below.
 
 ---
 
-## Non-Negotiable Safety Rules
+## Design Token Mapping
 
-### Never modify these areas unless the task explicitly says so
-- backend auth logic
-- role resolution logic
-- payment provider logic
-- webhook processing logic
-- migration files
-- deploy scripts
-- PM2, nginx, infra, environment, or production scripts
-- database schema
-- release gates
-- smoke-test scripts
+All styling must use `useTheme()` from `src/components/ui/theme.js`.
+That hook returns `{ palette, spacing, radius, typography }` from `brand/brand.js`.
 
-### Protected paths
-Do not change these unless explicitly instructed:
-- `src/routes.*`
-- `src/auth*`
-- `src/church-subscriptions*`
-- `src/subscription-jobs*`
-- `src/*webhook*`
-- `migrations/`
-- `deploy/`
-- `scripts/`
-- production env/config files
+| Purpose | Token |
+|---|---|
+| Primary action color | `palette.primary` |
+| Screen background | `palette.background` |
+| Card background | `palette.card` |
+| Subtle highlight / chip bg | `palette.focus` |
+| Body text | `palette.text` |
+| Secondary / meta text | `palette.muted` |
+| Dividers and borders | `palette.border` |
+| Danger / urgent | `palette.danger` or `"#EF4444"` |
+| Warning / due | `"#E89C1D"` |
+| Success / confirmed | `palette.success` or `"#22C55E"` |
+| `radius.sm` | 12 |
+| `radius.md` | 16 |
+| `radius.lg` | 20 |
+| `radius.pill` | 999 |
+| `spacing.xs` | 4 |
+| `spacing.sm` | 8 |
+| `spacing.md` | 12 |
+| `spacing.lg` | 20 |
 
-If a requested change appears to require modifying protected paths, stop and explain why before making changes.
-
----
-
-## Allowed Change Surface by Default
-Unless explicitly told otherwise, you may only work in UI-facing portal files such as:
-- `public/admin/**`
-- `public/super/**`
-- shared presentational assets/styles used by those portals
-
-Allowed work:
-- navigation refactors
-- workspace shell improvements
-- layout cleanup
-- CSS improvements
-- component extraction inside portal JS
-- route-to-tab mapping cleanup in portal UI
-- copy improvements
-- clearer record/list/detail layouts
-- safer rendering and state-handling fixes in portal UI
-
-Not allowed by default:
-- backend rewrites
-- API contract changes
-- route renames
-- response shape changes
-- deleting portal features because they are "messy"
+**The "This Sunday" dark card** uses `palette.card` with a dark overlay — in dark scheme it is naturally dark. In light scheme, use `palette.text` (dark ink) as background with `palette.background` text. Do NOT hardcode `#38292c` or any hex from the preview HTML.
 
 ---
 
-## ChurPay Product Context
-ChurPay is a live church operating platform.
-The portals are operational systems, not marketing dashboards.
+## Existing UI Components — Reuse, Do Not Re-implement
 
-### Church Admin Portal target workspaces
-- `Home`
-- `Finance`
-- `People`
-- `Church Life`
-- `Comms`
-- `Setup`
+| Component | Location | Use for |
+|---|---|---|
+| `<Screen>` | `src/components/ui/Screen.js` | All screen wrappers |
+| `<Card>` | `src/components/ui/Card.js` | All card/section surfaces |
+| `<PrimaryButton>` | `src/components/ui/PrimaryButton.js` | Primary CTAs ("Create new service", etc.) |
+| `<TextField>` | `src/components/ui/TextField.js` | Text inputs |
+| `<BrandLogo>` | `src/components/ui/BrandLogo.js` | Logo |
+| `<TopHeroHeader>` | `App.js` (inline) | Screen title + subtitle + optional avatar |
+| `<ChoicePillRow>` | `App.js` (inline) | Sub-pill filter rows (Upcoming/Past/Insights, etc.) |
+| `<StatusChip>` | `App.js` (inline) | Status badges (Needs team / Ready / Open / etc.) |
+| `<AdminTabBar>` | `App.js` (inline) | **Do not use for pastor** — admin/super only |
+| `useTheme()` | `src/components/ui/theme.js` | Theme tokens in every component |
 
-### Super Admin Portal target workspaces
-- `Overview`
-- `Revenue`
-- `Church Portfolio`
-- `Activation`
-- `Growth Ops`
-- `Platform Control`
-- `Compliance`
-
-### Portal design principles
-Every change must reinforce these principles:
-- jobs over modules
-- one primary flow per workspace
-- summary -> queue -> record -> action
-- separate oversight from execution
-- records stay singular
-- role-aware landing experience
-- preserve governance and auditability
-- progressive disclosure of advanced tools
-
-Do not collapse these workspaces back into feature sprawl.
-Do not mix executive dashboards with destructive operator actions on the same visual level.
-
-### Frontend guidance
-When doing frontend work in ChurPay:
-- use the native app as the primary visual reference
-- preserve the current platform signature: dark navy framing, white workspaces, pale teal support surfaces, teal primary actions
-- no gradient-led UI by default
-- keep the first visible area focused on one job, not a pile of cards and stats
-- do not duplicate navigation inside workspaces when the portal already has a nav structure
-- avoid generic AI-dashboard layouts, decorative hero blocks, or abstract promo surfaces
-- use real church/operator language, not technical implementation wording
-- prefer real operational states over synthetic scores or invented percentages
-- use full-form modal or full-form side-panel surfaces for major create/edit workflows
-- keep small dialogs only for confirm, prompt, and message flows
-- keep motion subtle and functional, not decorative
-
-If the task involves a branded or public-facing surface rather than the admin portal:
-- make the brand/product a hero-level signal
-- keep one clear narrative per section
-- avoid cards in the hero unless they are required for interaction
-- use imagery or a real visual anchor instead of decorative gradients
-
-### Preview-first workflow
-For any meaningful UI change, use this order by default:
-1. preview first
-2. approve the direction
-3. implement with real data and real actions
-4. deploy only after the implemented result matches the approved preview closely
-
-Accepted preview forms:
-- screenshot mockup
-- dummy screen with fake data
-- static coded preview
-- image or mood-board direction
-
-Do not jump straight into large UI implementation when the layout, hierarchy, or workflow presentation is still uncertain.
-Preview-first is the default for new workspace layouts, major form changes, modal redesigns, and public-facing surfaces.
-
-### Mockup Translation Rule
-Approved mockups are visual references, not literal implementation specs.
-
-When using approved mockups:
-- translate visual hierarchy, hero surfaces, card style, spacing, button/chip treatment, and section framing
-- do not duplicate navigation
-- do not change workflows, routes, tab behavior, or data/loading logic unless explicitly approved
-- do not introduce decorative UI that adds no operational value
-
-When a mockup conflicts with the live product structure, preserve the real portal structure and adapt the visual treatment only.
-If a mockup implies replacing an existing portal structure, adapt the visual treatment instead of replacing the underlying layout.
+Do not create new Card, Button, or theme primitive components.
+Do not install new packages without approval.
 
 ---
 
-## Required Working Assumptions
-Treat the current system as production-critical.
-Assume the following must remain working after every change:
-- admin login
-- super admin login
-- role-aware portal entry behavior
-- people/member record flows
-- finance/revenue views
-- growth/subscription visibility
-- church onboarding and activation views
-- audit and compliance access
-- cache-busted portal assets
-- existing release smoke tests
+## Target Navigation Structure
 
-If a UI change risks any of the above, choose the safer implementation.
+When the logged-in user is a non-admin staff role (pastor, volunteer, usher, teacher):
 
----
+```
+PastorTabNavigator  ← new bottom tab bar: PastorTabBar
+├── Home        → PastorHomeScreen
+├── Services    → PastorServicesScreen
+├── Care        → PastorCareScreen
+├── Comms       → PastorCommsScreen
+└── More        → PastorMoreScreen
 
-## How to Execute Changes
+Push screens (stack, not tabs):
+├── ServiceComposerScreen   (from "Create new service" FAB)
+├── BroadcastComposerScreen (from Comms FAB)
+└── CareDetailScreen        (from Care item tap)
+```
 
-### 1. Prefer incremental patches
-- Make small, reviewable edits.
-- Never rewrite a whole file when a targeted patch will do.
-- Never replace large files just to reorganize code style.
-- Preserve naming and behavior unless there is a strong reason to change them.
-
-### 2. Preserve behavior first, improve structure second
-- First keep existing outputs working.
-- Then improve layout, organization, readability, and workflow clarity.
-
-### 3. Refactor in place
-When possible:
-- extract helper functions
-- isolate render blocks
-- centralize repeated markup patterns
-- reduce runtime-mounted UI confusion
-- improve route/tab consistency
-
-Do not perform speculative rewrites.
-
-### 4. Keep compatibility
-Do not change:
-- API request shapes
-- API response expectations
-- auth token handling
-- role names
-- route semantics already used elsewhere
-
-### 5. Make the portal easier to operate
-Good portal changes should:
-- reduce lateral tab hopping
-- surface what needs attention now
-- make the next action obvious
-- keep high-risk actions explicit
-- improve list -> record -> action transitions
+Update `resolveStaffHomeRoute()` in `App.js`:
+```js
+// Before:
+if (key !== "admin" && key !== "super") return "AdminCheckIns";
+// After:
+if (key !== "admin" && key !== "super") return "PastorHome";
+```
 
 ---
 
-## Required Output Style for Codex
-For each task, Codex should:
+## Bottom Tab Bar — PastorTabBar
 
-1. Briefly state what it plans to change.
-2. List exact files it will modify.
-3. Make the smallest safe patch.
-4. Explain any risk to existing workflows.
-5. Summarize what should be tested after the patch.
+Create `PastorTabBar` as a new component in `App.js`. Replace `AdminTabBar` for pastor roles only. `AdminTabBar` is untouched.
 
-If a task is broad, Codex must break it into phases instead of attempting one giant rewrite.
+### Spec
+- Position: bottom, fixed
+- Background: dark pill — `palette.text` (near-black) at 96% opacity, `radius.lg` corners, `spacing.sm` padding
+- Height: auto (content-driven, ~56px)
+- 5 tabs in order: **Home · Services · Care · Comms · More**
+- Active tab: white text + white icon, subtle white background block (`rgba(255,255,255,0.10)`, `radius.md`)
+- Inactive tab: `rgba(255,255,255,0.55)` text + icon
+- Each tab: icon on top, label below, `fontSize: 11`, `fontWeight: "700"`
+- Tap: `navigation.replace(screenName)`
 
----
+### Tab config
+```js
+const PASTOR_TABS = [
+  { key: "home",     label: "Home",     screen: "PastorHome",     icon: "home-outline",          iconActive: "home" },
+  { key: "services", label: "Services", screen: "PastorServices", icon: "calendar-outline",      iconActive: "calendar" },
+  { key: "care",     label: "Care",     screen: "PastorCare",     icon: "heart-outline",         iconActive: "heart" },
+  { key: "comms",    label: "Comms",    screen: "PastorComms",    icon: "mail-outline",          iconActive: "mail" },
+  { key: "more",     label: "More",     screen: "PastorMore",     icon: "ellipsis-horizontal",   iconActive: "ellipsis-horizontal" },
+];
+```
 
-## Testing Expectations
-After UI changes, always recommend checking as many of these as are relevant:
-- portal loads after login
-- correct top-level workspace/tab renders
-- route -> tab mapping still works
-- workspace guide buttons route correctly
-- one member record flow still works
-- one church account flow still works
-- one finance/revenue flow still works
-- one onboarding/activation flow still works
-- one governance/compliance flow still works
-- static assets still load with correct cache-busted references
-
-If code was changed in:
-- `public/admin/app.js` -> check admin shell + People/Finance/Church Life/Comms/Setup entry paths
-- `public/super/app.js` -> check super shell + Overview/Revenue/Church Portfolio/Activation/Compliance entry paths
+Icons from `@expo/vector-icons` `Ionicons` (already installed).
 
 ---
 
-## When Codex Must Stop and Ask for Confirmation
-Codex must stop before proceeding if a task would require:
-- changing protected backend files
-- modifying auth behavior
-- altering payment or webhook flows
-- changing DB schema
-- deleting major portal functionality
-- rewriting more than one large portal file from scratch
-- changing deployment or release scripts
-
-In those cases, Codex must explain the risk and propose a safer phased plan.
+## Screen Specifications
 
 ---
 
-## What Good Looks Like
-A good ChurPay Codex change is:
-- small
-- reversible
-- easy to review
-- production-safe
-- aligned with workspace architecture
-- tested against real workflows
-- respectful of existing business logic
+### PastorHomeScreen
 
-A bad ChurPay Codex change is:
-- a broad rewrite
-- backend drift disguised as UI work
-- renaming routes or state shapes casually
-- deleting working features because they are inconvenient
-- changing auth or payments without explicit approval
+**Route name:** `"PastorHome"`
+**Active tab:** `home`
+
+#### Layout (top to bottom)
+
+1. **Top bar row** — `flexDirection: "row"`, `justifyContent: "space-between"`, `alignItems: "center"`:
+   - Left: title `"Home"` (`typography.h1`, `fontWeight: "800"`, `palette.text`) + subtitle `"Good morning, Pastor {firstName}"` (`palette.muted`, 13px)
+   - Right: avatar circle (42×42, `radius.md`, `palette.primary` background, initials in white)
+
+2. **Attention chips** — horizontal `ScrollView`, `showsHorizontalScrollIndicator={false}`, gap `spacing.sm`. Each chip:
+   - Background `palette.focus`, `radius.pill`, padding `spacing.xs` × `spacing.md`
+   - `fontSize: 12`, `fontWeight: "700"`, `palette.text`
+   - Urgent items: `palette.danger` background tint (`rgba(EF4444, 0.12)`), `palette.danger` text
+   - Success items (confirmed volunteers, etc.): `palette.success` tint, `palette.success` text
+   - **Only render chips where count > 0** — filter zero-count items out entirely
+   - Data from `getPastorOverview()` — map: `urgentFollowups`, `careNeeds`, `volunteersConfirmed`
+
+3. **"This Sunday" card** — `<Card>` with inverted dark style:
+   - In dark scheme: use `palette.card` (naturally dark)
+   - In light scheme: `backgroundColor: palette.text`, all text `palette.background`
+   - Header: bold label `"This Sunday"` + meta `"11:00 AM service pulse"` (muted)
+   - 2×2 KPI grid, each KPI: large number (`fontWeight: "800"`, 24px) + label (12px, muted)
+     - Expected attendance | First-time guests | Open serving gaps | Care follow-ups
+   - Data: `listAdminChurchLifeServices({ limit: 1, upcoming: true })` + `getPastorOverview()`
+
+4. **Quick actions grid** — 2×2, gap `spacing.sm`:
+   - Each action: `<Card>` with `radius.lg`, label (`fontWeight: "700"`, `palette.text`) + description (`palette.muted`, 12px)
+   - Services → `navigation.navigate("PastorServices")`
+   - Care → `navigation.navigate("PastorCare")`
+   - Comms → `navigation.navigate("PastorComms")`
+   - Check-ins → `navigation.navigate("AdminCheckIns")` (opens existing admin check-in screen)
+
+5. **`<PastorTabBar activeTab="home" />`**
+
+**State:** `loading`, `overview` (from `getPastorOverview()`), `nextService`
+**No modals on this screen.**
 
 ---
 
-## Preferred Task Framing
-When given a request like "revamp the portal," do not rewrite everything.
-Instead, convert it into one of these scoped tasks:
-- improve admin top-level navigation shell
-- clean up People workspace layout while preserving current APIs
-- convert church detail into clearer portfolio record layout
-- improve workspace guide and first-action clarity
-- simplify Comms workspace without removing functionality
-- improve Setup sequencing and guardrails
-- separate executive summary from operator actions in super admin
+### PastorServicesScreen
+
+**Route name:** `"PastorServices"`
+**Active tab:** `services`
+
+#### Layout
+
+1. **Top bar row** — title `"Services"` + subtitle `"Dedicated planning screen"` + avatar
+
+2. **`<ChoicePillRow options={["Upcoming","Past","Insights"]} />`**
+   - Active pill: `backgroundColor: palette.text`, `color: palette.background` (dark filled)
+   - Inactive pill: `backgroundColor: palette.focus`, `color: palette.text`
+
+3. **Service list** — `<Card>` container, FlatList inside:
+   - Each row: `flexDirection: "row"`, `justifyContent: "space-between"`, `alignItems: "center"`, `padding: spacing.md`, `borderRadius: radius.lg`, `backgroundColor: palette.focus`, `marginBottom: spacing.sm`
+   - Left: service name (`fontWeight: "700"`, `palette.text`) + meta (date · time · status note) (`palette.muted`, 12px)
+   - Right: `<StatusChip>` — `"Needs team"` (warning bg) or `"Ready"` (success bg)
+   - Data: `listAdminChurchLifeServices({ upcoming: true })` or `{ upcoming: false }` based on pill
+
+4. **"Create new service" button** — `<PrimaryButton label="Create new service" />`, full-width, navigates to `ServiceComposerScreen`
+
+5. **`<PastorTabBar activeTab="services" />`**
 
 ---
 
-## Final Rule
-ChurPay is a live system.
-Protect stability first.
-Every patch must make the portal clearer without breaking the machine behind it.
+### PastorCareScreen
+
+**Route name:** `"PastorCare"`
+**Active tab:** `care`
+
+#### Layout
+
+1. **Top bar row** — title `"Care"` + subtitle `"Follow-ups and prayer"` + avatar
+
+2. **`<ChoicePillRow options={["All","Follow-ups","Prayer","My assigned"]} />`**
+
+3. **Attention strip** — horizontal chips, non-zero only: Urgent · Due today · Open
+
+4. **Unified triage list** — sorted: urgent first, then due-today, then by date:
+   - Top 2 items: expanded with inline action buttons (`"Log call"` / `"Pray & log"` + `"Assign"` / `"Snooze"`)
+   - Remaining: compact row — avatar/icon frame, name, description, `<StatusChip>`
+   - Tap expanded or compact item → `navigation.navigate("CareDetail", { item })`
+   - Data: merge `listAdminChurchLifeFollowups()` + `listAdminChurchLifePrayerRequests()` client-side
+
+5. **`<PastorTabBar activeTab="care" />`**
+
+---
+
+### PastorCommsScreen
+
+**Route name:** `"PastorComms"`
+**Active tab:** `comms`
+
+#### Layout
+
+1. **Top bar row** — title `"Comms"` + subtitle `"Broadcasts and announcements"` + avatar
+
+2. **`<ChoicePillRow options={["All","Push","WhatsApp"]} />`**
+
+3. **Broadcast list** — `<Card>` container, FlatList:
+   - Each item: title (`fontWeight: "700"`), body excerpt (max 80 chars + "…"), audience chip (`palette.focus` bg, `palette.primary` text), date (`palette.muted`)
+   - Data: `listAdminChurchLifeBroadcasts()`
+
+4. **FAB** — bottom-right, 52×52, `palette.primary`, pencil icon (`Ionicons` `"create-outline"`), navigates to `BroadcastComposerScreen`
+
+5. **`<PastorTabBar activeTab="comms" />`**
+
+---
+
+### PastorMoreScreen
+
+**Route name:** `"PastorMore"`
+**Active tab:** `more`
+
+#### Layout
+
+1. **Top bar row** — title `"More"` + subtitle `"Settings, desk tools, and profile"` + avatar
+
+2. **Privacy mode card** — `<Card>`:
+   - Row: label `"Privacy mode"` (`fontWeight: "700"`) + description `"Hide sensitive member details in shared spaces"` (`palette.muted`, 12px) + `<Switch>` toggle on the right
+   - Toggle wired to `privacyMode` boolean state, persisted via `AsyncStorage`
+
+3. **Tools card** — `<Card>` with header `"Tools"`, list of tappable rows:
+   - **Check-ins desk** — meta `"Jump into service desk mode"`, badge `"Open"` (success) → `navigation.navigate("AdminCheckIns")`
+   - **Volunteers** — meta `"Review team attention and role gaps"`, badge showing open gaps count (warning) → `navigation.navigate("AdminChurch")` or appropriate screen
+   - **Profile & church** — meta `"Account, church identity, switch to member view"`, badge `"Manage"` (neutral) → `navigation.navigate("Profile")`
+
+   Each tool row: `flexDirection: "row"`, `justifyContent: "space-between"`, `padding: spacing.md`, `backgroundColor: palette.focus`, `borderRadius: radius.lg`, `marginBottom: spacing.sm`
+
+4. **`<PastorTabBar activeTab="more" />`**
+
+---
+
+## What NOT to Do
+
+- Do not modify `GiveScreen`, `AdminCheckInsScreen`, `AdminFunds`, `AdminTransactions`, `AdminQr`, or any existing admin screen
+- Do not modify `AdminTabBar` — it stays for admin/super roles
+- Do not change any API functions, auth logic, or backend routes
+- Do not change `MemberTabBar` (the member bottom nav for regular members)
+- Do not delete `PastorCenterScreen` until Phases 1–3 are complete and verified
+- Do not install new navigation packages — React Navigation is already configured
+- Do not create new theme primitives — use `useTheme()` only
+- Do not hardcode hex colors — use `palette.*` tokens exclusively
+- Do not add emojis as icons — use `@expo/vector-icons` `Ionicons`
+- Do not add a Give or Check-in tab to the pastor bottom bar — Give is accessible via the member nav, Check-ins is under More
+
+---
+
+## Phased Delivery
+
+Deliver in this exact order. Do not skip phases. Do not combine phases.
+
+### Phase 1 — New screen components (no navigation wiring yet)
+Register each as a named screen in the navigator but do not change `resolveStaffHomeRoute()` yet.
+- `PastorHomeScreen` → register as `"PastorHome"`
+- `PastorServicesScreen` → register as `"PastorServices"`
+- `PastorCareScreen` → register as `"PastorCare"`
+- `PastorCommsScreen` → register as `"PastorComms"`
+- `PastorMoreScreen` → register as `"PastorMore"`
+
+### Phase 2 — PastorTabBar + navigation switch
+- Create `PastorTabBar` component
+- Update `resolveStaffHomeRoute()`: return `"PastorHome"` for non-admin staff
+- Wire all 5 tabs in the navigator
+
+### Phase 3 — Push screens
+- `ServiceComposerScreen` (from Services FAB)
+- `BroadcastComposerScreen` (from Comms FAB)
+- `CareDetailScreen` (from Care item tap)
+
+### Phase 4 — Cleanup (only after Phases 1–3 verified)
+- Delete `PastorCenterScreen` component (~1200 lines), `pastorTabs` array, its 3 modal states
+- Remove `PASTOR_CENTER_DATA_STALE_MS`
+- Remove `"PastorCenter"` from navigator
+- Verify no dead imports remain
+
+---
+
+## Navigator Registration
+
+Add to the existing `<Stack.Navigator>` in `App.js`:
+
+```jsx
+<Stack.Screen name="PastorHome"     component={PastorHomeScreen}     options={{ headerShown: false }} />
+<Stack.Screen name="PastorServices" component={PastorServicesScreen} options={{ headerShown: false }} />
+<Stack.Screen name="PastorCare"     component={PastorCareScreen}     options={{ headerShown: false }} />
+<Stack.Screen name="PastorComms"    component={PastorCommsScreen}    options={{ headerShown: false }} />
+<Stack.Screen name="PastorMore"     component={PastorMoreScreen}     options={{ headerShown: false }} />
+```
+
+---
+
+## Acceptance Criteria
+
+| Screen | Must pass |
+|---|---|
+| `PastorHomeScreen` | Loads without crash; shows pastor first name; attention chips hide when count = 0; "This Sunday" card shows next service data; all 4 quick action tiles navigate correctly |
+| `PastorServicesScreen` | Filter pills switch between Upcoming/Past; each service row shows name, meta, status badge; Create button navigates to composer |
+| `PastorCareScreen` | Merged list loads; filter pills work; urgent items first; expanded top 2 items show inline action buttons |
+| `PastorCommsScreen` | Broadcast list loads; FAB navigates to composer |
+| `PastorMoreScreen` | Privacy toggle persists on reload; Check-ins desk opens `AdminCheckIns`; Profile navigates correctly |
+| `PastorTabBar` | Active tab highlighted (white, filled bg); inactive tabs 55% white; tapping each tab navigates correctly; renders on all 5 pastor screens |

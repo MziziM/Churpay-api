@@ -4,6 +4,7 @@ import {
   Text as RNText,
   Pressable,
   ScrollView,
+  FlatList,
   Switch,
   RefreshControl,
   useWindowDimensions,
@@ -267,8 +268,9 @@ const summarizePastorServices = (services, todayIso) => {
 const PASTOR_TABS = [
   { key: "home", label: "Home", screen: "PastorHome", icon: "home-outline", iconActive: "home" },
   { key: "services", label: "Services", screen: "PastorServices", icon: "calendar-outline", iconActive: "calendar" },
-  { key: "care", label: "Care", screen: "PastorCare", icon: "heart-outline", iconActive: "heart" },
   { key: "finance", label: "Finance", screen: "PastorFinance", icon: "bar-chart-outline", iconActive: "bar-chart" },
+  { key: "care", label: "Care", screen: "PastorCare", icon: "heart-outline", iconActive: "heart" },
+  { key: "comms", label: "Comms", screen: "PastorComms", icon: "mail-outline", iconActive: "mail" },
   { key: "more", label: "More", screen: "PastorMore", icon: "ellipsis-horizontal", iconActive: "ellipsis-horizontal" },
 ];
 const PASTOR_PRIVACY_MODE_STORAGE_KEY = "churpay.pastor.privacyMode";
@@ -419,34 +421,42 @@ const ChoicePillRow = ({
   onChange,
   mapLabel = (option) => option.label || option.value || String(option),
   activeFillColor,
+  activeTextColor,
   activeBorderColor,
   inactiveFillColor,
   inactiveTextColor,
   inactiveBorderColor,
 }) => {
-  const { spacing, palette, typography, fonts } = useTheme();
+  const { spacing, palette, typography, fonts, radius } = useTheme();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.lg }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
       {options.map((option, index) => {
         const rawValue =
           typeof option === "string" ? option : (option?.value ?? option?.key ?? option?.label ?? `option-${index}`);
         const selected = String(value || "") === String(rawValue || "");
+        const selectedFill = activeFillColor || palette.text;
+        const selectedText = activeTextColor || palette.background;
+        const idleFill = inactiveFillColor || palette.focus;
+        const idleText = inactiveTextColor || palette.text;
         return (
           <Pressable
             key={String(rawValue)}
             onPress={() => onChange(rawValue)}
             style={({ pressed }) => ({
-              minHeight: 34,
-              paddingVertical: spacing.xs,
-              borderBottomWidth: 2,
-              borderBottomColor: selected ? activeBorderColor || activeFillColor || palette.primary : "transparent",
-              justifyContent: "flex-start",
+              minHeight: 36,
+              paddingVertical: spacing.sm,
+              paddingHorizontal: spacing.md,
+              borderRadius: radius.pill,
+              borderWidth: 1,
+              borderColor: selected ? activeBorderColor || selectedFill : inactiveBorderColor || idleFill,
+              backgroundColor: selected ? selectedFill : idleFill,
+              justifyContent: "center",
               opacity: pressed ? 0.88 : 1,
             })}
           >
             <RNText
               style={{
-                color: selected ? activeBorderColor || activeFillColor || palette.text : inactiveTextColor || palette.muted,
+                color: selected ? selectedText : idleText,
                 fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
                 fontSize: typography.small,
               }}
@@ -547,46 +557,37 @@ const Body = ({ children, muted }) => {
 const RoleActionRow = ({ actions = [] }) => {
   const { spacing, palette, radius, typography, fonts } = useTheme();
   return (
-    <View style={{ gap: 0 }}>
+    <View style={{ flexDirection: "row", gap: spacing.sm }}>
       {actions.map((action, index) => (
         <Pressable
           key={action.label}
           onPress={action.disabled ? undefined : action.onPress}
           disabled={!!action.disabled}
           style={({ pressed }) => ({
-            minHeight: 52,
+            flex: 1,
+            minHeight: 42,
             flexDirection: "row",
             alignItems: "center",
-            justifyContent: "space-between",
-            borderTopWidth: index === 0 ? StyleSheet.hairlineWidth : 0,
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderColor: palette.border,
+            justifyContent: "center",
+            borderWidth: 1,
+            borderColor: index === 0 ? palette.primary : palette.border,
+            borderRadius: radius.pill,
             paddingVertical: spacing.sm,
-            paddingHorizontal: spacing.xs,
+            paddingHorizontal: spacing.md,
+            backgroundColor: index === 0 ? palette.primary : palette.focus,
             opacity: action.disabled ? 0.45 : pressed ? 0.88 : 1,
           })}
         >
           <RNText
             style={{
-              color: palette.text,
+              color: index === 0 ? palette.onPrimary || palette.background : palette.text,
               fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
               fontSize: typography.small,
             }}
+            numberOfLines={1}
           >
             {action.label}
           </RNText>
-          <View
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: radius.md,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: palette.focus,
-            }}
-          >
-            <Ionicons name="chevron-forward" size={16} color={palette.primary} />
-          </View>
         </Pressable>
       ))}
     </View>
@@ -749,8 +750,8 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, actions = [] }) => 
 // ---------------------------------------------------------------------------
 const PastorTabBar = ({ navigation, activeTab }) => {
   const { palette, spacing, radius, fonts } = useTheme();
-  const activeColor = palette.text;
-  const inactiveColor = withAlpha(palette.text, 0.55);
+  const activeColor = palette.onPrimary || "white";
+  const inactiveColor = "rgba(255,255,255,0.55)";
 
   return (
     <View style={{ paddingTop: spacing.sm }}>
@@ -758,7 +759,7 @@ const PastorTabBar = ({ navigation, activeTab }) => {
         style={{
           flexDirection: "row",
           gap: spacing.xs,
-          backgroundColor: withAlpha(palette.background, 0.96),
+          backgroundColor: withAlpha(palette.text, 0.96),
           borderRadius: radius.lg,
           padding: spacing.sm,
         }}
@@ -781,7 +782,7 @@ const PastorTabBar = ({ navigation, activeTab }) => {
                 paddingVertical: spacing.sm,
                 paddingHorizontal: spacing.xs,
                 borderRadius: radius.md,
-                backgroundColor: active ? withAlpha(palette.text, 0.1) : "transparent",
+                backgroundColor: active ? "rgba(255,255,255,0.10)" : "transparent",
                 opacity: pressed ? 0.86 : 1,
               })}
             >
@@ -900,7 +901,7 @@ const PastorActionCard = ({ title, description, onPress }) => {
 // Pastor screens
 // ---------------------------------------------------------------------------
 function PastorHomeScreen({ navigation }) {
-  const { spacing, palette, typography, radius, fonts } = useTheme();
+  const { spacing, palette, typography, radius, fonts, scheme } = useTheme();
   const { profile, booting, ready } = usePastorScreenAccess(navigation);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1107,6 +1108,38 @@ function PastorHomeScreen({ navigation }) {
     ],
     [pastorServiceSummary]
   );
+  const sundayCardBackground = scheme === "dark" ? palette.card : palette.text;
+  const sundayCardText = scheme === "dark" ? palette.text : palette.background;
+  const sundayCardMuted = withAlpha(sundayCardText, 0.68);
+  const quickActions = useMemo(
+    () => [
+      {
+        key: "services",
+        title: "Services",
+        description: "Plan the next service",
+        onPress: () => navigation.navigate("PastorServices"),
+      },
+      {
+        key: "care",
+        title: "Care",
+        description: "Work through follow-ups",
+        onPress: () => navigation.navigate("PastorCare"),
+      },
+      {
+        key: "comms",
+        title: "Comms",
+        description: "Review broadcasts",
+        onPress: () => navigation.navigate("PastorComms"),
+      },
+      {
+        key: "checkins",
+        title: "Check-ins",
+        description: "Open desk mode",
+        onPress: () => navigation.navigate("AdminCheckIns"),
+      },
+    ],
+    [navigation]
+  );
 
   return (
     <Screen
@@ -1145,112 +1178,79 @@ function PastorHomeScreen({ navigation }) {
             </ScrollView>
           ) : null}
 
-          <View style={{ gap: spacing.sm }}>
-            {pastorPulseCards.map((card) => (
-              <Card key={card.key} style={{ gap: spacing.sm }}>
-                <View style={{ gap: 3 }}>
-                  <RNText style={{ color: palette.text, fontSize: typography.h2, fontFamily: fonts.display }}>
-                    {card.title}
-                  </RNText>
-                  <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>{card.meta}</RNText>
-                </View>
-                <View style={{ gap: spacing.xs }}>
-                  {card.stats.map((item) => (
-                    <View
-                      key={item.label}
-                      style={{
-                        minHeight: 36,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: spacing.md,
-                      }}
-                    >
-                      <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }} numberOfLines={2}>
-                        {item.label}
-                      </RNText>
-                      <RNText style={{ color: palette.text, fontSize: 20, fontFamily: fonts.display }}>
-                        {String(Number(item.value || 0))}
-                      </RNText>
-                    </View>
-                  ))}
-                </View>
-              </Card>
-            ))}
-          </View>
-
-          <Card style={{ gap: spacing.md }}>
+          <Card style={{ gap: spacing.md, backgroundColor: sundayCardBackground, borderColor: sundayCardBackground }}>
             <View style={{ gap: spacing.xs }}>
               <RNText
                 style={{
-                  color: palette.text,
+                  color: sundayCardText,
                   fontSize: typography.body,
                   fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
                 }}
               >
                 This Sunday
               </RNText>
-              <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
+              <RNText style={{ color: sundayCardMuted, fontSize: 12, fontFamily: fonts.body }}>
                 11:00 AM service pulse
               </RNText>
             </View>
             <View style={{ gap: spacing.xs }}>
-              <RNText style={{ color: palette.text, fontSize: typography.h2, fontFamily: fonts.display }}>
+              <RNText style={{ color: sundayCardText, fontSize: typography.h2, fontFamily: fonts.display }}>
                 {nextService
                   ? String(nextService?.serviceName || "Sunday Celebration").trim() || "Sunday Celebration"
                   : "No upcoming service yet"}
               </RNText>
-              <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
+              <RNText style={{ color: sundayCardMuted, fontSize: 12, fontFamily: fonts.body }}>
                 {nextService
                   ? formatPastorServiceDateTime(nextService) || "Next service"
                   : "Create the next service to keep the team aligned."}
               </RNText>
             </View>
-            <View style={{ gap: spacing.xs }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
               {sundayHeroStats.map((item) => (
                 <View
                   key={item.label}
                   style={{
-                    minHeight: 34,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: spacing.md,
+                    width: "47%",
+                    minHeight: 64,
+                    gap: spacing.xs,
                   }}
                 >
-                  <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
-                    {item.label}
-                  </RNText>
-                  <RNText style={{ color: palette.text, fontSize: 20, fontFamily: fonts.display, fontWeight: "800" }}>
+                  <RNText style={{ color: sundayCardText, fontSize: 24, fontFamily: fonts.display, fontWeight: "800" }}>
                     {item.value}
                   </RNText>
+                  <RNText style={{ color: sundayCardMuted, fontSize: 12, fontFamily: fonts.body }}>{item.label}</RNText>
                 </View>
               ))}
             </View>
           </Card>
 
-          <Card style={{ gap: 0, padding: 0 }}>
-            <PastorActionCard
-              title="Services"
-              description="Plan the next service"
-              onPress={() => navigation.navigate("PastorServices")}
-            />
-            <PastorActionCard
-              title="Care"
-              description="Work through follow-ups"
-              onPress={() => navigation.navigate("PastorCare")}
-            />
-            <PastorActionCard
-              title="Comms"
-              description="Review broadcasts"
-              onPress={() => navigation.navigate("PastorComms")}
-            />
-            <PastorActionCard
-              title="Check-ins"
-              description="Open desk mode"
-              onPress={() => navigation.navigate("AdminCheckIns")}
-            />
-          </Card>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            {quickActions.map((action) => (
+              <Pressable
+                key={action.key}
+                onPress={action.onPress}
+                style={({ pressed }) => ({
+                  width: "48%",
+                  opacity: pressed ? 0.86 : 1,
+                })}
+              >
+                <Card style={{ minHeight: 112, gap: spacing.xs }}>
+                  <RNText
+                    style={{
+                      color: palette.text,
+                      fontSize: typography.body,
+                      fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+                    }}
+                  >
+                    {action.title}
+                  </RNText>
+                  <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
+                    {action.description}
+                  </RNText>
+                </Card>
+              </Pressable>
+            ))}
+          </View>
         </View>
       )}
       <ErrorBanner message={error} />
@@ -1369,9 +1369,9 @@ function PastorServicesScreen({ navigation }) {
             inactiveTextColor={palette.text}
             inactiveBorderColor={palette.focus}
           />
-          <View style={{ gap: 0 }}>
+          <Card style={{ gap: spacing.sm }}>
             {view === "Insights" ? (
-              <View style={{ gap: 0 }}>
+              <View style={{ gap: spacing.sm }}>
                 {insightsTiles.map((tile, index) => (
                   <View
                     key={tile.key}
@@ -1381,12 +1381,10 @@ function PastorServicesScreen({ navigation }) {
                       alignItems: "center",
                       justifyContent: "space-between",
                       gap: spacing.md,
-                      paddingVertical: spacing.md,
-                      paddingHorizontal: spacing.xs,
-                      borderTopWidth: index === 0 ? StyleSheet.hairlineWidth : 0,
-                      borderBottomWidth: index === insightsTiles.length - 1 ? 0 : StyleSheet.hairlineWidth,
-                      borderBottomColor: palette.border,
-                      borderTopColor: palette.border,
+                      padding: spacing.md,
+                      borderRadius: radius.lg,
+                      backgroundColor: palette.focus,
+                      marginBottom: index === insightsTiles.length - 1 ? 0 : spacing.sm,
                     }}
                   >
                     <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>{tile.label}</RNText>
@@ -1397,70 +1395,72 @@ function PastorServicesScreen({ navigation }) {
                 ))}
               </View>
             ) : serviceRows.length ? (
-              serviceRows.slice(0, 12).map((row, index, rows) => {
-                const needsTeam =
-                  Number(row?.openRoleCount || row?.openServingGaps || 0) > 0 || row?.published === false;
-                return (
-                  <View
-                    key={String(row?.id || `${row?.serviceDate}-${row?.serviceName}`)}
-                    style={{
-                      flexDirection: "row",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: spacing.md,
-                      paddingVertical: spacing.md,
-                      paddingHorizontal: spacing.xs,
-                      borderTopWidth: index === 0 ? StyleSheet.hairlineWidth : 0,
-                      borderBottomWidth: index === rows.length - 1 ? 0 : StyleSheet.hairlineWidth,
-                      borderBottomColor: palette.border,
-                      borderTopColor: palette.border,
-                    }}
-                  >
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flex: 1 }}>
-                      <View
-                        style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: radius.md,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          backgroundColor: palette.focus,
-                        }}
-                      >
-                        <Ionicons name="calendar-outline" size={18} color={palette.primary} />
-                      </View>
-                      <View style={{ flex: 1, gap: 4 }}>
-                        <RNText
+              <FlatList
+                data={serviceRows.slice(0, 12)}
+                scrollEnabled={false}
+                keyExtractor={(row, index) => String(row?.id || `${row?.serviceDate}-${row?.serviceName}-${index}`)}
+                ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+                renderItem={({ item: row }) => {
+                  const needsTeam =
+                    Number(row?.openRoleCount || row?.openServingGaps || 0) > 0 || row?.published === false;
+                  return (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: spacing.md,
+                        padding: spacing.md,
+                        borderRadius: radius.lg,
+                        backgroundColor: palette.focus,
+                      }}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flex: 1 }}>
+                        <View
                           style={{
-                            color: palette.text,
-                            fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
-                            fontSize: typography.body,
+                            width: 38,
+                            height: 38,
+                            borderRadius: radius.md,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            backgroundColor: palette.focus,
                           }}
                         >
-                          {String(row?.serviceName || "Service").trim() || "Service"}
-                        </RNText>
-                        <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
-                          {[
-                            formatPastorServiceDateTime(row),
-                            row?.campusName || row?.location || "",
-                            `${Number(row?.attendanceTotal || row?.totalCheckInsCount || row?.checkInsCount || 0)} attended`,
-                            Number(row?.firstTimeGuests || 0) > 0 ? `${Number(row.firstTimeGuests)} first-time` : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </RNText>
+                          <Ionicons name="calendar-outline" size={18} color={palette.primary} />
+                        </View>
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <RNText
+                            style={{
+                              color: palette.text,
+                              fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+                              fontSize: typography.body,
+                            }}
+                          >
+                            {String(row?.serviceName || "Service").trim() || "Service"}
+                          </RNText>
+                          <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
+                            {[
+                              formatPastorServiceDateTime(row),
+                              row?.campusName || row?.location || "",
+                              `${Number(row?.attendanceTotal || row?.totalCheckInsCount || row?.checkInsCount || 0)} attended`,
+                              Number(row?.firstTimeGuests || 0) > 0 ? `${Number(row.firstTimeGuests)} first-time` : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </RNText>
+                        </View>
                       </View>
+                      <StatusChip label={needsTeam ? "Needs team" : "Ready"} tone={needsTeam ? "warning" : "success"} />
                     </View>
-                    <StatusChip label={needsTeam ? "Needs team" : "Ready"} tone={needsTeam ? "warning" : "success"} />
-                  </View>
-                );
-              })
+                  );
+                }}
+              />
             ) : (
               <View style={{ paddingVertical: spacing.lg }}>
                 <Body muted>{view === "Past" ? "Past services will appear here after your first service." : "Create the next service to start planning."}</Body>
               </View>
             )}
-          </View>
+          </Card>
           <PrimaryButton label="Create new service" onPress={() => navigation.navigate("ServiceComposerScreen")} />
         </View>
       )}
@@ -1774,7 +1774,7 @@ function PastorCareScreen({ navigation }) {
                             disabled: !!closingId,
                           },
                           {
-                            label: "Open details",
+                            label: "Assign",
                             onPress: () => navigation.navigate("CareDetailScreen", { item }),
                             disabled: !!closingId,
                           },
@@ -1786,7 +1786,7 @@ function PastorCareScreen({ navigation }) {
                               onPress: () => navigation.navigate("CareDetailScreen", { item }),
                             },
                             {
-                              label: "Open details",
+                              label: "Snooze",
                               onPress: () => navigation.navigate("CareDetailScreen", { item }),
                             },
                           ]
@@ -1797,7 +1797,7 @@ function PastorCareScreen({ navigation }) {
                             disabled: !!closingFollowupId,
                           },
                           {
-                            label: "Open details",
+                            label: "Snooze",
                             onPress: () => navigation.navigate("CareDetailScreen", { item }),
                             disabled: !!closingFollowupId,
                           },
@@ -1971,82 +1971,90 @@ function PastorCommsScreen({ navigation }) {
           />
           <Card style={{ gap: 0, paddingVertical: spacing.sm }}>
             {filteredBroadcasts.length ? (
-              filteredBroadcasts.map((row, index) => (
-                <View
-                  key={String(row?.id || `${row?.createdAt}-${row?.title}`)}
-                  style={{
-                    paddingVertical: spacing.md,
-                    paddingHorizontal: spacing.md,
-                    borderBottomWidth: index === filteredBroadcasts.length - 1 ? 0 : StyleSheet.hairlineWidth,
-                    borderBottomColor: palette.border,
-                    flexDirection: "row",
-                    alignItems: "flex-start",
-                    gap: spacing.sm,
-                  }}
-                >
+              <FlatList
+                data={filteredBroadcasts}
+                scrollEnabled={false}
+                keyExtractor={(row, index) => String(row?.id || `${row?.createdAt}-${row?.title}-${index}`)}
+                renderItem={({ item: row, index }) => (
                   <View
                     style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: radius.md,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: palette.focus,
+                      paddingVertical: spacing.md,
+                      paddingHorizontal: spacing.md,
+                      borderBottomWidth: index === filteredBroadcasts.length - 1 ? 0 : StyleSheet.hairlineWidth,
+                      borderBottomColor: palette.border,
+                      flexDirection: "row",
+                      alignItems: "flex-start",
+                      gap: spacing.sm,
                     }}
                   >
-                    <Ionicons name={resolveBroadcastChannel(row) === "whatsapp" ? "logo-whatsapp" : "notifications-outline"} size={18} color={palette.primary} />
-                  </View>
-                  <View style={{ flex: 1, gap: spacing.xs }}>
-                    <RNText
+                    <View
                       style={{
-                        color: palette.text,
-                        fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
-                        fontSize: typography.body,
+                        width: 38,
+                        height: 38,
+                        borderRadius: radius.md,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: palette.focus,
                       }}
                     >
-                      {String(row?.title || "Broadcast").trim() || "Broadcast"}
-                    </RNText>
-                    <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
-                      {excerptText(row?.body || row?.message || row?.content || "", 80)}
-                    </RNText>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: spacing.md,
-                    }}
-                  >
-                      <View
+                      <Ionicons
+                        name={resolveBroadcastChannel(row) === "whatsapp" ? "logo-whatsapp" : "notifications-outline"}
+                        size={18}
+                        color={palette.primary}
+                      />
+                    </View>
+                    <View style={{ flex: 1, gap: spacing.xs }}>
+                      <RNText
                         style={{
-                          paddingVertical: spacing.xs,
-                          paddingHorizontal: spacing.md,
-                          borderRadius: radius.pill,
-                          backgroundColor: palette.focus,
+                          color: palette.text,
+                          fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+                          fontSize: typography.body,
                         }}
                       >
-                        <RNText
+                        {String(row?.title || "Broadcast").trim() || "Broadcast"}
+                      </RNText>
+                      <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
+                        {excerptText(row?.body || row?.message || row?.content || "", 80)}
+                      </RNText>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: spacing.md,
+                        }}
+                      >
+                        <View
                           style={{
-                            color: palette.primary,
-                            fontSize: 12,
-                            fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+                            paddingVertical: spacing.xs,
+                            paddingHorizontal: spacing.md,
+                            borderRadius: radius.pill,
+                            backgroundColor: palette.focus,
                           }}
                         >
-                        {resolveBroadcastChannel(row) === "whatsapp" ? "WhatsApp" : "Push"}
-                        </RNText>
+                          <RNText
+                            style={{
+                              color: palette.primary,
+                              fontSize: 12,
+                              fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
+                            }}
+                          >
+                            {resolveBroadcastChannel(row) === "whatsapp" ? "WhatsApp" : "Push"}
+                          </RNText>
+                        </View>
+                        <View style={{ alignItems: "flex-end", gap: 2 }}>
+                          <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
+                            {describeBroadcastAuthor(row)}
+                          </RNText>
+                          <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
+                            {formatDateTimeLabel(row?.sentAt || row?.createdAt || row?.updatedAt)}
+                          </RNText>
+                        </View>
                       </View>
-                    <View style={{ alignItems: "flex-end", gap: 2 }}>
-                      <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
-                        {describeBroadcastAuthor(row)}
-                      </RNText>
-                      <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }}>
-                        {formatDateTimeLabel(row?.sentAt || row?.createdAt || row?.updatedAt)}
-                      </RNText>
                     </View>
                   </View>
-                  </View>
-                </View>
-              ))
+                )}
+              />
             ) : (
               <View style={{ gap: spacing.sm }}>
                 <Body muted>No broadcasts found for this channel yet.</Body>
@@ -2154,7 +2162,7 @@ function PastorMoreScreen({ navigation }) {
               />
             </View>
           </Card>
-          <Card style={{ gap: 0, paddingVertical: spacing.sm }}>
+          <Card style={{ gap: spacing.sm }}>
             <RNText style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h2 }}>Tools</RNText>
             {[
               {
@@ -2196,11 +2204,10 @@ function PastorMoreScreen({ navigation }) {
                   justifyContent: "space-between",
                   alignItems: "center",
                   gap: spacing.md,
-                  paddingVertical: spacing.md,
-                  paddingHorizontal: spacing.md,
-                  borderTopWidth: index === 0 ? StyleSheet.hairlineWidth : 0,
-                  borderBottomWidth: StyleSheet.hairlineWidth,
-                  borderColor: palette.border,
+                  padding: spacing.md,
+                  borderRadius: radius.lg,
+                  backgroundColor: palette.focus,
+                  marginBottom: index === rows.length - 1 ? 0 : spacing.sm,
                   opacity: pressed ? 0.88 : 1,
                 })}
               >
@@ -3301,9 +3308,9 @@ function PastorFinanceScreen({ navigation }) {
 export {
   PastorHomeScreen,
   PastorServicesScreen,
+  PastorFinanceScreen,
   PastorCareScreen,
   PastorCommsScreen,
-  PastorFinanceScreen,
   PastorMoreScreen,
   ServiceComposerScreen,
   BroadcastComposerScreen,

@@ -6,16 +6,17 @@
     "version": "1.0.5",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "icon": "./assets/generated/icon-1024.png",
+    "icon": "./assets/generated/icon-ios-1024.png",
     "splash": {
-      "image": "./assets/generated/splash-2000.png",
+      "image": "./assets/generated/churpay-logo-native-transparent.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#FFFFFF"
     },
     "scheme": "churpaydemo",
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "31",
+      "buildNumber": "49",
+      "icon": "./assets/generated/icon-ios-1024.png",
       "bundleIdentifier": "com.churgroup.churpaydemo",
       "associatedDomains": [
         "applinks:churpay.com",
@@ -24,7 +25,7 @@
     },
     "android": {
       "package": "com.churgroup.churpaydemo",
-      "versionCode": 10046,
+      "versionCode": 10063,
       "intentFilters": [
         {
           "action": "VIEW",
@@ -47,9 +48,10 @@
           ]
         }
       ],
+      "icon": "./assets/generated/icon-android-1024.png",
       "adaptiveIcon": {
         "foregroundImage": "./assets/generated/adaptive-icon-foreground-1024.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#FFFFFF"
       },
       "permissions": [
         "CAMERA",
@@ -59,11 +61,29 @@
     "plugins": [
       "expo-asset",
       "expo-secure-store",
-      "expo-notifications",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow ChurPay to use Face ID so you can unlock your saved session securely."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/generated/churpay-notification-mark-white.png",
+          "color": "#FFFFFF"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow ChurPay to access your photo library so you can add a profile photo."
+        }
+      ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow ChurPay check-in desk to use your camera for scanning ticket QR codes."
+          "cameraPermission": "Allow ChurPay check-in desk to use your camera for scanning ticket and pickup QR codes."
         }
       ]
     ],
@@ -78,8 +98,10 @@
       }
     },
     "updates": {
-      "url": "https://u.expo.dev/e25fac1d-73b0-46c9-af0c-4c2b654f55fe"
+      "url": "https://u.expo.dev/e25fac1d-73b0-46c9-af0c-4c2b654f55fe",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 3000
     },
-    "runtimeVersion": "1.0.0"
+    "runtimeVersion": "1.0.5"
   }
 }

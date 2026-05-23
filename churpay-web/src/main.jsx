@@ -6,9 +6,29 @@ import "./styles.css";
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // Ignore registration errors so app flow stays unaffected.
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      registrations.forEach((registration) => {
+        registration.unregister().catch(() => {
+          // Ignore unregistration errors so app flow stays unaffected.
+        });
+      });
+    }).catch(() => {
+      // Ignore teardown errors so app flow stays unaffected.
     });
+
+    if ("caches" in window) {
+      caches.keys().then((keys) => {
+        keys.forEach((key) => {
+          if (String(key).startsWith("churpay-")) {
+            caches.delete(key).catch(() => {
+              // Ignore cache cleanup errors so app flow stays unaffected.
+            });
+          }
+        });
+      }).catch(() => {
+        // Ignore cache teardown errors so app flow stays unaffected.
+      });
+    }
   });
 }
 

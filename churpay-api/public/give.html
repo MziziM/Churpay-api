@@ -3,16 +3,38 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta property="og:title" content="Give to your church | Churpay" />
+  <meta property="og:description" content="Secure church giving powered by Churpay" />
+  <meta property="og:type" content="website" />
+  <meta name="description" content="Secure church giving powered by Churpay" />
   <title>Give with Churpay</title>
-  <link rel="stylesheet" href="https://api.churpay.com/brand/tokens.css" />
+  <link rel="icon" type="image/png" href="/favicon.png?v=20260510transparentfavicon1" />
+  <link rel="shortcut icon" href="/favicon.png?v=20260510transparentfavicon1" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260510transparentfavicon1" />
+  <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
   <style>
-    :root { color-scheme: light dark; }
+    :root {
+      color-scheme: only light;
+      --cp-bg: #f7faf8;
+      --cp-surface: #ffffff;
+      --cp-card-border: rgba(10, 10, 10, 0.10);
+      --cp-line: rgba(10, 10, 10, 0.12);
+      --cp-text: #0a0a0a;
+      --cp-text-muted: rgba(10, 10, 10, 0.64);
+      --cp-text-faint: rgba(10, 10, 10, 0.54);
+      --cp-primary: #09A895;
+      --cp-focus: rgba(9, 168, 149, 0.10);
+    }
     * { box-sizing: border-box; }
+    html {
+      background: var(--cp-bg);
+      color: var(--cp-text);
+    }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      background: radial-gradient(1200px 700px at 10% -10%, rgba(14,165,183,.18), transparent 60%), var(--cp-bg, #070A12);
-      color: var(--cp-text, #F8FAFC);
+      font-family: var(--font-brand, "Codec Pro", -apple-system, BlinkMacSystemFont, sans-serif);
+      background: linear-gradient(180deg, #ffffff 0%, var(--cp-bg, #f7faf8) 100%);
+      color: var(--cp-text, #0a0a0a);
       min-height: 100vh;
     }
     .wrap {
@@ -28,7 +50,7 @@
     }
     .header img { height: 38px; width: auto; display: block; }
     .header small {
-      color: var(--cp-text-muted, rgba(248,250,252,.72));
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
       font-size: 13px;
     }
     .grid {
@@ -37,21 +59,21 @@
       grid-template-columns: 1.1fr .9fr;
     }
     .card {
-      background: var(--cp-surface, #0B1020);
-      border: 1px solid var(--cp-card-border, rgba(255,255,255,.12));
+      background: var(--cp-surface, #ffffff);
+      border: 1px solid var(--cp-card-border, rgba(10,10,10,.10));
       border-radius: 16px;
       padding: 18px;
-      box-shadow: 0 18px 42px rgba(0,0,0,.32);
+      box-shadow: 0 18px 42px rgba(10,10,10,.08);
     }
     .title {
       margin: 0 0 8px;
       font-size: 30px;
       line-height: 1.12;
-      color: var(--cp-text, #F8FAFC);
+      color: var(--cp-text, #0a0a0a);
     }
     .muted {
       margin: 0;
-      color: var(--cp-text-muted, rgba(248,250,252,.72));
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
       line-height: 1.45;
     }
     .field {
@@ -62,36 +84,50 @@
       display: block;
       font-size: 13px;
       margin-bottom: 6px;
-      color: var(--cp-text-faint, rgba(248,250,252,.6));
+      color: var(--cp-text-faint, rgba(10,10,10,.54));
     }
     .field input, .field select {
       width: 100%;
       border-radius: 12px;
-      border: 1px solid var(--cp-line, rgba(255,255,255,.18));
-      background: rgba(255,255,255,.03);
-      color: var(--cp-text, #F8FAFC);
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      background: #ffffff;
+      color: var(--cp-text, #0a0a0a);
       padding: 11px 12px;
       font-size: 16px;
       outline: none;
     }
     .field input:focus, .field select:focus {
-      border-color: var(--cp-primary, #0EA5B7);
+      border-color: var(--cp-primary, #09A895);
       box-shadow: 0 0 0 2px rgba(14,165,183,.2);
+    }
+    .checkbox-field {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      color: var(--cp-text, #0a0a0a);
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .checkbox-field input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--cp-primary, #09A895);
     }
     .fee-list {
       margin: 14px 0;
       padding: 0;
       list-style: none;
-      border: 1px solid var(--cp-line, rgba(255,255,255,.16));
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
       border-radius: 12px;
       overflow: hidden;
-      background: rgba(255,255,255,.02);
+      background: rgba(10,10,10,.015);
     }
     .fee-list li {
       display: flex;
       justify-content: space-between;
       padding: 11px 12px;
-      border-top: 1px solid var(--cp-line, rgba(255,255,255,.12));
+      border-top: 1px solid var(--cp-line, rgba(10,10,10,.10));
       font-size: 14px;
     }
     .fee-list li:first-child { border-top: none; }
@@ -109,8 +145,8 @@
       font-size: 16px;
       font-weight: 700;
       cursor: pointer;
-      background: var(--cp-primary, #0EA5B7);
-      color: #061521;
+      background: var(--cp-primary, #09A895);
+      color: #ffffff;
     }
     .btn:disabled {
       opacity: .5;
@@ -118,15 +154,15 @@
     }
     .btn.ghost {
       margin-top: 10px;
-      border: 1px solid var(--cp-line, rgba(255,255,255,.2));
+      border: 1px solid var(--cp-line, rgba(10,10,10,.14));
       background: transparent;
-      color: var(--cp-text, #F8FAFC);
+      color: var(--cp-text, #0a0a0a);
     }
     .status {
       margin-top: 10px;
       min-height: 19px;
       font-size: 13px;
-      color: var(--cp-text-muted, rgba(248,250,252,.72));
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
     }
     .error {
       margin-top: 12px;
@@ -134,7 +170,7 @@
       border-radius: 10px;
       border: 1px solid rgba(248,113,113,.42);
       background: rgba(248,113,113,.13);
-      color: #fecaca;
+      color: #7f1d1d;
       font-size: 13px;
       display: none;
     }
@@ -144,21 +180,21 @@
       border-radius: 10px;
       border: 1px solid rgba(52,211,153,.42);
       background: rgba(52,211,153,.12);
-      color: #bbf7d0;
+      color: #065f46;
       font-size: 13px;
       display: none;
     }
     .meta {
       margin-top: 10px;
-      color: var(--cp-text-faint, rgba(248,250,252,.58));
+      color: var(--cp-text-faint, rgba(10,10,10,.54));
       font-size: 13px;
       line-height: 1.4;
     }
     .launcher {
       margin-top: 14px;
-      border: 1px solid var(--cp-line, rgba(255,255,255,.16));
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
       border-radius: 12px;
-      background: rgba(255,255,255,.02);
+      background: rgba(10,10,10,.015);
       padding: 12px;
       display: none;
     }
@@ -168,7 +204,7 @@
     }
     .launcher p {
       margin: 0;
-      color: var(--cp-text-muted, rgba(248,250,252,.72));
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
       font-size: 13px;
       line-height: 1.4;
     }
@@ -180,11 +216,106 @@
     .launcher-actions .btn {
       margin-top: 0;
     }
+    .hidden { display: none !important; }
+    .mode-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 16px 0 4px;
+      padding: 6px;
+      border: 1px solid var(--cp-line);
+      border-radius: 999px;
+      background: #ffffff;
+    }
+    .mode-tab {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--cp-text-muted);
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 9px 14px;
+    }
+    .mode-tab.is-active {
+      background: var(--cp-primary);
+      color: #ffffff;
+    }
+    .project-panel {
+      display: grid;
+      gap: 14px;
+    }
+    .project-media {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 16px;
+      background: var(--cp-focus);
+      border: 1px solid var(--cp-line);
+      overflow: hidden;
+    }
+    .project-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .project-chip {
+      width: max-content;
+      border-radius: 999px;
+      background: var(--cp-focus);
+      color: var(--cp-primary);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .08em;
+      padding: 7px 10px;
+      text-transform: uppercase;
+    }
+    .project-title {
+      margin: 0;
+      color: var(--cp-text);
+      font-size: 24px;
+      line-height: 1.08;
+    }
+    .project-summary {
+      margin: 0;
+      color: var(--cp-text-muted);
+      line-height: 1.5;
+    }
+    .project-progress {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(9, 168, 149, 0.12);
+      overflow: hidden;
+    }
+    .project-progress span {
+      display: block;
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--cp-primary);
+      transition: width .25s ease;
+    }
+    .project-numbers {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--cp-text-muted);
+      font-size: 13px;
+    }
+    .project-numbers strong {
+      color: var(--cp-text);
+      font-size: 15px;
+    }
+    .project-mode .fund-field {
+      display: none;
+    }
     @media (max-width: 900px) {
       .grid { grid-template-columns: 1fr; }
       .title { font-size: 28px; }
     }
-    @media (prefers-color-scheme: light) {
+    @media (prefers-color-scheme: light), (prefers-color-scheme: dark) {
       :root {
         --cp-bg: #f8fafc;
         --cp-surface: #ffffff;
@@ -194,12 +325,15 @@
         --cp-text-muted: rgba(15, 23, 42, 0.64);
         --cp-text-faint: rgba(15, 23, 42, 0.56);
       }
+      html {
+        background: var(--cp-bg);
+        color: var(--cp-text);
+      }
       body {
         background: radial-gradient(1200px 700px at 10% -10%, rgba(14,165,183,.16), transparent 60%), var(--cp-bg, #f8fafc);
+        color: var(--cp-text);
       }
-      .card {
-        box-shadow: 0 18px 42px rgba(2,6,23,.10);
-      }
+      .card { box-shadow: 0 18px 42px rgba(2,6,23,.10); }
       .field input, .field select {
         background: rgba(15, 23, 42, 0.03);
         border-color: rgba(15, 23, 42, 0.14);
@@ -213,15 +347,13 @@
         border-color: rgba(15, 23, 42, 0.14);
         background: rgba(15, 23, 42, 0.02);
       }
-      .error { color: #7f1d1d; }
-      .success { color: #065f46; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="header">
-      <img src="/assets/brand/churpay-logo.svg" alt="Churpay" />
+      <img src="/assets/brand/churpay-logo.png?v=20260514portalbrand1" alt="Churpay" />
       <small>Secure church giving powered by Churpay</small>
     </div>
 
@@ -229,6 +361,10 @@
       <section class="card">
         <h1 class="title" id="title">Give securely</h1>
         <p class="muted" id="subtitle">Loading church details...</p>
+        <div id="modeTabs" class="mode-tabs hidden" aria-label="Giving mode">
+          <button id="projectTabBtn" class="mode-tab is-active" type="button">Project</button>
+          <button id="givingTabBtn" class="mode-tab" type="button">Church giving</button>
+        </div>
 
         <div class="launcher" id="joinLauncher">
           <h3>Open your church giving page</h3>
@@ -246,12 +382,12 @@
           <label class="field">
             <span>Payment method</span>
             <select id="methodSelect">
-              <option value="payfast">PayFast (card / instant EFT)</option>
+              <option value="paystack">Paystack (card / EFT / local methods)</option>
               <option value="cash">Cash (record only)</option>
             </select>
           </label>
 
-          <label class="field">
+          <label class="field fund-field">
             <span>Fund</span>
             <select id="fundSelect" required>
               <option value="">Loading funds...</option>
@@ -273,18 +409,23 @@
             <input id="payerEmail" type="email" autocomplete="email" />
           </label>
 
+          <label class="checkbox-field">
+            <input id="anonymousInput" type="checkbox" />
+            <span>Give anonymously</span>
+          </label>
+
           <label class="field">
             <span>Amount (ZAR)</span>
             <input id="amount" type="number" step="0.01" min="1" required />
           </label>
 
-          <ul class="fee-list">
+          <ul class="fee-list" aria-label="Fee breakdown">
             <li><span>Amount</span><strong id="amountLabel">R 0.00</strong></li>
             <li><span>Processing fee</span><strong id="feeLabel">R 0.00</strong></li>
             <li class="total"><span>Total charged</span><strong id="totalLabel">R 0.00</strong></li>
           </ul>
 
-          <button id="payBtn" class="btn" type="submit">Continue to PayFast</button>
+          <button id="payBtn" class="btn" type="submit">Continue to Paystack</button>
           <button id="openAppBtn" class="btn ghost" type="button">Open in Churpay App</button>
           <p class="status" id="status"></p>
           <div class="success" id="success"></div>
@@ -293,10 +434,23 @@
       </section>
 
       <aside class="card">
-        <h2 style="margin:0 0 10px;font-size:20px;">Payment summary</h2>
+        <div id="projectPanel" class="project-panel hidden">
+          <div class="project-media">
+            <img id="projectImage" alt="" />
+          </div>
+          <span class="project-chip">Project</span>
+          <h2 class="project-title" id="projectTitle"></h2>
+          <p class="project-summary" id="projectSummary"></p>
+          <div class="project-progress" aria-hidden="true"><span id="projectProgressBar"></span></div>
+          <div class="project-numbers">
+            <span><strong id="projectRaised"></strong><br />raised</span>
+            <span><strong id="projectTarget"></strong><br />target</span>
+          </div>
+        </div>
+        <h2 id="summaryTitle" style="margin:0 0 10px;font-size:20px;">Payment summary</h2>
         <p class="muted" id="churchMeta">Fetching church details...</p>
         <p class="meta" id="fundMeta"></p>
-        <p class="meta">You will be redirected to PayFast for secure processing. We store your reference details for church reconciliation.</p>
+        <p class="meta">You will be redirected to Paystack for secure processing. We store your reference details for church reconciliation.</p>
       </aside>
     </div>
   </div>
@@ -309,6 +463,7 @@
       var payerNameInput = document.getElementById("payerName");
       var payerPhoneInput = document.getElementById("payerPhone");
       var payerEmailInput = document.getElementById("payerEmail");
+      var anonymousInput = document.getElementById("anonymousInput");
       var payBtn = document.getElementById("payBtn");
       var openAppBtn = document.getElementById("openAppBtn");
       var amountLabel = document.getElementById("amountLabel");
@@ -321,11 +476,23 @@
       var subtitleNode = document.getElementById("subtitle");
       var churchMetaNode = document.getElementById("churchMeta");
       var fundMetaNode = document.getElementById("fundMeta");
+      var summaryTitleNode = document.getElementById("summaryTitle");
+      var modeTabs = document.getElementById("modeTabs");
+      var projectTabBtn = document.getElementById("projectTabBtn");
+      var givingTabBtn = document.getElementById("givingTabBtn");
+      var projectPanel = document.getElementById("projectPanel");
+      var projectImage = document.getElementById("projectImage");
+      var projectTitle = document.getElementById("projectTitle");
+      var projectSummary = document.getElementById("projectSummary");
+      var projectProgressBar = document.getElementById("projectProgressBar");
+      var projectRaised = document.getElementById("projectRaised");
+      var projectTarget = document.getElementById("projectTarget");
       var form = document.getElementById("giveForm");
       var joinLauncher = document.getElementById("joinLauncher");
       var launcherJoinCodeInput = document.getElementById("launcherJoinCode");
       var launcherOpenBtn = document.getElementById("launcherOpenBtn");
       var pricingCfg = { fixed: 2.5, pct: 0.0075, cashEnabled: false, cashRate: 0 };
+      var currentProject = null;
 
       function showError(message) {
         showSuccess("");
@@ -378,10 +545,63 @@
         return "R " + n.toFixed(2);
       }
 
+      function resolveAssetUrl(value) {
+        var raw = String(value || "").trim();
+        if (!raw) return "";
+        if (/^https?:\/\//i.test(raw)) return raw;
+        if (raw.charAt(0) === "/") return raw;
+        return "/" + raw.replace(/^\/+/, "");
+      }
+
+      function firstProjectImage(project) {
+        var cover = resolveAssetUrl(project && project.coverImageUrl);
+        if (cover) return cover;
+        var images = project && Array.isArray(project.imageUrls) ? project.imageUrls : [];
+        for (var i = 0; i < images.length; i += 1) {
+          var url = resolveAssetUrl(images[i]);
+          if (url) return url;
+        }
+        return "";
+      }
+
+      function renderProject(project, church) {
+        currentProject = project || null;
+        if (!project) {
+          document.body.classList.remove("project-mode");
+          modeTabs.classList.add("hidden");
+          projectPanel.classList.add("hidden");
+          summaryTitleNode.style.marginTop = "0";
+          return;
+        }
+
+        document.body.classList.add("project-mode");
+        modeTabs.classList.remove("hidden");
+        projectPanel.classList.remove("hidden");
+        summaryTitleNode.style.marginTop = "18px";
+
+        var imageUrl = firstProjectImage(project);
+        if (imageUrl) {
+          projectImage.src = imageUrl;
+          projectImage.alt = project.title || "Church project";
+          projectImage.parentElement.classList.remove("hidden");
+        } else {
+          projectImage.removeAttribute("src");
+          projectImage.alt = "";
+          projectImage.parentElement.classList.add("hidden");
+        }
+
+        projectTitle.textContent = project.title || "Church project";
+        projectSummary.textContent = project.summary || project.story || ("Support this project from " + ((church && church.name) || "this church") + ".");
+        var progress = Number(project.progressPercent || 0);
+        projectProgressBar.style.width = Math.max(0, Math.min(100, progress)) + "%";
+        projectRaised.textContent = money(project.raisedAmount || 0);
+        projectTarget.textContent = Number(project.targetAmount || 0) > 0 ? money(project.targetAmount) : "Open";
+      }
+
       function feeBreakdown(amount) {
         var a = Number(amount || 0);
         if (!Number.isFinite(a) || a < 0) a = 0;
-        var method = String(methodSelect.value || "payfast");
+        var method = String(methodSelect.value || "paystack");
         var fee = 0;
         if (method === "cash") {
           fee = pricingCfg.cashEnabled ? (a * pricingCfg.cashRate) : 0;
@@ -437,12 +657,13 @@
         window.location.assign(target);
       }
 
-      function buildDeepLink(joinCode, fundCode, amount) {
+      function buildDeepLink(joinCode, fundCode, amount, projectSlug) {
         var base = "churpaydemo://give";
         var u = new URL("https://placeholder.local");
         u.searchParams.set("joinCode", joinCode);
         if (fundCode) u.searchParams.set("fund", fundCode);
         if (amount) u.searchParams.set("amount", String(amount));
+        if (projectSlug) u.searchParams.set("project", projectSlug);
         return base + u.search;
       }
 
@@ -452,9 +673,12 @@
 
       async function loadContext(joinCode) {
         var url = toApiUrl("/api/public/give/context?joinCode=" + encodeURIComponent(joinCode));
-        var requestedFund = new URLSearchParams(window.location.search).get("fund");
-        var requestedAmount = new URLSearchParams(window.location.search).get("amount");
+        var search = new URLSearchParams(window.location.search);
+        var requestedFund = search.get("fund");
+        var requestedProject = search.get("project");
+        var requestedAmount = search.get("amount");
         if (requestedFund) url += "&fund=" + encodeURIComponent(requestedFund);
+        if (requestedProject) url += "&project=" + encodeURIComponent(requestedProject);
         if (requestedAmount) url += "&amount=" + encodeURIComponent(requestedAmount);
 
         var response = await fetch(url);
@@ -482,8 +706,21 @@
         return option ? (option.dataset.code || "") : "";
       }
 
+      function updateAnonymousUi() {
+        var anonymous = !!anonymousInput.checked;
+        payerNameInput.required = !anonymous;
+        payerPhoneInput.required = !anonymous;
+        payerNameInput.disabled = anonymous;
+        payerPhoneInput.disabled = anonymous;
+        if (anonymous) {
+          payerNameInput.value = "";
+          payerPhoneInput.value = "";
+        }
+      }
+
       async function attemptDeepLink(joinCode, fundCode, amount) {
-        var deepLink = buildDeepLink(joinCode, fundCode, amount);
+        var projectSlug = currentProject && currentProject.slug ? String(currentProject.slug) : "";
+        var deepLink = buildDeepLink(joinCode, fundCode, amount, projectSlug);
         setStatus("Trying to open Churpay app...");
         var start = Date.now();
         window.location.href = deepLink;
@@ -514,6 +751,13 @@
         subtitleNode.textContent = "Secure giving for " + context.church.name + " (" + context.church.joinCode + ")";
         churchMetaNode.textContent = "Church: " + context.church.name + " • Join code: " + context.church.joinCode;
         fundMetaNode.textContent = "Selected fund: " + context.fund.name + " (" + context.fund.code + ")";
+        renderProject(context.project, context.church);
+        if (context.project) {
+          titleNode.textContent = "Support " + context.project.title;
+          subtitleNode.textContent = context.church.name + " project";
+          churchMetaNode.textContent = context.church.name + " • Project giving";
+          fundMetaNode.textContent = "Project fund: " + context.fund.name + " (" + context.fund.code + ")";
+        }
 
         if (context.pricing) {
           var fixed = Number(context.pricing.fixed);
@@ -529,24 +773,37 @@
 
         fillFunds(context.funds || [context.fund], context.fund.id);
         if (context.suggestedAmount) amountInput.value = Number(context.suggestedAmount).toFixed(2);
+        anonymousInput.checked = new URLSearchParams(window.location.search).get("anonymous") === "1";
+        updateAnonymousUi();
         updateBreakdown();
         setStatus("");
 
         function updateMethodUi() {
-          var method = String(methodSelect.value || "payfast");
+          var method = String(methodSelect.value || "paystack");
           if (method === "cash") {
             payBtn.textContent = "Record cash gift";
             setStatus("Cash record only. No card will be charged.");
           } else {
-            payBtn.textContent = "Continue to PayFast";
+            payBtn.textContent = "Continue to Paystack";
           }
           updateBreakdown();
         }
 
         methodSelect.addEventListener("change", updateMethodUi);
+        anonymousInput.addEventListener("change", updateAnonymousUi);
 
         openAppBtn.addEventListener("click", function () {
           attemptDeepLink(joinCode, selectedFundCode(), amountInput.value);
+        });
+        projectTabBtn.addEventListener("click", function () {
+          projectTabBtn.classList.add("is-active");
+          givingTabBtn.classList.remove("is-active");
+        });
+        givingTabBtn.addEventListener("click", function () {
+          var target = "/g/" + encodeURIComponent(joinCode);
+          var amountValue = String(amountInput.value || "").trim();
+          if (amountValue) target += "?amount=" + encodeURIComponent(amountValue);
+          window.location.assign(target);
         });
 
         var autoOpenApp = new URLSearchParams(window.location.search).get("openApp") === "1";
@@ -570,15 +827,16 @@
             showError("Enter a valid amount.");
             return;
           }
-          if (!payerNameInput.value.trim() || !payerPhoneInput.value.trim()) {
+          var anonymous = !!anonymousInput.checked;
+          if (!anonymous && (!payerNameInput.value.trim() || !payerPhoneInput.value.trim())) {
             showError("Full name and phone number are required.");
             return;
           }
 
           payBtn.disabled = true;
           payBtn.textContent = "Preparing checkout...";
-          var method = String(methodSelect.value || "payfast");
-          setStatus(method === "cash" ? "Recording cash gift..." : "Preparing PayFast checkout...");
+          var method = String(methodSelect.value || "paystack");
+          setStatus(method === "cash" ? "Recording cash gift..." : "Preparing Paystack checkout...");
 
           try {
             var endpoint = method === "cash" ? "/api/public/give/cash-givings" : "/api/public/give/payment-intents";
@@ -589,9 +847,12 @@
                 joinCode: context.church.joinCode,
                 fundId: fundSelect.value,
                 fundCode: selectedFundCode(),
+                projectId: currentProject && currentProject.id ? currentProject.id : undefined,
+                projectSlug: currentProject && currentProject.slug ? currentProject.slug : undefined,
                 amount: amount,
-                payerName: payerNameInput.value.trim(),
-                payerPhone: payerPhoneInput.value.trim(),
+                anonymous: anonymous,
+                payerName: anonymous ? "" : payerNameInput.value.trim(),
+                payerPhone: anonymous ? "" : payerPhoneInput.value.trim(),
                 payerEmail: payerEmailInput.value.trim(),
               }),
             });
@@ -620,7 +881,7 @@
             showError(err && err.message ? err.message : "Payment failed");
             setStatus("");
             payBtn.disabled = false;
-            payBtn.textContent = String(methodSelect.value || "payfast") === "cash" ? "Record cash gift" : "Continue to PayFast";
+            payBtn.textContent = String(methodSelect.value || "paystack") === "cash" ? "Record cash gift" : "Continue to Paystack";
           }
         });
 

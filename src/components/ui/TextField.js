@@ -10,16 +10,21 @@ export const TextField = ({
   keyboardType = "default",
   secureTextEntry,
   helper,
+  inputStyle,
+  InputComponent = TextInput,
+  ...rest
 }) => {
-  const { palette, spacing, radius, typography } = useTheme();
+  const { palette, spacing, radius, typography, fonts } = useTheme();
   const [focused, setFocused] = useState(false);
 
   return (
     <View style={{ gap: spacing.xs }}>
       {label ? (
-        <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "600" }}>{label}</Text>
+        <Text style={{ color: palette.muted, fontSize: typography.small, fontFamily: fonts.bodyMedium || fonts.body }}>
+          {label}
+        </Text>
       ) : null}
-      <TextInput
+      <InputComponent
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -32,16 +37,21 @@ export const TextField = ({
           styles.input,
           {
             borderColor: focused ? palette.primary : palette.border,
-            backgroundColor: palette.card,
-            borderRadius: radius.md,
-            paddingHorizontal: spacing.md + spacing.xs,
-            paddingVertical: spacing.md,
+            backgroundColor: palette.elevated || palette.card,
+            borderRadius: radius.sm,
+            paddingHorizontal: 14,
+            paddingVertical: 14,
             color: palette.text,
-            fontSize: typography.body,
+            fontSize: 14,
+            fontFamily: fonts.bodyMedium || fonts.body,
           },
+          inputStyle,
         ]}
+        {...rest}
       />
-      {helper ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{helper}</Text> : null}
+      {helper ? (
+        <Text style={{ color: palette.muted, fontSize: typography.small, fontFamily: fonts.body }}>{helper}</Text>
+      ) : null}
     </View>
   );
 };

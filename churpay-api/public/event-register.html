@@ -4,88 +4,164 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Event Registration | ChurPay</title>
+    <link rel="icon" type="image/png" href="/favicon.png?v=20260510transparentfavicon1" />
+    <link rel="shortcut icon" href="/favicon.png?v=20260510transparentfavicon1" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260510transparentfavicon1" />
+    <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
     <style>
       :root {
         color-scheme: light;
-        --bg: #f3f6fb;
+        --bg: #f8faf8;
         --card: #ffffff;
-        --border: #d9e2f0;
-        --text: #0f1a2c;
-        --muted: #52607a;
-        --primary: #06accb;
-        --primary-dark: #008aa7;
+        --soft: #edf8f5;
+        --warm: #fbf6ee;
+        --border: #e4e6e1;
+        --text: #111111;
+        --muted: #6f756e;
+        --primary: #0ca896;
+        --primary-dark: #087f73;
         --danger: #c62828;
+        --shadow: 0 24px 70px rgba(17, 17, 17, 0.08);
       }
       * {
         box-sizing: border-box;
       }
       body {
         margin: 0;
-        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-        background: linear-gradient(180deg, #eff3fa 0%, #f8fbff 100%);
+        font-family: var(--font-brand, "Codec Pro", system-ui, -apple-system, sans-serif);
+        background:
+          radial-gradient(circle at 18% 12%, rgba(12, 168, 150, 0.13), transparent 28%),
+          radial-gradient(circle at 84% 20%, rgba(240, 202, 145, 0.22), transparent 24%),
+          linear-gradient(180deg, #ffffff 0%, var(--bg) 100%);
         color: var(--text);
       }
       .wrap {
-        max-width: 720px;
+        max-width: 1180px;
         margin: 0 auto;
-        padding: 24px 16px 40px;
+        padding: 28px 20px 48px;
+      }
+      .brandbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        margin-bottom: 30px;
+      }
+      .brandbar img {
+        display: block;
+        width: 168px;
+        height: auto;
+      }
+      .brandbar span {
+        display: inline-flex;
+        align-items: center;
+        min-height: 38px;
+        padding: 0 16px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.72);
+        font-size: 0.88rem;
+        font-weight: 800;
       }
       .card {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1.02fr) minmax(320px, 0.78fr);
+        gap: 24px;
         background: var(--card);
         border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 18px;
-        box-shadow: 0 12px 30px rgba(8, 38, 86, 0.08);
+        border-radius: 28px;
+        padding: 28px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(125deg, rgba(12, 168, 150, 0.08), transparent 36%, rgba(239, 229, 214, 0.35));
+      }
+      .event-copy,
+      .event-form {
+        position: relative;
+        z-index: 1;
       }
       .poster-wrap {
-        margin: 0 0 14px;
+        margin: 0 0 18px;
         border: 1px solid var(--border);
-        border-radius: 12px;
+        border-radius: 22px;
         overflow: hidden;
-        background: #eef5ff;
+        background: var(--soft);
       }
       .poster-wrap img {
         display: block;
         width: 100%;
-        max-height: 420px;
-        object-fit: contain;
-        background: #eef5ff;
+        aspect-ratio: 16 / 10;
+        max-height: 480px;
+        object-fit: cover;
+        background: var(--soft);
       }
       h1 {
-        margin: 0 0 8px;
-        font-size: 1.45rem;
+        margin: 0 0 12px;
+        max-width: 720px;
+        font-size: clamp(2.3rem, 7vw, 4.8rem);
+        line-height: 0.95;
+        letter-spacing: 0;
       }
       .meta {
-        margin: 0 0 8px;
+        margin: 0 0 10px;
         color: var(--muted);
+        font-size: 1.02rem;
+        line-height: 1.45;
       }
       .pill {
-        display: inline-block;
-        margin-top: 6px;
+        display: inline-flex;
+        align-items: center;
+        width: fit-content;
+        margin-top: 12px;
         border-radius: 999px;
-        padding: 6px 10px;
-        border: 1px solid var(--border);
-        color: var(--muted);
+        padding: 9px 13px;
+        border: 1px solid rgba(12, 168, 150, 0.18);
+        color: var(--primary-dark);
+        background: var(--soft);
         font-size: 0.86rem;
+        font-weight: 800;
       }
       form {
-        margin-top: 16px;
+        margin-top: 0;
         display: grid;
-        gap: 12px;
+        gap: 14px;
+        align-content: start;
+        background: rgba(255, 255, 255, 0.86);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 20px;
       }
       label {
         display: block;
-        font-size: 0.92rem;
-        font-weight: 600;
+        font-size: 0.83rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-weight: 800;
         color: var(--muted);
       }
       input {
-        margin-top: 6px;
+        margin-top: 8px;
         width: 100%;
         border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 10px 12px;
+        border-radius: 999px;
+        padding: 13px 15px;
         font-size: 1rem;
+        font-family: inherit;
+        background: #fff;
+        color: var(--text);
+        outline: none;
+      }
+      input:focus {
+        border-color: rgba(12, 168, 150, 0.65);
+        box-shadow: 0 0 0 4px rgba(12, 168, 150, 0.12);
       }
       .row {
         display: grid;
@@ -93,18 +169,19 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       .btns {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: 1fr;
         gap: 10px;
-        margin-top: 4px;
+        margin-top: 2px;
       }
       button {
         border: 0;
         border-radius: 999px;
-        padding: 11px 18px;
+        padding: 14px 18px;
         font-size: 0.96rem;
         font-weight: 700;
         cursor: pointer;
+        font-family: inherit;
       }
       button.primary {
         background: var(--primary);
@@ -114,8 +191,9 @@
         background: var(--primary-dark);
       }
       button.secondary {
-        background: #edf3ff;
-        color: #184f87;
+        background: #ffffff;
+        color: var(--text);
+        border: 1px solid var(--border);
       }
       button:disabled {
         opacity: 0.6;
@@ -123,11 +201,11 @@
       }
       .msg {
         margin-top: 14px;
-        padding: 11px 12px;
-        border-radius: 10px;
-        border: 1px solid #c8e7f3;
-        background: #f3fbff;
-        color: #0b5270;
+        padding: 13px 14px;
+        border-radius: 18px;
+        border: 1px solid rgba(12, 168, 150, 0.18);
+        background: var(--soft);
+        color: var(--primary-dark);
         white-space: pre-wrap;
       }
       .msg.error {
@@ -137,14 +215,14 @@
       }
       .app-open {
         margin: 0 0 12px;
-        border: 1px solid #c8e7f3;
-        background: #f3fbff;
-        border-radius: 12px;
-        padding: 10px 12px;
+        border: 1px solid rgba(12, 168, 150, 0.18);
+        background: var(--soft);
+        border-radius: 18px;
+        padding: 12px 14px;
       }
       .app-open p {
         margin: 0;
-        color: #0b5270;
+        color: var(--primary-dark);
         font-size: 0.92rem;
       }
       .app-open .actions {
@@ -155,7 +233,7 @@
       }
       .app-open .link {
         align-self: center;
-        color: #0b5270;
+        color: var(--primary-dark);
         font-size: 0.9rem;
         text-decoration: underline;
       }
@@ -163,6 +241,23 @@
         display: none !important;
       }
       @media (max-width: 680px) {
+        .wrap {
+          padding: 20px 14px 32px;
+        }
+        .brandbar {
+          margin-bottom: 18px;
+        }
+        .brandbar img {
+          width: 146px;
+        }
+        .brandbar span {
+          display: none;
+        }
+        .card {
+          grid-template-columns: 1fr;
+          border-radius: 22px;
+          padding: 16px;
+        }
         .row {
           grid-template-columns: 1fr;
         }
@@ -171,21 +266,27 @@
   </head>
   <body>
     <main class="wrap">
+      <header class="brandbar">
+        <img src="/assets/brand/churpay-brandheader.png?v=20260510email4" alt="Churpay" />
+        <span>Secure church event registration</span>
+      </header>
       <section class="card">
-        <div id="openAppWrap" class="app-open hidden">
-          <p>Have the ChurPay app? Open this event in-app for faster registration.</p>
-          <div class="actions">
-            <button id="openAppBtn" class="secondary" type="button">Open in app</button>
-            <a id="stayWebLink" class="link" href="#">Continue on web</a>
+        <div class="event-copy">
+          <div id="openAppWrap" class="app-open hidden">
+            <p>Have the ChurPay app? Open this event in-app for faster registration.</p>
+            <div class="actions">
+              <button id="openAppBtn" class="secondary" type="button">Open in app</button>
+              <a id="stayWebLink" class="link" href="#">Continue on web</a>
+            </div>
           </div>
+          <div id="posterWrap" class="poster-wrap hidden">
+            <img id="posterImage" alt="Event poster" loading="lazy" />
+          </div>
+          <h1 id="title">Event registration</h1>
+          <p id="when" class="meta">Loading event…</p>
+          <p id="venue" class="meta"></p>
+          <span id="ticketBadge" class="pill hidden"></span>
         </div>
-        <div id="posterWrap" class="poster-wrap hidden">
-          <img id="posterImage" alt="Event poster" loading="lazy" />
-        </div>
-        <h1 id="title">Event registration</h1>
-        <p id="when" class="meta">Loading event…</p>
-        <p id="venue" class="meta"></p>
-        <span id="ticketBadge" class="pill hidden"></span>
         <form id="form">
           <label>
             Full name

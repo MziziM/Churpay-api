@@ -1,14 +1,29 @@
 import { useColorScheme } from "react-native";
-import { Brand } from "../../../churpay-api/brand/brand";
+import { Brand } from "../../../brand/brand";
 
 export const useTheme = () => {
-  const scheme = useColorScheme();
-  const palette = scheme === "dark" ? Brand.colors.dark : Brand.colors.light;
+  const colorScheme = useColorScheme();
+  const scheme = colorScheme === "dark" ? "dark" : "light";
+  const palette = Brand.colors[scheme] || Brand.colors.light;
+  const spacing = {
+    ...Brand.spacing,
+    lg: 16,
+    xl: 20,
+    xxl: 28,
+  };
+  const typography = {
+    ...Brand.typography,
+    h1: 22,
+    h2: 16,
+    body: 13,
+    small: 12,
+  };
   return {
     palette,
-    spacing: Brand.spacing,
+    spacing,
     radius: Brand.radius,
-    typography: Brand.typography,
+    typography,
+    fonts: Brand.fonts,
     scheme,
   };
 };

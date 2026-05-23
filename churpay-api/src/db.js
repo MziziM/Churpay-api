@@ -61,19 +61,21 @@ const pool = new Pool({
   maxUses: poolMaxUses,
 });
 
-console.log("DB SSL:", {
-  insecure,
-  hasCA: !!ca,
-  strictTLS: !!ssl?.rejectUnauthorized,
-  usingSystemCAStore: isProduction && !ca && !!ssl?.rejectUnauthorized,
-  appRole,
-  host: dbUrl.hostname,
-  port: dbUrl.port || 5432,
-  poolMax,
-  poolIdleTimeoutMillis,
-  poolConnectionTimeoutMillis,
-  poolMaxUses,
-});
+if (!isProduction) {
+  console.log("DB SSL:", {
+    insecure,
+    hasCA: !!ca,
+    strictTLS: !!ssl?.rejectUnauthorized,
+    usingSystemCAStore: isProduction && !ca && !!ssl?.rejectUnauthorized,
+    appRole,
+    host: dbUrl.hostname,
+    port: dbUrl.port || 5432,
+    poolMax,
+    poolIdleTimeoutMillis,
+    poolConnectionTimeoutMillis,
+    poolMaxUses,
+  });
+}
 
 pool.on("error", (err) => {
   console.error("[db] unexpected pool error", err?.message || err, err?.stack);

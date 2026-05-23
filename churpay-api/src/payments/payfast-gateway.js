@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { db } from "../db.js";
-import { buildPayfastRedirect } from "../payfast.js";
+import { buildPayfastCheckoutBridgeUrl, buildPayfastFields } from "../payfast.js";
 import { normalizePayfastMode, resolveChurchPayfastCredentials } from "../payfast-church.js";
 import { PaymentGateway, makeGatewayError, normalizeGatewayStatus } from "./payment-gateway.js";
 
@@ -66,6 +66,10 @@ function hasRequiredCredentials(creds) {
   return Boolean(normalize(creds?.merchantId) && normalize(creds?.merchantKey));
 }
 
+function resolveBridgeBaseUrl() {
+  return normalize(process.env.PUBLIC_BASE_URL || process.env.BASE_URL);
+}
+
 export class PayFastGateway extends PaymentGateway {
   constructor(options = {}) {
     super();
@@ -124,14 +128,13 @@ export class PayFastGateway extends PaymentGateway {
     });
 
     if (!hasRequiredCredentials(creds)) {
-      throw makeGatewayError("Payments are not activated for this church. Ask your church admin to connect PayFast.", {
+      throw makeGatewayError("Payments are not activated for this church. Ask your church admin to connect the payment provider.", {
         code: "PAYFAST_NOT_CONNECTED",
         statusCode: 503,
       });
     }
 
-    const checkoutUrl = buildPayfastRedirect({
-      mode: creds.mode,
+    const fields = buildPayfastFields({
       merchantId: creds.merchantId,
       merchantKey: creds.merchantKey,
       passphrase: creds.passphrase || "",
@@ -157,6 +160,18 @@ export class PayFastGateway extends PaymentGateway {
       subscriptionNotifyWebhook: input.subscriptionNotifyWebhook,
       subscriptionNotifyBuyer: input.subscriptionNotifyBuyer,
       token: input.token,
+    });
+    const bridgeBaseUrl = resolveBridgeBaseUrl();
+    if (!bridgeBaseUrl) {
+      throw makeGatewayError("PayFast checkout bridge is not configured", {
+        code: "PAYFAST_BRIDGE_BASE_URL_MISSING",
+        statusCode: 500,
+      });
+    }
+    const checkoutUrl = buildPayfastCheckoutBridgeUrl({
+      bridgeBaseUrl,
+      mode: creds.mode,
+      fields,
     });
 
     return {
@@ -305,13 +320,30 @@ export class PayFastGateway extends PaymentGateway {
     }
 
     const passphrase = normalize(creds.passphrase);
+    const globalPassphrase = normalize(readGlobalPayfastCredentials()?.passphrase);
     const parts = rawBody.split("&").filter(Boolean);
     const unsignedParts = parts.filter((part) => !part.startsWith("signature="));
-    let sigBase = unsignedParts.join("&");
-    if (passphrase) {
-      sigBase += `&passphrase=${encodeURIComponent(passphrase).replace(/%20/g, "+")}`;
+    const unsignedBase = unsignedParts.join("&");
+    const passphraseCandidates = [...new Set([passphrase, globalPassphrase, ""])];
+    let computedSig = "";
+    let matchedPassphraseSource = "";
+    for (const candidate of passphraseCandidates) {
+      let sigBase = unsignedBase;
+      if (candidate) {
+        sigBase += `&passphrase=${encodeURIComponent(candidate).replace(/%20/g, "+")}`;
+      }
+      const candidateSig = crypto.createHash("md5").update(sigBase).digest("hex");
+      if (!computedSig) computedSig = candidateSig;
+      if (candidateSig.toLowerCase() === receivedSig.toLowerCase()) {
+        computedSig = candidateSig;
+        matchedPassphraseSource = candidate === passphrase
+          ? "church"
+          : candidate === globalPassphrase
+          ? "global"
+          : "none";
+        break;
+      }
     }
-    const computedSig = crypto.createHash("md5").update(sigBase).digest("hex");
     if (computedSig.toLowerCase() !== receivedSig.toLowerCase()) {
       if (debug) {
         this.logger.warn?.("[payfast-gateway] signature mismatch", {
@@ -321,6 +353,12 @@ export class PayFastGateway extends PaymentGateway {
         });
       }
       throw makeWebhookError("invalid signature", { code: "PAYFAST_SIGNATURE_INVALID", statusCode: 400 });
+    }
+    if (debug && matchedPassphraseSource === "global") {
+      this.logger.info?.("[payfast-gateway] webhook verified with global passphrase fallback", {
+        m_payment_id: rawMPaymentId || null,
+        churchId: churchIdForValidation,
+      });
     }
 
     const normalized = mapWebhookStatus(params.payment_status);

@@ -8,11 +8,12 @@ export const CHURCH_SUBSCRIPTION_BANNERS = new Set(["trial_ending", "payment_fai
 export const CHURCH_SUBSCRIPTION_PLAN_CODES = new Set(["GROWTH_MONTHLY", "GROWTH_ANNUAL"]);
 
 export const DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE = "GROWTH_MONTHLY";
-export const DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER = "payfast";
+export const DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER = "paystack";
 export const DEFAULT_CHURCH_SUBSCRIPTION_TRIAL_DAYS = 14;
-export const DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS = 7;
+export const DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS = 30;
 export const TRIAL_ENDING_BANNER_DAYS = 3;
 export const GRACE_ENDING_BANNER_DAYS = 2;
+export const DEFAULT_SUBSCRIPTION_EMAIL_NOTICE_DAYS = 2;
 
 const PLAN_CONFIG = Object.freeze({
   GROWTH_MONTHLY: Object.freeze({
@@ -21,7 +22,7 @@ const PLAN_CONFIG = Object.freeze({
     priceCents: 49900,
     currency: "ZAR",
     interval: "month",
-    payfastFrequency: 3,
+    recurringFrequency: 3,
   }),
   GROWTH_ANNUAL: Object.freeze({
     code: "GROWTH_ANNUAL",
@@ -29,7 +30,7 @@ const PLAN_CONFIG = Object.freeze({
     priceCents: 499000,
     currency: "ZAR",
     interval: "year",
-    payfastFrequency: 6,
+    recurringFrequency: 6,
   }),
 });
 
@@ -112,6 +113,31 @@ function formatEmailDateTime(value) {
   }
 }
 
+function formatEmailDate(value) {
+  const parsed = toDateOrNull(value);
+  if (!parsed) return "";
+  try {
+    return new Intl.DateTimeFormat("en-ZA", {
+      dateStyle: "medium",
+      timeZone: "Africa/Johannesburg",
+    }).format(parsed);
+  } catch (_err) {
+    return parsed.toISOString().slice(0, 10);
+  }
+}
+
+function subscriptionNoticeDateKey(value) {
+  const parsed = toDateOrNull(value);
+  if (!parsed) return "";
+  return parsed.toISOString().slice(0, 10);
+}
+
+function parseNoticeDays(value, fallback = DEFAULT_SUBSCRIPTION_EMAIL_NOTICE_DAYS) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(Math.trunc(n), 1), 14);
+}
+
 async function buildGrowthSubscriptionConfirmationPayload({
   churchId,
   planCode = null,
@@ -180,6 +206,131 @@ async function buildGrowthSubscriptionConfirmationPayload({
   };
 }
 
+async function buildGrowthSubscriptionTrialEndingPayload({
+  churchId,
+  churchName = "",
+  recipientEmail = null,
+  recipientName = null,
+  planCode = DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE,
+  trialEndsAt = null,
+}) {
+  const id = String(churchId || "").trim();
+  if (!id) return null;
+
+  let to = normalizeEmail(recipientEmail);
+  let safeRecipientName = normalizeText(recipientName, 160);
+  if (!to) {
+    const admin = await db.oneOrNone(
+      `
+      select email, full_name as "fullName"
+      from members
+      where church_id = $1
+        and lower(role) = 'admin'
+        and coalesce(email, '') <> ''
+      order by created_at asc
+      limit 1
+      `,
+      [id]
+    );
+    to = normalizeEmail(admin?.email);
+    if (!safeRecipientName) safeRecipientName = normalizeText(admin?.fullName, 160);
+  }
+  if (!to) return null;
+
+  const plan = churchSubscriptionPlanConfig(planCode);
+  const trialEndsLabel = formatEmailDateTime(trialEndsAt);
+  const planLabel = plan.code === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly";
+  const message = buildBrandedInfoEmail({
+    subject: "Your ChurPay Growth trial ends in 2 days",
+    recipientName: safeRecipientName || "Church admin",
+    headline: "Growth Trial Ending Soon",
+    intro: `${normalizeText(churchName || "Your church", 160)} has 2 days left on its ChurPay Growth trial.`,
+    statusPill: "TRIAL ENDING",
+    details: [
+      ["Church", normalizeText(churchName || "Your church", 160)],
+      ["Plan", planLabel],
+      trialEndsLabel ? ["Trial ends", trialEndsLabel] : null,
+      ["Next step", "Subscribe before the trial ends to keep Growth tools active."],
+    ].filter(Boolean),
+    notes: ["No money is deducted while the church is still on trial."],
+    actionLabel: "Open Admin Portal",
+    actionUrl: `${resolvePublicWebBaseUrl()}/admin`,
+    webBaseUrl: resolvePublicWebBaseUrl(),
+  });
+  return {
+    to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+  };
+}
+
+async function buildGrowthSubscriptionRenewalNoticePayload({
+  churchId,
+  churchName = "",
+  recipientEmail = null,
+  recipientName = null,
+  planCode = DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE,
+  renewalAt = null,
+  amountCents = null,
+  currency = "ZAR",
+}) {
+  const id = String(churchId || "").trim();
+  if (!id) return null;
+
+  let to = normalizeEmail(recipientEmail);
+  let safeRecipientName = normalizeText(recipientName, 160);
+  if (!to) {
+    const admin = await db.oneOrNone(
+      `
+      select email, full_name as "fullName"
+      from members
+      where church_id = $1
+        and lower(role) = 'admin'
+        and coalesce(email, '') <> ''
+      order by created_at asc
+      limit 1
+      `,
+      [id]
+    );
+    to = normalizeEmail(admin?.email);
+    if (!safeRecipientName) safeRecipientName = normalizeText(admin?.fullName, 160);
+  }
+  if (!to) return null;
+
+  const plan = churchSubscriptionPlanConfig(planCode);
+  const planLabel = plan.code === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly";
+  const renewalLabel = formatEmailDateTime(renewalAt);
+  const billedAmount = formatMoneyFromCents(
+    Number.isFinite(Number(amountCents)) ? Number(amountCents) : Number(plan.priceCents || 0),
+    currency || plan.currency || "ZAR"
+  );
+  const intervalLabel = plan.code === "GROWTH_ANNUAL" ? "year" : "month";
+  const message = buildBrandedInfoEmail({
+    subject: "Your ChurPay Growth renewal is coming up",
+    recipientName: safeRecipientName || "Church admin",
+    headline: "Growth Renewal Coming Up",
+    intro: `Your ChurPay Growth subscription for ${normalizeText(churchName || "your church", 160)} renews soon.`,
+    statusPill: "RENEWAL UPCOMING",
+    details: [
+      ["Church", normalizeText(churchName || "Your church", 160)],
+      ["Plan", planLabel],
+      ["Billing", `${billedAmount}/${intervalLabel}`],
+      renewalLabel ? ["Renewal date", renewalLabel] : null,
+    ].filter(Boolean),
+    notes: ["We will attempt the subscription payment on the renewal date. If your billing details changed, update them before then."],
+    actionLabel: "Open Admin Portal",
+    actionUrl: `${resolvePublicWebBaseUrl()}/admin`,
+    webBaseUrl: resolvePublicWebBaseUrl(),
+  });
+  return {
+    to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+  };
+}
+
 function daysUntil(targetDate, nowDate = new Date()) {
   const target = toDateOrNull(targetDate);
   const now = toDateOrNull(nowDate) || new Date();
@@ -211,7 +362,7 @@ export function churchSubscriptionPlanConfig(planCode) {
 
 export function computeSubscriptionAccess(subscription, nowValue = new Date()) {
   const now = toDateOrNull(nowValue) || new Date();
-  const status = normalizeChurchSubscriptionStatus(subscription?.status);
+  const rawStatus = normalizeChurchSubscriptionStatus(subscription?.status);
   const trialStartsAt = toDateOrNull(subscription?.trialStartsAt || subscription?.trial_starts_at);
   let trialEndsAt = toDateOrNull(subscription?.trialEndsAt || subscription?.trial_ends_at);
   const pastDueAt = toDateOrNull(subscription?.pastDueAt || subscription?.past_due_at);
@@ -223,6 +374,10 @@ export function computeSubscriptionAccess(subscription, nowValue = new Date()) {
   if (!graceEndsAt && pastDueAt) {
     graceEndsAt = addDays(pastDueAt, DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS);
   }
+
+  const withinRecoveredGraceWindow =
+    rawStatus === "SUSPENDED" && !!pastDueAt && !!graceEndsAt && graceEndsAt.getTime() >= now.getTime();
+  const status = withinRecoveredGraceWindow ? "GRACE" : rawStatus;
 
   let hasAccess = false;
   let reason = "locked";
@@ -289,10 +444,18 @@ export function computeSubscriptionAccess(subscription, nowValue = new Date()) {
       banner = "locked";
     }
   } else if (status === "CANCELED") {
-    hasAccess = false;
-    reason = "canceled";
-    accessLevel = "LOCKED";
-    banner = "locked";
+    const periodEnd = toDateOrNull(subscription?.currentPeriodEnd || subscription?.current_period_end);
+    if (periodEnd && periodEnd.getTime() >= now.getTime()) {
+      hasAccess = true;
+      reason = "canceled_period_active";
+      accessLevel = "FULL";
+      banner = null;
+    } else {
+      hasAccess = false;
+      reason = "canceled";
+      accessLevel = "LOCKED";
+      banner = "locked";
+    }
   } else if (status === "SUSPENDED") {
     hasAccess = false;
     reason = "suspended";
@@ -510,7 +673,48 @@ export async function loadChurchSubscription(churchId, { client = db } = {}) {
       `,
       [id]
     );
-    if (!row) return normalizeChurchSubscriptionRow(null);
+    if (!row) {
+      // No subscription row: check if the church is new enough to receive an automatic
+      // 30-day trial. This avoids requiring an explicit subscription creation step for
+      // brand-new churches — they get full Growth access for DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS
+      // automatically, after which the standard gate applies.
+      const church = await client.oneOrNone(
+        "select created_at as \"createdAt\" from churches where id=$1 limit 1",
+        [id]
+      ).catch(() => null);
+      const churchCreatedAt = toDateOrNull(church?.createdAt);
+      if (churchCreatedAt) {
+        const trialEndsAt = addDays(churchCreatedAt, DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS);
+        if (trialEndsAt.getTime() >= Date.now()) {
+          const synthetic = {
+            id: null,
+            churchId: id,
+            planCode: DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE,
+            status: "TRIALING",
+            hasAccess: true,
+            trialStartsAt: churchCreatedAt.toISOString(),
+            trialEndsAt: trialEndsAt.toISOString(),
+            currentPeriodStart: churchCreatedAt.toISOString(),
+            currentPeriodEnd: trialEndsAt.toISOString(),
+            pastDueAt: null,
+            graceEndsAt: null,
+            suspendedAt: null,
+            canceledAt: null,
+            provider: DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER,
+            providerSubscriptionId: null,
+            providerLastPaymentId: null,
+            lastEventAt: null,
+            createdAt: churchCreatedAt.toISOString(),
+            updatedAt: churchCreatedAt.toISOString(),
+            requestedAt: null,
+            note: null,
+            legacy: false,
+          };
+          return normalizeChurchSubscriptionRow(synthetic);
+        }
+      }
+      return normalizeChurchSubscriptionRow(null);
+    }
     return normalizeChurchSubscriptionRow(row);
   } catch (err) {
     if (isMissingSubscriptionTable(err)) {
@@ -531,6 +735,7 @@ async function writeSubscriptionAuditLog(
         church_id, actor_type, actor_id, action, event_key, before_json, after_json, created_at
       )
       values ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,now())
+      on conflict (event_key) where event_key is not null and btrim(event_key) <> '' do nothing
       `,
       [
         churchId,
@@ -544,7 +749,6 @@ async function writeSubscriptionAuditLog(
     );
   } catch (err) {
     if (isMissingSubscriptionTable(err)) return;
-    if (err?.code === "23505" && eventKey) return;
     throw err;
   }
 }
@@ -613,6 +817,164 @@ async function syncLegacyChurchSubscriptionColumns(client, subscription) {
     if (err?.code === "42703") return;
     throw err;
   }
+}
+
+async function syncSubscriptionPlatformFeeTier(client, subscription) {
+  const churchId = String(subscription?.churchId || "").trim();
+  if (!churchId) return;
+  const planCode = normalizeChurchSubscriptionPlanCode(subscription?.planCode);
+  const tierCode = planCode === "GROWTH_MONTHLY" || planCode === "GROWTH_ANNUAL" ? "GROWTH" : null;
+  if (!tierCode) return;
+  try {
+    await client.none(
+      `
+      update churches
+      set platform_fee_tier = $2
+      where id = $1
+        and (platform_fee_tier is null or platform_fee_tier = 'ENTERPRISE')
+      `,
+      [churchId, tierCode]
+    );
+  } catch (err) {
+    if (err?.code === "42703") return;
+    throw err;
+  }
+}
+
+// Always starts (or resets) a trial — used by super admin to manually activate Growth.
+// Unlike ensureChurchTrialSubscription, this upserts unconditionally regardless of current status.
+export async function startChurchTrialSubscription({
+  churchId,
+  planCode = DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE,
+  trialDays = DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
+  actorType = "SUPER",
+  actorId = null,
+}) {
+  const id = String(churchId || "").trim();
+  if (!id) throw new Error("churchId is required");
+  const plan = churchSubscriptionPlanConfig(planCode);
+  const now = new Date();
+  const trialEnd = addDays(now, trialDays);
+
+  return db.tx(async (t) => {
+    const before = await t
+      .oneOrNone(
+        `
+        select
+          id,
+          church_id as "churchId",
+          plan_code as "planCode",
+          status,
+          has_access as "hasAccess",
+          trial_starts_at as "trialStartsAt",
+          trial_ends_at as "trialEndsAt",
+          current_period_start as "currentPeriodStart",
+          current_period_end as "currentPeriodEnd",
+          past_due_at as "pastDueAt",
+          grace_ends_at as "graceEndsAt",
+          suspended_at as "suspendedAt",
+          canceled_at as "canceledAt",
+          provider,
+          last_event_at as "lastEventAt",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        from church_subscriptions
+        where church_id = $1
+        limit 1
+        for update
+        `,
+        [id]
+      )
+      .catch(() => null);
+
+    let row;
+    if (before?.churchId) {
+      row = await t.one(
+        `
+        update church_subscriptions
+        set
+          plan_code = $2,
+          status = 'TRIALING',
+          has_access = true,
+          trial_starts_at = $3,
+          trial_ends_at = $4,
+          current_period_start = $3,
+          current_period_end = $4,
+          past_due_at = null,
+          grace_ends_at = null,
+          suspended_at = null,
+          canceled_at = null,
+          provider = $5,
+          last_event_at = now(),
+          updated_at = now()
+        where church_id = $1
+        returning
+          id,
+          church_id as "churchId",
+          plan_code as "planCode",
+          status,
+          has_access as "hasAccess",
+          trial_starts_at as "trialStartsAt",
+          trial_ends_at as "trialEndsAt",
+          current_period_start as "currentPeriodStart",
+          current_period_end as "currentPeriodEnd",
+          past_due_at as "pastDueAt",
+          grace_ends_at as "graceEndsAt",
+          suspended_at as "suspendedAt",
+          canceled_at as "canceledAt",
+          provider,
+          last_event_at as "lastEventAt",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [id, plan.code, now.toISOString(), trialEnd.toISOString(), DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER]
+      );
+    } else {
+      row = await t.one(
+        `
+        insert into church_subscriptions (
+          church_id, plan_code, status, has_access,
+          trial_starts_at, trial_ends_at,
+          current_period_start, current_period_end,
+          past_due_at, grace_ends_at, suspended_at, canceled_at,
+          provider, last_event_at, created_at, updated_at
+        )
+        values ($1,$2,'TRIALING',true,$3,$4,$3,$4,null,null,null,null,$5,now(),now(),now())
+        returning
+          id,
+          church_id as "churchId",
+          plan_code as "planCode",
+          status,
+          has_access as "hasAccess",
+          trial_starts_at as "trialStartsAt",
+          trial_ends_at as "trialEndsAt",
+          current_period_start as "currentPeriodStart",
+          current_period_end as "currentPeriodEnd",
+          past_due_at as "pastDueAt",
+          grace_ends_at as "graceEndsAt",
+          suspended_at as "suspendedAt",
+          canceled_at as "canceledAt",
+          provider,
+          last_event_at as "lastEventAt",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [id, plan.code, now.toISOString(), trialEnd.toISOString(), DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER]
+      );
+    }
+
+    const after = normalizeChurchSubscriptionRow({ ...row, note: `Trial activated by super (${trialDays}d)` });
+    await writeSubscriptionAuditLog(t, {
+      churchId: id,
+      actorType,
+      actorId,
+      action: "TRIAL_STARTED",
+      before: before ? normalizeChurchSubscriptionRow(before) : null,
+      after,
+    });
+    await syncLegacyChurchSubscriptionColumns(t, after);
+    return after;
+  });
 }
 
 export async function ensureChurchTrialSubscription({
@@ -1029,6 +1391,9 @@ export async function applySubscriptionPaymentEvent({
     }
 
     await syncLegacyChurchSubscriptionColumns(t, after);
+    if (normalizedEvent === "PAYMENT_OK") {
+      await syncSubscriptionPlatformFeeTier(t, after);
+    }
     return { ok: true, duplicate: false, subscription: after };
   });
 
@@ -1238,6 +1603,188 @@ export async function reconcileSubscriptions({ limit = 1000 } = {}) {
   } catch (err) {
     if (isMissingSubscriptionTable(err)) {
       return { ok: true, skipped: true, reason: "subscription_schema_missing", processed: 0, transitioned: 0 };
+    }
+    throw err;
+  }
+}
+
+export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, noticeDays = null } = {}) {
+  const safeLimit = Math.min(Math.max(Math.trunc(Number(limit) || 250), 1), 1000);
+  const days = parseNoticeDays(
+    noticeDays ?? process.env.SUBSCRIPTION_REMINDER_EMAIL_NOTICE_DAYS,
+    DEFAULT_SUBSCRIPTION_EMAIL_NOTICE_DAYS
+  );
+  try {
+    const rows = await db.manyOrNone(
+      `
+      with admin_recipients as (
+        select distinct on (m.church_id)
+          m.church_id,
+          m.email as "recipientEmail",
+          m.full_name as "recipientName"
+        from members m
+        where lower(m.role) = 'admin'
+          and coalesce(m.email, '') <> ''
+        order by m.church_id, m.created_at asc
+      ),
+      due_reminders as (
+        select
+          'TRIAL_ENDING'::text as "reminderType",
+          s.church_id as "churchId",
+          c.name as "churchName",
+          s.plan_code as "planCode",
+          s.trial_ends_at as "dueAt",
+          coalesce(c.operations_subscription_currency, 'ZAR') as "currency",
+          coalesce(
+            c.operations_subscription_price_cents,
+            case when s.plan_code = 'GROWTH_ANNUAL' then 499000 else 49900 end
+          )::int as "amountCents",
+          a."recipientEmail",
+          a."recipientName"
+        from church_subscriptions s
+        join churches c on c.id = s.church_id
+        left join admin_recipients a on a.church_id = s.church_id
+        where s.status = 'TRIALING'
+          and s.trial_ends_at is not null
+          and s.trial_ends_at >= now()
+          and s.trial_ends_at <= now() + ($1::int * interval '1 day')
+        union all
+        select
+          'RENEWAL_NOTICE'::text as "reminderType",
+          s.church_id as "churchId",
+          c.name as "churchName",
+          s.plan_code as "planCode",
+          s.current_period_end as "dueAt",
+          coalesce(c.operations_subscription_currency, 'ZAR') as "currency",
+          coalesce(
+            c.operations_subscription_price_cents,
+            case when s.plan_code = 'GROWTH_ANNUAL' then 499000 else 49900 end
+          )::int as "amountCents",
+          a."recipientEmail",
+          a."recipientName"
+        from church_subscriptions s
+        join churches c on c.id = s.church_id
+        left join admin_recipients a on a.church_id = s.church_id
+        where s.status = 'ACTIVE'
+          and s.current_period_end is not null
+          and s.current_period_end >= now()
+          and s.current_period_end <= now() + ($1::int * interval '1 day')
+      )
+      select *
+      from due_reminders r
+      where not exists (
+        select 1
+        from church_subscription_audit_logs l
+        where l.event_key = concat('EMAIL:', r."reminderType", ':', r."churchId"::text, ':', to_char(r."dueAt" at time zone 'UTC', 'YYYY-MM-DD'))
+      )
+      order by r."dueAt" asc
+      limit $2
+      `,
+      [days, safeLimit]
+    );
+
+    let sent = 0;
+    let skipped = 0;
+    let failed = 0;
+    const errors = [];
+
+    for (const row of rows) {
+      const churchId = String(row?.churchId || "").trim();
+      const reminderType = String(row?.reminderType || "").trim();
+      const dueKey = subscriptionNoticeDateKey(row?.dueAt);
+      const eventKey = `EMAIL:${reminderType}:${churchId}:${dueKey}`;
+      if (!churchId || !reminderType || !dueKey) {
+        skipped += 1;
+        continue;
+      }
+
+      try {
+        const emailPayload =
+          reminderType === "TRIAL_ENDING"
+            ? await buildGrowthSubscriptionTrialEndingPayload({
+                churchId,
+                churchName: row?.churchName || "",
+                recipientEmail: row?.recipientEmail || null,
+                recipientName: row?.recipientName || null,
+                planCode: row?.planCode || DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE,
+                trialEndsAt: row?.dueAt || null,
+              })
+            : await buildGrowthSubscriptionRenewalNoticePayload({
+                churchId,
+                churchName: row?.churchName || "",
+                recipientEmail: row?.recipientEmail || null,
+                recipientName: row?.recipientName || null,
+                planCode: row?.planCode || DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE,
+                renewalAt: row?.dueAt || null,
+                amountCents: row?.amountCents,
+                currency: row?.currency || "ZAR",
+              });
+
+        if (!emailPayload?.to) {
+          skipped += 1;
+          continue;
+        }
+
+        const duplicate = await db.oneOrNone(
+          `
+          select 1
+          from church_subscription_audit_logs
+          where event_key = $1
+          limit 1
+          `,
+          [eventKey]
+        );
+        if (duplicate) {
+          skipped += 1;
+          continue;
+        }
+
+        await sendEmail(emailPayload);
+        await writeSubscriptionAuditLog(db, {
+          churchId,
+          actorType: "SYSTEM",
+          action: reminderType === "TRIAL_ENDING" ? "TRIAL_ENDING_EMAIL_SENT" : "RENEWAL_NOTICE_EMAIL_SENT",
+          eventKey,
+          before: null,
+          after: {
+            reminderType,
+            dueAt: toIsoOrNull(row?.dueAt),
+            dueDate: formatEmailDate(row?.dueAt),
+            recipientEmail: emailPayload.to,
+          },
+        });
+        sent += 1;
+      } catch (err) {
+        failed += 1;
+        errors.push({ churchId, reminderType, error: err?.message || String(err) });
+        console.error("[church-subscriptions] lifecycle reminder email failed", {
+          churchId,
+          reminderType,
+          error: err?.message || err,
+        });
+      }
+    }
+
+    return {
+      ok: true,
+      noticeDays: days,
+      checked: rows.length,
+      sent,
+      skipped,
+      failed,
+      errors: errors.slice(0, 10),
+    };
+  } catch (err) {
+    if (isMissingSubscriptionTable(err)) {
+      return {
+        ok: true,
+        skipped: true,
+        reason: "subscription_schema_missing",
+        noticeDays: days,
+        checked: 0,
+        sent: 0,
+        failed: 0,
+      };
     }
     throw err;
   }

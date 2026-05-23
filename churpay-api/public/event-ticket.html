@@ -4,98 +4,159 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Event Ticket | ChurPay</title>
+    <link rel="icon" type="image/png" href="/favicon.png?v=20260510transparentfavicon1" />
+    <link rel="shortcut icon" href="/favicon.png?v=20260510transparentfavicon1" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260510transparentfavicon1" />
+    <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
     <style>
       :root {
         color-scheme: light;
-        --bg: #f3f6fb;
+        --bg: #f8faf8;
         --card: #ffffff;
-        --border: #d9e2f0;
-        --text: #0f1a2c;
-        --muted: #52607a;
-        --primary: #06accb;
-        --primary-dark: #008aa7;
+        --soft: #edf8f5;
+        --warm: #fbf6ee;
+        --border: #e4e6e1;
+        --text: #111111;
+        --muted: #6f756e;
+        --primary: #0ca896;
+        --primary-dark: #087f73;
         --danger: #c62828;
-        --ok-bg: #eaf9f0;
-        --ok-border: #bde6cf;
+        --ok-bg: #e6f6f2;
+        --ok-border: rgba(12, 168, 150, 0.2);
+        --shadow: 0 24px 70px rgba(17, 17, 17, 0.08);
       }
       * {
         box-sizing: border-box;
       }
       body {
         margin: 0;
-        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-        background: linear-gradient(180deg, #eff3fa 0%, #f8fbff 100%);
+        font-family: var(--font-brand, "Codec Pro", system-ui, -apple-system, sans-serif);
+        background:
+          radial-gradient(circle at 18% 12%, rgba(12, 168, 150, 0.13), transparent 28%),
+          radial-gradient(circle at 84% 20%, rgba(240, 202, 145, 0.22), transparent 24%),
+          linear-gradient(180deg, #ffffff 0%, var(--bg) 100%);
         color: var(--text);
       }
       .wrap {
-        max-width: 720px;
+        max-width: 980px;
         margin: 0 auto;
-        padding: 24px 16px 40px;
+        padding: 28px 20px 48px;
+      }
+      .brandbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        margin-bottom: 30px;
+      }
+      .brandbar img {
+        display: block;
+        width: 168px;
+        height: auto;
+      }
+      .brandbar span {
+        display: inline-flex;
+        align-items: center;
+        min-height: 38px;
+        padding: 0 16px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.72);
+        font-size: 0.88rem;
+        font-weight: 800;
       }
       .card {
+        position: relative;
         background: var(--card);
         border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 18px;
-        box-shadow: 0 12px 30px rgba(8, 38, 86, 0.08);
+        border-radius: 28px;
+        padding: 28px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(125deg, rgba(12, 168, 150, 0.08), transparent 36%, rgba(239, 229, 214, 0.35));
+      }
+      .ticket-content {
+        position: relative;
+        z-index: 1;
       }
       .poster-wrap {
-        margin: 0 0 14px;
+        margin: 0 0 18px;
         border: 1px solid var(--border);
-        border-radius: 12px;
+        border-radius: 22px;
         overflow: hidden;
-        background: #eef5ff;
+        background: var(--soft);
       }
       .poster-wrap img {
         display: block;
         width: 100%;
+        aspect-ratio: 16 / 8;
         max-height: 420px;
-        object-fit: contain;
-        background: #eef5ff;
+        object-fit: cover;
+        background: var(--soft);
       }
       h1 {
-        margin: 0 0 8px;
-        font-size: 1.45rem;
+        margin: 0 0 12px;
+        font-size: clamp(2.2rem, 6vw, 4.2rem);
+        line-height: 0.98;
+        letter-spacing: 0;
       }
       .meta {
-        margin: 0 0 8px;
+        margin: 0 0 10px;
         color: var(--muted);
+        font-size: 1.02rem;
+        line-height: 1.45;
       }
       .pill {
-        display: inline-block;
-        margin-top: 4px;
+        display: inline-flex;
+        align-items: center;
+        width: fit-content;
+        margin-top: 8px;
         border-radius: 999px;
-        padding: 6px 10px;
-        border: 1px solid var(--border);
-        color: var(--muted);
+        padding: 9px 13px;
+        border: 1px solid rgba(12, 168, 150, 0.18);
+        color: var(--primary-dark);
+        background: var(--soft);
         font-size: 0.86rem;
+        font-weight: 800;
       }
       .pill.ok {
         background: var(--ok-bg);
         border-color: var(--ok-border);
-        color: #1f6f46;
+        color: var(--primary-dark);
       }
       .ticket {
-        margin-top: 16px;
+        display: grid;
+        grid-template-columns: 280px minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+        margin-top: 20px;
         border: 1px solid var(--border);
-        border-radius: 14px;
-        background: #f8fbff;
-        padding: 14px;
+        border-radius: 24px;
+        background: rgba(255, 255, 255, 0.86);
+        padding: 18px;
       }
       .ticket-code {
-        font-size: 1.1rem;
+        grid-column: 1 / -1;
+        font-size: 1.25rem;
         font-weight: 800;
-        margin: 0 0 8px;
+        margin: 0;
       }
       .qr-wrap {
         display: flex;
         justify-content: center;
-        margin: 12px 0;
+        margin: 0;
       }
       .qr-wrap img {
-        width: 220px;
-        height: 220px;
-        border-radius: 10px;
+        width: 260px;
+        height: 260px;
+        border-radius: 18px;
         border: 1px solid var(--border);
         background: #fff;
       }
@@ -103,15 +164,19 @@
         display: grid;
         grid-template-columns: 130px 1fr;
         gap: 8px;
-        margin-bottom: 6px;
+        margin-bottom: 9px;
       }
       .k {
         color: var(--muted);
-        font-size: 0.9rem;
+        font-size: 0.82rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-weight: 800;
       }
       .v {
         color: var(--text);
         font-size: 0.95rem;
+        font-weight: 700;
         word-break: break-word;
       }
       .btns {
@@ -124,11 +189,12 @@
       .btn {
         border: 0;
         border-radius: 999px;
-        padding: 11px 16px;
+        padding: 12px 16px;
         font-size: 0.95rem;
         font-weight: 700;
         cursor: pointer;
         text-decoration: none;
+        font-family: inherit;
       }
       .btn.primary {
         background: var(--primary);
@@ -138,16 +204,17 @@
         background: var(--primary-dark);
       }
       .btn.secondary {
-        background: #edf3ff;
-        color: #184f87;
+        background: #ffffff;
+        color: var(--text);
+        border: 1px solid var(--border);
       }
       .msg {
         margin-top: 14px;
-        padding: 11px 12px;
-        border-radius: 10px;
-        border: 1px solid #c8e7f3;
-        background: #f3fbff;
-        color: #0b5270;
+        padding: 13px 14px;
+        border-radius: 18px;
+        border: 1px solid rgba(12, 168, 150, 0.18);
+        background: var(--soft);
+        color: var(--primary-dark);
         white-space: pre-wrap;
       }
       .msg.error {
@@ -157,14 +224,14 @@
       }
       .app-open {
         margin: 0 0 12px;
-        border: 1px solid #c8e7f3;
-        background: #f3fbff;
-        border-radius: 12px;
-        padding: 10px 12px;
+        border: 1px solid rgba(12, 168, 150, 0.18);
+        background: var(--soft);
+        border-radius: 18px;
+        padding: 12px 14px;
       }
       .app-open p {
         margin: 0;
-        color: #0b5270;
+        color: var(--primary-dark);
         font-size: 0.92rem;
       }
       .app-open .actions {
@@ -175,7 +242,7 @@
       }
       .app-open .link {
         align-self: center;
-        color: #0b5270;
+        color: var(--primary-dark);
         font-size: 0.9rem;
         text-decoration: underline;
       }
@@ -183,6 +250,30 @@
         display: none !important;
       }
       @media (max-width: 680px) {
+        .wrap {
+          padding: 20px 14px 32px;
+        }
+        .brandbar {
+          margin-bottom: 18px;
+        }
+        .brandbar img {
+          width: 146px;
+        }
+        .brandbar span {
+          display: none;
+        }
+        .card {
+          border-radius: 22px;
+          padding: 16px;
+        }
+        .ticket {
+          grid-template-columns: 1fr;
+        }
+        .qr-wrap img {
+          width: min(100%, 260px);
+          height: auto;
+          aspect-ratio: 1 / 1;
+        }
         .row {
           grid-template-columns: 1fr;
           gap: 2px;
@@ -192,39 +283,47 @@
   </head>
   <body>
     <main class="wrap">
+      <header class="brandbar">
+        <img src="/assets/brand/churpay-brandheader.png?v=20260510email4" alt="Churpay" />
+        <span>Secure ChurPay event ticket</span>
+      </header>
       <section class="card">
-        <div id="openAppWrap" class="app-open hidden">
-          <p>Have the ChurPay app? Open your ticket in-app for faster venue check-in.</p>
-          <div class="actions">
-            <button id="openAppBtn" class="secondary" type="button">Open in app</button>
-            <a id="stayWebLink" class="link" href="#">Continue on web</a>
+        <div class="ticket-content">
+          <div id="openAppWrap" class="app-open hidden">
+            <p>Have the ChurPay app? Open your ticket in-app for faster venue check-in.</p>
+            <div class="actions">
+              <button id="openAppBtn" class="secondary" type="button">Open in app</button>
+              <a id="stayWebLink" class="link" href="#">Continue on web</a>
+            </div>
           </div>
-        </div>
 
-        <div id="posterWrap" class="poster-wrap hidden">
-          <img id="posterImage" alt="Event poster" loading="lazy" />
-        </div>
-
-        <h1 id="title">Event ticket</h1>
-        <p id="when" class="meta">Loading ticket…</p>
-        <p id="venue" class="meta"></p>
-        <span id="statusBadge" class="pill hidden"></span>
-
-        <div id="ticketCard" class="ticket hidden">
-          <p id="ticketCode" class="ticket-code"></p>
-          <div class="qr-wrap"><img id="qrImage" alt="Ticket QR" /></div>
-          <div class="row"><div class="k">Ticket holder</div><div id="holderName" class="v"></div></div>
-          <div class="row"><div class="k">Email</div><div id="holderEmail" class="v">-</div></div>
-          <div class="row"><div class="k">Phone</div><div id="holderPhone" class="v">-</div></div>
-          <div class="row"><div class="k">Ticket link</div><div class="v"><a id="ticketLink" href="#" target="_blank" rel="noopener">Open ticket link</a></div></div>
-          <div id="checkedInRow" class="row hidden"><div class="k">Checked in at</div><div id="checkedInAt" class="v"></div></div>
-          <div class="btns">
-            <button id="copyBtn" class="secondary" type="button">Copy ticket code</button>
-            <a id="registerLink" class="btn primary hidden" href="#" target="_blank" rel="noopener">Open event page</a>
+          <div id="posterWrap" class="poster-wrap hidden">
+            <img id="posterImage" alt="Event poster" loading="lazy" />
           </div>
-        </div>
 
-        <div id="message" class="msg hidden"></div>
+          <h1 id="title">Event ticket</h1>
+          <p id="when" class="meta">Loading ticket…</p>
+          <p id="venue" class="meta"></p>
+          <span id="statusBadge" class="pill hidden"></span>
+
+          <div id="ticketCard" class="ticket hidden">
+            <p id="ticketCode" class="ticket-code"></p>
+            <div class="qr-wrap"><img id="qrImage" alt="Ticket QR" /></div>
+            <div>
+              <div class="row"><div class="k">Ticket holder</div><div id="holderName" class="v"></div></div>
+              <div class="row"><div class="k">Email</div><div id="holderEmail" class="v">-</div></div>
+              <div class="row"><div class="k">Phone</div><div id="holderPhone" class="v">-</div></div>
+              <div class="row"><div class="k">Ticket link</div><div class="v"><a id="ticketLink" href="#" target="_blank" rel="noopener">Open ticket link</a></div></div>
+              <div id="checkedInRow" class="row hidden"><div class="k">Checked in at</div><div id="checkedInAt" class="v"></div></div>
+              <div class="btns">
+                <button id="copyBtn" class="secondary" type="button">Copy ticket code</button>
+                <a id="registerLink" class="btn primary hidden" href="#" target="_blank" rel="noopener">Open event page</a>
+              </div>
+            </div>
+          </div>
+
+          <div id="message" class="msg hidden"></div>
+        </div>
       </section>
     </main>
 

@@ -1032,13 +1032,16 @@ html[data-theme="light"] .member-input-card select {
   box-shadow: none;
   display: grid;
   gap: 18px;
+  justify-items: center;
+  text-align: center;
 }
 
 .auth-brand-lockup {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0;
-  margin-bottom: 28px;
+  margin: 0 auto 12px;
 }
 
 .auth-logo {
@@ -1050,29 +1053,42 @@ html[data-theme="light"] .member-input-card select {
 }
 
 .auth-logo.auth-logo-mark {
-  width: 64px;
-  height: 64px;
+  width: clamp(96px, 24vw, 136px);
+  height: clamp(96px, 24vw, 136px);
+  border-radius: 28px;
 }
 
 .auth-logo.auth-logo-lockup {
-  width: min(248px, 62vw);
+  width: min(380px, 82vw);
   height: auto;
 }
 
 .auth-copy {
   display: grid;
   gap: 4px;
+  justify-items: center;
+  text-align: center;
+  width: 100%;
 }
 
 .auth-card h1 {
   margin: 0;
-  text-align: left;
+  text-align: center;
   color: #0a0a0a;
   font-family: var(--font);
   font-size: clamp(2rem, 4vw, 2.6rem);
   font-weight: 800;
   letter-spacing: -0.045em;
   line-height: 0.94;
+}
+
+.auth-card .auth-sub {
+  text-align: center;
+}
+
+.auth-card .form-grid,
+.auth-card form {
+  width: 100%;
 }
 
 .auth-sub {
@@ -1248,35 +1264,6 @@ html[data-theme="dark"] .auth-view {
   font-size: 13px;
 }
 
-.payfast-setup-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.payfast-connect-card {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.payfast-step-list {
-  margin: 0;
-  padding-left: 18px;
-  color: var(--text-soft);
-  display: grid;
-  gap: 6px;
-  font-size: 14px;
-}
-
-.payfast-connect-actions {
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
 .app-shell {
   min-height: 100vh;
   height: 100vh;
@@ -1412,6 +1399,232 @@ html[data-theme="light"] .sidebar {
   color: #000000;
 }
 
+.admin-projects-workspace-panel {
+  gap: 18px;
+}
+
+.admin-projects-surface-card {
+  overflow: hidden;
+}
+
+.project-builder-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.82fr) minmax(360px, 1.18fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.project-picture-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-2);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.project-image-preview {
+  position: relative;
+  min-height: 260px;
+  border-radius: var(--radius-md);
+  border: 1px dashed color-mix(in srgb, var(--text) 24%, transparent);
+  background:
+    linear-gradient(135deg, rgba(9, 168, 149, 0.12), rgba(9, 168, 149, 0.03)),
+    var(--panel);
+  background-position: center;
+  background-size: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  padding: 18px;
+  overflow: hidden;
+}
+
+.project-image-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.project-image-preview.has-image {
+  align-items: flex-end;
+  justify-content: flex-start;
+  border-style: solid;
+  color: #fff;
+}
+
+.project-image-preview.has-image > span {
+  position: relative;
+  z-index: 2;
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.52);
+  padding: 7px 12px;
+}
+
+.project-image-strip {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  overflow: hidden;
+  z-index: 3;
+}
+
+.project-image-thumb {
+  position: relative;
+  width: 54px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background-position: center;
+  background-size: cover;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.project-image-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.project-image-thumb.is-cover {
+  border: 2px solid var(--primary);
+}
+
+.project-image-remove {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.78) !important;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0 !important;
+}
+
+.project-upload-dropzone {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.project-upload-dropzone:hover,
+.project-upload-dropzone:focus-within {
+  border-color: color-mix(in srgb, var(--primary) 62%, var(--border));
+  box-shadow: 0 14px 34px rgba(9, 168, 149, 0.13);
+  transform: translateY(-1px);
+}
+
+.project-upload-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: var(--focus);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.project-upload-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.project-upload-copy strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.project-upload-copy small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.project-upload-action {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 900;
+  padding: 9px 12px;
+  white-space: nowrap;
+}
+
+.project-upload-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.project-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-content: start;
+}
+
+.project-form-grid .field-wide,
+.project-form-grid .project-visibility-check,
+.project-form-grid .btn {
+  grid-column: 1 / -1;
+}
+
+.project-form-grid textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.project-form-grid #projectStoryInput {
+  min-height: 150px;
+}
+
+@media (max-width: 980px) {
+  .project-builder-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 html[data-theme="light"] .nav-count-badge {
   border-color: rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.08);
@@ -1480,7 +1693,7 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
 
 .topbar-logo {
   width: auto;
-  height: 34px;
+  height: 76px;
   flex-shrink: 0;
   object-fit: contain;
 }
@@ -2721,6 +2934,10 @@ html[data-theme="light"] .btn.danger {
   border-color: #fca5a5;
   background: #fee2e2;
   color: #991b1b;
+}
+
+.danger-text {
+  color: var(--danger) !important;
 }
 
 .btn.full {
@@ -4255,6 +4472,75 @@ html[data-theme="light"] .btn.danger {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+}
+
+#panel-finance.finance-panel .paystack-setup-card {
+  display: grid;
+  gap: 18px;
+  border-color: var(--admin-surface-card-border);
+  background: var(--admin-surface-card-bg);
+  box-shadow: var(--admin-surface-card-shadow);
+}
+
+#panel-finance.finance-panel .paystack-setup-grid {
+  align-items: end;
+}
+
+#panel-finance.finance-panel .paystack-account-preview {
+  min-height: 54px;
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  padding: 12px 14px;
+  border: 1px solid var(--admin-color-border-input);
+  border-radius: 18px;
+  background: var(--admin-surface-inline-bg);
+}
+
+#panel-finance.finance-panel .paystack-account-preview strong {
+  color: var(--admin-color-text-strong);
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+#panel-finance.finance-panel .paystack-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+#panel-settings .paystack-setup-card {
+  display: grid;
+  gap: 18px;
+}
+
+#panel-settings .paystack-setup-grid {
+  align-items: end;
+}
+
+#panel-settings .paystack-account-preview {
+  min-height: 54px;
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  padding: 12px 14px;
+  border: 1px solid var(--admin-color-border-input);
+  border-radius: 18px;
+  background: var(--admin-surface-inline-bg);
+}
+
+#panel-settings .paystack-account-preview strong {
+  color: var(--admin-color-text-strong);
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+#panel-settings .paystack-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
 }
 
 #panel-finance.finance-panel .finance-tool-button {
@@ -6448,9 +6734,171 @@ html[data-theme="light"] .btn.danger {
   font-size: 12px;
 }
 
+.admin-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.admin-inline-actions .btn {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.finance-expense-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.finance-expense-status.pending {
+  border-color: rgba(245, 158, 11, 0.34);
+  background: rgba(245, 158, 11, 0.12);
+  color: #a16207;
+}
+
+.finance-expense-status.approved {
+  border-color: rgba(11, 168, 150, 0.24);
+  background: rgba(11, 168, 150, 0.12);
+  color: var(--teal);
+}
+
+.finance-expense-status.rejected,
+.finance-expense-status.voided {
+  border-color: rgba(239, 68, 68, 0.26);
+  background: rgba(239, 68, 68, 0.1);
+  color: #b91c1c;
+}
+
+.finance-expense-row-pending {
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.finance-expense-row-rejected,
+.finance-expense-row-voided {
+  background: rgba(239, 68, 68, 0.055);
+}
+
+html[data-theme="light"] .finance-expense-row-pending {
+  background: #fffbeb;
+}
+
+html[data-theme="light"] .finance-expense-row-rejected,
+html[data-theme="light"] .finance-expense-row-voided {
+  background: #fff7f7;
+}
+
+.church-logo-setup {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel-2);
+}
+
+.church-logo-preview {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.church-logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.church-logo-preview span {
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.church-logo-controls {
+  display: grid;
+  gap: 10px;
+}
+
 .table-note {
   color: var(--text-soft);
   font-size: 12px;
+}
+
+.statement-import-detail,
+.statement-import-posted {
+  display: grid;
+  gap: 6px;
+  min-width: 220px;
+  max-width: 520px;
+}
+
+.statement-import-reference {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.statement-import-description {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.statement-import-posted strong {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.statement-import-row-needs-action {
+  background: rgba(248, 113, 113, 0.06);
+}
+
+html[data-theme="light"] .statement-import-row-needs-action {
+  background: #fff7f7;
+}
+
+.statement-import-row-posted {
+  background: rgba(11, 168, 150, 0.045);
+}
+
+.statement-import-row-protected,
+.statement-import-row-duplicate {
+  background: rgba(10, 10, 10, 0.025);
+}
+
+html[data-theme="light"] .statement-import-row-posted {
+  background: #f4fffd;
+}
+
+html[data-theme="light"] .statement-import-row-protected,
+html[data-theme="light"] .statement-import-row-duplicate {
+  background: #fafafa;
 }
 
 .member-manage-btn {
@@ -7175,7 +7623,9 @@ html[data-theme="light"] .badge.inactive {
 }
 
 .powered-logo {
-  max-width: 114px;
+  width: 190px;
+  max-width: 100%;
+  height: auto;
 }
 
 .skeleton-row td {
@@ -7256,8 +7706,14 @@ html[data-theme="light"] .badge.inactive {
 
 @media (max-width: 760px) {
   .auth-logo {
-    width: min(430px, 95%);
-    max-height: 220px;
+    width: clamp(88px, 34vw, 124px);
+    height: clamp(88px, 34vw, 124px);
+    max-height: none;
+  }
+
+  .auth-logo.auth-logo-lockup {
+    width: min(340px, 88vw);
+    height: auto;
   }
 
   #panel-dashboard.home-panel {
@@ -7508,7 +7964,7 @@ html[data-theme="light"] .badge.inactive {
   }
 
   .topbar-logo {
-    height: 40px;
+    height: 70px;
   }
 
   .topbar {
@@ -8096,7 +8552,7 @@ html[data-theme="dark"] #panel-finance.finance-panel .finance-shell-card {
   border-color: rgba(9, 168, 149, 0.2);
 }
 
-html[data-theme="dark"] #panel-finance.finance-panel :is(.finance-filter-grid, .finance-ops-filter-grid, .finance-stat-grid, .finance-table-wrap, .finance-result-card) {
+html[data-theme="dark"] #panel-finance.finance-panel :is(.finance-filter-grid, .finance-ops-filter-grid, .finance-stat-grid, .finance-table-wrap, .finance-result-card, .paystack-account-preview) {
   background: var(--admin-dark-surface);
   border-color: var(--admin-dark-border);
 }
@@ -8331,6 +8787,11 @@ html[data-theme="dark"] #panel-settings :is(.settings-alert-item, .settings-devi
   background: var(--admin-dark-surface-elevated);
   border-color: var(--admin-dark-border);
   box-shadow: 0 12px 24px rgba(2, 6, 23, 0.24);
+}
+
+html[data-theme="dark"] #panel-settings .paystack-account-preview {
+  background: var(--admin-dark-surface-elevated);
+  border-color: var(--admin-dark-border);
 }
 
 html[data-theme="dark"] #panel-settings .settings-alert-item.is-unread {
@@ -9523,7 +9984,7 @@ tbody tr:hover {
 
   .topbar-logo {
     display: block;
-    height: 34px;
+    height: 70px;
   }
 
   .content {
@@ -9817,7 +10278,7 @@ tbody tr:hover {
 
 #appView .sidebar-wordmark,
 #appView .sb-wm {
-  width: min(184px, 100%) !important;
+  width: min(260px, 100%) !important;
   max-width: 100% !important;
   height: auto !important;
   display: block !important;
@@ -10209,6 +10670,26 @@ tbody tr:hover {
   gap: 14px;
 }
 
+#panel-finance.finance-panel .finance-two-col-grid {
+  order: 2;
+}
+
+#panel-finance.finance-panel .finance-stat-grid {
+  order: 1;
+}
+
+#panel-finance.finance-panel .finance-expense-card {
+  order: 3;
+}
+
+#panel-finance.finance-panel .finance-donor-card:not(.finance-expense-card) {
+  order: 4;
+}
+
+#panel-finance.finance-panel .finance-two-col-grid .finance-section:first-child {
+  grid-column: 1 / -1;
+}
+
 #panel-finance.finance-panel .finance-stat-grid .stat-card,
 #panel-operations .operations-overview-stat-grid .stat-card {
   padding: 18px;
@@ -10301,6 +10782,531 @@ tbody tr:hover {
   font-size: 10px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.finance-head-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.finance-head-actions .btn {
+  min-height: 34px;
+  padding: 8px 14px;
+}
+
+.finance-year-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 8px 4px 12px;
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  border-radius: 999px;
+  background: #ffffff;
+  color: rgba(10, 10, 10, 0.48);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.finance-year-filter input {
+  width: 78px;
+  min-height: 26px;
+  padding: 4px 8px;
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.03);
+  color: #0a0a0a;
+  font: inherit;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.finance-annual-summary-grid,
+.finance-reconciliation-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 24px;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.05);
+}
+
+.finance-reconciliation-grid {
+  padding: 12px 0 4px;
+  border-bottom: 0;
+}
+
+.finance-annual-summary-item,
+.finance-reconciliation-item {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(10, 10, 10, 0.06);
+  border-radius: 14px;
+  background: #FAFBFA;
+}
+
+.finance-annual-summary-item span,
+.finance-reconciliation-item span {
+  display: block;
+  color: rgba(10, 10, 10, 0.42);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.finance-annual-summary-item strong,
+.finance-reconciliation-item strong {
+  display: block;
+  margin-top: 5px;
+  color: #000000;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.finance-audit-change-list {
+  display: grid;
+  gap: 3px;
+  color: rgba(10, 10, 10, 0.62);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.finance-audit-change-list span {
+  display: block;
+}
+
+#panel-finance.finance-panel .finance-monthly-graph {
+  display: block;
+  min-height: 340px;
+  padding: 14px 20px 12px;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.05);
+}
+
+.finance-expense-pie {
+  display: block;
+  min-height: 360px;
+  padding: 20px 0 4px;
+}
+
+.expense-pie-shell {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+}
+
+.expense-pie-chart {
+  position: relative;
+  width: min(340px, 100%);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(10, 10, 10, 0.05);
+}
+
+.expense-pie-center {
+  position: absolute;
+  inset: 30%;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #ffffff;
+  color: rgba(10, 10, 10, 0.48);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 1px rgba(10, 10, 10, 0.05);
+}
+
+.expense-pie-center strong {
+  display: block;
+  color: #0a0a0a;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-transform: none;
+}
+
+.expense-pie-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  min-width: 0;
+}
+
+.expense-pie-legend-item {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  color: rgba(10, 10, 10, 0.64);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.expense-pie-legend-item strong {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: #0a0a0a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expense-pie-legend-item small {
+  display: block;
+  color: rgba(10, 10, 10, 0.46);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.expense-pie-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+}
+
+.budget-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.92fr) minmax(320px, 1.08fr);
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.budget-form-card,
+.budget-chart-card {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  border-radius: 24px;
+  background: #ffffff;
+}
+
+.budget-chart-card {
+  grid-column: 1 / -1;
+}
+
+.budget-form-card h3,
+.budget-chart-card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0a0a0a;
+}
+
+.budget-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.budget-form-grid .field-wide,
+.budget-form-grid .btn {
+  grid-column: 1 / -1;
+}
+
+.budget-form-grid textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.budget-stat-grid {
+  margin-top: 18px;
+}
+
+.budget-table-wrap {
+  margin-top: 18px;
+}
+
+.budget-row {
+  cursor: pointer;
+}
+
+.budget-row:focus-visible {
+  outline: 3px solid rgba(11, 168, 150, 0.25);
+  outline-offset: -3px;
+}
+
+.budget-used-cell {
+  display: grid;
+  gap: 6px;
+  min-width: 120px;
+}
+
+.budget-progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.06);
+}
+
+.budget-progress-bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand-primary);
+}
+
+.budget-progress-bar.is-over {
+  background: #ef4444;
+}
+
+.budget-used-meta {
+  color: rgba(10, 10, 10, 0.44);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.stat-card h3.is-negative,
+td.is-negative {
+  color: #b91c1c;
+}
+
+@media (max-width: 980px) {
+  .budget-workspace-grid,
+  .expense-pie-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .expense-pie-chart {
+    justify-self: center;
+  }
+}
+
+#panel-finance.finance-panel .finance-chart-shell {
+  display: grid;
+  grid-template-rows: auto minmax(230px, 1fr) auto;
+  gap: 10px;
+  min-height: 310px;
+}
+
+#panel-finance.finance-panel .finance-chart-summary {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding-top: 4px;
+  color: rgba(10, 10, 10, 0.5);
+  text-align: center;
+}
+
+#panel-finance.finance-panel .finance-chart-summary span {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#panel-finance.finance-panel .finance-chart-summary strong {
+  color: #0a0a0a;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+#panel-finance.finance-panel .finance-chart-summary strong.is-negative {
+  color: #b91c1c;
+}
+
+#panel-finance.finance-panel .finance-chart-summary small {
+  color: rgba(10, 10, 10, 0.46);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#panel-finance.finance-panel .finance-column-chart {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 230px;
+}
+
+#panel-finance.finance-panel .finance-chart-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 0 20px;
+  color: rgba(10, 10, 10, 0.35);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: right;
+}
+
+#panel-finance.finance-panel .finance-chart-plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  gap: 7px;
+  min-height: 230px;
+  padding: 46px 4px 0;
+  overflow: visible;
+}
+
+#panel-finance.finance-panel .finance-chart-gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgba(10, 10, 10, 0.055);
+  pointer-events: none;
+}
+
+#panel-finance.finance-panel .finance-chart-month {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: minmax(164px, 1fr) 20px;
+  align-items: end;
+  justify-items: center;
+  min-width: 0;
+}
+
+#panel-finance.finance-panel .finance-chart-month:focus {
+  outline: none;
+}
+
+#panel-finance.finance-panel .finance-chart-bars {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  height: 164px;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.08);
+}
+
+#panel-finance.finance-panel .finance-chart-bar {
+  display: block;
+  width: min(13px, 36%);
+  min-height: 0;
+  border-radius: 3px 3px 0 0;
+  transition: height 320ms ease;
+}
+
+#panel-finance.finance-panel .finance-chart-bar.income {
+  border: 1px solid rgba(9, 168, 149, 0.68);
+  background: rgba(9, 168, 149, 0.16);
+}
+
+#panel-finance.finance-panel .finance-chart-bar.expense {
+  border: 1px solid rgba(239, 68, 68, 0.62);
+  background: rgba(239, 68, 68, 0.12);
+}
+
+#panel-finance.finance-panel .finance-chart-label {
+  color: rgba(10, 10, 10, 0.42);
+  font-size: 9px;
+  font-weight: 700;
+  transform: none;
+  white-space: nowrap;
+}
+
+#panel-finance.finance-panel .finance-chart-tooltip {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  gap: 3px;
+  min-width: 178px;
+  padding: 10px 12px;
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  border-radius: 14px;
+  background: #ffffff;
+  color: rgba(10, 10, 10, 0.58);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -10px);
+  transition: opacity 160ms ease, transform 160ms ease;
+  box-shadow: 0 16px 38px rgba(10, 10, 10, 0.12);
+}
+
+#panel-finance.finance-panel .finance-chart-tooltip strong {
+  color: #0a0a0a;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+#panel-finance.finance-panel .finance-chart-month:hover .finance-chart-tooltip,
+#panel-finance.finance-panel .finance-chart-month:focus .finance-chart-tooltip,
+#panel-finance.finance-panel .finance-chart-month:focus-within .finance-chart-tooltip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+#panel-finance.finance-panel .finance-chart-legend {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  color: rgba(10, 10, 10, 0.45);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+#panel-finance.finance-panel .finance-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#panel-finance.finance-panel .finance-chart-legend span::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+#panel-finance.finance-panel .finance-chart-legend .income::before {
+  border: 1px solid rgba(9, 168, 149, 0.68);
+  background: rgba(9, 168, 149, 0.16);
+}
+
+#panel-finance.finance-panel .finance-chart-legend .expense::before {
+  border: 1px solid rgba(239, 68, 68, 0.62);
+  background: rgba(239, 68, 68, 0.12);
+}
+
+#panel-finance.finance-panel .finance-projection-meta {
+  color: rgba(10, 10, 10, 0.52);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+#panel-finance.finance-panel .finance-projection-meta {
+  margin: 0;
+  padding: 0 24px 16px;
+  color: rgba(10, 10, 10, 0.6);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+#panel-finance.finance-panel .finance-monthly-empty {
+  margin: 0;
 }
 
 #panel-finance.finance-panel :is(.home-table-card, .finance-donor-card) .table-wrap,
@@ -11959,3 +12965,3334 @@ html[data-theme="dark"] .document-preview-frame {
   letter-spacing: -0.01em;
 }
 /* codex-super-consistency:end */
+
+/* codex-native-portal-polish:start */
+:root,
+html[data-theme="light"] {
+  --bg: #ffffff;
+  --bg-soft: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f7f7f6;
+  --border: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.14);
+  --text: #000000;
+  --text-soft: rgba(0, 0, 0, 0.58);
+  --text-faint: rgba(0, 0, 0, 0.38);
+  --primary: #09A895;
+  --primary-2: #09A895;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --shadow-1: none;
+  --admin-color-page: #ffffff;
+  --admin-color-surface: #ffffff;
+  --admin-color-surface-soft: #f7f7f6;
+  --admin-color-surface-muted: #fbfbfa;
+  --admin-color-surface-tint: rgba(9, 168, 149, 0.08);
+  --admin-color-border-soft: rgba(0, 0, 0, 0.08);
+  --admin-color-border-muted: rgba(0, 0, 0, 0.08);
+  --admin-color-border-row: rgba(0, 0, 0, 0.07);
+  --admin-color-border-input: rgba(0, 0, 0, 0.12);
+  --admin-color-text-strong: #000000;
+  --admin-color-text-muted: rgba(0, 0, 0, 0.58);
+  --admin-color-text-soft: rgba(0, 0, 0, 0.42);
+  --admin-color-text-label: rgba(0, 0, 0, 0.48);
+  --admin-color-accent: #09A895;
+  --admin-color-accent-deep: #09A895;
+  --admin-color-accent-wash: rgba(9, 168, 149, 0.12);
+  --admin-color-row-alt: #fbfbfa;
+  --admin-color-row-hover: rgba(9, 168, 149, 0.06);
+  --admin-color-table-head: #f7f7f6;
+  --admin-color-table-head-text: rgba(0, 0, 0, 0.55);
+  --admin-color-input-bg: #fbfbfa;
+  --admin-radius-panel: 22px;
+  --admin-radius-shell: 22px;
+  --admin-radius-card: 16px;
+  --admin-radius-card-lg: 20px;
+  --admin-radius-card-xl: 20px;
+  --admin-radius-control: 16px;
+  --admin-shadow-panel: none;
+  --admin-shadow-panel-soft: none;
+  --admin-shadow-card: none;
+  --admin-shadow-card-soft: none;
+  --admin-shadow-card-home: none;
+  --admin-shadow-card-float: none;
+  --admin-shadow-hero: none;
+  --admin-surface-panel-bg: #ffffff;
+  --admin-surface-panel-border: rgba(0, 0, 0, 0.08);
+  --admin-surface-panel-shadow: none;
+  --admin-surface-shell-bg: #ffffff;
+  --admin-surface-shell-border: rgba(0, 0, 0, 0.08);
+  --admin-surface-shell-chip-bg: rgba(9, 168, 149, 0.12);
+  --admin-surface-shell-chip-border: rgba(9, 168, 149, 0.18);
+  --admin-surface-shell-chip-color: #09A895;
+  --admin-surface-card-bg: #ffffff;
+  --admin-surface-card-border: rgba(0, 0, 0, 0.08);
+  --admin-surface-card-shadow: none;
+  --admin-surface-frame-bg: #ffffff;
+  --admin-surface-frame-border: rgba(0, 0, 0, 0.08);
+  --admin-surface-frame-shadow: none;
+  --admin-surface-inline-bg: #fbfbfa;
+  --admin-surface-inline-border: rgba(0, 0, 0, 0.08);
+  --admin-surface-inline-shadow: none;
+  --admin-surface-stat-bg: #ffffff;
+  --admin-surface-stat-border: rgba(0, 0, 0, 0.08);
+  --admin-surface-stat-shadow: none;
+  --admin-surface-table-bg: #ffffff;
+  --admin-surface-table-head-bg: #f7f7f6;
+  --admin-surface-table-border: rgba(0, 0, 0, 0.08);
+  --admin-surface-table-shadow: none;
+  --admin-table-row-hover: rgba(9, 168, 149, 0.06);
+}
+
+html[data-theme="dark"] {
+  --bg: #000000;
+  --bg-soft: #000000;
+  --panel: #050505;
+  --panel-2: #0d0d0d;
+  --border: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --text: #ffffff;
+  --text-soft: rgba(255, 255, 255, 0.62);
+  --text-faint: rgba(255, 255, 255, 0.42);
+  --primary: #09A895;
+  --primary-2: #09A895;
+  --admin-color-page: #000000;
+  --admin-color-surface: #050505;
+  --admin-color-surface-soft: #0d0d0d;
+  --admin-color-surface-muted: #050505;
+  --admin-color-surface-tint: rgba(9, 168, 149, 0.14);
+  --admin-color-border-soft: rgba(255, 255, 255, 0.14);
+  --admin-color-border-muted: rgba(255, 255, 255, 0.14);
+  --admin-color-border-row: rgba(255, 255, 255, 0.1);
+  --admin-color-border-input: rgba(255, 255, 255, 0.16);
+  --admin-color-text-strong: #ffffff;
+  --admin-color-text-muted: rgba(255, 255, 255, 0.62);
+  --admin-color-text-soft: rgba(255, 255, 255, 0.44);
+  --admin-color-text-label: rgba(255, 255, 255, 0.5);
+  --admin-color-accent: #09A895;
+  --admin-color-accent-deep: #09A895;
+  --admin-color-accent-wash: rgba(9, 168, 149, 0.16);
+  --admin-color-row-alt: #050505;
+  --admin-color-row-hover: rgba(9, 168, 149, 0.12);
+  --admin-color-table-head: #0d0d0d;
+  --admin-color-table-head-text: rgba(255, 255, 255, 0.58);
+  --admin-color-input-bg: #050505;
+  --admin-surface-panel-bg: #050505;
+  --admin-surface-panel-border: rgba(255, 255, 255, 0.14);
+  --admin-surface-panel-shadow: none;
+  --admin-surface-shell-bg: #000000;
+  --admin-surface-shell-border: rgba(255, 255, 255, 0.14);
+  --admin-surface-shell-chip-bg: rgba(9, 168, 149, 0.18);
+  --admin-surface-shell-chip-border: rgba(9, 168, 149, 0.24);
+  --admin-surface-shell-chip-color: #09A895;
+  --admin-surface-card-bg: #050505;
+  --admin-surface-card-border: rgba(255, 255, 255, 0.14);
+  --admin-surface-card-shadow: none;
+  --admin-surface-frame-bg: #050505;
+  --admin-surface-frame-border: rgba(255, 255, 255, 0.14);
+  --admin-surface-frame-shadow: none;
+  --admin-surface-inline-bg: #0d0d0d;
+  --admin-surface-inline-border: rgba(255, 255, 255, 0.12);
+  --admin-surface-inline-shadow: none;
+  --admin-surface-stat-bg: #050505;
+  --admin-surface-stat-border: rgba(255, 255, 255, 0.14);
+  --admin-surface-stat-shadow: none;
+  --admin-surface-table-bg: #050505;
+  --admin-surface-table-head-bg: #0d0d0d;
+  --admin-surface-table-border: rgba(255, 255, 255, 0.14);
+  --admin-surface-table-shadow: none;
+}
+
+body {
+  background: var(--admin-color-page) !important;
+  color: var(--admin-color-text-strong) !important;
+  letter-spacing: 0 !important;
+}
+
+.app-shell {
+  background: var(--admin-color-page) !important;
+}
+
+.sidebar {
+  background: var(--admin-color-surface) !important;
+  border-right: 1px solid var(--admin-color-border-soft) !important;
+  box-shadow: none !important;
+}
+
+.sidebar-logo {
+  width: 190px !important;
+  min-height: 44px !important;
+  max-height: 54px !important;
+  object-fit: contain !important;
+}
+
+.sidebar-brand-lockup,
+.sidebar-wordmark-image,
+.topbar-logo {
+  display: block !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.sidebar-wordmark-image {
+  width: 156px !important;
+  max-width: 156px !important;
+  height: auto !important;
+  object-fit: contain !important;
+}
+
+.topbar-logo {
+  width: 136px !important;
+  max-width: 136px !important;
+  height: auto !important;
+  object-fit: contain !important;
+}
+
+.sidebar-divider {
+  background: var(--admin-color-border-soft) !important;
+}
+
+.nav-link {
+  min-height: 46px !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  color: var(--admin-color-text-muted) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  color: var(--admin-color-text-strong) !important;
+  background: var(--admin-color-accent-wash) !important;
+  transform: none !important;
+}
+
+.topbar {
+  min-height: 78px !important;
+  background: color-mix(in srgb, var(--admin-color-page) 92%, transparent) !important;
+  border-bottom: 1px solid var(--admin-color-border-soft) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(18px);
+}
+
+.topbar-left h1,
+.card-head h2,
+.card-head h3,
+.auth-card h1,
+.super-workspace-header h2,
+.super-churches-header h2,
+.super-overview-header h2,
+.finance-shell-header h2,
+.operations-shell-header h2,
+.home-hero-title {
+  color: var(--admin-color-text-strong) !important;
+  font-family: var(--font-display) !important;
+  font-weight: 900 !important;
+  letter-spacing: 0 !important;
+}
+
+.meta-line,
+.auth-sub,
+.field span,
+.card-head p,
+.super-workspace-summary,
+.super-churches-summary {
+  color: var(--admin-color-text-muted) !important;
+}
+
+.card,
+.stat-card,
+.confirm-card,
+.portal-form-card,
+.super-form-card,
+.auth-card,
+.table-wrap,
+.finance-table-wrap,
+.super-workspace-table-wrap,
+.super-churches-table-wrap,
+.super-overview-table-wrap,
+.super-revenue-table-wrap,
+.home-hero-card,
+.home-readiness-card,
+.home-ministry-card,
+.home-followup-card,
+.home-health-card,
+.operations-shell-card,
+.operations-desk-card,
+.finance-shell-card,
+.super-workspace-shell-card,
+.super-workspace-surface-card,
+.super-churches-shell-card,
+.super-churches-detail-card {
+  background: var(--admin-color-surface) !important;
+  border: 1px solid var(--admin-color-border-soft) !important;
+  border-radius: 20px !important;
+  box-shadow: none !important;
+}
+
+.stat-card {
+  min-height: 96px !important;
+  padding: 18px !important;
+}
+
+.stat-card p {
+  color: var(--admin-color-text-muted) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+}
+
+.stat-card h3 {
+  color: var(--admin-color-text-strong) !important;
+  font-family: var(--font-display) !important;
+  font-weight: 900 !important;
+  letter-spacing: 0 !important;
+}
+
+.workspace-tab,
+.btn.ghost,
+.btn.icon {
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--admin-color-text-muted) !important;
+  box-shadow: none !important;
+}
+
+.workspace-tab:hover,
+.workspace-tab.is-active,
+.workspace-tab.a,
+.btn.ghost:hover,
+.btn.icon:hover {
+  background: var(--admin-color-accent-wash) !important;
+  color: var(--admin-color-text-strong) !important;
+}
+
+.btn.primary,
+.btn.primary.full,
+.auth-view .btn.primary.auth-submit {
+  min-height: 48px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--admin-color-accent) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.auth-view .btn.ghost,
+.auth-view .btn.ghost.full,
+.auth-view .auth-secondary-action,
+#twoFactorResendBtn,
+#twoFactorBackBtn,
+#forgotPasswordBtn,
+#forgotPasswordLink {
+  min-height: 48px !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: rgba(0, 0, 0, 0.72) !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+.auth-view .btn.ghost:hover,
+.auth-view .btn.ghost:focus-visible,
+.auth-view .auth-secondary-action:hover,
+.auth-view .auth-secondary-action:focus-visible,
+#twoFactorResendBtn:hover,
+#twoFactorBackBtn:hover,
+#forgotPasswordBtn:hover,
+#forgotPasswordLink:hover {
+  border-color: rgba(9, 168, 149, 0.32) !important;
+  background: rgba(9, 168, 149, 0.08) !important;
+  color: #000000 !important;
+}
+
+.field input,
+.field select,
+.field textarea,
+input,
+select,
+textarea {
+  border-radius: 16px !important;
+  border-color: var(--admin-color-border-input) !important;
+  background: var(--admin-color-input-bg) !important;
+  color: var(--admin-color-text-strong) !important;
+  box-shadow: none !important;
+}
+
+thead th {
+  background: var(--admin-color-table-head) !important;
+  color: var(--admin-color-table-head-text) !important;
+}
+
+tbody tr:hover {
+  background: var(--admin-color-row-hover) !important;
+}
+
+.auth-view {
+  background: var(--admin-color-page) !important;
+}
+
+.auth-card {
+  width: min(100% - 32px, 470px) !important;
+  padding: 34px !important;
+}
+
+.auth-logo-lockup {
+  width: 190px !important;
+  max-height: 54px !important;
+  object-fit: contain !important;
+}
+
+.badge,
+.nav-count-badge,
+.home-chip,
+.operations-shell-chip,
+.finance-shell-chip,
+.super-churches-chip,
+.super-revenue-chip,
+.super-workspace-chip {
+  border-radius: 999px !important;
+  border-color: var(--admin-color-border-soft) !important;
+  background: var(--admin-color-accent-wash) !important;
+  color: var(--admin-color-accent) !important;
+}
+
+.badge.paid,
+.badge.active,
+.badge.success {
+  border-color: rgba(52, 211, 153, 0.4) !important;
+  background: rgba(52, 211, 153, 0.15) !important;
+  color: #065f46 !important;
+}
+
+.badge.pending,
+.badge.warning {
+  border-color: rgba(245, 158, 11, 0.42) !important;
+  background: rgba(245, 158, 11, 0.16) !important;
+  color: #92400e !important;
+}
+
+.badge.failed,
+.badge.danger {
+  border-color: rgba(248, 113, 113, 0.42) !important;
+  background: rgba(248, 113, 113, 0.16) !important;
+  color: #991b1b !important;
+}
+
+.badge.inactive {
+  border-color: var(--admin-color-border-soft) !important;
+  background: rgba(12, 18, 20, 0.04) !important;
+  color: var(--admin-color-text-muted) !important;
+}
+
+html[data-theme="dark"] .auth-logo-lockup,
+html[data-theme="dark"] .topbar-logo,
+html[data-theme="dark"] .sidebar-logo {
+  filter: none !important;
+}
+
+html[data-theme="light"] .sidebar-wordmark-image,
+#appView .sidebar-wordmark-image,
+#appView .sb-wm {
+  content: url("/assets/brand/churpay-portal-mark-1024x500.png?v=20260512portal1024b") !important;
+  width: 340px !important;
+  max-width: none !important;
+  min-width: 340px !important;
+  height: auto !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  object-position: left center !important;
+  margin-left: -48px !important;
+}
+
+#appView .sidebar-logo,
+#appView .sb-lock {
+  justify-content: flex-start !important;
+  align-items: center !important;
+  min-height: 76px !important;
+  padding: 10px 0 22px !important;
+  overflow: hidden !important;
+}
+
+.workspace-tab-strip,
+.admin-vessel-pill-row,
+#panel-finance.finance-panel .finance-tool-grid,
+#panel-operations .operations-shell-tabs,
+#panel-operations.church-life-shell .operations-shell-tabs,
+#panel-dashboard.home-panel .admin-vessel-pill-row,
+#panel-finance.finance-panel .finance-hero-copy .admin-vessel-pill-row {
+  background: var(--admin-color-surface-muted) !important;
+  border: 1px solid var(--admin-color-border-soft) !important;
+  border-radius: 20px !important;
+  box-shadow: none !important;
+}
+
+#panel-dashboard.home-panel .admin-vessel-pill-row,
+#panel-finance.finance-panel .finance-hero-copy .admin-vessel-pill-row {
+  width: fit-content !important;
+  max-width: 100% !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+.workspace-tab-strip .workspace-tab,
+.admin-vessel-pill-row .workspace-tab,
+.finance-tool-grid .workspace-tab,
+#panel-operations .operations-shell-tabs .workspace-tab {
+  min-height: 44px !important;
+  padding: 10px 18px !important;
+  border: 1px solid var(--admin-color-border-soft) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: var(--admin-color-text-muted) !important;
+  font-weight: 800 !important;
+}
+
+.workspace-tab-strip .workspace-tab:hover,
+.workspace-tab-strip .workspace-tab.is-active,
+.admin-vessel-pill-row .workspace-tab:hover,
+.admin-vessel-pill-row .workspace-tab.is-active,
+.finance-tool-grid .workspace-tab:hover,
+.finance-tool-grid .workspace-tab.is-active,
+#panel-operations .operations-shell-tabs .workspace-tab:hover,
+#panel-operations .operations-shell-tabs .workspace-tab.is-active {
+  border-color: rgba(9, 168, 149, 0.26) !important;
+  background: var(--admin-color-accent-wash) !important;
+  color: var(--admin-color-text-strong) !important;
+}
+
+#panel-finance.finance-panel .finance-tool-grid,
+.admin-finance-subnav,
+#panel-transactions .admin-finance-subnav,
+#panel-statements .admin-finance-subnav,
+#panel-funds .admin-finance-subnav,
+#panel-qr .admin-finance-subnav {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 10px !important;
+}
+
+#panel-finance.finance-panel .finance-tool-grid .workspace-tab,
+.admin-finance-subnav .workspace-tab {
+  color: rgba(0, 0, 0, 0.68) !important;
+}
+
+#panel-finance.finance-panel .finance-tool-grid .workspace-tab.is-active,
+#panel-finance.finance-panel .finance-tool-grid .workspace-tab:hover,
+.admin-finance-subnav .workspace-tab.is-active,
+.admin-finance-subnav .workspace-tab.a,
+.admin-finance-subnav .workspace-tab:hover {
+  background: #09A895 !important;
+  border-color: #09A895 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .workspace-tab-strip .workspace-tab,
+html[data-theme="dark"] .admin-vessel-pill-row .workspace-tab,
+html[data-theme="dark"] .finance-tool-grid .workspace-tab,
+html[data-theme="dark"] #panel-operations .operations-shell-tabs .workspace-tab {
+  background: #0d0d0d !important;
+  color: rgba(255, 255, 255, 0.66) !important;
+}
+
+html[data-theme="dark"] .admin-finance-subnav .workspace-tab.is-active,
+html[data-theme="dark"] .admin-finance-subnav .workspace-tab.a,
+html[data-theme="dark"] .finance-tool-grid .workspace-tab.is-active {
+  background: #09A895 !important;
+  color: #ffffff !important;
+}
+
+.topbar-logo {
+  display: none !important;
+}
+
+#themeToggleBtn {
+  display: none !important;
+}
+
+.loading-screen {
+  background: #ffffff !important;
+  color: #000000 !important;
+}
+
+.loading-screen::after {
+  content: "";
+  width: 46px;
+  height: 3px;
+  margin-top: 22px;
+  border-radius: 999px;
+  background: #09A895;
+  animation: churpaySplashPulse 920ms ease-in-out infinite alternate;
+}
+
+.loading-screen .loading-logo {
+  width: min(520px, 82vw) !important;
+  max-height: 260px !important;
+  object-fit: contain !important;
+}
+
+.loading-screen .loading-logo-wordmark {
+  content: url("/assets/brand/churpay-portal-mark-1024x500.png?v=20260512portal1024b") !important;
+}
+
+html[data-theme="dark"] .loading-screen {
+  background: #000000 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .loading-screen .loading-logo-wordmark {
+  content: url("/assets/brand/churpay-portal-splash-1024x500.png?v=20260512portal1024b") !important;
+}
+
+html[data-theme="dark"] .sidebar-wordmark-image,
+html[data-theme="dark"] #appView .sidebar-wordmark-image,
+html[data-theme="dark"] #appView .sb-wm {
+  content: url("/assets/brand/churpay-portal-splash-1024x500.png?v=20260512portal1024b") !important;
+}
+
+html[data-theme="light"] .auth-logo-lockup,
+html[data-theme="light"] .powered-logo {
+  content: url("/assets/brand/churpay-brandheader.png?v=20260510header2") !important;
+}
+
+html[data-theme="dark"] .auth-logo-lockup,
+html[data-theme="dark"] .powered-logo {
+  content: url("/assets/brand/churpay-portal-splash-1024x500.png?v=20260512portal1024b") !important;
+}
+
+@keyframes churpaySplashPulse {
+  from {
+    opacity: 0.35;
+    transform: scaleX(0.58);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.confirm-dialog,
+.confirm-dialog.confirm-dialog-wide,
+.portal-form-dialog,
+.super-form-dialog,
+.member-edit-dialog,
+.member-actions-dialog,
+.member-input-dialog {
+  width: min(720px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+  border: 0 !important;
+  border-radius: 24px !important;
+  background: transparent !important;
+  color: var(--admin-color-text-strong) !important;
+  overflow: visible !important;
+}
+
+.confirm-dialog.confirm-dialog-wide,
+.portal-form-dialog,
+.super-form-dialog {
+  width: min(1040px, calc(100vw - 32px)) !important;
+}
+
+.confirm-dialog::backdrop,
+.portal-form-dialog::backdrop,
+.super-form-dialog::backdrop,
+.member-edit-dialog::backdrop,
+.member-actions-dialog::backdrop,
+.member-input-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.42) !important;
+  backdrop-filter: blur(10px) saturate(1.08) !important;
+}
+
+.confirm-card,
+.confirm-card.dialog-form,
+.portal-form-card,
+.super-form-card,
+.member-edit-card,
+.member-actions-card,
+.member-input-card {
+  width: 100% !important;
+  max-height: min(86vh, 920px) !important;
+  overflow: auto !important;
+  padding: clamp(22px, 3vw, 34px) !important;
+  border: 1px solid rgba(0, 0, 0, 0.10) !important;
+  border-radius: 24px !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  box-shadow: none !important;
+}
+
+.dialog-head,
+.portal-form-head,
+.super-form-head {
+  display: grid !important;
+  gap: 8px !important;
+  padding: 0 0 18px !important;
+  margin: 0 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+.dialog-head h3,
+.portal-form-head h3,
+.super-form-head h3,
+.confirm-card h3,
+.member-edit-card h3,
+.member-actions-card h3,
+.member-input-card h3 {
+  margin: 0 !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: clamp(24px, 2.2vw, 34px) !important;
+  line-height: 1.03 !important;
+  font-weight: 900 !important;
+  letter-spacing: 0 !important;
+}
+
+.dialog-head p,
+.dialog-body p,
+.portal-form-head .meta-line,
+.portal-form-section-head .meta-line,
+.super-form-head .meta-line,
+.super-form-body .meta-line,
+.confirm-card p,
+.confirm-copy {
+  color: rgba(0, 0, 0, 0.58) !important;
+  font-size: 14px !important;
+  line-height: 1.45 !important;
+}
+
+.dialog-body,
+.portal-form-body,
+.super-form-body {
+  display: grid !important;
+  gap: 16px !important;
+  padding: 18px 0 0 !important;
+  min-width: 0 !important;
+}
+
+.dialog-foot,
+.portal-form-foot,
+.super-form-foot,
+.confirm-card menu {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+  padding: 18px 0 0 !important;
+  margin: 18px 0 0 !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+.portal-form-dialog .portal-form-section,
+.super-form-section,
+.member-edit-card section,
+.member-actions-card section {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 18px !important;
+  background: #fbfbfa !important;
+  box-shadow: none !important;
+}
+
+.statement-review-card {
+  max-height: min(88vh, 920px) !important;
+}
+
+.statement-review-body {
+  gap: 14px !important;
+}
+
+.statement-review-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.statement-review-summary-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 18px;
+  background: #fbfbfa;
+}
+
+.statement-review-summary-card span,
+.statement-review-chip {
+  color: rgba(0, 0, 0, 0.58);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.statement-review-summary-card strong {
+  color: #000;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 900;
+}
+
+.statement-review-summary-card.success {
+  background: rgba(11, 168, 150, 0.08);
+  border-color: rgba(11, 168, 150, 0.18);
+}
+
+.statement-review-summary-card.danger {
+  background: rgba(239, 68, 68, 0.07);
+  border-color: rgba(239, 68, 68, 0.16);
+}
+
+.statement-review-summary-card.warning {
+  background: rgba(232, 156, 29, 0.08);
+  border-color: rgba(232, 156, 29, 0.18);
+}
+
+.statement-review-help {
+  margin: 0;
+  color: rgba(0, 0, 0, 0.62);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.statement-review-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.statement-review-reasons .statement-review-chip {
+  min-height: 30px;
+  padding: 6px 10px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.statement-review-list {
+  display: grid;
+  gap: 8px;
+  max-height: 46vh;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.statement-review-list-note {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(11, 168, 150, 0.14);
+  border-radius: 999px;
+  background: rgba(11, 168, 150, 0.08);
+  color: #0b8f82;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.statement-review-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.8fr) minmax(220px, 0.65fr);
+  gap: 14px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.statement-review-row.is-skipped {
+  background: #fbfbfa;
+}
+
+.statement-review-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.statement-review-main strong {
+  color: #000;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.statement-review-main span {
+  color: rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.statement-review-details {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.statement-review-controls {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.statement-review-select {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 34px 0 12px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  font: 800 12px/1 var(--font-body);
+  outline: none;
+}
+
+.statement-review-select:focus {
+  border-color: rgba(11, 168, 150, 0.65);
+  box-shadow: 0 0 0 3px rgba(11, 168, 150, 0.14);
+}
+
+.statement-review-category-control {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.statement-review-category-input {
+  padding-right: 12px;
+}
+
+.statement-review-category-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.statement-review-category-option {
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.035);
+  color: rgba(0, 0, 0, 0.62);
+  font: 800 10px/1 var(--font-body);
+  cursor: pointer;
+}
+
+.statement-review-category-option:hover,
+.statement-review-category-option:focus-visible {
+  border-color: rgba(11, 168, 150, 0.35);
+  background: rgba(11, 168, 150, 0.10);
+  color: #0b8f82;
+  outline: none;
+}
+
+.statement-review-control-hint {
+  color: rgba(0, 0, 0, 0.46);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.statement-review-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.035);
+  color: rgba(0, 0, 0, 0.64);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.statement-review-chip.primary {
+  background: rgba(11, 168, 150, 0.10);
+  border-color: rgba(11, 168, 150, 0.18);
+  color: #0b8f82;
+}
+
+.statement-review-chip.success {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.20);
+  color: #138a42;
+}
+
+.statement-review-chip.danger {
+  background: rgba(239, 68, 68, 0.10);
+  border-color: rgba(239, 68, 68, 0.18);
+  color: #b4232b;
+}
+
+.statement-review-chip.warning {
+  background: rgba(232, 156, 29, 0.12);
+  border-color: rgba(232, 156, 29, 0.22);
+  color: #9a5f00;
+}
+
+.statement-review-chip.muted {
+  color: rgba(0, 0, 0, 0.46);
+}
+
+@media (max-width: 760px) {
+  .statement-review-summary-grid,
+  .statement-review-row {
+    grid-template-columns: 1fr;
+  }
+
+  .statement-review-details {
+    justify-content: flex-start;
+  }
+}
+
+.dialog-close-btn,
+.modal-close-btn,
+.confirm-card .btn.icon,
+.portal-form-head .btn.icon,
+.super-form-head .btn.icon {
+  width: 42px !important;
+  min-width: 42px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  border: 1px solid rgba(0, 0, 0, 0.10) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: rgba(0, 0, 0, 0.72) !important;
+}
+
+.confirm-card .field input,
+.confirm-card .field select,
+.confirm-card .field textarea,
+.portal-form-card .field input,
+.portal-form-card .field select,
+.portal-form-card .field textarea,
+.super-form-card .field input,
+.super-form-card .field select,
+.super-form-card .field textarea,
+.member-edit-card input,
+.member-edit-card select,
+.member-edit-card textarea {
+  min-height: 50px !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+}
+
+.confirm-card .btn,
+.portal-form-card .btn,
+.super-form-card .btn,
+.member-edit-card .btn,
+.member-actions-card .btn,
+.member-input-card .btn {
+  min-height: 46px !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+}
+
+.confirm-card .btn.ghost,
+.portal-form-card .btn.ghost,
+.super-form-card .btn.ghost,
+.member-edit-card .btn.ghost,
+.member-actions-card .btn.ghost,
+.member-input-card .btn.ghost {
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  background: #ffffff !important;
+  color: rgba(0, 0, 0, 0.72) !important;
+}
+
+.confirm-card .btn.primary,
+.portal-form-card .btn.primary,
+.super-form-card .btn.primary,
+.member-edit-card .btn.primary,
+.member-actions-card .btn.primary,
+.member-input-card .btn.primary {
+  border-color: #09A895 !important;
+  background: #09A895 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .confirm-card,
+html[data-theme="dark"] .confirm-card.dialog-form,
+html[data-theme="dark"] .portal-form-card,
+html[data-theme="dark"] .super-form-card,
+html[data-theme="dark"] .member-edit-card,
+html[data-theme="dark"] .member-actions-card,
+html[data-theme="dark"] .member-input-card {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  background: #050505 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .dialog-head,
+html[data-theme="dark"] .portal-form-head,
+html[data-theme="dark"] .super-form-head,
+html[data-theme="dark"] .dialog-foot,
+html[data-theme="dark"] .portal-form-foot,
+html[data-theme="dark"] .super-form-foot,
+html[data-theme="dark"] .confirm-card menu {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+html[data-theme="dark"] .dialog-head h3,
+html[data-theme="dark"] .portal-form-head h3,
+html[data-theme="dark"] .super-form-head h3,
+html[data-theme="dark"] .confirm-card h3,
+html[data-theme="dark"] .member-edit-card h3,
+html[data-theme="dark"] .member-actions-card h3,
+html[data-theme="dark"] .member-input-card h3 {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .dialog-head p,
+html[data-theme="dark"] .dialog-body p,
+html[data-theme="dark"] .portal-form-head .meta-line,
+html[data-theme="dark"] .portal-form-section-head .meta-line,
+html[data-theme="dark"] .super-form-head .meta-line,
+html[data-theme="dark"] .super-form-body .meta-line,
+html[data-theme="dark"] .confirm-card p,
+html[data-theme="dark"] .confirm-copy {
+  color: rgba(255, 255, 255, 0.62) !important;
+}
+
+html[data-theme="dark"] .portal-form-dialog .portal-form-section,
+html[data-theme="dark"] .super-form-section,
+html[data-theme="dark"] .member-edit-card section,
+html[data-theme="dark"] .member-actions-card section {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  background: #0d0d0d !important;
+}
+
+html[data-theme="dark"] .dialog-close-btn,
+html[data-theme="dark"] .modal-close-btn,
+html[data-theme="dark"] .confirm-card .btn.icon,
+html[data-theme="dark"] .portal-form-head .btn.icon,
+html[data-theme="dark"] .super-form-head .btn.icon,
+html[data-theme="dark"] .confirm-card .btn.ghost,
+html[data-theme="dark"] .portal-form-card .btn.ghost,
+html[data-theme="dark"] .super-form-card .btn.ghost,
+html[data-theme="dark"] .member-edit-card .btn.ghost,
+html[data-theme="dark"] .member-actions-card .btn.ghost,
+html[data-theme="dark"] .member-input-card .btn.ghost {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  background: #0d0d0d !important;
+  color: rgba(255, 255, 255, 0.76) !important;
+}
+
+html[data-theme="dark"] .confirm-card .field input,
+html[data-theme="dark"] .confirm-card .field select,
+html[data-theme="dark"] .confirm-card .field textarea,
+html[data-theme="dark"] .portal-form-card .field input,
+html[data-theme="dark"] .portal-form-card .field select,
+html[data-theme="dark"] .portal-form-card .field textarea,
+html[data-theme="dark"] .super-form-card .field input,
+html[data-theme="dark"] .super-form-card .field select,
+html[data-theme="dark"] .super-form-card .field textarea,
+html[data-theme="dark"] .member-edit-card input,
+html[data-theme="dark"] .member-edit-card select,
+html[data-theme="dark"] .member-edit-card textarea {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  background: #050505 !important;
+  color: #ffffff !important;
+}
+
+@media (max-width: 720px) {
+  .confirm-dialog,
+  .confirm-dialog.confirm-dialog-wide,
+  .portal-form-dialog,
+  .super-form-dialog,
+  .member-edit-dialog,
+  .member-actions-dialog,
+  .member-input-dialog {
+    width: calc(100vw - 20px) !important;
+    max-width: calc(100vw - 20px) !important;
+  }
+
+  .confirm-card,
+  .confirm-card.dialog-form,
+  .portal-form-card,
+  .super-form-card,
+  .member-edit-card,
+  .member-actions-card,
+  .member-input-card {
+    max-height: calc(100dvh - 20px) !important;
+    padding: 20px !important;
+    border-radius: 20px !important;
+  }
+
+  .dialog-foot,
+  .portal-form-foot,
+  .super-form-foot,
+  .confirm-card menu {
+    flex-direction: column-reverse !important;
+  }
+
+  .dialog-foot .btn,
+  .portal-form-foot .btn,
+  .super-form-foot .btn,
+  .confirm-card menu .btn {
+    width: 100% !important;
+  }
+}
+/* codex-native-portal-polish:end */
+
+/* codex-churchlife-super-cleanup:start */
+.operations-overview-action-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+  margin-top: 18px !important;
+}
+
+.operations-overview-action-row .badge {
+  min-height: 38px !important;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  border: 1px solid rgba(0, 0, 0, 0.10) !important;
+  background: rgba(9, 168, 149, 0.10) !important;
+  color: #09A895 !important;
+}
+
+.operations-overview-action-row .meta-line {
+  flex-basis: 100% !important;
+  margin: 0 !important;
+}
+
+.operations-overview-action-row .btn {
+  min-height: 46px !important;
+  padding-inline: 22px !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+}
+
+.operations-overview-action-row .btn.ghost {
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  box-shadow: none !important;
+}
+
+.operations-overview-action-row .btn.primary {
+  border: 1px solid #09A895 !important;
+  background: #09A895 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.operations-overview-action-row .btn:hover,
+.operations-overview-action-row .btn:focus-visible {
+  transform: translateY(-1px) !important;
+}
+
+.super-overview-panel .card,
+.super-overview-panel .stat-card,
+.super-overview-panel .table-wrap,
+.super-overview-panel .form-grid,
+.super-revenue-panel .card,
+.super-revenue-panel .stat-card,
+.super-revenue-panel .table-wrap,
+.super-revenue-panel .form-grid,
+.super-churches-panel .card,
+.super-churches-panel .stat-card,
+.super-churches-panel .table-wrap,
+.super-churches-panel .form-grid,
+.super-workspace-panel .card,
+.super-workspace-panel .stat-card,
+.super-workspace-panel .table-wrap,
+.super-workspace-panel .form-grid,
+.super-workspace-panel .split-card,
+.super-workspace-panel .detail-card {
+  border-color: rgba(0, 0, 0, 0.10) !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.super-overview-panel .btn,
+.super-overview-panel button,
+.super-overview-panel input,
+.super-overview-panel select,
+.super-overview-panel textarea,
+.super-revenue-panel .btn,
+.super-revenue-panel button,
+.super-revenue-panel input,
+.super-revenue-panel select,
+.super-revenue-panel textarea,
+.super-churches-panel .btn,
+.super-churches-panel button,
+.super-churches-panel input,
+.super-churches-panel select,
+.super-churches-panel textarea,
+.super-workspace-panel .btn,
+.super-workspace-panel button,
+.super-workspace-panel input,
+.super-workspace-panel select,
+.super-workspace-panel textarea {
+  border-color: rgba(0, 0, 0, 0.14) !important;
+}
+
+.super-overview-panel .btn.primary,
+.super-overview-panel button.primary,
+.super-revenue-panel .btn.primary,
+.super-revenue-panel button.primary,
+.super-churches-panel .btn.primary,
+.super-churches-panel button.primary,
+.super-workspace-panel .btn.primary,
+.super-workspace-panel button.primary {
+  border-color: #09A895 !important;
+  background: #09A895 !important;
+  color: #ffffff !important;
+}
+
+.super-overview-panel .btn.ghost,
+.super-overview-panel button.ghost,
+.super-revenue-panel .btn.ghost,
+.super-revenue-panel button.ghost,
+.super-churches-panel .btn.ghost,
+.super-churches-panel button.ghost,
+.super-workspace-panel .btn.ghost,
+.super-workspace-panel button.ghost {
+  background: #ffffff !important;
+  color: #000000 !important;
+}
+
+html[data-theme="dark"] .operations-overview-action-row .btn.ghost,
+html[data-theme="dark"] .super-overview-panel .btn.ghost,
+html[data-theme="dark"] .super-overview-panel button.ghost,
+html[data-theme="dark"] .super-revenue-panel .btn.ghost,
+html[data-theme="dark"] .super-revenue-panel button.ghost,
+html[data-theme="dark"] .super-churches-panel .btn.ghost,
+html[data-theme="dark"] .super-churches-panel button.ghost,
+html[data-theme="dark"] .super-workspace-panel .btn.ghost,
+html[data-theme="dark"] .super-workspace-panel button.ghost {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  background: #0d0d0d !important;
+  color: #ffffff !important;
+}
+/* codex-churchlife-super-cleanup:end */
+
+/* codex-super-admin-alignment:start */
+#appView #panel-operations.church-life-shell .operations-shell-tabs {
+  width: 100% !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-operations.church-life-shell .operations-shell-tabs .workspace-tab {
+  min-height: 42px !important;
+  padding: 0 16px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: rgba(0, 0, 0, 0.48) !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-operations.church-life-shell .operations-shell-tabs .workspace-tab:hover,
+#appView #panel-operations.church-life-shell .operations-shell-tabs .workspace-tab:focus-visible {
+  border-color: rgba(0, 0, 0, 0.10) !important;
+  background: rgba(9, 168, 149, 0.08) !important;
+  color: #000000 !important;
+}
+
+#appView #panel-operations.church-life-shell .operations-shell-tabs .workspace-tab.is-active,
+#appView #panel-operations.church-life-shell .operations-shell-tabs .workspace-tab.a {
+  border-color: #09A895 !important;
+  background: #09A895 !important;
+  color: #ffffff !important;
+}
+
+#panel-dashboard.super-overview-panel,
+#panel-financial.super-financial-panel,
+#panel-analytics.super-revenue-panel,
+#panel-churches.super-churches-panel,
+#panel-onboarding.super-workspace-panel,
+#panel-bookings.super-workspace-panel,
+#panel-jobs.super-workspace-panel,
+#panel-funds.super-workspace-panel,
+#panel-members.super-workspace-panel,
+#panel-transactions.super-workspace-panel,
+#panel-settings.super-workspace-panel,
+#panel-audit.super-workspace-panel {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-shell-card,
+#panel-financial.super-financial-panel .super-overview-shell-card,
+#panel-analytics.super-revenue-panel .super-revenue-shell-card,
+#panel-churches.super-churches-panel .super-churches-shell-card,
+#panel-onboarding.super-workspace-panel .super-workspace-shell-card,
+#panel-bookings.super-workspace-panel .super-workspace-shell-card,
+#panel-projects.super-workspace-panel .super-workspace-shell-card,
+#panel-jobs.super-workspace-panel .super-workspace-shell-card,
+#panel-funds.super-workspace-panel .super-workspace-shell-card,
+#panel-members.super-workspace-panel .super-workspace-shell-card,
+#panel-transactions.super-workspace-panel .super-workspace-shell-card,
+#panel-settings.super-workspace-panel .super-workspace-shell-card,
+#panel-audit.super-workspace-panel .super-workspace-shell-card {
+  padding: 30px !important;
+  border: 1px solid rgba(0, 0, 0, 0.10) !important;
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-chip,
+#panel-financial.super-financial-panel .super-overview-chip,
+#panel-analytics.super-revenue-panel .super-revenue-chip,
+#panel-churches.super-churches-panel .super-churches-chip,
+#panel-onboarding.super-workspace-panel .super-workspace-chip,
+#panel-bookings.super-workspace-panel .super-workspace-chip,
+#panel-projects.super-workspace-panel .super-workspace-chip,
+#panel-jobs.super-workspace-panel .super-workspace-chip,
+#panel-funds.super-workspace-panel .super-workspace-chip,
+#panel-members.super-workspace-panel .super-workspace-chip,
+#panel-transactions.super-workspace-panel .super-workspace-chip,
+#panel-settings.super-workspace-panel .super-workspace-chip,
+#panel-audit.super-workspace-panel .super-workspace-chip {
+  min-height: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(9, 168, 149, 0.86) !important;
+  letter-spacing: 0.16em !important;
+  text-transform: uppercase !important;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-header h2,
+#panel-financial.super-financial-panel .super-overview-header h2,
+#panel-analytics.super-revenue-panel .super-revenue-header h2,
+#panel-churches.super-churches-panel .super-churches-header h2,
+#panel-onboarding.super-workspace-panel .super-workspace-header h2,
+#panel-bookings.super-workspace-panel .super-workspace-header h2,
+#panel-projects.super-workspace-panel .super-workspace-header h2,
+#panel-jobs.super-workspace-panel .super-workspace-header h2,
+#panel-funds.super-workspace-panel .super-workspace-header h2,
+#panel-members.super-workspace-panel .super-workspace-header h2,
+#panel-transactions.super-workspace-panel .super-workspace-header h2,
+#panel-settings.super-workspace-panel .super-workspace-header h2,
+#panel-audit.super-workspace-panel .super-workspace-header h2 {
+  font-size: clamp(32px, 3.4vw, 52px) !important;
+  line-height: 0.98 !important;
+  letter-spacing: 0 !important;
+  color: #000000 !important;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-filter-grid,
+#panel-dashboard.super-overview-panel .super-overview-tools,
+#panel-financial.super-financial-panel .super-overview-quick-links,
+#panel-analytics.super-revenue-panel .super-revenue-filter-grid,
+#panel-churches.super-churches-panel .super-churches-filter-grid,
+#panel-churches.super-churches-panel .super-churches-action-grid,
+#panel-churches.super-churches-panel .super-churches-access-grid,
+#panel-onboarding.super-workspace-panel .super-workspace-filter-grid,
+#panel-bookings.super-workspace-panel .super-workspace-filter-grid,
+#panel-projects.super-workspace-panel .super-workspace-filter-grid,
+#panel-jobs.super-workspace-panel .super-workspace-filter-grid,
+#panel-funds.super-workspace-panel .super-workspace-filter-grid,
+#panel-members.super-workspace-panel .super-workspace-filter-grid,
+#panel-transactions.super-workspace-panel .super-workspace-filter-grid,
+#panel-settings.super-workspace-panel .super-workspace-filter-grid,
+#panel-audit.super-workspace-panel .super-workspace-filter-grid,
+#panel-onboarding.super-workspace-panel .super-workspace-action-grid,
+#panel-bookings.super-workspace-panel .super-workspace-action-grid,
+#panel-projects.super-workspace-panel .super-workspace-action-grid,
+#panel-jobs.super-workspace-panel .super-workspace-action-grid,
+#panel-funds.super-workspace-panel .super-workspace-action-grid,
+#panel-members.super-workspace-panel .super-workspace-action-grid,
+#panel-transactions.super-workspace-panel .super-workspace-action-grid,
+#panel-settings.super-workspace-panel .super-workspace-action-grid,
+#panel-audit.super-workspace-panel .super-workspace-action-grid {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-stat-grid,
+#panel-financial.super-financial-panel .super-overview-stat-grid,
+#panel-analytics.super-revenue-panel .super-revenue-stat-grid,
+#panel-churches.super-churches-panel .super-churches-stat-grid,
+#panel-onboarding.super-workspace-panel .super-workspace-stat-grid,
+#panel-bookings.super-workspace-panel .super-workspace-stat-grid,
+#panel-projects.super-workspace-panel .super-workspace-stat-grid,
+#panel-jobs.super-workspace-panel .super-workspace-stat-grid,
+#panel-funds.super-workspace-panel .super-workspace-stat-grid,
+#panel-members.super-workspace-panel .super-workspace-stat-grid,
+#panel-transactions.super-workspace-panel .super-workspace-stat-grid,
+#panel-settings.super-workspace-panel .super-workspace-stat-grid,
+#panel-audit.super-workspace-panel .super-workspace-stat-grid {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+#panel-dashboard.super-overview-panel .stat-card,
+#panel-financial.super-financial-panel .stat-card,
+#panel-analytics.super-revenue-panel .stat-card,
+#panel-churches.super-churches-panel .stat-card,
+#panel-onboarding.super-workspace-panel .stat-card,
+#panel-bookings.super-workspace-panel .stat-card,
+#panel-jobs.super-workspace-panel .stat-card,
+#panel-funds.super-workspace-panel .stat-card,
+#panel-members.super-workspace-panel .stat-card,
+#panel-transactions.super-workspace-panel .stat-card,
+#panel-settings.super-workspace-panel .stat-card,
+#panel-audit.super-workspace-panel .stat-card {
+  border: 1px solid rgba(0, 0, 0, 0.10) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-left,
+#panel-dashboard.super-overview-panel .super-overview-right,
+#panel-financial.super-financial-panel .super-overview-left,
+#panel-financial.super-financial-panel .super-overview-right,
+#panel-analytics.super-revenue-panel .super-revenue-section,
+#panel-churches.super-churches-panel .super-churches-detail-card,
+#panel-onboarding.super-workspace-panel .super-workspace-surface-card,
+#panel-bookings.super-workspace-panel .super-workspace-surface-card,
+#panel-jobs.super-workspace-panel .super-workspace-surface-card,
+#panel-funds.super-workspace-panel .super-workspace-surface-card,
+#panel-members.super-workspace-panel .super-workspace-surface-card,
+#panel-transactions.super-workspace-panel .super-workspace-surface-card,
+#panel-settings.super-workspace-panel .super-workspace-surface-card,
+#panel-audit.super-workspace-panel .super-workspace-surface-card {
+  border: 1px solid rgba(0, 0, 0, 0.10) !important;
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+/* codex-super-admin-alignment:end */
+
+/* codex-button-language-unify:start */
+.workspace-tab-strip .workspace-tab,
+.admin-vessel-pill-row .workspace-tab,
+.finance-tool-grid .workspace-tab,
+.admin-finance-subnav .workspace-tab,
+#appView #panel-operations .operations-shell-tabs .workspace-tab,
+#appView #panel-operations.church-life-shell .operations-shell-tabs .workspace-tab,
+#appView #panel-operations.church-life-shell .operations-desk-mode-strip .workspace-tab,
+#appView #panel-operations.church-life-shell .operations-desk-submode-strip .workspace-tab,
+.super-overview-panel .btn.ghost,
+.super-revenue-panel .btn.ghost,
+.super-churches-panel .btn.ghost,
+.super-workspace-panel .btn.ghost,
+.btn.ghost,
+.btn-ghost {
+  min-height: 42px !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: rgba(0, 0, 0, 0.72) !important;
+  box-shadow: none !important;
+  font-weight: 800 !important;
+}
+
+.workspace-tab-strip .workspace-tab:hover,
+.workspace-tab-strip .workspace-tab:focus-visible,
+.admin-vessel-pill-row .workspace-tab:hover,
+.admin-vessel-pill-row .workspace-tab:focus-visible,
+.finance-tool-grid .workspace-tab:hover,
+.finance-tool-grid .workspace-tab:focus-visible,
+.admin-finance-subnav .workspace-tab:hover,
+.admin-finance-subnav .workspace-tab:focus-visible,
+#appView #panel-operations .operations-shell-tabs .workspace-tab:hover,
+#appView #panel-operations .operations-shell-tabs .workspace-tab:focus-visible,
+.btn.ghost:hover,
+.btn.ghost:focus-visible,
+.btn-ghost:hover,
+.btn-ghost:focus-visible {
+  border-color: rgba(9, 168, 149, 0.55) !important;
+  background: rgba(9, 168, 149, 0.06) !important;
+  color: #000000 !important;
+  transform: translateY(-1px) !important;
+}
+
+.workspace-tab-strip .workspace-tab.is-active,
+.workspace-tab-strip .workspace-tab.a,
+.admin-vessel-pill-row .workspace-tab.is-active,
+.admin-vessel-pill-row .workspace-tab.a,
+.finance-tool-grid .workspace-tab.is-active,
+.finance-tool-grid .workspace-tab.a,
+.admin-finance-subnav .workspace-tab.is-active,
+.admin-finance-subnav .workspace-tab.a,
+#appView #panel-operations .operations-shell-tabs .workspace-tab.is-active,
+#appView #panel-operations .operations-shell-tabs .workspace-tab.a,
+#appView #panel-operations.church-life-shell .operations-shell-tabs .workspace-tab.is-active,
+#appView #panel-operations.church-life-shell .operations-shell-tabs .workspace-tab.a {
+  border-color: #09A895 !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  box-shadow: inset 0 0 0 1px rgba(9, 168, 149, 0.18) !important;
+}
+
+.btn.primary,
+.btn-primary,
+.auth-view .btn.primary.auth-submit,
+.confirm-card .btn.primary,
+.portal-form-card .btn.primary,
+.super-form-card .btn.primary,
+.member-edit-card .btn.primary,
+.member-actions-card .btn.primary,
+.member-input-card .btn.primary,
+.super-overview-panel .btn.primary,
+.super-revenue-panel .btn.primary,
+.super-churches-panel .btn.primary,
+.super-workspace-panel .btn.primary,
+.operations-overview-action-row .btn.primary {
+  border-color: #09A895 !important;
+  background: #09A895 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .workspace-tab-strip .workspace-tab,
+html[data-theme="dark"] .admin-vessel-pill-row .workspace-tab,
+html[data-theme="dark"] .finance-tool-grid .workspace-tab,
+html[data-theme="dark"] .admin-finance-subnav .workspace-tab,
+html[data-theme="dark"] #appView #panel-operations .operations-shell-tabs .workspace-tab,
+html[data-theme="dark"] .btn.ghost,
+html[data-theme="dark"] .btn-ghost {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  background: #0d0d0d !important;
+  color: rgba(255, 255, 255, 0.74) !important;
+}
+
+html[data-theme="dark"] .workspace-tab-strip .workspace-tab.is-active,
+html[data-theme="dark"] .workspace-tab-strip .workspace-tab.a,
+html[data-theme="dark"] .admin-vessel-pill-row .workspace-tab.is-active,
+html[data-theme="dark"] .admin-vessel-pill-row .workspace-tab.a,
+html[data-theme="dark"] .finance-tool-grid .workspace-tab.is-active,
+html[data-theme="dark"] .finance-tool-grid .workspace-tab.a,
+html[data-theme="dark"] .admin-finance-subnav .workspace-tab.is-active,
+html[data-theme="dark"] .admin-finance-subnav .workspace-tab.a,
+html[data-theme="dark"] #appView #panel-operations .operations-shell-tabs .workspace-tab.is-active,
+html[data-theme="dark"] #appView #panel-operations .operations-shell-tabs .workspace-tab.a {
+  border-color: #09A895 !important;
+  background: rgba(9, 168, 149, 0.12) !important;
+  color: #ffffff !important;
+}
+/* codex-button-language-unify:end */
+
+/* codex-finance-header-simplify:start */
+.menu-toggle {
+  display: none !important;
+}
+
+#panel-finance.finance-panel {
+  gap: 16px !important;
+}
+
+#panel-finance.finance-panel .finance-hero-card {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: end !important;
+  gap: 18px !important;
+  padding: 18px 24px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#panel-finance.finance-panel .finance-hero-copy {
+  display: grid !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+}
+
+#panel-finance.finance-panel .finance-hero-copy h2 {
+  display: none !important;
+}
+
+#panel-finance.finance-panel .finance-hero-copy .meta-line {
+  max-width: 720px !important;
+  font-size: 14px !important;
+  line-height: 1.45 !important;
+  color: rgba(0, 0, 0, 0.54) !important;
+}
+
+#panel-finance.finance-panel .finance-reconcile-strip,
+#panel-finance.finance-panel #refreshFinanceBtn {
+  display: none !important;
+}
+
+#panel-finance.finance-panel .finance-tool-grid {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#panel-finance.finance-panel .finance-tool-grid .workspace-tab {
+  min-height: 42px !important;
+  padding: 0 18px !important;
+}
+
+#panel-finance.finance-panel .finance-toolbar-inline {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  align-items: end !important;
+  gap: 10px !important;
+  margin: 0 !important;
+}
+
+#panel-finance.finance-panel .finance-toolbar-inline .field {
+  min-width: 180px !important;
+}
+
+#panel-finance.finance-panel .finance-toolbar-inline .field span {
+  font-size: 10px !important;
+  letter-spacing: 0.14em !important;
+}
+
+#panel-finance.finance-panel .finance-toolbar-inline .btn {
+  min-height: 44px !important;
+  padding-inline: 18px !important;
+}
+
+@media (max-width: 980px) {
+  #panel-finance.finance-panel .finance-hero-card {
+    grid-template-columns: 1fr !important;
+    align-items: stretch !important;
+  }
+
+  #panel-finance.finance-panel .finance-toolbar-inline {
+    justify-content: flex-start !important;
+  }
+
+  #panel-finance.finance-panel .finance-two-col-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #panel-finance.finance-panel .finance-column-chart {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  #panel-finance.finance-panel .finance-chart-plot {
+    gap: 9px;
+  }
+
+  #panel-finance.finance-panel .finance-chart-bar {
+    width: 12px;
+  }
+}
+/* codex-finance-header-simplify:end */
+
+/* codex-super-home-match-admin:start */
+#panel-financial.super-financial-panel .super-overview-shell-card,
+#panel-dashboard.super-overview-panel .super-overview-shell-card {
+  position: relative !important;
+  overflow: hidden !important;
+  display: block !important;
+  padding: 32px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#panel-financial.super-financial-panel .super-overview-intro,
+#panel-dashboard.super-overview-panel .super-overview-intro {
+  display: grid !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+
+#panel-financial.super-financial-panel .super-overview-chip,
+#panel-dashboard.super-overview-panel .super-overview-chip {
+  color: rgba(9, 168, 149, 0.86) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+}
+
+#panel-financial.super-financial-panel .super-overview-header h2,
+#panel-dashboard.super-overview-panel .super-overview-header h2 {
+  margin: 0 0 6px !important;
+  max-width: 640px !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  color: #000000 !important;
+}
+
+#panel-financial.super-financial-panel .super-overview-header .meta-line,
+#panel-dashboard.super-overview-panel .super-overview-header .meta-line {
+  max-width: 520px !important;
+  margin: 0 !important;
+  color: rgba(0, 0, 0, 0.52) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+#panel-financial.super-financial-panel .super-overview-quick-links,
+#panel-dashboard.super-overview-panel .super-overview-quick-links {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  margin: 12px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-tools {
+  grid-column: 1 / -1 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-tools > summary {
+  width: fit-content !important;
+  min-height: 38px !important;
+  padding: 0 14px !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: rgba(0, 0, 0, 0.62) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-tools-body {
+  margin-top: 12px !important;
+  padding: 0 !important;
+}
+
+#panel-dashboard.super-overview-panel .super-overview-filter-grid {
+  align-items: end !important;
+}
+
+@media (max-width: 980px) {
+  #panel-financial.super-financial-panel .super-overview-shell-card,
+  #panel-dashboard.super-overview-panel .super-overview-shell-card {
+    grid-template-columns: 1fr !important;
+  }
+
+  #panel-financial.super-financial-panel .super-overview-quick-links,
+  #panel-dashboard.super-overview-panel .super-overview-quick-links {
+    justify-content: flex-start !important;
+  }
+}
+/* codex-super-home-match-admin:end */
+
+/* codex-sidebar-icons:start */
+.nav-link.has-portal-icon {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.nav-link .portal-icon {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: currentColor !important;
+  opacity: 0.9 !important;
+}
+
+.nav-link .portal-icon svg {
+  width: 20px !important;
+  height: 20px !important;
+  display: block !important;
+}
+
+.nav-link:hover .portal-icon,
+.nav-link.active .portal-icon,
+.nav-link.a .portal-icon {
+  opacity: 1 !important;
+}
+
+.nav-link .nav-count-badge {
+  margin-left: auto !important;
+}
+/* codex-sidebar-icons:end */
+
+/* codex-super-admin-hero-parity:start */
+#appView #panel-financial.super-financial-panel .super-overview-shell-card,
+#appView #panel-dashboard.super-overview-panel .super-overview-shell-card {
+  position: relative !important;
+  overflow: hidden !important;
+  display: block !important;
+  min-height: 0 !important;
+  padding: 32px !important;
+  border: 1px solid rgba(10, 10, 10, 0.06) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-financial.super-financial-panel .super-overview-shell-card::after,
+#appView #panel-dashboard.super-overview-panel .super-overview-shell-card::after {
+  content: "" !important;
+  position: absolute !important;
+  right: -40px !important;
+  top: -40px !important;
+  width: 220px !important;
+  height: 220px !important;
+  background: radial-gradient(circle, rgba(9, 168, 149, 0.06) 0%, transparent 70%) !important;
+  pointer-events: none !important;
+}
+
+#appView #panel-dashboard.super-overview-panel .super-overview-intro,
+#appView #panel-dashboard.super-overview-panel .super-overview-header,
+#appView #panel-dashboard.super-overview-panel .super-overview-header > div,
+#appView #panel-financial.super-financial-panel .super-overview-intro,
+#appView #panel-financial.super-financial-panel .super-overview-header,
+#appView #panel-financial.super-financial-panel .super-overview-header > div {
+  display: block !important;
+  min-width: 0 !important;
+}
+
+#appView #panel-financial.super-financial-panel .super-overview-chip,
+#appView #panel-dashboard.super-overview-panel .super-overview-chip {
+  display: block !important;
+  margin: 0 0 6px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(10, 10, 10, 0.28) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+}
+
+#appView #panel-financial.super-financial-panel .super-overview-header h2,
+#appView #panel-dashboard.super-overview-panel .super-overview-header h2 {
+  margin: 0 0 6px !important;
+  max-width: 640px !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.03em !important;
+}
+
+#appView #panel-financial.super-financial-panel .super-overview-header .meta-line,
+#appView #panel-dashboard.super-overview-panel .super-overview-header .meta-line {
+  max-width: 400px !important;
+  margin: 0 !important;
+  color: rgba(10, 10, 10, 0.45) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+#appView #panel-financial.super-financial-panel .super-overview-quick-links,
+#appView #panel-dashboard.super-overview-panel .super-overview-quick-links {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  margin: 12px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-dashboard.super-overview-panel .super-overview-tools {
+  display: none !important;
+}
+
+html[data-theme="dark"] #appView #panel-financial.super-financial-panel .super-overview-shell-card,
+html[data-theme="dark"] #appView #panel-dashboard.super-overview-panel .super-overview-shell-card {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  background: #050505 !important;
+}
+
+html[data-theme="dark"] #appView #panel-financial.super-financial-panel .super-overview-chip,
+html[data-theme="dark"] #appView #panel-financial.super-financial-panel .super-overview-header h2,
+html[data-theme="dark"] #appView #panel-dashboard.super-overview-panel .super-overview-chip,
+html[data-theme="dark"] #appView #panel-dashboard.super-overview-panel .super-overview-header h2 {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] #appView #panel-financial.super-financial-panel .super-overview-header .meta-line,
+html[data-theme="dark"] #appView #panel-dashboard.super-overview-panel .super-overview-header .meta-line {
+  color: rgba(255, 255, 255, 0.62) !important;
+}
+/* codex-super-admin-hero-parity:end */
+
+/* codex-super-all-tabs-hero-parity:start */
+#appView :is(
+  #panel-analytics.super-revenue-panel,
+  #panel-churches.super-churches-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-revenue-shell-card, .super-churches-shell-card, .super-workspace-shell-card) {
+  padding: 32px !important;
+  border: 1px solid rgba(10, 10, 10, 0.06) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView :is(
+  #panel-analytics.super-revenue-panel,
+  #panel-churches.super-churches-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-revenue-chip, .super-churches-chip, .super-workspace-chip) {
+  display: block !important;
+  margin: 0 0 6px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(10, 10, 10, 0.28) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.12em !important;
+}
+
+#appView :is(
+  #panel-analytics.super-revenue-panel,
+  #panel-churches.super-churches-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-revenue-header, .super-churches-header, .super-workspace-header) h2 {
+  margin: 0 0 6px !important;
+  max-width: 640px !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.03em !important;
+}
+
+#appView :is(
+  #panel-analytics.super-revenue-panel,
+  #panel-churches.super-churches-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-revenue-header, .super-churches-header, .super-workspace-header) .meta-line {
+  max-width: 520px !important;
+  margin: 0 !important;
+  color: rgba(10, 10, 10, 0.45) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+html[data-theme="dark"] #appView :is(
+  #panel-analytics.super-revenue-panel,
+  #panel-churches.super-churches-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-revenue-shell-card, .super-churches-shell-card, .super-workspace-shell-card) {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  background: #050505 !important;
+}
+
+html[data-theme="dark"] #appView :is(
+  #panel-analytics.super-revenue-panel,
+  #panel-churches.super-churches-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-revenue-chip, .super-churches-chip, .super-workspace-chip, .super-revenue-header h2, .super-churches-header h2, .super-workspace-header h2) {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] #appView :is(
+  #panel-analytics.super-revenue-panel,
+  #panel-churches.super-churches-panel,
+  #panel-onboarding.super-workspace-panel,
+  #panel-bookings.super-workspace-panel,
+  #panel-jobs.super-workspace-panel,
+  #panel-funds.super-workspace-panel,
+  #panel-members.super-workspace-panel,
+  #panel-transactions.super-workspace-panel,
+  #panel-settings.super-workspace-panel,
+  #panel-audit.super-workspace-panel
+) :is(.super-revenue-header, .super-churches-header, .super-workspace-header) .meta-line {
+  color: rgba(255, 255, 255, 0.62) !important;
+}
+/* codex-super-all-tabs-hero-parity:end */
+
+/* codex-admin-all-tabs-hero-parity:start */
+#appView :is(
+  #panel-finance.finance-panel .finance-hero-card,
+  #panel-transactions.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-statements.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-funds.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-qr.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-members.people-panel .people-intro-card.admin-tab-hero-card,
+  #panel-operations .operations-shell-card,
+  #panel-settings .settings-hero-card.admin-tab-hero-card
+) {
+  position: relative !important;
+  overflow: hidden !important;
+  display: block !important;
+  min-height: 0 !important;
+  padding: 32px !important;
+  border: 1px solid rgba(10, 10, 10, 0.06) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView :is(
+  #panel-finance.finance-panel .finance-hero-card,
+  #panel-transactions.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-statements.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-funds.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-qr.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-members.people-panel .people-intro-card.admin-tab-hero-card,
+  #panel-operations .operations-shell-card,
+  #panel-settings .settings-hero-card.admin-tab-hero-card
+)::after {
+  content: "" !important;
+  position: absolute !important;
+  right: -40px !important;
+  top: -40px !important;
+  width: 220px !important;
+  height: 220px !important;
+  background: radial-gradient(circle, rgba(9, 168, 149, 0.06) 0%, transparent 70%) !important;
+  pointer-events: none !important;
+}
+
+#appView :is(
+  #panel-finance.finance-panel .finance-hero-card,
+  #panel-transactions.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-statements.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-funds.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-qr.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-members.people-panel .people-intro-card.admin-tab-hero-card,
+  #panel-operations .operations-shell-card,
+  #panel-settings .settings-hero-card.admin-tab-hero-card
+) .admin-vessel-section-kicker {
+  display: block !important;
+  margin: 0 0 6px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(10, 10, 10, 0.28) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+}
+
+#appView :is(
+  #panel-finance.finance-panel .finance-hero-copy h2,
+  #panel-transactions.admin-finance-workspace-panel .super-workspace-header h2,
+  #panel-statements.admin-finance-workspace-panel .super-workspace-header h2,
+  #panel-funds.admin-finance-workspace-panel .super-workspace-header h2,
+  #panel-qr.admin-finance-workspace-panel .super-workspace-header h2,
+  #panel-members.people-panel .people-intro-card.admin-tab-hero-card h2,
+  #panel-operations .operations-shell-header h2,
+  #panel-settings .settings-hero-card.admin-tab-hero-card h2
+) {
+  display: block !important;
+  max-width: 640px !important;
+  margin: 0 0 6px !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.03em !important;
+}
+
+#appView :is(
+  #panel-finance.finance-panel .finance-hero-copy .meta-line,
+  #panel-transactions.admin-finance-workspace-panel .super-workspace-header .meta-line,
+  #panel-statements.admin-finance-workspace-panel .super-workspace-header .meta-line,
+  #panel-funds.admin-finance-workspace-panel .super-workspace-header .meta-line,
+  #panel-qr.admin-finance-workspace-panel .super-workspace-header .meta-line,
+  #panel-members.people-panel .people-intro-card.admin-tab-hero-card .meta-line,
+  #panel-operations .operations-shell-header .meta-line,
+  #panel-settings .settings-hero-card.admin-tab-hero-card .meta-line
+) {
+  max-width: 520px !important;
+  margin: 0 !important;
+  color: rgba(10, 10, 10, 0.45) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card {
+  grid-template-columns: none !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-copy {
+  display: block !important;
+}
+
+#appView #panel-finance.finance-panel .finance-tool-grid,
+#appView :is(
+  #panel-transactions.admin-finance-workspace-panel,
+  #panel-statements.admin-finance-workspace-panel,
+  #panel-funds.admin-finance-workspace-panel,
+  #panel-qr.admin-finance-workspace-panel
+) .admin-finance-subnav,
+#appView #panel-operations .operations-shell-tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  margin: 12px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-tool-grid .workspace-tab,
+#appView :is(
+  #panel-transactions.admin-finance-workspace-panel,
+  #panel-statements.admin-finance-workspace-panel,
+  #panel-funds.admin-finance-workspace-panel,
+  #panel-qr.admin-finance-workspace-panel
+) .admin-finance-subnav .workspace-tab,
+#appView #panel-operations .operations-shell-tabs .workspace-tab {
+  min-height: auto !important;
+  padding: 6px 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(10, 10, 10, 0.08) !important;
+  background: transparent !important;
+  color: rgba(10, 10, 10, 0.62) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-tool-grid .workspace-tab.is-active,
+#appView :is(
+  #panel-transactions.admin-finance-workspace-panel,
+  #panel-statements.admin-finance-workspace-panel,
+  #panel-funds.admin-finance-workspace-panel,
+  #panel-qr.admin-finance-workspace-panel
+) .admin-finance-subnav .workspace-tab.is-active,
+#appView #panel-operations .operations-shell-tabs .workspace-tab.is-active {
+  border-color: rgba(9, 168, 149, 0.24) !important;
+  background: rgba(9, 168, 149, 0.08) !important;
+  color: #087F72 !important;
+}
+
+#appView #panel-finance.finance-panel .finance-toolbar-inline {
+  justify-content: flex-start !important;
+  margin-top: 14px !important;
+}
+
+#appView #panel-operations .operations-shell-header {
+  display: block !important;
+  margin: 0 !important;
+}
+
+#appView #panel-operations .operations-shell-card #refreshOperationsBtn {
+  display: none !important;
+}
+
+#appView #panel-members.people-panel {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-settings {
+  gap: 18px !important;
+}
+
+html[data-theme="dark"] #appView :is(
+  #panel-finance.finance-panel .finance-hero-card,
+  #panel-transactions.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-statements.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-funds.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-qr.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-members.people-panel .people-intro-card.admin-tab-hero-card,
+  #panel-operations .operations-shell-card,
+  #panel-settings .settings-hero-card.admin-tab-hero-card
+) {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  background: #050505 !important;
+}
+
+html[data-theme="dark"] #appView :is(
+  #panel-finance.finance-panel .finance-hero-card,
+  #panel-transactions.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-statements.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-funds.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-qr.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-members.people-panel .people-intro-card.admin-tab-hero-card,
+  #panel-operations .operations-shell-card,
+  #panel-settings .settings-hero-card.admin-tab-hero-card
+) .admin-vessel-section-kicker,
+html[data-theme="dark"] #appView :is(
+  #panel-finance.finance-panel .finance-hero-copy h2,
+  #panel-transactions.admin-finance-workspace-panel .super-workspace-header h2,
+  #panel-statements.admin-finance-workspace-panel .super-workspace-header h2,
+  #panel-funds.admin-finance-workspace-panel .super-workspace-header h2,
+  #panel-qr.admin-finance-workspace-panel .super-workspace-header h2,
+  #panel-members.people-panel .people-intro-card.admin-tab-hero-card h2,
+  #panel-operations .operations-shell-header h2,
+  #panel-settings .settings-hero-card.admin-tab-hero-card h2
+) {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] #appView :is(
+  #panel-finance.finance-panel .finance-hero-copy .meta-line,
+  #panel-transactions.admin-finance-workspace-panel .super-workspace-header .meta-line,
+  #panel-statements.admin-finance-workspace-panel .super-workspace-header .meta-line,
+  #panel-funds.admin-finance-workspace-panel .super-workspace-header .meta-line,
+  #panel-qr.admin-finance-workspace-panel .super-workspace-header .meta-line,
+  #panel-members.people-panel .people-intro-card.admin-tab-hero-card .meta-line,
+  #panel-operations .operations-shell-header .meta-line,
+  #panel-settings .settings-hero-card.admin-tab-hero-card .meta-line
+) {
+  color: rgba(255, 255, 255, 0.62) !important;
+}
+
+html[data-theme="dark"] #appView #panel-finance.finance-panel .finance-tool-grid .workspace-tab,
+html[data-theme="dark"] #appView :is(
+  #panel-transactions.admin-finance-workspace-panel,
+  #panel-statements.admin-finance-workspace-panel,
+  #panel-funds.admin-finance-workspace-panel,
+  #panel-qr.admin-finance-workspace-panel
+) .admin-finance-subnav .workspace-tab,
+html[data-theme="dark"] #appView #panel-operations .operations-shell-tabs .workspace-tab {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: rgba(255, 255, 255, 0.68) !important;
+}
+
+html[data-theme="dark"] #appView #panel-finance.finance-panel .finance-tool-grid .workspace-tab.is-active,
+html[data-theme="dark"] #appView :is(
+  #panel-transactions.admin-finance-workspace-panel,
+  #panel-statements.admin-finance-workspace-panel,
+  #panel-funds.admin-finance-workspace-panel,
+  #panel-qr.admin-finance-workspace-panel
+) .admin-finance-subnav .workspace-tab.is-active,
+html[data-theme="dark"] #appView #panel-operations .operations-shell-tabs .workspace-tab.is-active {
+  border-color: rgba(9, 168, 149, 0.38) !important;
+  background: rgba(9, 168, 149, 0.16) !important;
+  color: #ffffff !important;
+}
+/* codex-admin-all-tabs-hero-parity:end */
+
+/* codex-super-analytics-graphs:start */
+.analytics-chart {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+
+.analytics-chart-svg {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+}
+
+.analytics-chart-gridline {
+  stroke: rgba(0, 0, 0, 0.08);
+  stroke-width: 1;
+}
+
+.analytics-chart-axis {
+  fill: rgba(10, 10, 10, 0.48);
+  font-family: "Codec Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.analytics-chart-axis-y {
+  text-anchor: end;
+}
+
+.analytics-chart-axis-x {
+  text-anchor: middle;
+}
+
+.analytics-chart-line {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 8px 12px rgba(9, 168, 149, 0.14));
+}
+
+.analytics-chart-point {
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+
+.analytics-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+}
+
+.analytics-chart-legend-item {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: rgba(10, 10, 10, 0.62);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.analytics-chart-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+}
+/* codex-super-analytics-graphs:end */
+
+/* codex-super-church-detail-modal:start */
+#churchDetailDialog.super-form-dialog {
+  width: min(1180px, calc(100vw - 32px)) !important;
+}
+
+#churchDetailDialog .church-detail-dialog-card {
+  max-height: min(88vh, 940px) !important;
+}
+
+#churchDetailDialog .super-form-head {
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: start !important;
+}
+
+#churchDetailDialog .church-detail-dialog-body {
+  max-height: calc(88vh - 150px) !important;
+  overflow: auto !important;
+  padding-right: 4px !important;
+}
+
+#churchDetailDialog .super-churches-stat-grid {
+  margin: 0 !important;
+  background: transparent !important;
+}
+
+#churchDetailDialog .super-churches-subsection {
+  padding: 18px !important;
+  border: 1px solid var(--admin-color-border-soft) !important;
+  border-radius: 20px !important;
+  background: var(--admin-color-surface-soft) !important;
+}
+
+#churchDetailDialog .super-churches-action-grid,
+#churchDetailDialog .super-churches-access-grid {
+  margin: 0 !important;
+}
+
+@media (max-width: 720px) {
+  #churchDetailDialog .super-form-head {
+    grid-template-columns: 1fr !important;
+  }
+}
+/* codex-super-church-detail-modal:end */
+
+/* codex-super-settings-visible:start */
+#panel-settings .settings-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#panel-settings .settings-feature-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 142px;
+  padding: 18px;
+  border: 1px solid var(--admin-color-border-soft);
+  border-radius: 20px;
+  background: var(--admin-color-surface);
+  box-shadow: none;
+}
+
+#panel-settings .settings-feature-kicker {
+  color: var(--admin-color-accent);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+#panel-settings .settings-feature-card h3 {
+  margin: 0;
+  color: var(--admin-color-text-strong);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+
+#panel-settings .settings-feature-value,
+#panel-settings .settings-feature-card .field {
+  margin: 0;
+  color: var(--admin-color-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#panel-settings .settings-feature-card .field {
+  align-self: end;
+}
+
+@media (max-width: 1180px) {
+  #panel-settings .settings-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  #panel-settings .settings-feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* codex-super-settings-visible:end */
+
+/* codex-super-review-modal-polish:start */
+#churchBankDialog.church-review-dialog,
+#onboardingEditDialog.church-review-dialog {
+  width: min(900px, calc(100vw - 32px)) !important;
+}
+
+#churchBankDialog .church-review-card,
+#onboardingEditDialog .church-review-card {
+  max-height: min(88vh, 860px) !important;
+  padding: clamp(20px, 2.4vw, 28px) !important;
+}
+
+#churchBankDialog .church-review-head,
+#onboardingEditDialog .church-review-head {
+  padding-bottom: 14px !important;
+}
+
+#churchBankDialog .church-review-head h3,
+#onboardingEditDialog .church-review-head h3 {
+  font-size: clamp(22px, 1.7vw, 28px) !important;
+  line-height: 1.06 !important;
+}
+
+#churchBankDialog .church-review-head .meta-line,
+#onboardingEditDialog .church-review-head .meta-line {
+  max-width: 560px !important;
+  font-size: 13px !important;
+}
+
+#churchBankDialog .church-review-body,
+#onboardingEditDialog .church-review-body {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 14px !important;
+  padding-top: 16px !important;
+}
+
+#churchBankDialog .church-review-section,
+#onboardingEditDialog .church-review-section {
+  display: grid !important;
+  gap: 12px !important;
+  padding: 16px !important;
+  border-radius: 18px !important;
+}
+
+#onboardingEditDialog .church-review-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+
+#onboardingEditDialog .field-full-span {
+  grid-column: 1 / -1 !important;
+}
+
+#churchBankDialog .field span,
+#onboardingEditDialog .field span {
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.08em !important;
+}
+
+#churchBankDialog .field input,
+#churchBankDialog .field select,
+#churchBankDialog .field textarea,
+#onboardingEditDialog .field input,
+#onboardingEditDialog .field select,
+#onboardingEditDialog .field textarea {
+  min-height: 44px !important;
+  font-size: 14px !important;
+}
+
+#churchBankDialog .dialog-section-head h4,
+#onboardingEditDialog .dialog-section-head h4 {
+  margin: 0 !important;
+  color: var(--admin-color-text-strong) !important;
+  font-family: var(--font-display) !important;
+  font-size: 18px !important;
+  line-height: 1.08 !important;
+  font-weight: 900 !important;
+  letter-spacing: 0 !important;
+}
+
+#churchBankDialog .church-review-bank-list,
+#onboardingEditDialog .church-review-bank-list {
+  gap: 10px !important;
+}
+
+#churchBankDialog .church-review-bank-list > *,
+#onboardingEditDialog .church-review-bank-list > * {
+  max-width: 100% !important;
+}
+
+#churchBankDialog .church-review-foot,
+#onboardingEditDialog .church-review-foot {
+  margin-top: 16px !important;
+  padding-top: 16px !important;
+}
+
+#churchBankDialog .btn,
+#onboardingEditDialog .btn {
+  min-height: 44px !important;
+  padding-inline: 18px !important;
+  font-size: 14px !important;
+}
+
+#panel-onboarding .super-workspace-detail-card {
+  overflow: hidden !important;
+}
+
+#panel-onboarding .super-workspace-detail-card .super-workspace-section-head h2 {
+  font-size: clamp(24px, 2vw, 32px) !important;
+  line-height: 1.04 !important;
+}
+
+#panel-onboarding .super-workspace-detail-card .super-workspace-subtitle {
+  font-size: 18px !important;
+  line-height: 1.1 !important;
+}
+
+@media (max-width: 720px) {
+  #churchBankDialog.church-review-dialog,
+  #onboardingEditDialog.church-review-dialog {
+    width: calc(100vw - 20px) !important;
+  }
+
+  #onboardingEditDialog .church-review-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  #churchBankDialog .church-review-card,
+  #onboardingEditDialog .church-review-card {
+    max-height: calc(100dvh - 20px) !important;
+    padding: 20px !important;
+  }
+}
+/* codex-super-review-modal-polish:end */
+
+/* codex-super-church-detail-modal-redesign:start */
+#churchDetailDialog.super-form-dialog {
+  width: min(1040px, calc(100vw - 32px)) !important;
+  outline: none !important;
+}
+
+#churchDetailDialog.super-form-dialog:focus,
+#churchDetailDialog.super-form-dialog:focus-visible {
+  outline: none !important;
+}
+
+#churchDetailDialog .church-detail-dialog-card {
+  max-height: min(88vh, 860px) !important;
+  padding: clamp(20px, 2.4vw, 28px) !important;
+}
+
+#churchDetailDialog .super-form-head {
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  gap: 18px !important;
+  align-items: start !important;
+  padding-bottom: 14px !important;
+}
+
+#churchDetailDialog .super-form-head-copy {
+  max-width: 760px !important;
+}
+
+#churchDetailDialog .super-form-head h3 {
+  font-size: clamp(26px, 2.4vw, 36px) !important;
+  line-height: 1.02 !important;
+  max-width: 760px !important;
+}
+
+#churchDetailDialog .super-churches-detail-meta {
+  max-width: 760px !important;
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+}
+
+#churchDetailDialog .church-detail-dialog-body {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 14px !important;
+  max-height: calc(88vh - 138px) !important;
+  overflow: auto !important;
+  padding: 16px 4px 2px 0 !important;
+}
+
+#churchDetailDialog .super-churches-stat-grid {
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+#churchDetailDialog .super-churches-stat-grid .stat-card {
+  min-height: 86px !important;
+  padding: 14px !important;
+  border-radius: 16px !important;
+  overflow: hidden !important;
+}
+
+#churchDetailDialog .super-churches-stat-grid .stat-card p {
+  margin: 0 0 6px !important;
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.08em !important;
+}
+
+#churchDetailDialog .super-churches-stat-grid .stat-card h3 {
+  margin: 0 !important;
+  font-size: clamp(18px, 1.35vw, 23px) !important;
+  line-height: 1.04 !important;
+  overflow-wrap: anywhere !important;
+  word-break: normal !important;
+}
+
+#churchDetailDialog #churchDetailLastActivity {
+  font-size: clamp(14px, 1.05vw, 18px) !important;
+  line-height: 1.12 !important;
+}
+
+#churchDetailDialog .super-churches-action-grid {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+#churchDetailDialog .super-churches-action-grid .btn {
+  min-height: 42px !important;
+  padding: 0 18px !important;
+  font-size: 13px !important;
+}
+
+#churchDetailDialog .super-churches-action-meta {
+  margin: -4px 0 2px !important;
+  font-size: 13px !important;
+}
+
+#churchDetailDialog .super-churches-two-col {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 14px !important;
+}
+
+#churchDetailDialog .super-churches-subsection {
+  display: grid !important;
+  gap: 12px !important;
+  padding: 16px !important;
+  border: 1px solid var(--admin-color-border-soft) !important;
+  border-radius: 18px !important;
+  background: var(--admin-color-surface-soft) !important;
+  overflow: hidden !important;
+}
+
+#churchDetailDialog .super-churches-subtitle {
+  margin: 0 !important;
+  color: var(--admin-color-text-strong) !important;
+  font-size: clamp(20px, 1.55vw, 26px) !important;
+  line-height: 1.02 !important;
+  letter-spacing: 0 !important;
+}
+
+#churchDetailDialog .super-churches-bank-head {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 12px !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+#churchDetailDialog .super-churches-table-wrap {
+  width: 100% !important;
+  overflow-x: auto !important;
+  border-radius: 16px !important;
+}
+
+#churchDetailDialog .super-churches-table-wrap table {
+  min-width: 680px !important;
+  table-layout: auto !important;
+}
+
+#churchDetailDialog .super-churches-table-wrap th {
+  font-size: 10px !important;
+  line-height: 1.15 !important;
+  letter-spacing: 0.08em !important;
+  white-space: nowrap !important;
+}
+
+#churchDetailDialog .super-churches-table-wrap td {
+  font-size: 13px !important;
+  line-height: 1.3 !important;
+  vertical-align: top !important;
+  overflow-wrap: anywhere !important;
+}
+
+#churchDetailDialog .super-churches-table-wrap .badge {
+  font-size: 10px !important;
+  line-height: 1.1 !important;
+  padding: 5px 8px !important;
+}
+
+#churchDetailDialog .super-churches-access-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+#churchDetailDialog .super-churches-access-grid .field-checkbox {
+  min-height: 42px !important;
+  padding: 10px 12px !important;
+  border: 1px solid var(--admin-color-border-soft) !important;
+  border-radius: 14px !important;
+  background: var(--admin-color-surface) !important;
+}
+
+#churchDetailDialog #saveChurchAccountantAccessBtn {
+  grid-column: 1 / -1 !important;
+  width: min(260px, 100%) !important;
+  justify-self: start !important;
+}
+
+@media (max-width: 1180px) {
+  #churchDetailDialog .super-churches-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 760px) {
+  #churchDetailDialog.super-form-dialog {
+    width: calc(100vw - 20px) !important;
+  }
+
+  #churchDetailDialog .super-form-head {
+    grid-template-columns: 1fr !important;
+  }
+
+  #churchDetailDialog .super-churches-stat-grid,
+  #churchDetailDialog .super-churches-access-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  #churchDetailDialog .super-churches-action-grid .btn {
+    width: 100% !important;
+  }
+}
+/* codex-super-church-detail-modal-redesign:end */
+
+/* codex-super-church-detail-modal-stackfix:start */
+#churchDetailDialog .church-detail-dialog-body {
+  display: block !important;
+  padding: 16px 4px 4px 0 !important;
+}
+
+#churchDetailDialog .church-detail-dialog-body > * {
+  width: 100% !important;
+  margin: 0 0 16px !important;
+  position: static !important;
+  transform: none !important;
+}
+
+#churchDetailDialog .church-detail-dialog-body > *:last-child {
+  margin-bottom: 0 !important;
+}
+
+#churchDetailDialog .super-churches-stat-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+#churchDetailDialog .super-churches-two-col {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+}
+
+#churchDetailDialog .super-churches-subsection {
+  display: block !important;
+  clear: both !important;
+  padding: 18px !important;
+  min-height: 0 !important;
+}
+
+#churchDetailDialog .super-churches-bank-head {
+  margin: 0 0 10px !important;
+}
+
+#churchDetailDialog .super-churches-subtitle {
+  margin: 0 !important;
+  font-size: clamp(20px, 1.35vw, 24px) !important;
+}
+
+#churchDetailDialog .super-churches-table-wrap {
+  display: block !important;
+  clear: both !important;
+  margin-top: 12px !important;
+  max-height: none !important;
+}
+
+#churchDetailDialog .super-churches-table-wrap table {
+  width: 100% !important;
+  min-width: 720px !important;
+}
+
+#churchDetailDialog .church-paystack-summary {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin: 12px 0 14px !important;
+}
+
+#churchDetailDialog .church-paystack-summary.hidden {
+  display: none !important;
+}
+
+#churchDetailDialog .church-paystack-summary-item {
+  min-width: 0 !important;
+  padding: 12px 14px !important;
+  border: 1px solid var(--admin-color-border-soft) !important;
+  border-radius: 14px !important;
+  background: var(--admin-color-surface) !important;
+}
+
+#churchDetailDialog .church-paystack-summary-item span {
+  display: block !important;
+  margin: 0 0 5px !important;
+  color: var(--admin-color-text-muted) !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+}
+
+#churchDetailDialog .church-paystack-summary-item strong {
+  display: block !important;
+  color: var(--admin-color-text-strong) !important;
+  font-size: 14px !important;
+  line-height: 1.2 !important;
+  overflow-wrap: anywhere !important;
+}
+
+#churchDetailDialog .church-paystack-summary-item.is-emphasis {
+  border-color: rgba(11, 168, 150, 0.35) !important;
+  background: rgba(11, 168, 150, 0.08) !important;
+}
+
+@media (max-width: 920px) {
+  #churchDetailDialog .super-churches-two-col,
+  #churchDetailDialog .church-paystack-summary {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-width: 760px) {
+  #churchDetailDialog .super-churches-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+/* codex-super-church-detail-modal-stackfix:end */
+
+/* codex-portal-sidebar-logo-fix:start */
+html[data-theme="light"] .sidebar-wordmark-image,
+html[data-theme="dark"] .sidebar-wordmark-image,
+#appView .sidebar-wordmark-image,
+#appView .sb-wm {
+  content: url("/assets/brand/churpay-sidebar-wordmark-1024x500.png?v=20260513sidebar2") !important;
+  width: min(240px, calc(100% - 8px)) !important;
+  min-width: 0 !important;
+  max-width: 240px !important;
+  height: auto !important;
+  max-height: 118px !important;
+  object-fit: contain !important;
+  object-position: left center !important;
+  margin-left: 0 !important;
+}
+
+#appView .sidebar-logo,
+#appView .sb-lock {
+  justify-content: flex-start !important;
+  align-items: center !important;
+  min-height: 104px !important;
+  padding: 14px 14px 18px !important;
+  overflow: visible !important;
+}
+/* codex-portal-sidebar-logo-fix:end */
+
+/* codex-project-review-flow:start */
+.project-review-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.44);
+  backdrop-filter: blur(8px);
+}
+
+.project-review-card {
+  width: min(1040px, calc(100vw - 56px));
+  max-height: min(88vh, 860px);
+  overflow: auto;
+  border: 1px solid var(--admin-color-border-soft, rgba(0, 0, 0, 0.10)) !important;
+  border-radius: 24px;
+  padding: 28px !important;
+  background: #ffffff !important;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.16) !important;
+}
+
+.project-review-head {
+  align-items: flex-start;
+  gap: 18px;
+  border-bottom: 1px solid var(--admin-color-border-soft, rgba(0, 0, 0, 0.08));
+  padding-bottom: 18px;
+}
+
+.project-review-head h3 {
+  margin: 2px 0 4px;
+  font-size: clamp(24px, 2.4vw, 34px);
+  line-height: 1.02;
+}
+
+.project-review-body {
+  display: grid;
+  gap: 16px;
+  padding-top: 18px;
+}
+
+.project-review-gallery {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  grid-auto-rows: 124px;
+  gap: 10px;
+}
+
+.project-review-image,
+.project-review-empty {
+  display: block;
+  border: 1px solid var(--admin-color-border-soft, rgba(0, 0, 0, 0.08));
+  border-radius: 18px;
+  background-color: var(--panel);
+  overflow: hidden;
+}
+
+.project-review-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #f7f8f8;
+}
+
+.project-review-image.is-cover {
+  grid-row: span 2;
+}
+
+.project-review-empty {
+  grid-column: 1 / -1;
+  min-height: 170px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.project-review-info-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(320px, 1.1fr);
+  gap: 16px;
+}
+
+.project-review-section {
+  border: 1px solid var(--admin-color-border-soft, rgba(0, 0, 0, 0.08));
+  border-radius: 20px;
+  padding: 18px;
+  background: var(--panel);
+}
+
+.project-review-section h4 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.project-review-dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.project-review-dl div {
+  min-width: 0;
+}
+
+.project-review-dl dt,
+.project-review-checks label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.project-review-dl dd {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.project-review-checks {
+  display: grid;
+  gap: 10px;
+}
+
+.project-review-checks label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+
+.project-review-checks input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+
+.project-review-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.project-review-actions {
+  gap: 10px;
+  border-top: 1px solid var(--admin-color-border-soft, rgba(0, 0, 0, 0.08));
+  padding-top: 18px;
+}
+
+.project-review-lock-notice {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(9, 168, 149, 0.22);
+  border-radius: 14px;
+  background: rgba(9, 168, 149, 0.08);
+  color: var(--admin-color-text-strong, #111111);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.project-review-card.is-locked .project-review-checks,
+.project-review-card.is-locked textarea {
+  opacity: 0.64;
+}
+
+.project-review-card.is-locked textarea,
+.project-review-card.is-locked input[type="checkbox"] {
+  cursor: not-allowed;
+}
+
+@media (max-width: 820px) {
+  .project-review-card {
+    width: min(100vw - 20px, 680px);
+  }
+
+  .project-review-gallery,
+  .project-review-info-grid,
+  .project-review-dl {
+    grid-template-columns: 1fr;
+  }
+
+  .project-review-image.is-cover {
+    grid-row: span 1;
+  }
+}
+/* codex-project-review-flow:end */
+
+/* codex-super-financial-bars:start */
+.super-financial-chart-card {
+  padding: 24px;
+}
+
+.super-financial-bar-chart {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.super-financial-bar-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.9fr) minmax(180px, 2.4fr) minmax(110px, auto);
+  align-items: center;
+  gap: 14px;
+}
+
+.super-financial-bar-label,
+.super-financial-bar-value {
+  color: var(--admin-color-text-strong, #101010);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.super-financial-bar-value {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.super-financial-bar-track {
+  display: block;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.06);
+}
+
+.super-financial-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+
+.super-financial-bar-row.teal .super-financial-bar-fill {
+  background: #0ba896;
+}
+
+.super-financial-bar-row.muted .super-financial-bar-fill {
+  background: #9ca3af;
+}
+
+.super-financial-bar-row.success .super-financial-bar-fill {
+  background: #22c55e;
+}
+
+@media (max-width: 720px) {
+  .super-financial-bar-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .super-financial-bar-value {
+    text-align: left;
+  }
+}
+/* codex-super-financial-bars:end */

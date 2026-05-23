@@ -1,4 +1,6 @@
 import jwt from "jsonwebtoken";
+import bcrypt from "bcryptjs";
+import { db } from "./db.js";
 
 const isProduction = process.env.NODE_ENV === "production";
 const JWT_SECRET = process.env.JWT_SECRET || (isProduction ? null : "churpay-dev-insecure-secret-change-me");
@@ -17,11 +19,83 @@ export function signSuperToken(email) {
 export function getSuperAdminConfig() {
   return {
     email: String(process.env.SUPER_ADMIN_EMAIL || "").toLowerCase().trim(),
+    passwordHash: String(process.env.SUPER_ADMIN_PASSWORD_HASH || ""),
+    // For backward compatibility: support plain password in dev, but warn
     password: String(process.env.SUPER_ADMIN_PASSWORD || ""),
   };
 }
 
-export function authenticateSuperAdmin(identifier, password) {
+function isMissingSuperAdminCredentialTable(err) {
+  const code = String(err?.code || "").trim();
+  if (code === "42P01") return true;
+  const message = String(err?.message || "").toLowerCase();
+  return message.includes("super_admin_credentials") && message.includes("does not exist");
+}
+
+async function loadStoredSuperAdminCredential(email) {
+  const normalizedEmail = String(email || "").toLowerCase().trim();
+  if (!normalizedEmail) return null;
+  try {
+    return await db.oneOrNone(
+      `
+      select
+        lower(email) as email,
+        password_hash as "passwordHash"
+      from super_admin_credentials
+      where lower(email) = $1
+      limit 1
+      `,
+      [normalizedEmail]
+    );
+  } catch (err) {
+    if (isMissingSuperAdminCredentialTable(err)) return null;
+    throw err;
+  }
+}
+
+export async function persistSuperAdminPasswordHash(email, passwordHash) {
+  const normalizedEmail = String(email || "").toLowerCase().trim();
+  const normalizedHash = String(passwordHash || "").trim();
+  if (!normalizedEmail) throw new Error("Super admin email is required");
+  if (!normalizedHash) throw new Error("Super admin password hash is required");
+
+  await db.none(
+    `
+    insert into super_admin_credentials (
+      email,
+      password_hash,
+      reset_token_hash,
+      reset_code_hash,
+      reset_expires_at,
+      reset_sent_at,
+      reset_used_at,
+      created_at,
+      updated_at
+    )
+    values ($1, $2, null, null, null, null, null, now(), now())
+    on conflict (email) do update
+    set
+      password_hash = excluded.password_hash,
+      updated_at = now()
+    `,
+    [normalizedEmail, normalizedHash]
+  );
+}
+
+export async function getResolvedSuperAdminConfig() {
+  const config = getSuperAdminConfig();
+  const stored = await loadStoredSuperAdminCredential(config.email);
+  if (stored?.passwordHash) {
+    return {
+      email: stored.email || config.email,
+      passwordHash: stored.passwordHash,
+      password: "",
+    };
+  }
+  return config;
+}
+
+export async function authenticateSuperAdmin(identifier, password) {
   const normalizedIdentifier = String(identifier || "").toLowerCase().trim();
   const normalizedPassword = String(password || "");
 
@@ -29,13 +103,36 @@ export function authenticateSuperAdmin(identifier, password) {
     return { ok: false, status: 400, error: "Missing credentials" };
   }
 
-  const config = getSuperAdminConfig();
-  if (!config.email || !config.password) {
+  const config = await getResolvedSuperAdminConfig();
+  if (!config.email) {
     return { ok: false, status: 500, error: "Super admin not configured" };
   }
 
-  if (normalizedIdentifier !== config.email || normalizedPassword !== config.password) {
+  if (normalizedIdentifier !== config.email) {
     return { ok: false, status: 401, error: "Invalid credentials" };
+  }
+
+  // Prefer bcrypt hash if available (secure)
+  if (config.passwordHash) {
+    const match = await bcrypt.compare(normalizedPassword, config.passwordHash).catch(() => false);
+    if (!match) {
+      return { ok: false, status: 401, error: "Invalid credentials" };
+    }
+  } else if (config.password) {
+    if (normalizedPassword !== config.password) {
+      return { ok: false, status: 401, error: "Invalid credentials" };
+    }
+    try {
+      const migratedHash = await bcrypt.hash(normalizedPassword, 10);
+      await persistSuperAdminPasswordHash(config.email, migratedHash);
+      if (isProduction) {
+        console.warn("[auth] Migrated super admin auth from plain env password to stored bcrypt hash");
+      }
+    } catch (err) {
+      console.error("[auth] failed to persist migrated super admin password hash", err?.message || err, err?.stack);
+    }
+  } else {
+    return { ok: false, status: 500, error: "Super admin not configured" };
   }
 
   return {

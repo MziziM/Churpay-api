@@ -7,54 +7,116 @@ export const Screen = ({
   children,
   footer,
   bottomBar,
-  bottomBarHeight = 72,
+  overlay,
+  bottomBarHeight = 60,
   refreshControl,
   disableScroll = false,
+  scrollViewRef,
   contentContainerStyle,
   footerContainerStyle,
   bottomBarContainerStyle,
+  horizontalPadding,
+  verticalPadding,
+  sectionGap,
+  maxWidth,
+  backgroundColor,
+  disableKeyboardAvoiding = false,
+  footerAvoidsKeyboard = true,
 }) => {
   const { palette, spacing } = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
 
-  const horizontalPadding = viewportWidth >= 768 ? spacing.xxl : viewportWidth >= 420 ? spacing.xl : spacing.lg;
-  const verticalPadding = viewportWidth >= 768 ? spacing.xxl : viewportWidth >= 420 ? spacing.xl : spacing.lg;
-  const sectionGap = viewportWidth >= 420 ? spacing.xl : spacing.lg;
-  const maxWidth = viewportWidth >= 1024 ? 820 : viewportWidth >= 768 ? 680 : 520;
-  const bottomInset = bottomBar ? bottomBarHeight + spacing.md : 0;
+  const resolvedHorizontalPadding =
+    typeof horizontalPadding === "number"
+      ? horizontalPadding
+      : viewportWidth >= 1024
+        ? spacing.xl
+        : viewportWidth >= 768
+          ? spacing.lg
+          : spacing.lg;
+  const resolvedVerticalPadding =
+    typeof verticalPadding === "number" ? verticalPadding : viewportWidth >= 768 ? spacing.xl : spacing.md;
+  const resolvedSectionGap =
+    typeof sectionGap === "number" ? sectionGap : viewportWidth >= 420 ? spacing.lg : spacing.md + 2;
+  const resolvedMaxWidth =
+    typeof maxWidth === "number"
+      ? maxWidth
+      : viewportWidth >= 768
+        ? Math.max(420, viewportWidth - resolvedHorizontalPadding * 2)
+        : 420;
+  const detachedFooterInset = footer && !footerAvoidsKeyboard ? 104 : 0;
+  const bottomInset = (bottomBar ? bottomBarHeight + spacing.sm : 0) + detachedFooterInset;
+  const baseContentStyle = {
+    paddingTop: resolvedVerticalPadding,
+    paddingBottom: resolvedVerticalPadding + bottomInset,
+    gap: resolvedSectionGap,
+  };
+  const combinedContentStyle = [baseContentStyle, contentContainerStyle];
+
+  const content = (
+    <View style={styles.centerWrap}>
+      <View style={[styles.contentWrap, { paddingHorizontal: resolvedHorizontalPadding, maxWidth: resolvedMaxWidth }]}>
+        {disableScroll ? (
+          <View style={[styles.staticContent, combinedContentStyle]}>{children}</View>
+        ) : (
+          <ScrollView
+            ref={scrollViewRef}
+            contentContainerStyle={combinedContentStyle}
+            showsVerticalScrollIndicator={false}
+            refreshControl={refreshControl}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+          >
+            {children}
+          </ScrollView>
+        )}
+        {footer && footerAvoidsKeyboard ? (
+          <View style={[{ paddingVertical: spacing.lg }, footerContainerStyle]}>{footer}</View>
+        ) : null}
+      </View>
+    </View>
+  );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: palette.background }]}>
-      <KeyboardAvoidingView style={styles.keyboardWrap} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View style={styles.centerWrap}>
-          <View style={[styles.contentWrap, { paddingHorizontal: horizontalPadding, maxWidth }]}>
-            <ScrollView
-              contentContainerStyle={[
-                { paddingTop: verticalPadding, paddingBottom: verticalPadding + bottomInset, gap: sectionGap },
-                contentContainerStyle,
-              ]}
-              showsVerticalScrollIndicator={false}
-              refreshControl={refreshControl}
-              scrollEnabled={!disableScroll}
-              keyboardShouldPersistTaps="handled"
-            >
-              {children}
-            </ScrollView>
-            {footer ? <View style={[{ paddingVertical: spacing.lg }, footerContainerStyle]}>{footer}</View> : null}
-          </View>
-        </View>
-      </KeyboardAvoidingView>
+    <SafeAreaView style={[styles.safe, { backgroundColor: backgroundColor || palette.background }]}>
+      {disableKeyboardAvoiding ? (
+        <View style={styles.keyboardWrap}>{content}</View>
+      ) : (
+        <KeyboardAvoidingView style={styles.keyboardWrap} behavior="padding" keyboardVerticalOffset={0}>
+          {content}
+        </KeyboardAvoidingView>
+      )}
       {bottomBar ? (
         <View
           style={[
             styles.bottomBar,
-            { paddingHorizontal: horizontalPadding, paddingBottom: spacing.md, backgroundColor: palette.background },
+            {
+              paddingHorizontal: resolvedHorizontalPadding,
+              paddingBottom: spacing.xs,
+              backgroundColor: backgroundColor || palette.background,
+            },
             bottomBarContainerStyle,
           ]}
         >
-          <View style={{ width: "100%", maxWidth, alignSelf: "center" }}>{bottomBar}</View>
+          <View style={{ width: "100%", maxWidth: resolvedMaxWidth, alignSelf: "center" }}>{bottomBar}</View>
         </View>
       ) : null}
+      {footer && !footerAvoidsKeyboard ? (
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.detachedFooter,
+            {
+              paddingHorizontal: resolvedHorizontalPadding,
+              paddingBottom: spacing.xs,
+            },
+            footerContainerStyle,
+          ]}
+        >
+          <View style={{ width: "100%", maxWidth: resolvedMaxWidth, alignSelf: "center" }}>{footer}</View>
+        </View>
+      ) : null}
+      {overlay}
     </SafeAreaView>
   );
 };
@@ -71,7 +133,16 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 520,
   },
+  staticContent: {
+    flex: 1,
+  },
   bottomBar: {
     width: "100%",
+  },
+  detachedFooter: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
 });

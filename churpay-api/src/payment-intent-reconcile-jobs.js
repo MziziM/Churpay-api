@@ -10,7 +10,7 @@ function normalize(value) {
 }
 
 function normalizeProvider(value) {
-  return normalize(value || "payfast").toLowerCase() || "payfast";
+  return normalize(value || "paystack").toLowerCase() || "paystack";
 }
 
 function normalizeIntentStatus(value) {
@@ -107,7 +107,7 @@ async function listStalePendingIntents({ provider, staleMinutes, limit }) {
       order by pe.created_at desc
       limit 1
     ) paid_evt on true
-    where lower(coalesce(pi.provider, 'payfast')) = $1
+    where lower(coalesce(pi.provider, 'paystack')) = $1
       and upper(coalesce(pi.status, 'PENDING')) = 'PENDING'
       and coalesce(pi.updated_at, pi.created_at) <= now() - ($2::int * interval '1 minute')
     order by coalesce(pi.updated_at, pi.created_at) asc
@@ -267,7 +267,7 @@ async function upsertStalePendingIncident(intent, { provider, ageMinutes, severi
 }
 
 export async function runPaymentIntentReconciliationJobs(options = {}) {
-  const provider = normalizeProvider(options.provider || process.env.PAYMENT_INTENT_RECONCILE_PROVIDER || "payfast");
+  const provider = normalizeProvider(options.provider || process.env.PAYMENT_INTENT_RECONCILE_PROVIDER || "paystack");
   const staleMinutes = toPositiveInt(
     options.staleMinutes ?? process.env.PAYMENT_INTENT_RECONCILE_STALE_MINUTES,
     30,

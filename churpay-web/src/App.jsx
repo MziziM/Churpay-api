@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useParams } from "react-router-dom";
-import MemberPortalPage from "./MemberPortalPage";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://api.churpay.com";
+const ADMIN_PORTAL_URL = "https://api.churpay.com/admin/";
 const APP_LINK = (import.meta.env.VITE_APP_LINK || "").trim();
 const IOS_APP_LINK = (import.meta.env.VITE_IOS_APP_LINK || "").trim() || APP_LINK;
 const ANDROID_APP_LINK = (import.meta.env.VITE_ANDROID_APP_LINK || "").trim() || APP_LINK;
@@ -19,8 +19,56 @@ const COOKIE_CONSENT_STORAGE_KEY = "churpay.cookie-consent.v1";
 const COOKIE_CONSENT_ACCEPTED = "accepted";
 const COOKIE_CONSENT_ESSENTIAL_ONLY = "essential_only";
 const GA_MEASUREMENT_ID = String(import.meta.env.VITE_GA_MEASUREMENT_ID || "G-6G183QD42S").trim();
-const INSTALL_PROMPT_STORAGE_KEY = "churpay.install.dismissed-until.v1";
-const INSTALL_PROMPT_DISMISS_MS = 30 * 24 * 60 * 60 * 1000;
+const PLATFORM_FEE_TIERS = Object.freeze([
+  {
+    plan: "Starter",
+    price: "Free",
+    annual: "Free",
+    bestFor: "Get started with giving",
+    fixed: 2.5,
+    pct: 0.015,
+    fee: "R2.50 + 1.5%",
+    example: "R4.00 on R100",
+    features: "Basic giving records, QR links, receipts, member directory, simple finance overview, and basic statements.",
+    featureList: ["Basic giving records", "QR links", "Receipts", "Member directory", "Simple finance overview", "Basic statements"],
+  },
+  {
+    plan: "Growth",
+    price: "R499/mo",
+    annual: "R4,990/yr",
+    bestFor: "Growing churches",
+    fixed: 2.5,
+    pct: 0.0125,
+    fee: "R2.50 + 1.25%",
+    example: "R3.75 on R100",
+    features: "Everything in Starter, plus day-to-day accounting with expense correction, cash verification, other income, recurring overview, statement import, budgets, receipts, projects, care, prayer, attendance, and broadcasts.",
+    featureList: ["Everything in Starter", "Expense edit and void", "Cash verification", "Other income", "Recurring overview", "Statement import", "Budgets and receipts"],
+  },
+  {
+    plan: "Church+",
+    price: "R1,499/mo",
+    annual: "R14,990/yr",
+    bestFor: "Mid-size churches",
+    fixed: 2.5,
+    pct: 0.01,
+    fee: "R2.50 + 1%",
+    example: "R3.50 on R100",
+    features: "Everything in Growth, plus governance and advanced finance for growing churches with audit logs, reconciliation, approvals, pledges, advanced exports, and larger operating limits.",
+    featureList: ["Everything in Growth", "Audit log UI", "Bank reconciliation", "Expense approvals", "Pledge tracking", "Advanced exports", "Larger limits"],
+  },
+  {
+    plan: "Enterprise",
+    price: "From R3,999/mo",
+    annual: "Custom",
+    bestFor: "Large churches and networks",
+    fixed: 2.5,
+    pct: 0.0075,
+    fee: "R2.50 + 0.75%",
+    example: "R3.25 on R100",
+    features: "Everything in Church+, plus custom reporting, VAT support where needed, migration assistance, custom onboarding, dedicated support, negotiated fees, and future multi-church reporting.",
+    featureList: ["Everything in Church+", "VAT support when needed", "Custom reports", "Migration assistance", "Custom onboarding", "Dedicated support", "Negotiated fees"],
+  },
+]);
 const DEFAULT_BOOK_DEMO_TIME_SLOTS = Object.freeze([
   "08:00",
   "08:30",
@@ -48,7 +96,7 @@ const ONBOARDING_GROWTH_PLAN_OPTIONS = Object.freeze([
     code: "GROWTH_MONTHLY",
     title: "Growth Monthly",
     price: "R499 / month",
-    note: "Flexible monthly billing after trial.",
+    note: "Flexible monthly billing after your 30-day trial.",
   },
   {
     code: "GROWTH_ANNUAL",
@@ -57,14 +105,29 @@ const ONBOARDING_GROWTH_PLAN_OPTIONS = Object.freeze([
     note: "Save R998 compared to monthly billing.",
   },
 ]);
+const ONBOARDING_LAUNCH_FUNDS = Object.freeze([
+  { code: "general", label: "General Offering", required: true },
+  { code: "tithe", label: "Tithe", required: true },
+  { code: "building", label: "Building fund" },
+  { code: "missions", label: "Missions" },
+  { code: "welfare", label: "Welfare" },
+]);
 const LANDING_NAV_SECTIONS = {
   giving: [
-    { id: "features", label: "Features" },
-    { id: "download", label: "Download" },
-    { id: "churches", label: "For Churches" },
+    { id: "products", label: "Products" },
+    { id: "growth-features", label: "Growth" },
+    { id: "giving-features", label: "Giving" },
+    { to: "/projects", page: "projects", label: "Projects" },
+    { to: "/jobs", page: "jobs", label: "Church Jobs" },
+    { id: "pricing", label: "Pricing" },
+    { id: "security", label: "Security" },
   ],
   growth: [
-    { id: "features", label: "Features" },
+    { id: "products", label: "Products" },
+    { id: "growth-features", label: "Growth" },
+    { id: "giving-features", label: "Giving" },
+    { to: "/projects", page: "projects", label: "Projects" },
+    { to: "/jobs", page: "jobs", label: "Church Jobs" },
     { id: "pricing", label: "Pricing" },
     { id: "security", label: "Security" },
   ],
@@ -73,7 +136,7 @@ const HEADER_SCROLL_OFFSET = 84;
 
 function isLandingRoutePath(pathname) {
   const path = String(pathname || "").trim();
-  return path === "/" || path === "/growth";
+  return path === "/" || path === "/growth" || path === "/pricing" || path === "/security" || path === "/projects";
 }
 
 function getShellProductForPath(pathname) {
@@ -83,6 +146,7 @@ function getShellProductForPath(pathname) {
     path === "/app" ||
     path.startsWith("/app/") ||
     path === "/members" ||
+    path === "/projects" ||
     path === "/about" ||
     path.startsWith("/g/") ||
     path.startsWith("/l/")
@@ -96,47 +160,139 @@ function getLandingNavSections(productId) {
   return LANDING_NAV_SECTIONS[productId] || LANDING_NAV_SECTIONS.growth;
 }
 
+function getLandingNavTarget(section, pageBasePath = "/") {
+  if (section?.to) return section.to;
+  return `${pageBasePath}#${section.id}`;
+}
+
+function isLandingNavActive(section, activeSection, pathname) {
+  if (section?.page) return activeSection === section.page || pathname === section.to;
+  return activeSection === section.id;
+}
+
 function getPageTitleForPath(pathname) {
   const path = String(pathname || "").trim();
   if (path === "/" || path === "/app" || path.startsWith("/app/")) return "Churpay | Giving App";
   if (path === "/growth" || path === "/pricing" || path === "/security") return "Churpay | Church Operating System";
+  if (path === "/projects") return "Churpay | Projects";
+  if (path === "/about") return "Churpay | About";
+  if (path === "/contact") return "Churpay | Contact";
+  if (path === "/book-demo") return "Churpay | Book a Demo";
+  if (path === "/jobs" || path.startsWith("/jobs/")) return "Churpay | Church Jobs";
+  if (path === "/careers") return "Churpay | Careers";
+  if (path === "/status") return "Churpay | Status";
+  if (path === "/delete-account") return "Churpay | Delete Account";
+  if (path === "/paystack-review") return "Churpay | Paystack Review";
+  if (path.startsWith("/legal/")) return "Churpay | Legal";
+  if (path === "/onboarding") return "Churpay | Church Onboarding";
   return "Churpay";
 }
 
-function getInstallPromptDismissedUntil() {
-  try {
-    const raw = Number(window.localStorage.getItem(INSTALL_PROMPT_STORAGE_KEY) || 0);
-    return Number.isFinite(raw) ? raw : 0;
-  } catch (_err) {
-    return 0;
+function getPageDescriptionForPath(pathname) {
+  const path = String(pathname || "").trim();
+  if (path === "/paystack-review") {
+    return "Churpay payment-provider review packet covering SaaS product, pricing, KYC checks, Paystack payment flow, disputes, and acceptable use.";
   }
-}
-
-function isInstallPromptDismissed() {
-  return getInstallPromptDismissedUntil() > Date.now();
-}
-
-function persistInstallPromptDismissal() {
-  try {
-    window.localStorage.setItem(INSTALL_PROMPT_STORAGE_KEY, String(Date.now() + INSTALL_PROMPT_DISMISS_MS));
-  } catch (_err) {
-    // Best-effort persistence only.
+  if (path === "/onboarding") {
+    return "Onboard your church to Churpay with church details, admin email verification, bank proof review, launch funds, and Growth plan selection.";
   }
+  if (path === "/pricing") return "Churpay pricing for church giving and Growth operations, including monthly and annual plan options.";
+  if (path === "/security") return "Churpay security, access control, payment review, and operational safeguards for churches.";
+  if (path === "/projects") return "Browse approved Churpay Projects and support verified church projects with your details or anonymously.";
+  if (path === "/jobs" || path.startsWith("/jobs/")) return "Browse church jobs posted by verified churches using Churpay.";
+  if (path === "/careers") return "Explore open roles at Churpay.";
+  if (path === "/book-demo") return "Book a Churpay demo for your church team.";
+  if (path === "/contact") return "Contact Churpay for onboarding, product questions, or support.";
+  if (path === "/about") return "Learn about Churpay and the church operations platform built for South African churches.";
+  if (path === "/legal/acceptable-use") return "Churpay acceptable use policy for lawful church giving, events, operations, and payment activity.";
+  if (path === "/legal/privacy") return "Churpay privacy policy for personal, church, transaction, and operational data.";
+  if (path === "/legal/terms") return "Churpay terms and conditions for churches, members, administrators, and platform users.";
+  return "ChurPay for giving. ChurPay Growth for church operations, finance, people, attendance, volunteers, events, and reporting.";
 }
 
-function isStandaloneDisplayMode() {
-  if (typeof window === "undefined") return false;
-  const standaloneMedia = typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches;
-  const iosStandalone = window.navigator?.standalone === true;
-  return !!standaloneMedia || !!iosStandalone;
+function setMetaContent(selector, value) {
+  if (typeof document === "undefined") return;
+  const node = document.querySelector(selector);
+  if (node) node.setAttribute("content", value);
 }
 
-function isIosSafariBrowser() {
-  if (typeof window === "undefined") return false;
-  const ua = String(window.navigator?.userAgent || "");
-  const isIos = /iphone|ipad|ipod/i.test(ua);
-  const isSafari = /safari/i.test(ua) && !/crios|fxios|edgios|opr\//i.test(ua);
-  return isIos && isSafari;
+function WhatsAppFloatingButton() {
+  return (
+    <a
+      className="whatsapp-float"
+      href={WHATSAPP_LINK}
+      target="_blank"
+      rel="noreferrer"
+      aria-label="Chat to Churpay on WhatsApp"
+    >
+      <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <path d="M16.04 3.2c-7.05 0-12.78 5.66-12.78 12.62 0 2.22.59 4.39 1.71 6.29L3.2 28.8l6.89-1.79a12.91 12.91 0 0 0 5.95 1.46c7.05 0 12.78-5.66 12.78-12.62S23.09 3.2 16.04 3.2Zm0 23.12c-1.91 0-3.78-.51-5.41-1.48l-.39-.23-4.09 1.06 1.09-3.9-.26-.4a10.25 10.25 0 0 1-1.57-5.55c0-5.77 4.73-10.47 10.54-10.47s10.54 4.7 10.54 10.47-4.73 10.5-10.54 10.5Zm5.78-7.85c-.32-.16-1.88-.92-2.17-1.02-.29-.11-.5-.16-.71.16-.21.31-.81 1.02-.99 1.23-.18.21-.37.24-.69.08-.32-.16-1.34-.49-2.55-1.56-.94-.83-1.58-1.86-1.77-2.17-.18-.32-.02-.49.14-.65.14-.14.32-.37.47-.55.16-.18.21-.31.32-.52.11-.21.05-.39-.03-.55-.08-.16-.71-1.69-.97-2.32-.25-.61-.52-.53-.71-.54h-.61c-.21 0-.55.08-.84.39-.29.32-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.23 3.36 5.39 4.71.75.32 1.34.51 1.8.65.76.24 1.45.2 1.99.12.61-.09 1.88-.76 2.14-1.49.26-.74.26-1.37.18-1.5-.08-.13-.29-.21-.61-.37Z" />
+      </svg>
+      <span>WhatsApp</span>
+    </a>
+  );
+}
+
+function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen = false, setMobileMenuOpen, onNavigate }) {
+  const location = useLocation();
+  const navSections = getLandingNavSections(getShellProductForPath(location.pathname));
+  const closeMenu = () => {
+    if (typeof setMobileMenuOpen === "function") setMobileMenuOpen(false);
+    if (typeof onNavigate === "function") onNavigate();
+  };
+  const setOpen = (next) => {
+    if (typeof setMobileMenuOpen === "function") setMobileMenuOpen(next);
+  };
+
+  return (
+    <nav className={`vm-nav${mobileMenuOpen ? " is-open" : ""}`}>
+      <div className="vm-nav-inner">
+        <Link to="/" className="vm-nav-brand" onClick={closeMenu}>
+          <img src="/assets/churpay-logo.png?v=20260509finalpng1" alt="Churpay" className="vm-nav-logo" />
+        </Link>
+        <div className="vm-nav-links vm-desktop-only">
+          {navSections.map((section) => (
+            <Link
+              key={section.id || section.to}
+              to={getLandingNavTarget(section, pageBasePath)}
+              className={isLandingNavActive(section, activeSection, location.pathname) ? "active" : ""}
+              onClick={closeMenu}
+            >
+              {section.label}
+            </Link>
+          ))}
+        </div>
+        <div className="vm-nav-cta">
+          <a href={ADMIN_PORTAL_URL} className="btn btn-ghost vm-desktop-only" onClick={closeMenu}>Log In</a>
+          <Link to="/book-demo" className="btn btn-ghost vm-desktop-only" onClick={closeMenu}>Book Demo</Link>
+          <Link to="/onboarding" className="btn btn-primary" onClick={closeMenu}>Get Started</Link>
+          <button
+            type="button"
+            className={`vm-mobile-menu-toggle vm-mobile-only${mobileMenuOpen ? " is-open" : ""}`}
+            aria-expanded={mobileMenuOpen}
+            aria-label="Toggle navigation"
+            onClick={() => setOpen(!mobileMenuOpen)}
+          >
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+        </div>
+      </div>
+      {mobileMenuOpen ? (
+        <div className="vm-mobile-panel">
+          {navSections.map((section) => (
+            <Link key={section.id || section.to} to={getLandingNavTarget(section, pageBasePath)} onClick={closeMenu}>
+              {section.label}
+            </Link>
+          ))}
+          <Link to="/book-demo" onClick={closeMenu}>Book Demo</Link>
+          <Link to="/onboarding" onClick={closeMenu}>Get Started</Link>
+          <a href={ADMIN_PORTAL_URL} onClick={closeMenu}>Open admin portal</a>
+        </div>
+      ) : null}
+    </nav>
+  );
 }
 
 function parseJsonSafe(raw) {
@@ -286,6 +442,33 @@ function formatJobDate(value) {
   return d.toLocaleDateString();
 }
 
+function buildJobShareUrl(job) {
+  const slug = String(job?.slug || "").trim();
+  const path = slug ? `/jobs/${encodeURIComponent(slug)}` : "/jobs";
+  const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://churpay.com";
+  return `${origin}${path}`;
+}
+
+async function shareJob(job) {
+  const url = buildJobShareUrl(job);
+  const title = job?.title || "ChurPay church job";
+  const text = [title, job?.churchName, job?.location].filter(Boolean).join(" · ");
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      await navigator.share({ title, text, url });
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      window.alert("Job link copied.");
+      return;
+    }
+  } catch (_err) {
+    return;
+  }
+  window.prompt("Copy this job link", url);
+}
+
 let googleAnalyticsScriptPromise = null;
 
 function loadGoogleAnalyticsScript(measurementId) {
@@ -400,7 +583,6 @@ function useAnalyticsIntegrations() {
   useEffect(() => {
     const applyConsent = () => {
       if (getStoredCookieConsent() !== COOKIE_CONSENT_ACCEPTED) return;
-      // Placeholder: Meta Pixel snippet entry point.
       if (window.__CHURPAY_META_INIT__) return;
       window.__CHURPAY_META_INIT__ = true;
     };
@@ -456,112 +638,48 @@ function ScreenshotImage({
   );
 }
 
-function InstallChurpayPrompt({ stacked }) {
-  const location = useLocation();
-  const [deferredPromptEvent, setDeferredPromptEvent] = useState(null);
-  const [dismissed, setDismissed] = useState(() => isInstallPromptDismissed());
-  const [standaloneMode, setStandaloneMode] = useState(() => isStandaloneDisplayMode());
-  const [iosGuideOpen, setIosGuideOpen] = useState(false);
-  const iosSafari = useMemo(() => isIosSafariBrowser(), []);
-  const eligibleRoute =
-    location.pathname === "/" || location.pathname.startsWith("/g/") || location.pathname.startsWith("/app/member");
-  const isMemberRoute = location.pathname.startsWith("/app/member");
-  const showInstallBanner = eligibleRoute && !dismissed && !standaloneMode && (Boolean(deferredPromptEvent) || iosSafari);
-
-  useEffect(() => {
-    const onBeforeInstallPrompt = (event) => {
-      event.preventDefault();
-      setDeferredPromptEvent(event);
-    };
-    const onAppInstalled = () => {
-      setDeferredPromptEvent(null);
-      setStandaloneMode(true);
-      setIosGuideOpen(false);
-    };
-    const onDisplayModeChange = () => setStandaloneMode(isStandaloneDisplayMode());
-    const media = typeof window.matchMedia === "function" ? window.matchMedia("(display-mode: standalone)") : null;
-
-    window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
-    window.addEventListener("appinstalled", onAppInstalled);
-    if (media) {
-      if (typeof media.addEventListener === "function") media.addEventListener("change", onDisplayModeChange);
-      else if (typeof media.addListener === "function") media.addListener(onDisplayModeChange);
-    }
-
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", onAppInstalled);
-      if (media) {
-        if (typeof media.removeEventListener === "function") media.removeEventListener("change", onDisplayModeChange);
-        else if (typeof media.removeListener === "function") media.removeListener(onDisplayModeChange);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!eligibleRoute) setIosGuideOpen(false);
-  }, [eligibleRoute]);
-
-  const onDismiss = () => {
-    persistInstallPromptDismissal();
-    setDismissed(true);
-    setIosGuideOpen(false);
-  };
-
-  async function onInstallClick() {
-    if (deferredPromptEvent) {
-      deferredPromptEvent.prompt();
-      await deferredPromptEvent.userChoice.catch(() => null);
-      setDeferredPromptEvent(null);
-      return;
-    }
-    if (iosSafari) setIosGuideOpen(true);
-  }
-
-  if (!showInstallBanner) return null;
-
+function VesselSiteFooter({ pageBasePath = "/" }) {
   return (
-    <>
-      <aside className={`install-cta${stacked ? " install-cta--stacked" : ""}`} role="region" aria-label="Install Churpay">
-        <div className="install-cta__copy">
-          <h4>{isMemberRoute ? "Install Churpay Member App" : "Install Churpay"}</h4>
-          <p>
-            {isMemberRoute
-              ? "Add this to your home screen for app-level access to Give, Church Life and Alerts."
-              : "Add Churpay to your home screen for faster giving access."}
-          </p>
-        </div>
-        <div className="install-cta__actions">
-          <button type="button" className="btn btn-primary" onClick={onInstallClick}>
-            Install Churpay
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={onDismiss}>
-            Not now
-          </button>
-        </div>
-      </aside>
-
-      {iosGuideOpen ? (
-        <div className="install-ios-guide" role="dialog" aria-modal="true" aria-label="Install Churpay on iPhone">
-          <div className="install-ios-guide__panel">
-            <h4>Add Churpay to Home Screen</h4>
-            <ol>
-              <li>Tap the Share icon in Safari.</li>
-              <li>Select Add to Home Screen.</li>
-              <li>Tap Add to finish install.</li>
-            </ol>
-            <div className="install-ios-guide__actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setIosGuideOpen(false)}>
-                Close
-              </button>
-              <button type="button" className="btn btn-primary" onClick={onDismiss}>
-                Got it
-              </button>
-            </div>
+    <footer className="vm-footer">
+      <div className="vm-container">
+        <div className="vm-footer-inner">
+          <div className="vm-footer-brand">
+            <img src="/assets/churpay-logo-light.png?v=20260509finalpng1" alt="Churpay" className="vm-footer-logo" />
+            <p>Giving for members. Operations for leaders. One platform built for South African churches.</p>
+          </div>
+          <div className="vm-footer-col">
+            <h4>Product</h4>
+            <Link to={`${pageBasePath}#products`}>ChurPay App</Link>
+            <Link to={`${pageBasePath}#growth-features`}>ChurPay Growth</Link>
+            <Link to={`${pageBasePath}#pricing`}>Pricing</Link>
+            <Link to={`${pageBasePath}#security`}>Security</Link>
+          </div>
+          <div className="vm-footer-col">
+            <h4>Churches</h4>
+            <Link to="/onboarding">Get Started</Link>
+            <Link to="/book-demo">Book a Demo</Link>
+            <Link to="/jobs">Church Jobs</Link>
+            <a href={ADMIN_PORTAL_URL}>Admin Portal</a>
+          </div>
+          <div className="vm-footer-col">
+            <h4>Company</h4>
+            <Link to="/about">About</Link>
+            <Link to="/careers">ChurPay Jobs</Link>
+            <Link to="/contact">Contact</Link>
+            <a href={WHATSAPP_LINK}>WhatsApp</a>
           </div>
         </div>
-      ) : null}
-    </>
+        <div className="vm-footer-bottom">
+          <span>&copy; {new Date().getFullYear()} Churpay. All rights reserved.</span>
+          <div>
+            <Link to="/legal/privacy">Privacy Policy</Link>
+            <Link to="/legal/terms">Terms of Service</Link>
+            <Link to="/legal/acceptable-use">Acceptable Use</Link>
+            <Link to="/paystack-review">Payment Review</Link>
+          </div>
+        </div>
+      </div>
+    </footer>
   );
 }
 
@@ -569,17 +687,15 @@ function Layout({ children }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cookieConsent, setCookieConsent] = useState(() => getStoredCookieConsent());
-  const [activeHomeSection, setActiveHomeSection] = useState("features");
+  const [activeHomeSection, setActiveHomeSection] = useState("products");
   const isAppRoute = location.pathname === "/app" || location.pathname.startsWith("/app/");
-  const isMemberAppRoute = location.pathname.startsWith("/app/member");
+  const isStandaloneAccessRoute = isAppRoute || location.pathname === "/members";
   const isHomeRoute = isLandingRoutePath(location.pathname);
+  const isSelfManagedVesselRoute = isHomeRoute;
   const activeShellProduct = getShellProductForPath(location.pathname);
   const landingNavSections = useMemo(() => getLandingNavSections(activeShellProduct), [activeShellProduct]);
   const landingNavSectionIds = useMemo(() => landingNavSections.map((item) => item.id), [landingNavSections]);
-  const homeNavBasePath = activeShellProduct === "growth" ? "/growth" : "/";
-  const shellPrimaryCta = activeShellProduct === "giving"
-    ? { to: "/app/member?mode=register", label: "Create Account" }
-    : { to: "/onboarding", label: "Start Trial" };
+  const homeNavBasePath = isHomeRoute ? location.pathname : "/";
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -587,7 +703,16 @@ function Layout({ children }) {
 
   useEffect(() => {
     if (typeof document === "undefined") return;
-    document.title = getPageTitleForPath(location.pathname);
+    const title = getPageTitleForPath(location.pathname);
+    const description = getPageDescriptionForPath(location.pathname);
+    const url = typeof window !== "undefined" ? window.location.href : "https://churpay.com";
+    document.title = title;
+    setMetaContent('meta[name="description"]', description);
+    setMetaContent('meta[property="og:title"]', title);
+    setMetaContent('meta[property="og:description"]', description);
+    setMetaContent('meta[property="og:url"]', url);
+    setMetaContent('meta[name="twitter:title"]', title);
+    setMetaContent('meta[name="twitter:description"]', description);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -614,8 +739,12 @@ function Layout({ children }) {
       setActiveHomeSection(hash);
       return;
     }
+    if (location.pathname === "/pricing" || location.pathname === "/security") {
+      setActiveHomeSection(location.pathname.replace("/", ""));
+      return;
+    }
     setActiveHomeSection(landingNavSectionIds[0] || "");
-  }, [isHomeRoute, landingNavSectionIds, location.hash]);
+  }, [isHomeRoute, landingNavSectionIds, location.hash, location.pathname]);
 
   useEffect(() => {
     if (!isHomeRoute) return;
@@ -646,8 +775,6 @@ function Layout({ children }) {
   }, [isHomeRoute, landingNavSectionIds]);
 
   const showCookieBanner = !cookieConsent;
-  const closeMobileMenu = () => setMobileMenuOpen(false);
-  const getHomeNavClassName = (sectionId) => (isHomeRoute && activeHomeSection === sectionId ? "active" : "");
   const onAcceptCookies = () => {
     persistCookieConsent(COOKIE_CONSENT_ACCEPTED);
     setCookieConsent(COOKIE_CONSENT_ACCEPTED);
@@ -659,84 +786,55 @@ function Layout({ children }) {
     window.dispatchEvent(new Event("churpay-cookie-consent"));
   };
 
-  if (isMemberAppRoute) {
+  if (isStandaloneAccessRoute) {
     return (
       <div className="site-shell app-shell">
         <main className="app-shell-main">{children}</main>
-        <InstallChurpayPrompt stacked={false} />
+      </div>
+    );
+  }
+
+  if (isSelfManagedVesselRoute) {
+    return (
+      <div className="site-shell vessel-shell">
+        <main>{children}</main>
+        <WhatsAppFloatingButton />
+        {showCookieBanner ? (
+          <aside className="cookie-banner" role="region" aria-label="Cookie consent">
+            <div className="cookie-banner__content">
+              <h4>Cookie consent</h4>
+              <p>
+                We use essential cookies for security and reliability, plus optional analytics cookies to improve Churpay.
+                See our <Link to="/legal/privacy">Privacy Policy</Link> and <Link to="/legal/terms">Terms</Link>.
+              </p>
+            </div>
+            <div className="cookie-banner__actions">
+              <button type="button" className="btn btn-ghost" onClick={onRejectNonEssentialCookies}>
+                Essential only
+              </button>
+              <button type="button" className="btn btn-primary" onClick={onAcceptCookies}>
+                Accept all
+              </button>
+            </div>
+          </aside>
+        ) : null}
       </div>
     );
   }
 
   return (
-    <div className="site-shell">
-      <header className={`top-nav${mobileMenuOpen ? " is-open" : ""}`}>
-        <div className="top-nav-inner">
-          <Link className="brand-link" to="/">
-            <img src="/assets/churpay-logo.svg" alt="Churpay" className="brand-logo" />
-          </Link>
-          <button
-            type="button"
-            className={`menu-toggle${mobileMenuOpen ? " is-open" : ""}`}
-            aria-expanded={mobileMenuOpen}
-            aria-controls="topNavPanel"
-            aria-label="Toggle navigation"
-            onClick={() => setMobileMenuOpen((value) => !value)}
-          >
-            <span></span>
-            <span></span>
-            <span></span>
-          </button>
-          <div id="topNavPanel" className={`top-nav-panel${mobileMenuOpen ? " is-open" : ""}`}>
-            <nav className="nav-links">
-              {landingNavSections.map((section) => (
-                <Link
-                  key={section.id}
-                  to={`${homeNavBasePath}#${section.id}`}
-                  className={getHomeNavClassName(section.id)}
-                  onClick={() => {
-                    setActiveHomeSection(section.id);
-                    closeMobileMenu();
-                  }}
-                >
-                  {section.label}
-                </Link>
-              ))}
-              {activeShellProduct === "giving" ? (
-                <Link to="/growth" onClick={closeMobileMenu}>ChurPay Growth</Link>
-              ) : (
-                <Link to="/" onClick={closeMobileMenu}>ChurPay</Link>
-              )}
-              <a href="https://api.churpay.com/admin/" onClick={closeMobileMenu}>Login</a>
-            </nav>
-            <div className="nav-cta-group">
-              <Link to={shellPrimaryCta.to} className="btn btn-primary" onClick={closeMobileMenu}>{shellPrimaryCta.label}</Link>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className={`site-shell vessel-shell${isHomeRoute ? "" : " vessel-shell--content"}`}>
+      <MarketingNav
+        pageBasePath={homeNavBasePath}
+        activeSection={isHomeRoute ? activeHomeSection : ""}
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+      />
 
       <main>{children}</main>
 
-      <footer className="site-footer">
-        <div className="footer-minimal">
-          <div className="footer-brand">
-            <img src="/assets/churpay-logo.svg" alt="Churpay" className="footer-logo" />
-            <p>Giving for members. Operations for churches.</p>
-          </div>
-          <nav className="footer-links" aria-label="Footer">
-            <Link to="/legal/privacy">Privacy</Link>
-            <Link to="/legal/terms">Terms</Link>
-            <Link to="/security">Security</Link>
-            <a href="mailto:support@churpay.com">Support</a>
-            <a href="https://api.churpay.com/admin/">Church login</a>
-          </nav>
-          <p className="footer-copy">© {new Date().getFullYear()} Churpay</p>
-        </div>
-      </footer>
-
-      <InstallChurpayPrompt stacked={showCookieBanner} />
-
+      <VesselSiteFooter />
+      <WhatsAppFloatingButton />
       {showCookieBanner ? (
         <aside className="cookie-banner" role="region" aria-label="Cookie consent">
           <div className="cookie-banner__content">
@@ -803,7 +901,7 @@ const HOME_SOLUTION_PILLARS = [
 ];
 
 const HOME_SECURITY_POINTS = [
-  "Payments processed by PayFast",
+  "Payments processed by Paystack",
   "Encrypted data in transit",
   "Strict role-based permissions",
   "Full audit logs",
@@ -813,7 +911,7 @@ const HOME_SECURITY_POINTS = [
 
 const HOME_MONEY_FLOW_STEPS = [
   "Member gives via ChurPay",
-  "PayFast processes securely",
+  "Paystack processes securely",
   "Funds settle to your church bank",
   "Dashboard updates instantly",
 ];
@@ -964,24 +1062,24 @@ const GROWTH_MODULE_SPOTLIGHT = HOME_MODULE_RAIL.filter((module) =>
 
 const HOME_FAQS = [
   {
+    question: "Which ChurPay tier should our church choose?",
+    answer: "Starter is for simple giving. Growth includes Starter and adds the full church operating system. Church+ includes Growth and adds advanced finance, larger limits, team permissions, and priority onboarding. Enterprise includes Church+ and adds custom onboarding, dedicated support, negotiated fees, migration assistance, and custom reporting.",
+  },
+  {
+    question: "What changes between Starter, Growth, Church+, and Enterprise?",
+    answer: "The tiers build on each other. Starter is R2.50 + 1.5%, Growth includes Starter at R2.50 + 1.25%, Church+ includes Growth at R2.50 + 1%, and Enterprise includes Church+ at R2.50 + 0.75%.",
+  },
+  {
     question: "Is our money safe?",
-    answer: "Payments are processed by PayFast. ChurPay records transaction metadata and provides a full audit trail for church administrators.",
+    answer: "Payments are processed by Paystack. ChurPay records transaction metadata and provides a full audit trail for church administrators.",
   },
   {
-    question: "Who controls the church account?",
-    answer: "Your church controls admin users and permissions through role-based access, so finance and ministry leaders only see what they are authorized to access.",
-  },
-  {
-    question: "Can multiple leaders access ChurPay?",
-    answer: "Yes. You can grant access across finance, pastoral, and volunteer teams with scoped permissions and action logs.",
-  },
-  {
-    question: "What happens if we cancel?",
-    answer: "You can cancel your subscription and retain exportable records for reconciliation and governance workflows.",
+    question: "Can we move to another tier later?",
+    answer: "Yes. A church can start with Starter or Growth and move up when the team, reporting, support, onboarding, or migration needs grow. Moving up keeps the previous tier features and adds the next tier.",
   },
   {
     question: "Do members need to download an app?",
-    answer: "Members currently use the ChurPay PWA in testing, and native mobile apps are coming after the testing phase.",
+    answer: "Yes. Members use the native iOS and Android apps, while church teams use the admin portal on the web.",
   },
   {
     question: "How quickly can we get started?",
@@ -999,13 +1097,13 @@ const HOME_PRODUCT_MODES = {
       "ChurPay is the giving app for members and guests: QR giving, recurring donations, saved giving history, and fast fund selection without admin friction.",
     primaryCta: {
       to: "/app",
-      label: "Open ChurPay",
+      label: "Open Admin Portal",
     },
     secondaryCta: {
-      to: "/app/member?mode=register",
-      label: "Create Giving Account",
+      to: "/growth",
+      label: "View ChurPay Growth",
     },
-    trustTags: ["QR Giving", "Recurring", "iOS + Android", "Installable PWA"],
+    trustTags: ["QR Giving", "Recurring", "iOS + Android", "Fast checkout"],
     statusCardLabel: "Giving App Activity",
     statusBadge: "Live",
     statusMetrics: [
@@ -1070,9 +1168,9 @@ const CHURPAY_MARKETING_SCREENS = [
     id: "confirm",
     flowLabel: "Confirm payment",
     title: "Confirm payment",
-    copy: "Before checkout, members review totals and choose PayFast or recurring options.",
+    copy: "Before checkout, members review totals and choose Paystack, saved card, or recurring options.",
     image: "/images/churpay/churpay-app-05-confirm.png",
-    alt: "ChurPay confirm payment iPhone screen with fund, donation total, and PayFast actions",
+    alt: "ChurPay confirm payment iPhone screen with fund, donation total, and Paystack actions",
   },
   {
     id: "cash-saved",
@@ -1110,13 +1208,13 @@ const CHURPAY_HOW_IT_WORKS = [
 const GIVING_TRUST_POINTS = [
   "Fast mobile giving for members and guests",
   "Recurring gifts, fund selection, and giving history",
-  "PayFast checkout with receipts and church records",
+  "Paystack checkout with receipts and church records",
 ];
 
 const GIVING_FAQS = [
   {
     question: "Do members need to download an app?",
-    answer: "Members can use ChurPay as an installable web app today, and the site clearly shows iOS and Android availability.",
+    answer: "Yes. Members use the native iOS and Android apps, while church teams use the admin portal on the web.",
   },
   {
     question: "Can guests give without a long setup?",
@@ -1124,7 +1222,7 @@ const GIVING_FAQS = [
   },
   {
     question: "How does payment security work?",
-    answer: "Payments are processed securely by PayFast while ChurPay records the transaction details your church needs.",
+    answer: "Payments are processed securely by Paystack while ChurPay records the transaction details your church needs.",
   },
   {
     question: "Can churches use QR codes and recurring giving?",
@@ -1143,7 +1241,7 @@ const GROWTH_HERO_OPERATIONAL_SIGNALS = [
   },
   {
     label: "Onboarding",
-    value: "14-day guided trial",
+    value: "30-day guided trial",
   },
 ];
 
@@ -1159,166 +1257,827 @@ function PhoneMockup({ src, alt, className = "", loading = "lazy", decoding = "a
   );
 }
 
-function HomePage() {
-  const givingMode = HOME_PRODUCT_MODES.giving;
-  const heroScreen = CHURPAY_MARKETING_SCREENS.find((screen) => screen.id === "splash") || CHURPAY_MARKETING_SCREENS[0];
-  const heroPosterScreen = CHURPAY_MARKETING_SCREENS.find((screen) => screen.id === "sign-in") || CHURPAY_MARKETING_SCREENS[0];
-  const heroSignals = [
-    { label: "Sign in", value: "Secure member access" },
-    { label: "Choose fund", value: "Fast, guided giving" },
-    { label: "PayFast", value: "Trusted checkout" },
-  ];
+function VesselFeatureIcon({ name }) {
+  const icon = String(name || "").trim().toLowerCase();
+  const shared = {
+    width: "18",
+    height: "18",
+    viewBox: "0 0 24 24",
+    fill: "none",
+    xmlns: "http://www.w3.org/2000/svg",
+    "aria-hidden": "true",
+  };
+  const stroke = {
+    stroke: "currentColor",
+    strokeWidth: "1.8",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+  };
+
+  if (icon === "funds") {
+    return (
+      <svg {...shared}>
+        <path {...stroke} d="M12 3l7 4v10l-7 4-7-4V7l7-4z" />
+      </svg>
+    );
+  }
+  if (icon === "recurring") {
+    return (
+      <svg {...shared}>
+        <path {...stroke} d="M12 5v14" />
+        <path {...stroke} d="M5 12h14" />
+      </svg>
+    );
+  }
+  if (icon === "checkout") {
+    return (
+      <svg {...shared}>
+        <rect {...stroke} x="5" y="7" width="14" height="10" rx="2.5" />
+        <path {...stroke} d="M5 11h14" />
+      </svg>
+    );
+  }
+  if (icon === "qr") {
+    return (
+      <svg {...shared}>
+        <rect {...stroke} x="5" y="5" width="14" height="14" rx="2" />
+        <path {...stroke} d="M8 9h3M8 12h3M13 12h3M13 15h3" />
+      </svg>
+    );
+  }
+  if (icon === "profiles") {
+    return (
+      <svg {...shared}>
+        <path {...stroke} d="M12 13a4 4 0 100-8 4 4 0 000 8z" />
+        <path {...stroke} d="M6.5 19a5.5 5.5 0 0111 0" />
+      </svg>
+    );
+  }
+  if (icon === "finance") {
+    return (
+      <svg {...shared}>
+        <path {...stroke} d="M6 17V11" />
+        <path {...stroke} d="M12 17V7" />
+        <path {...stroke} d="M18 17v-4" />
+        <path {...stroke} d="M4.5 17.5h15" />
+      </svg>
+    );
+  }
+  if (icon === "members") {
+    return (
+      <svg {...shared}>
+        <path {...stroke} d="M9 12a3 3 0 100-6 3 3 0 000 6z" />
+        <path {...stroke} d="M16.5 11a2.5 2.5 0 100-5 2.5 2.5 0 000 5z" />
+        <path {...stroke} d="M4.5 19a4.5 4.5 0 019 0" />
+        <path {...stroke} d="M13.5 18.5c.3-2 1.6-3.4 3.8-4" />
+      </svg>
+    );
+  }
+  if (icon === "attendance") {
+    return (
+      <svg {...shared}>
+        <rect {...stroke} x="5" y="6" width="14" height="13" rx="2.5" />
+        <path {...stroke} d="M8 4v4M16 4v4M5 10h14" />
+        <path {...stroke} d="M9 13h2M13 13h2M9 16h6" />
+      </svg>
+    );
+  }
+  if (icon === "volunteers") {
+    return (
+      <svg {...shared}>
+        <path {...stroke} d="M12 14a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />
+        <path {...stroke} d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+    );
+  }
+  if (icon === "services") {
+    return (
+      <svg {...shared}>
+        <path {...stroke} d="M6 8h12" />
+        <path {...stroke} d="M6 12h12" />
+        <path {...stroke} d="M6 16h8" />
+        <path {...stroke} d="M6 5h12a1 1 0 011 1v12a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1z" />
+      </svg>
+    );
+  }
+  if (icon === "insights") {
+    return (
+      <svg {...shared}>
+        <path {...stroke} d="M5 17l4-4 3 2 6-7" />
+        <path {...stroke} d="M5 19h14" />
+      </svg>
+    );
+  }
+  if (icon === "cash") {
+    return (
+      <svg {...shared}>
+        <circle {...stroke} cx="12" cy="12" r="7" />
+        <path {...stroke} d="M12 8.5v7M9.5 10.5c0-1 1-2 2.5-2s2.5.8 2.5 2-1 1.7-2.5 2-2.5 1-2.5 2 1 2 2.5 2 2.5-1 2.5-2" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...shared}>
+      <circle {...stroke} cx="12" cy="12" r="7" />
+    </svg>
+  );
+}
+
+const VESSEL_GROWTH_FEATURES = [
+  {
+    icon: "finance",
+    title: "Finance dashboard",
+    copy: "See giving totals, fund movement, statements, and financial visibility in one clear operating layer.",
+  },
+  {
+    icon: "members",
+    title: "Member management",
+    copy: "Keep profiles, households, pastoral context, and follow-up in one church record system.",
+  },
+  {
+    icon: "attendance",
+    title: "Attendance tracking",
+    copy: "Capture services, headcounts, check-ins, and trends without spreadsheets and side lists.",
+  },
+  {
+    icon: "volunteers",
+    title: "Volunteer coordination",
+    copy: "Run teams, schedules, reminders, and ministry coverage from a single shared workspace.",
+  },
+  {
+    icon: "services",
+    title: "Services & events",
+    copy: "Plan services, manage events, and run real check-in workflows from one connected portal.",
+  },
+  {
+    icon: "insights",
+    title: "Growth insights",
+    copy: "Turn giving, attendance, and engagement into simple reports leadership can actually use.",
+  },
+];
+
+const VESSEL_GIVING_FEATURES = [
+  {
+    icon: "funds",
+    title: "Fund selection",
+    copy: "Members give to the right fund quickly with a clear, church-specific giving flow.",
+  },
+  {
+    icon: "recurring",
+    title: "Recurring giving",
+    copy: "Set weekly, monthly, quarterly, or annual recurring gifts without extra admin steps.",
+  },
+  {
+    icon: "checkout",
+    title: "Paystack checkout",
+    copy: "Secure payments, receipts, and reliable transaction records built around South African churches.",
+  },
+  {
+    icon: "qr",
+    title: "QR code giving",
+    copy: "Display one QR code in service and let members jump straight into the right giving flow.",
+  },
+  {
+    icon: "profiles",
+    title: "Member profiles",
+    copy: "Keep giving history, receipts, and church context in one profile members can trust.",
+  },
+  {
+    icon: "cash",
+    title: "Cash recording",
+    copy: "Record in-person giving so finance teams get one complete picture instead of split books.",
+  },
+];
+
+const VESSEL_FAQS = [
+  {
+    question: "How do Starter, Growth, Church+, and Enterprise differ?",
+    answer: "Starter covers basic giving records, QR links, receipts, members, simple finance, and basic statements. Growth includes Starter and adds day-to-day accounting controls like expense correction, cash verification, other income, recurring overview, statement import, budgets, receipts, projects, care, prayer, attendance, and broadcasts. Church+ includes Growth and adds governance workflows like audit logs, bank reconciliation, approvals, pledges, advanced exports, and larger limits. Enterprise includes Church+ and adds VAT support where needed, custom reports, migration assistance, custom onboarding, dedicated support, and negotiated fees.",
+  },
+  {
+    question: "Do members use the website?",
+    answer: "No. Members use the native iOS and Android apps. The web experience is for church teams inside the admin portal.",
+  },
+  {
+    question: "How does payment security work?",
+    answer: "Payments are processed through Paystack while ChurPay records the transaction details and reporting your church needs.",
+  },
+  {
+    question: "Can we start with giving and upgrade later?",
+    answer: "Yes. Churches can start with Starter or Growth and move to Church+ or Enterprise when they need larger limits, advanced finance, stronger support, migration assistance, or dedicated onboarding.",
+  },
+  {
+    question: "Is ChurPay built for South African churches?",
+    answer: "Yes. ChurPay supports Rand-based giving, Paystack processing, and local church workflows from giving through operations.",
+  },
+];
+
+const PLATFORM_STATS_PLACEHOLDER = [
+  { key: "givingProcessed", value: "—", amount: null, format: "zarCompact", label: "Giving processed" },
+  { key: "membersManaged", value: "—", amount: null, format: "compact", label: "Members managed" },
+  { key: "avgWeeklyAttendance", value: "—", amount: null, format: "compact", label: "Avg. weekly attendance" },
+  { key: "southAfricanBuilt", value: "100%", amount: 100, format: "percent", label: "South African built" },
+];
+
+const FEATURED_CHURCH_LOGOS_PLACEHOLDER = [
+  { id: "logo-placeholder-1", name: "Partner church", logoUrl: "/assets/brand/churpay-mark.png" },
+  { id: "logo-placeholder-2", name: "Churpay church", logoUrl: "/assets/brand/churpay-mark.png" },
+  { id: "logo-placeholder-3", name: "Growth church", logoUrl: "/assets/brand/churpay-mark.png" },
+];
+
+function formatCompactStatNumber(value) {
+  const amount = Number(value || 0);
+  if (!Number.isFinite(amount) || amount <= 0) return "0";
+  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1).replace(/\.0$/, "")}M+`;
+  if (amount >= 1_000) return `${Math.floor(amount / 1_000)}k+`;
+  return String(Math.round(amount));
+}
+
+function formatAnimatedStatValue(value, format, fallback) {
+  if (value == null || !Number.isFinite(Number(value))) return fallback || "—";
+  if (format === "zarCompact") {
+    const amount = Number(value || 0);
+    if (amount >= 1_000_000) return `R ${(amount / 1_000_000).toFixed(1).replace(/\.0$/, "")}M+`;
+    if (amount >= 1_000) return `R ${Math.floor(amount / 1_000)}k+`;
+    return `R ${Math.round(amount).toLocaleString("en-ZA")}`;
+  }
+  if (format === "percent") return `${Math.round(Number(value))}%`;
+  return formatCompactStatNumber(value);
+}
+
+function normalizePlatformStats(stats) {
+  if (!Array.isArray(stats)) return PLATFORM_STATS_PLACEHOLDER;
+  const byKey = new Map(stats.map((item) => [String(item?.key || ""), item]));
+  return PLATFORM_STATS_PLACEHOLDER.map((fallback) => {
+    const item = byKey.get(fallback.key);
+    const value = String(item?.value || "").trim();
+    const label = String(item?.label || "").trim();
+    const amount = Number(item?.amount);
+    return {
+      key: fallback.key,
+      value: value || fallback.value,
+      amount: Number.isFinite(amount) ? amount : fallback.amount,
+      format: String(item?.format || fallback.format || "compact"),
+      label: label || fallback.label,
+    };
+  });
+}
+
+function AnimatedPlatformStatValue({ stat, active }) {
+  const target = Number(stat.amount);
+  const [displayValue, setDisplayValue] = useState(() => (
+    Number.isFinite(target)
+      ? formatAnimatedStatValue(0, stat.format, stat.value)
+      : stat.value
+  ));
+
+  useEffect(() => {
+    if (!Number.isFinite(target)) {
+      setDisplayValue(stat.value);
+      return undefined;
+    }
+    if (!active) {
+      setDisplayValue(formatAnimatedStatValue(0, stat.format, stat.value));
+      return undefined;
+    }
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduceMotion) {
+      setDisplayValue(formatAnimatedStatValue(target, stat.format, stat.value));
+      return undefined;
+    }
+
+    let frame = 0;
+    const start = performance.now();
+    const duration = 2200;
+    const animate = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayValue(formatAnimatedStatValue(target * eased, stat.format, stat.value));
+      if (progress < 1) frame = window.requestAnimationFrame(animate);
+    };
+    frame = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(frame);
+  }, [active, stat.format, stat.value, target]);
+
+  return <span className="vm-stat-value">{displayValue}</span>;
+}
+
+function formatProjectMoney(value) {
+  const n = Number(value || 0);
+  return `R ${Number.isFinite(n) ? n.toFixed(2) : "0.00"}`;
+}
+
+function buildProjectGivePath(project, anonymous = false) {
+  const joinCode = String(project?.joinCode || "").trim().toUpperCase();
+  const fundCode = String(project?.fundCode || "").trim();
+  if (!joinCode) return "/g/launch";
+  const params = new URLSearchParams();
+  if (fundCode) params.set("fund", fundCode);
+  if (project?.slug) params.set("project", String(project.slug));
+  if (anonymous) params.set("anonymous", "1");
+  const qs = params.toString();
+  return `/g/${encodeURIComponent(joinCode)}${qs ? `?${qs}` : ""}`;
+}
+
+function buildProjectShareUrl(project) {
+  const path = buildProjectGivePath(project, false);
+  if (/^https?:\/\//i.test(path)) return path;
+  const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://churpay.com";
+  return `${origin}${path}`;
+}
+
+async function shareProject(project) {
+  const url = buildProjectShareUrl(project);
+  const title = project?.title || "ChurPay project";
+  const text = [title, project?.churchName, project?.summary].filter(Boolean).join(" · ");
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      await navigator.share({ title, text, url });
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      window.alert("Project link copied.");
+      return;
+    }
+  } catch (_err) {
+    return;
+  }
+  window.prompt("Copy this project link", url);
+}
+
+function ProjectGrid({ projects }) {
+  return (
+    <div className="vm-projects-grid">
+      {projects.map((project) => {
+        const images = Array.isArray(project.imageUrls) ? project.imageUrls : [];
+        const imageUrl = project.coverImageUrl || images[0] || "";
+        const target = Number(project.targetAmount || 0);
+        const raised = Number(project.raisedAmount || 0);
+        const progress = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : null;
+        return (
+          <article key={project.id || project.slug || project.title} className="vm-project-card">
+            <div className="vm-project-media">
+              {imageUrl ? <img src={imageUrl} alt={project.title} loading="lazy" /> : <span>{project.churchName || "Churpay project"}</span>}
+            </div>
+            <div className="vm-project-body">
+              <span className="vm-project-church">{project.churchName || "Churpay church"}</span>
+              <h3>{project.title}</h3>
+              <p>{project.summary}</p>
+              <div className="vm-project-progress" aria-label="Project funding progress">
+                <div style={{ width: `${progress ?? 0}%` }} />
+              </div>
+              <div className="vm-project-money">
+                <span>{formatProjectMoney(raised)} raised</span>
+                <span>{target > 0 ? `${formatProjectMoney(target)} target` : "Open target"}</span>
+              </div>
+              <div className="vm-project-actions">
+                <Link to={buildProjectGivePath(project, false)} className="btn btn-primary">Give with details</Link>
+                <Link to={buildProjectGivePath(project, true)} className="btn btn-ghost">Give anonymous</Link>
+                <button type="button" className="btn btn-ghost" onClick={() => shareProject(project)}>Share project</button>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function ProjectsPage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    fetch(`${API_BASE}/api/public/projects?limit=24`, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("projects"))))
+      .then((payload) => {
+        if (cancelled) return;
+        const rows = Array.isArray(payload?.projects) ? payload.projects : [];
+        setProjects(rows.filter((project) => project?.title && project?.joinCode));
+      })
+      .catch(() => {
+        if (!cancelled) setError("We could not load projects right now.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
-    <div className="home-v3 home-v3-giving">
-      <section className="section home-v3-hero home-v3-hero--giving home-scroll-anchor" id="top">
-        <span id="download" className="home-v3-anchor-point" aria-hidden="true" />
-
-        <div className="home-v3-hero-copy home-v3-hero-copy--plain home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
-          <span className="home-v3-kicker">{givingMode.kicker}</span>
-          <p className="home-v3-micro">{givingMode.micro}</p>
-          <h1>{givingMode.title}</h1>
-          <p className="home-v3-lead">{givingMode.lead}</p>
-          <div className="home-v3-hero-actions">
-            <Link className="btn btn-primary" to={givingMode.primaryCta.to}>{givingMode.primaryCta.label}</Link>
-            <Link className="btn btn-ghost" to={givingMode.secondaryCta.to}>{givingMode.secondaryCta.label}</Link>
-            <Link className="btn btn-ghost" to="/growth">See ChurPay Growth</Link>
+    <div className="vm-page vm-projects-page">
+      <MarketingNav
+        pageBasePath="/"
+        activeSection="projects"
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+      />
+      <main>
+        <section className="vm-section vm-projects-hero">
+          <div className="vm-container">
+            <div className="vm-section-head vm-projects-page-head">
+              <span className="vm-section-index">Projects</span>
+              <h1>Support verified church projects.</h1>
+              <p>Browse approved Churpay Projects and give directly to church projects with your details or anonymously.</p>
+            </div>
           </div>
-          <div className="home-v3-trust-grid">
-            {givingMode.trustTags.map((tag) => (
-              <span key={tag}>{tag}</span>
+        </section>
+        <section className="vm-section vm-projects-section">
+          <div className="vm-container">
+            {loading ? <p className="vm-projects-state">Loading approved projects...</p> : null}
+            {!loading && error ? <p className="vm-projects-state">{error}</p> : null}
+            {!loading && !error && !projects.length ? (
+              <p className="vm-projects-state">No approved public projects are live yet.</p>
+            ) : null}
+            {projects.length ? <ProjectGrid projects={projects} /> : null}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function VesselMarketingPage({ initialSection = "" }) {
+  const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [platformStats, setPlatformStats] = useState(PLATFORM_STATS_PLACEHOLDER);
+  const [featuredChurchLogos, setFeaturedChurchLogos] = useState([]);
+  const [statsInView, setStatsInView] = useState(false);
+  const statsSectionRef = useRef(null);
+  const pageBasePath = ["/growth", "/pricing", "/security"].includes(location.pathname) ? location.pathname : "/";
+
+  useEffect(() => {
+    const targetId = String(location.hash || "").replace(/^#/, "").trim() || String(initialSection || "").trim();
+    if (!targetId) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const node = document.getElementById(targetId);
+      if (!node) return;
+      const top = node.getBoundingClientRect().top + window.scrollY - HEADER_SCROLL_OFFSET;
+      window.scrollTo({ top: Math.max(top, 0), behavior: "auto" });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [initialSection, location.hash, location.pathname]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadStats = () => {
+      fetch(`${API_BASE}/api/public/platform-stats`, { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((payload) => {
+          if (!cancelled && payload?.stats) {
+            setPlatformStats(normalizePlatformStats(payload.stats));
+          }
+        })
+        .catch(() => {});
+    };
+    loadStats();
+    const timer = window.setInterval(loadStats, 300000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const node = statsSectionRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setStatsInView(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setStatsInView(true);
+      },
+      { threshold: 0.35 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_BASE}/api/public/churches/logos?limit=18`, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        if (cancelled) return;
+        const rows = Array.isArray(payload?.churches) ? payload.churches : [];
+        setFeaturedChurchLogos(
+          rows
+            .map((church) => ({
+              id: String(church?.id || church?.name || "").trim(),
+              name: String(church?.name || "Churpay church").trim(),
+              logoUrl: String(church?.logoUrl || "").trim(),
+            }))
+            .filter((church) => church.id && church.logoUrl)
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const activeMarketingSection = String(location.hash || "").replace(/^#/, "").trim()
+    || String(initialSection || "").trim()
+    || (location.pathname === "/pricing" ? "pricing" : location.pathname === "/security" ? "security" : "products");
+
+  return (
+    <div className="vm-page">
+      <MarketingNav
+        pageBasePath={pageBasePath}
+        activeSection={activeMarketingSection}
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+      />
+
+      <section className="vm-hero">
+        <div className="vm-container">
+          <div className="vm-hero-grid">
+            <div className="vm-hero-copy">
+              <span className="vm-hero-kicker">Church giving, made simple</span>
+              <h1>Give fast. Run church smarter.</h1>
+              <p className="vm-hero-lead">ChurPay gives members a clean app for tithes, offerings, and receipts. ChurPay Growth gives leaders one workspace for finance, people, services, and care.</p>
+              <div className="vm-hero-actions">
+                <Link to="/onboarding" className="btn btn-ghost">Start 30-Day Trial</Link>
+                <a href={ADMIN_PORTAL_URL} className="btn btn-primary">Open ChurPay</a>
+              </div>
+              <div className="vm-hero-trust">
+                <span>Secure checkout</span>
+                <span>iOS &amp; Android</span>
+                <span>Church records</span>
+                <span>Growth workspace</span>
+              </div>
+            </div>
+            <div className="vm-hero-visual vm-hero-visual--photo" aria-label="A member using ChurPay on a phone">
+              <img
+                src="/assets/marketing/churpay-hero-member.jpg?v=20260509web1"
+                alt="A smiling member using ChurPay on a phone"
+                className="vm-hero-person"
+              />
+              <div className="vm-hero-payment-card vm-card-received">
+                <span>Giving received</span>
+                <strong>R 2,400</strong>
+                <em>General Tithe · Today</em>
+              </div>
+              <div className="vm-hero-payment-card vm-card-users">
+                <strong>175</strong>
+                <span>Checked in this Sunday</span>
+              </div>
+              <div className="vm-hero-voucher">
+                <strong>30 days</strong>
+                <span>free Growth trial</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="vm-church-logo-strip" aria-label="Churches using Churpay">
+        <div className="vm-container">
+          <p>Churches using Churpay</p>
+          <div className="vm-church-logo-row">
+            {(featuredChurchLogos.length ? featuredChurchLogos : FEATURED_CHURCH_LOGOS_PLACEHOLDER).map((church) => (
+              <div key={church.id} className="vm-church-logo-item" title={church.name || "Churpay church"}>
+                <img src={church.logoUrl} alt={church.name || "Churpay church"} loading="lazy" />
+              </div>
             ))}
           </div>
-          <p className="home-v3-proof-quote">ChurPay is the clean, mobile-first giving layer. Churches only need to explain one job: open the app and give.</p>
         </div>
+      </section>
 
-        <div className="home-v3-hero-media home-v3-reveal" style={{ "--home-v3-delay": "95ms" }}>
-          <div className="home-v3-hero-showcase" aria-label="ChurPay iPhone mockup preview">
-            <div className="home-v3-hero-phone-stage">
-              <PhoneMockup src={heroScreen.image} alt={heroScreen.alt} loading="eager" className="home-v3-phone-mockup--hero" />
-            </div>
-            <div className="home-v3-hero-signal-cloud" aria-hidden="true">
-              {heroSignals.map((signal) => (
-                <div key={signal.label} className="home-v3-hero-signal-chip">
-                  <strong>{signal.label}</strong>
-                  <span>{signal.value}</span>
+      <section className="vm-section" id="products">
+        <div className="vm-container">
+          <div className="vm-section-head">
+            <span className="vm-section-index">01</span>
+            <h2>Four products. One connected platform.</h2>
+            <p>Churches can start simple, then move into deeper operations as their team, reporting, and support needs grow.</p>
+          </div>
+          <div className="vm-split-grid vm-product-tier-grid" aria-label="Churpay products">
+            {[
+              {
+                title: "ChurPay Starter",
+                kicker: "Free monthly plan",
+                fee: "R2.50 + 1.5%",
+                copy: "Basic giving for churches that want QR links, receipts, member records, and a simple finance overview.",
+                features: ["Giving app", "QR links", "Receipts", "Member directory", "Simple finance overview"],
+                cta: "Open ChurPay",
+                href: ADMIN_PORTAL_URL,
+              },
+              {
+                title: "ChurPay Growth",
+                kicker: "R499/mo after trial",
+                fee: "R2.50 + 1.25%",
+                copy: "Everything in Starter, plus the full church operating system for recurring giving, statements, budgets, projects, care, attendance, and broadcasts.",
+                features: ["Everything in Starter", "Saved cards", "Recurring giving", "Statement import", "Budgets", "Projects", "Care and attendance"],
+                cta: "Start 30-Day Trial",
+                to: "/onboarding",
+                featured: true,
+              },
+              {
+                title: "ChurPay Church+",
+                kicker: "For larger ministry teams",
+                fee: "R2.50 + 1%",
+                copy: "Everything in Growth, plus more support for growing churches with advanced finance, audit exports, team permissions, priority onboarding, and larger limits.",
+                features: ["Everything in Growth", "Advanced finance", "Audit exports", "Team permissions", "Priority onboarding", "Larger limits"],
+                cta: "Talk to ChurPay",
+                to: "/contact",
+              },
+              {
+                title: "ChurPay Enterprise",
+                kicker: "Custom plan",
+                fee: "R2.50 + 0.75%",
+                copy: "Everything in Church+, plus a supported rollout for large churches and networks with custom onboarding, dedicated support, migration assistance, negotiated fees, and custom reporting.",
+                features: ["Everything in Church+", "Custom onboarding", "Dedicated support", "Negotiated fees", "Migration assistance", "Custom reporting", "Rollout support"],
+                cta: "Contact Sales",
+                to: "/contact",
+              },
+            ].map((product) => (
+              <article className={`vm-split-card vm-product-tier-card${product.featured ? " vm-split-card--accent" : ""}`} key={product.title}>
+                <span className="vm-split-kicker">{product.kicker}</span>
+                <h3>{product.title}</h3>
+                <p>{product.copy}</p>
+                <div className="vm-product-tier-fee">
+                  <span>Platform fee</span>
+                  <strong>{product.fee}</strong>
                 </div>
-              ))}
-            </div>
+                <ul className="vm-split-list">
+                  {product.features.map((feature) => (
+                    <li key={feature}>{feature}</li>
+                  ))}
+                </ul>
+                {product.to ? (
+                  <Link to={product.to} className="btn btn-primary">{product.cta}</Link>
+                ) : (
+                  <a href={product.href} className="btn btn-primary">{product.cta}</a>
+                )}
+              </article>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="section home-v3-action-stage home-scroll-anchor" id="features">
-        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
-          <span className="home-v3-section-index">01</span>
-          <h2>See ChurPay in Action</h2>
-          <p>A simple, secure giving experience for members and churches.</p>
-        </div>
-
-        <article className="home-v3-action-video-banner home-v3-reveal" style={{ "--home-v3-delay": "80ms" }}>
-          <figure className="home-v3-action-video-shell">
-            <video
-              className="home-v3-action-video"
-              controls
-              muted
-              playsInline
-              preload="metadata"
-              poster={heroPosterScreen.image}
-            >
-              <source src={CHURPAY_MARKETING_VIDEO_SRC} type="video/mp4" />
-              Your browser does not support the ChurPay marketing video.
-            </video>
-          </figure>
-          <p className="home-v3-action-video-note">
-            Marketing walkthrough: from login to giving confirmation and recorded cash.
-          </p>
-        </article>
-
-        <div className="home-v3-action-grid" aria-label="ChurPay product screens">
-          {CHURPAY_MARKETING_SCREENS.map((screen, index) => (
-            <figure
-              key={screen.image}
-              className={`home-v3-action-card home-v3-action-card--${index + 1} home-v3-reveal`}
-              style={{ "--home-v3-delay": `${index * 70 + 110}ms` }}
-            >
-              <PhoneMockup src={screen.image} alt={screen.alt} className="home-v3-action-shot" />
-              <figcaption className="home-v3-action-copy">
-                <span>Flow</span>
-                <strong>{screen.flowLabel}</strong>
-                <p>{screen.copy}</p>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-
-        <div className="home-v3-how-strip home-v3-reveal" style={{ "--home-v3-delay": "140ms" }}>
-          {CHURPAY_HOW_IT_WORKS.map((step, index) => (
-            <article key={step.title}>
-              <span>{String(index + 1).padStart(2, "0")}</span>
-              <strong>{step.title}</strong>
-              <p>{step.copy}</p>
-            </article>
-          ))}
+      <section className="vm-section" id="growth-features">
+        <div className="vm-container">
+          <div className="vm-section-head">
+            <span className="vm-section-index">02</span>
+            <h2>Run the church from one connected workspace.</h2>
+            <p>ChurPay Growth replaces spreadsheets, WhatsApp lists, and disconnected tools with one operating system built for church leaders.</p>
+          </div>
+          <div className="vm-features-grid">
+            {VESSEL_GROWTH_FEATURES.map((item) => (
+              <article key={item.title} className="vm-feature-card">
+                <div className="vm-feature-icon">
+                  <VesselFeatureIcon name={item.icon} />
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.copy}</p>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
-      <section className="section home-v3-bridge-section home-scroll-anchor" id="churches">
-        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
-          <span className="home-v3-section-index">02</span>
-          <h2>Clear for members. Useful for churches.</h2>
-          <p>ChurPay stays focused on giving, while ChurPay Growth handles the heavier operating-system work when you need it.</p>
+      <section className="vm-stats-section" ref={statsSectionRef}>
+        <div className="vm-container">
+          <div className="vm-stats-grid">
+            {platformStats.map((item) => (
+              <div key={item.key} className="vm-stat-item">
+                <AnimatedPlatformStatValue stat={item} active={statsInView} />
+                <span className="vm-stat-label">{item.label}</span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="home-v3-bridge-layout">
-          <article className="home-v3-bridge-card home-v3-reveal" style={{ "--home-v3-delay": "90ms" }}>
-            <h3>Why churches start with ChurPay</h3>
-            <ul className="home-v3-bridge-list">
-              {GIVING_TRUST_POINTS.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
+      </section>
+
+      <section className="vm-section" id="giving-features">
+        <div className="vm-container">
+          <div className="vm-section-head">
+            <span className="vm-section-index">03</span>
+            <h2>Everything giving needs, nothing it doesn&apos;t.</h2>
+            <p>ChurPay stays focused on giving so members never get confused by features they don&apos;t use.</p>
+          </div>
+          <div className="vm-features-grid">
+            {VESSEL_GIVING_FEATURES.map((item) => (
+              <article key={item.title} className="vm-feature-card">
+                <div className="vm-feature-icon">
+                  <VesselFeatureIcon name={item.icon} />
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.copy}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="vm-section vm-security-section" id="security">
+        <div className="vm-container">
+          <div className="vm-section-head">
+            <span className="vm-section-index">04</span>
+            <h2>Security, payments, and governance stay connected.</h2>
+            <p>Growth only works when permissions, audit history, and money movement stay inside the same system.</p>
+          </div>
+          <div className="vm-security-grid">
+            <ul className="vm-security-list">
+              <li>Paystack-processed payments with PCI compliance</li>
+              <li>Role-based access for pastors, finance, and admin</li>
+              <li>Encrypted credentials and session management</li>
+              <li>Audit trail for every financial action</li>
+              <li>Two-factor authentication for admin access</li>
+              <li>Data hosted on secure South African infrastructure</li>
             </ul>
-          </article>
-          <article className="home-v3-bridge-card home-v3-bridge-card--accent home-v3-reveal" style={{ "--home-v3-delay": "120ms" }}>
-            <span className="home-v3-section-index">Need more than giving?</span>
-            <h3>Move to ChurPay Growth for finance, people, attendance, volunteers, and reporting.</h3>
-            <p>Keep the giving app clean for members and use Growth when your church team needs the full operating system.</p>
-            <div className="home-v3-hero-actions">
-              <Link className="btn btn-primary" to="/growth">View ChurPay Growth</Link>
-              <Link className="btn btn-ghost" to="/onboarding">Start Growth Trial</Link>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section className="section home-v3-faq">
-        <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
-          <span className="home-v3-section-index">03</span>
-          <h2>Frequently asked questions</h2>
-        </div>
-        <div className="home-v3-faq-list">
-          {GIVING_FAQS.map((faq, index) => (
-            <details key={faq.question} className="home-v3-faq-item" open={index === 0}>
-              <summary>{faq.question}</summary>
-              <p>{faq.answer}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <section className="home-v3-final">
-        <div className="section home-v3-final-inner">
-          <h2>Ready to launch ChurPay for your church?</h2>
-          <div className="home-v3-final-actions">
-            <Link to="/app" className="btn btn-primary">Open ChurPay</Link>
-            <Link to="/app/member?mode=register" className="btn btn-ghost">Create Giving Account</Link>
+            <ol className="vm-money-flow">
+              <li>Member opens Churpay and selects a fund</li>
+              <li>Amount confirmed and sent to Paystack checkout</li>
+              <li>Paystack processes payment with card, EFT, Capitec Pay, QR, or enabled local methods</li>
+              <li>Webhook confirms transaction to Churpay API</li>
+              <li>Church admin sees live giving dashboard update</li>
+              <li>Member receives receipt and giving history entry</li>
+            </ol>
           </div>
-          <p>One clear giving app for members, guests, and church collections.</p>
         </div>
       </section>
 
-      <aside className="home-v3-mobile-cta" aria-label="Open ChurPay">
-        <Link className="btn btn-primary" to="/app">Open ChurPay</Link>
-      </aside>
+      <section className="vm-section" id="pricing">
+        <div className="vm-container">
+          <div className="vm-section-head">
+            <span className="vm-section-index">05</span>
+            <h2>Choose the plan. See the fee.</h2>
+            <p>Each plan combines its monthly price with the matching Churpay platform fee, so churches can compare Starter, Growth, Church+, and Enterprise clearly.</p>
+          </div>
+          <div className="vm-plan-grid" aria-label="Churpay pricing tiers">
+            {PLATFORM_FEE_TIERS.map((tier) => (
+              <article className={`vm-plan-card${tier.plan === "Growth" ? " vm-plan-card--featured" : ""}`} key={tier.plan}>
+                {tier.plan === "Growth" ? <span className="vm-plan-badge">Recommended</span> : null}
+                <div className="vm-plan-card-head">
+                  <span>{tier.bestFor}</span>
+                  <h3>{tier.plan}</h3>
+                </div>
+                <div className="vm-plan-price">
+                  <strong>{tier.price}</strong>
+                  <span>{tier.annual}</span>
+                </div>
+                <div className="vm-plan-fee">
+                  <span>Churpay platform fee</span>
+                  <strong>{tier.fee}</strong>
+                  <em>{tier.example}</em>
+                </div>
+                <ul>
+                  {(tier.featureList || []).map((feature) => (
+                    <li key={feature}>{feature}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+          <div className="vm-pricing-actions">
+            <Link to="/onboarding" className="btn btn-primary">Start 30-Day Growth Trial</Link>
+            <p>30-day trial first. No setup fees. Paystack processing fees are separate: local card payments are 2.9% + R1 excluding VAT; Capitec Pay and Ozow EFT are 2% with no flat fee.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="vm-section">
+        <div className="vm-container">
+          <div className="vm-section-head">
+            <span className="vm-section-index">06</span>
+            <h2>Frequently asked questions</h2>
+          </div>
+          <div className="vm-faq-list">
+            {VESSEL_FAQS.map((faq, index) => (
+              <details key={faq.question} className="vm-faq-item" open={index === 0}>
+                <summary>{faq.question}</summary>
+                <p>{faq.answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="vm-final-cta">
+        <div className="vm-container">
+          <h2>Ready to run your church<br />from one platform?</h2>
+          <div className="vm-final-actions">
+            <a href={ADMIN_PORTAL_URL} className="btn btn-primary">Open Churpay</a>
+            <Link to="/onboarding" className="btn btn-ghost">Start 30-Day Trial</Link>
+          </div>
+          <p>Members give in ChurPay. Leaders operate in ChurPay Growth. Start free today.</p>
+        </div>
+      </section>
+
+      <VesselSiteFooter pageBasePath={pageBasePath} />
     </div>
   );
 }
@@ -1340,7 +2099,7 @@ function GrowthLandingPage() {
             volunteers, events, and reporting.
           </p>
           <div className="home-v3-hero-actions">
-            <Link className="btn btn-primary" to="/onboarding">Start 14-Day Growth Trial</Link>
+            <Link className="btn btn-primary" to="/onboarding">Start 30-Day Growth Trial</Link>
             <Link className="btn btn-ghost" to="/book-demo">Book a Demo</Link>
             <Link className="btn btn-ghost" to="/">See ChurPay App</Link>
           </div>
@@ -1523,27 +2282,21 @@ function GrowthLandingPage() {
       <section className="section home-v3-pricing home-scroll-anchor" id="pricing">
         <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
           <span className="home-v3-section-index">05</span>
-          <h2>Simple pricing for church growth operations.</h2>
-          <p>Start with a Growth trial, then move to one predictable plan.</p>
+          <h2>Choose the plan. See the fee.</h2>
+          <p>Each plan combines its monthly price and platform fee so churches can compare Starter, Growth, Church+, and Enterprise in one place.</p>
         </div>
         <div className="home-v3-pricing-grid">
-          <article className="home-v3-pricing-tile">
-            <h3>Platform Fees</h3>
-            <p>R2.50 + 0.75% per transaction</p>
-          </article>
-          <article className="home-v3-pricing-tile home-v3-pricing-tile--featured">
-            <h3>Growth Subscription</h3>
-            <p>14-day growth trial</p>
-            <span>Then choose R499/month or R4,990/year</span>
-          </article>
-          <article className="home-v3-pricing-tile">
-            <h3>PayFast Fees</h3>
-            <p>Processed separately by PayFast.</p>
-          </article>
+          {PLATFORM_FEE_TIERS.map((tier) => (
+            <article className={`home-v3-pricing-tile${tier.plan === "Growth" ? " home-v3-pricing-tile--featured" : ""}`} key={tier.plan}>
+              <h3>{tier.plan}</h3>
+              <p>{tier.price}</p>
+              <span>{tier.fee} platform fee · {tier.example}</span>
+            </article>
+          ))}
         </div>
         <div className="home-v3-pricing-actions">
-          <Link to="/onboarding" className="btn btn-primary">Start 14-Day Growth Trial</Link>
-          <p>No long-term contracts.</p>
+          <Link to="/onboarding" className="btn btn-primary">Start 30-Day Growth Trial</Link>
+          <p>30-day trial first. Paystack processing fees are separate.</p>
         </div>
       </section>
 
@@ -1566,119 +2319,60 @@ function GrowthLandingPage() {
         <div className="section home-v3-final-inner">
           <h2>Ready to run your church on one operating system?</h2>
           <div className="home-v3-final-actions">
-            <Link to="/onboarding" className="btn btn-primary">Start 14-Day Growth Trial</Link>
+            <Link to="/onboarding" className="btn btn-primary">Start 30-Day Growth Trial</Link>
             <Link to="/book-demo" className="btn btn-ghost">Book a Demo</Link>
           </div>
           <p>One platform. Clear governance. Real growth visibility.</p>
         </div>
       </section>
 
-      <aside className="home-v3-mobile-cta" aria-label="Start 14-day growth trial">
-        <Link className="btn btn-primary" to="/onboarding">Start 14-Day Growth Trial</Link>
+      <aside className="home-v3-mobile-cta" aria-label="Start 30-day growth trial">
+        <Link className="btn btn-primary" to="/onboarding">Start 30-Day Growth Trial</Link>
       </aside>
     </div>
   );
 }
 
 function AppHubPage() {
+  useEffect(() => {
+    window.location.replace(ADMIN_PORTAL_URL);
+  }, []);
+
   return (
-    <section className="section page">
-      <h1>ChurPay Products</h1>
-      <p className="lead">Choose between ChurPay for giving and ChurPay Growth for church operations.</p>
-      <div className="grid-2">
-        <article className="card">
-          <h3>ChurPay</h3>
-          <p>Giving app for members and guests to donate, manage recurring plans, and view giving history on iOS and Android.</p>
-          <div className="member-portal__actions">
-            <Link to="/app/member" className="btn btn-primary">Open ChurPay</Link>
-            <Link to="/app/member?tab=churchLife" className="btn btn-ghost">Open Church Life</Link>
-            <Link to="/app/member?mode=register" className="btn btn-ghost">Create Giving Account</Link>
+    <VesselContentPage
+      eyebrow="Access"
+      title="Opening admin portal..."
+      lead="Redirecting you to the secure Churpay admin workspace."
+    />
+  );
+}
+
+function VesselContentPage({ eyebrow = "Churpay", title, lead, actions = null, className = "", children = null }) {
+  return (
+    <div className="vm-page">
+      <section className={`vm-section vc-page ${className}`.trim()}>
+        <div className="vm-container">
+          <div className="vc-page-head">
+            <span className="vm-section-index">{eyebrow}</span>
+            <h1>{title}</h1>
+            {lead ? <p className="lead">{lead}</p> : null}
+            {actions ? <div className="vc-page-actions">{actions}</div> : null}
           </div>
-        </article>
-        <article className="card">
-          <h3>ChurPay Growth</h3>
-          <p>Church operating system for leaders managing finance, people, attendance, reports, onboarding, and settings.</p>
-          <a href="https://api.churpay.com/admin/" className="btn btn-primary">Open ChurPay Growth</a>
-        </article>
-      </div>
-      <div className="home-v3-app-marketing home-v3-app-marketing--embedded">
-        <div className="home-v3-section-head">
-          <span className="home-v3-section-index">ChurPay App</span>
-          <h2>Available on iOS and Android.</h2>
-          <p>Use this page to market the real ChurPay mobile journey with the promo video and live product screens.</p>
+          {children ? <div className="vc-page-body">{children}</div> : null}
         </div>
-        <div className="home-v3-app-marketing-layout">
-          <article className="home-v3-app-video-card">
-            <div className="home-v3-app-video-copy">
-              <p className="home-v3-app-video-kicker">Mobile giving marketing</p>
-              <h3>Show members exactly how giving works.</h3>
-              <p>
-                From splash to sign in, fund selection, amount entry, PayFast checkout, and cash receipts, ChurPay is built for clear mobile giving.
-              </p>
-              <div className="home-v3-app-platforms" aria-label="Supported platforms">
-                <span>iOS</span>
-                <span>Android</span>
-              </div>
-              <div className="store-buttons home-v3-store-buttons">
-                <ExternalCta href={IOS_APP_LINK} className="store-btn">
-                  <span className="store-icon" aria-hidden="true">iOS</span>
-                  <span>
-                    <strong>Download on the</strong>
-                    <small>App Store</small>
-                  </span>
-                </ExternalCta>
-                <ExternalCta href={ANDROID_APP_LINK} className="store-btn">
-                  <span className="store-icon" aria-hidden="true">▶</span>
-                  <span>
-                    <strong>Get it on</strong>
-                    <small>Google Play</small>
-                  </span>
-                </ExternalCta>
-              </div>
-            </div>
-            <figure className="home-v3-app-video-shell">
-              <video
-                className="home-v3-app-video"
-                controls
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                poster="/images/churpay/churpay-app-03-funds.png"
-              >
-                <source src={CHURPAY_MARKETING_VIDEO_SRC} type="video/mp4" />
-                Your browser does not support the ChurPay marketing video.
-              </video>
-            </figure>
-          </article>
-          <div className="home-v3-app-screen-grid">
-            {CHURPAY_MARKETING_SCREENS.map((screen) => (
-              <figure key={screen.image} className="home-v3-app-screen-card">
-                <div className="home-v3-app-screen-frame">
-                  <img src={screen.image} alt={screen.alt} loading="lazy" decoding="async" />
-                </div>
-                <figcaption>
-                  <strong>{screen.title}</strong>
-                  <span>{screen.copy}</span>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </div>
-      </div>
-      <p className="form-hint" style={{ marginTop: "12px" }}>
-        Tip: install this app to your home screen for full-screen access.
-      </p>
-    </section>
+      </section>
+    </div>
   );
 }
 
 function ChurchesPage() {
   return (
-    <section className="section page">
-      <h1>For Churches</h1>
-      <p className="lead">From onboarding to reconciliation, Churpay gives your team full control with less admin work.</p>
+    <VesselContentPage
+      eyebrow="Churches"
+      title="For Churches"
+      lead="From onboarding to reconciliation, Churpay gives your team full control with less admin work."
+      actions={<Link to="/onboarding" className="btn btn-primary">Start church onboarding</Link>}
+    >
       <div className="grid-2">
         <article className="card">
           <h3>1. Onboard your church</h3>
@@ -1697,10 +2391,7 @@ function ChurchesPage() {
           <p>View transactions by fund/date and export CSV for finance and audit workflows.</p>
         </article>
       </div>
-      <div className="cta-inline">
-        <Link to="/onboarding" className="btn btn-primary">Start church onboarding</Link>
-      </div>
-    </section>
+    </VesselContentPage>
   );
 }
 
@@ -1723,6 +2414,18 @@ function ChurchOnboardingPage() {
     provider: "",
   });
   const [churchName, setChurchName] = useState("");
+  const [churchAddressLine1, setChurchAddressLine1] = useState("");
+  const [churchAddressLine2, setChurchAddressLine2] = useState("");
+  const [churchCity, setChurchCity] = useState("");
+  const [churchProvince, setChurchProvince] = useState("");
+  const [churchPostalCode, setChurchPostalCode] = useState("");
+  const [churchCountry, setChurchCountry] = useState("South Africa");
+  const [churchContactName, setChurchContactName] = useState("");
+  const [churchContactPhone, setChurchContactPhone] = useState("");
+  const [churchContactEmail, setChurchContactEmail] = useState("");
+  const [pastorFullName, setPastorFullName] = useState("");
+  const [pastorPhone, setPastorPhone] = useState("");
+  const [pastorEmail, setPastorEmail] = useState("");
   const [requestedJoinCode, setRequestedJoinCode] = useState("");
   const [joinCodeLoading, setJoinCodeLoading] = useState(false);
   const [joinCodeError, setJoinCodeError] = useState("");
@@ -1733,28 +2436,16 @@ function ChurchOnboardingPage() {
   const [adminPassword, setAdminPassword] = useState("");
   const [adminPasswordConfirm, setAdminPasswordConfirm] = useState("");
   const [subscriptionPlanCode, setSubscriptionPlanCode] = useState("GROWTH_MONTHLY");
-  const [activatePayments, setActivatePayments] = useState(false);
-  const [payfastMerchantId, setPayfastMerchantId] = useState("");
-  const [payfastMerchantKey, setPayfastMerchantKey] = useState("");
-  const [payfastPassphrase, setPayfastPassphrase] = useState("");
+  const [activatePayments, setActivatePayments] = useState(true);
+  const [settlementBankName, setSettlementBankName] = useState("");
+  const [settlementAccountName, setSettlementAccountName] = useState("");
+  const [settlementAccountNumber, setSettlementAccountNumber] = useState("");
+  const [settlementBranchCode, setSettlementBranchCode] = useState("");
+  const [settlementAccountType, setSettlementAccountType] = useState("Current");
+  const [launchFunds, setLaunchFunds] = useState(["general", "tithe"]);
+  const [confirmBankProofFreshness, setConfirmBankProofFreshness] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptCookies, setAcceptCookies] = useState(false);
-  const [payfastFeesDoc, setPayfastFeesDoc] = useState(null);
-
-  useEffect(() => {
-    let alive = true;
-    fetchLegalDocument("payfast_fees")
-      .then((doc) => {
-        if (alive) setPayfastFeesDoc(doc);
-      })
-      .catch(() => {
-        if (alive) setPayfastFeesDoc(null);
-      });
-
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   useEffect(() => {
     const normalizedChurchName = churchName.trim();
@@ -1802,19 +2493,50 @@ function ChurchOnboardingPage() {
     const form = new FormData(formEl);
 
     const normalizedChurchName = churchName.trim();
+    const normalizedChurchAddressLine1 = churchAddressLine1.trim();
+    const normalizedChurchAddressLine2 = churchAddressLine2.trim();
+    const normalizedChurchCity = churchCity.trim();
+    const normalizedChurchProvince = churchProvince.trim();
+    const normalizedChurchPostalCode = churchPostalCode.trim();
+    const normalizedChurchCountry = churchCountry.trim() || "South Africa";
+    const normalizedChurchContactName = churchContactName.trim();
+    const normalizedChurchContactPhone = churchContactPhone.trim();
+    const normalizedChurchContactEmail = churchContactEmail.trim().toLowerCase();
+    const normalizedPastorFullName = pastorFullName.trim();
+    const normalizedPastorPhone = pastorPhone.trim();
+    const normalizedPastorEmail = pastorEmail.trim().toLowerCase();
     const normalizedJoinCode = requestedJoinCode.trim();
     const normalizedAdminFullName = adminFullName.trim();
     const normalizedAdminPhone = adminPhone.trim();
     const normalizedAdminEmail = adminEmail.trim().toLowerCase();
     const normalizedAdminEmailConfirm = adminEmailConfirm.trim().toLowerCase();
     const normalizedSubscriptionPlanCode = subscriptionPlanCode === "GROWTH_ANNUAL" ? "GROWTH_ANNUAL" : "GROWTH_MONTHLY";
-    const normalizedPayfastMerchantId = payfastMerchantId.trim();
-    const normalizedPayfastMerchantKey = payfastMerchantKey.trim();
-    const normalizedPayfastPassphrase = payfastPassphrase.trim();
+    const normalizedSettlementBankName = settlementBankName.trim();
+    const normalizedSettlementAccountName = settlementAccountName.trim();
+    const normalizedSettlementAccountNumber = settlementAccountNumber.trim().replace(/\s+/g, "");
+    const normalizedSettlementBranchCode = settlementBranchCode.trim().replace(/\s+/g, "");
+    const normalizedSettlementAccountType = settlementAccountType.trim() || "Current";
     const cipcDocument = form.get("cipcDocument");
+    const bankProofDocument = form.get("bankProofDocument");
+    const churchLogoDocument = form.get("churchLogoDocument");
 
     if (!normalizedChurchName || !normalizedAdminFullName || !normalizedAdminPhone || !normalizedAdminEmail) {
       setStatus({ type: "error", message: "Complete all required onboarding fields.", requestId: "" });
+      return;
+    }
+    if (
+      !normalizedChurchAddressLine1 ||
+      !normalizedChurchCity ||
+      !normalizedChurchProvince ||
+      !normalizedChurchCountry ||
+      !normalizedChurchContactName ||
+      !normalizedChurchContactPhone ||
+      !normalizedChurchContactEmail ||
+      !normalizedPastorFullName ||
+      !normalizedPastorPhone ||
+      !normalizedPastorEmail
+    ) {
+      setStatus({ type: "error", message: "Complete the church address, church contact, and pastor details.", requestId: "" });
       return;
     }
     if (!normalizedJoinCode) {
@@ -1833,10 +2555,13 @@ function ChurchOnboardingPage() {
       setStatus({ type: "error", message: "Admin password confirmation does not match.", requestId: "" });
       return;
     }
-    if (activatePayments && (!normalizedPayfastMerchantId || !normalizedPayfastMerchantKey)) {
+    if (
+      activatePayments &&
+      (!normalizedSettlementBankName || !normalizedSettlementAccountName || !normalizedSettlementAccountNumber)
+    ) {
       setStatus({
         type: "error",
-        message: "PayFast merchant ID and merchant key are required when activation is enabled.",
+        message: "Bank name, account holder, and account number are required for direct settlement setup.",
         requestId: "",
       });
       return;
@@ -1854,6 +2579,26 @@ function ChurchOnboardingPage() {
       setStatus({ type: "error", message: "Upload your CIPC document.", requestId: "" });
       return;
     }
+    if (!(churchLogoDocument instanceof File) || !churchLogoDocument.size) {
+      setStatus({ type: "error", message: "Upload the church logo.", requestId: "" });
+      return;
+    }
+    if (activatePayments && (!(bankProofDocument instanceof File) || !bankProofDocument.size)) {
+      setStatus({
+        type: "error",
+        message: "Upload proof of bank account in the church name, not older than 3 months.",
+        requestId: "",
+      });
+      return;
+    }
+    if (activatePayments && !confirmBankProofFreshness) {
+      setStatus({
+        type: "error",
+        message: "Confirm the bank proof is in the church name and not older than 3 months.",
+        requestId: "",
+      });
+      return;
+    }
 
     setSubmitting(true);
     setStatus({ type: "", message: "", requestId: "" });
@@ -1862,9 +2607,27 @@ function ChurchOnboardingPage() {
 
     try {
       const cipcPayload = await fileToPayload(cipcDocument, { label: "CIPC document" });
+      const bankProofPayload =
+        activatePayments && bankProofDocument instanceof File && bankProofDocument.size
+          ? await fileToPayload(bankProofDocument, { label: "Proof of bank account" })
+          : null;
+      const churchLogoPayload =
+        await fileToPayload(churchLogoDocument, { label: "Church logo" });
 
       const payload = {
         churchName: normalizedChurchName,
+        churchAddressLine1: normalizedChurchAddressLine1,
+        churchAddressLine2: normalizedChurchAddressLine2,
+        churchCity: normalizedChurchCity,
+        churchProvince: normalizedChurchProvince,
+        churchPostalCode: normalizedChurchPostalCode,
+        churchCountry: normalizedChurchCountry,
+        churchContactName: normalizedChurchContactName,
+        churchContactPhone: normalizedChurchContactPhone,
+        churchContactEmail: normalizedChurchContactEmail,
+        pastorFullName: normalizedPastorFullName,
+        pastorPhone: normalizedPastorPhone,
+        pastorEmail: normalizedPastorEmail,
         requestedJoinCode: normalizedJoinCode,
         adminFullName: normalizedAdminFullName,
         adminPhone: normalizedAdminPhone,
@@ -1876,10 +2639,19 @@ function ChurchOnboardingPage() {
         acceptTerms: true,
         acceptCookies: true,
         activatePayments,
-        payfastMerchantId: normalizedPayfastMerchantId,
-        payfastMerchantKey: normalizedPayfastMerchantKey,
-        payfastPassphrase: normalizedPayfastPassphrase,
+        paymentProvider: "paystack",
+        paystackConnectRequested: activatePayments,
+        settlementBankName: normalizedSettlementBankName,
+        settlementAccountName: normalizedSettlementAccountName,
+        settlementAccountNumber: normalizedSettlementAccountNumber,
+        settlementBranchCode: normalizedSettlementBranchCode,
+        settlementAccountType: normalizedSettlementAccountType,
+        bankProofFreshnessConfirmed: activatePayments ? confirmBankProofFreshness : false,
+        launchFunds,
         cipcDocument: cipcPayload,
+        churchLogoDocument: churchLogoPayload,
+        bankProofDocument: bankProofPayload,
+        bankConfirmationDocument: bankProofPayload,
       };
 
       const response = await fetch(`${API_BASE}/api/public/church-onboarding`, {
@@ -1940,10 +2712,13 @@ function ChurchOnboardingPage() {
       setAdminPassword("");
       setAdminPasswordConfirm("");
       setSubscriptionPlanCode("GROWTH_MONTHLY");
-      setActivatePayments(false);
-      setPayfastMerchantId("");
-      setPayfastMerchantKey("");
-      setPayfastPassphrase("");
+      setActivatePayments(true);
+      setSettlementBankName("");
+      setSettlementAccountName("");
+      setSettlementAccountNumber("");
+      setSettlementBranchCode("");
+      setSettlementAccountType("Current");
+      setLaunchFunds(["general", "tithe"]);
       setAcceptTerms(false);
       setAcceptCookies(false);
     } catch (err) {
@@ -2138,341 +2913,662 @@ function ChurchOnboardingPage() {
   }, [location.search]);
 
   const verificationStatus = String(trackedRequest?.verificationStatus || "").toLowerCase();
+  const trackedAdminEmailVerified = trackedRequest?.adminEmailVerified === true;
+  const selectedLaunchFundLabels = ONBOARDING_LAUNCH_FUNDS
+    .filter((fund) => launchFunds.includes(fund.code))
+    .map((fund) => fund.label);
+  function toggleLaunchFund(code) {
+    const normalized = String(code || "").toLowerCase();
+    if (normalized === "general" || normalized === "tithe") return;
+    setLaunchFunds((current) => {
+      const selected = new Set(current);
+      if (selected.has(normalized)) selected.delete(normalized);
+      else selected.add(normalized);
+      selected.add("general");
+      selected.add("tithe");
+      return Array.from(selected);
+    });
+  }
 
   return (
-    <section className="section page">
-      <h1>Church Onboarding</h1>
-      <p className="lead">Submit verification documents and we will review your church profile for approval.</p>
-      <div className="grid-2">
-        <form className="card form onboarding-form" onSubmit={onSubmit}>
-          <label>
-            Church name
-            <input name="churchName" type="text" required value={churchName} onChange={(event) => setChurchName(event.target.value)} />
-          </label>
-          <label>
-            Generated join code
-            <input
-              name="requestedJoinCode"
-              type="text"
-              value={requestedJoinCode}
-              readOnly
-              required
-              placeholder={joinCodeLoading ? "Generating..." : "Auto-generated from church name"}
-            />
-          </label>
-          {joinCodeError ? <p className="form-status error">{joinCodeError}</p> : null}
-          <label>
-            Admin full name
-            <input name="adminFullName" type="text" required value={adminFullName} onChange={(event) => setAdminFullName(event.target.value)} />
-          </label>
-          <label>
-            Admin phone number
-            <input name="adminPhone" type="text" required value={adminPhone} onChange={(event) => setAdminPhone(event.target.value)} />
-          </label>
-          <label>
-            Admin email
-            <input name="adminEmail" type="email" required value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} />
-          </label>
-          <label>
-            Confirm admin email
-            <input
-              name="adminEmailConfirm"
-              type="email"
-              required
-              value={adminEmailConfirm}
-              onChange={(event) => setAdminEmailConfirm(event.target.value)}
-            />
-          </label>
-          <label>
-            Admin password
-            <input
-              name="adminPassword"
-              type="password"
-              minLength={8}
-              required
-              value={adminPassword}
-              onChange={(event) => setAdminPassword(event.target.value)}
-            />
-          </label>
-          <label>
-            Confirm admin password
-            <input
-              name="adminPasswordConfirm"
-              type="password"
-              minLength={8}
-              required
-              value={adminPasswordConfirm}
-              onChange={(event) => setAdminPasswordConfirm(event.target.value)}
-            />
-          </label>
-          <div className="inline-callout">
-            <h4>Choose your Growth plan after trial</h4>
-            <p className="form-hint">Start with a free 14-day trial, then continue on monthly or annual billing.</p>
-            <div className="onboarding-plan-grid">
-              {ONBOARDING_GROWTH_PLAN_OPTIONS.map((plan) => {
-                const checked = subscriptionPlanCode === plan.code;
-                return (
-                  <label key={plan.code} className={`onboarding-plan-option${checked ? " active" : ""}`}>
-                    <input
-                      type="radio"
-                      name="subscriptionPlanCode"
-                      value={plan.code}
-                      checked={checked}
-                      onChange={() => setSubscriptionPlanCode(plan.code)}
-                    />
-                    <span className="onboarding-plan-title">{plan.title}</span>
-                    <strong className="onboarding-plan-price">{plan.price}</strong>
-                    <span className="onboarding-plan-note">{plan.note}</span>
-                  </label>
-                );
-              })}
+    <div className="vm-page vo-page">
+      <section className="vo-hero">
+        <div className="vm-container">
+          <div className="vo-hero-grid">
+            <div className="vo-hero-copy">
+              <span className="vo-kicker">Church onboarding</span>
+              <h1>Launch your church workspace in one guided flow.</h1>
+              <p className="vo-lead">
+                Set up your church profile, secure the admin account, choose your Growth plan after a 30-day trial, and submit
+                the activation details needed to go live without leaving the same workspace.
+              </p>
+              <div className="vo-hero-pills">
+                <span>30-day Growth trial</span>
+                <span>Admin verification</span>
+                <span>Paystack-ready setup</span>
+              </div>
+              <div className="vo-hero-metrics" aria-label="Onboarding highlights">
+                <span><strong>01</strong> Church profile</span>
+                <span><strong>02</strong> Admin access</span>
+                <span><strong>03</strong> Payment review</span>
+              </div>
+            </div>
+            <div className="vo-hero-note">
+              <strong>What happens next</strong>
+              <ol>
+                <li>Submit church and admin details.</li>
+                <li>Verify the admin email code.</li>
+                <li>Our team reviews the request and documents.</li>
+                <li>Your admin portal is activated after approval.</li>
+              </ol>
             </div>
           </div>
-          <div className="inline-callout">
-            <h4>Activate payments (Powered by PayFast)</h4>
-            <p className="form-hint">
-              Create your merchant account first:{" "}
-              <a href="https://payfast.io/za/sign-up" target="_blank" rel="noreferrer">PayFast sign up</a>.
-            </p>
-            <label className="terms-check">
-              <input
-                type="checkbox"
-                checked={activatePayments}
-                onChange={(event) => setActivatePayments(!!event.target.checked)}
-              />
-              <span>
-                Enable church-level PayFast activation during onboarding.
-              </span>
-            </label>
-            {activatePayments ? (
-              <div className="form-grid">
-                <label>
-                  PayFast merchant ID
-                  <input
-                    type="text"
-                    required
-                    value={payfastMerchantId}
-                    onChange={(event) => setPayfastMerchantId(event.target.value)}
-                    placeholder="Provided in your PayFast dashboard"
-                  />
-                </label>
-                <label>
-                  PayFast merchant key
-                  <input
-                    type="password"
-                    required
-                    autoComplete="new-password"
-                    value={payfastMerchantKey}
-                    onChange={(event) => setPayfastMerchantKey(event.target.value)}
-                    placeholder="Provided in your PayFast dashboard"
-                  />
-                </label>
-                <label>
-                  PayFast passphrase (optional)
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    value={payfastPassphrase}
-                    onChange={(event) => setPayfastPassphrase(event.target.value)}
-                    placeholder="Only if configured on PayFast"
-                  />
-                </label>
-              </div>
-            ) : null}
-            <p className="form-hint">
-              Donor funds still settle directly into your church PayFast account. Churpay remains non-custodial.
-            </p>
-          </div>
-          <label>
-            CIPC document (PDF/JPG/PNG/WEBP)
-            <input name="cipcDocument" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required />
-          </label>
+        </div>
+      </section>
 
-          <div className="inline-callout notice">
-            <h4>PayFast fees on payouts</h4>
-            {payfastFeesDoc?.body ? renderPlainTextBody(payfastFeesDoc.body) : (
-              <p className="form-hint">
-                PayFast charges transaction fees and payout/withdrawal fees. Churches are responsible for PayFast fees.
-                See: <a href="https://payfast.io/fees" target="_blank" rel="noreferrer">https://payfast.io/fees</a>
-              </p>
-            )}
-          </div>
-
-          <label className="terms-check">
-            <input
-              type="checkbox"
-              checked={acceptTerms}
-              onChange={(event) => setAcceptTerms(!!event.target.checked)}
-              required
-            />
-            <span>
-              I agree to the{" "}
-              <a href="/legal/terms" target="_blank" rel="noreferrer">Terms and Conditions</a>.
-            </span>
-          </label>
-          <label className="terms-check">
-            <input
-              type="checkbox"
-              checked={acceptCookies}
-              onChange={(event) => setAcceptCookies(!!event.target.checked)}
-              required
-            />
-            <span>
-              I agree to cookie consent and the{" "}
-              <a href="/legal/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.
-            </span>
-          </label>
-          <p className="form-hint">
-            All onboarding requests are reviewed as <strong>pending</strong> before approval. Your admin login is activated only
-            after approval and verified email confirmation.
-          </p>
-          <button type="submit" className="btn btn-primary" disabled={submitting || joinCodeLoading}>
-            {submitting ? "Submitting..." : "Submit onboarding"}
-          </button>
-          {status.message ? <p className={`form-status ${status.type}`}>{status.message}</p> : null}
-          {status.requestId ? <p className="form-hint">Request ID: <code>{status.requestId}</code></p> : null}
-
-          {verificationContext.requestId ? (
-            <div className="verification-box">
-              <h4>Verify admin email</h4>
-              <p className="form-hint">
-                Enter the code sent to <strong>{verificationContext.email || "your admin email"}</strong>.
-              </p>
-              {verificationContext.expiresAt ? (
-                <p className="form-hint">Code expires at: {new Date(verificationContext.expiresAt).toLocaleString()}</p>
-              ) : null}
-              <div className="verification-form">
-                <label>
-                  Email verification code
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    placeholder="6-digit code"
-                    value={verifyCode}
-                    onChange={(event) => setVerifyCode(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        onVerifyCode();
-                      }
-                    }}
-                  />
-                </label>
-                <div className="verification-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={verifying || !verifyCode.trim()}
-                    onClick={onVerifyCode}
-                  >
-                    {verifying ? "Verifying..." : "Verify email"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={onResendVerification}
-                    disabled={resendingVerification || verifying}
-                  >
-                    {resendingVerification ? "Sending..." : "Resend code"}
-                  </button>
+      <section className="vo-workspace">
+        <div className="vm-container">
+          <div className="vo-frame">
+            <div className="vo-grid">
+              <form className="vo-panel vo-form-panel form onboarding-form" onSubmit={onSubmit}>
+                <div className="vo-panel-head">
+                  <span className="vo-panel-kicker">Setup</span>
+                  <h2>Church application</h2>
+                  <p>Complete the live onboarding workflow below. Nothing is hidden behind another screen.</p>
                 </div>
-              </div>
-              {verifyStatus.message ? <p className={`form-status ${verifyStatus.type}`}>{verifyStatus.message}</p> : null}
-            </div>
-          ) : null}
-        </form>
 
-        <article className="card">
-          <h3>Verification status</h3>
-          <p>Track your request with the ID returned after submission.</p>
-          <form className="form" onSubmit={onTrackStatus}>
-            <label>
-              Onboarding request ID
-              <input
-                name="requestId"
-                type="text"
-                value={trackId}
-                onChange={(event) => setTrackId(event.target.value)}
-                placeholder="e.g. 2c8c3d02-..."
-              />
-            </label>
-            <button type="submit" className="btn btn-ghost" disabled={tracking}>
-              {tracking ? "Checking..." : "Check status"}
-            </button>
-          </form>
-          {trackError ? <p className="form-status error">{trackError}</p> : null}
-          {trackedRequest ? (
-            <div className="status-block">
-              <p className={`status-badge ${verificationStatus || "pending"}`}>{trackedRequest.verificationStatus}</p>
-              <div className="status-list">
-                <p><strong>Church:</strong> {trackedRequest.churchName}</p>
-                <p><strong>Admin:</strong> {trackedRequest.adminFullName}</p>
-                <p>
-                  <strong>Selected Growth plan:</strong>{" "}
-                  {trackedRequest.subscriptionPlanLabel ||
-                    (trackedRequest.subscriptionPlanCode === "GROWTH_ANNUAL" ? "Growth Annual (R4,990/year)" : "Growth Monthly (R499/month)")}
-                </p>
-                <p><strong>Admin email verified:</strong> {trackedRequest.adminEmailVerified ? "Yes" : "Pending"}</p>
-                <p>
-                  <strong>PayFast activation:</strong>{" "}
-                  {trackedRequest.payfastConnectRequested
-                    ? `Requested (${trackedRequest.payfastConnectStatus || "pending"})`
-                    : "Not requested"}
-                </p>
-                {trackedRequest.payfastConnectError ? (
-                  <p><strong>PayFast note:</strong> {trackedRequest.payfastConnectError}</p>
-                ) : null}
-                <p><strong>CIPC document:</strong> {trackedRequest.cipcFilename || "Missing"}</p>
-                {trackedRequest.adminEmailVerificationSentAt ? (
-                  <p><strong>Verification sent:</strong> {new Date(trackedRequest.adminEmailVerificationSentAt).toLocaleString()}</p>
-                ) : null}
-                <p><strong>Verified at:</strong> {trackedRequest.verifiedAt ? new Date(trackedRequest.verifiedAt).toLocaleString() : "Pending review"}</p>
-                {trackedRequest.verificationNote ? <p><strong>Note:</strong> {trackedRequest.verificationNote}</p> : null}
-              </div>
-              {verificationStatus === "rejected" && trackedRequest.verificationNote ? (
-                <p className="form-status error"><strong>Rejection reason:</strong> {trackedRequest.verificationNote}</p>
-              ) : null}
+                <div className="vo-onboarding-steps" aria-label="Onboarding checklist">
+                  <div className="vo-onboarding-step is-active">
+                    <span>1</span>
+                    <strong>Church</strong>
+                    <small>Profile and join code</small>
+                  </div>
+                  <div className="vo-onboarding-step">
+                    <span>2</span>
+                    <strong>Admin</strong>
+                    <small>Verified owner account</small>
+                  </div>
+                  <div className="vo-onboarding-step">
+                    <span>3</span>
+                    <strong>Payments</strong>
+                    <small>Bank proof and Paystack review</small>
+                  </div>
+                  <div className="vo-onboarding-step">
+                    <span>4</span>
+                    <strong>Approval</strong>
+                    <small>Portal activation</small>
+                  </div>
+                </div>
+
+                <div className="vo-form-section">
+                  <div className="vo-section-head">
+                    <h3>Church profile</h3>
+                    <p>We use these details to generate your join code and open the review request.</p>
+                  </div>
+                  <div className="vo-form-grid vo-form-grid--2">
+                    <label>
+                      Church name
+                      <input name="churchName" type="text" required value={churchName} onChange={(event) => setChurchName(event.target.value)} />
+                    </label>
+                    <label>
+                      Generated join code
+                      <input
+                        name="requestedJoinCode"
+                        type="text"
+                        value={requestedJoinCode}
+                        readOnly
+                        required
+                        placeholder={joinCodeLoading ? "Generating..." : "Auto-generated from church name"}
+                      />
+                    </label>
+                  </div>
+                  {joinCodeError ? <p className="form-status error">{joinCodeError}</p> : null}
+                  <label className="vo-upload vo-upload--compact">
+                    <span>Church logo for app, admin portal, and website display</span>
+                    <input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" required />
+                    <small>Required. Upload a clean square PNG, JPG, or WEBP so your church can appear correctly in Churpay.</small>
+                  </label>
+                </div>
+
+                <div className="vo-form-section">
+                  <div className="vo-section-head">
+                    <h3>Church address and contacts</h3>
+                    <p>These details help Churpay verify the church and keep the correct leaders reachable during review.</p>
+                  </div>
+                  <div className="vo-form-grid vo-form-grid--2">
+                    <label className="vo-span-full">
+                      Church address
+                      <input
+                        name="churchAddressLine1"
+                        type="text"
+                        required
+                        value={churchAddressLine1}
+                        onChange={(event) => setChurchAddressLine1(event.target.value)}
+                        placeholder="Street address, building, or venue"
+                      />
+                    </label>
+                    <label className="vo-span-full">
+                      Address line 2
+                      <input
+                        name="churchAddressLine2"
+                        type="text"
+                        value={churchAddressLine2}
+                        onChange={(event) => setChurchAddressLine2(event.target.value)}
+                        placeholder="Optional unit, suburb, or extra detail"
+                      />
+                    </label>
+                    <label>
+                      City
+                      <input name="churchCity" type="text" required value={churchCity} onChange={(event) => setChurchCity(event.target.value)} />
+                    </label>
+                    <label>
+                      Province
+                      <input name="churchProvince" type="text" required value={churchProvince} onChange={(event) => setChurchProvince(event.target.value)} />
+                    </label>
+                    <label>
+                      Postal code
+                      <input name="churchPostalCode" type="text" value={churchPostalCode} onChange={(event) => setChurchPostalCode(event.target.value)} />
+                    </label>
+                    <label>
+                      Country
+                      <input name="churchCountry" type="text" required value={churchCountry} onChange={(event) => setChurchCountry(event.target.value)} />
+                    </label>
+                    <label>
+                      Church contact person
+                      <input
+                        name="churchContactName"
+                        type="text"
+                        required
+                        value={churchContactName}
+                        onChange={(event) => setChurchContactName(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Church contact phone
+                      <input
+                        name="churchContactPhone"
+                        type="text"
+                        required
+                        value={churchContactPhone}
+                        onChange={(event) => setChurchContactPhone(event.target.value)}
+                      />
+                    </label>
+                    <label className="vo-span-full">
+                      Church contact email
+                      <input
+                        name="churchContactEmail"
+                        type="email"
+                        required
+                        value={churchContactEmail}
+                        onChange={(event) => setChurchContactEmail(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="vo-form-section">
+                  <div className="vo-section-head">
+                    <h3>Pastor details</h3>
+                    <p>Share the senior pastor or accountable ministry leader who can confirm the church application.</p>
+                  </div>
+                  <div className="vo-form-grid vo-form-grid--2">
+                    <label>
+                      Pastor full name
+                      <input name="pastorFullName" type="text" required value={pastorFullName} onChange={(event) => setPastorFullName(event.target.value)} />
+                    </label>
+                    <label>
+                      Pastor phone
+                      <input name="pastorPhone" type="text" required value={pastorPhone} onChange={(event) => setPastorPhone(event.target.value)} />
+                    </label>
+                    <label className="vo-span-full">
+                      Pastor email
+                      <input name="pastorEmail" type="email" required value={pastorEmail} onChange={(event) => setPastorEmail(event.target.value)} />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="vo-form-section">
+                  <div className="vo-section-head">
+                    <h3>Admin access</h3>
+                    <p>Create the church admin identity that will own the portal after approval.</p>
+                  </div>
+                  <div className="vo-form-grid vo-form-grid--2">
+                    <label>
+                      Admin full name
+                      <input name="adminFullName" type="text" required value={adminFullName} onChange={(event) => setAdminFullName(event.target.value)} />
+                    </label>
+                    <label>
+                      Admin phone number
+                      <input name="adminPhone" type="text" required value={adminPhone} onChange={(event) => setAdminPhone(event.target.value)} />
+                    </label>
+                    <label>
+                      Admin email
+                      <input name="adminEmail" type="email" required value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} />
+                    </label>
+                    <label>
+                      Confirm admin email
+                      <input
+                        name="adminEmailConfirm"
+                        type="email"
+                        required
+                        value={adminEmailConfirm}
+                        onChange={(event) => setAdminEmailConfirm(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Admin password
+                      <input
+                        name="adminPassword"
+                        type="password"
+                        minLength={8}
+                        required
+                        value={adminPassword}
+                        onChange={(event) => setAdminPassword(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Confirm admin password
+                      <input
+                        name="adminPasswordConfirm"
+                        type="password"
+                        minLength={8}
+                        required
+                        value={adminPasswordConfirm}
+                        onChange={(event) => setAdminPasswordConfirm(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="vo-form-section">
+                  <div className="vo-section-head">
+                    <h3>Growth plan after trial</h3>
+                    <p>Choose how the church should continue after the free 30-day trial ends.</p>
+                  </div>
+                  <div className="onboarding-plan-grid vo-plan-grid">
+                    {ONBOARDING_GROWTH_PLAN_OPTIONS.map((plan) => {
+                      const checked = subscriptionPlanCode === plan.code;
+                      return (
+                        <label key={plan.code} className={`onboarding-plan-option vo-plan-option${checked ? " active" : ""}`}>
+                          <input
+                            type="radio"
+                            name="subscriptionPlanCode"
+                            value={plan.code}
+                            checked={checked}
+                            onChange={() => setSubscriptionPlanCode(plan.code)}
+                          />
+                          <span className="onboarding-plan-title">{plan.title}</span>
+                          <strong className="onboarding-plan-price">{plan.price}</strong>
+                          <span className="onboarding-plan-note">{plan.note}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="vo-form-section">
+                  <div className="vo-section-head">
+                    <h3>First giving funds</h3>
+                    <p>General Offering and Tithe are created automatically. Add any launch funds the church wants ready on day one.</p>
+                  </div>
+                  <div className="vo-fund-picker" aria-label="Launch giving funds">
+                    {ONBOARDING_LAUNCH_FUNDS.map((fund) => {
+                      const selected = launchFunds.includes(fund.code);
+                      return (
+                        <label key={fund.code} className={`vo-fund-pill${selected ? " is-selected" : ""}${fund.required ? " is-required" : ""}`}>
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            disabled={fund.required}
+                            onChange={() => toggleLaunchFund(fund.code)}
+                          />
+                          <span>{fund.label}</span>
+                          {fund.required ? <small>Required</small> : null}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="form-hint">Selected: {selectedLaunchFundLabels.join(", ")}</p>
+                </div>
+
+                <div className="vo-form-section">
+                  <div className="vo-section-head">
+                    <h3>Payments and compliance</h3>
+                    <p>Submit settlement details once so the church can be reviewed for direct Paystack settlement.</p>
+                  </div>
+
+                  <div className="inline-callout vo-callout">
+                    <h4>Direct settlement details</h4>
+                    <p className="form-hint">
+                      These details are used to prepare the church payment subaccount so donations can settle to the church bank account.
+                    </p>
+                    <label className="terms-check">
+                      <input
+                        type="checkbox"
+                        checked={activatePayments}
+                        onChange={(event) => setActivatePayments(!!event.target.checked)}
+                      />
+                      <span>Set up direct church settlement during onboarding.</span>
+                    </label>
+                    {activatePayments ? (
+                      <div className="vo-form-grid vo-form-grid--2">
+                        <label>
+                          Bank name
+                          <input
+                            type="text"
+                            required
+                            value={settlementBankName}
+                            onChange={(event) => setSettlementBankName(event.target.value)}
+                            placeholder="e.g. FNB, Standard Bank, Capitec"
+                          />
+                        </label>
+                        <label>
+                          Account holder name
+                          <input
+                            type="text"
+                            required
+                            value={settlementAccountName}
+                            onChange={(event) => setSettlementAccountName(event.target.value)}
+                            placeholder="Church registered account name"
+                          />
+                        </label>
+                        <label>
+                          Account number
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            required
+                            value={settlementAccountNumber}
+                            onChange={(event) => setSettlementAccountNumber(event.target.value)}
+                            placeholder="Church bank account number"
+                          />
+                        </label>
+                        <label>
+                          Branch code
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={settlementBranchCode}
+                            onChange={(event) => setSettlementBranchCode(event.target.value)}
+                            placeholder="Optional if universal branch applies"
+                          />
+                        </label>
+                        <label className="vo-span-full">
+                          Account type
+                          <select
+                            value={settlementAccountType}
+                            onChange={(event) => setSettlementAccountType(event.target.value)}
+                          >
+                            <option value="Current">Current</option>
+                            <option value="Savings">Savings</option>
+                            <option value="Transmission">Transmission</option>
+                            <option value="Business">Business</option>
+                          </select>
+                        </label>
+                      </div>
+                    ) : null}
+                    <p className="form-hint">
+                      Churpay remains non-custodial. The payout destination is reviewed before the church is approved.
+                    </p>
+                  </div>
+
+                  <label className="vo-upload">
+                    <span>CIPC document (PDF/JPG/PNG/WEBP)</span>
+                    <input name="cipcDocument" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required />
+                  </label>
+
+                  <label className="vo-upload">
+                    <span>Proof of bank account in church name (not older than 3 months)</span>
+                    <input
+                      name="bankProofDocument"
+                      type="file"
+                      accept=".pdf,image/jpeg,image/png,image/webp"
+                      required={activatePayments}
+                    />
+                    <small>
+                      Upload a bank confirmation letter or stamped statement showing the church account name and a date within
+                      the last 3 months.
+                    </small>
+                  </label>
+
+                  {activatePayments ? (
+                    <label className="terms-check">
+                      <input
+                        type="checkbox"
+                        checked={confirmBankProofFreshness}
+                        onChange={(event) => setConfirmBankProofFreshness(!!event.target.checked)}
+                        required
+                      />
+                      <span>
+                        I confirm this proof is in the church name and is not older than 3 months.
+                      </span>
+                    </label>
+                  ) : null}
+
+                  <div className="inline-callout notice vo-callout">
+                    <h4>Settlement review</h4>
+                    <p className="form-hint">
+                      The church bank account and recent proof document are checked by the Churpay team before payments are
+                      switched on.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="vo-form-section">
+                  <div className="vo-section-head">
+                    <h3>Consent and submit</h3>
+                    <p>These confirmations are required before the request can move into review.</p>
+                  </div>
+                  <div className="vo-check-stack">
+                    <label className="terms-check">
+                      <input
+                        type="checkbox"
+                        checked={acceptTerms}
+                        onChange={(event) => setAcceptTerms(!!event.target.checked)}
+                        required
+                      />
+                      <span>
+                        I agree to the <a href="/legal/terms" target="_blank" rel="noreferrer">Terms and Conditions</a>.
+                      </span>
+                    </label>
+                    <label className="terms-check">
+                      <input
+                        type="checkbox"
+                        checked={acceptCookies}
+                        onChange={(event) => setAcceptCookies(!!event.target.checked)}
+                        required
+                      />
+                      <span>
+                        I agree to cookie consent and the <a href="/legal/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.
+                      </span>
+                    </label>
+                  </div>
+                  <p className="form-hint">
+                    All onboarding requests are reviewed as <strong>pending</strong> before approval. Your admin login is activated only
+                    after approval and verified email confirmation.
+                  </p>
+
+                  <div className="vo-submit-row">
+                    <button type="submit" className="btn btn-primary" disabled={submitting || joinCodeLoading}>
+                      {submitting ? "Submitting..." : "Submit onboarding"}
+                    </button>
+                    {status.requestId ? (
+                      <p className="vo-request-id">
+                        Request ID <code>{status.requestId}</code>
+                      </p>
+                    ) : null}
+                  </div>
+                  {status.message ? <p className={`form-status ${status.type}`}>{status.message}</p> : null}
+                </div>
+              </form>
+
+              <aside className="vo-side-stack">
+                <article className="vo-panel">
+                  <div className="vo-panel-head">
+                    <span className="vo-panel-kicker">Track</span>
+                    <h2>Verification status</h2>
+                    <p>Enter the onboarding request ID to continue verification or check the latest review state.</p>
+                  </div>
+                  <form className="form vo-status-form" onSubmit={onTrackStatus}>
+                    <label>
+                      Onboarding request ID
+                      <input
+                        name="requestId"
+                        type="text"
+                        value={trackId}
+                        onChange={(event) => setTrackId(event.target.value)}
+                        placeholder="e.g. 2c8c3d02-..."
+                      />
+                    </label>
+                    <button type="submit" className="btn btn-ghost" disabled={tracking}>
+                      {tracking ? "Checking..." : "Check status"}
+                    </button>
+                  </form>
+                  {trackError ? <p className="form-status error">{trackError}</p> : null}
+
+                  {verificationContext.requestId && !trackedAdminEmailVerified ? (
+                    <div className="verification-box vo-verification-box">
+                      <h4>Verify admin email</h4>
+                      <p className="form-hint">
+                        Enter the code sent to <strong>{verificationContext.email || "your admin email"}</strong>.
+                      </p>
+                      {verificationContext.expiresAt ? (
+                        <p className="form-hint">Code expires at: {new Date(verificationContext.expiresAt).toLocaleString()}</p>
+                      ) : null}
+                      <div className="verification-form">
+                        <label>
+                          Email verification code
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            placeholder="6-digit code"
+                            value={verifyCode}
+                            onChange={(event) => setVerifyCode(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                onVerifyCode();
+                              }
+                            }}
+                          />
+                        </label>
+                        <div className="verification-actions">
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            disabled={verifying || !verifyCode.trim()}
+                            onClick={onVerifyCode}
+                          >
+                            {verifying ? "Verifying..." : "Verify email"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            onClick={onResendVerification}
+                            disabled={resendingVerification || verifying}
+                          >
+                            {resendingVerification ? "Sending..." : "Resend code"}
+                          </button>
+                        </div>
+                      </div>
+                      {verifyStatus.message ? <p className={`form-status ${verifyStatus.type}`}>{verifyStatus.message}</p> : null}
+                    </div>
+                  ) : null}
+                  {verificationContext.requestId && trackedAdminEmailVerified ? (
+                    <p className="form-status success">
+                      Admin email verified. Your onboarding can now be reviewed by Churpay.
+                    </p>
+                  ) : null}
+
+                  {trackedRequest ? (
+                    <div className="status-block vo-status-block">
+                      <p className={`status-badge ${verificationStatus || "pending"}`}>{trackedRequest.verificationStatus}</p>
+                      <div className="status-list">
+                        <p><strong>Church:</strong> {trackedRequest.churchName}</p>
+                        <p><strong>Admin:</strong> {trackedRequest.adminFullName}</p>
+                        <p>
+                          <strong>Selected Growth plan:</strong>{" "}
+                          {trackedRequest.subscriptionPlanLabel ||
+                            (trackedRequest.subscriptionPlanCode === "GROWTH_ANNUAL" ? "Growth Annual (R4,990/year)" : "Growth Monthly (R499/month)")}
+                        </p>
+                        <p>
+                          <strong>Admin email verified:</strong>{" "}
+                          {trackedAdminEmailVerified ? "Yes - ready for review" : "Pending - verify before approval"}
+                        </p>
+                        <p>
+                          <strong>Direct settlement:</strong>{" "}
+                          {trackedRequest.paystackConnectRequested || trackedRequest.bankAccountLast4
+                            ? `Requested${trackedRequest.bankAccountLast4 ? ` (account ending ${trackedRequest.bankAccountLast4})` : ""}`
+                            : "Not requested"}
+                        </p>
+                        {trackedRequest.primaryBankName ? <p><strong>Settlement bank:</strong> {trackedRequest.primaryBankName}</p> : null}
+                        <p><strong>CIPC document:</strong> {trackedRequest.cipcFilename || "Missing"}</p>
+                        <p><strong>Church logo:</strong> {trackedRequest.churchLogoFilename || "Not uploaded"}</p>
+                        <p><strong>Bank proof:</strong> {trackedRequest.bankConfirmationFilename || "Missing"}</p>
+                        <p>
+                          <strong>Bank proof freshness:</strong>{" "}
+                          {trackedRequest.bankProofFreshnessConfirmedAt
+                            ? `Confirmed ${new Date(trackedRequest.bankProofFreshnessConfirmedAt).toLocaleString()}`
+                            : "Not confirmed"}
+                        </p>
+                        <p>
+                          <strong>Launch funds:</strong>{" "}
+                          {Array.isArray(trackedRequest.launchFunds) && trackedRequest.launchFunds.length
+                            ? trackedRequest.launchFunds.join(", ")
+                            : "General Offering, Tithe"}
+                        </p>
+                        {trackedRequest.adminEmailVerificationSentAt ? (
+                          <p><strong>Verification sent:</strong> {new Date(trackedRequest.adminEmailVerificationSentAt).toLocaleString()}</p>
+                        ) : null}
+                        <p><strong>Verified at:</strong> {trackedRequest.verifiedAt ? new Date(trackedRequest.verifiedAt).toLocaleString() : "Pending review"}</p>
+                        {trackedRequest.verificationNote ? <p><strong>Note:</strong> {trackedRequest.verificationNote}</p> : null}
+                      </div>
+                      {verificationStatus === "rejected" && trackedRequest.verificationNote ? (
+                        <p className="form-status error"><strong>Rejection reason:</strong> {trackedRequest.verificationNote}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <p className="form-hint">
+                    Need assistance? Use <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer">WhatsApp support ({WHATSAPP_NUMBER_DISPLAY})</a>.
+                  </p>
+                </article>
+
+                <article className="vo-panel vo-support-panel">
+                  <div className="vo-panel-head">
+                    <span className="vo-panel-kicker">Review</span>
+                    <h2>Before you submit</h2>
+                  </div>
+                  <ul className="vo-checklist">
+                    <li>Church name and generated join code are correct.</li>
+                    <li>Logo is uploaded if the church wants branding visible from day one.</li>
+                    <li>Admin email and password are final.</li>
+                    <li>First giving funds are selected for launch.</li>
+                    <li>CIPC document is attached and readable.</li>
+                    <li>Proof of bank account is in the church name and dated within 3 months.</li>
+                    <li>Direct settlement bank details are added if activation is requested.</li>
+                    <li>Terms and privacy consent are checked.</li>
+                  </ul>
+                </article>
+              </aside>
             </div>
-          ) : null}
-          <p className="form-hint">Need assistance? Use <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer">WhatsApp support ({WHATSAPP_NUMBER_DISPLAY})</a>.</p>
-        </article>
-      </div>
-    </section>
+          </div>
+        </div>
+      </section>
+
+    </div>
   );
 }
 
-function MembersPage() {
-  return (
-    <section className="section page">
-      <h1>For Members</h1>
-      <p className="lead">Give in seconds with transparent pricing and secure checkout.</p>
-      <div className="grid-2">
-        <article className="card">
-          <h3>Choose your fund</h3>
-          <p>Select the fund your church supports: Tithe, Offering, Building, or campaign-specific giving.</p>
-        </article>
-        <article className="card">
-          <h3>See costs before paying</h3>
-          <p>Before checkout, members see Amount, Processing fee, and Total charged.</p>
-        </article>
-        <article className="card">
-          <h3>Secure PayFast checkout</h3>
-          <p>Payment is processed via PayFast with callback confirmation and receipt-ready transaction references.</p>
-        </article>
-        <article className="card notice">
-          <h3>Processing fee disclosure</h3>
-          <p>
-            Processing fee is <strong>R2.50 + 0.75% of amount</strong>.<br />
-            Total charged = donation amount + processing fee.
-          </p>
-        </article>
-      </div>
-    </section>
-  );
-}
-
-function JobsPage() {
+function JobsPage({
+  scope = "church",
+  eyebrow = "Church hiring",
+  title = "Church Jobs",
+  lead = "Open ministry, staff, volunteer, and contract opportunities from churches using Churpay.",
+  emptyTitle = "No open roles right now",
+  emptyBody = "Check again later for roles posted by churches using Churpay.",
+} = {}) {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -2488,6 +3584,7 @@ function JobsPage() {
 
     const params = new URLSearchParams();
     params.set("limit", "30");
+    if (scope) params.set("scope", scope);
     if (search) params.set("search", search);
     if (employmentType) params.set("employmentType", employmentType);
 
@@ -2513,7 +3610,7 @@ function JobsPage() {
     return () => {
       alive = false;
     };
-  }, [search, employmentType]);
+  }, [scope, search, employmentType]);
 
   function onApplyFilter(event) {
     event.preventDefault();
@@ -2521,13 +3618,13 @@ function JobsPage() {
   }
 
   return (
-    <section className="section page jobs-page">
-      <div className="jobs-page-head">
-        <h1>Jobs</h1>
-        <p className="lead">Church and platform opportunities across South Africa.</p>
-      </div>
-
-      <form className="card jobs-filter-form" onSubmit={onApplyFilter}>
+    <VesselContentPage
+      eyebrow={eyebrow}
+      title={title}
+      lead={lead}
+      className="jobs-page"
+    >
+      <form className="card form jobs-filter-form" onSubmit={onApplyFilter}>
         <label>
           Search
           <input
@@ -2552,14 +3649,13 @@ function JobsPage() {
       </form>
 
       <p className="jobs-meta">Showing {meta.returned || jobs.length} of {meta.count || 0}</p>
-
       {error ? <p className="form-status error">{error}</p> : null}
       {loading ? <p className="form-hint">Loading jobs...</p> : null}
 
       {!loading && !error && !jobs.length ? (
         <article className="card jobs-empty">
-          <h3>No open roles right now</h3>
-          <p>Check again later or contact us for partnership opportunities.</p>
+          <h3>{emptyTitle}</h3>
+          <p>{emptyBody}</p>
         </article>
       ) : null}
 
@@ -2576,18 +3672,21 @@ function JobsPage() {
                 <span>Published: {formatJobDate(job.publishedAt || job.createdAt)}</span>
               </div>
               <div className="job-card-actions">
-                <Link to={`/jobs/${encodeURIComponent(job.slug)}`} className="btn btn-primary">View role</Link>
                 {job.applicationUrl ? (
-                  <a href={job.applicationUrl} className="btn btn-ghost" target="_blank" rel="noreferrer">Apply</a>
+                  <a href={job.applicationUrl} className="btn btn-primary" target="_blank" rel="noreferrer">Apply</a>
                 ) : job.applicationEmail ? (
-                  <a href={`mailto:${job.applicationEmail}`} className="btn btn-ghost">Apply by email</a>
-                ) : null}
+                  <a href={`mailto:${job.applicationEmail}`} className="btn btn-primary">Apply by email</a>
+                ) : (
+                  <Link to={`/jobs/${encodeURIComponent(job.slug)}#apply`} className="btn btn-primary">Apply</Link>
+                )}
+                <Link to={`/jobs/${encodeURIComponent(job.slug)}`} className="btn btn-ghost">View role</Link>
+                <button type="button" className="btn btn-ghost" onClick={() => shareJob(job)}>Share</button>
               </div>
             </article>
           ))}
         </div>
       ) : null}
-    </section>
+    </VesselContentPage>
   );
 }
 
@@ -2682,29 +3781,31 @@ function JobDetailPage() {
 
   if (loading) {
     return (
-      <section className="section page">
-        <p className="form-hint">Loading job details...</p>
-      </section>
+      <VesselContentPage eyebrow="Church hiring" title="Job details" lead="Loading job details..." />
     );
   }
 
   if (error || !job) {
     return (
-      <section className="section page">
-        <h1>Job not found</h1>
-        <p className="lead">{error || "The role may have closed or moved."}</p>
-        <Link to="/jobs" className="btn btn-primary">Back to jobs</Link>
-      </section>
+      <VesselContentPage
+        eyebrow="Church hiring"
+        title="Job not found"
+        lead={error || "The role may have closed or moved."}
+        actions={<Link to="/jobs" className="btn btn-primary">Back to jobs</Link>}
+      />
     );
   }
 
   return (
-    <section className="section page job-detail-page">
-      <Link to="/jobs" className="btn btn-ghost">Back to jobs</Link>
+    <VesselContentPage
+      eyebrow="Church hiring"
+      title={job.title}
+      lead={`${job.churchName || "Churpay"}${job.location ? ` • ${job.location}` : ""}`}
+      className="job-detail-page"
+      actions={<Link to="/jobs" className="btn btn-ghost">Back to jobs</Link>}
+    >
       <article className="card job-detail-card">
         <p className="job-chip">{formatEmploymentType(job.employmentType)}</p>
-        <h1>{job.title}</h1>
-        <p className="lead">{job.churchName || "Churpay"}{job.location ? ` • ${job.location}` : ""}</p>
         <div className="job-card-meta">
           <span>Published: {formatJobDate(job.publishedAt || job.createdAt)}</span>
           <span>Closes: {formatJobDate(job.expiresAt)}</span>
@@ -2730,10 +3831,11 @@ function JobDetailPage() {
           {job.applicationEmail ? (
             <a href={`mailto:${job.applicationEmail}`} className="btn btn-ghost">Apply by email</a>
           ) : null}
+          <button type="button" className="btn btn-ghost" onClick={() => shareJob(job)}>Share</button>
         </div>
       </article>
 
-      <article className="card job-apply-card">
+      <article className="card job-apply-card" id="apply">
         <h3>Apply online</h3>
         <p className="form-hint">Fill in your details and upload your CV. We will send it to the role owner.</p>
         <form className="form" onSubmit={onApplyOnline}>
@@ -2763,85 +3865,17 @@ function JobDetailPage() {
           {applyStatus.message ? <p className={`form-status ${applyStatus.type}`}>{applyStatus.message}</p> : null}
         </form>
       </article>
-    </section>
-  );
-}
-
-function PricingPage() {
-  const examples = [50, 100, 500, 1000].map((amount) => {
-    const fee = +(2.5 + amount * 0.0075).toFixed(2);
-    const total = +(amount + fee).toFixed(2);
-    return { amount, fee, total };
-  });
-
-  return (
-    <section className="section page">
-      <h1>Pricing</h1>
-      <p className="lead">Churpay uses a transparent processing fee model. No subscription framing on this page.</p>
-      <article className="card pricing-formula">
-        <h3>Processing fee formula</h3>
-        <p><strong>fee = R2.50 + (amount × 0.75%)</strong></p>
-        <p><strong>total charged = amount + fee</strong></p>
-      </article>
-      <article className="card">
-        <h3>Worked examples (ZAR)</h3>
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Amount</th>
-                <th>Processing fee</th>
-                <th>Total charged</th>
-              </tr>
-            </thead>
-            <tbody>
-              {examples.map((row) => (
-                <tr key={row.amount}>
-                  <td>R {row.amount.toFixed(2)}</td>
-                  <td>R {row.fee.toFixed(2)}</td>
-                  <td>R {row.total.toFixed(2)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </article>
-    </section>
-  );
-}
-
-function SecurityPage() {
-  return (
-    <section className="section page">
-      <h1>Security & Trust</h1>
-      <p className="lead">Built with practical controls required for payment operations.</p>
-      <div className="grid-2">
-        <article className="card">
-          <h3>Payment processing</h3>
-          <p>PayFast live mode with signature-validated callback flow and intent-to-transaction reconciliation.</p>
-        </article>
-        <article className="card">
-          <h3>Transport security</h3>
-          <p>TLS/HTTPS via Let’s Encrypt certificates and Nginx reverse proxy hardening.</p>
-        </article>
-        <article className="card">
-          <h3>Access control</h3>
-          <p>JWT-based authentication with role gates for member, admin, and super admin operations.</p>
-        </article>
-        <article className="card">
-          <h3>Operational safety</h3>
-          <p>Rate limiting, CORS allowlist, structured logs, and production runbook incident playbooks.</p>
-        </article>
-      </div>
-    </section>
+    </VesselContentPage>
   );
 }
 
 function AboutPage() {
   return (
-    <section className="section page">
-      <h1>About Churpay</h1>
-      <p className="lead">Our mission is to make church giving simple, transparent, and accountable.</p>
+    <VesselContentPage
+      eyebrow="Company"
+      title="About Churpay"
+      lead="Our mission is to make church giving simple, transparent, and accountable."
+    >
       <div className="grid-2">
         <article className="card">
           <p>
@@ -2871,7 +3905,7 @@ function AboutPage() {
           </div>
         </article>
       </div>
-    </section>
+    </VesselContentPage>
   );
 }
 
@@ -3030,9 +4064,11 @@ function BookDemoPage() {
   }
 
   return (
-    <section className="section page">
-      <h1>Book a demo</h1>
-      <p className="lead">Choose a time and we will confirm the meeting with your church team.</p>
+    <VesselContentPage
+      eyebrow="Churches"
+      title="Book a demo"
+      lead="Choose a time and we will confirm the meeting with your church team."
+    >
       <div className="grid-2">
         <form className="card form" onSubmit={onSubmit}>
           <label>
@@ -3146,7 +4182,7 @@ function BookDemoPage() {
           </p>
         </article>
       </div>
-    </section>
+    </VesselContentPage>
   );
 }
 
@@ -3194,9 +4230,11 @@ function ContactPage() {
   }
 
   return (
-    <section className="section page">
-      <h1>Contact</h1>
-      <p className="lead">Book onboarding, ask product questions, or request support.</p>
+    <VesselContentPage
+      eyebrow="Company"
+      title="Contact"
+      lead="Book onboarding, ask product questions, or request support."
+    >
       <div className="grid-2">
         <form className="card form" onSubmit={onSubmit}>
           <label>
@@ -3229,19 +4267,17 @@ function ContactPage() {
           <p>Email: <a href="mailto:support@churpay.com">support@churpay.com</a></p>
           <p>WhatsApp: <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer">{WHATSAPP_NUMBER_DISPLAY}</a></p>
           <p>Admin portal: <a href="https://api.churpay.com/admin/">api.churpay.com/admin</a></p>
-          <p>Super portal: <a href="https://api.churpay.com/super/">api.churpay.com/super</a></p>
         </article>
       </div>
-    </section>
+    </VesselContentPage>
   );
 }
 
 function LegalPage({ title, children }) {
   return (
-    <section className="section page">
-      <h1>{title}</h1>
+    <VesselContentPage eyebrow="Legal" title={title}>
       <article className="card legal-copy">{children}</article>
-    </section>
+    </VesselContentPage>
   );
 }
 
@@ -3252,7 +4288,7 @@ function DeleteAccountPage() {
         Users may request deletion of their Churpay account and associated personal data by emailing:
       </p>
       <p>
-        <a href="mailto:support@churpay.co.za">support@churpay.co.za</a>
+        <a href="mailto:support@churpay.com">support@churpay.com</a>
       </p>
       <p>Include:</p>
       <ul>
@@ -3278,6 +4314,77 @@ function DeleteAccountPage() {
     </LegalPage>
   );
 }
+
+const TERMS_POLICY_FALLBACK = `Last updated: 14 May 2026
+
+Churpay (Pty) Ltd provides software for churches, church staff, members, and guests to manage giving, receipts, church operations, events, communications, check-ins, pastoral care, volunteer coordination, and related administration.
+
+Churpay is not a bank, wallet, deposit-taking institution, or money remittance service. Payment processing, card authorization, bank verification, and settlement services are provided through Paystack and related banking partners.
+
+Accounts and access
+
+Users must provide accurate account information and keep login details secure. Churches and staff are responsible for ensuring staff access, member records, child check-in workflows, pastoral-care workflows, and communication tools are used only for authorized church purposes.
+
+Payments, giving, and receipts
+
+Members and guests may give to church funds, event tickets, external giving links, recurring gifts, saved-card flows, cash records, or other supported giving flows. Payment providers process payment details. Churpay records payment intents, transactions, provider references, receipts, fund allocations, platform fees, provider-fee metadata where available, settlement status, and reconciliation data.
+
+Where saved cards or recurring giving are enabled, the payment provider stores the card authorization. Churpay stores limited authorization metadata such as provider authorization code, card brand, card type, last four digits, expiry month/year, and revocation status. Churpay does not store full card numbers or CVV values.
+
+Fees, communications, and acceptable use
+
+Churpay may charge disclosed platform, transaction, or Churpay Growth subscription fees. Payment providers may charge separate processing, settlement, payout, or banking fees. Churpay supports in-app notifications, push notifications, broadcasts, and WhatsApp-ready consent records where enabled. Churpay may only be used for lawful church giving, church operations, membership administration, event payments, ministry communications, pastoral care, and related administration.
+
+Data, security, and records
+
+Financial, tax, audit, legal, security, and payment-provider records may be retained even after an account is closed where retention is required or reasonably necessary. Churpay may suspend, limit, or terminate access where activity appears unauthorized, fraudulent, high risk, unlawful, or inconsistent with these terms.
+
+Questions, disputes, privacy requests, and account deletion requests can be sent to support@churpay.com.`;
+
+const PRIVACY_POLICY_FALLBACK = `Last updated: 14 May 2026
+
+Churpay respects personal information and processes it in line with applicable privacy laws, including POPIA in South Africa. This policy applies to the Churpay mobile app, churpay.com, the church admin and super-admin portals, public giving links, event registration flows, and related services.
+
+Information we collect
+
+We may collect account and identity information such as name, phone number, email address, password hash, Google sign-in identity details where used, date of birth, profile photo if added, church membership, member ID, role, staff permissions, and account activity.
+
+We may collect church-life and operations information such as address details, WhatsApp number, emergency contact details, household and family relationships, child names and check-in records, attendance, apologies, groups, ministry tags, volunteer terms, pastoral follow-ups, prayer requests, care notes, event registrations, tickets, broadcasts, expenses, statements, and communication history.
+
+We may collect church onboarding and payment information such as church registration documents, bank account details, bank proof documents, logo files, subscription plan, payment-provider setup status, giving and payment records, payment intents, transactions, receipts, fund allocations, recurring-giving settings, and saved-card authorization metadata. Payment providers process full card, bank, and payment instrument details. Churpay does not store full card numbers or CVV values.
+
+We may collect device, security, and usage information such as session tokens, secure-storage preferences, biometric unlock preference, push tokens, platform, device identifier supplied for push-token management, notification read status, app settings, IP address, request metadata, server logs, cookies, cookie consent choices, and analytics where enabled and consented.
+
+How we use and share information
+
+We use information to operate accounts, church membership, giving, receipts, reconciliation, statements, saved-card and recurring-giving flows, check-ins, children check-ins, events, pastoral care, prayer workflows, notifications, broadcasts, support, fraud prevention, security, audit, and legal compliance.
+
+Information may be shared with the relevant church and authorized staff according to role permissions, Paystack and related payment partners, hosting and infrastructure providers, email and notification providers, Expo push notification services, analytics providers where cookies are accepted, Google for Google sign-in, and WhatsApp or messaging providers if enabled and consented.
+
+Cookies, retention, and rights
+
+Churpay uses essential cookies and local storage for security, session, reliability, and consent choices. Analytics storage is denied by default until the website cookie banner is accepted.
+
+We keep information for as long as needed to provide the service and meet legal, tax, finance, audit, regulatory, payment-provider, security, support, and dispute obligations. Users may request access, correction, deletion, or limitation of personal information by contacting support@churpay.com. Some records may need to be handled with the relevant church, and some financial or audit records may need to be retained.`;
+
+const ACCEPTABLE_USE_POLICY_FALLBACK = `Last updated: 14 May 2026
+
+Churpay may only be used for lawful church giving, church administration, member and guest engagement, event payments, check-ins, pastoral care, communications, volunteer coordination, finance reporting, subscriptions, receipts, reconciliation, and related ministry operations.
+
+Churches, administrators, staff, members, and guests must not use Churpay for:
+
+- Illegal, fraudulent, deceptive, or unauthorized activity.
+- Personal cash-out, stored-value wallets, money remittance, payday lending, investment schemes, or unapproved financial services.
+- Gambling, adult services, weapons, controlled substances, counterfeit goods, sanctions-related activity, or any other activity prohibited by payment providers.
+- Deceptive fundraising, misleading fund names, unauthorized campaigns, or collecting money for purposes not approved by the church.
+- Harassment, hate, abuse, spam, phishing, impersonation, or unauthorized messaging.
+- Uploading false, stolen, harmful, or unlawful documents, images, payment records, member records, child records, or job-application materials.
+- Accessing, exporting, or sharing member, child, prayer, care, finance, or payment information without authorization.
+- Attempting to bypass authentication, role permissions, payment-provider controls, rate limits, security controls, audit trails, or app-store platform rules.
+
+Churpay may reject onboarding, suspend access, pause payment setup, disable features, remove content, request supporting documents, notify payment providers, or close accounts where activity appears unlawful, unauthorized, fraudulent, high risk, harmful, or inconsistent with this policy.
+
+Questions or reports can be sent to support@churpay.com.`;
 
 function LegalDocumentPage({ docKey, fallbackTitle, fallbackBody }) {
   const [loading, setLoading] = useState(true);
@@ -3355,8 +4462,7 @@ function StatusPage() {
   }, [result.checkedAt]);
 
   return (
-    <section className="section page">
-      <h1>Status</h1>
+    <VesselContentPage eyebrow="Status" title="Status">
       <article className="card">
         <p><strong>API endpoint:</strong> {API_BASE}/health</p>
         {loading ? <p>Checking API health...</p> : null}
@@ -3368,7 +4474,114 @@ function StatusPage() {
           </>
         ) : null}
       </article>
-    </section>
+    </VesselContentPage>
+  );
+}
+
+function PaystackReviewPage() {
+  const reviewRows = [
+    ["Company", "ChurPay (Pty) Ltd"],
+    ["Product", "Churpay is a SaaS platform for churches to manage giving, members, services, events, communications, and finance operations."],
+    ["Customers", "Churches and registered church administrators. Members use the mobile app or secure giving links to give to their church."],
+    ["Pricing", "Churpay has tiered platform fees: Starter R2.50 + 1.5%, Growth R2.50 + 1.25%, Church+ R2.50 + 1%, and Enterprise R2.50 + 0.75% per successful transaction. Paystack processing fees are shown separately in finance reporting."],
+    ["Support", `WhatsApp ${WHATSAPP_NUMBER_DISPLAY} and support@churpay.com`],
+  ];
+
+  const kycItems = [
+    "Church name, admin full name, admin email, admin phone, requested join code, and login credentials for the church admin account.",
+    "CIPC or church registration document where applicable.",
+    "Proof of bank account in the church name, confirmed as not older than 3 months before direct settlement approval.",
+    "Church logo, selected plan, required launch funds, terms acceptance, privacy/cookie consent, and admin email verification.",
+    "Super admin review before church activation, with the ability to approve, reject, request replacement documents, or disable access.",
+  ];
+
+  const flowItems = [
+    "A church submits onboarding from churpay.com/onboarding.",
+    "The admin email is verified before approval.",
+    "Churpay reviews church documents and bank proof before enabling payment collection.",
+    "A member selects their church, fund, amount, and payment method in the app or through a secure giving link.",
+    "Paystack processes the payment. Churpay records the transaction, receipt, fund, provider reference, and settlement ledger.",
+    "Church administrators see transactions, donors, cash records, expenses, statements, and reconciliation in the admin portal.",
+  ];
+
+  return (
+    <VesselContentPage
+      eyebrow="Payment review"
+      title="Paystack review packet"
+      lead="A concise overview of Churpay’s SaaS product, KYC process, pricing, payment flow, and dispute handling for payment-provider review."
+      actions={(
+        <>
+          <Link to="/onboarding" className="btn btn-primary">View onboarding</Link>
+          <Link to="/pricing" className="btn btn-ghost">View pricing</Link>
+        </>
+      )}
+    >
+      <div className="grid-2">
+        <article className="card">
+          <h2>Business overview</h2>
+          <div className="status-list">
+            {reviewRows.map(([label, value]) => (
+              <p key={label}><strong>{label}:</strong> {value}</p>
+            ))}
+          </div>
+        </article>
+
+        <article className="card">
+          <h2>Test access</h2>
+          <p>
+            Test login details are shared directly with Paystack Reviews by email for security. Publicly posting test
+            credentials is avoided so reviewer accounts are not abused.
+          </p>
+          <p>
+            Reviewers can test the web onboarding flow, admin portal, and member giving flow using credentials supplied in
+            the activation response email.
+          </p>
+        </article>
+      </div>
+
+      <article className="card">
+        <h2>KYC information collected</h2>
+        <ul className="feature-list">
+          {kycItems.map((item) => <li key={item}>{item}</li>)}
+        </ul>
+      </article>
+
+      <article className="card">
+        <h2>Payment flow</h2>
+        <ol className="feature-list">
+          {flowItems.map((item) => <li key={item}>{item}</li>)}
+        </ol>
+        <p className="form-hint">
+          Churpay is non-custodial. It does not hold a stored member wallet balance. Paystack processes card/payment
+          authorization and settlements are reconciled to the church’s approved bank details.
+        </p>
+      </article>
+
+      <div className="grid-2">
+        <article className="card">
+          <h2>Disputes and refunds</h2>
+          <p>
+            Disputes are handled through Churpay support and the church administrator. Churpay reviews the transaction
+            reference, church, fund, receipt, member record, and payment-provider status before advising the church or
+            payment partner.
+          </p>
+          <p>
+            Where a refund or reversal is required, it is handled according to the payment provider’s rules and the church’s
+            internal authorization process.
+          </p>
+        </article>
+
+        <article className="card">
+          <h2>Acceptable use</h2>
+          <p>
+            Churpay is limited to lawful church giving, event payments, membership administration, and ministry operations.
+            It does not support gambling, stored-value wallets, cash-out activity, deceptive fundraising, prohibited goods,
+            sanctions-related activity, or other restricted use cases.
+          </p>
+          <Link to="/legal/acceptable-use" className="btn btn-ghost">Read Acceptable Use Policy</Link>
+        </article>
+      </div>
+    </VesselContentPage>
   );
 }
 
@@ -3381,20 +4594,22 @@ function LegacyApiRedirectPage() {
   }, [location.hash, location.pathname, location.search]);
 
   return (
-    <section className="section page">
-      <h1>Opening secure page...</h1>
-      <p className="lead">Redirecting to the secure Churpay flow.</p>
-    </section>
+    <VesselContentPage
+      eyebrow="Secure flow"
+      title="Opening secure page..."
+      lead="Redirecting to the secure Churpay flow."
+    />
   );
 }
 
 function NotFoundPage() {
   return (
-    <section className="section page">
-      <h1>Page not found</h1>
-      <p className="lead">The page you requested does not exist.</p>
-      <Link to="/" className="btn btn-primary">Go home</Link>
-    </section>
+    <VesselContentPage
+      eyebrow="404"
+      title="Page not found"
+      lead="The page you requested does not exist."
+      actions={<Link to="/" className="btn btn-primary">Go home</Link>}
+    />
   );
 }
 
@@ -3404,20 +4619,34 @@ export default function App() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/growth" element={<GrowthLandingPage />} />
+        <Route path="/" element={<VesselMarketingPage />} />
+        <Route path="/growth" element={<VesselMarketingPage />} />
+        <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/g/:joinCode" element={<LegacyApiRedirectPage />} />
         <Route path="/l/:token" element={<LegacyApiRedirectPage />} />
         <Route path="/app" element={<AppHubPage />} />
-        <Route path="/app/member" element={<MemberPortalPage apiBase={API_BASE} />} />
+        <Route path="/app/member" element={<AppHubPage />} />
         <Route path="/churches" element={<ChurchesPage />} />
-        <Route path="/members" element={<MembersPage />} />
+        <Route path="/members" element={<AppHubPage />} />
         <Route path="/jobs" element={<JobsPage />} />
+        <Route
+          path="/careers"
+          element={(
+            <JobsPage
+              scope="churpay"
+              eyebrow="ChurPay careers"
+              title="ChurPay Jobs"
+              lead="Open roles from the ChurPay team. Church-posted roles live separately under Church Jobs."
+              emptyTitle="No ChurPay roles right now"
+              emptyBody="Check again later for roles from the ChurPay team."
+            />
+          )}
+        />
         <Route path="/jobs/:slug" element={<JobDetailPage />} />
         <Route path="/book-demo" element={<BookDemoPage />} />
         <Route path="/onboarding" element={<ChurchOnboardingPage />} />
-        <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/security" element={<SecurityPage />} />
+        <Route path="/pricing" element={<VesselMarketingPage initialSection="pricing" />} />
+        <Route path="/security" element={<VesselMarketingPage initialSection="security" />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route
@@ -3426,13 +4655,7 @@ export default function App() {
             <LegalDocumentPage
               docKey="terms"
               fallbackTitle="Terms and Conditions"
-              fallbackBody={(
-                <>
-                  <p>Churpay provides payment facilitation and giving operations tooling for churches.</p>
-                  <p>By using this service, users agree to lawful use, accurate account information, and payment provider terms.</p>
-                  <p>Platform terms may be updated as product, legal, or regulatory requirements change.</p>
-                </>
-              )}
+              fallbackBody={renderPlainTextBody(TERMS_POLICY_FALLBACK)}
             />
           )}
         />
@@ -3442,19 +4665,23 @@ export default function App() {
             <LegalDocumentPage
               docKey="privacy"
               fallbackTitle="Privacy Policy"
-              fallbackBody={(
-                <>
-                  <p>Churpay processes personal and transaction data only for giving operations, reconciliation, support, and compliance.</p>
-                  <p>Data is protected using role-based access, encrypted transport, and operational controls.</p>
-                  <p>Website cookie preferences can be managed from the cookie consent banner.</p>
-                  <p>For privacy requests, contact support@churpay.com.</p>
-                </>
-              )}
+              fallbackBody={renderPlainTextBody(PRIVACY_POLICY_FALLBACK)}
+            />
+          )}
+        />
+        <Route
+          path="/legal/acceptable-use"
+          element={(
+            <LegalDocumentPage
+              docKey="acceptable-use"
+              fallbackTitle="Acceptable Use Policy"
+              fallbackBody={renderPlainTextBody(ACCEPTABLE_USE_POLICY_FALLBACK)}
             />
           )}
         />
         <Route path="/delete-account" element={<DeleteAccountPage />} />
         <Route path="/status" element={<StatusPage />} />
+        <Route path="/paystack-review" element={<PaystackReviewPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Layout>

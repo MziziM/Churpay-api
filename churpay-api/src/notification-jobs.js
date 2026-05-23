@@ -3,6 +3,8 @@ import { createNotification, sendPushForNotification } from "./notifications.js"
 import { sendWhatsAppMessage } from "./whatsapp-delivery.js";
 
 const CHURCH_SERVICE_MAIN_CATEGORY = "MAIN";
+const SERVICE_ACTION_NOTIFICATION_CATEGORY = "SERVICE_ACTIONS";
+const DEFAULT_SUNDAY_SERVICE_NAME = "Sunday Main Service";
 
 function parseBool(value, fallback = false) {
   if (typeof value === "undefined" || value === null || value === "") return fallback;
@@ -32,6 +34,125 @@ function firstName(fullName) {
 
 function resolveTimezone() {
   return String(process.env.NOTIFICATION_TIMEZONE || "Africa/Johannesburg").trim() || "Africa/Johannesburg";
+}
+
+function parseLocalTime(value, fallback = "11:00") {
+  const raw = String(value || "").trim();
+  const match = raw.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return fallback;
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+}
+
+function serviceActionDeepLink(serviceId, openAction = "checkin") {
+  const id = String(serviceId || "").trim();
+  if (!id) return null;
+  const rawAction = String(openAction || "checkin").trim().toLowerCase();
+  const action = ["apology", "apologies", "cant_attend", "can't_attend", "cannot_attend"].includes(rawAction)
+    ? "apologies"
+    : "checkin";
+  return `churpaydemo://checkin?serviceId=${encodeURIComponent(id)}&openAction=${encodeURIComponent(action)}`;
+}
+
+function serviceActionNotificationData(serviceId, preferredAction = "checkin") {
+  return {
+    openAction: preferredAction,
+    actions: ["checkin", "apologies"],
+    actionLabels: { checkin: "Check in", apologies: "Can't attend" },
+    actionDeepLinks: {
+      checkin: serviceActionDeepLink(serviceId, "checkin"),
+      apologies: serviceActionDeepLink(serviceId, "apologies"),
+    },
+    deepLink: serviceActionDeepLink(serviceId, preferredAction),
+  };
+}
+
+export async function runSundayMainServiceAutoCreate({ tz } = {}) {
+  const timezone = tz || resolveTimezone();
+  const enabled = parseBool(process.env.SUNDAY_MAIN_SERVICE_AUTO_CREATE_ENABLED, true);
+  if (!enabled) return { ok: true, skipped: true, created: 0 };
+
+  const serviceName = truncate(
+    String(process.env.SUNDAY_MAIN_SERVICE_NAME || DEFAULT_SUNDAY_SERVICE_NAME).trim() || DEFAULT_SUNDAY_SERVICE_NAME,
+    120
+  );
+  const startTime = parseLocalTime(process.env.SUNDAY_MAIN_SERVICE_START_TIME || "11:00", "11:00");
+  const durationMinutes = Math.max(15, Math.min(360, parseIntEnv("SUNDAY_MAIN_SERVICE_DURATION_MINUTES", 120)));
+
+  const result = await db.one(
+    `
+    with local_clock as (
+      select
+        (now() at time zone $1)::date as local_date,
+        extract(dow from (now() at time zone $1))::int as local_dow
+    ),
+    lock_guard as (
+      select pg_try_advisory_xact_lock(hashtextextended('churpay_sunday_main_service_auto_create', 0)) as locked
+    ),
+    inserted as (
+      insert into church_services (
+        church_id,
+        campus_id,
+        service_name,
+        service_date,
+        starts_at,
+        ends_at,
+        location,
+        notes,
+        published,
+        service_category,
+        created_at,
+        updated_at
+      )
+      select
+        c.id,
+        null::uuid,
+        $2::text,
+        lc.local_date,
+        ((lc.local_date::text || ' ' || $3::text)::timestamp at time zone $1),
+        (((lc.local_date::text || ' ' || $3::text)::timestamp + ($4::int * interval '1 minute')) at time zone $1),
+        null::text,
+        'Auto-created Sunday main service',
+        true,
+        $5::text,
+        now(),
+        now()
+      from local_clock lc
+      cross join lock_guard lg
+      join churches c on coalesce(c.active, true) = true
+      where
+        lc.local_dow = 0
+        and lg.locked = true
+        and not exists (
+          select 1
+          from church_services s
+          where
+            s.church_id = c.id
+            and s.service_date = lc.local_date
+            and coalesce(s.service_category, $5::text) = $5::text
+        )
+      returning id
+    )
+    select
+      (select local_dow from local_clock) as "localDow",
+      (select local_date from local_clock) as "serviceDate",
+      count(*)::int as created
+    from inserted
+    `,
+    [timezone, serviceName, startTime, durationMinutes, CHURCH_SERVICE_MAIN_CATEGORY]
+  );
+
+  if (Number(result.localDow) !== 0) {
+    return { ok: true, skipped: true, reason: "not_sunday", created: 0, serviceDate: result.serviceDate };
+  }
+
+  return {
+    ok: true,
+    created: Number(result.created || 0),
+    serviceDate: result.serviceDate,
+    serviceName,
+    startTime,
+    durationMinutes,
+  };
 }
 
 export async function runBirthdayNotifications({ tz } = {}) {
@@ -205,6 +326,9 @@ export async function runSaturdayCheckInApologyReminder({ tz } = {}) {
       data: {
         timezone,
         kind: "checkin_apology_reminder",
+        categoryId: SERVICE_ACTION_NOTIFICATION_CATEGORY,
+        categoryIdentifier: SERVICE_ACTION_NOTIFICATION_CATEGORY,
+        ...serviceActionNotificationData(member.serviceId, "apologies"),
         serviceId: member.serviceId || null,
         serviceDate: member.serviceDate || null,
       },
@@ -215,13 +339,265 @@ export async function runSaturdayCheckInApologyReminder({ tz } = {}) {
   return { ok: true, sent, hourLocal, targetDate: local.targetDate };
 }
 
+export async function runSundayMorningServiceReminder({ tz } = {}) {
+  const timezone = tz || resolveTimezone();
+  const enabled = parseBool(process.env.SUNDAY_MORNING_SERVICE_REMINDER_ENABLED, true);
+  if (!enabled) return { ok: true, skipped: true, sent: 0 };
+
+  const hourLocal = Math.min(Math.max(parseIntEnv("SUNDAY_MORNING_SERVICE_REMINDER_HOUR_LOCAL", 5), 0), 23);
+  const cutoffHourLocal = Math.min(
+    Math.max(parseIntEnv("SUNDAY_MORNING_SERVICE_REMINDER_CUTOFF_HOUR_LOCAL", 7), hourLocal + 1),
+    23
+  );
+
+  const local = await db.one(
+    `
+    select
+      extract(dow from (now() at time zone $1))::int as dow,
+      extract(hour from (now() at time zone $1))::int as hour,
+      (now() at time zone $1)::date as "targetDate"
+    `,
+    [timezone]
+  );
+
+  if (Number(local.dow) !== 0 || Number(local.hour) < hourLocal) {
+    return { ok: true, skipped: true, reason: "not_due", sent: 0, hourLocal, cutoffHourLocal, targetDate: local.targetDate };
+  }
+
+  if (Number(local.hour) >= cutoffHourLocal) {
+    return {
+      ok: true,
+      skipped: true,
+      reason: "missed_morning_window",
+      sent: 0,
+      hourLocal,
+      cutoffHourLocal,
+      targetDate: local.targetDate,
+    };
+  }
+
+  const serviceSummary = await db.one(
+    `
+    select count(*)::int as "serviceCount"
+    from church_services s
+    where
+      s.published = true
+      and coalesce(s.service_category, $3) = $3
+      and s.service_date = $2::date
+      and exists (
+        select 1
+        from churches c
+        where c.id = s.church_id
+          and coalesce(c.active, true) = true
+      )
+    `,
+    [timezone, local.targetDate, CHURCH_SERVICE_MAIN_CATEGORY]
+  );
+
+  const members = await db.manyOrNone(
+    `
+    select distinct on (m.id, s.id)
+      m.id,
+      m.full_name as "fullName",
+      s.id as "serviceId",
+      s.service_name as "serviceName",
+      s.service_date as "serviceDate",
+      s.starts_at as "startsAt"
+    from members m
+    join church_services s
+      on s.church_id = m.church_id
+     and s.published = true
+     and coalesce(s.service_category, $3) = $3
+     and s.service_date = $2::date
+    left join church_checkins ci
+      on ci.service_id = s.id
+     and ci.member_pk = m.id
+    left join church_apologies ap
+      on ap.service_id = s.id
+     and ap.member_pk = m.id
+    where
+      m.church_id is not null
+      and lower(m.role) = 'member'
+      and ci.id is null
+      and ap.id is null
+      and not exists (
+        select 1
+        from notifications n
+        where
+          n.member_id = m.id
+          and n.type = 'SUNDAY_SERVICE_REMINDER'
+          and coalesce(n.data_json, n.data)::jsonb ->> 'serviceId' = s.id::text
+      )
+    order by m.id, s.id, coalesce(s.starts_at, s.created_at) asc
+    `,
+    [timezone, local.targetDate, CHURCH_SERVICE_MAIN_CATEGORY]
+  );
+
+  let sent = 0;
+  for (const member of members) {
+    const name = firstName(member.fullName);
+    const serviceLabel = String(member.serviceName || "").trim() || "today's service";
+    await createNotification({
+      memberId: member.id,
+      type: "SUNDAY_SERVICE_REMINDER",
+      title: "Sunday service today",
+      body: name
+        ? `Hi ${name}, ${serviceLabel} is today. Tap Check in or Can't attend.`
+        : `${serviceLabel} is today. Tap Check in or Can't attend.`,
+      data: {
+        timezone,
+        kind: "sunday_service_reminder",
+        categoryId: SERVICE_ACTION_NOTIFICATION_CATEGORY,
+        categoryIdentifier: SERVICE_ACTION_NOTIFICATION_CATEGORY,
+        ...serviceActionNotificationData(member.serviceId, "checkin"),
+        serviceId: member.serviceId || null,
+        serviceDate: member.serviceDate || null,
+        startsAt: member.startsAt || null,
+      },
+    });
+    sent += 1;
+  }
+
+  return {
+    ok: true,
+    sent,
+    eligibleRecipients: members.length,
+    serviceCount: Number(serviceSummary?.serviceCount || 0),
+    hourLocal,
+    cutoffHourLocal,
+    targetDate: local.targetDate,
+  };
+}
+
+export async function runLiveServiceCheckInNotifications({ tz } = {}) {
+  const timezone = tz || resolveTimezone();
+  const enabled = parseBool(process.env.SERVICE_LIVE_CHECKIN_NOTIFICATION_ENABLED, true);
+  if (!enabled) return { ok: true, skipped: true, sent: 0 };
+
+  const liveWindowMinutes = Math.max(1, Math.min(120, parseIntEnv("SERVICE_LIVE_CHECKIN_WINDOW_MINUTES", 20)));
+  const leadMinutes = Math.max(0, Math.min(30, parseIntEnv("SERVICE_LIVE_CHECKIN_LEAD_MINUTES", 5)));
+
+  const serviceSummary = await db.one(
+    `
+    with live_window as (
+      select
+        (now() at time zone $1)::date as "localDate",
+        (now() - ($2::int * interval '1 minute')) as "windowStartUtc",
+        (now() + ($4::int * interval '1 minute')) as "leadUntilUtc"
+    )
+    select count(*)::int as "serviceCount"
+    from live_window lw
+    join church_services s
+      on s.published = true
+     and coalesce(s.service_category, $3) = $3
+     and s.service_date = lw."localDate"
+     and s.starts_at is not null
+     and s.starts_at <= lw."leadUntilUtc"
+     and s.starts_at > lw."windowStartUtc"
+    join churches c
+      on c.id = s.church_id
+     and coalesce(c.active, true) = true
+    `,
+    [timezone, liveWindowMinutes, CHURCH_SERVICE_MAIN_CATEGORY, leadMinutes]
+  );
+
+  const members = await db.manyOrNone(
+    `
+    with live_window as (
+      select
+        now() as "nowUtc",
+        (now() at time zone $1)::date as "localDate",
+        (now() - ($2::int * interval '1 minute')) as "windowStartUtc",
+        (now() + ($4::int * interval '1 minute')) as "leadUntilUtc"
+    )
+    select distinct on (m.id, s.id)
+      m.id,
+      m.full_name as "fullName",
+      s.id as "serviceId",
+      s.service_name as "serviceName",
+      s.service_date as "serviceDate",
+      s.starts_at as "startsAt",
+      s.starts_at <= lw."nowUtc" as "isLiveNow"
+    from live_window lw
+    join members m
+      on m.church_id is not null
+     and lower(m.role) = 'member'
+    join church_services s
+      on s.church_id = m.church_id
+     and s.published = true
+     and coalesce(s.service_category, $3) = $3
+     and s.service_date = lw."localDate"
+     and s.starts_at is not null
+     and s.starts_at <= lw."leadUntilUtc"
+     and s.starts_at > lw."windowStartUtc"
+    left join church_checkins ci
+      on ci.service_id = s.id
+     and ci.member_pk = m.id
+    left join church_apologies ap
+      on ap.service_id = s.id
+     and ap.member_pk = m.id
+    where
+      ci.id is null
+      and ap.id is null
+      and not exists (
+        select 1
+        from notifications n
+        where
+          n.member_id = m.id
+          and n.type = 'SERVICE_LIVE_CHECKIN'
+          and coalesce(n.data_json, n.data)::jsonb ->> 'serviceId' = s.id::text
+      )
+    order by m.id, s.id, s.starts_at asc
+    `,
+    [timezone, liveWindowMinutes, CHURCH_SERVICE_MAIN_CATEGORY, leadMinutes]
+  );
+
+  let sent = 0;
+  for (const member of members) {
+    const name = firstName(member.fullName);
+    const serviceLabel = String(member.serviceName || "").trim() || "your service";
+    const isLiveNow = member.isLiveNow === true;
+    await createNotification({
+      memberId: member.id,
+      type: "SERVICE_LIVE_CHECKIN",
+      title: isLiveNow ? "Service is live" : "Service starts soon",
+      body: name
+        ? `Hi ${name}, ${serviceLabel} ${isLiveNow ? "is live now" : "starts soon"}. Tap Check in or Can't attend.`
+        : `${serviceLabel} ${isLiveNow ? "is live now" : "starts soon"}. Tap Check in or Can't attend.`,
+      data: {
+        timezone,
+        kind: "service_live_checkin",
+        categoryId: SERVICE_ACTION_NOTIFICATION_CATEGORY,
+        categoryIdentifier: SERVICE_ACTION_NOTIFICATION_CATEGORY,
+        ...serviceActionNotificationData(member.serviceId, "checkin"),
+        serviceId: member.serviceId || null,
+        serviceDate: member.serviceDate || null,
+        startsAt: member.startsAt || null,
+      },
+    });
+    sent += 1;
+  }
+
+  return {
+    ok: true,
+    sent,
+    eligibleRecipients: members.length,
+    serviceCount: Number(serviceSummary?.serviceCount || 0),
+    liveWindowMinutes,
+    leadMinutes,
+  };
+}
+
 export async function runNotificationJobs({ tz } = {}) {
   const timezone = tz || resolveTimezone();
   const results = { ok: true, timezone, jobs: {} };
 
+  results.jobs.sundayMainServiceAutoCreate = await runSundayMainServiceAutoCreate({ tz: timezone });
+  results.jobs.sundayMorningServiceReminder = await runSundayMorningServiceReminder({ tz: timezone });
   results.jobs.birthdays = await runBirthdayNotifications({ tz: timezone });
   results.jobs.cashReminder = await runSaturdayCashReminder({ tz: timezone });
   results.jobs.checkInApologyReminder = await runSaturdayCheckInApologyReminder({ tz: timezone });
+  results.jobs.liveServiceCheckIn = await runLiveServiceCheckInNotifications({ tz: timezone });
 
   return results;
 }

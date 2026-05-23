@@ -16,6 +16,8 @@ import {
   generateCashReceipt,
   generateFailedPaymentRecord,
 } from "./invoice-pdf.js";
+import { buildPaymentSuccessEmail, buildPaymentFailedEmail, buildCashReceiptEmail } from "./payment-notification-email.js";
+import { buildGrowthSubscriptionConfirmationEmail } from "./subscription-email.js";
 
 const router = express.Router();
 
@@ -351,5 +353,93 @@ async function buildReceiptPdf(tx) {
     createdAt: tx.createdAt,
   });
 }
+
+// Development preview routes
+router.get("/invoice-preview", async (req, res) => {
+  try {
+    const pdfBuffer = await generateSubscriptionInvoice({
+      memberName: "John Doe",
+      churchName: "Great Commission Church",
+      fundName: "General Fund",
+      amount: 100.00,
+      frequency: "Monthly",
+      billingPeriod: "April 2026",
+      nextBillingDate: "2026-05-01",
+      reference: "REC-12345",
+      invoiceNumber: "INV-2026-001",
+      processingFee: 2.50,
+      platformFee: 0.75,
+      churchNetAmount: 96.75,
+    });
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", 'inline; filename="invoice-preview.pdf"');
+    return res.send(pdfBuffer);
+  } catch (err) {
+    console.error("[invoice-preview] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to generate invoice preview" });
+  }
+});
+
+router.get("/email-template-preview", async (req, res) => {
+  try {
+    const templateType = req.query.type || "payment-success";
+    let emailHtml = "";
+
+    switch (templateType) {
+      case "payment-success":
+        emailHtml = buildPaymentSuccessEmail({
+          memberName: "John Doe",
+          churchName: "Great Commission Church",
+          amount: 100.00,
+          fundName: "General Fund",
+          reference: "REC-12345",
+          date: new Date().toISOString(),
+          webBaseUrl: "https://churpay.com",
+        }).html;
+        break;
+      case "payment-failed":
+        emailHtml = buildPaymentFailedEmail({
+          memberName: "John Doe",
+          churchName: "Great Commission Church",
+          amount: 100.00,
+          fundName: "General Fund",
+          reference: "REC-12345",
+          date: new Date().toISOString(),
+          webBaseUrl: "https://churpay.com",
+        }).html;
+        break;
+      case "cash-receipt":
+        emailHtml = buildCashReceiptEmail({
+          memberName: "John Doe",
+          churchName: "Great Commission Church",
+          amount: 100.00,
+          fundName: "General Fund",
+          reference: "CASH-12345",
+          date: new Date().toISOString(),
+          webBaseUrl: "https://churpay.com",
+        }).html;
+        break;
+      case "subscription":
+        emailHtml = buildGrowthSubscriptionConfirmationEmail({
+          memberName: "John Doe",
+          churchName: "Great Commission Church",
+          fundName: "General Fund",
+          amount: 100.00,
+          frequency: "Monthly",
+          nextBillingDate: "2026-05-01",
+          webBaseUrl: "https://churpay.com",
+        }).html;
+        break;
+      default:
+        return res.status(400).json({ error: "Invalid template type. Use: payment-success, payment-failed, cash-receipt, or subscription" });
+    }
+
+    return res.send(emailHtml);
+  } catch (err) {
+    console.error("[email-template-preview] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to generate email template preview" });
+  }
+});
 
 export default router;

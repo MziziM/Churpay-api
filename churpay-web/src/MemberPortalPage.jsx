@@ -3,14 +3,21 @@ import { Link, useLocation } from "react-router-dom";
 
 const SESSION_STORAGE_KEY = "churpay.member.session.v1";
 const NOTIFICATIONS_ENABLED_STORAGE_KEY = "churpay.member.notifications.enabled.v1";
-const PLATFORM_FEE_FIXED = 2.5;
-const PLATFORM_FEE_PCT = 0.0075;
+const PLATFORM_FEE_TIERS = Object.freeze({
+  STARTER: { fixed: 2.5, pct: 0.015, label: "Starter" },
+  GROWTH: { fixed: 2.5, pct: 0.0125, label: "Growth" },
+  CHURCH_PLUS: { fixed: 2.5, pct: 0.01, label: "Church+" },
+  ENTERPRISE: { fixed: 2.5, pct: 0.0075, label: "Enterprise" },
+});
+const DEFAULT_PLATFORM_FEE_TIER = PLATFORM_FEE_TIERS.ENTERPRISE;
+const PLATFORM_FEE_FIXED = DEFAULT_PLATFORM_FEE_TIER.fixed;
+const PLATFORM_FEE_PCT = DEFAULT_PLATFORM_FEE_TIER.pct;
 const QUICK_AMOUNTS = [50, 100, 200, 500];
 const DEFAULT_FREQUENCY = "monthly";
 const DEFAULT_CYCLES = "0";
 const DEFAULT_MAX_LINK_HOURS = "48";
 const DEFAULT_MAX_LINK_USES = "1";
-const MEMBER_WORDMARK_SRC = "/assets/churpay-logo-500x250.png?v=20260218a";
+const MEMBER_WORDMARK_SRC = "/assets/churpay-logo.png?v=20260509finalpng1";
 const GOOGLE_GSI_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
 const GOOGLE_GSI_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
 const GOOGLE_MEMBER_AUTH_ENDPOINT = "/api/auth/google/member";
@@ -446,7 +453,7 @@ function ErrorCallout({ message }) {
   if (!message) return null;
   return (
     <div className="member-error-callout" role="alert" aria-live="assertive">
-      <strong>Something went wrong</strong>
+      <strong>Please check this</strong>
       <p>{message}</p>
     </div>
   );
@@ -1134,7 +1141,7 @@ export default function MemberPortalPage({ apiBase }) {
       setFunds(rows);
       return rows;
     } catch (err) {
-      setFundsError(err?.message || "Could not load funds");
+      setFundsError(err?.message || "We could not load giving right now. Please try again.");
       return [];
     } finally {
       setFundsLoading(false);
@@ -1720,7 +1727,7 @@ export default function MemberPortalPage({ apiBase }) {
     window.location.assign(link);
   }
 
-  async function createPayfastIntent({ useSavedCard }) {
+  async function createPaystackIntent({ useSavedCard }) {
     if (!selectedFundId || !hasValidAmount) {
       setGiveError("Choose a fund and amount first");
       return;
@@ -2081,7 +2088,7 @@ export default function MemberPortalPage({ apiBase }) {
           </div>
 
           <article className="card member-auth-hero">
-            <p className="member-portal__badge">Member App</p>
+            <p className="member-portal__badge">Member Access</p>
             <h1>{pendingVerification ? "Verify your email" : "Welcome back"}</h1>
             <p className="lead">
               {pendingVerification
@@ -2441,7 +2448,7 @@ export default function MemberPortalPage({ apiBase }) {
           )}
 
           <div className="member-auth-footer">
-            <p className="member-auth__meta">Member mode: Give quickly with your church and fund preferences.</p>
+            <p className="member-auth__meta">Secure access to giving, history, and church updates.</p>
             <div className="member-portal__actions member-auth__actions">
               <a href="https://api.churpay.com/admin/" className="btn btn-ghost">Admin login</a>
             </div>
@@ -2580,14 +2587,14 @@ export default function MemberPortalPage({ apiBase }) {
 
       {activeTab === "confirm" ? (
         <article className="card member-portal__panel">
-          <SectionHeader title="Confirm payment" subtitle="Review your giving details before redirecting to PayFast." />
+          <SectionHeader title="Confirm payment" subtitle="Review your giving details before redirecting to Paystack." />
 
           <article className="member-home-card">
             <div className="member-confirm-row"><span>Fund</span><strong>{selectedFund?.name || "-"}</strong></div>
             <div className="member-confirm-row"><span>Donation</span><strong>{money(checkoutPricing.donationAmount)}</strong></div>
             <div className="member-confirm-row"><span>Churpay fee</span><strong>{money(checkoutPricing.churpayFee)}</strong></div>
             <div className="member-confirm-row total"><span>Total today</span><strong>{money(checkoutPricing.totalCharged)}</strong></div>
-            <p className="form-hint">You will be redirected securely to PayFast to complete payment.</p>
+            <p className="form-hint">You will be redirected securely to Paystack to complete payment.</p>
 
             {profile?.email ? (
               <label className="member-checkbox">
@@ -2606,7 +2613,7 @@ export default function MemberPortalPage({ apiBase }) {
 
           <article className="member-home-card">
             <h4>Recurring setup</h4>
-            <p className="form-hint">Set this amount to repeat automatically via PayFast.</p>
+            <p className="form-hint">Set this amount to repeat automatically via Paystack card authorization.</p>
             <div className="member-frequency-grid">
               {FREQUENCY_OPTIONS.map((option) => (
                 <button
@@ -2656,15 +2663,15 @@ export default function MemberPortalPage({ apiBase }) {
           <div className="member-bottom-sheet">
             <div className="member-portal__actions member-confirm-actions">
             {profile?.hasSavedCard ? (
-              <button type="button" className="btn btn-primary" onClick={() => createPayfastIntent({ useSavedCard: true })} disabled={isBusy}>
+              <button type="button" className="btn btn-primary" onClick={() => createPaystackIntent({ useSavedCard: true })} disabled={isBusy}>
                 {paymentSubmitting ? "Opening saved card..." : "Pay with saved card"}
               </button>
             ) : null}
-            <button type="button" className="btn btn-primary" onClick={() => createPayfastIntent({ useSavedCard: false })} disabled={isBusy}>
-              {paymentSubmitting ? "Opening PayFast..." : saveCard ? "Pay with PayFast (save card)" : "Pay with PayFast"}
+            <button type="button" className="btn btn-primary" onClick={() => createPaystackIntent({ useSavedCard: false })} disabled={isBusy}>
+              {paymentSubmitting ? "Opening Paystack..." : saveCard ? "Pay with Paystack (save card)" : "Pay with Paystack"}
             </button>
             <button type="button" className="btn btn-ghost" onClick={createRecurringPlan} disabled={isBusy}>
-              {recurringSubmitting ? "Opening recurring setup..." : "Set up recurring with PayFast"}
+              {recurringSubmitting ? "Opening recurring setup..." : "Set up recurring with Paystack"}
             </button>
             <button type="button" className="btn btn-ghost" onClick={createGivingLink} disabled={isBusy}>
               {givingLinkSubmitting ? "Creating link..." : "Share a giving link (someone else pays)"}
@@ -2771,7 +2778,7 @@ export default function MemberPortalPage({ apiBase }) {
         <article className="card member-portal__panel">
           <SectionHeader
             title="Your giving history"
-            subtitle="PayFast and cash records for receipts and church records."
+            subtitle="Paystack and cash records for receipts and church records."
             action={(
               <button type="button" className="btn btn-ghost" onClick={() => refreshTransactions().catch(() => null)}>
                 Reload
@@ -2795,7 +2802,7 @@ export default function MemberPortalPage({ apiBase }) {
                     : status === "REJECTED"
                       ? "Cash (Rejected)"
                       : "Cash (Recorded)"
-                : "PayFast";
+                : "Paystack";
 
               return (
                 <article key={row.id || row.reference} className="member-portal__item">
@@ -2820,7 +2827,7 @@ export default function MemberPortalPage({ apiBase }) {
         <article className="card member-portal__panel">
           <SectionHeader
             title="Recurring plans"
-            subtitle="Manage automatic PayFast donations."
+            subtitle="Manage automatic Paystack donations."
             action={(
               <button type="button" className="btn btn-ghost" onClick={() => refreshRecurring().catch(() => null)}>
                 Reload

@@ -142,19 +142,14 @@ export async function issueLoginTwoFactorChallenge({ role, memberId = null, iden
     intro: `Use this code to complete your ${roleLabel(normalizedRole)} sign-in.`,
     code: challenge.code,
     expiresAt: expiresAt.toISOString(),
-    statusPill: normalizedRole === "super" ? "SUPER ADMIN 2FA" : "ADMIN 2FA",
+    statusPill: `${roleLabel(normalizedRole)} 2FA`,
     details: [["Role", roleLabel(normalizedRole)]],
     notes: ["If you did not request this code, ignore this email."],
-    actionLabel: "Open ChurPay",
-    actionUrl: process.env.PUBLIC_BASE_URL || "https://api.churpay.com",
+    actionLabel: "Open Churpay",
+    actionUrl: "https://churpay.com",
   });
 
-  const delivery = await sendEmail({
-    to: normalizedEmail,
-    subject: emailPayload.subject,
-    text: emailPayload.text,
-    html: emailPayload.html,
-  });
+  const delivery = await sendEmail({ to: normalizedEmail, ...emailPayload });
 
   return {
     challengeId: inserted.id,
@@ -165,6 +160,48 @@ export async function issueLoginTwoFactorChallenge({ role, memberId = null, iden
     expiresAt: expiresAt.toISOString(),
     provider: delivery?.provider || "log",
   };
+}
+
+export async function resendLoginTwoFactorChallenge({ challengeId, role }) {
+  const normalizedRole = String(role || "").toLowerCase();
+  if (normalizedRole !== "admin" && normalizedRole !== "super") {
+    throw new Error("Invalid two-factor role");
+  }
+
+  const normalizedChallengeId = String(challengeId || "").trim();
+  if (!normalizedChallengeId) {
+    return { ok: false, status: 400, code: "TWO_FACTOR_CHALLENGE_REQUIRED", error: "Two-factor challenge is required." };
+  }
+
+  if (!(await supportsLoginTwoFactor())) {
+    return { ok: false, status: 503, code: "TWO_FACTOR_UPGRADE", error: "Two-factor sign-in upgrade in progress. Please retry shortly." };
+  }
+
+  const row = await db.oneOrNone(
+    `
+    select id, role, member_id, identifier, email, consumed_at, expires_at
+    from auth_login_challenges
+    where id = $1::uuid and role = $2
+    `,
+    [normalizedChallengeId, normalizedRole]
+  );
+
+  if (!row || row.consumed_at) {
+    return { ok: false, status: 400, code: "TWO_FACTOR_INVALID", error: "Invalid two-factor challenge. Please sign in again." };
+  }
+  if (verificationExpired(row.expires_at)) {
+    return { ok: false, status: 400, code: "TWO_FACTOR_EXPIRED", error: "Two-factor code has expired. Please sign in again." };
+  }
+
+  const challenge = await issueLoginTwoFactorChallenge({
+    role: normalizedRole,
+    memberId: row.member_id || null,
+    identifier: row.identifier || row.email || "",
+    email: row.email,
+    recipientName: "there",
+  });
+
+  return { ok: true, challenge };
 }
 
 export async function verifyLoginTwoFactorChallenge({ challengeId, role, code, token }) {

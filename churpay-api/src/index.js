@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import path from "path";
 import cors from "cors";
+import compression from "compression";
 import jwt from "jsonwebtoken";
 import { createHash } from "node:crypto";
 import payments from "./routes.payments.js";
@@ -17,6 +18,9 @@ import { runSubscriptionReconcileJobs } from "./subscription-jobs.js";
 import { runWebhookInboxJobs } from "./payment-webhook-jobs.js";
 import { runWebhookDeadLetterAlertJobs } from "./payment-webhook-alert-jobs.js";
 import { runPaymentIntentReconciliationJobs } from "./payment-intent-reconcile-jobs.js";
+import { runPaystackRecurringGivingJobs } from "./recurring-giving-jobs.js";
+import { runPayoutPoller } from "./jobs/payout-poller.js";
+import { runPayoutReconciliation, runSuperPayoutDigestJob } from "./jobs/payout-reconciliation.js";
 import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
 import { db } from "./db.js";
 
@@ -125,6 +129,47 @@ function scheduleRecurring(run, intervalMs) {
   return timer;
 }
 
+function msUntilSastTime(hour, minute = 0) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Johannesburg",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  })
+    .formatToParts(new Date())
+    .reduce((acc, part) => {
+      if (part.type !== "literal") acc[part.type] = part.value;
+      return acc;
+    }, {});
+  const targetUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(hour) - 2,
+    Number(minute),
+    0,
+    0
+  );
+  let ms = targetUtc - Date.now();
+  if (ms <= 0) ms += 24 * 60 * 60 * 1000;
+  return ms;
+}
+
+function scheduleDailySast(run, hour, minute = 0) {
+  const scheduleNext = () => {
+    const timer = setTimeout(async () => {
+      await run();
+      scheduleNext();
+    }, msUntilSastTime(hour, minute));
+    if (!keepJobTimersReferenced) timer.unref();
+  };
+  scheduleNext();
+}
+
 function rewriteChurchOrganizationPath(pathname) {
   return String(pathname || "")
     .replace(/\/organizations(?=\/|$)/g, "/churches")
@@ -204,6 +249,15 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
+app.use(
+  compression({
+    threshold: 1024,
+    filter: (req, res) => {
+      if (req.headers["x-no-compression"]) return false;
+      return compression.filter(req, res);
+    },
+  })
+);
 app.use((req, res, next) => {
   // Lightweight security-header baseline without external middleware dependency.
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -213,8 +267,12 @@ app.use((req, res, next) => {
   res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-      "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.churpay.com"
+    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; " +
+      "script-src 'self' 'unsafe-inline' https://js.paystack.co https://checkout.paystack.com; " +
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; " +
+      "connect-src 'self' https://api.churpay.com https://checkout.paystack.com https://api.paystack.co; " +
+      "frame-src 'self' https://checkout.paystack.com; form-action 'self' https://checkout.paystack.com"
   );
   res.setHeader("X-XSS-Protection", "1; mode=block");
   if (isProduction) {
@@ -222,12 +280,16 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.json({ limit: jsonBodyLimit }));
+app.use((req, res, next) => {
+  if (req.originalUrl.startsWith("/webhooks/paystack")) return next();
+  return express.json({ limit: jsonBodyLimit })(req, res, next);
+});
 
 // Do not pre-parse PayFast ITN as urlencoded; that route captures raw body for signature.
 app.use((req, res, next) => {
   if (req.originalUrl.startsWith("/webhooks/payfast/itn")) return next();
   if (req.originalUrl.startsWith("/webhooks/payfast/subscription")) return next();
+  if (req.originalUrl.startsWith("/webhooks/paystack")) return next();
   return express.urlencoded({ extended: false })(req, res, next);
 });
 
@@ -360,16 +422,22 @@ app.use("/api/super/login", authRateLimiter);
 app.get("/health", (_, res) => res.json({ ok: true }));
 app.get("/api/health", (_, res) => res.json({ ok: true }));
 
-// Backward-compatible aliases for legacy PayFast callback URLs.
-// Old links might still target /payfast/* without the /api prefix.
 app.get("/payfast/return", (req, res) => {
-  const query = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
-  res.redirect(302, `/api/payfast/return${query}`);
+  res.status(410).send("PayFast has been retired. Please restart checkout and pay with Paystack.");
 });
 
 app.get("/payfast/cancel", (req, res) => {
+  res.status(410).send("PayFast has been retired. Please restart checkout and pay with Paystack.");
+});
+
+app.get("/paystack/return", (req, res) => {
   const query = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
-  res.redirect(302, `/api/payfast/cancel${query}`);
+  res.redirect(302, `/api/paystack/return${query}`);
+});
+
+app.get("/paystack/cancel", (req, res) => {
+  const query = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
+  res.redirect(302, `/api/paystack/cancel${query}`);
 });
 
 // Build marker + route sanity check
@@ -430,7 +498,7 @@ app.get("/public/stream-checkin.html", (_req, res) => {
 // Serve static files from public directory.
 // Admin/super portals are no-store to prevent stale UI bundles in webviews.
 app.use(
-  express.static("public", {
+  express.static(PUBLIC_DIR, {
     setHeaders: (res, filePath) => {
       const relPath = path.relative(PUBLIC_DIR, filePath).replace(/\\/g, "/");
       const isPortalAsset = relPath.startsWith("admin/") || relPath.startsWith("super/");
@@ -464,6 +532,13 @@ app.get("/admin/", (_req, res) => {
   res.redirect(302, "/admin/home");
 });
 
+function sendPortalShell(res, portal) {
+  res.setHeader("Cache-Control", "no-store");
+  return res.sendFile(path.join(PUBLIC_DIR, portal, "index.html"), (err) => {
+    if (err) res.status(err?.statusCode || 404).end();
+  });
+}
+
 app.get(
   [
     "/admin/home",
@@ -471,6 +546,7 @@ app.get(
     "/admin/finance/giving-analytics",
     "/admin/finance/statements",
     "/admin/finance/funds",
+    "/admin/projects",
     "/admin/finance/qr",
     "/admin/finance/reliability",
     "/admin/people",
@@ -479,9 +555,14 @@ app.get(
     "/admin/setup",
   ],
   (_req, res) => {
-    res.sendFile(path.join(process.cwd(), "public", "admin", "index.html"));
+    sendPortalShell(res, "admin");
   }
 );
+
+app.get(/^\/admin(?:\/.*)?$/, (req, res, next) => {
+  if (path.extname(req.path)) return next();
+  return sendPortalShell(res, "admin");
+});
 
 // Super admin portal routes
 if (superRoutesEnabled) {
@@ -507,6 +588,7 @@ if (superRoutesEnabled) {
       "/super/churches",
       "/super/church-portfolio",
       "/super/organizations",
+      "/super/projects",
       "/super/onboarding",
       "/super/activation",
       "/super/bookings",
@@ -524,7 +606,7 @@ if (superRoutesEnabled) {
       "/super/compliance",
     ],
     (_req, res) => {
-      res.sendFile(path.join(process.cwd(), "public", "super", "index.html"));
+      sendPortalShell(res, "super");
     }
   );
 
@@ -533,15 +615,20 @@ if (superRoutesEnabled) {
   });
 
   app.get("/super/churches/:churchId", (_req, res) => {
-    res.sendFile(path.join(process.cwd(), "public", "super", "index.html"));
+    sendPortalShell(res, "super");
   });
 
   app.get("/super/church-portfolio/:churchId", (_req, res) => {
-    res.sendFile(path.join(process.cwd(), "public", "super", "index.html"));
+    sendPortalShell(res, "super");
   });
 
   app.get("/super/organizations/:organizationId", (_req, res) => {
-    res.sendFile(path.join(process.cwd(), "public", "super", "index.html"));
+    sendPortalShell(res, "super");
+  });
+
+  app.get(/^\/super(?:\/.*)?$/, (req, res, next) => {
+    if (path.extname(req.path)) return next();
+    return sendPortalShell(res, "super");
   });
 }
 
@@ -564,13 +651,20 @@ app.use("/api/auth", authRoutes);
 app.use("/auth", authRoutes);
 app.use("/api/public", publicRoutes);
 app.use("/api", notificationRoutes);
+app.use("/api", receiptRoutes);
+
+// Development preview routes (root level for easier access)
+if (process.env.NODE_ENV !== "production") {
+  app.use("/invoice-preview", receiptRoutes);
+  app.use("/email-template-preview", receiptRoutes);
+}
 
 function startNotificationJobsLoop() {
   const enabled = parseBool(process.env.NOTIFICATION_JOBS_ENABLED, false);
   if (!enabled) return;
 
   const tz = String(process.env.NOTIFICATION_TIMEZONE || "Africa/Johannesburg").trim() || "Africa/Johannesburg";
-  const intervalMs = parseIntEnv("NOTIFICATION_JOBS_INTERVAL_MS", 15 * 60 * 1000);
+  const intervalMs = parseIntEnv("NOTIFICATION_JOBS_INTERVAL_MS", 60 * 1000);
 
   const run = async () => {
     try {
@@ -578,7 +672,28 @@ function startNotificationJobsLoop() {
       const birthdaysSent = Number(result?.jobs?.birthdays?.sent || 0);
       const cashSent = Number(result?.jobs?.cashReminder?.sent || 0);
       const checkInApologyReminderSent = Number(result?.jobs?.checkInApologyReminder?.sent || 0);
-      console.log("[jobs] notifications ran", { tz, birthdaysSent, cashSent, checkInApologyReminderSent });
+      const liveServiceCheckInSent = Number(result?.jobs?.liveServiceCheckIn?.sent || 0);
+      const sundayMainServicesCreated = Number(result?.jobs?.sundayMainServiceAutoCreate?.created || 0);
+      const sundayMorningServiceReminderSent = Number(result?.jobs?.sundayMorningServiceReminder?.sent || 0);
+      const sundayMorningServiceReminderSkipped = result?.jobs?.sundayMorningServiceReminder?.reason || null;
+      const sundayMorningServiceCount = Number(result?.jobs?.sundayMorningServiceReminder?.serviceCount || 0);
+      const sundayMorningEligibleRecipients = Number(result?.jobs?.sundayMorningServiceReminder?.eligibleRecipients || 0);
+      const liveServiceCount = Number(result?.jobs?.liveServiceCheckIn?.serviceCount || 0);
+      const liveServiceEligibleRecipients = Number(result?.jobs?.liveServiceCheckIn?.eligibleRecipients || 0);
+      console.log("[jobs] notifications ran", {
+        tz,
+        sundayMainServicesCreated,
+        sundayMorningServiceReminderSent,
+        sundayMorningServiceReminderSkipped,
+        sundayMorningServiceCount,
+        sundayMorningEligibleRecipients,
+        birthdaysSent,
+        cashSent,
+        checkInApologyReminderSent,
+        liveServiceCheckInSent,
+        liveServiceCount,
+        liveServiceEligibleRecipients,
+      });
     } catch (err) {
       console.error("[jobs] notifications failed", err?.message || err);
     }
@@ -668,10 +783,42 @@ function startSubscriptionJobsLoop() {
       if (result?.skipped) return;
       const transitioned = Number(result?.transitioned || 0);
       const processed = Number(result?.processed || 0);
-      if (!processed && !transitioned) return;
-      console.log("[jobs] subscription reconcile ran", { processed, transitioned });
+      const reminderEmailsSent = Number(result?.reminderEmailsSent || result?.reminderEmails?.sent || 0);
+      const reminderEmailsFailed = Number(result?.reminderEmailsFailed || result?.reminderEmails?.failed || 0);
+      if (!processed && !transitioned && !reminderEmailsSent && !reminderEmailsFailed) return;
+      console.log("[jobs] subscription reconcile ran", {
+        processed,
+        transitioned,
+        reminderEmailsSent,
+        reminderEmailsFailed,
+      });
     } catch (err) {
       console.error("[jobs] subscription reconcile failed", err?.message || err);
+    }
+  };
+
+  run();
+  scheduleRecurring(run, intervalMs);
+}
+
+function startPaystackRecurringGivingJobsLoop() {
+  const enabled = parseBool(process.env.PAYSTACK_RECURRING_JOBS_ENABLED, true);
+  if (!enabled) return;
+
+  const intervalMs = parseIntEnv("PAYSTACK_RECURRING_JOBS_INTERVAL_MS", 60 * 60 * 1000);
+  const limit = parseIntEnv("PAYSTACK_RECURRING_JOBS_LIMIT", 25);
+
+  const run = async () => {
+    try {
+      const result = await runPaystackRecurringGivingJobs({ limit });
+      if (result?.skipped) return;
+      const processed = Number(result?.processed || 0);
+      const charged = Number(result?.charged || 0);
+      const failed = Number(result?.failed || 0);
+      if (!processed && !charged && !failed) return;
+      console.log("[jobs] paystack recurring giving ran", { processed, charged, failed });
+    } catch (err) {
+      console.error("[jobs] paystack recurring giving failed", err?.message || err);
     }
   };
 
@@ -684,7 +831,7 @@ function startWebhookInboxLoop() {
   if (!enabled) return;
 
   const intervalMs = parseIntEnv("WEBHOOK_INBOX_INTERVAL_MS", 10 * 1000);
-  const provider = String(process.env.WEBHOOK_INBOX_PROVIDER || "payfast").trim().toLowerCase() || "payfast";
+  const provider = String(process.env.WEBHOOK_INBOX_PROVIDER || "paystack").trim().toLowerCase() || "paystack";
   const limit = parseIntEnv("WEBHOOK_INBOX_BATCH_SIZE", 20);
   const maxAttempts = parseIntEnv("WEBHOOK_INBOX_MAX_ATTEMPTS", 8);
   const retryBaseMs = parseIntEnv("WEBHOOK_INBOX_RETRY_BASE_MS", 15000);
@@ -717,7 +864,7 @@ function startWebhookAlertLoop() {
   if (!enabled) return;
 
   const intervalMs = parseIntEnv("WEBHOOK_ALERT_INTERVAL_MS", 60 * 1000);
-  const provider = String(process.env.WEBHOOK_ALERT_PROVIDER || "payfast").trim().toLowerCase() || "payfast";
+  const provider = String(process.env.WEBHOOK_ALERT_PROVIDER || "paystack").trim().toLowerCase() || "paystack";
   const windowMinutes = parseIntEnv("WEBHOOK_ALERT_WINDOW_MINUTES", 15);
   const deadLetterThreshold = parseIntEnv("WEBHOOK_ALERT_DEAD_LETTER_THRESHOLD", 5);
   const deadLetterCriticalThreshold = parseIntEnv("WEBHOOK_ALERT_DEAD_LETTER_CRITICAL_THRESHOLD", 20);
@@ -758,7 +905,7 @@ function startPaymentIntentReconcileLoop() {
   if (!enabled) return;
 
   const intervalMs = parseIntEnv("PAYMENT_INTENT_RECONCILE_INTERVAL_MS", 60 * 1000);
-  const provider = String(process.env.PAYMENT_INTENT_RECONCILE_PROVIDER || "payfast").trim().toLowerCase() || "payfast";
+  const provider = String(process.env.PAYMENT_INTENT_RECONCILE_PROVIDER || "paystack").trim().toLowerCase() || "paystack";
   const staleMinutes = parseIntEnv("PAYMENT_INTENT_RECONCILE_STALE_MINUTES", 30);
   const limit = parseIntEnv("PAYMENT_INTENT_RECONCILE_BATCH_SIZE", 25);
   const criticalAfterMinutes = parseIntEnv("PAYMENT_INTENT_RECONCILE_CRITICAL_AFTER_MINUTES", 180);
@@ -791,6 +938,61 @@ function startPaymentIntentReconcileLoop() {
 
   run();
   scheduleRecurring(run, intervalMs);
+}
+
+function startPayoutPollerLoop() {
+  const enabled = parseBool(process.env.PAYOUT_POLLER_ENABLED, true);
+  if (!enabled) return;
+
+  const intervalMs = parseIntEnv("PAYOUT_POLLER_INTERVAL_MS", 2 * 60 * 60 * 1000);
+  const run = async () => {
+    try {
+      const result = await runPayoutPoller();
+      const checkedChurches = Number(result?.checkedChurches || 0);
+      const checkedPayouts = Number(result?.checkedPayouts || 0);
+      const driftCount = Number(result?.driftCount || 0);
+      if (!checkedChurches && !checkedPayouts && !driftCount) return;
+      console.log("[jobs] payout poller ran", { checkedChurches, checkedPayouts, driftCount });
+    } catch (err) {
+      console.error("[jobs] payout poller failed", err?.message || err);
+    }
+  };
+
+  run();
+  scheduleRecurring(run, intervalMs);
+}
+
+function startPayoutReconciliationLoop() {
+  const enabled = parseBool(process.env.PAYOUT_RECONCILIATION_ENABLED, true);
+  if (!enabled) return;
+
+  const run = async () => {
+    try {
+      const result = await runPayoutReconciliation();
+      if (!result?.driftCount && !result?.alertCount && !result?.warnCount) return;
+      console.log("[jobs] payout reconciliation ran", result);
+    } catch (err) {
+      console.error("[jobs] payout reconciliation failed", err?.message || err);
+    }
+  };
+
+  scheduleDailySast(run, 2, 0);
+}
+
+function startSuperPayoutDigestLoop() {
+  const enabled = parseBool(process.env.PAYOUT_SUPER_DIGEST_ENABLED, true);
+  if (!enabled) return;
+
+  const run = async () => {
+    try {
+      await runSuperPayoutDigestJob();
+      console.log("[jobs] super payout digest ran");
+    } catch (err) {
+      console.error("[jobs] super payout digest failed", err?.message || err);
+    }
+  };
+
+  scheduleDailySast(run, 18, 0);
 }
 
 const demoModeEnabled = parseBool(process.env.DEMO_MODE, false);
@@ -904,9 +1106,13 @@ async function boot() {
     startNotificationOutboxLoop();
     startChurchGrowthJobsLoop();
     startSubscriptionJobsLoop();
+    startPaystackRecurringGivingJobsLoop();
     startWebhookInboxLoop();
     startWebhookAlertLoop();
     startPaymentIntentReconcileLoop();
+    startPayoutPollerLoop();
+    startPayoutReconciliationLoop();
+    startSuperPayoutDigestLoop();
   } else {
     console.log("[runtime] background jobs disabled for api-only role");
   }

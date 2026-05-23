@@ -21,8 +21,10 @@ function pfEncode(v) {
 
 function encodeFormQuery(params) {
   const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && String(v) !== "");
-  entries.sort(([a], [b]) => a.localeCompare(b));
-  return entries.map(([k, v]) => `${k}=${pfEncode(v)}`).join("&");
+  return entries
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${pfEncode(v)}`)
+    .join("&");
 }
 
 export function generateSignature(params, passphrase) {
@@ -31,8 +33,7 @@ export function generateSignature(params, passphrase) {
   return crypto.createHash("md5").update(withPass).digest("hex");
 }
 
-export function buildPayfastRedirect({
-  mode,
+export function buildPayfastFields({
   merchantId,
   merchantKey,
   passphrase,
@@ -65,16 +66,11 @@ export function buildPayfastRedirect({
     return_url: returnUrl,
     cancel_url: cancelUrl,
     notify_url: notifyUrl,
+    name_first: nameFirst,
+    email_address: emailAddress,
     m_payment_id: mPaymentId,
     amount: Number(amount).toFixed(2),
     item_name: itemName,
-    custom_str1: customStr1,
-    custom_str2: customStr2,
-    custom_str3: customStr3,
-    custom_str4: customStr4,
-    custom_str5: customStr5,
-    name_first: nameFirst,
-    email_address: emailAddress,
     subscription_type: subscriptionType,
     billing_date: billingDate,
     recurring_amount:
@@ -83,22 +79,105 @@ export function buildPayfastRedirect({
         : recurringAmount,
     frequency,
     cycles,
+    custom_str1: customStr1,
+    custom_str2: customStr2,
+    custom_str3: customStr3,
+    custom_str4: customStr4,
+    custom_str5: customStr5,
+    token,
     subscription_notify_email: subscriptionNotifyEmail,
     subscription_notify_webhook: subscriptionNotifyWebhook,
     subscription_notify_buyer: subscriptionNotifyBuyer,
-    token,
   };
 
-  const signature = generateSignature(base, passphrase);
-  const qs = encodeFormQuery({ ...base, signature });
+  return {
+    ...base,
+    signature: generateSignature(base, passphrase),
+  };
+}
+
+export function encodePayfastBridgePayload(payload) {
+  return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+}
+
+export function decodePayfastBridgePayload(encodedPayload) {
+  if (!encodedPayload) return null;
+  const raw = Buffer.from(String(encodedPayload), "base64url").toString("utf8");
+  return JSON.parse(raw);
+}
+
+export function buildPayfastCheckoutBridgeUrl({ bridgeBaseUrl, mode, fields }) {
+  const normalizedBase = String(bridgeBaseUrl || "").trim().replace(/\/+$/, "");
+  if (!normalizedBase) {
+    throw new Error("bridgeBaseUrl is required");
+  }
+  const encodedPayload = encodePayfastBridgePayload({ mode, fields });
+  return `${normalizedBase}/api/payfast/checkout?pf=${pfEncode(encodedPayload)}`;
+}
+
+export function buildPayfastRedirect({
+  mode,
+  merchantId,
+  merchantKey,
+  passphrase,
+  mPaymentId,
+  amount,
+  itemName,
+  returnUrl,
+  cancelUrl,
+  notifyUrl,
+  customStr1,
+  customStr2,
+  customStr3,
+  customStr4,
+  customStr5,
+  nameFirst,
+  emailAddress,
+  subscriptionType,
+  billingDate,
+  recurringAmount,
+  frequency,
+  cycles,
+  subscriptionNotifyEmail,
+  subscriptionNotifyWebhook,
+  subscriptionNotifyBuyer,
+  token,
+}) {
+  const fields = buildPayfastFields({
+    merchantId,
+    merchantKey,
+    passphrase,
+    mPaymentId,
+    amount,
+    itemName,
+    returnUrl,
+    cancelUrl,
+    notifyUrl,
+    customStr1,
+    customStr2,
+    customStr3,
+    customStr4,
+    customStr5,
+    nameFirst,
+    emailAddress,
+    subscriptionType,
+    billingDate,
+    recurringAmount,
+    frequency,
+    cycles,
+    subscriptionNotifyEmail,
+    subscriptionNotifyWebhook,
+    subscriptionNotifyBuyer,
+    token,
+  });
+  const qs = encodeFormQuery(fields);
 
   if (String(process.env.PAYFAST_DEBUG || "").toLowerCase() === "1") {
     let maskedBase = qs;
-    if (passphrase) maskedBase = maskedBase.replace(pfEncode(passphrase), "***");
     // Do not leak live credentials into logs.
     maskedBase = maskedBase.replace(/(merchant_id=)[^&]*/i, "$1***");
     maskedBase = maskedBase.replace(/(merchant_key=)[^&]*/i, "$1***");
-    console.log("[payfast] redirect sig", { base: maskedBase, signature });
+    console.log("[payfast] redirect sig", { base: maskedBase, signature: fields.signature });
   }
 
   return `${payfastProcessUrl(mode)}?${qs}`;

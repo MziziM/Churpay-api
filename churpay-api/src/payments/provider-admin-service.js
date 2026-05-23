@@ -1,5 +1,9 @@
-import { connectChurchPayfastCredentials, validatePayfastCredentialConnection } from "../payfast-church.js";
-import { DEFAULT_PAYMENT_PROVIDER, isPaymentProviderEnabled, isPaymentProviderKnown, normalizePaymentProvider } from "./payment-provider-config.js";
+import {
+  DEFAULT_PAYMENT_PROVIDER,
+  isPaymentProviderEnabled,
+  isPaymentProviderKnown,
+  normalizePaymentProvider,
+} from "./payment-provider-config.js";
 
 function normalizeProvider(value) {
   return normalizePaymentProvider(value, {
@@ -19,7 +23,7 @@ function providerDisabledError(provider) {
 
 function providerNotImplementedError(provider) {
   const err = new Error(
-    `Payment provider '${provider}' credential onboarding is not implemented yet. Keep provider set to payfast for now.`
+    `Payment provider '${provider}' credential onboarding is not implemented here. Use the Paystack setup flow.`
   );
   err.code = "PAYMENT_PROVIDER_NOT_IMPLEMENTED";
   err.statusCode = 501;
@@ -34,7 +38,7 @@ function unsupportedProviderError(provider) {
 }
 
 export async function connectChurchPaymentProviderCredentials({
-  provider = "payfast",
+  provider = "paystack",
   churchId,
   merchantId,
   merchantKey,
@@ -43,17 +47,11 @@ export async function connectChurchPaymentProviderCredentials({
   const normalizedProvider = normalizeProvider(provider);
   if (!isPaymentProviderKnown(normalizedProvider)) throw unsupportedProviderError(normalizedProvider);
   if (!isPaymentProviderEnabled(normalizedProvider)) throw providerDisabledError(normalizedProvider);
-  if (normalizedProvider !== "payfast") throw providerNotImplementedError(normalizedProvider);
-  return connectChurchPayfastCredentials({
-    churchId,
-    merchantId,
-    merchantKey,
-    passphrase,
-  });
+  throw providerNotImplementedError(normalizedProvider);
 }
 
 export async function validatePaymentProviderConnection({
-  provider = "payfast",
+  provider = "paystack",
   churchId,
   merchantId,
   merchantKey,
@@ -62,11 +60,5 @@ export async function validatePaymentProviderConnection({
   const normalizedProvider = normalizeProvider(provider);
   if (!isPaymentProviderKnown(normalizedProvider)) throw unsupportedProviderError(normalizedProvider);
   if (!isPaymentProviderEnabled(normalizedProvider)) throw providerDisabledError(normalizedProvider);
-  if (normalizedProvider !== "payfast") throw providerNotImplementedError(normalizedProvider);
-  return validatePayfastCredentialConnection({
-    churchId,
-    merchantId,
-    merchantKey,
-    passphrase,
-  });
+  throw providerNotImplementedError(normalizedProvider);
 }

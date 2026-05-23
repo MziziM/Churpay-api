@@ -1,23 +1,14 @@
-const SW_VERSION = "v20260312-homepage-refresh";
+const SW_VERSION = "v20260509-web-brand";
 const STATIC_CACHE = `churpay-static-${SW_VERSION}`;
 const NAV_CACHE = `churpay-nav-${SW_VERSION}`;
-const PAYFAST_HOSTS = [/payfast\.co\.za$/i, /payfast\.io$/i];
-
-function isPayfastHost(hostname) {
-  return PAYFAST_HOSTS.some((pattern) => pattern.test(hostname));
-}
 
 function isBypassedPath(pathname) {
   if (pathname.startsWith("/api/")) return true;
-  if (pathname.startsWith("/api/payfast/return")) return true;
-  if (pathname.startsWith("/api/payfast/cancel")) return true;
-  if (pathname.startsWith("/webhooks/payfast/itn")) return true;
   return false;
 }
 
 function shouldBypassRequest(request) {
   const url = new URL(request.url);
-  if (isPayfastHost(url.hostname)) return true;
   if (url.origin !== self.location.origin) return true;
   return isBypassedPath(url.pathname);
 }

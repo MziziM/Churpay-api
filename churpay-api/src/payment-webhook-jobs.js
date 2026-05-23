@@ -15,7 +15,7 @@ export async function runWebhookInboxJobs(options = {}) {
     300,
     { min: 30 }
   );
-  const provider = String(options.provider || process.env.WEBHOOK_INBOX_PROVIDER || "payfast").trim().toLowerCase() || "payfast";
+  const provider = String(options.provider || process.env.WEBHOOK_INBOX_PROVIDER || "paystack").trim().toLowerCase() || "paystack";
 
   return processWebhookInboxBatch({
     provider,

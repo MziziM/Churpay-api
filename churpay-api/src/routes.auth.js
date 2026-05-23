@@ -5,7 +5,7 @@ import { db } from "./db.js";
 import {
   authenticateSuperAdmin,
   buildAccountCapabilities,
-  getSuperAdminConfig,
+  getResolvedSuperAdminConfig,
   normalizeAccountType,
   normalizeDeviceMode,
   requireAuth,
@@ -25,6 +25,7 @@ import {
 import {
   adminTwoFactorEnabled,
   issueLoginTwoFactorChallenge,
+  resendLoginTwoFactorChallenge,
   superTwoFactorEnabled,
   verifyLoginTwoFactorChallenge,
 } from "./login-two-factor.js";
@@ -34,17 +35,49 @@ const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
 const GOOGLE_MEMBER_AUTH_MODES = new Set(["login", "register"]);
 const VISITOR_PROFILE_TAG_KEYS = new Set(["visitor", "visitors"]);
 const CHURCH_MEMBER_BAPTISM_STATUSES = new Set(["YES", "NO", "UNKNOWN"]);
+const MEMBER_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
+const REQUIRED_CHURCH_FUNDS = [
+  { code: "general", name: "General Offering" },
+  { code: "tithe", name: "Tithe" },
+];
 
 function normalizeEmail(email) {
   if (!email) return null;
   const trimmed = String(email).trim().toLowerCase();
-  return trimmed || null;
+  if (!trimmed) return null;
+  return MEMBER_EMAIL_REGEX.test(trimmed) ? trimmed : null;
 }
 
 function normalizePhone(phone) {
   if (!phone) return null;
   const trimmed = String(phone).trim();
-  return trimmed || null;
+  if (!trimmed) return null;
+  const hasPlus = trimmed.startsWith("+");
+  const digits = trimmed.replace(/[^\d]/g, "");
+  if (digits.length < 9 || digits.length > 15) return null;
+  return hasPlus ? `+${digits}` : digits;
+}
+
+async function ensureRequiredChurchFunds(churchId) {
+  const normalizedChurchId = String(churchId || "").trim();
+  if (!normalizedChurchId) return;
+
+  for (const fund of REQUIRED_CHURCH_FUNDS) {
+    await db.none(
+      `insert into funds (church_id, code, name, active)
+       values ($1, $2, $3, true)
+       on conflict (church_id, code)
+       do update set
+         active=true,
+         name=case
+           when nullif(trim(coalesce(funds.name, '')), '') is null
+             or lower(trim(coalesce(funds.name, ''))) in ('general giving', 'general')
+           then excluded.name
+           else funds.name
+         end`,
+      [normalizedChurchId, fund.code, fund.name]
+    );
+  }
 }
 
 function parseBool(value, fallback = false) {
@@ -86,6 +119,24 @@ function normalizeChurchMemberBaptismStatus(value, fallback = "UNKNOWN") {
   if (["NO", "N", "FALSE", "0", "NOTBAPTISED", "NOTBAPTIZED"].includes(key)) return "NO";
   if (["UNKNOWN", "UNK", "PENDING", "NA", "N/A"].includes(key)) return "UNKNOWN";
   return normalizedFallback;
+}
+
+const PROFILE_PHOTO_DATA_URL_MAX_BYTES = 1024 * 1024;
+const PROFILE_PHOTO_DATA_URL_ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+function normalizeProfilePhotoDataUrl(value) {
+  if (typeof value === "undefined") return undefined;
+  if (value === null || String(value).trim() === "") return null;
+  const raw = String(value || "").trim();
+  const match = raw.match(/^data:(image\/(?:jpeg|png|webp));base64,([a-z0-9+/=\s]+)$/i);
+  if (!match) return null;
+  const mimeType = String(match[1] || "").trim().toLowerCase();
+  if (!PROFILE_PHOTO_DATA_URL_ALLOWED_TYPES.has(mimeType)) return null;
+  const base64 = String(match[2] || "").replace(/\s+/g, "");
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+  const estimatedBytes = Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
+  if (!estimatedBytes || estimatedBytes > PROFILE_PHOTO_DATA_URL_MAX_BYTES) return null;
+  return `data:${mimeType};base64,${base64}`;
 }
 
 function parseIntEnv(name, fallback, { min = 1, max = Number.MAX_SAFE_INTEGER } = {}) {
@@ -501,6 +552,8 @@ function toChurchProfile(row) {
     name: row.name || null,
     organizationName: row.name || null,
     joinCode: row.join_code || null,
+    logoUrl: row.logo_url || row.logoUrl || null,
+    churchLogoUrl: row.logo_url || row.logoUrl || null,
     createdAt: row.created_at || null,
   };
 }
@@ -515,6 +568,9 @@ function toOrganizationPayload(row) {
 
 function toProfile(row) {
   if (!row) return null;
+  const savedPaymentMethods = Array.isArray(row.savedPaymentMethods || row.saved_payment_methods)
+    ? (row.savedPaymentMethods || row.saved_payment_methods)
+    : [];
   const organizationId = row.organization_id || row.organizationId || row.church_id || row.churchId || null;
   const dob = serializeDateOfBirth(row.date_of_birth || row.dateOfBirth || null);
   const termsAcceptedAt = row.terms_accepted_at || row.termsAcceptedAt || null;
@@ -524,7 +580,9 @@ function toProfile(row) {
     Object.prototype.hasOwnProperty.call(row, "termsAcceptedAt") ||
     Object.prototype.hasOwnProperty.call(row, "cookie_consent_at") ||
     Object.prototype.hasOwnProperty.call(row, "cookieConsentAt");
-  const token = String(row.payfast_adhoc_token || "").trim();
+  const paystackAuthorizationCode = String(row.paystack_authorization_code || row.paystackAuthorizationCode || "").trim();
+  const payfastToken = String(row.payfast_adhoc_token || "").trim();
+  const token = paystackAuthorizationCode || payfastToken;
   const accountType = normalizeAccountType(row.account_type || row.accountType);
   const deviceMode = normalizeDeviceMode(row.device_mode || row.deviceMode);
   const capabilities = buildAccountCapabilities({
@@ -542,6 +600,8 @@ function toProfile(row) {
     organizationId: organizationId || null,
     churchName: row.church_name || null,
     organizationName: row.organization_name || row.organizationName || row.church_name || null,
+    churchLogoUrl: row.church_logo_url || row.churchLogoUrl || row.logo_url || row.logoUrl || null,
+    organizationLogoUrl: row.church_logo_url || row.churchLogoUrl || row.logo_url || row.logoUrl || null,
     dateOfBirth: dob,
     addressLine1: row.address_line1 || row.addressLine1 || null,
     addressLine2: row.address_line2 || row.addressLine2 || null,
@@ -556,6 +616,7 @@ function toProfile(row) {
     emergencyContactName: row.emergency_contact_name || row.emergencyContactName || null,
     emergencyContactPhone: row.emergency_contact_phone || row.emergencyContactPhone || null,
     emergencyContactRelation: row.emergency_contact_relation || row.emergencyContactRelation || null,
+    profilePhotoDataUrl: row.profile_photo_data_url || row.profilePhotoDataUrl || null,
     consentData: row.consent_data === true || row.consentData === true,
     consentContact: row.consent_contact === true || row.consentContact === true,
     consentUpdatedAt: row.consent_updated_at || row.consentUpdatedAt || null,
@@ -563,7 +624,13 @@ function toProfile(row) {
     termsAcceptedAt,
     cookieConsentAt,
     legalAcceptanceRequired: hasLegalColumns ? !(termsAcceptedAt && cookieConsentAt) : false,
-    hasSavedCard: Boolean(token) && !row.payfast_adhoc_token_revoked_at,
+    hasSavedCard: savedPaymentMethods.length > 0 || (Boolean(token) && !(row.paystack_authorization_code ? row.paystack_authorization_revoked_at : row.payfast_adhoc_token_revoked_at)),
+    savedPaymentMethods,
+    savedCards: savedPaymentMethods,
+    savedCardBrand: savedPaymentMethods[0]?.cardBrand || row.paystack_card_brand || row.paystackCardBrand || null,
+    savedCardLast4: savedPaymentMethods[0]?.cardLast4 || row.paystack_card_last4 || row.paystackCardLast4 || null,
+    paystackCardBrand: row.paystack_card_brand || row.paystackCardBrand || null,
+    paystackCardLast4: row.paystack_card_last4 || row.paystackCardLast4 || null,
     accountType: accountType || null,
     deviceMode: deviceMode || null,
     capabilities,
@@ -580,6 +647,29 @@ function isUniqueViolation(err) {
 
 function internalErrorPayload(err) {
   const payload = { error: "Internal server error" };
+  if (process.env.NODE_ENV !== "production") {
+    payload.detail = err?.message || String(err);
+  }
+  return payload;
+}
+
+function isTwoFactorDeliveryFailure(err) {
+  const message = String(err?.message || "").toLowerCase();
+  if (!message) return false;
+  return (
+    message.includes("resend email failed") ||
+    message.includes("webhook email failed") ||
+    message.includes("email delivery") ||
+    message.includes("resend_api_key is missing") ||
+    message.includes("email_webhook_url is missing")
+  );
+}
+
+function twoFactorDeliveryErrorPayload(err) {
+  const payload = {
+    error: "Admin sign-in two-factor delivery is temporarily unavailable. Please contact support.",
+    code: "TWO_FACTOR_DELIVERY_FAILED",
+  };
   if (process.env.NODE_ENV !== "production") {
     payload.detail = err?.message || String(err);
   }
@@ -778,7 +868,13 @@ async function supportsMemberProfileClaiming() {
 function canClaimMemberProfile(memberRow) {
   if (!memberRow) return false;
   if (String(memberRow.role || "").trim().toLowerCase() !== "member") return false;
-  return !memberRow.profile_claimed_at;
+  if (String(memberRow.account_type || memberRow.accountType || "").trim().toUpperCase() === "DEVICE") return true;
+  if (!String(memberRow.password_hash || memberRow.password || "").trim()) return true;
+  if (!memberRow.profile_claimed_at) return true;
+  const claimSource = String(memberRow.profile_claim_source || memberRow.profileClaimSource || "").trim().toUpperCase();
+  const hasPersonalLoginHistory = !!(memberRow.terms_accepted_at || memberRow.cookie_consent_at || memberRow.last_active_at);
+  if (!hasPersonalLoginHistory && !["CLAIMED", "SELF_REGISTERED", "GOOGLE"].includes(claimSource)) return true;
+  return false;
 }
 
 async function touchMemberLastActive(memberId) {
@@ -984,11 +1080,11 @@ async function issueMemberEmailVerification(member) {
   const email = buildBrandedCodeEmail({
     subject: "Verify your Churpay email",
     recipientName: member?.full_name || "there",
-    headline: "Verify Your Email Address",
+    headline: "Verify Your Email",
     intro: "Use this code to verify your Churpay account.",
     code: challenge.code,
     expiresAt: challenge.expiresAt.toISOString(),
-    statusPill: "EMAIL VERIFICATION",
+    statusPill: "Verification",
     details: [["Email", recipientEmail]],
     notes: ["This verification code can only be used once."],
     actionLabel: "Verify Email",
@@ -996,7 +1092,7 @@ async function issueMemberEmailVerification(member) {
     webBaseUrl: normalizePublicApiBase(),
   });
 
-  const delivery = await sendEmail({ to: recipientEmail, subject: email.subject, text: email.text, html: email.html });
+  const delivery = await sendEmail({ to: recipientEmail, ...email });
 
   return {
     verificationRequired: true,
@@ -1035,19 +1131,19 @@ async function issueMemberPasswordReset(member) {
   const email = buildBrandedCodeEmail({
     subject: "Reset your Churpay password",
     recipientName: member?.full_name || "there",
-    headline: "Password Reset Requested",
+    headline: "Reset Your Password",
     intro: "Use this code in the app to reset your password.",
     code: challenge.code,
     expiresAt: challenge.expiresAt.toISOString(),
-    statusPill: "PASSWORD RESET",
+    statusPill: "Password Reset",
     details: [["Email", recipientEmail]],
     notes: ["If you did not request this reset, you can ignore this email."],
-    actionLabel: "Open ChurPay",
+    actionLabel: "Open Churpay",
     actionUrl: normalizePublicApiBase(),
     webBaseUrl: normalizePublicApiBase(),
   });
 
-  const delivery = await sendEmail({ to: recipientEmail, subject: email.subject, text: email.text, html: email.html });
+  const delivery = await sendEmail({ to: recipientEmail, ...email });
   return { ok: true, provider: delivery?.provider || "log", expiresAt: challenge.expiresAt.toISOString() };
 }
 
@@ -1412,6 +1508,11 @@ function normalizeRegisterProfileInput(body = {}) {
     Object.prototype.hasOwnProperty.call(body || {}, "baptismStatus") ||
     Object.prototype.hasOwnProperty.call(body || {}, "baptized") ||
     Object.prototype.hasOwnProperty.call(body || {}, "baptised");
+  const hasProfilePhotoInput =
+    Object.prototype.hasOwnProperty.call(body || {}, "profilePhotoDataUrl") ||
+    Object.prototype.hasOwnProperty.call(body || {}, "profilePhoto") ||
+    Object.prototype.hasOwnProperty.call(body || {}, "avatarDataUrl") ||
+    Object.prototype.hasOwnProperty.call(body || {}, "photoDataUrl");
   return {
     addressLine1: normalizeProfileText(body?.addressLine1, 180),
     addressLine2: normalizeProfileText(body?.addressLine2, 180),
@@ -1426,6 +1527,10 @@ function normalizeRegisterProfileInput(body = {}) {
     emergencyContactName: normalizeProfileText(body?.emergencyContactName ?? body?.emergencyName, 140),
     emergencyContactPhone: normalizeProfilePhone(body?.emergencyContactPhone ?? body?.emergencyPhone, 40),
     emergencyContactRelation: normalizeProfileText(body?.emergencyContactRelation ?? body?.emergencyRelation, 60),
+    profilePhotoDataUrl: normalizeProfilePhotoDataUrl(
+      body?.profilePhotoDataUrl ?? body?.profilePhoto ?? body?.avatarDataUrl ?? body?.photoDataUrl
+    ),
+    hasProfilePhotoInput,
     consentData: hasConsentDataInput ? parseOptionalBooleanInput(body?.consentData) : null,
     consentContact: hasConsentContactInput ? parseOptionalBooleanInput(body?.consentContact) : null,
     baptismStatus: hasBaptismStatusInput
@@ -1538,6 +1643,7 @@ async function upsertChurchMemberProfileFromRegister({
     { column: "emergency_contact_name", value: normalized.emergencyContactName },
     { column: "emergency_contact_phone", value: normalized.emergencyContactPhone },
     { column: "emergency_contact_relation", value: normalized.emergencyContactRelation },
+    { column: "profile_photo_data_url", value: normalized.profilePhotoDataUrl },
     { column: "consent_data", value: normalized.consentData },
     { column: "consent_contact", value: normalized.consentContact },
     { column: "consent_updated_at", value: consentTouched ? new Date().toISOString() : null },
@@ -1545,11 +1651,20 @@ async function upsertChurchMemberProfileFromRegister({
     { column: "created_by", value: scopedActorId },
     { column: "updated_by", value: scopedActorId },
   ];
+  const preserveDefaultWhenMissingColumns = new Set([
+    "consent_data",
+    "consent_contact",
+    "consent_updated_at",
+    "baptism_status",
+  ]);
 
   const insertColumns = ["church_id", "member_pk"];
   const values = [scopedChurchId, scopedMemberId];
   for (const entry of fieldValues) {
     if (!columns.has(entry.column)) continue;
+    if (preserveDefaultWhenMissingColumns.has(entry.column) && (entry.value === null || typeof entry.value === "undefined")) {
+      continue;
+    }
     insertColumns.push(entry.column);
     values.push(entry.value ?? null);
   }
@@ -1559,6 +1674,9 @@ async function upsertChurchMemberProfileFromRegister({
   const keepExistingIfPresentColumns = ["member_id", "join_date"];
   for (const entry of fieldValues) {
     if (!columns.has(entry.column)) continue;
+    if (preserveDefaultWhenMissingColumns.has(entry.column) && (entry.value === null || typeof entry.value === "undefined")) {
+      continue;
+    }
     if (entry.column === "created_by") continue;
     if (entry.column === "updated_by") {
       updates.push(`${entry.column} = coalesce(excluded.${entry.column}, church_member_profiles.${entry.column})`);
@@ -1574,15 +1692,75 @@ async function upsertChurchMemberProfileFromRegister({
   if (columns.has("updated_at")) updates.push("updated_at = now()");
   if (!updates.length) return { upserted: false, reason: "no_mutable_columns" };
 
-  await db.none(
-    `
+  const upsertSql = `
     insert into church_member_profiles (${insertColumns.join(", ")})
     values (${placeholders})
     on conflict (church_id, member_pk) do update set
       ${updates.join(", ")}
-    `,
-    values
-  );
+  `;
+
+  try {
+    await db.none(upsertSql, values);
+  } catch (err) {
+    // Some older environments have the table but are missing the unique constraint
+    // required for ON CONFLICT (church_id, member_pk). Fall back to a manual
+    // select-then-insert/update path so profile saves do not hard-fail.
+    if (err?.code !== "42P10") throw err;
+
+    const existing = await db.oneOrNone(
+      `
+      select 1
+      from church_member_profiles
+      where church_id = $1 and member_pk = $2
+      limit 1
+      `,
+      [scopedChurchId, scopedMemberId]
+    );
+
+    if (!existing) {
+      await db.none(
+        `
+        insert into church_member_profiles (${insertColumns.join(", ")})
+        values (${placeholders})
+        `,
+        values
+      );
+      return { upserted: true, fallback: "insert" };
+    }
+
+    const manualUpdates = [];
+    const manualParams = [scopedChurchId, scopedMemberId];
+    let manualIdx = 3;
+    for (const entry of fieldValues) {
+      if (!columns.has(entry.column)) continue;
+      if (preserveDefaultWhenMissingColumns.has(entry.column) && (entry.value === null || typeof entry.value === "undefined")) {
+        continue;
+      }
+      if (entry.column === "created_by") continue;
+      const paramRef = `$${manualIdx++}`;
+      manualParams.push(entry.value ?? null);
+      if (entry.column === "updated_by") {
+        manualUpdates.push(`${entry.column} = coalesce(${paramRef}, ${entry.column})`);
+        continue;
+      }
+      if (keepExistingIfPresentColumns.includes(entry.column)) {
+        manualUpdates.push(`${entry.column} = coalesce(${entry.column}, ${paramRef})`);
+        continue;
+      }
+      manualUpdates.push(`${entry.column} = coalesce(${paramRef}, ${entry.column})`);
+    }
+    if (columns.has("updated_at")) manualUpdates.push("updated_at = now()");
+    if (manualUpdates.length) {
+      await db.none(
+        `
+        update church_member_profiles
+        set ${manualUpdates.join(", ")}
+        where church_id = $1 and member_pk = $2
+        `,
+        manualParams
+      );
+    }
+  }
 
   return { upserted: true };
 }
@@ -1602,6 +1780,10 @@ async function fetchMember(memberId) {
         m.cookie_consent_at,
         m.payfast_adhoc_token,
         m.payfast_adhoc_token_revoked_at,
+        m.paystack_authorization_code,
+        m.paystack_authorization_revoked_at,
+        m.paystack_card_brand,
+        m.paystack_card_last4,
         m.account_type as "accountType",
         m.device_mode as "deviceMode",
         p.address_line1,
@@ -1617,11 +1799,13 @@ async function fetchMember(memberId) {
         p.emergency_contact_name,
         p.emergency_contact_phone,
         p.emergency_contact_relation,
+        p.profile_photo_data_url,
         p.consent_data,
         p.consent_contact,
         p.consent_updated_at,
         p.baptism_status,
-        c.name as church_name
+        c.name as church_name,
+        c.logo_url as church_logo_url
       from members m
       left join church_member_profiles p
         on p.church_id = m.church_id
@@ -1629,7 +1813,35 @@ async function fetchMember(memberId) {
       left join churches c on c.id = m.church_id
       where m.id = $1
     `;
-    return await db.one(sql, [memberId]);
+    const row = await db.one(sql, [memberId]);
+    try {
+      row.savedPaymentMethods = await db.manyOrNone(
+        `
+        select
+          id,
+          provider,
+          card_brand as "cardBrand",
+          card_last4 as "cardLast4",
+          card_type as "cardType",
+          card_exp_month as "cardExpMonth",
+          card_exp_year as "cardExpYear",
+          is_default as "isDefault",
+          created_at as "createdAt",
+          last_used_at as "lastUsedAt"
+        from member_payment_methods
+        where member_id=$1
+          and provider='paystack'
+          and revoked_at is null
+          and coalesce(authorization_code, '') <> ''
+        order by is_default desc, created_at desc
+        `,
+        [memberId]
+      );
+    } catch (methodsErr) {
+      if (methodsErr?.code !== "42P01" && methodsErr?.code !== "42703") throw methodsErr;
+      row.savedPaymentMethods = [];
+    }
+    return row;
   } catch (err) {
     // Backward compatible fallback if saved-card/profile columns aren't migrated yet.
     if (err?.code === "42703" || err?.code === "42P01") {
@@ -1647,7 +1859,7 @@ async function fetchMember(memberId) {
 
 async function fetchChurch(churchId) {
   return db.oneOrNone(
-    `select id, name, join_code, created_at
+    `select id, name, join_code, logo_url, created_at
      from churches
      where id = $1`,
     [churchId]
@@ -1771,6 +1983,12 @@ router.post("/register", async (req, res) => {
       cookieConsent,
     } = req.body || {};
 
+    const rawPhoneInput = typeof phone === "string" ? phone.trim() : "";
+    const rawEmailInput = typeof email === "string" ? email.trim() : "";
+    const rawEmailConfirmInput =
+      typeof (emailConfirm || confirmEmail || emailConfirmation) === "string"
+        ? String(emailConfirm || confirmEmail || emailConfirmation).trim()
+        : "";
     const requestedFullName = typeof fullName === "string" ? fullName.trim() : "";
     const normalizedPhone = normalizePhone(phone);
     const normalizedEmail = normalizeEmail(email);
@@ -1786,9 +2004,12 @@ router.post("/register", async (req, res) => {
     const pwd = typeof password === "string" ? password : "";
 
     if (!pwd || pwd.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
-    if (!normalizedPhone) return res.status(400).json({ error: "Phone is required" });
-    if (!normalizedEmail) return res.status(400).json({ error: "Email is required" });
-    if (!normalizedEmailConfirm) return res.status(400).json({ error: "Email confirmation is required" });
+    if (!rawPhoneInput) return res.status(400).json({ error: "Phone is required" });
+    if (!normalizedPhone) return res.status(400).json({ error: "Enter a valid phone number" });
+    if (!rawEmailInput) return res.status(400).json({ error: "Email is required" });
+    if (!normalizedEmail) return res.status(400).json({ error: "Enter a valid email address" });
+    if (!rawEmailConfirmInput) return res.status(400).json({ error: "Email confirmation is required" });
+    if (!normalizedEmailConfirm) return res.status(400).json({ error: "Enter a valid confirmation email address" });
     if (normalizedEmail !== normalizedEmailConfirm) return res.status(400).json({ error: "Email addresses do not match" });
     if (!requestedJoinCode) return res.status(400).json({ error: "Join code is required" });
     if (!didAcceptTerms) return res.status(400).json({ error: "You must accept the Terms and Conditions to create an account." });
@@ -1952,6 +2173,7 @@ router.post("/google/member", async (req, res) => {
 
     const googleIdentity = await verifyGoogleIdToken(req.body?.idToken);
     const normalizedEmail = normalizeEmail(googleIdentity.email);
+    const rawPhoneInput = typeof req.body?.phone === "string" ? req.body.phone.trim() : "";
     const normalizedPhone = mode === "register" ? normalizePhone(req.body?.phone) : null;
     const identifierKey = normalizeLoginIdentifierKey(normalizedPhone, normalizedEmail);
 
@@ -1965,6 +2187,10 @@ router.post("/google/member", async (req, res) => {
           retryAfterSeconds: lockState.retryAfterSeconds,
         });
       }
+    }
+
+    if (mode === "register" && rawPhoneInput && !normalizedPhone) {
+      return res.status(400).json({ error: "Enter a valid phone number" });
     }
 
     const existing = await findAuthMember({
@@ -2208,6 +2434,9 @@ router.post("/login", async (req, res) => {
     if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
       return res.status(503).json({ error: err.message });
     }
+    if (isTwoFactorDeliveryFailure(err)) {
+      return res.status(503).json(twoFactorDeliveryErrorPayload(err));
+    }
     console.error("[auth/login]", err?.message || err, err?.stack);
     return res.status(500).json(internalErrorPayload(err));
   }
@@ -2228,6 +2457,9 @@ router.post("/login/admin", async (req, res) => {
   } catch (err) {
     if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
       return res.status(503).json({ error: err.message });
+    }
+    if (isTwoFactorDeliveryFailure(err)) {
+      return res.status(503).json(twoFactorDeliveryErrorPayload(err));
     }
     console.error("[auth/login/admin]", err?.message || err, err?.stack);
     return res.status(500).json(internalErrorPayload(err));
@@ -2271,9 +2503,31 @@ router.post("/login/admin/verify-2fa", async (req, res) => {
   }
 });
 
+router.post("/login/admin/resend-2fa", async (req, res) => {
+  try {
+    const result = await resendLoginTwoFactorChallenge({
+      challengeId: req.body?.challengeId,
+      role: "admin",
+    });
+    if (!result.ok) {
+      return res.status(result.status || 400).json({ error: result.error, code: result.code });
+    }
+    return res.json(twoFactorResponsePayload(result.challenge));
+  } catch (err) {
+    if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
+      return res.status(503).json({ error: err.message });
+    }
+    if (isTwoFactorDeliveryFailure(err)) {
+      return res.status(503).json(twoFactorDeliveryErrorPayload(err));
+    }
+    console.error("[auth/login/admin/resend-2fa]", err?.message || err, err?.stack);
+    return res.status(500).json(internalErrorPayload(err));
+  }
+});
+
 router.post("/login/super", async (req, res) => {
   try {
-    const result = authenticateSuperAdmin(req.body?.identifier || req.body?.email, req.body?.password);
+    const result = await authenticateSuperAdmin(req.body?.identifier || req.body?.email, req.body?.password);
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
     }
@@ -2311,6 +2565,28 @@ router.post("/login/super", async (req, res) => {
   }
 });
 
+router.post("/login/super/resend-2fa", async (req, res) => {
+  try {
+    const result = await resendLoginTwoFactorChallenge({
+      challengeId: req.body?.challengeId,
+      role: "super",
+    });
+    if (!result.ok) {
+      return res.status(result.status || 400).json({ error: result.error, code: result.code });
+    }
+    return res.json(twoFactorResponsePayload(result.challenge));
+  } catch (err) {
+    if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
+      return res.status(503).json({ error: err.message });
+    }
+    if (isTwoFactorDeliveryFailure(err)) {
+      return res.status(503).json(twoFactorDeliveryErrorPayload(err));
+    }
+    console.error("[auth/login/super/resend-2fa]", err?.message || err, err?.stack);
+    return res.status(500).json(internalErrorPayload(err));
+  }
+});
+
 router.post("/login/super/verify-2fa", async (req, res) => {
   try {
     const verification = await verifyLoginTwoFactorChallenge({
@@ -2324,7 +2600,7 @@ router.post("/login/super/verify-2fa", async (req, res) => {
     }
 
     const email = normalizeEmail(verification.challenge?.email);
-    const config = getSuperAdminConfig();
+    const config = await getResolvedSuperAdminConfig();
     if (!email || !config?.email || email !== config.email) {
       return res.status(401).json({ error: "Invalid credentials" });
     }
@@ -2721,7 +2997,7 @@ router.get("/profile/me", requireAuth, handleGetMe);
 
 router.patch("/profile/me", requireAuth, async (req, res) => {
   try {
-    const { fullName, phone, email, password } = req.body || {};
+    const { fullName, phone, email, password, currentPassword } = req.body || {};
     const hasDobInput =
       Object.prototype.hasOwnProperty.call(req.body || {}, "dateOfBirth") ||
       Object.prototype.hasOwnProperty.call(req.body || {}, "birthDate") ||
@@ -2738,6 +3014,15 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
       null
     );
     const profileDetailsInput = normalizeRegisterProfileInput(req.body || {});
+    if (
+      profileDetailsInput.hasProfilePhotoInput &&
+      profileDetailsInput.profilePhotoDataUrl === null &&
+      String(
+        req.body?.profilePhotoDataUrl ?? req.body?.profilePhoto ?? req.body?.avatarDataUrl ?? req.body?.photoDataUrl ?? ""
+      ).trim() !== ""
+    ) {
+      return res.status(400).json({ error: "Profile photo must be a JPEG, PNG, or WebP image under 1MB." });
+    }
     const hasConsentContactInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentContact");
     const hasConsentDataInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentData");
     if (hasConsentContactInput && profileDetailsInput.consentContact === null) {
@@ -2748,8 +3033,10 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
     }
     const hasProfileDetailsInput = Object.values(profileDetailsInput).some((value) => {
       if (value === null || typeof value === "undefined") return false;
+      if (typeof value === "boolean") return value;
       return String(value).trim().length > 0;
     });
+    const profileDetailsTouched = hasProfileDetailsInput || profileDetailsInput.hasProfilePhotoInput;
     let normalizedDobInput = null;
     if (hasDobInput && rawDobInput !== null && String(rawDobInput || "").trim() !== "") {
       normalizedDobInput = normalizeDateOfBirth(rawDobInput);
@@ -2793,12 +3080,20 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
 
     if (typeof password === "string" && password.trim()) {
       if (password.trim().length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
+      const existingAuth = await db.oneOrNone("select password_hash from members where id=$1 limit 1", [req.user.id]);
+      const existingHash = String(existingAuth?.password_hash || "").trim();
+      if (existingHash) {
+        const currentPlain = String(currentPassword || "").trim();
+        if (!currentPlain) return res.status(400).json({ error: "Current password is required to change password." });
+        const currentMatches = await bcrypt.compare(currentPlain, existingHash).catch(() => false);
+        if (!currentMatches) return res.status(401).json({ error: "Current password is incorrect." });
+      }
       const hash = await bcrypt.hash(password.trim(), 10);
       updates.push(`password_hash = $${idx++}`);
       params.push(hash);
     }
 
-    if (hasDobInput) {
+    if (hasDobInput && membersColumns.has("date_of_birth")) {
       if (normalizedDobInput) {
         updates.push(`date_of_birth = $${idx++}`);
         params.push(normalizedDobInput);
@@ -2825,16 +3120,16 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
       }
     }
 
-    if (!updates.length && !hasProfileDetailsInput) return res.status(400).json({ error: "No updates supplied" });
+    if (!updates.length && !profileDetailsTouched) return res.status(400).json({ error: "No updates supplied" });
 
     if (updates.length) {
-      updates.push("updated_at = now()");
+      if (membersColumns.has("updated_at")) updates.push("updated_at = now()");
       params.push(req.user.id);
       await db.none(`update members set ${updates.join(", ")} where id = $${idx}`, params);
     }
 
     const baseMember = await fetchMember(req.user.id);
-    if (hasProfileDetailsInput && baseMember?.church_id) {
+    if (profileDetailsTouched && baseMember?.church_id) {
       await upsertChurchMemberProfileFromRegister({
         churchId: baseMember.church_id,
         memberId: req.user.id,
@@ -2917,7 +3212,9 @@ router.post("/church/me", requireAdmin, async (req, res) => {
   try {
     const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     const requestedJoinCode = normalizeJoinCode(req.body?.joinCode);
+    const logoUrl = typeof req.body?.logoUrl === "string" ? req.body.logoUrl.trim() : "";
     if (!name) return res.status(400).json({ error: "Church name is required" });
+    if (!logoUrl) return res.status(400).json({ error: "Church logo is required" });
 
     const member = await fetchMember(req.user.id);
     if (member?.church_id) {
@@ -2937,11 +3234,12 @@ router.post("/church/me", requireAdmin, async (req, res) => {
       churchName: name,
     });
     const church = await db.one(
-      `insert into churches (name, join_code)
-       values ($1, $2)
-       returning id, name, join_code, created_at`,
-      [name, joinCode]
+      `insert into churches (name, join_code, logo_url)
+       values ($1, $2, $3)
+       returning id, name, join_code, logo_url, created_at`,
+      [name, joinCode, logoUrl || null]
     );
+    await ensureRequiredChurchFunds(church.id);
 
     await db.none("update members set church_id=$1, updated_at=now() where id=$2", [church.id, req.user.id]);
     const freshMember = await fetchMember(req.user.id);
@@ -2986,6 +3284,13 @@ router.patch("/church/me", requireAdmin, async (req, res) => {
       params.push(joinCode);
     }
 
+    if (typeof req.body?.logoUrl !== "undefined") {
+      const logoUrl = String(req.body.logoUrl || "").trim();
+      if (!logoUrl) return res.status(400).json({ error: "Church logo is required" });
+      updates.push(`logo_url = $${idx++}`);
+      params.push(logoUrl);
+    }
+
     if (!updates.length) {
       return res.status(400).json({ error: "No updates supplied" });
     }
@@ -2995,7 +3300,7 @@ router.patch("/church/me", requireAdmin, async (req, res) => {
       `update churches
        set ${updates.join(", ")}
        where id = $${idx}
-       returning id, name, join_code, created_at`,
+       returning id, name, join_code, logo_url, created_at`,
       params
     );
 
