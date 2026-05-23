@@ -57,6 +57,7 @@ export async function loadPayoutAnomalies() {
     join churches c on c.id = p.church_id
     left join church_payout_transactions cpt on cpt.payout_id = p.id
     where p.status = 'SUCCESS'
+      and p.settled_at is not null
       and p.created_at >= now() - interval '30 days'
     group by p.id, c.name
     having abs(p.net_to_church_amount - coalesce(sum(cpt.amount_share_zar),0)) > 1
@@ -96,6 +97,7 @@ export async function runPayoutReconciliation() {
     join churches c on c.id = p.church_id
     left join church_payout_transactions cpt on cpt.payout_id = p.id
     where p.status = 'SUCCESS'
+      and p.settled_at is not null
       and p.created_at >= now() - interval '30 days'
     group by p.id, c.name
     having abs(p.net_to_church_amount - coalesce(sum(cpt.amount_share_zar),0)) > 1
