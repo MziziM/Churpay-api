@@ -1935,7 +1935,11 @@
           `Paystack ${formatMoney(row.providerFeeAmount || 0)}`,
           `ChurPay ${formatMoney(row.platformFeeAmount || 0)}`,
         ].join(" · ")));
-        tr.appendChild(createTableCellWithBadge(payoutStatusBadgeClass(status), status));
+        tr.appendChild(createTableCellWithBadge(
+          payoutStatusBadgeClass(status),
+          status,
+          ["PENDING", "UNKNOWN"].includes(status) ? "Awaiting Paystack settlement. Local payouts usually settle in 1-3 working days." : ""
+        ));
         tr.appendChild(createTableCell(bank || "-"));
         tr.appendChild(payoutReferenceCell(row));
         return tr;
@@ -2381,9 +2385,11 @@
     return badge;
   }
 
-  function createTableCellWithBadge(className, label) {
+  function createTableCellWithBadge(className, label, title = "") {
     const td = document.createElement("td");
-    td.appendChild(createBadge(className, label));
+    const badge = createBadge(className, label);
+    if (title) badge.title = title;
+    td.appendChild(badge);
     return td;
   }
 

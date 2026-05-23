@@ -9435,7 +9435,11 @@
           `ChurPay ${formatMoney(payout.platformFeeAmount || 0)}`,
         ].join(" · ")));
         const statusTd = document.createElement("td");
-        statusTd.appendChild(createBadgeNode(payoutStatusClass(payout.status), payout.status || "UNKNOWN"));
+        const statusBadge = createBadgeNode(payoutStatusClass(payout.status), payout.status || "UNKNOWN");
+        if (["PENDING", "UNKNOWN"].includes(String(payout.status || "").toUpperCase())) {
+          statusBadge.title = "Awaiting Paystack settlement. Local payouts usually settle in 1-3 working days.";
+        }
+        statusTd.appendChild(statusBadge);
         tr.appendChild(statusTd);
         tr.appendChild(createTableCell([payout.bankName, payout.bankAccountLast4 ? `•••• ${payout.bankAccountLast4}` : ""].filter(Boolean).join(" · ") || "-"));
         tr.appendChild(createTableCell(payout.paystackTransferCode || "-"));
