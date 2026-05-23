@@ -1837,11 +1837,18 @@
     );
   }
 
-  function payoutStatusBadgeClass(status) {
-    const normalized = String(status || "").toUpperCase();
-    if (normalized === "SUCCESS") return "paid";
-    if (normalized === "PENDING" || normalized === "UNKNOWN") return "pending";
-    return "failed";
+  function payoutStatusMeta(status) {
+    const normalized = String(status || "UNKNOWN").toUpperCase();
+    if (normalized === "SUCCESS") return { className: "paid", label: "✓ SUCCESS", title: "" };
+    if (normalized === "PENDING" || normalized === "UNKNOWN") {
+      return {
+        className: "pending",
+        label: `◷ ${normalized}`,
+        title: "Awaiting Paystack settlement. Local payouts usually settle in 1-3 working days.",
+      };
+    }
+    if (normalized === "REVERSED") return { className: "inactive", label: "↺ REVERSED", title: "This payout was reversed by Paystack." };
+    return { className: "failed", label: `! ${normalized}`, title: "This payout failed. Check Paystack or the church bank details." };
   }
 
   function payoutDisplayDate(row) {
@@ -1935,11 +1942,8 @@
           `Paystack ${formatMoney(row.providerFeeAmount || 0)}`,
           `ChurPay ${formatMoney(row.platformFeeAmount || 0)}`,
         ].join(" · ")));
-        tr.appendChild(createTableCellWithBadge(
-          payoutStatusBadgeClass(status),
-          status,
-          ["PENDING", "UNKNOWN"].includes(status) ? "Awaiting Paystack settlement. Local payouts usually settle in 1-3 working days." : ""
-        ));
+        const statusMeta = payoutStatusMeta(status);
+        tr.appendChild(createTableCellWithBadge(statusMeta.className, statusMeta.label, statusMeta.title));
         tr.appendChild(createTableCell(bank || "-"));
         tr.appendChild(payoutReferenceCell(row));
         return tr;
