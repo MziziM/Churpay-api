@@ -45,7 +45,7 @@ export function addBusinessDays(input = new Date(), days = 2) {
 export function mapPaystackPayoutStatus({ eventName = "", status = "" } = {}) {
   const event = normalize(eventName).toLowerCase();
   const raw = normalize(status).toLowerCase();
-  if (raw === "pending" || raw === "otp" || raw === "queued") return "PENDING";
+  if (raw === "pending" || raw === "processing" || raw === "otp" || raw === "queued") return "PENDING";
   if (raw === "success" || raw === "successful" || raw === "paid") return "SUCCESS";
   if (raw === "failed") return "FAILED";
   if (raw === "reversed") return "REVERSED";
@@ -221,6 +221,7 @@ export async function attachTransactionsToPayout({
   payoutId,
   payoutAmountZar,
   payoutCutoffAt = null,
+  logDrift = true,
 } = {}) {
   if (!churchId || !payoutId) return { linkedCount: 0, linkedTotal: 0, drift: toMoney(payoutAmountZar) };
   const payoutAmount = toMoney(payoutAmountZar);
@@ -248,6 +249,18 @@ export async function attachTransactionsToPayout({
     );
     let linkedTotal = 0;
     let linkedCount = 0;
+    const exactMatch = rows.find((row) => Math.abs(toMoney(row.net_amount) - payoutAmount) <= 0.01);
+    if (exactMatch) {
+      await t.none(
+        `
+        insert into church_payout_transactions (payout_id, transaction_id, amount_share_zar)
+        values ($1,$2,$3)
+        on conflict (payout_id, transaction_id) do nothing
+        `,
+        [payoutId, exactMatch.id, payoutAmount]
+      );
+      return { linkedCount: 1, linkedTotal: payoutAmount, drift: 0 };
+    }
     for (const row of rows) {
       const amount = toMoney(row.net_amount);
       if (amount <= 0) continue;
@@ -264,7 +277,7 @@ export async function attachTransactionsToPayout({
       linkedCount += 1;
     }
     const drift = toMoney(payoutAmount - linkedTotal);
-    if (Math.abs(drift) > 1) {
+    if (logDrift && Math.abs(drift) > 1) {
       await t.none(
         `
         insert into payout_reconciliation_logs (
@@ -330,7 +343,13 @@ export async function processPaystackTransferEvent({ payload = {}, eventName = "
     await detachTransactionsFromPayout(row.id);
     if (shouldNotify) await sendPayoutFailedEmail({ church, payout: row });
   } else if (payout.status === "PENDING") {
-    await detachTransactionsFromPayout(row.id);
+    linkResult = await attachTransactionsToPayout({
+      churchId: church.id,
+      payoutId: row.id,
+      payoutAmountZar: payout.netToChurchAmount || payout.amountZar,
+      payoutCutoffAt: payoutTransactionCutoff(payout),
+      logDrift: false,
+    });
     if (shouldNotify) await sendPayoutInitiatedEmail({ church, payout: row });
   }
 
