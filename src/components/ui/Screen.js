@@ -64,8 +64,8 @@ export const Screen = ({
             contentContainerStyle={combinedContentStyle}
             showsVerticalScrollIndicator={false}
             refreshControl={refreshControl}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+            keyboardShouldPersistTaps="always"
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
           >
             {children}
           </ScrollView>
@@ -82,7 +82,12 @@ export const Screen = ({
       {disableKeyboardAvoiding ? (
         <View style={styles.keyboardWrap}>{content}</View>
       ) : (
-        <KeyboardAvoidingView style={styles.keyboardWrap} behavior="padding" keyboardVerticalOffset={0}>
+        <KeyboardAvoidingView
+          style={styles.keyboardWrap}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          enabled={Platform.OS === "ios"}
+          keyboardVerticalOffset={0}
+        >
           {content}
         </KeyboardAvoidingView>
       )}

@@ -207,7 +207,7 @@ html[data-theme="light"] {
   --admin-color-text-label: rgba(10, 10, 10, 0.35);
   --admin-color-chip-text: rgba(10, 10, 10, 0.5);
   --admin-color-accent: #09A895;
-  --admin-color-accent-deep: #0DC5AE;
+  --admin-color-accent-deep: #09A895;
   --admin-color-accent-wash: rgba(9, 168, 149, 0.06);
   --admin-color-row-alt: #FAFAF9;
   --admin-color-row-hover: rgba(9, 168, 149, 0.04);
@@ -7304,6 +7304,32 @@ html[data-theme="light"] .badge.inactive {
   background: var(--admin-btn-ghost-bg);
   color: var(--admin-btn-ghost-color);
   box-shadow: 0 8px 16px rgba(10, 10, 10, 0.05);
+}
+
+#panel-finance.finance-panel .finance-shell-tabs {
+  gap: 6px;
+  padding: 0;
+  margin-top: -6px;
+}
+
+#panel-finance.finance-panel .finance-shell-tabs .workspace-tab {
+  min-height: auto;
+  padding: 8px 16px;
+  border-color: rgba(10, 10, 10, 0.08);
+  background: #ffffff;
+  color: rgba(10, 10, 10, 0.55);
+  box-shadow: none;
+}
+
+#panel-finance.finance-panel .finance-shell-tabs .workspace-tab.is-active {
+  border-color: transparent;
+  background: #000000;
+  color: #FAFAF9;
+}
+
+#panel-finance.finance-panel .finance-view {
+  display: grid;
+  gap: var(--space-5);
 }
 
 #panel-finance.finance-panel .finance-section-head,
@@ -15367,6 +15393,559 @@ html[data-theme="dark"] #appView #panel-operations .operations-shell-tabs .works
 }
 /* codex-admin-all-tabs-hero-parity:end */
 
+/* codex-payouts-projects-home-parity:start */
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-shell-card,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-shell-card,
+  #panel-payouts.super-payouts-panel .super-workspace-shell-card,
+  #panel-payouts.super-payouts-panel .super-overview-shell-card,
+  #panel-projects.super-projects-panel .super-workspace-shell-card
+) {
+  position: relative !important;
+  overflow: hidden !important;
+  display: block !important;
+  min-height: 0 !important;
+  padding: 32px !important;
+  border: 1px solid rgba(10, 10, 10, 0.06) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-shell-card,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-shell-card,
+  #panel-payouts.super-payouts-panel .super-workspace-shell-card,
+  #panel-payouts.super-payouts-panel .super-overview-shell-card,
+  #panel-projects.super-projects-panel .super-workspace-shell-card
+)::after {
+  content: "" !important;
+  position: absolute !important;
+  right: -40px !important;
+  top: -40px !important;
+  width: 220px !important;
+  height: 220px !important;
+  background: radial-gradient(circle, rgba(9, 168, 149, 0.06) 0%, transparent 70%) !important;
+  pointer-events: none !important;
+}
+
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-shell-intro,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-shell-intro,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-shell-intro,
+  #panel-payouts.super-payouts-panel .super-workspace-shell-intro,
+  #panel-payouts.super-payouts-panel .super-overview-intro,
+  #panel-projects.super-projects-panel .super-workspace-shell-intro,
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-header,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-header,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-header,
+  #panel-payouts.super-payouts-panel .super-workspace-header,
+  #panel-payouts.super-payouts-panel .super-overview-header,
+  #panel-projects.super-projects-panel .super-workspace-header,
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-header > div,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-header > div,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-header > div,
+  #panel-payouts.super-payouts-panel .super-workspace-header > div,
+  #panel-payouts.super-payouts-panel .super-overview-header > div,
+  #panel-projects.super-projects-panel .super-workspace-header > div
+) {
+  display: block !important;
+  min-width: 0 !important;
+}
+
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-chip,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-chip,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-chip,
+  #panel-payouts.super-payouts-panel .super-workspace-chip,
+  #panel-payouts.super-payouts-panel .super-overview-chip,
+  #panel-projects.super-projects-panel .super-workspace-chip
+) {
+  display: block !important;
+  margin: 0 0 6px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(10, 10, 10, 0.28) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+}
+
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-header h2,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-header h2,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-header h2,
+  #panel-payouts.super-payouts-panel .super-workspace-header h2,
+  #panel-payouts.super-payouts-panel .super-overview-header h2,
+  #panel-projects.super-projects-panel .super-workspace-header h2
+) {
+  display: block !important;
+  max-width: 640px !important;
+  margin: 0 0 6px !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.03em !important;
+}
+
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-header .meta-line,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-header .meta-line,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-header .meta-line,
+  #panel-payouts.super-payouts-panel .super-workspace-header .meta-line,
+  #panel-payouts.super-payouts-panel .super-overview-header .meta-line,
+  #panel-projects.super-projects-panel .super-workspace-header .meta-line
+) {
+  max-width: 520px !important;
+  margin: 0 !important;
+  color: rgba(10, 10, 10, 0.45) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel,
+  #panel-payroll.admin-payroll-workspace-panel,
+  #panel-projects.admin-projects-workspace-panel,
+  #panel-payouts.super-payouts-panel,
+  #panel-projects.super-projects-panel
+) :is(.super-workspace-surface-card, .super-overview-section) {
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView :is(
+  #panel-payouts.super-payouts-panel,
+  #panel-projects.super-projects-panel
+) .stat-card {
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-payouts.super-payouts-panel :is(.super-workspace-stat-grid, .super-overview-stat-grid) {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel,
+  #panel-payroll.admin-payroll-workspace-panel,
+  #panel-budget.admin-finance-workspace-panel
+) .admin-finance-subnav {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  margin: 12px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel,
+  #panel-payroll.admin-payroll-workspace-panel,
+  #panel-budget.admin-finance-workspace-panel
+) .admin-finance-subnav .workspace-tab {
+  min-height: auto !important;
+  padding: 6px 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(10, 10, 10, 0.08) !important;
+  background: transparent !important;
+  color: rgba(10, 10, 10, 0.62) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel,
+  #panel-payroll.admin-payroll-workspace-panel,
+  #panel-budget.admin-finance-workspace-panel
+) .admin-finance-subnav .workspace-tab.is-active,
+#appView :is(
+  #panel-payouts.admin-finance-workspace-panel,
+  #panel-payroll.admin-payroll-workspace-panel,
+  #panel-budget.admin-finance-workspace-panel
+) .admin-finance-subnav .workspace-tab.a {
+  border-color: rgba(9, 168, 149, 0.24) !important;
+  background: rgba(9, 168, 149, 0.08) !important;
+  color: #087F72 !important;
+}
+
+html[data-theme="dark"] #appView :is(
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-shell-card,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-shell-card,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-shell-card,
+  #panel-payouts.super-payouts-panel .super-workspace-shell-card,
+  #panel-payouts.super-payouts-panel .super-overview-shell-card,
+  #panel-projects.super-projects-panel .super-workspace-shell-card,
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-surface-card,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-surface-card,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-surface-card,
+  #panel-payouts.super-payouts-panel .super-workspace-surface-card,
+  #panel-payouts.super-payouts-panel .super-overview-section,
+  #panel-projects.super-projects-panel .super-workspace-surface-card
+) {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  background: #050505 !important;
+}
+
+html[data-theme="dark"] #appView :is(
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-chip,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-chip,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-chip,
+  #panel-payouts.super-payouts-panel .super-workspace-chip,
+  #panel-payouts.super-payouts-panel .super-overview-chip,
+  #panel-projects.super-projects-panel .super-workspace-chip,
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-header h2,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-header h2,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-header h2,
+  #panel-payouts.super-payouts-panel .super-workspace-header h2,
+  #panel-payouts.super-payouts-panel .super-overview-header h2,
+  #panel-projects.super-projects-panel .super-workspace-header h2
+) {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] #appView :is(
+  #panel-payouts.admin-finance-workspace-panel .super-workspace-header .meta-line,
+  #panel-payroll.admin-payroll-workspace-panel .super-workspace-header .meta-line,
+  #panel-projects.admin-projects-workspace-panel .super-workspace-header .meta-line,
+  #panel-payouts.super-payouts-panel .super-workspace-header .meta-line,
+  #panel-payouts.super-payouts-panel .super-overview-header .meta-line,
+  #panel-projects.super-projects-panel .super-workspace-header .meta-line
+) {
+  color: rgba(255, 255, 255, 0.62) !important;
+}
+/* codex-payouts-projects-home-parity:end */
+
+/* codex-admin-payout-summary-parity:start */
+#appView #panel-payouts.admin-finance-workspace-panel {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel #financePayoutsSection {
+  display: grid !important;
+  gap: 18px !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel #financePayoutsContent {
+  display: grid !important;
+  gap: 18px !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel .admin-payouts-filter-grid {
+  align-items: end !important;
+  gap: 14px !important;
+  margin: 0 !important;
+  padding: 18px !important;
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel .admin-payouts-filter-grid {
+  grid-template-columns: minmax(180px, 1fr) minmax(150px, 0.75fr) minmax(150px, 0.75fr) auto auto !important;
+}
+
+#appView #panel-payouts.super-payouts-panel .super-payouts-filter-grid {
+  grid-template-columns: minmax(170px, 0.9fr) minmax(220px, 1.2fr) minmax(150px, 0.75fr) minmax(150px, 0.75fr) minmax(150px, auto) auto !important;
+  align-items: end !important;
+  gap: 14px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel .admin-payouts-filter-grid .field,
+#appView #panel-payouts.super-payouts-panel .super-payouts-filter-grid .field {
+  min-width: 0 !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel .admin-payouts-filter-grid .field span,
+#appView #panel-payouts.super-payouts-panel .super-payouts-filter-grid .field span {
+  color: rgba(10, 10, 10, 0.38) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel .admin-payouts-filter-grid input,
+#appView #panel-payouts.admin-finance-workspace-panel .admin-payouts-filter-grid select,
+#appView #panel-payouts.super-payouts-panel .super-payouts-filter-grid input,
+#appView #panel-payouts.super-payouts-panel .super-payouts-filter-grid select {
+  min-height: 44px !important;
+  border-color: rgba(10, 10, 10, 0.10) !important;
+  border-radius: 12px !important;
+  background: #FAFAF9 !important;
+  color: #000000 !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel .admin-payouts-filter-grid .btn,
+#appView #panel-payouts.super-payouts-panel .super-payouts-filter-grid .btn {
+  min-height: 44px !important;
+  white-space: nowrap !important;
+}
+
+#appView #panel-payouts.super-payouts-panel .super-payouts-anomaly-filter {
+  min-height: 44px !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  padding: 0 12px !important;
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 12px !important;
+  background: #FAFAF9 !important;
+}
+
+#appView #panel-payouts.super-payouts-panel .super-payouts-anomaly-filter span {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: rgba(10, 10, 10, 0.68) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel #financePayoutsContent .finance-stat-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel #financePayoutsContent .finance-stat-grid .stat-card {
+  display: grid !important;
+  grid-template-rows: auto auto 1fr !important;
+  align-content: start !important;
+  min-height: 128px !important;
+  padding: 18px !important;
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel #financePayoutsContent .finance-stat-grid .stat-card p {
+  margin: 0 !important;
+  color: rgba(10, 10, 10, 0.35) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.07em !important;
+  line-height: 1.2 !important;
+  text-transform: uppercase !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel #financePayoutsContent .finance-stat-grid .stat-card h3 {
+  margin: 6px 0 0 !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.03em !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel #financePayoutsContent .finance-stat-grid .stat-card:first-child h3 {
+  color: #09A895 !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel #financePayoutsContent .finance-stat-grid .stat-card .meta-line {
+  display: block !important;
+  align-self: end !important;
+  margin-top: 10px !important;
+  color: rgba(10, 10, 10, 0.42) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  overflow-wrap: anywhere !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel .payout-amount-stack {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, max-content)) !important;
+  gap: 4px 12px !important;
+  align-items: start !important;
+  max-width: 100% !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel .payout-amount-line {
+  display: inline-flex !important;
+  gap: 5px !important;
+  align-items: baseline !important;
+  min-width: 0 !important;
+  color: rgba(10, 10, 10, 0.86) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  white-space: nowrap !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel .payout-amount-line strong {
+  color: rgba(10, 10, 10, 0.48) !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+}
+
+#appView #panel-payouts.admin-finance-workspace-panel .payout-amount-line.is-muted {
+  grid-column: 1 / -1 !important;
+  color: #A66B00 !important;
+}
+
+#financePayoutDetailDialog.confirm-dialog {
+  width: min(980px, calc(100vw - 32px)) !important;
+  outline: none !important;
+}
+
+#financePayoutDetailDialog .portal-form-card {
+  max-height: min(88vh, 860px) !important;
+  padding: clamp(20px, 2.3vw, 28px) !important;
+  border-radius: 24px !important;
+}
+
+#financePayoutDetailDialog .portal-form-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  padding-bottom: 14px !important;
+}
+
+#financePayoutDetailDialog .portal-form-head h2 {
+  margin: 0 !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: clamp(24px, 2.2vw, 34px) !important;
+  font-weight: 800 !important;
+  line-height: 1.04 !important;
+}
+
+#financePayoutDetailDialog .dialog-close-btn {
+  flex: 0 0 auto !important;
+}
+
+#financePayoutDetailDialog .portal-form-body {
+  display: grid !important;
+  gap: 14px !important;
+  max-height: calc(88vh - 108px) !important;
+  overflow: auto !important;
+  padding-right: 4px !important;
+}
+
+#financePayoutDetailDialog .finance-payout-detail-stats {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+
+#financePayoutDetailDialog .finance-payout-detail-stats .stat-card {
+  display: grid !important;
+  align-content: start !important;
+  min-height: 104px !important;
+  padding: 16px !important;
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#financePayoutDetailDialog .finance-payout-detail-stats .stat-card p {
+  margin: 0 0 6px !important;
+  color: rgba(10, 10, 10, 0.44) !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1.15 !important;
+  text-transform: uppercase !important;
+}
+
+#financePayoutDetailDialog .finance-payout-detail-stats .stat-card h3 {
+  margin: 0 !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: clamp(20px, 1.6vw, 28px) !important;
+  font-weight: 800 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.05 !important;
+  overflow-wrap: anywhere !important;
+}
+
+#financePayoutDetailDialog .finance-payout-detail-stats .stat-card:first-child h3 {
+  color: #09A895 !important;
+}
+
+#financePayoutDetailDialog .meta-line {
+  margin: 0 !important;
+  color: rgba(10, 10, 10, 0.55) !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  line-height: 1.4 !important;
+}
+
+#financePayoutDetailDialog .finance-table-wrap {
+  max-width: 100% !important;
+  overflow: auto !important;
+  border: 1px solid rgba(10, 10, 10, 0.08) !important;
+  border-radius: 18px !important;
+}
+
+#financePayoutDetailDialog .finance-table-wrap table {
+  min-width: 760px !important;
+}
+
+@media (max-width: 980px) {
+  #appView #panel-payouts.admin-finance-workspace-panel .admin-payouts-filter-grid,
+  #appView #panel-payouts.super-payouts-panel .super-payouts-filter-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  #appView #panel-payouts.admin-finance-workspace-panel #financePayoutsContent .finance-stat-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  #appView #panel-payouts.admin-finance-workspace-panel #financePayoutsContent .finance-stat-grid .stat-card {
+    min-height: 116px !important;
+  }
+
+  #appView #panel-payouts.admin-finance-workspace-panel .payout-amount-stack,
+  #financePayoutDetailDialog .finance-payout-detail-stats {
+    grid-template-columns: 1fr !important;
+  }
+}
+/* codex-admin-payout-summary-parity:end */
+
 /* codex-super-analytics-graphs:start */
 .analytics-chart {
   display: grid;
@@ -16296,3 +16875,1931 @@ html[data-theme="dark"] .sidebar-wordmark-image,
   }
 }
 /* codex-super-financial-bars:end */
+
+/* codex-finance-shell-tabs-cleanup:start */
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs {
+  width: 100% !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  padding: 8px 0 4px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab {
+  min-height: 42px !important;
+  padding: 0 16px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: rgba(0, 0, 0, 0.48) !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab:hover,
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab:focus-visible {
+  border-color: rgba(0, 0, 0, 0.10) !important;
+  background: rgba(9, 168, 149, 0.08) !important;
+  color: #000000 !important;
+  transform: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab.is-active,
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab.a {
+  border-color: #09A895 !important;
+  background: #09A895 !important;
+  color: #ffffff !important;
+}
+
+@media (max-width: 720px) {
+  #appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    padding-bottom: 8px !important;
+    scrollbar-width: none;
+  }
+
+  #appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* codex-finance-shell-tabs-cleanup:end */
+
+/* codex-finance-nav-quiet:start */
+#appView #panel-finance.finance-panel .finance-hero-card {
+  gap: 16px !important;
+  padding: 18px 24px 20px !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs {
+  align-items: center !important;
+  width: auto !important;
+  max-width: 100% !important;
+  gap: 4px !important;
+  padding: 3px !important;
+  margin-top: 2px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 999px !important;
+  background: rgba(0, 0, 0, 0.025) !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab {
+  min-height: 38px !important;
+  padding: 0 15px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: rgba(0, 0, 0, 0.58) !important;
+  font-size: 12px !important;
+  font-weight: 850 !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab:hover,
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab:focus-visible {
+  background: rgba(255, 255, 255, 0.86) !important;
+  color: #000000 !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab.is-active,
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab.a {
+  background: #09A895 !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 18px rgba(9, 168, 149, 0.18) !important;
+}
+
+#appView #panel-finance.finance-panel .finance-more-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+}
+
+#appView #panel-finance.finance-panel .finance-more-menu summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: rgba(0, 0, 0, 0.58);
+  font-size: 12px;
+  font-weight: 850;
+  cursor: pointer;
+  list-style: none;
+}
+
+#appView #panel-finance.finance-panel .finance-more-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+#appView #panel-finance.finance-panel .finance-more-menu summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+#appView #panel-finance.finance-panel .finance-more-menu[open] summary,
+#appView #panel-finance.finance-panel .finance-more-menu summary:hover,
+#appView #panel-finance.finance-panel .finance-more-menu summary:focus-visible {
+  background: rgba(255, 255, 255, 0.9);
+  color: #000000;
+  outline: none;
+}
+
+#appView #panel-finance.finance-panel .finance-more-menu-panel {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  display: grid;
+  min-width: 190px;
+  padding: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.10);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 22px 45px rgba(0, 0, 0, 0.14);
+}
+
+#appView #panel-finance.finance-panel .finance-more-menu-panel .workspace-tab {
+  justify-content: flex-start !important;
+  width: 100% !important;
+  min-height: 36px !important;
+  padding: 0 11px !important;
+  border-radius: 8px !important;
+  color: rgba(0, 0, 0, 0.68) !important;
+  text-align: left !important;
+}
+
+#appView #panel-finance.finance-panel .finance-more-menu-panel .workspace-tab:hover,
+#appView #panel-finance.finance-panel .finance-more-menu-panel .workspace-tab:focus-visible {
+  background: rgba(9, 168, 149, 0.08) !important;
+  color: #000000 !important;
+}
+
+#appView #panel-finance.finance-panel .finance-toolbar-inline {
+  align-items: center !important;
+  gap: 8px !important;
+  margin-top: 10px !important;
+}
+
+#appView #panel-finance.finance-panel .finance-toolbar-inline .btn {
+  min-height: 40px !important;
+  padding-inline: 15px !important;
+  border-radius: 999px !important;
+}
+
+#appView #panel-finance.finance-panel .finance-toolbar-inline .btn.ghost {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.10) !important;
+  color: rgba(0, 0, 0, 0.70) !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-toolbar-inline #financeTrendCount {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-left: 4px;
+  color: rgba(0, 0, 0, 0.46) !important;
+  font-size: 12px !important;
+}
+
+@media (max-width: 760px) {
+  #appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    width: 100% !important;
+    scrollbar-width: none;
+  }
+
+  #appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  #appView #panel-finance.finance-panel .finance-more-menu {
+    position: static;
+  }
+
+  #appView #panel-finance.finance-panel .finance-more-menu-panel {
+    left: auto;
+    right: 0;
+  }
+}
+/* codex-finance-nav-quiet:end */
+
+/* codex-finance-nav-visible:start */
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  width: 100% !important;
+  max-width: 880px !important;
+  gap: 6px 12px !important;
+  padding: 0 !important;
+  margin-top: 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab {
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: rgba(0, 0, 0, 0.54) !important;
+  font-size: 12px !important;
+  font-weight: 850 !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab[data-jump-tab] {
+  color: rgba(0, 0, 0, 0.42) !important;
+  font-weight: 750 !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab:hover,
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab:focus-visible {
+  background: rgba(9, 168, 149, 0.08) !important;
+  color: #087F72 !important;
+  outline: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab.is-active,
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab.a {
+  background: #09A895 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-toolbar-inline {
+  display: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-head-actions .btn {
+  min-height: 36px !important;
+  padding-inline: 13px !important;
+  border-radius: 999px !important;
+}
+
+#appView #panel-finance.finance-panel .finance-head-actions .btn.ghost {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.10) !important;
+  color: rgba(0, 0, 0, 0.68) !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 760px) {
+  #appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    max-width: 100% !important;
+    padding-bottom: 4px !important;
+    scrollbar-width: none;
+  }
+
+  #appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* codex-finance-nav-visible:end */
+
+/* codex-finance-nav-borders:start */
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs,
+#appView .admin-finance-workspace-panel .admin-finance-subnav {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  max-width: 980px !important;
+  gap: 8px !important;
+  padding: 0 !important;
+  margin: 8px 0 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab,
+#appView .admin-finance-workspace-panel .admin-finance-subnav .workspace-tab {
+  min-height: 36px !important;
+  padding: 0 13px !important;
+  border: 1px solid rgba(10, 10, 10, 0.12) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: rgba(10, 10, 10, 0.62) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab:hover,
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab:focus-visible,
+#appView .admin-finance-workspace-panel .admin-finance-subnav .workspace-tab:hover,
+#appView .admin-finance-workspace-panel .admin-finance-subnav .workspace-tab:focus-visible {
+  border-color: rgba(9, 168, 149, 0.34) !important;
+  background: rgba(9, 168, 149, 0.08) !important;
+  color: #087F72 !important;
+  outline: none !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab.is-active,
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs .workspace-tab.a,
+#appView .admin-finance-workspace-panel .admin-finance-subnav .workspace-tab.is-active,
+#appView .admin-finance-workspace-panel .admin-finance-subnav .workspace-tab.a {
+  border-color: #09A895 !important;
+  background: #09A895 !important;
+  color: #ffffff !important;
+}
+
+#appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs [data-jump-tab="payouts"],
+#appView .admin-finance-workspace-panel .admin-finance-subnav [data-jump-tab="payouts"] {
+  display: none !important;
+}
+
+@media (max-width: 760px) {
+  #appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs,
+  #appView .admin-finance-workspace-panel .admin-finance-subnav {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    max-width: 100% !important;
+    padding-bottom: 4px !important;
+    scrollbar-width: none;
+  }
+
+  #appView #panel-finance.finance-panel .finance-hero-card .finance-shell-tabs::-webkit-scrollbar,
+  #appView .admin-finance-workspace-panel .admin-finance-subnav::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* codex-finance-nav-borders:end */
+
+/* codex-finance-cash-bulk-actions:start */
+#appView #panel-finance.finance-panel .finance-cash-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#appView #panel-finance.finance-panel .finance-cash-bulk-actions .btn {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  #appView #panel-finance.finance-panel .finance-cash-bulk-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+/* codex-finance-cash-bulk-actions:end */
+
+/* codex-statement-workflow-cleanup:start */
+#appView #panel-statements.admin-finance-workspace-panel .super-workspace-shell-card {
+  display: block !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .super-workspace-shell-card .super-workspace-chip {
+  display: none !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-flow-card {
+  display: grid;
+  gap: 14px;
+  margin-top: 4px;
+  padding: 18px;
+  border: 1px solid rgba(10, 10, 10, 0.06);
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-flow-step,
+#appView #panel-statements.admin-finance-workspace-panel .statement-result-head > div:first-child {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-flow-step > span,
+#appView #panel-statements.admin-finance-workspace-panel .statement-result-head > div:first-child > span {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(9, 168, 149, 0.10);
+  color: #087F72;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-flow-step strong,
+#appView #panel-statements.admin-finance-workspace-panel .statement-result-head strong {
+  display: block;
+  color: #000000;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-flow-step p,
+#appView #panel-statements.admin-finance-workspace-panel .statement-result-head p {
+  margin: 4px 0 0;
+  color: rgba(10, 10, 10, 0.50);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-presets {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  margin: 2px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-presets .workspace-tab {
+  min-height: 38px !important;
+  padding: 0 14px !important;
+  border: 1px solid rgba(10, 10, 10, 0.08) !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: rgba(10, 10, 10, 0.62) !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-presets .workspace-tab:hover,
+#appView #panel-statements.admin-finance-workspace-panel .statement-presets .workspace-tab:focus-visible {
+  border-color: rgba(9, 168, 149, 0.26) !important;
+  background: rgba(9, 168, 149, 0.08) !important;
+  color: #087F72 !important;
+  transform: none !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-range-grid {
+  grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) minmax(220px, auto) minmax(180px, 240px);
+  align-items: end;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-range-grid .field-checkbox {
+  min-height: 48px;
+  align-items: center;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 0 2px;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-export-actions .btn {
+  min-height: 42px;
+  padding: 0 16px;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-total-grid {
+  margin-top: 14px !important;
+}
+
+@media (max-width: 920px) {
+  #appView #panel-statements.admin-finance-workspace-panel .statement-range-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #appView #panel-statements.admin-finance-workspace-panel .statement-result-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  #appView #panel-statements.admin-finance-workspace-panel .statement-export-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+/* codex-statement-workflow-cleanup:end */
+
+/* codex-payroll-workspace:start */
+#appView #panel-payroll.admin-payroll-workspace-panel {
+  display: grid;
+  gap: 18px;
+}
+
+#appView #panel-payroll.admin-payroll-workspace-panel.hidden {
+  display: none;
+}
+
+#appView #panel-payroll .payroll-stat-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-payroll .payroll-stat-grid .stat-card {
+  display: grid !important;
+  align-content: start !important;
+  min-height: 112px !important;
+  padding: 18px !important;
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-payroll .payroll-stat-grid .stat-card p {
+  margin: 0 !important;
+  color: rgba(10, 10, 10, 0.35) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.07em !important;
+  line-height: 1.2 !important;
+  text-transform: uppercase !important;
+}
+
+#appView #panel-payroll .payroll-stat-grid .stat-card h3 {
+  margin: 6px 0 0 !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.03em !important;
+}
+
+#appView #panel-payroll .payroll-stat-grid .stat-card:first-child h3 {
+  color: #09A895 !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel {
+  display: grid !important;
+  gap: 18px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel.hidden {
+  display: none !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-shell-card {
+  position: relative !important;
+  overflow: hidden !important;
+  display: block !important;
+  min-height: 0 !important;
+  padding: 32px !important;
+  border: 1px solid rgba(10, 10, 10, 0.06) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-shell-card::after {
+  content: "" !important;
+  position: absolute !important;
+  right: -40px !important;
+  top: -40px !important;
+  width: 220px !important;
+  height: 220px !important;
+  background: radial-gradient(circle, rgba(9, 168, 149, 0.06) 0%, transparent 70%) !important;
+  pointer-events: none !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-shell-intro,
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-header > div {
+  display: block !important;
+  min-width: 0 !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-header {
+  position: relative !important;
+  z-index: 1 !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 18px !important;
+  min-width: 0 !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-chip {
+  display: block !important;
+  margin: 0 0 6px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: rgba(10, 10, 10, 0.28) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-header h2 {
+  display: block !important;
+  max-width: 640px !important;
+  margin: 0 0 6px !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  letter-spacing: -0.03em !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-header .meta-line {
+  max-width: 520px !important;
+  margin: 0 !important;
+  color: rgba(10, 10, 10, 0.45) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-header .btn {
+  position: relative !important;
+  z-index: 1 !important;
+  flex: 0 0 auto !important;
+  min-height: 42px !important;
+  padding: 0 16px !important;
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-surface-card {
+  display: grid !important;
+  gap: 18px !important;
+  padding: 24px !important;
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 20px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .super-workspace-section-head {
+  padding-bottom: 10px !important;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.06) !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .budget-workspace-grid {
+  grid-template-columns: minmax(280px, 0.92fr) minmax(320px, 1.08fr) !important;
+  gap: 14px !important;
+  margin-top: 0 !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .budget-form-card,
+#appView #panel-budget.admin-finance-workspace-panel .budget-chart-card {
+  min-width: 0 !important;
+  padding: 18px !important;
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .budget-form-card h3,
+#appView #panel-budget.admin-finance-workspace-panel .budget-chart-card h3 {
+  font-size: 16px !important;
+  letter-spacing: -0.01em !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .budget-stat-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .budget-stat-grid .stat-card {
+  display: grid !important;
+  align-content: start !important;
+  min-height: 112px !important;
+  padding: 18px !important;
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .budget-stat-grid .stat-card p {
+  margin: 0 !important;
+  color: rgba(10, 10, 10, 0.35) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.07em !important;
+  line-height: 1.2 !important;
+  text-transform: uppercase !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .budget-stat-grid .stat-card h3 {
+  margin: 6px 0 0 !important;
+  color: #000000 !important;
+  font-family: var(--font-display) !important;
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.03em !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .budget-stat-grid .stat-card:first-child h3 {
+  color: #09A895 !important;
+}
+
+#appView #panel-budget.admin-finance-workspace-panel .budget-table-wrap {
+  margin-top: 0 !important;
+}
+
+#appView #panel-payroll .payroll-workspace-grid {
+  align-items: stretch;
+}
+
+#appView #panel-payroll .payroll-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#appView #panel-payroll .payroll-form-grid .field-wide,
+#appView #panel-payroll .payroll-form-grid .field:has(textarea),
+#appView #panel-payroll .payroll-form-grid .btn {
+  grid-column: 1 / -1;
+}
+
+#appView #panel-payroll .payroll-check-field {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding-top: 22px;
+}
+
+#appView #panel-payroll .payroll-check-field input {
+  width: 16px;
+  height: 16px;
+}
+
+#appView #panel-payroll [data-payroll-run-action],
+#appView #panel-payroll [data-payroll-employee-action] {
+  margin: 2px 4px 2px 0;
+}
+
+@media (max-width: 980px) {
+  #appView #panel-payroll .payroll-stat-grid,
+  #appView #panel-payroll .payroll-form-grid,
+  #appView #panel-budget.admin-finance-workspace-panel .budget-workspace-grid,
+  #appView #panel-budget.admin-finance-workspace-panel .budget-stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #appView #panel-budget.admin-finance-workspace-panel .super-workspace-header {
+    display: grid !important;
+  }
+}
+/* codex-payroll-workspace:end */
+
+/* codex-finance-workspace-nav-final:start */
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel .admin-finance-subnav {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 980px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 14px 0 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel .admin-finance-subnav .workspace-tab {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  min-width: auto !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 0 14px !important;
+  border: 1px solid rgba(10, 10, 10, 0.12) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: rgba(10, 10, 10, 0.62) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  box-shadow: none !important;
+}
+
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel .admin-finance-subnav .workspace-tab:hover,
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel .admin-finance-subnav .workspace-tab:focus-visible {
+  border-color: rgba(9, 168, 149, 0.34) !important;
+  background: rgba(9, 168, 149, 0.08) !important;
+  color: #087F72 !important;
+  outline: none !important;
+}
+
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel .admin-finance-subnav .workspace-tab.is-active,
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel .admin-finance-subnav .workspace-tab.a {
+  border-color: #09A895 !important;
+  background: #09A895 !important;
+  color: #ffffff !important;
+}
+
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel .admin-finance-subnav [data-jump-tab="payouts"] {
+  display: none !important;
+}
+
+@media (max-width: 760px) {
+  #appView :is(
+    #panel-transactions,
+    #panel-statements,
+    #panel-funds,
+    #panel-budget,
+    #panel-qr
+  ).admin-finance-workspace-panel .admin-finance-subnav {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    max-width: 100% !important;
+    padding-bottom: 4px !important;
+    scrollbar-width: none;
+  }
+
+  #appView :is(
+    #panel-transactions,
+    #panel-statements,
+    #panel-funds,
+    #panel-budget,
+    #panel-qr
+  ).admin-finance-workspace-panel .admin-finance-subnav::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* codex-finance-workspace-nav-final:end */
+
+/* codex-finance-workspace-header-final:start */
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel .admin-finance-shell-card .super-workspace-header {
+  align-items: center !important;
+  margin-bottom: 0 !important;
+}
+
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel .admin-finance-shell-card .super-workspace-header .super-workspace-summary {
+  display: none !important;
+}
+
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel .admin-finance-shell-card .super-workspace-header h2 {
+  margin-bottom: 0 !important;
+}
+/* codex-finance-workspace-header-final:end */
+
+/* codex-qr-workspace-background-final:start */
+#appView #panel-qr.admin-finance-workspace-panel {
+  gap: 18px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-qr.admin-finance-workspace-panel .super-workspace-shell-card,
+#appView #panel-qr.admin-finance-workspace-panel .admin-finance-surface-card {
+  border: 1px solid rgba(10, 10, 10, 0.06) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-qr.admin-finance-workspace-panel .super-workspace-shell-card::after {
+  display: none !important;
+}
+
+#appView #panel-qr.admin-finance-workspace-panel .two-col-grid.admin-finance-surface-card {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr) !important;
+  align-items: start !important;
+  gap: 18px !important;
+  padding: 24px !important;
+}
+
+#appView #panel-qr.admin-finance-workspace-panel .two-col-grid.admin-finance-surface-card > section {
+  min-width: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-qr.admin-finance-workspace-panel .form-grid,
+#appView #panel-qr.admin-finance-workspace-panel .meta-stack {
+  border: 1px solid rgba(10, 10, 10, 0.08) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-qr.admin-finance-workspace-panel .qr-card {
+  min-height: 320px !important;
+  border: 1px solid rgba(10, 10, 10, 0.08) !important;
+  border-radius: 18px !important;
+  background: #FAFAF9 !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-qr.admin-finance-workspace-panel .qr-card img {
+  border: 1px solid rgba(10, 10, 10, 0.08) !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 900px) {
+  #appView #panel-qr.admin-finance-workspace-panel .two-col-grid.admin-finance-surface-card {
+    grid-template-columns: 1fr !important;
+  }
+}
+/* codex-qr-workspace-background-final:end */
+
+/* codex-finance-tab-kicker-final:start */
+#appView :is(
+  #panel-transactions,
+  #panel-statements,
+  #panel-funds,
+  #panel-budget,
+  #panel-qr
+).admin-finance-workspace-panel :is(.super-workspace-chip, .admin-vessel-section-kicker) {
+  display: block !important;
+  width: auto !important;
+  margin: 0 0 6px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: rgba(10, 10, 10, 0.28) !important;
+  font-family: var(--font-body) !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+  box-shadow: none !important;
+}
+/* codex-finance-tab-kicker-final:end */
+
+/* codex-portal-header-descriptions-cleanup:start */
+#appView :is(
+  .admin-tab-hero-card,
+  .finance-hero-card,
+  .operations-shell-card,
+  .super-overview-shell-card,
+  .super-revenue-shell-card,
+  .super-churches-shell-card,
+  .super-workspace-shell-card
+) :is(
+  .finance-hero-description,
+  .super-overview-header > div > .meta-line,
+  .super-revenue-header > div > .meta-line,
+  .super-churches-header > div > .meta-line,
+  .super-workspace-header > div > .meta-line,
+  .operations-shell-header > .meta-line,
+  .people-intro-card > .meta-line,
+  .settings-hero-card > .meta-line
+) {
+  display: none !important;
+}
+/* codex-portal-header-descriptions-cleanup:end */
+
+/* codex-statements-workspace-background-final:start */
+#appView #panel-statements.admin-finance-workspace-panel {
+  gap: 18px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .super-workspace-shell-card,
+#appView #panel-statements.admin-finance-workspace-panel .admin-finance-surface-card,
+#appView #panel-statements.admin-finance-workspace-panel .statement-total-grid,
+#appView #panel-statements.admin-finance-workspace-panel #statementTicketsSection .card-grid {
+  border: 1px solid rgba(10, 10, 10, 0.06) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .super-workspace-shell-card::after {
+  display: none !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-flow-card {
+  border: 1px solid rgba(10, 10, 10, 0.08) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-range-grid,
+#appView #panel-statements.admin-finance-workspace-panel .statement-presets {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-statements.admin-finance-workspace-panel .statement-total-grid .stat-card,
+#appView #panel-statements.admin-finance-workspace-panel #statementTicketsSection .card-grid .stat-card,
+#appView #panel-statements.admin-finance-workspace-panel .finance-reconciliation-item,
+#appView #panel-statements.admin-finance-workspace-panel .table-wrap {
+  border: 1px solid rgba(10, 10, 10, 0.08) !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+/* codex-statements-workspace-background-final:end */
+
+/* codex-volunteers-workspace-cleanup:start */
+#appView #operationsViewVolunteers {
+  gap: 18px;
+}
+
+#appView .volunteer-workspace {
+  display: grid;
+  gap: 18px;
+}
+
+#appView .volunteer-workspace-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  border-radius: 20px;
+  background: #ffffff;
+}
+
+#appView .volunteer-workspace-head h2,
+#appView .volunteer-panel-head h3,
+#appView .volunteer-team-head h3 {
+  margin: 0;
+}
+
+#appView .volunteer-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 18px;
+  align-items: start;
+}
+
+#appView .volunteer-team-column,
+#appView .volunteer-control-column {
+  display: grid;
+  gap: 14px;
+}
+
+#appView .volunteer-team-list {
+  display: grid;
+  gap: 12px;
+}
+
+#appView .volunteer-team-card,
+#appView .volunteer-control-panel {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+#appView .volunteer-team-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.07);
+}
+
+#appView .volunteer-leadership-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#appView .volunteer-member-stack {
+  display: grid;
+  gap: 8px;
+}
+
+#appView .volunteer-person-row {
+  display: grid;
+  gap: 3px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(10, 10, 10, 0.06);
+}
+
+#appView .volunteer-person-row:first-child {
+  border-top: 0;
+}
+
+#appView .volunteer-person-row h4 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+#appView .volunteer-terms-status-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#appView .volunteer-terms-chip {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  background: #f5f5f4;
+  color: rgba(10, 10, 10, 0.64);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+#appView .volunteer-terms-chip.accepted {
+  border-color: rgba(17, 178, 156, 0.25);
+  background: rgba(17, 178, 156, 0.12);
+  color: #0b8f80;
+}
+
+#appView .volunteer-terms-chip.declined {
+  border-color: rgba(220, 38, 38, 0.2);
+  background: rgba(254, 226, 226, 0.86);
+  color: #b91c1c;
+}
+
+#appView .volunteer-terms-chip.pending {
+  border-color: rgba(245, 158, 11, 0.24);
+  background: rgba(255, 237, 213, 0.86);
+  color: #b45309;
+}
+
+#appView .volunteer-terms-chip.not-required {
+  border-color: rgba(10, 10, 10, 0.08);
+  background: #f5f5f4;
+  color: rgba(10, 10, 10, 0.52);
+}
+
+#appView .volunteer-person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+#appView .volunteer-person-actions .btn {
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+#appView .volunteer-team-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+#appView .volunteer-control-panel .btn {
+  width: 100%;
+}
+
+@media (max-width: 960px) {
+  #appView .volunteer-workspace-grid,
+  #appView .volunteer-leadership-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* codex-volunteers-workspace-cleanup:end */
+
+/* codex-admin-block-system:start */
+#appView {
+  --admin-block-bg: #ffffff;
+  --admin-block-border: rgba(10, 10, 10, 0.08);
+  --admin-block-border-strong: rgba(10, 10, 10, 0.12);
+  --admin-block-head: #050505;
+  --admin-block-text: rgba(10, 10, 10, 0.76);
+  --admin-block-muted: rgba(10, 10, 10, 0.48);
+  --admin-block-label: rgba(10, 10, 10, 0.44);
+  --admin-block-soft: #f7f8f7;
+  --admin-block-accent: #10ad9c;
+}
+
+#appView :is(
+  .card,
+  .home-table-card,
+  .stat-card,
+  .admin-tab-hero-card,
+  .admin-vessel-shell-card,
+  .super-workspace-shell-card,
+  .super-workspace-surface-card,
+  .operations-shell-card,
+  .operations-overview-focus-card,
+  .operations-tab-focus-card,
+  .operations-children-focus-card,
+  .operations-event-launch-card,
+  .operations-workflow-card,
+  .volunteer-workspace-head,
+  .volunteer-team-card,
+  .volunteer-control-panel,
+  .finance-section,
+  .table-wrap
+) {
+  background: var(--admin-block-bg) !important;
+  border-color: var(--admin-block-border) !important;
+  border-radius: 18px !important;
+  box-shadow: none !important;
+  color: var(--admin-block-head) !important;
+}
+
+#appView :is(
+  .home-stat-grid,
+  .finance-stat-grid,
+  .payroll-stat-grid,
+  .budget-stat-grid,
+  .card-grid,
+  .operations-overview-stat-grid,
+  .operations-attendance-stat-grid,
+  .operations-insights-stat-grid,
+  .operations-care-stat-grid,
+  .operations-groups-stat-grid,
+  .super-overview-stat-grid,
+  .super-churches-stat-grid,
+  .super-revenue-stat-grid,
+  .super-workspace-stat-grid,
+  .finance-payout-detail-stats
+) {
+  gap: 14px !important;
+}
+
+#appView :is(
+  .stat-card,
+  .finance-stat-grid .stat-card,
+  .payroll-stat-grid .stat-card,
+  .budget-stat-grid .stat-card,
+  .card-grid .stat-card,
+  .super-workspace-stat-grid .stat-card
+) {
+  min-height: 96px !important;
+  padding: 16px 18px !important;
+  display: grid !important;
+  align-content: start !important;
+  gap: 4px !important;
+}
+
+#appView :is(
+  .stat-card p,
+  .finance-stat-grid .stat-card p,
+  .payroll-stat-grid .stat-card p,
+  .budget-stat-grid .stat-card p,
+  .card-grid .stat-card p,
+  .super-workspace-stat-grid .stat-card p,
+  .home-table-count,
+  .count-pill
+) {
+  margin: 0 !important;
+  color: var(--admin-block-label) !important;
+  font-family: var(--font-body) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+}
+
+#appView :is(
+  .stat-card h3,
+  .finance-stat-grid .stat-card h3,
+  .payroll-stat-grid .stat-card h3,
+  .budget-stat-grid .stat-card h3,
+  .card-grid .stat-card h3,
+  .super-workspace-stat-grid .stat-card h3
+) {
+  margin: 2px 0 0 !important;
+  color: var(--admin-block-head) !important;
+  font-family: var(--font-display) !important;
+  font-size: 22px !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  letter-spacing: 0 !important;
+}
+
+#appView :is(
+  .stat-card:first-child h3,
+  .finance-stat-grid .stat-card:first-child h3,
+  .payroll-stat-grid .stat-card:first-child h3,
+  .budget-stat-grid .stat-card:first-child h3,
+  .card-grid .stat-card:first-child h3
+) {
+  color: var(--admin-block-accent) !important;
+}
+
+#appView :is(
+  .card-head h2,
+  .card-head h3,
+  .home-card-head h2,
+  .home-table-head h2,
+  .super-workspace-section-head h2,
+  .super-workspace-section-head h3,
+  .operations-workflow-card h3,
+  .volunteer-panel-head h3,
+  .volunteer-team-head h3
+) {
+  margin: 0 !important;
+  color: var(--admin-block-head) !important;
+  font-family: var(--font-display) !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  line-height: 1.12 !important;
+  letter-spacing: 0 !important;
+}
+
+#appView :is(
+  .admin-vessel-shell-card h2,
+  .super-workspace-header h2,
+  .operations-shell-header h2,
+  .operations-overview-focus-card h2,
+  .operations-tab-focus-card h2,
+  .operations-children-focus-card h2,
+  .volunteer-workspace-head h2
+) {
+  color: var(--admin-block-head) !important;
+  font-family: var(--font-display) !important;
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0 !important;
+}
+
+#appView :is(
+  .meta-line,
+  .super-workspace-summary,
+  .finance-projection-meta,
+  .operations-insights-journey-context,
+  .operations-attendance-latest
+) {
+  color: var(--admin-block-muted) !important;
+  font-family: var(--font-body) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 1.35 !important;
+  letter-spacing: 0 !important;
+}
+
+#appView :is(.admin-vessel-section-kicker, .super-workspace-chip, .field > span, label.field > span) {
+  color: var(--admin-block-label) !important;
+  font-family: var(--font-body) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1.15 !important;
+  text-transform: uppercase !important;
+}
+
+#appView :is(table th, thead th) {
+  color: var(--admin-block-label) !important;
+  font-family: var(--font-body) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  line-height: 1.2 !important;
+  text-transform: uppercase !important;
+}
+
+#appView :is(table td, tbody td) {
+  color: var(--admin-block-text) !important;
+  font-family: var(--font-body) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.25 !important;
+}
+
+#appView :is(.btn, button.btn, .workspace-tab) {
+  font-family: var(--font-body) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+}
+
+#appView :is(.btn.primary, .workspace-tab.is-active, .workspace-tab.a) {
+  background: var(--admin-block-accent) !important;
+  border-color: var(--admin-block-accent) !important;
+  color: #ffffff !important;
+}
+
+#appView :is(.workspace-tab:not(.is-active):not(.a), .btn.ghost) {
+  background: #ffffff !important;
+  border-color: var(--admin-block-border-strong) !important;
+  color: var(--admin-block-text) !important;
+}
+
+#appView :is(.badge, .home-table-count, .count-pill) {
+  border-color: var(--admin-block-border-strong) !important;
+}
+
+#appView #panel-payouts .payout-amount-stack {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, max-content)) !important;
+  gap: 4px 12px !important;
+  align-items: baseline !important;
+}
+
+#appView #panel-payouts .payout-amount-line {
+  display: inline-flex !important;
+  gap: 5px !important;
+  align-items: baseline !important;
+  color: var(--admin-block-label) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  line-height: 1.1 !important;
+  text-transform: uppercase !important;
+  white-space: nowrap !important;
+}
+
+#appView #panel-payouts .payout-amount-line strong {
+  color: var(--admin-block-head) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0 !important;
+}
+
+#appView #panel-finance #financeTodayAmount {
+  color: var(--admin-block-accent) !important;
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+#appView #panel-finance .finance-stat-grid .stat-card:first-child .meta-line {
+  display: none !important;
+}
+
+#appView :is(
+  #financeMeta,
+  #operationsHeroMeta,
+  #communicationsGuideCard .meta-line,
+  #operationsAttendanceMeta,
+  #operationsInsightsMeta,
+  #operationsServicesMeta,
+  #operationsFollowupsMeta,
+  #operationsPrayerMeta,
+  #operationsEventsMeta,
+  #operationsVolunteersMeta,
+  #operationsGroupsMeta,
+  #operationsChildrenMeta,
+  #operationsPrayerFocusMeta,
+  #operationsPrayerFocusContext,
+  #operationsEventsFocusMeta,
+  #operationsEventsFocusContext,
+  #operationsChildrenFocusMeta,
+  #operationsChildrenFocusContext,
+  #operationsInsightsFocusMeta,
+  #operationsInsightsFocusContext,
+  #operationsBroadcastsMeta,
+  #operationsMessagingAudiencesMeta,
+  #operationsMessagingTemplatesMeta,
+  .super-workspace-shell-card .super-workspace-summary,
+  .super-workspace-section-head .super-workspace-summary,
+  .operations-workflow-card > p.meta-line:not(:first-child),
+  .operations-event-launch-card p.meta-line,
+  .operations-insights-panel-card .card-head p.meta-line
+) {
+  display: none !important;
+}
+
+html[data-theme="dark"] #appView {
+  --admin-block-bg: #101214;
+  --admin-block-border: rgba(255, 255, 255, 0.12);
+  --admin-block-border-strong: rgba(255, 255, 255, 0.18);
+  --admin-block-head: #ffffff;
+  --admin-block-text: rgba(255, 255, 255, 0.78);
+  --admin-block-muted: rgba(255, 255, 255, 0.55);
+  --admin-block-label: rgba(255, 255, 255, 0.48);
+  --admin-block-soft: rgba(255, 255, 255, 0.06);
+}
+/* codex-admin-block-system:end */
+
+/* codex-admin-setup-compact:start */
+#appView #panel-settings.panel:not(.hidden) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.05fr) minmax(340px, 0.95fr) !important;
+  gap: 14px !important;
+  align-items: start !important;
+}
+
+#appView #panel-settings > .settings-hero-card {
+  grid-column: 1 / -1 !important;
+  min-height: 0 !important;
+  padding: 18px 22px !important;
+}
+
+#appView #panel-settings > .settings-hero-card h2 {
+  margin-bottom: 0 !important;
+  font-size: 22px !important;
+}
+
+#appView #panel-settings > .settings-hero-card > .meta-line {
+  display: none !important;
+}
+
+#appView #panel-settings > .card {
+  padding: 16px !important;
+  border-radius: 18px !important;
+}
+
+#appView #panel-settings > .card.two-col-grid {
+  grid-column: 1 / -1 !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+}
+
+#appView #panel-settings :is(.card-head, .settings-alerts-head) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  margin-bottom: 10px !important;
+}
+
+#appView #panel-settings :is(.card-head h2, .settings-alerts-head h2) {
+  font-size: 16px !important;
+  line-height: 1.1 !important;
+}
+
+#appView #panel-settings :is(
+  #deviceAccountsMeta,
+  #adminWhatsAppConsentMeta,
+  #growthSubscriptionMeta,
+  #paystackSetupMeta,
+  #platformTierFeaturesMeta,
+  #section18aMeta,
+  #accountantAccessCard > .meta-line,
+  .church-logo-controls > .meta-line
+) {
+  display: none !important;
+}
+
+#appView #panel-settings #churchSummary,
+#appView #panel-settings #platformFeeTierMeta,
+#appView #panel-settings #growthPlanHint,
+#appView #panel-settings #adminPushTokensMeta,
+#appView #panel-settings #accountantAccessMeta {
+  margin: 0 0 10px !important;
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+}
+
+#appView #panel-settings :is(.form-grid, .filter-grid) {
+  gap: 10px !important;
+}
+
+#appView #panel-settings .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+#appView #panel-settings .form-grid > :is(.field-full-span, .actions-cell, .filter-actions, button[type="submit"]) {
+  grid-column: 1 / -1 !important;
+}
+
+#appView #panel-settings :is(.field, label.field) {
+  gap: 5px !important;
+}
+
+#appView #panel-settings :is(input, select, textarea) {
+  min-height: 40px !important;
+  padding: 10px 12px !important;
+  border-radius: 14px !important;
+  font-size: 13px !important;
+}
+
+#appView #panel-settings textarea {
+  min-height: 64px !important;
+  resize: vertical !important;
+}
+
+#appView #panel-settings :is(.btn, button.btn) {
+  min-height: 40px !important;
+  padding: 0 14px !important;
+}
+
+#appView #panel-settings .actions-cell,
+#appView #panel-settings .filter-actions,
+#appView #panel-settings .settings-alerts-actions,
+#appView #panel-settings .paystack-setup-actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  align-items: center !important;
+}
+
+#appView #panel-settings .church-logo-setup {
+  display: grid !important;
+  grid-template-columns: 64px minmax(0, 1fr) !important;
+  gap: 10px !important;
+  align-items: center !important;
+}
+
+#appView #panel-settings .church-logo-preview {
+  width: 64px !important;
+  height: 64px !important;
+  min-width: 64px !important;
+  border-radius: 16px !important;
+}
+
+#appView #panel-settings .settings-device-list {
+  max-height: 150px !important;
+  overflow: auto !important;
+  gap: 8px !important;
+  padding-right: 2px !important;
+}
+
+#appView #panel-settings .settings-device-item,
+#appView #panel-settings .settings-alert-item,
+#appView #panel-settings .settings-consent-summary-item {
+  gap: 6px !important;
+  padding: 10px 12px !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+
+#appView #panel-settings .settings-consent-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin-bottom: 10px !important;
+}
+
+#appView #panel-settings .settings-consent-summary-item span {
+  font-size: 9px !important;
+}
+
+#appView #panel-settings .settings-consent-summary-item strong {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#appView #panel-settings :is(#growthSubscriptionCard, #paystackSetupCard, #section18aSettingsCard, #accountantAccessCard) {
+  min-height: 0 !important;
+}
+
+#appView #panel-settings #growthSubscriptionCard {
+  grid-column: 1 !important;
+}
+
+#appView #panel-settings #paystackSetupCard {
+  grid-column: 2 !important;
+}
+
+#appView #panel-settings #section18aSettingsCard {
+  grid-column: 1 !important;
+}
+
+#appView #panel-settings #accountantAccessCard {
+  grid-column: 2 !important;
+}
+
+#appView #panel-settings #growthSubscriptionCard .filter-grid,
+#appView #panel-settings #paystackSetupCard .paystack-setup-grid,
+#appView #panel-settings #accountantAccessCard .filter-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  align-items: end !important;
+}
+
+#appView #panel-settings #growthSubscriptionCard .filter-grid > :is(#requestGrowthActivationBtn, #cancelGrowthSubscriptionBtn, #refreshGrowthSubscriptionBtn),
+#appView #panel-settings #paystackSetupCard .paystack-setup-actions,
+#appView #panel-settings #accountantAccessCard #saveAccountantAccessBtn {
+  grid-column: 1 / -1 !important;
+}
+
+#appView #panel-settings .paystack-account-preview {
+  min-height: 52px !important;
+  padding: 10px 12px !important;
+  border-radius: 14px !important;
+}
+
+#appView #panel-settings .paystack-account-preview strong {
+  overflow: hidden !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  text-overflow: ellipsis !important;
+}
+
+#appView #panel-settings #accountantAccessCard .field-checkbox {
+  min-height: 34px !important;
+}
+
+#appView #panel-settings .empty-state {
+  padding: 10px 12px !important;
+  font-size: 12px !important;
+}
+
+@media (max-width: 1120px) {
+  #appView #panel-settings.panel:not(.hidden),
+  #appView #panel-settings > .card.two-col-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  #appView #panel-settings :is(#growthSubscriptionCard, #paystackSetupCard, #section18aSettingsCard, #accountantAccessCard) {
+    grid-column: 1 !important;
+  }
+}
+
+@media (max-width: 760px) {
+  #appView #panel-settings .form-grid,
+  #appView #panel-settings #growthSubscriptionCard .filter-grid,
+  #appView #panel-settings #paystackSetupCard .paystack-setup-grid,
+  #appView #panel-settings #accountantAccessCard .filter-grid,
+  #appView #panel-settings .settings-consent-summary {
+    grid-template-columns: 1fr !important;
+  }
+}
+/* codex-admin-setup-compact:end */
+
+/* codex-payout-fee-grid-fix:start */
+#appView #panel-payouts .finance-table-wrap :is(th:nth-child(2), td:nth-child(2)) {
+  min-width: 240px !important;
+  width: 26% !important;
+}
+
+#appView #panel-payouts .payout-amount-stack {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(104px, 1fr)) !important;
+  gap: 7px 18px !important;
+  align-items: start !important;
+  width: min(100%, 260px) !important;
+  max-width: 100% !important;
+}
+
+#appView #panel-payouts .payout-amount-line {
+  display: grid !important;
+  grid-template-columns: max-content max-content !important;
+  column-gap: 5px !important;
+  align-items: baseline !important;
+  min-width: 0 !important;
+  color: var(--admin-block-head) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.15 !important;
+  text-transform: none !important;
+  white-space: nowrap !important;
+}
+
+#appView #panel-payouts .payout-amount-line > span {
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+}
+
+#appView #panel-payouts .payout-amount-line:nth-child(-n + 2) > span {
+  font-size: 12.5px !important;
+}
+
+#appView #panel-payouts .payout-amount-line strong {
+  color: var(--admin-block-label) !important;
+  font-size: 9px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em !important;
+  line-height: 1.15 !important;
+  text-transform: uppercase !important;
+}
+
+#appView #panel-payouts .payout-amount-line.is-muted {
+  grid-column: 1 / -1 !important;
+}
+/* codex-payout-fee-grid-fix:end */

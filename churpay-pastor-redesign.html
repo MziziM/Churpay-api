@@ -1,0 +1,1944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Churpay — Pastor App Redesign</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Syne:wght@700;800&display=swap');
+
+  :root {
+    --teal: #0BA896;
+    --teal-light: rgba(11,168,150,0.10);
+    --teal-glow: rgba(11,168,150,0.18);
+    --ink: #0A0A0A;
+    --bg: #FAFAF9;
+    --card: #FFFFFF;
+    --elevated: #F5F5F4;
+    --muted: rgba(8,8,10,0.55);
+    --border: rgba(8,8,10,0.07);
+    --danger: #E5463A;
+    --success: #1E9E6B;
+    --warning: #E89C1D;
+    --radius: 16px;
+    --radius-sm: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--ink);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 40px 20px 80px;
+  }
+
+  .page-header {
+    text-align: center;
+    padding: 40px 20px 60px;
+    max-width: 800px;
+    margin: 0 auto;
+  }
+  .page-header h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 36px;
+    color: #fff;
+    margin-bottom: 12px;
+    letter-spacing: -0.5px;
+  }
+  .page-header h1 span { color: var(--teal); }
+  .page-header p {
+    color: rgba(255,255,255,0.55);
+    font-size: 16px;
+    line-height: 1.6;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  /* ── Section ── */
+  .section {
+    max-width: 1200px;
+    margin: 0 auto 80px;
+    padding: 0 20px;
+  }
+  .section-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 8px;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 26px;
+    color: #fff;
+    margin-bottom: 6px;
+  }
+  .section-desc {
+    color: rgba(255,255,255,0.50);
+    font-size: 14px;
+    line-height: 1.5;
+    margin-bottom: 32px;
+    max-width: 600px;
+  }
+
+  /* ── Problem Banner ── */
+  .problem-banner {
+    background: rgba(229,70,58,0.08);
+    border: 1px solid rgba(229,70,58,0.20);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 32px;
+    max-width: 1200px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .problem-banner h3 {
+    color: var(--danger);
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .problem-banner ul {
+    list-style: none;
+    padding: 0;
+  }
+  .problem-banner li {
+    color: rgba(255,255,255,0.65);
+    font-size: 13px;
+    line-height: 1.6;
+    padding-left: 16px;
+    position: relative;
+  }
+  .problem-banner li::before {
+    content: "×";
+    position: absolute;
+    left: 0;
+    color: var(--danger);
+    font-weight: 700;
+  }
+
+  /* ── Phone Frame ── */
+  .phone-row {
+    display: flex;
+    gap: 40px;
+    justify-content: center;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .phone-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .phone-col-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 4px 14px;
+    border-radius: 20px;
+  }
+  .label-before {
+    background: rgba(229,70,58,0.12);
+    color: var(--danger);
+  }
+  .label-after {
+    background: rgba(11,168,150,0.12);
+    color: var(--teal);
+  }
+  .phone {
+    width: 320px;
+    height: 640px;
+    border-radius: 36px;
+    border: 3px solid #888;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+    box-shadow: 0 0 50px rgba(11,168,150,0.20), 0 0 0 1px rgba(255,255,255,0.08);
+  }
+  .phone-notch {
+    width: 120px;
+    height: 28px;
+    background: var(--ink);
+    border-radius: 0 0 16px 16px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 10;
+  }
+  .phone-screen {
+    height: calc(100% - 28px);
+    overflow-y: auto;
+    padding: 0;
+    position: relative;
+    scrollbar-width: none;
+  }
+  .phone-screen::-webkit-scrollbar { display: none; }
+
+  /* ── Arrow between phones ── */
+  .arrow-between {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    width: 48px;
+    height: 48px;
+    color: var(--teal);
+    font-size: 28px;
+    opacity: 0.6;
+  }
+  @media (max-width: 768px) {
+    .arrow-between { transform: rotate(90deg); }
+  }
+
+  /* ── Before Screen Styles (cluttered) ── */
+  .before-header {
+    background: var(--ink);
+    padding: 14px 16px 10px;
+    color: #fff;
+  }
+  .before-header h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .before-header small {
+    font-size: 10px;
+    color: rgba(255,255,255,0.5);
+  }
+  .before-tabs {
+    display: flex;
+    gap: 0;
+    background: var(--ink);
+    padding: 0 8px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .before-tabs::-webkit-scrollbar { display: none; }
+  .before-tab {
+    font-size: 9px;
+    font-weight: 600;
+    padding: 5px 8px;
+    border-radius: 12px;
+    white-space: nowrap;
+    color: rgba(255,255,255,0.45);
+    background: rgba(255,255,255,0.06);
+    cursor: default;
+  }
+  .before-tab.active {
+    background: var(--teal);
+    color: #fff;
+  }
+  .before-body {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .clutter-card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 10px;
+    border: 1px solid var(--border);
+  }
+  .clutter-card h4 {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+  .clutter-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .clutter-stat {
+    background: var(--elevated);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 8px;
+    color: var(--muted);
+    line-height: 1.3;
+  }
+  .clutter-stat strong {
+    display: block;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .clutter-btn {
+    display: inline-block;
+    background: var(--elevated);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 8px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-top: 4px;
+    margin-right: 4px;
+  }
+  .clutter-list-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 9px;
+    color: var(--ink);
+  }
+  .clutter-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .clutter-actions {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .clutter-btn-primary {
+    background: var(--teal);
+    color: #fff;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 8px;
+    font-weight: 600;
+  }
+  .clutter-overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 8px,
+      rgba(229,70,58,0.03) 8px,
+      rgba(229,70,58,0.03) 16px
+    );
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* ── After Screen Styles (redesigned) ── */
+  .after-header {
+    padding: 16px 20px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .after-header h2 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 20px;
+    color: var(--ink);
+  }
+  .after-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--teal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .after-greeting {
+    padding: 4px 20px 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .after-body {
+    padding: 0 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Attention strip */
+  .attention-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 0 4px;
+    scrollbar-width: none;
+  }
+  .attention-strip::-webkit-scrollbar { display: none; }
+  .attention-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #fff;
+    border-radius: 24px;
+    padding: 8px 14px;
+    white-space: nowrap;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .attention-chip:hover {
+    border-color: var(--teal);
+    background: var(--teal-light);
+  }
+  .chip-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .chip-dot.urgent { background: var(--danger); }
+  .chip-dot.warn { background: var(--warning); }
+  .chip-dot.info { background: var(--teal); }
+  .chip-count {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .chip-label {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Vessel card */
+  .v-card {
+    background: #fff;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .v-card-header {
+    padding: 14px 16px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .v-card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .v-card-action {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--teal);
+    cursor: pointer;
+  }
+  .v-card-body {
+    padding: 12px 16px 16px;
+  }
+
+  /* Sunday card */
+  .sunday-card {
+    background: var(--ink);
+    border-radius: var(--radius);
+    padding: 18px;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+  }
+  .sunday-card::after {
+    content: "";
+    position: absolute;
+    top: -30px; right: -30px;
+    width: 100px; height: 100px;
+    border-radius: 50%;
+    background: var(--teal);
+    opacity: 0.08;
+  }
+  .sunday-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 6px;
+  }
+  .sunday-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    margin-bottom: 4px;
+  }
+  .sunday-meta {
+    font-size: 12px;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 14px;
+  }
+  .sunday-row {
+    display: flex;
+    gap: 10px;
+  }
+  .sunday-stat {
+    flex: 1;
+    background: rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+  }
+  .sunday-stat-val {
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .sunday-stat-label {
+    font-size: 9px;
+    color: rgba(255,255,255,0.45);
+    margin-top: 2px;
+  }
+
+  /* Quick actions grid */
+  .quick-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .quick-action {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #fff;
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .quick-action:hover {
+    border-color: var(--teal);
+    background: var(--teal-light);
+  }
+  .quick-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .qi-teal { background: var(--teal-light); }
+  .qi-ink { background: rgba(8,8,10,0.06); }
+  .qi-warn { background: rgba(232,156,29,0.10); }
+  .qi-danger { background: rgba(229,70,58,0.08); }
+  .quick-action-text h4 {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 1px;
+  }
+  .quick-action-text span {
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* Care feed */
+  .care-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .care-item:last-child { border-bottom: none; }
+  .care-icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .care-content { flex: 1; min-width: 0; }
+  .care-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 2px;
+  }
+  .care-sub {
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .care-badge {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 10px;
+    align-self: center;
+    flex-shrink: 0;
+  }
+  .badge-urgent {
+    background: rgba(229,70,58,0.10);
+    color: var(--danger);
+  }
+  .badge-due {
+    background: rgba(232,156,29,0.10);
+    color: var(--warning);
+  }
+  .badge-new {
+    background: var(--teal-light);
+    color: var(--teal);
+  }
+
+  /* Tab bar */
+  .tab-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 56px;
+    background: #fff;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 0 8px;
+    z-index: 20;
+  }
+  .tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+  }
+  .tab-icon {
+    font-size: 18px;
+    opacity: 0.35;
+  }
+  .tab-label {
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .tab-item.active .tab-icon { opacity: 1; }
+  .tab-item.active .tab-label { color: var(--teal); font-weight: 700; }
+
+  /* ── Comparison Table ── */
+  .compare-table {
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto 40px;
+    border-collapse: collapse;
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .compare-table th {
+    background: rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.5);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 12px 16px;
+    text-align: left;
+  }
+  .compare-table td {
+    padding: 10px 16px;
+    font-size: 13px;
+    color: rgba(255,255,255,0.75);
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    vertical-align: top;
+  }
+  .compare-table tr:last-child td { border-bottom: none; }
+  .val-before { color: var(--danger); font-weight: 600; }
+  .val-after { color: var(--teal); font-weight: 600; }
+
+  /* ── Design Principles ── */
+  .principles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+    max-width: 1000px;
+    margin: 0 auto 40px;
+  }
+  .principle {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .principle-icon {
+    font-size: 24px;
+    margin-bottom: 10px;
+  }
+  .principle h4 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    color: #fff;
+    margin-bottom: 6px;
+  }
+  .principle p {
+    font-size: 12px;
+    color: rgba(255,255,255,0.45);
+    line-height: 1.5;
+  }
+
+  /* ── Screen label tag ── */
+  .screen-tag {
+    position: absolute;
+    top: 36px;
+    right: 8px;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    z-index: 15;
+    text-transform: uppercase;
+  }
+  .tag-current {
+    background: rgba(229,70,58,0.15);
+    color: var(--danger);
+  }
+  .tag-new {
+    background: var(--teal-light);
+    color: var(--teal);
+  }
+
+  /* ── Codex Tasks ── */
+  .codex-section {
+    max-width: 800px;
+    margin: 0 auto 60px;
+  }
+  .codex-task {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 12px;
+  }
+  .codex-task h4 {
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .codex-task h4 span {
+    color: var(--teal);
+    font-family: 'Syne', sans-serif;
+  }
+  .codex-task p {
+    color: rgba(255,255,255,0.55);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .codex-task code {
+    font-size: 11px;
+    background: rgba(11,168,150,0.08);
+    color: var(--teal);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .codex-phase {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 12px;
+    margin-top: 32px;
+  }
+
+  /* ── Subscreen Navigation ── */
+  .sub-nav {
+    display: flex;
+    gap: 6px;
+    padding: 12px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sub-nav::-webkit-scrollbar { display: none; }
+  .sub-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 20px;
+    white-space: nowrap;
+    background: var(--elevated);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1px solid transparent;
+  }
+  .sub-pill.active {
+    background: var(--ink);
+    color: #fff;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    .phone-row { flex-direction: column; align-items: center; }
+    .phone { width: 300px; height: 620px; }
+    .page-header h1 { font-size: 28px; }
+    .section-title { font-size: 22px; }
+  }
+
+  /* ── Before bottom tab (old) ── */
+  .before-tab-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 50px;
+    background: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    z-index: 20;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .before-tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .before-tab-icon {
+    font-size: 16px;
+    opacity: 0.35;
+  }
+  .before-tab-label {
+    font-size: 8px;
+    color: rgba(255,255,255,0.35);
+  }
+  .before-tab-item.active .before-tab-icon { opacity: 1; }
+  .before-tab-item.active .before-tab-label { color: var(--teal); }
+
+  /* Service list item */
+  .service-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .service-item:last-child { border-bottom: none; }
+  .service-left { display: flex; align-items: center; gap: 10px; }
+  .service-date {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: var(--elevated);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .service-date-day {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1;
+  }
+  .service-date-month {
+    font-size: 8px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .service-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .service-detail {
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .service-status {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 8px;
+  }
+  .status-live {
+    background: rgba(30,158,107,0.10);
+    color: var(--success);
+  }
+  .status-draft {
+    background: rgba(8,8,10,0.06);
+    color: var(--muted);
+  }
+
+  /* ── Insight metric row ── */
+  .insight-row {
+    display: flex;
+    gap: 8px;
+  }
+  .insight-metric {
+    flex: 1;
+    text-align: center;
+    padding: 12px 8px;
+    background: var(--elevated);
+    border-radius: 10px;
+  }
+  .insight-val {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .insight-label {
+    font-size: 9px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .insight-delta {
+    font-size: 10px;
+    font-weight: 600;
+    margin-top: 2px;
+  }
+  .delta-up { color: var(--success); }
+  .delta-down { color: var(--danger); }
+
+  /* ── Broadcast item ── */
+  .broadcast-item {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .broadcast-item:last-child { border-bottom: none; }
+  .broadcast-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .broadcast-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .broadcast-date {
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .broadcast-body {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .broadcast-audience {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: var(--teal-light);
+    color: var(--teal);
+    margin-top: 4px;
+  }
+
+  /* ── FAB ── */
+  .fab {
+    position: absolute;
+    bottom: 68px;
+    right: 16px;
+    width: 44px; height: 44px;
+    border-radius: 14px;
+    background: var(--teal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 300;
+    box-shadow: 0 4px 16px rgba(11,168,150,0.35);
+    z-index: 25;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════ -->
+<!-- PAGE HEADER                                 -->
+<!-- ════════════════════════════════════════════ -->
+<div class="page-header">
+  <h1>Pastor App <span>Redesign</span></h1>
+  <p>The current Pastor Center crams 6 tabs, 3 modals, and 30+ data points onto one screen. Here's a calmer, task-driven redesign.</p>
+</div>
+
+<!-- ════════════════════════════════════════════ -->
+<!-- DESIGN PRINCIPLES                           -->
+<!-- ════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Philosophy</div>
+  <div class="section-title">Design Principles</div>
+  <div class="section-desc">Four rules that guide every screen in the redesign.</div>
+
+  <div class="principles">
+    <div class="principle">
+      <div class="principle-icon">&#9678;</div>
+      <h4>Show, Don't List</h4>
+      <p>Replace stat grids with a single "attention strip" — horizontal chips that surface only what needs action right now. Zero-count items disappear.</p>
+    </div>
+    <div class="principle">
+      <div class="principle-icon">&#9649;</div>
+      <h4>One Screen, One Job</h4>
+      <p>Each tab does one thing. No tab has a sub-tab. Modals are reserved for confirmations, not workflows — everything else is a push screen.</p>
+    </div>
+    <div class="principle">
+      <div class="principle-icon">&#9733;</div>
+      <h4>Sunday is the Hero</h4>
+      <p>The next service always leads. A dark hero card anchors the pastor's day and answers "what's happening this Sunday?" without scrolling.</p>
+    </div>
+    <div class="principle">
+      <div class="principle-icon">&#9881;</div>
+      <h4>Actions Live on Context</h4>
+      <p>"Send update" lives on the Broadcasts tab, not Overview. "Create service" lives on Services, not Overview. Actions near the data they affect.</p>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════ -->
+<!-- PROBLEMS                                    -->
+<!-- ════════════════════════════════════════════ -->
+<div class="problem-banner">
+  <h3>Current problems</h3>
+  <ul>
+    <li>6 horizontal pills (Overview, Insights, Services, Follow-ups, Prayer, Broadcasts) — users hunt for features</li>
+    <li>Overview tab alone has 4 stat cards, "This Sunday" card, pastoral actions, growth metrics, and drill-in modals</li>
+    <li>3 modals stacked on one screen: service composer, announcement composer, detail drill-in</li>
+    <li>30+ useState hooks — state is unmanageable, every re-render touches everything</li>
+    <li>Duplicate navigation: attention card "jump to" links replicate what the tabs already do</li>
+    <li>Privacy toggle buried in an action pill that looks like a button</li>
+  </ul>
+</div>
+
+
+<!-- ════════════════════════════════════════════ -->
+<!-- SCREEN 1: HOME (OVERVIEW → HOME)            -->
+<!-- ════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Screen 1 of 4</div>
+  <div class="section-title">Home — replace the Overview mega-tab</div>
+  <div class="section-desc">Collapse Overview + Insights + scattered metrics into one calm landing. Attention strip shows only non-zero items. Sunday card anchors everything.</div>
+
+  <div class="phone-row">
+    <!-- BEFORE -->
+    <div class="phone-col">
+      <span class="phone-col-label label-before">Before</span>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <span class="screen-tag tag-current">Current</span>
+        <div class="phone-screen">
+          <div class="before-header">
+            <h2>Pastor overview</h2>
+            <small>Grace Community Church</small>
+          </div>
+          <div class="before-tabs">
+            <div class="before-tab active">Overview</div>
+            <div class="before-tab">Insights</div>
+            <div class="before-tab">Services</div>
+            <div class="before-tab">Follow-ups</div>
+            <div class="before-tab">Prayer</div>
+            <div class="before-tab">Broadcasts</div>
+          </div>
+          <div class="before-body" style="padding-bottom: 60px;">
+            <!-- Attention stats -->
+            <div class="clutter-card">
+              <h4>ATTENTION</h4>
+              <div class="clutter-stats">
+                <div class="clutter-stat"><strong>3</strong>Follow-ups due</div>
+                <div class="clutter-stat"><strong>1</strong>First-time guests</div>
+                <div class="clutter-stat"><strong>2</strong>Missed 3 weeks</div>
+                <div class="clutter-stat"><strong>1</strong>Urgent prayer</div>
+              </div>
+            </div>
+            <!-- This Sunday -->
+            <div class="clutter-card">
+              <h4>THIS SUNDAY</h4>
+              <div class="clutter-stats">
+                <div class="clutter-stat"><strong style="font-size:10px">Published</strong>Service status</div>
+                <div class="clutter-stat"><strong>2</strong>Prayer inbox</div>
+                <div class="clutter-stat"><strong>0</strong>Vol. overloads</div>
+                <div class="clutter-stat"><strong style="font-size:10px">—</strong>Rota gaps</div>
+              </div>
+              <div class="clutter-actions">
+                <span class="clutter-btn">Plan service</span>
+              </div>
+            </div>
+            <!-- Pastoral Actions -->
+            <div class="clutter-card">
+              <h4>PASTORAL ACTIONS</h4>
+              <div class="clutter-actions">
+                <span class="clutter-btn-primary">Send update</span>
+                <span class="clutter-btn">Open insights</span>
+              </div>
+              <div class="clutter-stats" style="margin-top: 6px;">
+                <div class="clutter-stat"><strong>↑ 4%</strong>Attendance</div>
+                <div class="clutter-stat"><strong>1</strong>Visitor momentum</div>
+                <div class="clutter-stat"><strong>87%</strong>Retention</div>
+                <div class="clutter-stat"><strong>12</strong>Returning</div>
+              </div>
+            </div>
+          </div>
+          <div class="before-tab-bar">
+            <div class="before-tab-item"><span class="before-tab-icon">&#9829;</span><span class="before-tab-label">Give</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#9734;</span><span class="before-tab-label">Life</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#128276;</span><span class="before-tab-label">Alerts</span></div>
+            <div class="before-tab-item active"><span class="before-tab-icon" style="color: var(--teal)">&#9672;</span><span class="before-tab-label" style="color: var(--teal)">Pastor</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#9679;</span><span class="before-tab-label">Profile</span></div>
+          </div>
+          <div class="clutter-overlay"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-between">&#10132;</div>
+
+    <!-- AFTER -->
+    <div class="phone-col">
+      <span class="phone-col-label label-after">After</span>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <span class="screen-tag tag-new">Redesign</span>
+        <div class="phone-screen">
+          <div class="after-header">
+            <h2>Home</h2>
+            <div class="after-avatar">PM</div>
+          </div>
+          <div class="after-greeting">Good morning, Pastor Mzwakhe</div>
+
+          <div class="after-body" style="padding-bottom: 70px;">
+            <!-- Attention strip -->
+            <div class="attention-strip">
+              <div class="attention-chip">
+                <div class="chip-dot urgent"></div>
+                <span class="chip-count">1</span>
+                <span class="chip-label">Urgent prayer</span>
+              </div>
+              <div class="attention-chip">
+                <div class="chip-dot warn"></div>
+                <span class="chip-count">3</span>
+                <span class="chip-label">Follow-ups due</span>
+              </div>
+              <div class="attention-chip">
+                <div class="chip-dot info"></div>
+                <span class="chip-count">1</span>
+                <span class="chip-label">New guest</span>
+              </div>
+            </div>
+
+            <!-- Sunday hero -->
+            <div class="sunday-card">
+              <div class="sunday-label">This Sunday</div>
+              <div class="sunday-title">Morning Worship</div>
+              <div class="sunday-meta">13 Apr &middot; 09:00 &middot; Main Campus</div>
+              <div class="sunday-row">
+                <div class="sunday-stat">
+                  <div class="sunday-stat-val">148</div>
+                  <div class="sunday-stat-label">Last week</div>
+                </div>
+                <div class="sunday-stat">
+                  <div class="sunday-stat-val" style="color: var(--teal)">+4%</div>
+                  <div class="sunday-stat-label">Trend</div>
+                </div>
+                <div class="sunday-stat">
+                  <div class="sunday-stat-val">87%</div>
+                  <div class="sunday-stat-label">Retention</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick actions -->
+            <div class="quick-grid">
+              <div class="quick-action">
+                <div class="quick-icon qi-teal">&#9998;</div>
+                <div class="quick-action-text">
+                  <h4>Check-ins</h4>
+                  <span>Open desk</span>
+                </div>
+              </div>
+              <div class="quick-action">
+                <div class="quick-icon qi-ink">&#128172;</div>
+                <div class="quick-action-text">
+                  <h4>Broadcast</h4>
+                  <span>Send update</span>
+                </div>
+              </div>
+              <div class="quick-action">
+                <div class="quick-icon qi-warn">&#128203;</div>
+                <div class="quick-action-text">
+                  <h4>Services</h4>
+                  <span>Plan & manage</span>
+                </div>
+              </div>
+              <div class="quick-action">
+                <div class="quick-icon qi-danger">&#128588;</div>
+                <div class="quick-action-text">
+                  <h4>Care</h4>
+                  <span>Follow-ups & prayer</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recent care feed -->
+            <div class="v-card">
+              <div class="v-card-header">
+                <span class="v-card-title">Needs attention</span>
+                <span class="v-card-action">View all &#8250;</span>
+              </div>
+              <div class="v-card-body">
+                <div class="care-item">
+                  <div class="care-icon qi-danger">&#128591;</div>
+                  <div class="care-content">
+                    <div class="care-title">Urgent prayer — Thandi M.</div>
+                    <div class="care-sub">Family health crisis &middot; 2h ago</div>
+                  </div>
+                  <span class="care-badge badge-urgent">Urgent</span>
+                </div>
+                <div class="care-item">
+                  <div class="care-icon qi-warn">&#128222;</div>
+                  <div class="care-content">
+                    <div class="care-title">Follow up — Sipho K.</div>
+                    <div class="care-sub">First-time guest &middot; Due today</div>
+                  </div>
+                  <span class="care-badge badge-due">Due</span>
+                </div>
+                <div class="care-item">
+                  <div class="care-icon qi-teal">&#128075;</div>
+                  <div class="care-content">
+                    <div class="care-title">Missed 3 weeks — Grace N.</div>
+                    <div class="care-sub">Last seen 24 Mar</div>
+                  </div>
+                  <span class="care-badge badge-new">New</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab bar -->
+          <div class="tab-bar">
+            <div class="tab-item active">
+              <span class="tab-icon" style="color: var(--teal)">&#9675;</span>
+              <span class="tab-label" style="color: var(--teal)">Home</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#128203;</span>
+              <span class="tab-label">Services</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#128588;</span>
+              <span class="tab-label">Care</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#128172;</span>
+              <span class="tab-label">Comms</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#9679;</span>
+              <span class="tab-label">More</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════ -->
+<!-- SCREEN 2: SERVICES                          -->
+<!-- ════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Screen 2 of 4</div>
+  <div class="section-title">Services — plan, publish, review</div>
+  <div class="section-desc">Dedicated tab replaces the old Services sub-tab + service composer modal. Create service is a FAB, not a buried button. Insights live inline as a sub-pill.</div>
+
+  <div class="phone-row">
+    <!-- BEFORE -->
+    <div class="phone-col">
+      <span class="phone-col-label label-before">Before</span>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <span class="screen-tag tag-current">Current</span>
+        <div class="phone-screen">
+          <div class="before-header">
+            <h2>Pastor overview</h2>
+            <small>Grace Community Church</small>
+          </div>
+          <div class="before-tabs">
+            <div class="before-tab">Overview</div>
+            <div class="before-tab">Insights</div>
+            <div class="before-tab active">Services</div>
+            <div class="before-tab">Follow-ups</div>
+            <div class="before-tab">Prayer</div>
+            <div class="before-tab">Broadcasts</div>
+          </div>
+          <div class="before-body" style="padding-bottom: 60px;">
+            <div class="clutter-card">
+              <h4>UPCOMING SERVICES</h4>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--success)"></span>
+                <span>Morning Worship &middot; 13 Apr &middot; Main</span>
+              </div>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--muted)"></span>
+                <span>Youth Service &middot; 16 Apr &middot; Hall B</span>
+              </div>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--muted)"></span>
+                <span>Midweek Prayer &middot; 17 Apr &middot; Chapel</span>
+              </div>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--muted)"></span>
+                <span>Sunday Worship &middot; 20 Apr &middot; Main</span>
+              </div>
+              <div class="clutter-actions">
+                <span class="clutter-btn-primary">Create service</span>
+                <span class="clutter-btn">Check-ins desk</span>
+                <span class="clutter-btn">Services details</span>
+              </div>
+            </div>
+          </div>
+          <div class="before-tab-bar">
+            <div class="before-tab-item"><span class="before-tab-icon">&#9829;</span><span class="before-tab-label">Give</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#9734;</span><span class="before-tab-label">Life</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#128276;</span><span class="before-tab-label">Alerts</span></div>
+            <div class="before-tab-item active"><span class="before-tab-icon" style="color: var(--teal)">&#9672;</span><span class="before-tab-label" style="color: var(--teal)">Pastor</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#9679;</span><span class="before-tab-label">Profile</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-between">&#10132;</div>
+
+    <!-- AFTER -->
+    <div class="phone-col">
+      <span class="phone-col-label label-after">After</span>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <span class="screen-tag tag-new">Redesign</span>
+        <div class="phone-screen">
+          <div class="after-header">
+            <h2>Services</h2>
+            <div class="after-avatar">PM</div>
+          </div>
+          <div class="sub-nav">
+            <div class="sub-pill active">Upcoming</div>
+            <div class="sub-pill">Past</div>
+            <div class="sub-pill">Insights</div>
+          </div>
+
+          <div class="after-body" style="padding-bottom: 70px;">
+            <!-- Insight row -->
+            <div class="insight-row">
+              <div class="insight-metric">
+                <div class="insight-val">148</div>
+                <div class="insight-label">Last Sunday</div>
+                <div class="insight-delta delta-up">&#9650; 4%</div>
+              </div>
+              <div class="insight-metric">
+                <div class="insight-val">1</div>
+                <div class="insight-label">Guests</div>
+                <div class="insight-delta delta-up">&#9650; new</div>
+              </div>
+              <div class="insight-metric">
+                <div class="insight-val">12</div>
+                <div class="insight-label">Returning</div>
+              </div>
+            </div>
+
+            <!-- Services list -->
+            <div class="v-card">
+              <div class="v-card-body" style="padding-top: 4px;">
+                <div class="service-item">
+                  <div class="service-left">
+                    <div class="service-date">
+                      <span class="service-date-day">13</span>
+                      <span class="service-date-month">Apr</span>
+                    </div>
+                    <div>
+                      <div class="service-name">Morning Worship</div>
+                      <div class="service-detail">09:00 &middot; Main Campus</div>
+                    </div>
+                  </div>
+                  <span class="service-status status-live">Published</span>
+                </div>
+
+                <div class="service-item">
+                  <div class="service-left">
+                    <div class="service-date">
+                      <span class="service-date-day">16</span>
+                      <span class="service-date-month">Apr</span>
+                    </div>
+                    <div>
+                      <div class="service-name">Youth Service</div>
+                      <div class="service-detail">18:00 &middot; Hall B</div>
+                    </div>
+                  </div>
+                  <span class="service-status status-draft">Draft</span>
+                </div>
+
+                <div class="service-item">
+                  <div class="service-left">
+                    <div class="service-date">
+                      <span class="service-date-day">17</span>
+                      <span class="service-date-month">Apr</span>
+                    </div>
+                    <div>
+                      <div class="service-name">Midweek Prayer</div>
+                      <div class="service-detail">19:00 &middot; Chapel</div>
+                    </div>
+                  </div>
+                  <span class="service-status status-draft">Draft</span>
+                </div>
+
+                <div class="service-item">
+                  <div class="service-left">
+                    <div class="service-date">
+                      <span class="service-date-day">20</span>
+                      <span class="service-date-month">Apr</span>
+                    </div>
+                    <div>
+                      <div class="service-name">Sunday Worship</div>
+                      <div class="service-detail">09:00 &middot; Main Campus</div>
+                    </div>
+                  </div>
+                  <span class="service-status status-draft">Draft</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAB -->
+          <div class="fab">+</div>
+
+          <!-- Tab bar -->
+          <div class="tab-bar">
+            <div class="tab-item">
+              <span class="tab-icon">&#9675;</span>
+              <span class="tab-label">Home</span>
+            </div>
+            <div class="tab-item active">
+              <span class="tab-icon" style="color: var(--teal)">&#128203;</span>
+              <span class="tab-label" style="color: var(--teal)">Services</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#128588;</span>
+              <span class="tab-label">Care</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#128172;</span>
+              <span class="tab-label">Comms</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#9679;</span>
+              <span class="tab-label">More</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════ -->
+<!-- SCREEN 3: CARE (Follow-ups + Prayer merged) -->
+<!-- ════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Screen 3 of 4</div>
+  <div class="section-title">Care — follow-ups and prayer unified</div>
+  <div class="section-desc">Two separate tabs (Follow-ups + Prayer) merged into one Care feed. Sub-pills filter by type. One unified inbox instead of context-switching.</div>
+
+  <div class="phone-row">
+    <!-- BEFORE -->
+    <div class="phone-col">
+      <span class="phone-col-label label-before">Before</span>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <span class="screen-tag tag-current">Current</span>
+        <div class="phone-screen">
+          <div class="before-header">
+            <h2>Pastor overview</h2>
+            <small>Grace Community Church</small>
+          </div>
+          <div class="before-tabs">
+            <div class="before-tab">Overview</div>
+            <div class="before-tab">Insights</div>
+            <div class="before-tab">Services</div>
+            <div class="before-tab active">Follow-ups</div>
+            <div class="before-tab">Prayer</div>
+            <div class="before-tab">Broadcasts</div>
+          </div>
+          <div class="before-body" style="padding-bottom: 60px;">
+            <!-- Left card -->
+            <div class="clutter-card">
+              <h4>FOLLOW-UPS SUMMARY</h4>
+              <div class="clutter-stats">
+                <div class="clutter-stat"><strong>5</strong>Open</div>
+                <div class="clutter-stat"><strong>2</strong>Urgent</div>
+                <div class="clutter-stat"><strong>3</strong>Assigned to me</div>
+                <div class="clutter-stat"><strong>1</strong>Visitor calls</div>
+              </div>
+              <div class="clutter-actions">
+                <span class="clutter-btn">View all</span>
+                <span class="clutter-btn">Clear filter</span>
+                <span class="clutter-btn">Open home</span>
+              </div>
+            </div>
+            <!-- Right card -->
+            <div class="clutter-card">
+              <h4>RECENT CARE WORK</h4>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--danger)"></span>
+                <span>Thandi M. — Family health (Urgent)</span>
+              </div>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--warning)"></span>
+                <span>Sipho K. — First-time guest (Due)</span>
+              </div>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--teal)"></span>
+                <span>Grace N. — Missed 3 weeks</span>
+              </div>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--muted)"></span>
+                <span>David L. — Hospital visit</span>
+              </div>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--muted)"></span>
+                <span>Nolwazi P. — Bereavement</span>
+              </div>
+            </div>
+            <div style="font-size: 9px; color: var(--muted); text-align: center; padding: 6px 0; font-style: italic;">
+              Switch to "Prayer" tab for prayer requests &#8594;
+            </div>
+          </div>
+          <div class="before-tab-bar">
+            <div class="before-tab-item"><span class="before-tab-icon">&#9829;</span><span class="before-tab-label">Give</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#9734;</span><span class="before-tab-label">Life</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#128276;</span><span class="before-tab-label">Alerts</span></div>
+            <div class="before-tab-item active"><span class="before-tab-icon" style="color: var(--teal)">&#9672;</span><span class="before-tab-label" style="color: var(--teal)">Pastor</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#9679;</span><span class="before-tab-label">Profile</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-between">&#10132;</div>
+
+    <!-- AFTER -->
+    <div class="phone-col">
+      <span class="phone-col-label label-after">After</span>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <span class="screen-tag tag-new">Redesign</span>
+        <div class="phone-screen">
+          <div class="after-header">
+            <h2>Care</h2>
+            <div class="after-avatar">PM</div>
+          </div>
+          <div class="sub-nav">
+            <div class="sub-pill active">All</div>
+            <div class="sub-pill">Follow-ups</div>
+            <div class="sub-pill">Prayer</div>
+            <div class="sub-pill">My assigned</div>
+          </div>
+
+          <div class="after-body" style="padding-bottom: 70px;">
+            <!-- Summary strip -->
+            <div class="attention-strip">
+              <div class="attention-chip">
+                <div class="chip-dot urgent"></div>
+                <span class="chip-count">2</span>
+                <span class="chip-label">Urgent</span>
+              </div>
+              <div class="attention-chip">
+                <div class="chip-dot warn"></div>
+                <span class="chip-count">3</span>
+                <span class="chip-label">Due today</span>
+              </div>
+              <div class="attention-chip">
+                <div class="chip-dot info"></div>
+                <span class="chip-count">5</span>
+                <span class="chip-label">Open</span>
+              </div>
+            </div>
+
+            <!-- Unified feed -->
+            <div class="v-card">
+              <div class="v-card-body" style="padding-top: 4px;">
+                <div class="care-item">
+                  <div class="care-icon qi-danger">&#128591;</div>
+                  <div class="care-content">
+                    <div class="care-title">Thandi M. — Family health crisis</div>
+                    <div class="care-sub">Prayer request &middot; 2h ago &middot; Restricted</div>
+                  </div>
+                  <span class="care-badge badge-urgent">Urgent</span>
+                </div>
+                <div class="care-item">
+                  <div class="care-icon qi-warn">&#128222;</div>
+                  <div class="care-content">
+                    <div class="care-title">Sipho K. — First-time guest call</div>
+                    <div class="care-sub">Follow-up &middot; Due today &middot; Assigned: you</div>
+                  </div>
+                  <span class="care-badge badge-due">Due</span>
+                </div>
+                <div class="care-item">
+                  <div class="care-icon qi-danger">&#128591;</div>
+                  <div class="care-content">
+                    <div class="care-title">Nolwazi P. — Bereavement support</div>
+                    <div class="care-sub">Prayer request &middot; 5h ago &middot; Team only</div>
+                  </div>
+                  <span class="care-badge badge-urgent">Urgent</span>
+                </div>
+                <div class="care-item">
+                  <div class="care-icon qi-teal">&#128075;</div>
+                  <div class="care-content">
+                    <div class="care-title">Grace N. — Missed 3 weeks</div>
+                    <div class="care-sub">Follow-up &middot; Last seen 24 Mar</div>
+                  </div>
+                  <span class="care-badge badge-new">New</span>
+                </div>
+                <div class="care-item">
+                  <div class="care-icon" style="background: rgba(8,8,10,0.06)">&#127973;</div>
+                  <div class="care-content">
+                    <div class="care-title">David L. — Hospital visit</div>
+                    <div class="care-sub">Follow-up &middot; Due tomorrow</div>
+                  </div>
+                </div>
+                <div class="care-item">
+                  <div class="care-icon qi-teal">&#128591;</div>
+                  <div class="care-content">
+                    <div class="care-title">Lebo M. — Job search guidance</div>
+                    <div class="care-sub">Prayer request &middot; 1d ago &middot; Church-wide</div>
+                  </div>
+                  <span class="care-badge badge-new">New</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab bar -->
+          <div class="tab-bar">
+            <div class="tab-item">
+              <span class="tab-icon">&#9675;</span>
+              <span class="tab-label">Home</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#128203;</span>
+              <span class="tab-label">Services</span>
+            </div>
+            <div class="tab-item active">
+              <span class="tab-icon" style="color: var(--teal)">&#128588;</span>
+              <span class="tab-label" style="color: var(--teal)">Care</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#128172;</span>
+              <span class="tab-label">Comms</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#9679;</span>
+              <span class="tab-label">More</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════ -->
+<!-- SCREEN 4: COMMS (Broadcasts + Announce)     -->
+<!-- ════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Screen 4 of 4</div>
+  <div class="section-title">Comms — broadcasts and announcements</div>
+  <div class="section-desc">Broadcasts tab becomes its own Comms tab. "Send update" moves here where it belongs — next to the message history it creates. FAB for compose.</div>
+
+  <div class="phone-row">
+    <!-- BEFORE -->
+    <div class="phone-col">
+      <span class="phone-col-label label-before">Before</span>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <span class="screen-tag tag-current">Current</span>
+        <div class="phone-screen">
+          <div class="before-header">
+            <h2>Pastor overview</h2>
+            <small>Grace Community Church</small>
+          </div>
+          <div class="before-tabs">
+            <div class="before-tab">Overview</div>
+            <div class="before-tab">Insights</div>
+            <div class="before-tab">Services</div>
+            <div class="before-tab">Follow-ups</div>
+            <div class="before-tab">Prayer</div>
+            <div class="before-tab active">Broadcasts</div>
+          </div>
+          <div class="before-body" style="padding-bottom: 60px;">
+            <div class="clutter-card">
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--teal)"></span>
+                <span style="font-size: 8px">Easter Service Update — All Members — 10 Apr</span>
+              </div>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--teal)"></span>
+                <span style="font-size: 8px">Volunteer Schedule Change — Volunteers — 8 Apr</span>
+              </div>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--teal)"></span>
+                <span style="font-size: 8px">Youth Camp Reminder — Youth tag — 5 Apr</span>
+              </div>
+              <div class="clutter-list-item">
+                <span class="clutter-dot" style="background: var(--teal)"></span>
+                <span style="font-size: 8px">Prayer Meeting Notice — All Members — 3 Apr</span>
+              </div>
+              <div class="clutter-actions" style="margin-top: 8px;">
+                <span class="clutter-btn-primary">Send announcement</span>
+                <span class="clutter-btn">History</span>
+              </div>
+            </div>
+          </div>
+          <div class="before-tab-bar">
+            <div class="before-tab-item"><span class="before-tab-icon">&#9829;</span><span class="before-tab-label">Give</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#9734;</span><span class="before-tab-label">Life</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#128276;</span><span class="before-tab-label">Alerts</span></div>
+            <div class="before-tab-item active"><span class="before-tab-icon" style="color: var(--teal)">&#9672;</span><span class="before-tab-label" style="color: var(--teal)">Pastor</span></div>
+            <div class="before-tab-item"><span class="before-tab-icon">&#9679;</span><span class="before-tab-label">Profile</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-between">&#10132;</div>
+
+    <!-- AFTER -->
+    <div class="phone-col">
+      <span class="phone-col-label label-after">After</span>
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <span class="screen-tag tag-new">Redesign</span>
+        <div class="phone-screen">
+          <div class="after-header">
+            <h2>Comms</h2>
+            <div class="after-avatar">PM</div>
+          </div>
+          <div class="sub-nav">
+            <div class="sub-pill active">All</div>
+            <div class="sub-pill">Push</div>
+            <div class="sub-pill">WhatsApp</div>
+          </div>
+
+          <div class="after-body" style="padding-bottom: 70px;">
+            <div class="v-card">
+              <div class="v-card-header">
+                <span class="v-card-title">Recent broadcasts</span>
+                <span class="v-card-action">4 sent this month</span>
+              </div>
+              <div class="v-card-body" style="padding-top: 4px;">
+                <div class="broadcast-item">
+                  <div class="broadcast-top">
+                    <span class="broadcast-title">Easter Service Update</span>
+                    <span class="broadcast-date">10 Apr</span>
+                  </div>
+                  <div class="broadcast-body">Join us this Sunday for our special Easter celebration. Service starts at 09:00...</div>
+                  <span class="broadcast-audience">All Members</span>
+                </div>
+
+                <div class="broadcast-item">
+                  <div class="broadcast-top">
+                    <span class="broadcast-title">Volunteer Schedule Change</span>
+                    <span class="broadcast-date">8 Apr</span>
+                  </div>
+                  <div class="broadcast-body">Please note the updated rota for April. Check the app for your assignments...</div>
+                  <span class="broadcast-audience">Volunteers</span>
+                </div>
+
+                <div class="broadcast-item">
+                  <div class="broadcast-top">
+                    <span class="broadcast-title">Youth Camp Reminder</span>
+                    <span class="broadcast-date">5 Apr</span>
+                  </div>
+                  <div class="broadcast-body">Final reminder: Youth camp registrations close Friday. R350 per person...</div>
+                  <span class="broadcast-audience">Youth</span>
+                </div>
+
+                <div class="broadcast-item">
+                  <div class="broadcast-top">
+                    <span class="broadcast-title">Prayer Meeting Notice</span>
+                    <span class="broadcast-date">3 Apr</span>
+                  </div>
+                  <div class="broadcast-body">Weekly prayer meeting moved to Wednesday 19:00 in the chapel this week...</div>
+                  <span class="broadcast-audience">All Members</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAB -->
+          <div class="fab">&#9998;</div>
+
+          <!-- Tab bar -->
+          <div class="tab-bar">
+            <div class="tab-item">
+              <span class="tab-icon">&#9675;</span>
+              <span class="tab-label">Home</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#128203;</span>
+              <span class="tab-label">Services</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#128588;</span>
+              <span class="tab-label">Care</span>
+            </div>
+            <div class="tab-item active">
+              <span class="tab-icon" style="color: var(--teal)">&#128172;</span>
+              <span class="tab-label" style="color: var(--teal)">Comms</span>
+            </div>
+            <div class="tab-item">
+              <span class="tab-icon">&#9679;</span>
+              <span class="tab-label">More</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════ -->
+<!-- COMPARISON TABLE                            -->
+<!-- ════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Summary</div>
+  <div class="section-title">Before vs After</div>
+  <div class="section-desc">What changes and what stays.</div>
+
+  <table class="compare-table">
+    <thead>
+      <tr>
+        <th>Metric</th>
+        <th>Before</th>
+        <th>After</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Top-level tabs</td>
+        <td class="val-before">6 pills on one screen</td>
+        <td class="val-after">4 bottom tabs + More</td>
+      </tr>
+      <tr>
+        <td>Modals</td>
+        <td class="val-before">3 (service, announce, drill-in)</td>
+        <td class="val-after">1 (confirm only) — rest are push screens</td>
+      </tr>
+      <tr>
+        <td>Overview data points</td>
+        <td class="val-before">16 stats on one tab</td>
+        <td class="val-after">3 attention chips + Sunday card</td>
+      </tr>
+      <tr>
+        <td>Follow-ups + Prayer</td>
+        <td class="val-before">2 separate tabs, 2 summary cards each</td>
+        <td class="val-after">1 Care tab, unified feed, sub-pill filter</td>
+      </tr>
+      <tr>
+        <td>Create service</td>
+        <td class="val-before">Button buried under Services sub-tab</td>
+        <td class="val-after">FAB on Services tab</td>
+      </tr>
+      <tr>
+        <td>Send broadcast</td>
+        <td class="val-before">Button on Overview + Broadcasts tabs (duplicated)</td>
+        <td class="val-after">FAB on Comms tab only</td>
+      </tr>
+      <tr>
+        <td>Privacy toggle</td>
+        <td class="val-before">Buried in action pill row</td>
+        <td class="val-after">Profile avatar long-press or More tab</td>
+      </tr>
+      <tr>
+        <td>useState hooks (est.)</td>
+        <td class="val-before">30+ in one component</td>
+        <td class="val-after">~8 per tab component</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+
+<!-- ════════════════════════════════════════════ -->
+<!-- CODEX TASKS                                 -->
+<!-- ════════════════════════════════════════════ -->
+<div class="codex-section">
+  <div class="section-label">Implementation</div>
+  <div class="section-title" style="color: #fff;">Codex Tasks</div>
+  <div class="section-desc">Copy-paste ready. Each task is scoped to one screen or one concern.</div>
+
+  <div class="codex-phase">Phase 1 — Split PastorCenterScreen into tab screens</div>
+
+  <div class="codex-task">
+    <h4><span>T1</span> — Create PastorHomeScreen</h4>
+    <p>Extract the Overview tab from <code>PastorCenterScreen</code> in <code>App.js</code> into a new <code>PastorHomeScreen</code> component. Include: greeting with <code>profile.fullName</code>, attention strip (horizontal ScrollView of non-zero attention chips from <code>getPastorOverview()</code>), Sunday hero card (next service from <code>listAdminChurchLifeServices()</code> + last attendance from insights), quick actions grid (4 cards linking to Services/Care/Comms/Check-ins tabs), and a "Needs attention" card showing top 3 care items sorted by urgency. Remove the 6-pill <code>ChoicePillRow</code> entirely. This screen should have no modals — tapping quick actions navigates to the corresponding tab.</p>
+  </div>
+
+  <div class="codex-task">
+    <h4><span>T2</span> — Create PastorServicesScreen</h4>
+    <p>Extract the Services sub-tab + Insights sub-tab into a new <code>PastorServicesScreen</code>. Top section: 3 insight metric tiles (last attendance, guests, returning) from <code>getAdminOperationsInsights()</code>. Below: FlatList of services from <code>listAdminChurchLifeServices()</code> with date block, name, time, campus, and Published/Draft badge. Sub-pill row at top: Upcoming | Past | Insights. Replace the service composer modal with a FAB (+) that navigates to a new <code>ServiceComposerScreen</code> (push screen, not modal). Remove the "Check-ins desk" and "Services details" buttons — check-ins belong in the admin workspace, not pastor view.</p>
+  </div>
+
+  <div class="codex-task">
+    <h4><span>T3</span> — Create PastorCareScreen (merge Follow-ups + Prayer)</h4>
+    <p>Merge the Follow-ups and Prayer sub-tabs into a single <code>PastorCareScreen</code>. Sub-pill row: All | Follow-ups | Prayer | My assigned. Attention strip showing: urgent count, due-today count, open count (all non-zero only). Unified FlatList mixing follow-up and prayer items, sorted by urgency then date. Each item shows: type icon (prayer hand vs phone), person name, title, time ago, status badge (Urgent/Due/New). Data from <code>listAdminChurchLifeFollowups()</code> and <code>listAdminChurchLifePrayerRequests()</code> merged client-side. Tapping an item pushes to a detail screen (not a modal drill-in). Privacy mode applies name masking via the same <code>maskName()</code> utility.</p>
+  </div>
+
+  <div class="codex-task">
+    <h4><span>T4</span> — Create PastorCommsScreen</h4>
+    <p>Extract the Broadcasts sub-tab into <code>PastorCommsScreen</code>. Sub-pill row: All | Push | WhatsApp. Show recent broadcasts in a FlatList with: title, body excerpt (1 line), audience tag, date. Data from <code>listAdminChurchLifeBroadcasts()</code>. Replace the announcement composer modal with a FAB (pencil icon) that navigates to a new <code>BroadcastComposerScreen</code> (push screen). The composer screen gets: title (140 chars), body (2000 chars), segment picker (ALL_MEMBERS, TAG, VOLUNTEERS, PRAYER_TEAM), optional tag input when TAG selected. Remove the "History" button — the main list IS the history.</p>
+  </div>
+
+  <div class="codex-phase">Phase 2 — Navigation restructure</div>
+
+  <div class="codex-task">
+    <h4><span>T5</span> — Replace pastor tab navigation with bottom tabs</h4>
+    <p>When <code>hasPastorDashboardAccess</code> is true, replace the current single "PastorCenter" tab in <code>MemberTabBar</code> with a dedicated pastor bottom tab navigator containing 5 tabs: Home | Services | Care | Comms | More. The "More" tab surfaces: privacy toggle, check-ins desk link, volunteers overview, and profile. Keep the existing member tabs (Give, Life, Alerts, Profile) accessible via a "Switch to member view" option in More. Use <code>createBottomTabNavigator</code> from <code>@react-navigation/bottom-tabs</code>. Update <code>resolveStaffHomeRoute()</code> to return "PastorHome" instead of "PastorCenter".</p>
+  </div>
+
+  <div class="codex-task">
+    <h4><span>T6</span> — Convert modals to push screens</h4>
+    <p>Create 3 new stack screens: <code>ServiceComposerScreen</code> (from service composer modal), <code>BroadcastComposerScreen</code> (from announcement composer modal), and <code>CareDetailScreen</code> (from drill-in modal). Each should be a full push screen with a back button and header. Move the form state (title, body, date, segment, etc.) into local component state. On submit, call the same API endpoints (<code>createService()</code>, <code>sendBroadcast()</code>) then <code>navigation.goBack()</code>. Remove all 3 modal useState/visible toggles from the old PastorCenterScreen. This eliminates the "modal hell" pattern.</p>
+  </div>
+
+  <div class="codex-phase">Phase 3 — Polish</div>
+
+  <div class="codex-task">
+    <h4><span>T7</span> — Attention strip component</h4>
+    <p>Create a reusable <code>AttentionStrip</code> component that accepts an array of <code>{ count, label, severity }</code> items and renders a horizontal ScrollView of chips. Severity maps to dot color: "urgent" = <code>#E5463A</code>, "warn" = <code>#E89C1D</code>, "info" = <code>#0BA896</code>. Items with count === 0 are filtered out. Tapping a chip calls an optional <code>onPress(item)</code> callback. Use this in PastorHomeScreen (attention items) and PastorCareScreen (summary counts). Follows <code>Brand.radius.pill</code> and <code>Brand.spacing</code> tokens from <code>brand/brand.js</code>.</p>
+  </div>
+
+  <div class="codex-task">
+    <h4><span>T8</span> — Sunday hero card component</h4>
+    <p>Create a <code>SundayHeroCard</code> component with dark background (<code>Brand.colors.dark.background</code>), teal accent, and 3 stat bubbles (last attendance, trend %, retention %). Props: <code>service</code> (name, date, location), <code>attendance</code> (count, delta), <code>retention</code> (percentage). Tapping the card navigates to the Services tab. Use Syne 800 for the service name, Inter 400 for metadata. Add a subtle radial gradient circle in the top-right corner at 8% opacity for depth.</p>
+  </div>
+
+  <div class="codex-task">
+    <h4><span>T9</span> — Delete PastorCenterScreen</h4>
+    <p>After T1–T8 are complete and tested, remove the <code>PastorCenterScreen</code> component (~1,200 lines starting at line 12330 in App.js), the <code>pastorTabs</code> array, the <code>ChoicePillRow</code> usage, and all 3 modal components (service composer, announcement composer, drill-in detail). Remove the <code>PASTOR_CENTER_DATA_STALE_MS</code> constant. Update the navigation container to remove the "PastorCenter" screen registration. Verify no dead imports remain. This is the cleanup task — do NOT run this until all new screens are wired and tested.</p>
+  </div>
+</div>
+
+
+<!-- Footer -->
+<div style="text-align: center; padding: 40px 20px 60px; max-width: 600px; margin: 0 auto;">
+  <div style="width: 40px; height: 2px; background: var(--teal); margin: 0 auto 16px; border-radius: 2px;"></div>
+  <p style="color: rgba(255,255,255,0.3); font-size: 12px;">
+    Churpay Pastor App Redesign &middot; Vessel Design Language &middot; April 2026
+  </p>
+</div>
+
+</body>
+</html>

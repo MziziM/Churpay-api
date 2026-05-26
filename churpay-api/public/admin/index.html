@@ -50,7 +50,7 @@
     @font-face { font-family: "Codec Pro Fat"; src: url("/admin/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260512nativeportal24" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260523pendingbadge1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260526volunteerterms2" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -816,6 +816,7 @@
         <button class="nav-link ni active a" data-tab="dashboard" data-icon="home" type="button">Home</button>
         <button class="nav-link ni" data-tab="finance" data-icon="finance" type="button">Finance</button>
         <button class="nav-link ni" data-tab="payouts" data-icon="transactions" type="button">Payouts</button>
+        <button class="nav-link ni" data-tab="payroll" data-icon="people" type="button">Payroll</button>
         <button class="nav-link ni" data-tab="projects" data-icon="jobs" type="button">Projects</button>
         <button class="nav-link ni" data-tab="jobs" data-icon="jobs" type="button">Church Jobs</button>
         <button class="nav-link ni" data-tab="members" data-icon="people" type="button">People</button>
@@ -987,14 +988,18 @@
           <div class="card finance-hero-card admin-vessel-shell-card">
             <div class="finance-hero-copy">
               <p class="admin-vessel-section-kicker">Finance</p>
-              <h2>Review giving</h2>
-              <p id="financeMeta" class="meta-line">Reconcile Paystack, cash, anonymous giving, expenses, donors, and statements from one finance workspace.</p>
-              <div class="admin-vessel-pill-row finance-tool-grid">
+              <h2 id="financeTitle">Review giving</h2>
+              <p id="financeMeta" class="meta-line finance-hero-description" hidden></p>
+              <div class="workspace-tab-strip finance-shell-tabs" role="tablist" aria-label="Finance tabs">
+                <button class="btn ghost workspace-tab tab is-active a" type="button" data-finance-view="overview">Overview</button>
+                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="donors">Giving</button>
+                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="cash">Cash</button>
+                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="expenses">Expenses</button>
+                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="reports">Reports</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-                <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
+                <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
               </div>
               <div id="financeReconcileStrip" class="finance-reconcile-strip" aria-label="Finance reconciliation coverage">
@@ -1004,17 +1009,77 @@
               </div>
             </div>
             <div class="finance-toolbar-inline">
-              <button id="refreshFinanceBtn" class="btn ghost" type="button">Refresh</button>
-              <button id="recordManualDonationBtn" class="btn primary" type="button">Record donation</button>
-              <button id="recordOtherIncomeBtn" class="btn ghost" type="button">Record income</button>
-              <button id="recordExpenseBtn" class="btn ghost" type="button">Record expense</button>
-              <button id="importStatementBtn" class="btn ghost" type="button">Import statement</button>
+              <button id="refreshFinanceBtn" class="btn ghost hidden" type="button">Refresh</button>
               <input id="statementImportFileInput" class="hidden" type="file" accept=".csv,.pdf,text/csv,application/pdf" multiple />
               <input id="expenseReceiptFileInput" class="hidden" type="file" accept=".pdf,image/png,image/jpeg,image/webp,application/pdf" />
-              <span id="financeTrendCount" class="meta-line">Last 12 statement months</span>
+              <span id="financeTrendCount" class="meta-line hidden">Last 12 statement months</span>
             </div>
           </div>
 
+          <section id="financeViewPayouts" class="finance-view hidden">
+          <section id="financePayoutsSection" class="home-table-card finance-section">
+            <div id="financePayoutsDisconnected" class="empty-state hidden">Connect Paystack in Settings to start receiving payouts.</div>
+            <div id="financePayoutsContent">
+              <div class="filter-grid compact-grid admin-payouts-filter-grid">
+                <label class="field">
+                  <span>Status</span>
+                  <select id="adminPayoutStatusSelect">
+                    <option value="ALL">All statuses</option>
+                    <option value="PENDING">Pending</option>
+                    <option value="SUCCESS">Success</option>
+                    <option value="FAILED">Failed</option>
+                    <option value="REVERSED">Reversed</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>From</span>
+                  <input id="adminPayoutFromInput" type="date" />
+                </label>
+                <label class="field">
+                  <span>To</span>
+                  <input id="adminPayoutToInput" type="date" />
+                </label>
+                <button id="applyAdminPayoutFiltersBtn" class="btn primary" type="button">Apply filters</button>
+                <button id="refreshPayoutsBtn" class="btn ghost" type="button">Refresh</button>
+              </div>
+              <div class="admin-vessel-stat-grid finance-stat-grid">
+                <article class="stat-card">
+                  <p>Next payout</p>
+                  <h3 id="financeNextPayoutAmount">R 0.00</h3>
+                  <div id="financeNextPayoutMeta" class="meta-line">-</div>
+                </article>
+                <article class="stat-card">
+                  <p>Last payout</p>
+                  <h3 id="financeLastPayoutAmount">R 0.00</h3>
+                  <div id="financeLastPayoutMeta" class="meta-line">-</div>
+                </article>
+                <article class="stat-card">
+                  <p>This month</p>
+                  <h3 id="financeMonthPayoutAmount">R 0.00</h3>
+                  <div id="financeMonthPayoutMeta" class="meta-line">0 payouts</div>
+                </article>
+              </div>
+              <div id="financePayoutsEmpty" class="empty-state hidden">No payouts yet. Once a donation is collected and Paystack settles your account, payouts will appear here.</div>
+              <div class="table-wrap finance-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Amount</th>
+                      <th>Status</th>
+                      <th>Bank</th>
+                      <th>Reference</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="financePayoutsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+          </section>
+
+          <section id="financeViewOverview" class="finance-view">
           <div class="admin-vessel-stat-grid finance-stat-grid">
             <article class="stat-card">
               <p>Today's giving</p>
@@ -1058,52 +1123,6 @@
             </article>
           </div>
 
-          <section id="financePayoutsSection" class="home-table-card finance-section">
-            <div class="home-table-head">
-              <div>
-                <h2>Payouts</h2>
-                <p id="financePayoutsMeta" class="meta-line">Paystack settlements into your church bank account.</p>
-              </div>
-              <button id="refreshPayoutsBtn" class="btn ghost" type="button">Refresh</button>
-            </div>
-            <div id="financePayoutsDisconnected" class="empty-state hidden">Connect Paystack in Settings to start receiving payouts.</div>
-            <div id="financePayoutsContent">
-              <div class="admin-vessel-stat-grid finance-stat-grid">
-                <article class="stat-card">
-                  <p>Next payout</p>
-                  <h3 id="financeNextPayoutAmount">R 0.00</h3>
-                  <div id="financeNextPayoutMeta" class="meta-line">-</div>
-                </article>
-                <article class="stat-card">
-                  <p>Last payout</p>
-                  <h3 id="financeLastPayoutAmount">R 0.00</h3>
-                  <div id="financeLastPayoutMeta" class="meta-line">-</div>
-                </article>
-                <article class="stat-card">
-                  <p>This month</p>
-                  <h3 id="financeMonthPayoutAmount">R 0.00</h3>
-                  <div id="financeMonthPayoutMeta" class="meta-line">0 payouts</div>
-                </article>
-              </div>
-              <div id="financePayoutsEmpty" class="empty-state hidden">No payouts yet. Once a donation is collected and Paystack settles your account, payouts will appear here.</div>
-              <div class="table-wrap finance-table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Amount</th>
-                      <th>Status</th>
-                      <th>Bank</th>
-                      <th>Reference</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="financePayoutsBody"></tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-
           <div class="finance-two-col-grid">
             <section class="home-table-card finance-section">
               <div class="home-table-head">
@@ -1145,11 +1164,17 @@
               </div>
             </section>
           </div>
+          </section>
 
+          <section id="financeViewDonors" class="finance-view hidden">
           <section class="home-table-card finance-donor-card finance-expense-card">
             <div class="home-table-head">
               <h2>Church donors</h2>
-              <span id="financeDonorsMeta" class="home-table-count">0 active</span>
+              <div class="finance-head-actions">
+                <span id="financeDonorsMeta" class="home-table-count">0 active</span>
+                <button id="recordManualDonationBtn" class="btn primary" type="button">Record donation</button>
+                <button id="recordOtherIncomeBtn" class="btn ghost" type="button">Record income</button>
+              </div>
             </div>
             <div class="fb finance-sample-filter-bar">
               <label class="fl">
@@ -1187,11 +1212,16 @@
                 <button id="financeDonorNextBtn" class="btn ghost" type="button">Next</button>
               </div>
           </section>
+          </section>
 
+          <section id="financeViewExpenses" class="finance-view hidden">
           <section class="home-table-card finance-donor-card">
             <div class="home-table-head">
               <h2>Recent expenses</h2>
-              <span id="financeExpensesMeta" class="home-table-count">0 recorded</span>
+              <div class="finance-head-actions">
+                <span id="financeExpensesMeta" class="home-table-count">0 recorded</span>
+                <button id="recordExpenseBtn" class="btn primary" type="button">Record expense</button>
+              </div>
             </div>
             <div class="table-wrap finance-table-wrap">
               <table>
@@ -1209,14 +1239,21 @@
               </table>
             </div>
           </section>
+          </section>
 
+          <section id="financeViewCash" class="finance-view hidden">
           <section class="home-table-card finance-donor-card">
             <div class="home-table-head">
               <div>
                 <h2>Cash giving verification</h2>
                 <p class="meta-line">Confirm or reject cash records before they become trusted finance records.</p>
               </div>
-              <span id="financeCashMeta" class="home-table-count">0 pending</span>
+              <div class="finance-cash-bulk-actions">
+                <span id="financeCashMeta" class="home-table-count">0 pending</span>
+                <button id="confirmAllCashGivingsBtn" class="btn primary" type="button" disabled>Accept all</button>
+                <button id="rejectAllCashGivingsBtn" class="btn danger" type="button" disabled>Reject all</button>
+                <button id="jumpCashDepositsBtn" class="btn ghost" type="button" data-finance-view="cash" data-jump-anchor="financeCashDepositSection">Deposits</button>
+              </div>
             </div>
             <div class="table-wrap finance-table-wrap">
               <table>
@@ -1235,6 +1272,60 @@
             </div>
           </section>
 
+          <section id="financeCashDepositSection" class="home-table-card finance-donor-card">
+            <div class="home-table-head">
+              <div>
+                <h2>Cash deposit reconciliation</h2>
+                <p class="meta-line">Match bank deposits to accepted cash by the giving/service date. Defaults to the last four Sundays ending on the deposit date.</p>
+              </div>
+              <span id="financeCashDepositsMeta" class="home-table-count">0 deposits</span>
+            </div>
+            <form id="financeCashDepositForm" class="fb finance-sample-filter-bar">
+              <label class="fl">
+                Amount
+                <input id="financeCashDepositAmountInput" class="fi" type="number" min="0" step="0.01" placeholder="500.00" required />
+              </label>
+              <label class="fl">
+                Deposit date
+                <input id="financeCashDepositDateInput" class="fi" type="date" required />
+              </label>
+              <label class="fl">
+                Giving from
+                <input id="financeCashDepositStartInput" class="fi" type="date" required />
+              </label>
+              <label class="fl">
+                Giving to
+                <input id="financeCashDepositEndInput" class="fi" type="date" required />
+              </label>
+              <label class="fl">
+                Bank ref
+                <input id="financeCashDepositReferenceInput" class="fi" type="text" placeholder="Deposit slip or EFT ref" />
+              </label>
+              <label class="fl">
+                Source account
+                <input id="financeCashDepositSourceInput" class="fi" type="text" placeholder="e.g. Mzwakhe personal account" />
+              </label>
+              <button id="createFinanceCashDepositBtn" class="btn primary" type="submit">Create deposit</button>
+            </form>
+            <div class="table-wrap finance-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Deposit</th>
+                    <th>Recorded cash</th>
+                    <th>Extra lines</th>
+                    <th>Difference</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="financeCashDepositsBody"></tbody>
+              </table>
+            </div>
+          </section>
+          </section>
+
+          <section id="financeViewPlans" class="finance-view hidden">
           <section class="home-table-card finance-donor-card">
             <div class="home-table-head">
               <div>
@@ -1259,7 +1350,9 @@
               </table>
             </div>
           </section>
+          </section>
 
+          <section id="financeViewReports" class="finance-view hidden">
           <section class="home-table-card finance-donor-card">
             <div class="home-table-head">
               <div>
@@ -1390,6 +1483,7 @@
               </div>
             </section>
           </div>
+          </section>
         </section>
 
         <section id="panel-transactions" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
@@ -1399,7 +1493,6 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Transactions</h2>
-                  <p class="meta-line super-workspace-summary">View and export giving transactions.</p>
                 </div>
                 <button id="exportTxBtn" class="btn ghost" type="button">Export CSV</button>
               </div>
@@ -1409,7 +1502,6 @@
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
@@ -1510,24 +1602,19 @@
         <section id="panel-statements" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
           <div class="card super-workspace-shell-card admin-finance-shell-card">
             <div class="super-workspace-shell-intro">
-              <span class="super-workspace-chip">Finance</span>
+              <p class="admin-vessel-section-kicker">Finance</p>
               <div class="card-head super-workspace-header">
-                <div>
-                  <h2>Statements</h2>
-                  <p class="meta-line super-workspace-summary">Generate giving statements for reconciliation and reporting.</p>
-                </div>
-                <div class="admin-finance-header-actions">
-                  <button id="openStatementPrintBtn" class="btn ghost" type="button">Open printable (PDF)</button>
-                  <button id="downloadStatementBtn" class="btn ghost" type="button">Download CSV</button>
-                </div>
+              <div>
+                <h2>Statements</h2>
               </div>
+              <button id="importStatementBtn" class="btn ghost" type="button">Import statement</button>
+            </div>
             </div>
             <div class="admin-vessel-pill-row admin-finance-subnav">
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
@@ -1540,35 +1627,54 @@
               </div>
             </div>
 
-            <p class="muted" style="margin:0 0 12px;">
-              Generate a giving statement for reconciliation and reporting. Includes confirmed payments only by default.
-            </p>
+            <div class="statement-flow-card">
+              <div class="statement-flow-step">
+                <span>1</span>
+                <div>
+                  <strong>Select period</strong>
+                  <p>Use a preset or choose exact dates.</p>
+                </div>
+              </div>
+              <div class="admin-vessel-pill-row statement-presets">
+                <button class="btn ghost workspace-tab" type="button" data-statement-preset="this-month">This Month</button>
+                <button class="btn ghost workspace-tab" type="button" data-statement-preset="last-month">Last Month</button>
+                <button class="btn ghost workspace-tab" type="button" data-statement-preset="this-quarter">This Quarter</button>
+                <button class="btn ghost workspace-tab" type="button" data-statement-preset="ytd">YTD</button>
+                <button class="btn ghost workspace-tab" type="button" data-statement-preset="last-year">Last Year</button>
+              </div>
 
-            <div class="admin-vessel-pill-row statement-presets">
-              <button class="btn ghost workspace-tab" type="button" data-statement-preset="this-month">This Month</button>
-              <button class="btn ghost workspace-tab" type="button" data-statement-preset="last-month">Last Month</button>
-              <button class="btn ghost workspace-tab" type="button" data-statement-preset="this-quarter">This Quarter</button>
-              <button class="btn ghost workspace-tab" type="button" data-statement-preset="ytd">YTD</button>
-              <button class="btn ghost workspace-tab" type="button" data-statement-preset="last-year">Last Year</button>
+              <div class="filter-grid compact-grid statement-range-grid">
+                <label class="field">
+                  <span>From</span>
+                  <input id="statementFromInput" type="date" />
+                </label>
+                <label class="field">
+                  <span>To</span>
+                  <input id="statementToInput" type="date" />
+                </label>
+                <label class="field field-checkbox">
+                  <input id="statementAllStatusesInput" type="checkbox" />
+                  <span>Include pending/prepared</span>
+                </label>
+                <button id="loadStatementBtn" class="btn primary" type="button">Load statement</button>
+              </div>
             </div>
 
-            <div class="filter-grid compact-grid">
-              <label class="field">
-                <span>From</span>
-                <input id="statementFromInput" type="date" />
-              </label>
-              <label class="field">
-                <span>To</span>
-                <input id="statementToInput" type="date" />
-              </label>
-              <label class="field field-checkbox">
-                <input id="statementAllStatusesInput" type="checkbox" />
-                <span>Include pending/prepared</span>
-              </label>
-              <button id="loadStatementBtn" class="btn primary" type="button">Load statement</button>
+            <div class="statement-result-head">
+              <div>
+                <span>2</span>
+                <div>
+                  <strong>Review result</strong>
+                  <p id="statementMeta" class="meta-line">Choose a date range and load the statement.</p>
+                </div>
+              </div>
+              <div class="admin-finance-header-actions statement-export-actions">
+                <button id="openStatementPrintBtn" class="btn primary" type="button">Open printable</button>
+                <button id="downloadStatementBtn" class="btn ghost" type="button">Download CSV</button>
+              </div>
             </div>
 
-            <div class="card card-grid" style="margin-top:12px;">
+            <div class="card card-grid statement-total-grid">
               <article class="stat-card"><p>Gross giving</p><h3 id="statementDonationTotal">R 0.00</h3></article>
               <article class="stat-card"><p>ChurPay platform fee</p><h3 id="statementFeeTotal">R 0.00</h3></article>
               <article class="stat-card"><p>Paystack fee deducted</p><h3 id="statementProviderFeeTotal">R 0.00</h3></article>
@@ -1579,8 +1685,6 @@
               <article class="stat-card"><p>Net after expenses</p><h3 id="statementNetAfterExpenses">R 0.00</h3></article>
               <article class="stat-card"><p>Expense records</p><h3 id="statementExpenseCount">0</h3></article>
             </div>
-
-            <div id="statementMeta" class="meta-line">Choose a date range and load the statement.</div>
 
             <section id="statementTicketsSection" class="statement-ticket-breakdown hidden">
               <div class="card-head">
@@ -1706,15 +1810,6 @@
                 </div>
               </div>
             </div>
-            <div class="admin-vessel-pill-row admin-finance-subnav">
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="payouts">Payouts</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
-            </div>
           </div>
           <div id="payoutsPanelMount"></div>
         </section>
@@ -1726,7 +1821,6 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Budget</h2>
-                  <p class="meta-line super-workspace-summary">Plan monthly expense categories and compare them with real spending.</p>
                 </div>
                 <button id="refreshBudgetBtn" class="btn ghost" type="button">Refresh</button>
               </div>
@@ -1736,7 +1830,6 @@
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="budget">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
@@ -1783,7 +1876,7 @@
               </section>
             </div>
 
-            <div class="admin-vessel-stat-grid budget-stat-grid">
+            <div class="admin-vessel-stat-grid finance-stat-grid budget-stat-grid">
               <article class="stat-card">
                 <p>Budgeted</p>
                 <h3 id="budgetTotalAmount">R 0.00</h3>
@@ -1822,7 +1915,6 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Funds</h2>
-                  <p class="meta-line super-workspace-summary">Manage giving funds.</p>
                 </div>
                 <button id="refreshFundsBtn" class="btn ghost" type="button">Refresh</button>
               </div>
@@ -1832,7 +1924,6 @@
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
@@ -1842,7 +1933,6 @@
             <div class="card-head super-workspace-section-head">
               <div>
                 <h2>Funds workspace</h2>
-                <p class="meta-line super-workspace-summary">Manage your active giving funds.</p>
               </div>
             </div>
 
@@ -1877,6 +1967,114 @@
               </table>
             </div>
 
+          </div>
+        </section>
+
+        <section id="panel-payroll" class="panel hidden super-workspace-panel admin-payroll-workspace-panel">
+          <div class="card super-workspace-shell-card admin-finance-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Finance</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Payroll</h2>
+                  <p class="meta-line super-workspace-summary">Create staff payroll runs, approve them, mark them paid, and print payslips.</p>
+                </div>
+                <button id="refreshPayrollBtn" class="btn ghost" type="button">Refresh</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="admin-vessel-stat-grid finance-stat-grid payroll-stat-grid">
+            <article class="stat-card"><p>Active employees</p><h3 id="payrollActiveEmployees">0</h3></article>
+            <article class="stat-card"><p>Gross this month</p><h3 id="payrollGrossMonth">R 0.00</h3></article>
+            <article class="stat-card"><p>Net this month</p><h3 id="payrollNetMonth">R 0.00</h3></article>
+            <article class="stat-card"><p>Runs awaiting payment</p><h3 id="payrollApprovedRuns">0</h3></article>
+          </div>
+
+          <div class="two-col-grid payroll-workspace-grid">
+            <section class="card super-workspace-surface-card">
+              <div class="card-head super-workspace-section-head">
+                <div>
+                  <h2>Add payroll employee</h2>
+                  <p class="meta-line super-workspace-summary">Store pay details used to build monthly runs.</p>
+                </div>
+              </div>
+              <form id="payrollEmployeeForm" class="form-grid payroll-form-grid">
+                <label class="field field-wide"><span>Pull from member / volunteer</span><select id="payrollEmployeeMemberSelect"><option value="">Type manually</option></select></label>
+                <label class="field"><span>Name</span><input id="payrollEmployeeNameInput" type="text" placeholder="Full name" required /></label>
+                <label class="field"><span>Role</span><input id="payrollEmployeeRoleInput" type="text" placeholder="Pastor, admin assistant" /></label>
+                <label class="field"><span>Monthly salary / stipend</span><input id="payrollEmployeeSalaryInput" type="number" min="0" step="0.01" placeholder="7500" required /></label>
+                <label class="field"><span>Pay type</span><select id="payrollEmployeePayTypeSelect"><option value="MONTHLY">Monthly</option><option value="STIPEND">Stipend</option><option value="HOURLY">Hourly</option></select></label>
+                <label class="field"><span>ID number</span><input id="payrollEmployeeIdNumberInput" type="text" placeholder="South African ID" /></label>
+                <label class="field"><span>Date of birth</span><input id="payrollEmployeeDobInput" type="date" /></label>
+                <label class="field"><span>Tax number</span><input id="payrollEmployeeTaxNumberInput" type="text" placeholder="SARS tax number" /></label>
+                <label class="field"><span>UIF number</span><input id="payrollEmployeeUifNumberInput" type="text" placeholder="UIF reference" /></label>
+                <label class="field"><span>Medical dependants</span><input id="payrollEmployeeMedicalDependantsInput" type="number" min="0" step="1" value="0" /></label>
+                <label class="field"><span>Retirement deduction</span><input id="payrollEmployeeRetirementInput" type="number" min="0" step="0.01" value="0" /></label>
+                <label class="field"><span>Email</span><input id="payrollEmployeeEmailInput" type="email" placeholder="person@church.org" /></label>
+                <label class="field"><span>Phone</span><input id="payrollEmployeePhoneInput" type="tel" placeholder="0712345678" /></label>
+                <label class="field"><span>Bank</span><input id="payrollEmployeeBankNameInput" type="text" placeholder="Bank name" /></label>
+                <label class="field"><span>Account holder</span><input id="payrollEmployeeBankHolderInput" type="text" placeholder="Account holder" /></label>
+                <label class="field"><span>Account number</span><input id="payrollEmployeeBankAccountInput" type="text" placeholder="Bank account number" /></label>
+                <label class="field"><span>Branch code</span><input id="payrollEmployeeBankBranchInput" type="text" placeholder="Branch code" /></label>
+                <label class="field payroll-check-field"><input id="payrollEmployeePayeExemptInput" type="checkbox" /><span>PAYE exempt</span></label>
+                <label class="field payroll-check-field"><input id="payrollEmployeeUifExemptInput" type="checkbox" /><span>UIF exempt</span></label>
+                <label class="field payroll-check-field"><input id="payrollEmployeeSdlExemptInput" type="checkbox" /><span>SDL exempt</span></label>
+                <button id="savePayrollEmployeeBtn" class="btn primary" type="submit">Save employee</button>
+              </form>
+            </section>
+
+            <section class="card super-workspace-surface-card">
+              <div class="card-head super-workspace-section-head">
+                <div>
+                  <h2>Create pay run</h2>
+                  <p class="meta-line super-workspace-summary">Uses active employees and their salary values. You can edit employees before generating.</p>
+                </div>
+              </div>
+              <form id="payrollRunForm" class="form-grid payroll-form-grid">
+                <label class="field"><span>Title</span><input id="payrollRunTitleInput" type="text" placeholder="May 2026 payroll" /></label>
+                <label class="field"><span>Period start</span><input id="payrollPeriodStartInput" type="date" required /></label>
+                <label class="field"><span>Period end</span><input id="payrollPeriodEndInput" type="date" required /></label>
+                <label class="field"><span>Pay date</span><input id="payrollPayDateInput" type="date" required /></label>
+                <label class="field"><span>Notes</span><textarea id="payrollRunNotesInput" rows="3" placeholder="Optional payroll note"></textarea></label>
+                <label class="field payroll-check-field"><input id="payrollSdlEnabledInput" type="checkbox" /><span>Apply SDL 1%</span></label>
+                <button id="createPayrollRunBtn" class="btn primary" type="submit">Create draft run</button>
+              </form>
+            </section>
+          </div>
+
+          <div class="card super-workspace-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Payroll employees</h2>
+                <p id="payrollEmployeesMeta" class="meta-line super-workspace-summary">No employees yet.</p>
+              </div>
+            </div>
+            <div class="table-wrap super-workspace-table-wrap">
+              <table>
+                <thead><tr><th>Name</th><th>Role</th><th>Salary</th><th>Status</th><th>Contact</th><th>Actions</th></tr></thead>
+                <tbody id="payrollEmployeesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card super-workspace-surface-card">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <h2>Pay runs</h2>
+                <p id="payrollRunsMeta" class="meta-line super-workspace-summary">No pay runs yet.</p>
+              </div>
+              <div class="button-row compact">
+                <button id="generateEmp201Btn" class="btn ghost" type="button">Generate EMP201</button>
+                <button id="generateTaxCertificatesBtn" class="btn ghost" type="button">Generate tax certificates</button>
+              </div>
+            </div>
+            <div class="table-wrap super-workspace-table-wrap">
+              <table>
+                <thead><tr><th>Run</th><th>Period</th><th>Gross</th><th>Deductions</th><th>Net</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="payrollRunsBody"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -2123,7 +2321,6 @@
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>QR Codes</h2>
-                  <p class="meta-line super-workspace-summary">Generate and share donation QR codes.</p>
                 </div>
               </div>
             </div>
@@ -2132,7 +2329,6 @@
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="payouts">Payouts</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
@@ -2143,7 +2339,6 @@
               <div class="card-head super-workspace-section-head">
                 <div>
                   <h2>Generate donation QR</h2>
-                  <p class="meta-line super-workspace-summary">Select a fund and generate a QR code.</p>
                 </div>
               </div>
               <form id="qrForm" class="form-grid">
@@ -3442,18 +3637,86 @@
           </section>
 
           <section id="operationsViewVolunteers" class="operations-view hidden">
-            <div class="card">
-              <div class="card-head">
+            <div class="volunteer-workspace">
+              <div class="volunteer-workspace-head">
                 <div>
-                  <h2>Volunteer Teams</h2>
-                  <p id="operationsVolunteersMeta" class="meta-line">Loading this month&apos;s commitment...</p>
+                  <h2>Volunteer teams</h2>
+                  <p id="operationsVolunteersMeta" class="meta-line">Loading teams...</p>
                 </div>
-                <button id="volunteerManageTeamsBtn" class="btn ghost" type="button">Manage Teams</button>
+                <button id="volunteerManageTeamsBtn" class="btn ghost" type="button">Refresh</button>
               </div>
-              <div id="volunteerTeamsLoading" class="meta-line">Loading teams...</div>
-              <div id="volunteerTeamsEmpty" class="meta-line hidden">No volunteer teams set up yet. Click Manage Teams to add one.</div>
+
+              <div class="volunteer-workspace-grid">
+                <div class="volunteer-team-column">
+                  <div id="volunteerTeamsLoading" class="meta-line">Loading teams...</div>
+                  <div id="volunteerTeamsEmpty" class="empty-state hidden">No volunteer teams yet.</div>
+                  <div id="volunteerTeamsGrid" class="volunteer-team-list"></div>
+                </div>
+
+                <aside class="volunteer-control-column">
+                  <form id="volunteerCreateTeamForm" class="volunteer-control-panel">
+                    <div class="volunteer-panel-head">
+                      <h3>Create department</h3>
+                    </div>
+                    <label class="field">
+                      <span>Department / team name</span>
+                      <input id="volunteerTeamNameInput" type="text" placeholder="Ushers, Music, Kids Church" />
+                    </label>
+                    <label class="field">
+                      <span>Code (optional)</span>
+                      <input id="volunteerTeamCodeInput" type="text" placeholder="USHERS" />
+                    </label>
+                    <label class="field">
+                      <span>Default role</span>
+                      <input id="volunteerTeamRoleInput" type="text" value="Member" />
+                    </label>
+                    <label class="field">
+                      <span>Job description</span>
+                      <textarea id="volunteerTeamJobDescriptionInput" rows="4" placeholder="Responsibilities, serving expectations, training, and team duties."></textarea>
+                    </label>
+                    <button id="volunteerCreateTeamBtn" class="btn primary" type="submit">Create team</button>
+                  </form>
+
+                  <form id="volunteerAssignMemberForm" class="volunteer-control-panel">
+                    <div class="volunteer-panel-head">
+                      <h3>Add member</h3>
+                    </div>
+                    <label class="field">
+                      <span>Member</span>
+                      <select id="volunteerMemberSelect"><option value="">Select member</option></select>
+                    </label>
+                    <label class="field">
+                      <span>Department / team</span>
+                      <select id="volunteerMinistrySelect"><option value="">Select team</option></select>
+                    </label>
+                    <label class="field">
+                      <span>Role (optional)</span>
+                      <select id="volunteerRoleSelect"><option value="">Default role: Member</option></select>
+                    </label>
+                    <label class="field">
+                      <span>Team position</span>
+                      <select id="volunteerRoleTypeSelect">
+                        <option value="MEMBER">Member</option>
+                        <option value="LEADER">Leader</option>
+                        <option value="DEPUTY">Deputy</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Start date</span>
+                      <input id="volunteerStartDateInput" type="date" />
+                    </label>
+                    <label class="field">
+                      <span>Serving term</span>
+                      <select id="volunteerTermLengthSelect">
+                        <option value="6">6 months</option>
+                        <option value="12" selected>12 months</option>
+                      </select>
+                    </label>
+                    <button id="volunteerAssignMemberBtn" class="btn primary" type="submit">Add to team</button>
+                  </form>
+                </aside>
+              </div>
             </div>
-            <div id="volunteerTeamsGrid" class="card-grid"></div>
           </section>
 
           <section id="operationsViewGroups" class="operations-view hidden">
@@ -3875,7 +4138,7 @@
                 <h2>Paystack subaccount</h2>
                 <p id="paystackSetupMeta" class="meta-line">Connect this church's settlement bank account for Paystack payouts.</p>
                 <p id="platformFeeTierMeta" class="meta-line">Platform fee tier: Enterprise - R2.50 + 0.75%</p>
-                <p id="platformTierFeaturesMeta" class="meta-line">Enterprise features: everything in Church+, plus VAT support where needed, custom reports, migration assistance, custom onboarding, dedicated support, and negotiated fees.</p>
+                <p id="platformTierFeaturesMeta" class="meta-line">Enterprise features: everything in Church+, plus payroll, VAT support where needed, custom reports, migration assistance, custom onboarding, dedicated support, and negotiated fees.</p>
               </div>
               <span id="paystackSetupBadge" class="badge inactive">Not connected</span>
             </div>
@@ -4002,6 +4265,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260523payoutstatus1"></script>
+  <script src="/admin/app.js?v=20260526volunteerterms2"></script>
 </body>
 </html>

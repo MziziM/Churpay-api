@@ -11050,6 +11050,12 @@ ul.vm-price-detail {
     display: none !important;
   }
 
+  .vm-nav-current {
+    max-width: 34vw;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
   .vm-mobile-only {
     display: flex !important;
   }
@@ -11281,6 +11287,31 @@ ul.vm-price-detail {
 .vm-nav-logo {
   width: 118px;
   filter: none;
+}
+
+.vm-nav-current {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  max-width: min(30vw, 260px);
+  padding: 0 14px;
+  border: 1px solid rgba(16, 16, 16, 0.08);
+  border-radius: 999px;
+  background: rgba(16, 16, 16, 0.055);
+  color: rgba(16, 16, 16, 0.72);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vm-nav-current:hover {
+  background: rgba(16, 16, 16, 0.08);
+  color: var(--vm-ink);
 }
 
 .vm-nav-links {

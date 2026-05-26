@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Church Life — All Sub-tabs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Inter", -apple-system, sans-serif; font-weight: 400; background: #111113; color: rgba(255,255,255,0.92); -webkit-font-smoothing: antialiased; }
+
+.canvas { max-width: 1560px; margin: 0 auto; padding: 56px 24px 100px; }
+.canvas-header { text-align: center; margin-bottom: 64px; }
+.canvas-header h1 { font-family: "Syne", sans-serif; font-weight: 800; font-size: 38px; letter-spacing: -0.04em; line-height: 1; margin-bottom: 10px; }
+.canvas-header h1 span { color: #0BA896; }
+.canvas-header p { font-size: 14px; color: rgba(255,255,255,0.45); max-width: 520px; margin: 0 auto; line-height: 1.6; }
+
+.sl { text-align: center; margin: 64px 0 32px; }
+.sl h2 { display: inline-flex; align-items: center; gap: 14px; font-family: "Syne", sans-serif; font-size: 11px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(255,255,255,0.2); }
+.sl h2::before, .sl h2::after { content: ""; width: 48px; height: 1px; background: rgba(255,255,255,0.06); }
+.sl p { font-size: 12px; color: rgba(255,255,255,0.25); margin-top: 8px; }
+
+/* SHELL */
+.af { border-radius: 28px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 40px 80px rgba(0,0,0,0.3); margin-bottom: 24px; }
+.as { display: grid; grid-template-columns: 224px 1fr; min-height: 580px; background: #FAFAF9; color: #0A0A0A; }
+
+/* SIDEBAR */
+.sb { background: #0A0A0A; color: rgba(255,255,255,0.92); padding: 28px 16px; display: flex; flex-direction: column; gap: 4px; }
+.sb-lock { display: flex; align-items: center; gap: 10px; padding: 4px 12px 24px; }
+.sb-lock svg { flex-shrink: 0; }
+.sb-wm { font-family: "Syne", sans-serif; font-weight: 800; font-size: 19px; letter-spacing: -0.04em; color: rgba(255,255,255,0.92); }
+.sb-wm em { font-style: normal; color: #0BA896; }
+.sb-div { height: 1px; background: rgba(255,255,255,0.07); margin: 0 8px 12px; }
+.ni { padding: 11px 14px; border-radius: 12px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.4); letter-spacing: -0.01em; }
+.ni.a { color: #0A0A0A; background: #0BA896; font-weight: 600; }
+.sb-ft { margin-top: auto; padding: 8px 6px 0; border-top: 1px solid rgba(255,255,255,0.07); }
+.sb-ft span { display: block; padding: 10px 12px; font-size: 11px; color: rgba(255,255,255,0.2); }
+
+/* MAIN */
+.ma { display: flex; flex-direction: column; }
+
+/* TOPBAR */
+.tb { display: flex; justify-content: space-between; align-items: center; padding: 18px 32px; border-bottom: 1px solid rgba(10,10,10,0.05); background: #FFFFFF; }
+.tb h1 { font-family: "Syne", sans-serif; font-weight: 800; font-size: 20px; letter-spacing: -0.03em; color: #0A0A0A; }
+.tb .k { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(10,10,10,0.28); margin-bottom: 2px; }
+.tb-r { display: flex; align-items: center; gap: 10px; }
+
+/* BUTTONS */
+.b { padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600; border: none; cursor: default; letter-spacing: -0.01em; display: inline-flex; align-items: center; gap: 6px; }
+.bp { background: #0BA896; color: #0A0A0A; }
+.bg { background: transparent; border: 1px solid rgba(10,10,10,0.1); color: #0A0A0A; }
+
+/* CONTENT */
+.ct { flex: 1; padding: 28px 32px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+
+/* CARDS */
+.c { background: #FFFFFF; border: 1px solid rgba(10,10,10,0.06); border-radius: 18px; padding: 24px; }
+.c h3 { font-family: "Syne", sans-serif; font-weight: 800; font-size: 15px; letter-spacing: -0.02em; color: #0A0A0A; margin-bottom: 4px; }
+.c .sub { font-size: 12px; color: rgba(10,10,10,0.4); line-height: 1.5; }
+
+/* HERO */
+.hero { border-radius: 22px; padding: 32px; position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; right: -40px; top: -40px; width: 220px; height: 220px; background: radial-gradient(circle, rgba(11,168,150,0.06) 0%, transparent 70%); pointer-events: none; }
+.hero h2 { font-family: "Syne", sans-serif; font-weight: 800; font-size: 24px; letter-spacing: -0.03em; line-height: 1.1; color: #0A0A0A; margin-bottom: 6px; }
+.hero p { font-size: 13px; color: rgba(10,10,10,0.45); line-height: 1.5; max-width: 380px; }
+
+/* STATS */
+.sg { display: grid; gap: 14px; }
+.sg-4 { grid-template-columns: repeat(4, 1fr); }
+.sg-3 { grid-template-columns: repeat(3, 1fr); }
+.sg-2 { grid-template-columns: repeat(2, 1fr); }
+.sc { background: #FFFFFF; border: 1px solid rgba(10,10,10,0.06); border-radius: 16px; padding: 18px; }
+.sv { font-family: "Syne", sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.03em; color: #0A0A0A; }
+.sv.teal { color: #0BA896; }
+.sl2 { font-size: 10px; font-weight: 600; color: rgba(10,10,10,0.35); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.07em; }
+
+/* TABLE */
+.tc { background: #FFFFFF; border: 1px solid rgba(10,10,10,0.06); border-radius: 18px; overflow: hidden; }
+.th { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid rgba(10,10,10,0.05); }
+.th h3 { font-family: "Syne", sans-serif; font-weight: 800; font-size: 14px; letter-spacing: -0.02em; color: #0A0A0A; margin: 0; }
+.th .cnt { font-size: 10px; font-weight: 600; color: rgba(10,10,10,0.3); background: rgba(10,10,10,0.04); padding: 3px 10px; border-radius: 999px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; padding: 9px 24px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(10,10,10,0.3); border-bottom: 1px solid rgba(10,10,10,0.06); }
+td { padding: 11px 24px; font-size: 13px; color: #0A0A0A; border-bottom: 1px solid rgba(10,10,10,0.04); }
+td.d { color: rgba(10,10,10,0.45); }
+tr:last-child td { border-bottom: none; }
+
+/* BADGES */
+.bd2 { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+.bd-ok { background: rgba(30,158,107,0.08); color: #1E9E6B; }
+.bd-pn { background: rgba(245,158,11,0.08); color: #C77D08; }
+.bd-fl { background: rgba(229,70,58,0.08); color: #E5463A; }
+.bd-ac { background: rgba(11,168,150,0.08); color: #0BA896; }
+
+/* TAB BAR (sub-tabs) */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; padding: 0 0 12px; }
+.tab { padding: 7px 14px; border-radius: 999px; font-size: 11px; font-weight: 600; color: rgba(10,10,10,0.4); background: transparent; border: 1px solid transparent; cursor: default; }
+.tab.a { background: #0A0A0A; color: #FAFAF9; }
+
+/* PROGRESS BAR */
+.pb { height: 6px; border-radius: 3px; background: rgba(10,10,10,0.06); overflow: hidden; margin-top: 8px; }
+.pb-fill { height: 100%; border-radius: 3px; background: #0BA896; }
+
+/* FILTER BAR */
+.fb { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; padding: 16px 24px; border-bottom: 1px solid rgba(10,10,10,0.05); }
+.fi { height: 40px; border-radius: 12px; border: 1px solid rgba(10,10,10,0.1); background: #FAFAF9; color: #0A0A0A; padding: 0 14px; font-family: inherit; font-size: 13px; outline: none; }
+.fb .fi { max-width: 220px; }
+.fl { font-size: 11px; font-weight: 600; color: rgba(10,10,10,0.4); display: grid; gap: 5px; margin-bottom: 10px; }
+select.fi { appearance: auto; }
+
+/* TWO COL */
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* CHIPS */
+.chip { display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(11,168,150,0.07); color: #0BA896; border: 1px solid rgba(11,168,150,0.12); }
+
+/* TIMELINE */
+.tl-item { display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid rgba(10,10,10,0.04); }
+.tl-item:last-child { border-bottom: none; }
+.tl-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+.tl-dot.teal { background: #0BA896; }
+.tl-dot.gray { background: rgba(10,10,10,0.15); }
+.tl-dot.warn { background: #C77D08; }
+.tl-dot.red { background: #E5463A; }
+.tl-body h4 { display: flex; flex-wrap: wrap; gap: 0; align-items: baseline; color: #0A0A0A; margin-bottom: 2px; }
+.tl-body .tl-name { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: #0A0A0A; }
+.tl-body .tl-title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: #0A0A0A; }
+.tl-body p { font-size: 11px; color: rgba(10,10,10,0.4); line-height: 1.4; }
+.care-cases-table tbody td:first-child { font-weight: 600; letter-spacing: -0.01em; }
+
+/* CHART PLACEHOLDER */
+.chart-ph { height: 160px; border-radius: 14px; background: linear-gradient(135deg, rgba(11,168,150,0.04) 0%, rgba(10,10,10,0.02) 100%); border: 1px dashed rgba(10,10,10,0.08); display: flex; align-items: center; justify-content: center; color: rgba(10,10,10,0.2); font-size: 12px; font-weight: 500; margin-top: 12px; }
+
+/* AVATAR */
+.av { width: 32px; height: 32px; border-radius: 50%; background: rgba(11,168,150,0.1); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #0BA896; flex-shrink: 0; }
+
+/* MEMBER ROW */
+.mr { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(10,10,10,0.04); }
+.mr:last-child { border-bottom: none; }
+.mr-info h4 { font-size: 13px; font-weight: 600; color: #0A0A0A; }
+.mr-info p { font-size: 11px; color: rgba(10,10,10,0.4); }
+.mr-right { margin-left: auto; font-size: 11px; color: rgba(10,10,10,0.4); }
+
+/* ROTA GRID */
+.rota { display: grid; grid-template-columns: 100px repeat(4, 1fr); gap: 1px; background: rgba(10,10,10,0.04); border-radius: 14px; overflow: hidden; margin-top: 12px; }
+.rota-cell { background: #FFFFFF; padding: 10px 12px; font-size: 11px; color: rgba(10,10,10,0.6); }
+.rota-cell.head { font-weight: 700; color: rgba(10,10,10,0.3); text-transform: uppercase; font-size: 9px; letter-spacing: 0.1em; background: #FAFAF9; }
+.rota-cell .name { font-weight: 600; color: #0A0A0A; }
+
+/* KIDS BADGE */
+.kid-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(11,168,150,0.06); color: #0BA896; border: 1px solid rgba(11,168,150,0.1); }
+
+</style>
+</head>
+<body>
+<main class="canvas">
+  <header class="canvas-header">
+    <h1>Church <span>Life</span></h1>
+    <p>Every sub-tab of the Church Life section, designed with Vessel identity. 11 views, one by one.</p>
+  </header>
+
+  <!-- ═══════ SIDEBAR TEMPLATE (reused) ═══════ -->
+
+  <!-- ═══════ 1. OVERVIEW ═══════ -->
+  <div class="sl"><h2>1 · Overview</h2><p>The landing view — pulse of church operations at a glance</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Overview</h1></div><div class="tb-r"><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab a">Overview</div><div class="tab">Attendance</div><div class="tab">Insights</div><div class="tab">Services</div><div class="tab">Care</div><div class="tab">Groups</div><div class="tab">Prayer</div><div class="tab">Events</div><div class="tab">Broadcasts</div><div class="tab">Volunteers</div><div class="tab">Children</div>
+        </div>
+        <div class="c hero">
+          <h2>Sunday Morning Service</h2>
+          <p>Live ministry flow at a glance. Services, care, groups, and prayer — everything in one calm workspace.</p>
+        </div>
+        <div class="sg sg-4">
+          <div class="sc"><div class="sv teal">87</div><div class="sl2">Last attendance</div></div>
+          <div class="sc"><div class="sv">5</div><div class="sl2">Open care cases</div></div>
+          <div class="sc"><div class="sv">12</div><div class="sl2">Active groups</div></div>
+          <div class="sc"><div class="sv">3</div><div class="sl2">Prayer requests</div></div>
+        </div>
+        <div class="g2">
+          <div class="tc">
+            <div class="th"><h3>Recent services</h3></div>
+            <table><tr><th>Service</th><th>Date</th><th>Attendance</th><th>Status</th></tr>
+            <tr><td>Sunday Morning</td><td class="d">30 Mar</td><td>87</td><td><span class="bd2 bd-ac">Active</span></td></tr>
+            <tr><td>Sunday Morning</td><td class="d">23 Mar</td><td>92</td><td><span class="bd2 bd-ok">Closed</span></td></tr>
+            <tr><td>Midweek Prayer</td><td class="d">26 Mar</td><td>34</td><td><span class="bd2 bd-ok">Closed</span></td></tr>
+            </table>
+          </div>
+          <div class="tc">
+            <div class="th"><h3>Care needing attention</h3><span class="cnt">5 open</span></div>
+            <table><tr><th>Title</th><th>Status</th><th>Due</th></tr>
+            <tr><td>Hospital visit — Mama Dlamini</td><td><span class="bd2 bd-pn">In progress</span></td><td class="d">31 Mar</td></tr>
+            <tr><td>New visitor follow-up</td><td><span class="bd2 bd-fl">Overdue</span></td><td class="d">28 Mar</td></tr>
+            <tr><td>Bereavement — Zulu family</td><td><span class="bd2 bd-pn">In progress</span></td><td class="d">1 Apr</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ═══════ 2. ATTENDANCE ═══════ -->
+  <div class="sl"><h2>2 · Attendance</h2><p>Track who showed up, trends over time, check-in data</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Attendance</h1></div><div class="tb-r"><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab">Overview</div><div class="tab a">Attendance</div><div class="tab">Insights</div><div class="tab">Services</div><div class="tab">Care</div><div class="tab">Groups</div><div class="tab">Prayer</div><div class="tab">Events</div><div class="tab">Broadcasts</div><div class="tab">Volunteers</div><div class="tab">Children</div>
+        </div>
+        <div class="c">
+          <h3>Attendance overview</h3>
+          <p class="sub">Select a service to view check-in records and attendance trends.</p>
+          <div style="margin-top: 16px;">
+            <label class="fl">Service<select class="fi"><option>Sunday Morning</option><option>Midweek Prayer</option><option>Youth Service</option></select></label>
+          </div>
+        </div>
+        <div class="sg sg-3">
+          <div class="sc"><div class="sv teal">87</div><div class="sl2">This week</div></div>
+          <div class="sc"><div class="sv">92</div><div class="sl2">Last week</div></div>
+          <div class="sc"><div class="sv">84</div><div class="sl2">4-week average</div></div>
+        </div>
+        <div class="c">
+          <h3>Attendance trend</h3>
+          <p class="sub">Sunday Morning — last 8 weeks</p>
+          <div class="chart-ph">📊 Attendance trend chart renders here</div>
+        </div>
+        <div class="tc">
+          <div class="th"><h3>Check-in records</h3><span class="cnt">87 checked in</span></div>
+          <table><tr><th>Name</th><th>Check-in time</th><th>Method</th><th>Door</th></tr>
+          <tr><td>Sipho Ndlovu</td><td class="d">09:12</td><td><span class="bd2 bd-ac">App</span></td><td class="d">Main</td></tr>
+          <tr><td>Nomsa Dlamini</td><td class="d">09:18</td><td><span class="bd2 bd-ac">App</span></td><td class="d">Main</td></tr>
+          <tr><td>David Moyo</td><td class="d">09:24</td><td><span class="bd2 bd-ok">Desk</span></td><td class="d">Side</td></tr>
+          <tr><td>Thandi Khumalo</td><td class="d">09:31</td><td><span class="bd2 bd-ok">Desk</span></td><td class="d">Main</td></tr>
+          <tr><td>Bongani Zulu</td><td class="d">09:35</td><td><span class="bd2 bd-ac">App</span></td><td class="d">Main</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ═══════ 3. INSIGHTS ═══════ -->
+  <div class="sl"><h2>3 · Insights</h2><p>Ministry analytics — engagement patterns, growth signals</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Insights</h1></div><div class="tb-r"><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab">Overview</div><div class="tab">Attendance</div><div class="tab a">Insights</div><div class="tab">Services</div><div class="tab">Care</div><div class="tab">Groups</div><div class="tab">Prayer</div><div class="tab">Events</div><div class="tab">Broadcasts</div><div class="tab">Volunteers</div><div class="tab">Children</div>
+        </div>
+        <div class="c hero">
+          <h2>Ministry insights</h2>
+          <p>Patterns in attendance, engagement, and pastoral care — signals that help you lead.</p>
+        </div>
+        <div class="sg sg-4">
+          <div class="sc"><div class="sv teal">+12%</div><div class="sl2">Attendance growth</div></div>
+          <div class="sc"><div class="sv">68%</div><div class="sl2">Retention rate</div></div>
+          <div class="sc"><div class="sv">4.2</div><div class="sl2">Avg. services/month</div></div>
+          <div class="sc"><div class="sv">23</div><div class="sl2">New visitors (90d)</div></div>
+        </div>
+        <div class="g2">
+          <div class="c">
+            <h3>Engagement trend</h3>
+            <p class="sub">Weekly active members over last 12 weeks</p>
+            <div class="chart-ph">📈 Engagement chart renders here</div>
+          </div>
+          <div class="c">
+            <h3>Visitor journey</h3>
+            <p class="sub">Visitor → member conversion funnel</p>
+            <div style="margin-top: 16px;">
+              <div style="margin-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px;"><span style="font-weight: 600;">First-time visitors</span><span style="color: rgba(10,10,10,0.4);">23</span></div>
+                <div class="pb"><div class="pb-fill" style="width: 100%;"></div></div>
+              </div>
+              <div style="margin-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px;"><span style="font-weight: 600;">Returned 2+ times</span><span style="color: rgba(10,10,10,0.4);">14</span></div>
+                <div class="pb"><div class="pb-fill" style="width: 61%;"></div></div>
+              </div>
+              <div style="margin-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px;"><span style="font-weight: 600;">Joined as member</span><span style="color: rgba(10,10,10,0.4);">8</span></div>
+                <div class="pb"><div class="pb-fill" style="width: 35%;"></div></div>
+              </div>
+              <div>
+                <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px;"><span style="font-weight: 600;">Active in groups</span><span style="color: rgba(10,10,10,0.4);">5</span></div>
+                <div class="pb"><div class="pb-fill" style="width: 22%;"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="c">
+          <h3>Attendance heatmap</h3>
+          <p class="sub">Which services have the highest engagement this quarter</p>
+          <div class="chart-ph">🗓️ Heatmap chart renders here</div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ═══════ 4. SERVICES & CHECK-INS ═══════ -->
+  <div class="sl"><h2>4 · Services & Check-ins</h2><p>Create and manage services, configure check-in doors</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Services & Check-ins</h1></div><div class="tb-r"><div class="b bp">+ New service</div><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab">Overview</div><div class="tab">Attendance</div><div class="tab">Insights</div><div class="tab a">Services</div><div class="tab">Care</div><div class="tab">Groups</div><div class="tab">Prayer</div><div class="tab">Events</div><div class="tab">Broadcasts</div><div class="tab">Volunteers</div><div class="tab">Children</div>
+        </div>
+        <div class="c">
+          <h3>Service management</h3>
+          <p class="sub">Create and manage services, check-in desk configuration, and door modes.</p>
+        </div>
+        <div class="tc">
+          <div class="th"><h3>Services</h3><span class="cnt">3 total</span></div>
+          <table><tr><th>Name</th><th>Day</th><th>Time</th><th>Check-in</th><th>Status</th></tr>
+          <tr><td>Sunday Morning</td><td class="d">Sunday</td><td class="d">09:00</td><td><span class="bd2 bd-ac">Enabled</span></td><td><span class="bd2 bd-ac">Active</span></td></tr>
+          <tr><td>Midweek Prayer</td><td class="d">Wednesday</td><td class="d">18:00</td><td><span class="bd2 bd-ac">Enabled</span></td><td><span class="bd2 bd-ok">Closed</span></td></tr>
+          <tr><td>Youth Service</td><td class="d">Friday</td><td class="d">17:00</td><td><span class="bd2 bd-ok">Disabled</span></td><td><span class="bd2 bd-ok">Closed</span></td></tr>
+          </table>
+        </div>
+        <div class="g2">
+          <div class="c">
+            <h3>Check-in desk</h3>
+            <p class="sub">Configure which service the desk is active for and set door mode.</p>
+            <div style="margin-top: 16px;">
+              <label class="fl">Active service<select class="fi"><option>Sunday Morning</option><option>Midweek Prayer</option></select></label>
+              <label class="fl">Door mode<select class="fi"><option>Member</option><option>Visitor</option><option>Children</option></select></label>
+            </div>
+            <div style="margin-top: 8px;"><span class="b bp">Open check-in desk</span></div>
+          </div>
+          <div class="c">
+            <h3>Quick stats</h3>
+            <p class="sub">Current service session</p>
+            <div style="margin-top: 16px;">
+              <div class="sg sg-2">
+                <div class="sc"><div class="sv teal">87</div><div class="sl2">Checked in</div></div>
+                <div class="sc"><div class="sv">12</div><div class="sl2">Visitors</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ═══════ 5. CARE ═══════ -->
+  <div class="sl"><h2>5 · Care</h2><p>Pastoral care — follow-ups, prayer requests, pastoral context</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Care</h1></div><div class="tb-r"><div class="b bp">+ New case</div><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab">Overview</div><div class="tab">Attendance</div><div class="tab">Insights</div><div class="tab">Services</div><div class="tab a">Care</div><div class="tab">Groups</div><div class="tab">Prayer</div><div class="tab">Events</div><div class="tab">Broadcasts</div><div class="tab">Volunteers</div><div class="tab">Children</div>
+        </div>
+        <div class="c">
+          <h3>Pastoral care</h3>
+          <p class="sub">Review pastoral care context here. Use Comms for visitor follow-up execution, broadcasts, and messaging.</p>
+        </div>
+        <div class="sg sg-4">
+          <div class="sc"><div class="sv teal">5</div><div class="sl2">Open cases</div></div>
+          <div class="sc"><div class="sv">2</div><div class="sl2">Overdue</div></div>
+          <div class="sc"><div class="sv">18</div><div class="sl2">Closed this month</div></div>
+          <div class="sc"><div class="sv">3</div><div class="sl2">Avg. days to close</div></div>
+        </div>
+        <div class="tc care-cases-table">
+          <div class="th"><h3>Active care cases</h3><span class="cnt">5 open</span></div>
+          <table><tr><th>Person</th><th>Type</th><th>Title</th><th>Assigned</th><th>Status</th><th>Due</th></tr>
+          <tr><td>Mama Dlamini</td><td class="d">Hospital visit</td><td>Post-surgery follow-up</td><td class="d">Pastor M.</td><td><span class="bd2 bd-pn">In progress</span></td><td class="d">31 Mar</td></tr>
+          <tr><td>James Sithole</td><td class="d">Visitor</td><td>New visitor follow-up</td><td class="d">Deacon T.</td><td><span class="bd2 bd-fl">Overdue</span></td><td class="d">28 Mar</td></tr>
+          <tr><td>Zulu family</td><td class="d">Bereavement</td><td>Bereavement support</td><td class="d">Pastor M.</td><td><span class="bd2 bd-pn">In progress</span></td><td class="d">1 Apr</td></tr>
+          <tr><td>Lindiwe Ngcobo</td><td class="d">Counseling</td><td>Marriage counseling (3/6)</td><td class="d">Pastor M.</td><td><span class="bd2 bd-ac">Scheduled</span></td><td class="d">2 Apr</td></tr>
+          <tr><td>Thabo Maseko</td><td class="d">Visitor</td><td>Second-time visitor check-in</td><td class="d">Deacon T.</td><td><span class="bd2 bd-fl">Overdue</span></td><td class="d">25 Mar</td></tr>
+          </table>
+        </div>
+        <div class="c">
+          <h3>Care timeline</h3>
+          <p class="sub">Recent pastoral activity</p>
+          <div style="margin-top: 16px;">
+            <div class="tl-item"><div class="tl-dot teal"></div><div class="tl-body"><h4><span class="tl-name">Mama Dlamini</span><span class="tl-title"> visited in hospital</span></h4><p>Pastor M. — 29 Mar · "Recovering well, will visit again Tuesday"</p></div></div>
+            <div class="tl-item"><div class="tl-dot gray"></div><div class="tl-body"><h4><span class="tl-name">Zulu family</span><span class="tl-title"> — meal train organised</span></h4><p>Deacon T. — 28 Mar · 4 families signed up</p></div></div>
+            <div class="tl-item"><div class="tl-dot warn"></div><div class="tl-body"><h4><span class="tl-name">James Sithole</span><span class="tl-title"> — no response to call</span></h4><p>Deacon T. — 27 Mar · Will try again Monday</p></div></div>
+            <div class="tl-item"><div class="tl-dot teal"></div><div class="tl-body"><h4><span class="tl-name">Lindiwe</span><span class="tl-title"> session 2 completed</span></h4><p>Pastor M. — 26 Mar · Next session 2 Apr</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ═══════ 6. GROUPS ═══════ -->
+  <div class="sl"><h2>6 · Groups</h2><p>Small groups, leaders, members, and meetings</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Groups</h1></div><div class="tb-r"><div class="b bp">+ New group</div><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab">Overview</div><div class="tab">Attendance</div><div class="tab">Insights</div><div class="tab">Services</div><div class="tab">Care</div><div class="tab a">Groups</div><div class="tab">Prayer</div><div class="tab">Events</div><div class="tab">Broadcasts</div><div class="tab">Volunteers</div><div class="tab">Children</div>
+        </div>
+        <div class="c">
+          <h3>Groups</h3>
+          <p class="sub">Keep groups, leaders, members, and meetings together without mixing them into care follow-ups.</p>
+        </div>
+        <div class="sg sg-4">
+          <div class="sc"><div class="sv teal">12</div><div class="sl2">Total groups</div></div>
+          <div class="sc"><div class="sv">10</div><div class="sl2">Active</div></div>
+          <div class="sc"><div class="sv">86</div><div class="sl2">Total members</div></div>
+          <div class="sc"><div class="sv">34</div><div class="sl2">Meetings this month</div></div>
+        </div>
+        <div class="tc">
+          <div class="th"><h3>All groups</h3><span class="cnt">12 groups</span></div>
+          <table><tr><th>Group</th><th>Leader</th><th>Members</th><th>Meets</th><th>Status</th></tr>
+          <tr><td>Men's Fellowship</td><td class="d">Bongani Zulu</td><td>14</td><td class="d">Saturdays</td><td><span class="bd2 bd-ac">Active</span></td></tr>
+          <tr><td>Women of Faith</td><td class="d">Nomsa Dlamini</td><td>18</td><td class="d">Thursdays</td><td><span class="bd2 bd-ac">Active</span></td></tr>
+          <tr><td>Youth Connect</td><td class="d">David Moyo</td><td>22</td><td class="d">Fridays</td><td><span class="bd2 bd-ac">Active</span></td></tr>
+          <tr><td>Bible Study</td><td class="d">Pastor M. Ndlovu</td><td>12</td><td class="d">Tuesdays</td><td><span class="bd2 bd-ac">Active</span></td></tr>
+          <tr><td>New Believers</td><td class="d">Thandi Khumalo</td><td>8</td><td class="d">Wednesdays</td><td><span class="bd2 bd-ac">Active</span></td></tr>
+          <tr><td>Seniors Circle</td><td class="d">Mama Dlamini</td><td>6</td><td class="d">Mondays</td><td><span class="bd2 bd-ok">Paused</span></td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ═══════ 7. PRAYER ═══════ -->
+  <div class="sl"><h2>7 · Prayer</h2><p>Prayer requests, focus items, and pastoral prayer context</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Prayer</h1></div><div class="tb-r"><div class="b bp">+ Add request</div><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab">Overview</div><div class="tab">Attendance</div><div class="tab">Insights</div><div class="tab">Services</div><div class="tab">Care</div><div class="tab">Groups</div><div class="tab a">Prayer</div><div class="tab">Events</div><div class="tab">Broadcasts</div><div class="tab">Volunteers</div><div class="tab">Children</div>
+        </div>
+        <div class="c hero">
+          <h2>Prayer focus</h2>
+          <p>This week's prayer focus and active prayer requests from the congregation.</p>
+        </div>
+        <div class="g2">
+          <div class="c" style="border-left: 3px solid #0BA896;">
+            <h3>This week's focus</h3>
+            <p class="sub" style="margin-top: 8px; font-size: 13px; color: rgba(10,10,10,0.7); line-height: 1.6;">Easter preparation — Pray for hearts to be open, for visitors attending their first service, and for the worship team leading us into the resurrection story.</p>
+            <div style="margin-top: 12px;"><span class="chip">Easter 2026</span></div>
+          </div>
+          <div class="c">
+            <h3>Prayer stats</h3>
+            <div style="margin-top: 12px;">
+              <div class="sg sg-2">
+                <div class="sc"><div class="sv teal">3</div><div class="sl2">Active requests</div></div>
+                <div class="sc"><div class="sv">12</div><div class="sl2">Answered this month</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tc">
+          <div class="th"><h3>Prayer requests</h3><span class="cnt">3 active</span></div>
+          <table><tr><th>Request</th><th>From</th><th>Date</th><th>Status</th></tr>
+          <tr><td>Healing for Mama Dlamini after surgery</td><td class="d">Sipho Ndlovu</td><td class="d">28 Mar</td><td><span class="bd2 bd-ac">Active</span></td></tr>
+          <tr><td>Provision for Zulu family during bereavement</td><td class="d">Pastor M.</td><td class="d">27 Mar</td><td><span class="bd2 bd-ac">Active</span></td></tr>
+          <tr><td>Wisdom for youth camp planning</td><td class="d">David Moyo</td><td class="d">25 Mar</td><td><span class="bd2 bd-ac">Active</span></td></tr>
+          <tr><td>Safe travel mercies — church conference</td><td class="d">Nomsa Dlamini</td><td class="d">20 Mar</td><td><span class="bd2 bd-ok">Answered</span></td></tr>
+          <tr><td>Breakthrough in finances</td><td class="d">Anonymous</td><td class="d">18 Mar</td><td><span class="bd2 bd-ok">Answered</span></td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ═══════ 8. EVENTS ═══════ -->
+  <div class="sl"><h2>8 · Events</h2><p>Church events, registrations, and calendar</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Events</h1></div><div class="tb-r"><div class="b bp">+ New event</div><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab">Overview</div><div class="tab">Attendance</div><div class="tab">Insights</div><div class="tab">Services</div><div class="tab">Care</div><div class="tab">Groups</div><div class="tab">Prayer</div><div class="tab a">Events</div><div class="tab">Broadcasts</div><div class="tab">Volunteers</div><div class="tab">Children</div>
+        </div>
+        <div class="sg sg-3">
+          <div class="sc"><div class="sv teal">3</div><div class="sl2">Upcoming</div></div>
+          <div class="sc"><div class="sv">1</div><div class="sl2">This week</div></div>
+          <div class="sc"><div class="sv">156</div><div class="sl2">Total registrations</div></div>
+        </div>
+        <div class="tc">
+          <div class="th"><h3>Upcoming events</h3></div>
+          <table><tr><th>Event</th><th>Date</th><th>Time</th><th>Registered</th><th>Capacity</th><th>Status</th></tr>
+          <tr><td>Good Friday Service</td><td class="d">18 Apr</td><td class="d">10:00</td><td>68</td><td class="d">150</td><td><span class="bd2 bd-ac">Open</span></td></tr>
+          <tr><td>Easter Sunday Celebration</td><td class="d">20 Apr</td><td class="d">09:00</td><td>112</td><td class="d">200</td><td><span class="bd2 bd-ac">Open</span></td></tr>
+          <tr><td>Youth Camp 2026</td><td class="d">15 May</td><td class="d">08:00</td><td>34</td><td class="d">50</td><td><span class="bd2 bd-pn">Filling up</span></td></tr>
+          </table>
+        </div>
+        <div class="tc">
+          <div class="th"><h3>Past events</h3></div>
+          <table><tr><th>Event</th><th>Date</th><th>Attended</th><th>Status</th></tr>
+          <tr><td>Women's Breakfast</td><td class="d">15 Mar</td><td>42</td><td><span class="bd2 bd-ok">Completed</span></td></tr>
+          <tr><td>Men's Retreat</td><td class="d">8 Mar</td><td>28</td><td><span class="bd2 bd-ok">Completed</span></td></tr>
+          <tr><td>Church Anniversary</td><td class="d">1 Mar</td><td>134</td><td><span class="bd2 bd-ok">Completed</span></td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ═══════ 9. BROADCASTS ═══════ -->
+  <div class="sl"><h2>9 · Broadcasts</h2><p>Church Life broadcasts — distinct from Comms tab messaging</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Broadcasts</h1></div><div class="tb-r"><div class="b bp">+ New broadcast</div><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab">Overview</div><div class="tab">Attendance</div><div class="tab">Insights</div><div class="tab">Services</div><div class="tab">Care</div><div class="tab">Groups</div><div class="tab">Prayer</div><div class="tab">Events</div><div class="tab a">Broadcasts</div><div class="tab">Volunteers</div><div class="tab">Children</div>
+        </div>
+        <div class="c">
+          <h3>Ministry broadcasts</h3>
+          <p class="sub">Quick announcements from Church Life — service updates, care reminders, group notifications.</p>
+        </div>
+        <div class="sg sg-3">
+          <div class="sc"><div class="sv teal">4</div><div class="sl2">Sent this month</div></div>
+          <div class="sc"><div class="sv">342</div><div class="sl2">Audience reached</div></div>
+          <div class="sc"><div class="sv">1</div><div class="sl2">Draft</div></div>
+        </div>
+        <div class="tc">
+          <div class="th"><h3>Recent broadcasts</h3></div>
+          <table><tr><th>Title</th><th>Type</th><th>Audience</th><th>Sent</th><th>Status</th></tr>
+          <tr><td>Easter service times confirmed</td><td class="d">SMS</td><td class="d">All members</td><td class="d">30 Mar</td><td><span class="bd2 bd-ok">Sent</span></td></tr>
+          <tr><td>Prayer meeting moved to Thursday</td><td class="d">Push</td><td class="d">All members</td><td class="d">28 Mar</td><td><span class="bd2 bd-ok">Sent</span></td></tr>
+          <tr><td>Youth camp registration open</td><td class="d">Email</td><td class="d">Youth group</td><td class="d">25 Mar</td><td><span class="bd2 bd-ok">Sent</span></td></tr>
+          <tr><td>Good Friday rehearsal call</td><td class="d">SMS</td><td class="d">Volunteers</td><td class="d">—</td><td><span class="bd2 bd-pn">Draft</span></td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ═══════ 10. VOLUNTEERS & ROTAS ═══════ -->
+  <div class="sl"><h2>10 · Volunteers & Rotas</h2><p>Volunteer governance, rota schedules, ministries, and reviews</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Volunteers & Rotas</h1></div><div class="tb-r"><div class="b bp">+ Add volunteer</div><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab">Overview</div><div class="tab">Attendance</div><div class="tab">Insights</div><div class="tab">Services</div><div class="tab">Care</div><div class="tab">Groups</div><div class="tab">Prayer</div><div class="tab">Events</div><div class="tab">Broadcasts</div><div class="tab a">Volunteers</div><div class="tab">Children</div>
+        </div>
+        <div class="c">
+          <h3>Volunteers & Rotas</h3>
+          <p class="sub">Volunteer governance, rota schedules, ministries, and reviews stay together here.</p>
+        </div>
+        <div class="sg sg-4">
+          <div class="sc"><div class="sv teal">24</div><div class="sl2">Active volunteers</div></div>
+          <div class="sc"><div class="sv">6</div><div class="sl2">Ministries</div></div>
+          <div class="sc"><div class="sv">4</div><div class="sl2">Upcoming rotas</div></div>
+          <div class="sc"><div class="sv">2</div><div class="sl2">Reviews due</div></div>
+        </div>
+        <div class="tc">
+          <div class="th"><h3>Ministries</h3><span class="cnt">6 active</span></div>
+          <table><tr><th>Ministry</th><th>Lead</th><th>Volunteers</th><th>Next rota</th></tr>
+          <tr><td>Worship</td><td class="d">Sipho Ndlovu</td><td>8</td><td class="d">6 Apr</td></tr>
+          <tr><td>Ushering</td><td class="d">Bongani Zulu</td><td>6</td><td class="d">6 Apr</td></tr>
+          <tr><td>Sound & Media</td><td class="d">David Moyo</td><td>4</td><td class="d">6 Apr</td></tr>
+          <tr><td>Hospitality</td><td class="d">Nomsa Dlamini</td><td>5</td><td class="d">6 Apr</td></tr>
+          <tr><td>Children's Ministry</td><td class="d">Thandi Khumalo</td><td>6</td><td class="d">6 Apr</td></tr>
+          <tr><td>Prayer Team</td><td class="d">Pastor M.</td><td>4</td><td class="d">6 Apr</td></tr>
+          </table>
+        </div>
+        <div class="c">
+          <h3>Upcoming rota — 6 April</h3>
+          <p class="sub">Sunday Morning Service</p>
+          <div class="rota">
+            <div class="rota-cell head">Role</div><div class="rota-cell head">Assigned</div><div class="rota-cell head">Backup</div><div class="rota-cell head">Confirmed</div><div class="rota-cell head">Notes</div>
+            <div class="rota-cell"><span class="name">Worship lead</span></div><div class="rota-cell">Sipho N.</div><div class="rota-cell">Lindiwe N.</div><div class="rota-cell"><span class="bd2 bd-ac">Yes</span></div><div class="rota-cell">—</div>
+            <div class="rota-cell"><span class="name">Keys</span></div><div class="rota-cell">David M.</div><div class="rota-cell">—</div><div class="rota-cell"><span class="bd2 bd-ac">Yes</span></div><div class="rota-cell">—</div>
+            <div class="rota-cell"><span class="name">Sound</span></div><div class="rota-cell">Thabo M.</div><div class="rota-cell">Bongani Z.</div><div class="rota-cell"><span class="bd2 bd-pn">Pending</span></div><div class="rota-cell">Check availability</div>
+            <div class="rota-cell"><span class="name">Ushers</span></div><div class="rota-cell">Bongani Z. +2</div><div class="rota-cell">—</div><div class="rota-cell"><span class="bd2 bd-ac">Yes</span></div><div class="rota-cell">—</div>
+            <div class="rota-cell"><span class="name">Hospitality</span></div><div class="rota-cell">Nomsa D. +1</div><div class="rota-cell">—</div><div class="rota-cell"><span class="bd2 bd-ac">Yes</span></div><div class="rota-cell">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ═══════ 11. CHILDREN'S CHURCH ═══════ -->
+  <div class="sl"><h2>11 · Children's Church</h2><p>Kids check-in, age groups, guardians, and safety tracking</p></div>
+  <div class="af"><div class="as">
+    <aside class="sb">
+      <div class="sb-lock"><svg width="28" height="28" viewBox="0 0 128 128"><path d="M 94.85,27.23 A 48,48 0 1,1 94.85,100.77" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/><path d="M 94.85,27.23 L 104.45,16.67" fill="none" stroke="#0BA896" stroke-width="9.6" stroke-linecap="round"/></svg><span class="sb-wm">chur<em>pay</em></span></div>
+      <div class="sb-div"></div>
+      <div class="ni">Home</div><div class="ni">Finance</div><div class="ni">People</div><div class="ni a">Church Life</div><div class="ni">Comms</div><div class="ni">Setup</div>
+      <div class="sb-ft"><span>v2.0 · Vessel</span></div>
+    </aside>
+    <div class="ma">
+      <div class="tb"><div><div class="k">Church Life</div><h1>Children's Church</h1></div><div class="tb-r"><div class="b bp">+ Register child</div><div class="b bg">Refresh</div></div></div>
+      <div class="ct">
+        <div class="tabs">
+          <div class="tab">Overview</div><div class="tab">Attendance</div><div class="tab">Insights</div><div class="tab">Services</div><div class="tab">Care</div><div class="tab">Groups</div><div class="tab">Prayer</div><div class="tab">Events</div><div class="tab">Broadcasts</div><div class="tab">Volunteers</div><div class="tab a">Children</div>
+        </div>
+        <div class="c">
+          <h3>Children's Church</h3>
+          <p class="sub">Kids check-in, age-group classes, guardian tracking, and safety.</p>
+        </div>
+        <div class="sg sg-4">
+          <div class="sc"><div class="sv teal">18</div><div class="sl2">Registered children</div></div>
+          <div class="sc"><div class="sv">14</div><div class="sl2">Checked in today</div></div>
+          <div class="sc"><div class="sv">3</div><div class="sl2">Age groups</div></div>
+          <div class="sc"><div class="sv">6</div><div class="sl2">Volunteers on duty</div></div>
+        </div>
+        <div class="g2">
+          <div class="tc">
+            <div class="th"><h3>Age groups</h3></div>
+            <table><tr><th>Group</th><th>Ages</th><th>Children</th><th>Room</th></tr>
+            <tr><td>Little Lambs</td><td class="d">0–3</td><td>5</td><td class="d">Room A</td></tr>
+            <tr><td>Explorers</td><td class="d">4–7</td><td>8</td><td class="d">Room B</td></tr>
+            <tr><td>Trailblazers</td><td class="d">8–12</td><td>5</td><td class="d">Room C</td></tr>
+            </table>
+          </div>
+          <div class="c">
+            <h3>Today's volunteers</h3>
+            <div style="margin-top: 12px;">
+              <div class="mr"><div class="av">TK</div><div class="mr-info"><h4>Thandi Khumalo</h4><p>Lead · Explorers</p></div></div>
+              <div class="mr"><div class="av">ND</div><div class="mr-info"><h4>Nomsa Dlamini</h4><p>Little Lambs</p></div></div>
+              <div class="mr"><div class="av">LN</div><div class="mr-info"><h4>Lindiwe Ngcobo</h4><p>Little Lambs</p></div></div>
+              <div class="mr"><div class="av">SN</div><div class="mr-info"><h4>Sipho Ndlovu Jr.</h4><p>Trailblazers</p></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="tc">
+          <div class="th"><h3>Checked-in children</h3><span class="cnt">14 today</span></div>
+          <table><tr><th>Child</th><th>Age</th><th>Group</th><th>Guardian</th><th>Check-in</th><th>Status</th></tr>
+          <tr><td>Amahle Zulu</td><td class="d">6</td><td class="d">Explorers</td><td class="d">Bongani Zulu</td><td class="d">09:08</td><td><span class="bd2 bd-ac">In class</span></td></tr>
+          <tr><td>Lethabo Moyo</td><td class="d">4</td><td class="d">Explorers</td><td class="d">David Moyo</td><td class="d">09:12</td><td><span class="bd2 bd-ac">In class</span></td></tr>
+          <tr><td>Nandi Khumalo</td><td class="d">2</td><td class="d">Little Lambs</td><td class="d">Thandi Khumalo</td><td class="d">09:05</td><td><span class="bd2 bd-ac">In class</span></td></tr>
+          <tr><td>Siyabonga Ndlovu</td><td class="d">10</td><td class="d">Trailblazers</td><td class="d">Sipho Ndlovu</td><td class="d">09:15</td><td><span class="bd2 bd-ac">In class</span></td></tr>
+          <tr><td>Zanele Dlamini</td><td class="d">1</td><td class="d">Little Lambs</td><td class="d">Nomsa Dlamini</td><td class="d">09:20</td><td><span class="bd2 bd-ac">In class</span></td></tr>
+          </table>
+        </div>
+        <div class="c" style="border-left: 3px solid #E5463A;">
+          <h3>Safety protocol</h3>
+          <p class="sub" style="margin-top: 4px;">Children can only be checked out by their registered guardian. Photo ID required for walk-in pickups. All volunteers have completed safeguarding training.</p>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+</main>
+</body>
+</html>

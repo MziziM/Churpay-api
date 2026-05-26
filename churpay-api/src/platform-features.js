@@ -17,7 +17,7 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
   GROWTH: Object.freeze({
     code: "GROWTH",
     label: "Growth",
-    summary: "Everything in Starter, plus day-to-day church accounting, recurring giving, projects, and church life tools.",
+    summary: "Everything in Starter, plus day-to-day church accounting, payroll, recurring giving, projects, and church life tools.",
     features: Object.freeze([
       "Everything in Starter",
       "Edit and void expenses",
@@ -28,6 +28,7 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
       "Saved cards",
       "Bank statement import",
       "Budgets",
+      "Payroll",
       "Expense receipt attachments",
       "Annual financial summary",
       "Projects",
@@ -43,6 +44,7 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
     summary: "Everything in Growth, plus governance and advanced finance for larger churches and teams.",
     features: Object.freeze([
       "Everything in Growth",
+      "Payroll",
       "Audit log UI",
       "Bank reconciliation view",
       "Expense approval workflow",
@@ -59,6 +61,7 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
     summary: "Everything in Church+, plus custom reporting, migration, and support for large churches and networks.",
     features: Object.freeze([
       "Everything in Church+",
+      "Payroll",
       "VAT input tracking when needed",
       "Custom report packs",
       "Migration support",

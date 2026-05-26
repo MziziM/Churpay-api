@@ -1,0 +1,187 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]: C
+      - text: churpay
+    - heading "Cleaner member app direction." [level=1] [ref=e6]
+    - paragraph [ref=e7]: "Inspired by the soft fintech layout, but translated into Churpay: calm white surfaces, teal actions, minimal copy, and church-first giving."
+    - generic [ref=e8]:
+      - generic [ref=e11]: Less explanation, more immediate action.
+      - generic [ref=e14]: Church identity becomes the visual anchor.
+      - generic [ref=e17]: History, giving, and profile become light, clean rows.
+  - region "Churpay app concept screens" [ref=e18]:
+    - article [ref=e19]:
+      - generic [ref=e20]:
+        - generic [ref=e21]: 9:41
+        - generic [ref=e22]: ◼︎ ◼︎
+      - generic [ref=e23]:
+        - generic [ref=e24]:
+          - generic [ref=e25]: C
+          - generic [ref=e26]: ⌁
+        - paragraph [ref=e27]: Great Commission
+        - paragraph [ref=e28]: Giving profile
+        - generic [ref=e29]:
+          - generic [ref=e30]: GIVEN THIS MONTH
+          - generic [ref=e31]: R 2,450
+        - generic [ref=e32]:
+          - generic [ref=e33]:
+            - generic [ref=e34]: ＋
+            - text: Give
+          - generic [ref=e35]:
+            - generic [ref=e36]: "%"
+            - text: Tithe
+          - generic [ref=e37]:
+            - generic [ref=e38]: ↗
+            - text: External
+        - generic [ref=e39]:
+          - heading "Recent gifts" [level=3] [ref=e40]
+          - link "See all" [ref=e41] [cursor=pointer]:
+            - /url: "#"
+        - generic [ref=e42]:
+          - generic [ref=e43]:
+            - generic [ref=e44]: T
+            - generic [ref=e45]:
+              - strong [ref=e46]: Tithe
+              - generic [ref=e47]: Today · Ref CP-9241
+            - generic [ref=e48]: R850
+          - generic [ref=e49]:
+            - generic [ref=e50]: G
+            - generic [ref=e51]:
+              - strong [ref=e52]: General
+              - generic [ref=e53]: 28 Apr · Paystack
+            - generic [ref=e54]: R300
+          - generic [ref=e55]:
+            - generic [ref=e56]: B
+            - generic [ref=e57]:
+              - strong [ref=e58]: Building
+              - generic [ref=e59]: 21 Apr · Kiosk cash
+            - generic [ref=e60]: R1,300
+        - generic [ref=e61]:
+          - generic [ref=e62]:
+            - text: ⌂
+            - generic [ref=e63]: Home
+          - generic [ref=e64]:
+            - text: ＋
+            - generic [ref=e65]: Give
+          - generic [ref=e66]:
+            - text: ♡
+            - generic [ref=e67]: Life
+          - generic [ref=e68]:
+            - text: ●
+            - generic [ref=e69]: Profile
+    - article [ref=e70]:
+      - generic [ref=e71]:
+        - generic [ref=e72]: 9:41
+        - generic [ref=e73]: ◼︎ ◼︎
+      - generic [ref=e74]:
+        - generic [ref=e75]:
+          - generic [ref=e76]: ‹
+          - heading "Transactions" [level=2] [ref=e77]
+        - generic [ref=e78]:
+          - text: Search giving history
+          - generic [ref=e79]: ⌕
+        - paragraph [ref=e80]: Today
+        - generic [ref=e81]:
+          - generic [ref=e82]:
+            - generic [ref=e83]: ↑
+            - generic [ref=e84]:
+              - strong [ref=e85]: Tithe
+              - generic [ref=e86]: Great Commission
+            - generic [ref=e87]: R850
+          - generic [ref=e88]:
+            - generic [ref=e89]: ↑
+            - generic [ref=e90]:
+              - strong [ref=e91]: General fund
+              - generic [ref=e92]: Paystack · CP-9170
+            - generic [ref=e93]: R300
+        - paragraph [ref=e94]: April
+        - generic [ref=e95]:
+          - generic [ref=e96]:
+            - generic [ref=e97]: ↑
+            - generic [ref=e98]:
+              - strong [ref=e99]: Building fund
+              - generic [ref=e100]: Card ending 4082
+            - generic [ref=e101]: R1,300
+          - generic [ref=e102]:
+            - generic [ref=e103]: ✓
+            - generic [ref=e104]:
+              - strong [ref=e105]: Kiosk cash
+              - generic [ref=e106]: Confirmed by usher
+            - generic [ref=e107]: R150
+          - generic [ref=e108]:
+            - generic [ref=e109]: ↗
+            - generic [ref=e110]:
+              - strong [ref=e111]: External church
+              - generic [ref=e112]: Living Hope
+            - generic [ref=e113]: R220
+        - generic [ref=e114]:
+          - generic [ref=e115]:
+            - text: ⌂
+            - generic [ref=e116]: Home
+          - generic [ref=e117]:
+            - text: ≡
+            - generic [ref=e118]: History
+          - generic [ref=e119]:
+            - text: ＋
+            - generic [ref=e120]: Give
+          - generic [ref=e121]:
+            - text: ●
+            - generic [ref=e122]: Profile
+    - article [ref=e123]:
+      - generic [ref=e124]:
+        - generic [ref=e125]: 9:41
+        - generic [ref=e126]: ◼︎ ◼︎
+      - generic [ref=e127]:
+        - generic [ref=e128]:
+          - generic [ref=e129]: ‹
+          - generic [ref=e130]: ⚙
+        - generic [ref=e131]:
+          - generic [ref=e132]: M
+          - heading "Mzwakhe" [level=2] [ref=e133]
+          - paragraph [ref=e134]: Great Commission · Member
+        - generic [ref=e135]:
+          - generic [ref=e136]:
+            - generic [ref=e137]: C
+            - generic [ref=e138]:
+              - strong [ref=e139]: Church profile
+              - generic [ref=e140]: Giving, membership, church logo
+            - generic [ref=e141]: ›
+          - generic [ref=e142]:
+            - generic [ref=e143]: ⇄
+            - generic [ref=e144]:
+              - strong [ref=e145]: Switch church
+              - generic [ref=e146]: Search church name first
+            - generic [ref=e147]: ›
+          - generic [ref=e148]:
+            - generic [ref=e149]: ●
+            - generic [ref=e150]:
+              - strong [ref=e151]: Saved method
+              - generic [ref=e152]: Visa ending 4082
+            - generic [ref=e153]: ›
+          - generic [ref=e154]:
+            - generic [ref=e155]: 🔒
+            - generic [ref=e156]:
+              - strong [ref=e157]: Privacy and security
+              - generic [ref=e158]: Biometric login enabled
+            - generic [ref=e159]: ›
+        - button "Sign out" [ref=e160]
+    - article [ref=e161]:
+      - generic [ref=e162]:
+        - generic [ref=e163]: 9:41
+        - generic [ref=e164]: ◼︎ ◼︎
+      - generic [ref=e165]:
+        - heading "Welcome back" [level=2] [ref=e166]
+        - paragraph [ref=e167]: Enter your PIN or use biometrics.
+        - button "Unlock Churpay" [ref=e173]
+        - generic [ref=e174]:
+          - generic [ref=e175]: "1"
+          - generic [ref=e176]: "2"
+          - generic [ref=e177]: "3"
+          - generic [ref=e178]: "4"
+          - generic [ref=e179]: "5"
+          - generic [ref=e180]: "6"
+          - generic [ref=e181]: "7"
+          - generic [ref=e182]: "8"
+          - generic [ref=e183]: "9"
+          - generic [ref=e185]: "0"
+          - generic [ref=e186]: ⌫

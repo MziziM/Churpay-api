@@ -1,0 +1,134 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - navigation [ref=e4]:
+      - img "ChurPay logo" [ref=e5]
+      - generic [ref=e6]:
+        - generic [ref=e7]: Product
+        - generic [ref=e8]: Church Life
+        - generic [ref=e9]: Giving
+        - generic [ref=e10]: Pricing
+      - generic [ref=e11]:
+        - button "Log in" [ref=e12]
+        - button "Start onboarding" [ref=e13]
+    - generic [ref=e14]:
+      - generic [ref=e15]:
+        - generic [ref=e16]: Brand ID direction
+        - heading "White space, serious trust, teal action." [level=1] [ref=e17]
+        - paragraph [ref=e18]: "This direction makes ChurPay feel cleaner and more mature. The charcoal becomes the trust anchor, white gives the product breathing room, and teal is reserved for the moments that matter: give, check in, approve, send."
+        - generic [ref=e19]:
+          - button "View app direction" [ref=e20]
+          - generic [ref=e21]: Logo 1 as the main public mark
+      - complementary [ref=e22]:
+        - img "ChurPay dark logo" [ref=e23]
+        - generic [ref=e24]:
+          - paragraph [ref=e25]: One operating layer for giving, care, and Sunday flow.
+          - generic [ref=e26]:
+            - generic [ref=e27]: Member app
+            - strong [ref=e28]: simple weekly habits
+          - generic [ref=e29]:
+            - generic [ref=e30]: Pastor tools
+            - strong [ref=e31]: what needs attention
+          - generic [ref=e32]:
+            - generic [ref=e33]: Finance
+            - strong [ref=e34]: payments that reconcile
+    - generic [ref=e35]:
+      - generic [ref=e37]:
+        - generic [ref=e38]:
+          - generic [ref=e39]: 9:41
+          - generic [ref=e40]: ▮
+        - generic [ref=e41]:
+          - img "ChurPay" [ref=e42]
+          - generic [ref=e43]: S
+        - heading "Good morning, Sarah" [level=2] [ref=e44]:
+          - text: Good morning,
+          - text: Sarah
+        - paragraph [ref=e45]: Grace Fellowship · Cape Town
+        - generic [ref=e46]:
+          - generic [ref=e47]: Total given · 2026
+          - generic [ref=e48]: R12,400
+          - generic [ref=e49]: R 2,400 this month
+        - generic [ref=e50]:
+          - generic [ref=e51]: Give now
+          - generic [ref=e52]: ›
+        - generic [ref=e53]: Recent giving
+        - generic [ref=e54]:
+          - generic [ref=e55]:
+            - generic [ref=e57]:
+              - generic [ref=e58]: General Tithe
+              - generic [ref=e59]: Today · Card
+            - generic [ref=e60]: R 800
+          - generic [ref=e61]:
+            - generic [ref=e63]:
+              - generic [ref=e64]: Building Fund
+              - generic [ref=e65]: 28 Apr · EFT
+            - generic [ref=e66]: R 1,200
+          - generic [ref=e67]:
+            - generic [ref=e69]:
+              - generic [ref=e70]: Special Offering
+              - generic [ref=e71]: 20 Apr · Card
+            - generic [ref=e72]: R 400
+      - generic [ref=e74]:
+        - generic [ref=e75]:
+          - generic [ref=e76]: 9:41
+          - generic [ref=e77]: ▮
+        - generic [ref=e78]:
+          - generic [ref=e79]: ‹
+          - strong [ref=e80]: Give
+        - generic [ref=e81]:
+          - generic [ref=e82]: Fund
+          - generic [ref=e83]:
+            - generic [ref=e84]: General Tithe
+            - generic [ref=e85]: ⌄
+        - generic [ref=e86]:
+          - generic [ref=e87]: Amount
+          - generic [ref=e88]: R800
+        - generic [ref=e89]:
+          - generic [ref=e90]: Once
+          - generic [ref=e91]: Weekly
+          - generic [ref=e92]: Monthly
+        - generic [ref=e93]:
+          - generic [ref=e94]: "1"
+          - generic [ref=e95]: "2"
+          - generic [ref=e96]: "3"
+          - generic [ref=e97]: "4"
+          - generic [ref=e98]: "5"
+          - generic [ref=e99]: "6"
+          - generic [ref=e100]: "7"
+          - generic [ref=e101]: "8"
+          - generic [ref=e102]: "9"
+          - generic [ref=e104]: "0"
+          - generic [ref=e105]: ⌫
+        - button "Confirm gift · R 800" [ref=e106]
+      - generic [ref=e107]:
+        - generic [ref=e113]:
+          - img "ChurPay" [ref=e114]
+          - heading "Church onboarding that feels credible." [level=3] [ref=e115]
+          - paragraph [ref=e116]: Bank proof, Paystack readiness, church logo, first funds, and invite admin in one guided path.
+        - generic [ref=e117]:
+          - generic [ref=e118]:
+            - strong [ref=e119]: Admin finance
+            - generic [ref=e120]: Live view
+          - heading "Reconciliation without visual noise." [level=3] [ref=e121]
+          - generic [ref=e122]:
+            - generic [ref=e123]:
+              - generic [ref=e124]: R 42k
+              - text: This month
+            - generic [ref=e125]:
+              - generic [ref=e126]: "38"
+              - text: Donors
+            - generic [ref=e127]:
+              - generic [ref=e128]: R 8.1k
+              - text: Cash
+            - generic [ref=e129]:
+              - generic [ref=e130]: "3"
+              - text: Needs review
+    - generic [ref=e132]:
+      - generic [ref=e133]:
+        - heading "What this brand ID does well" [level=4] [ref=e134]
+        - paragraph [ref=e135]: It moves ChurPay away from “dark SaaS” and into a quieter financial-services feel. The big circle logo gives the brand a memorable stamp, while the app becomes lighter, flatter, and easier to trust.
+      - generic [ref=e136]:
+        - heading "Where teal should live" [level=4] [ref=e137]
+        - paragraph [ref=e138]: "Use `#09a895` for primary actions, active nav, dots, status, confirmations, and progress. Do not overuse it as a full background except for brand moments or splash assets."
+      - generic [ref=e139]:
+        - heading "One risk to solve" [level=4] [ref=e140]
+        - paragraph [ref=e141]: The full wordmark is too wide for app icons and notification marks. We would need a simplified circular C/icon mark that keeps the charcoal background and teal identity.

@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Strip the AI off your fintech — make it human</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FAFAF9;
+    --card: #FFFFFF;
+    --ink: #0A0A0A;
+    --fg-mid: rgba(10,10,10,0.62);
+    --fg-low: rgba(10,10,10,0.40);
+    --line: rgba(10,10,10,0.08);
+    --teal: #0BA896;
+    --teal-soft: rgba(11,168,150,0.10);
+    --red: #C8472E;
+    --red-soft: rgba(200,71,46,0.10);
+
+    /* The thing we're calling out */
+    --paypath-blue: #2F6FED;
+    --paypath-blue-soft: rgba(47,111,237,0.12);
+    --paypath-bg: #F7F8FB;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Geist',system-ui,sans-serif; -webkit-font-smoothing:antialiased;
+    line-height:1.55; font-feature-settings:'ss01','cv11';
+  }
+  ::selection{background:var(--teal);color:#fff}
+
+  /* ── chrome ── */
+  header.top{
+    border-bottom:1px solid var(--line); padding:18px 32px;
+    display:flex; justify-content:space-between; align-items:center;
+    background:rgba(250,250,249,0.85); backdrop-filter:blur(20px);
+    position:sticky; top:0; z-index:50;
+  }
+  .mark{display:flex;align-items:center;gap:14px;font-weight:700;letter-spacing:-0.01em}
+  .mark .v{
+    display:inline-block;width:22px;height:22px;border:1.6px solid currentColor;border-right-color:transparent;
+    border-radius:50%;position:relative;transform:rotate(-30deg);color:var(--teal);
+  }
+  .mark .v::after{
+    content:"";position:absolute;right:-2px;top:-1px;width:8px;height:8px;
+    border-top:1.6px solid currentColor;border-right:1.6px solid currentColor;transform:rotate(45deg);
+  }
+  .top nav{font-size:13px;color:var(--fg-mid);font-weight:500}
+
+  /* ── hero ── */
+  .hero{
+    max-width:1180px;margin:0 auto;padding:96px 32px 72px;
+  }
+  .overline{
+    font-family:'Geist Mono',monospace; font-size:11px; letter-spacing:0.18em;
+    text-transform:uppercase; color:var(--teal); margin-bottom:32px;
+    display:flex;align-items:center;gap:14px;
+  }
+  .overline::before{content:"";width:36px;height:1px;background:var(--teal)}
+  .hero h1{
+    font-size:clamp(48px,7vw,92px); line-height:0.96; letter-spacing:-0.04em;
+    font-weight:700; margin:0; max-width:1000px;
+  }
+  .hero h1 em{font-style:italic;color:var(--teal);font-weight:600}
+  .hero h1 .strike{
+    color:var(--fg-low);text-decoration:line-through;
+    text-decoration-thickness:2px;text-decoration-color:rgba(10,10,10,0.18);
+    font-style:italic;font-weight:600;
+  }
+  .hero p{
+    margin-top:32px;color:var(--fg-mid);font-size:17px;line-height:1.65;max-width:680px;
+  }
+
+  /* ── sections ── */
+  section{padding:80px 32px;border-top:1px solid var(--line)}
+  .wrap{max-width:1180px;margin:0 auto}
+
+  .sec-head{
+    display:flex; align-items:flex-end; justify-content:space-between; gap:48px;
+    margin-bottom:48px; padding-bottom:28px; border-bottom:1px solid var(--line);
+  }
+  .sec-head .num{
+    font-family:'Geist Mono',monospace;font-weight:500;font-size:11px;
+    color:var(--teal); letter-spacing:0.12em; margin-bottom:14px;
+  }
+  .sec-head h2{
+    font-size:clamp(36px,4.5vw,64px); line-height:0.98; letter-spacing:-0.035em;
+    font-weight:700; margin:0; max-width:780px;
+  }
+  .sec-head h2 em{font-style:italic;color:var(--teal);font-weight:600}
+  .sec-head .right{color:var(--fg-mid);font-size:14px;line-height:1.65;max-width:340px}
+
+  /* ── tell card ── */
+  .tell{
+    display:grid; grid-template-columns:1fr 1fr; gap:0;
+    border:1px solid var(--line); border-radius:24px; overflow:hidden;
+    margin-bottom:24px;
+  }
+  .tell-side{padding:36px 36px 40px}
+  .tell-side.bad{background:#FBFAF9; border-right:1px solid var(--line); position:relative}
+  .tell-side.bad::after{
+    content:"AI tell";
+    position:absolute;top:24px;right:24px;
+    font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:0.1em;
+    color:var(--red);background:var(--red-soft);
+    padding:4px 10px;border-radius:4px;border:1px solid rgba(200,71,46,0.20);
+  }
+  .tell-side.good{background:var(--card); position:relative}
+  .tell-side.good::after{
+    content:"Human";
+    position:absolute;top:24px;right:24px;
+    font-family:'Geist Mono',monospace;font-size:10px;letter-spacing:0.1em;
+    color:var(--teal);background:var(--teal-soft);
+    padding:4px 10px;border-radius:4px;border:1px solid rgba(11,168,150,0.25);
+  }
+  .tell-lbl{
+    font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:0.06em;
+    color:var(--fg-low);text-transform:uppercase;font-weight:500;margin-bottom:20px;
+  }
+  .tell-body{margin-top:20px}
+  .tell-body p{font-size:14px;line-height:1.65;color:var(--fg-mid);margin:0}
+  .tell-body p + p{margin-top:8px}
+  .tell-body strong{color:var(--ink);font-weight:600}
+
+  /* ── mini-phone mock ── */
+  .phone{
+    width:100%; max-width:240px; margin:0 auto 12px;
+    background:var(--card); border-radius:24px; padding:18px 16px 16px;
+    border:1px solid var(--line);
+  }
+  .phone.bad{background:var(--paypath-bg); border-color:rgba(47,111,237,0.10)}
+  .phone-bar{display:flex;justify-content:space-between;font-size:9px;font-weight:700;color:var(--fg-mid);margin-bottom:12px}
+
+  /* tell 1 — greeting */
+  .greet-bad{font-size:18px;font-weight:700;letter-spacing:-0.02em;margin-bottom:4px}
+  .greet-bad .time{color:var(--paypath-blue)}
+  .greet-good{font-size:15px;font-weight:600;color:var(--ink);letter-spacing:-0.015em;line-height:1.3}
+  .greet-good .em{color:var(--teal);font-style:italic}
+  .greet-sub{font-size:11px;color:var(--fg-mid);margin-top:6px;line-height:1.5}
+
+  /* tell 2 — three blue circles */
+  .three-circles{display:flex;justify-content:center;gap:14px;margin:14px 0}
+  .three-circles .circ{
+    width:46px;height:46px;border-radius:50%;background:var(--paypath-blue);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;
+  }
+  .three-circles .lbl{font-size:9px;font-weight:600;color:var(--fg-mid);text-align:center;margin-top:4px}
+  .single-cta{
+    width:100%;height:42px;border-radius:999px;background:var(--teal);color:#fff;
+    display:flex;align-items:center;justify-content:space-between;padding:0 16px;
+    font-size:13px;font-weight:700;letter-spacing:-0.01em;margin:14px 0 4px;
+  }
+  .single-cta .arr{
+    width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,0.2);
+    display:flex;align-items:center;justify-content:center;font-size:11px;
+  }
+
+  /* tell 3 — fake transactions */
+  .tx-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:11px}
+  .tx-row:last-child{border-bottom:0}
+  .tx-name{font-weight:600;color:var(--ink);letter-spacing:-0.01em}
+  .tx-meta{font-size:9px;color:var(--fg-low);font-weight:500;margin-top:2px}
+  .tx-amt{font-family:'Geist Mono',monospace;font-size:11px;font-weight:600;color:var(--ink)}
+  .tx-amt.in{color:var(--teal)}
+  .tx-amt.out{color:var(--ink)}
+
+  /* tell 4 — fake donut */
+  .donut-bad{
+    width:100px;height:100px;margin:14px auto;border-radius:50%;
+    background:conic-gradient(var(--paypath-blue) 0% 46%, #2DD4BF 46% 98%, #FCD34D 98% 100%);
+    position:relative;
+  }
+  .donut-bad::after{
+    content:"";position:absolute;inset:18px;border-radius:50%;background:var(--paypath-bg);
+  }
+  .donut-legend{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:9px}
+  .donut-legend .l{display:flex;align-items:center;gap:4px}
+  .donut-legend .dot{width:6px;height:6px;border-radius:50%}
+
+  .trend-good{padding:14px 0}
+  .trend-good .num{font-size:32px;font-weight:800;letter-spacing:-0.04em;line-height:1;color:var(--ink)}
+  .trend-good .num em{color:var(--teal);font-style:normal}
+  .trend-good .lbl{font-family:'Geist Mono',monospace;font-size:9px;color:var(--fg-low);letter-spacing:0.08em;text-transform:uppercase;margin-top:6px}
+  .trend-good .delta{font-size:11px;color:var(--fg-mid);margin-top:10px;font-weight:500;line-height:1.5}
+  .trend-good .delta strong{color:var(--ink);font-weight:600}
+
+  /* tell 5 — numpad */
+  .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:8px 0}
+  .numpad .key{
+    height:30px;border-radius:8px;background:var(--card);border:1px solid var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:14px;font-weight:600;color:var(--ink);
+  }
+  .numpad.bad .key{background:#fff;border:none;flex-direction:column}
+  .numpad.bad .key .ltr{font-size:7px;color:var(--fg-low);font-weight:600;letter-spacing:0.1em;margin-top:1px}
+  .numpad.good .key{background:transparent;border:none;font-size:18px;font-weight:500}
+
+  /* tell 6 — profile menu */
+  .menu-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:11px;color:var(--ink)}
+  .menu-row:last-child{border-bottom:0}
+  .menu-row .ic{width:18px;height:18px;border-radius:5px;background:var(--paypath-blue-soft);flex-shrink:0}
+  .menu-row.danger{color:var(--red)}
+  .menu-good-h{font-family:'Geist Mono',monospace;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:var(--fg-low);font-weight:600;margin:10px 0 4px}
+  .menu-good-h:first-child{margin-top:0}
+  .menu-good-row{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;font-size:11.5px;font-weight:500;color:var(--ink)}
+  .menu-good-row .meta{font-family:'Geist Mono',monospace;font-size:9px;color:var(--fg-low)}
+
+  /* ── voice rules ── */
+  .rules{
+    display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:32px;
+  }
+  .rule{
+    border:1px solid var(--line);border-radius:18px;padding:32px 28px 28px;
+    background:var(--card);position:relative;
+  }
+  .rule .num{
+    font-family:'Geist Mono',monospace;font-size:11px;color:var(--teal);
+    letter-spacing:0.12em;font-weight:600;margin-bottom:8px;
+  }
+  .rule h4{
+    font-size:20px;letter-spacing:-0.02em;font-weight:700;margin:0 0 10px;
+  }
+  .rule h4 em{font-style:italic;color:var(--teal);font-weight:600}
+  .rule p{font-size:13.5px;color:var(--fg-mid);line-height:1.6;margin:0}
+  .rule .quote{
+    font-family:'Geist',sans-serif;font-style:italic;font-size:14px;color:var(--ink);
+    border-left:2px solid var(--teal); padding-left:14px;margin-top:14px;line-height:1.5;
+  }
+  .rule .quote em{color:var(--teal);font-style:italic}
+  .rule .quote .strike{color:var(--fg-low);text-decoration:line-through}
+
+  /* ── final ── */
+  .final{
+    padding:120px 32px; text-align:center; background:var(--ink); color:#fff;
+    border-top:0;
+  }
+  .final h2{
+    font-size:clamp(48px,6vw,80px);line-height:0.95;letter-spacing:-0.035em;
+    color:#fff;font-weight:700;margin:0 auto 20px;max-width:900px;
+  }
+  .final h2 em{color:var(--teal);font-style:italic;font-weight:600}
+  .final p{
+    color:rgba(255,255,255,0.62);font-size:16px;line-height:1.65;max-width:540px;margin:0 auto;
+  }
+
+  @media (max-width:880px){
+    .tell{grid-template-columns:1fr}
+    .tell-side.bad{border-right:0;border-bottom:1px solid var(--line)}
+    .rules{grid-template-columns:1fr}
+    .sec-head{flex-direction:column;align-items:flex-start;gap:14px}
+  }
+</style>
+</head>
+<body>
+
+  <header class="top">
+    <div class="mark"><span class="v"></span> ChurPay · Brand voice playbook</div>
+    <nav>Strip the AI · 6 tells, 6 fixes</nav>
+  </header>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="overline">Brief · Internal · For the team</div>
+    <h1>
+      <span class="strike">Good afternoon, Lizzie.</span><br/>
+      Make it sound like<br/>
+      <em>somebody actually wrote it.</em>
+    </h1>
+    <p>The PayPath template you sent is a perfect fingerprint of an AI-assisted fintech mockup. None of the individual choices are wrong — but stacked together they read as <i>nobody in particular built this for nobody in particular</i>. Below: six specific tells, what they signal, and how we strip them out of ChurPay so the app feels like it was built by humans for South African churches.</p>
+  </div>
+
+  <!-- TELL 01 — TIME-OF-DAY GREETING -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="num">01 / GREETING</div>
+          <h2>"Good afternoon"<br/>is a <em>tell</em>.</h2>
+        </div>
+        <div class="right">A dynamic time-of-day greeting is the most overused fintech mockup pattern of the last six years. Every template ships with it. It says nothing the user can't see from their own clock. Worse — it pretends to know them while saying nothing about them.</div>
+      </div>
+
+      <div class="tell">
+        <div class="tell-side bad">
+          <div class="tell-lbl">PayPath</div>
+          <div class="phone bad">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div class="greet-bad"><span class="time">Good Afternoon,</span> Lizzie</div>
+            <div class="greet-sub">Please enter your pin</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px">
+              <div style="height:34px;border-radius:8px;background:#fff;border:1px solid var(--line)"></div>
+              <div style="height:34px;border-radius:8px;background:#fff;border:1px solid var(--line)"></div>
+              <div style="height:34px;border-radius:8px;background:#fff;border:1px solid var(--line)"></div>
+              <div style="height:34px;border-radius:8px;background:#fff;border:1px solid var(--line)"></div>
+            </div>
+          </div>
+          <div class="tell-body">
+            <p>The greeting changes by hour. The user already has a phone clock. The greeting tells you nothing you didn't already know.</p>
+            <p>Worse — <strong>"Lizzie"</strong> is a placeholder name that survives into screenshots, brand decks, and investor pitches. It signals: this design has never met a real user.</p>
+          </div>
+        </div>
+
+        <div class="tell-side good">
+          <div class="tell-lbl">ChurPay</div>
+          <div class="phone">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div class="greet-good">
+              <span class="em">Sunday, 11 May.</span><br/>
+              The doors open at 09:00.
+            </div>
+            <div class="greet-sub">Tap your PIN to check in.</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px">
+              <div style="height:34px;border-radius:8px;background:var(--bg);border:1px solid var(--line)"></div>
+              <div style="height:34px;border-radius:8px;background:var(--bg);border:1px solid var(--line)"></div>
+              <div style="height:34px;border-radius:8px;background:var(--bg);border:1px solid var(--line)"></div>
+              <div style="height:34px;border-radius:8px;background:var(--bg);border:1px solid var(--line)"></div>
+            </div>
+          </div>
+          <div class="tell-body">
+            <p>Don't greet the user. <strong>Tell them where they are in time.</strong> "Sunday 11 May" is specific to the moment. "The doors open at 09:00" is specific to ChurPay.</p>
+            <p>The screen now answers a question the user actually has — <i>am I on time?</i> — instead of saying hello.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TELL 02 — THREE BLUE CIRCLES -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="num">02 / ACTIONS</div>
+          <h2>Three circles<br/>is a <em>furniture move</em>.</h2>
+        </div>
+        <div class="right">Withdraw / Transfer / Deposit. Send / Request / Pay. Three circles in a row, brand colour, with a label below. This is fintech mockup furniture. It hides the hierarchy: which one does the user actually want, on this screen, right now?</div>
+      </div>
+
+      <div class="tell">
+        <div class="tell-side bad">
+          <div class="tell-lbl">PayPath</div>
+          <div class="phone bad">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div style="font-size:9px;color:var(--fg-mid);font-weight:600">Account Balance</div>
+            <div style="font-size:22px;font-weight:800;letter-spacing:-0.04em">£25,000<sup style="font-size:11px;font-weight:600">.00</sup></div>
+            <div class="three-circles">
+              <div>
+                <div class="circ">↓</div>
+                <div class="lbl">Withdraw</div>
+              </div>
+              <div>
+                <div class="circ">→</div>
+                <div class="lbl">Transfer</div>
+              </div>
+              <div>
+                <div class="circ">↑</div>
+                <div class="lbl">Deposit</div>
+              </div>
+            </div>
+            <div style="font-size:9px;font-weight:600;color:var(--fg-mid);margin-top:10px">Recent Transactions</div>
+          </div>
+          <div class="tell-body">
+            <p>Three equal-weight circles say: "all of these are equally likely." Statistically, they aren't — most home-screen taps go to one verb.</p>
+            <p>The pattern also assumes you have <strong>three</strong> primary actions. Most fintechs have one (transfer / pay / give). The circle row exists to fill space, not to drive action.</p>
+          </div>
+        </div>
+
+        <div class="tell-side good">
+          <div class="tell-lbl">ChurPay</div>
+          <div class="phone">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div style="font-family:'Geist Mono',monospace;font-size:9px;color:var(--teal);letter-spacing:0.1em;font-weight:600;text-transform:uppercase">This Sunday's offering</div>
+            <div style="font-size:32px;font-weight:800;letter-spacing:-0.045em;line-height:1;margin-top:6px">R 4,250<span style="font-size:14px;font-weight:600;color:var(--fg-low)">.00</span></div>
+            <div style="font-size:11px;color:var(--fg-mid);margin-top:6px;line-height:1.5">Across 24 gifts so far. Pastor Tumi's <strong style="color:var(--ink);font-weight:600">tithe goal</strong> is R 6,000.</div>
+            <div class="single-cta">
+              <span>Give now</span>
+              <span class="arr">→</span>
+            </div>
+            <div style="font-size:10px;font-weight:500;color:var(--fg-mid);text-align:center">or <span style="color:var(--teal);font-weight:600">view your giving history</span></div>
+          </div>
+          <div class="tell-body">
+            <p><strong>One verb.</strong> Give. Everything else (history, recurring, statements) is a text link or a tab — not a peer to the verb.</p>
+            <p>The Rand value above the button isn't the user's balance. It's <strong>the church's offering this Sunday</strong>. Transforms a wallet screen into a community moment.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TELL 03 — RANDOM TRANSACTION DATA -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="num">03 / DATA</div>
+          <h2>"Bisi Fashola"<br/>didn't <em>send you anything</em>.</h2>
+        </div>
+        <div class="right">Random vendor strings — Uber Eats, Lidl, Stagecoach Bus, Bisi Fashola, EY Bus — are placeholder names. They tell no story. A real transaction list reveals lifestyle, time, geography, relationship. A placeholder list reveals nothing because nothing is real.</div>
+      </div>
+
+      <div class="tell">
+        <div class="tell-side bad">
+          <div class="tell-lbl">PayPath</div>
+          <div class="phone bad">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div style="font-size:11px;font-weight:700;color:var(--paypath-blue);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">Today</div>
+            <div class="tx-row">
+              <div><div class="tx-name">Uber Eats</div></div>
+              <div class="tx-amt out">£10⁰⁰</div>
+            </div>
+            <div class="tx-row">
+              <div><div class="tx-name">Judie Jones</div></div>
+              <div class="tx-amt in">£120⁰⁰</div>
+            </div>
+            <div class="tx-row">
+              <div><div class="tx-name">Andy Water</div></div>
+              <div class="tx-amt out">£20⁰⁰</div>
+            </div>
+            <div class="tx-row">
+              <div><div class="tx-name">Lidl Store</div></div>
+              <div class="tx-amt out">£32⁰⁰</div>
+            </div>
+            <div class="tx-row">
+              <div><div class="tx-name">EY Bus</div></div>
+              <div class="tx-amt out">£4⁰⁰</div>
+            </div>
+            <div class="tx-row">
+              <div><div class="tx-name">Bisi Fashola</div></div>
+              <div class="tx-amt in">£20⁰⁰</div>
+            </div>
+          </div>
+          <div class="tell-body">
+            <p>Cross-currency confusion ("£" with vendors that don't transact in pounds). Names that don't read as real people ("Andy Water"). No time stamps. No reasons.</p>
+            <p>The data is filler — its only job is to make the list look full.</p>
+          </div>
+        </div>
+
+        <div class="tell-side good">
+          <div class="tell-lbl">ChurPay</div>
+          <div class="phone">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div style="font-family:'Geist Mono',monospace;font-size:9px;font-weight:600;color:var(--fg-low);text-transform:uppercase;letter-spacing:0.10em;margin-bottom:8px">This Sunday · 11 May</div>
+            <div class="tx-row">
+              <div>
+                <div class="tx-name">Tithe</div>
+                <div class="tx-meta">Recurring · 1st of every month</div>
+              </div>
+              <div class="tx-amt out">R 2,500</div>
+            </div>
+            <div class="tx-row">
+              <div>
+                <div class="tx-name">Building fund</div>
+                <div class="tx-meta">Sandton extension · 87% there</div>
+              </div>
+              <div class="tx-amt out">R 750</div>
+            </div>
+            <div class="tx-row">
+              <div>
+                <div class="tx-name">Mama Khumalo</div>
+                <div class="tx-meta">Bursary appeal · for Lerato's matric</div>
+              </div>
+              <div class="tx-amt out">R 1,000</div>
+            </div>
+            <div class="tx-row">
+              <div>
+                <div class="tx-name">Section 18A receipt</div>
+                <div class="tx-meta">Available for download · April</div>
+              </div>
+              <div class="tx-amt" style="color:var(--teal)">PDF</div>
+            </div>
+          </div>
+          <div class="tell-body">
+            <p>Each row carries <strong>specificity that only this product could produce</strong>: a tithe, a fund with a percentage, a person with a story, a SARS-grade tax receipt.</p>
+            <p>Read this list and you know what ChurPay is. Read PayPath's list and you know nothing.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TELL 04 — DONUT CHART OF NOTHING -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="num">04 / CHARTS</div>
+          <h2>46 + 52 + 48<br/>doesn't <em>equal 100</em>.</h2>
+        </div>
+        <div class="right">PayPath's analytics screen has a donut: Expenses 46%, Income 52%, Savings 48%. Those numbers don't add to 100. The donut is decorative — it exists to make the screen look "data-rich." Real charts answer specific questions; decorative charts cover empty space.</div>
+      </div>
+
+      <div class="tell">
+        <div class="tell-side bad">
+          <div class="tell-lbl">PayPath</div>
+          <div class="phone bad">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div style="font-size:11px;font-weight:600;color:var(--fg-mid)">Analytics</div>
+            <div style="font-size:9px;color:var(--fg-low);margin-bottom:6px">January 2023</div>
+            <div class="donut-bad"></div>
+            <div class="donut-legend">
+              <div class="l"><span class="dot" style="background:var(--paypath-blue)"></span><span>Expenses 46%</span></div>
+              <div class="l"><span class="dot" style="background:#2DD4BF"></span><span>Income 52%</span></div>
+              <div class="l"><span class="dot" style="background:#FCD34D"></span><span>Savings 48%</span></div>
+            </div>
+          </div>
+          <div class="tell-body">
+            <p>46 + 52 + 48 = 146. The percentages literally cannot coexist on the same pie. Nobody on the design team noticed because <strong>the chart isn't there to be read</strong>. It's there to look like analytics.</p>
+            <p>Decorative charts are the donut equivalent of lorem ipsum.</p>
+          </div>
+        </div>
+
+        <div class="tell-side good">
+          <div class="tell-lbl">ChurPay</div>
+          <div class="phone">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div class="trend-good">
+              <div style="font-family:'Geist Mono',monospace;font-size:9px;font-weight:600;color:var(--fg-low);letter-spacing:0.10em;text-transform:uppercase;margin-bottom:8px">Your giving · April 2026</div>
+              <div class="num">R <em>3,250</em></div>
+              <div class="lbl">across 4 gifts</div>
+              <div class="delta">
+                <strong>R 750 more</strong> than March. You've crossed your own annual giving from last year — <strong style="color:var(--teal)">on 11 May</strong>, six weeks earlier than 2025.
+              </div>
+              <div style="display:flex;gap:8px;margin-top:14px;height:32px;align-items:flex-end">
+                <div style="flex:1;background:var(--line);border-radius:3px;height:30%"></div>
+                <div style="flex:1;background:var(--line);border-radius:3px;height:55%"></div>
+                <div style="flex:1;background:var(--line);border-radius:3px;height:42%"></div>
+                <div style="flex:1;background:var(--line);border-radius:3px;height:68%"></div>
+                <div style="flex:1;background:var(--teal);border-radius:3px;height:90%"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-family:'Geist Mono',monospace;font-size:8px;color:var(--fg-low);margin-top:4px">
+                <span>DEC</span><span>JAN</span><span>FEB</span><span>MAR</span><span>APR</span>
+              </div>
+            </div>
+          </div>
+          <div class="tell-body">
+            <p>One number. <strong>One change story</strong> ("R 750 more than March"). One trend bar. The screen says: here's where you are, here's how you got here, here's what's interesting.</p>
+            <p>No pie. No donut. No legend. Real charts <strong>answer the question the user came with</strong>; decorative charts answer none.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TELL 05 — DIALER NUMPAD -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="num">05 / NUMPAD</div>
+          <h2>This isn't a <em>phone</em>.<br/>Drop the ABC.</h2>
+        </div>
+        <div class="right">PayPath's numpads have ABC, DEF, GHI under each digit — phone-dialer letter assignments from 1995 voicemail menus. There's no reason for a fintech numpad to carry them. They're decoration that costs visual real estate and signals "I copied a phone."</div>
+      </div>
+
+      <div class="tell">
+        <div class="tell-side bad">
+          <div class="tell-lbl">PayPath</div>
+          <div class="phone bad">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div style="font-size:13px;font-weight:600;text-align:center;margin:8px 0 14px">Enter PIN</div>
+            <div class="numpad bad">
+              <div class="key"><span>1</span></div>
+              <div class="key"><span>2</span><span class="ltr">ABC</span></div>
+              <div class="key"><span>3</span><span class="ltr">DEF</span></div>
+              <div class="key"><span>4</span><span class="ltr">GHI</span></div>
+              <div class="key"><span>5</span><span class="ltr">JKL</span></div>
+              <div class="key"><span>6</span><span class="ltr">MNO</span></div>
+              <div class="key"><span>7</span><span class="ltr">PQRS</span></div>
+              <div class="key"><span>8</span><span class="ltr">TUV</span></div>
+              <div class="key"><span>9</span><span class="ltr">WXYZ</span></div>
+            </div>
+          </div>
+          <div class="tell-body">
+            <p>The user is entering a four-digit PIN, or a Rand amount. There is no scenario in this app where they need <strong>letters mapped to digits</strong>.</p>
+            <p>Every pixel of "ABC DEF GHI" is borrowed visual furniture from a touch-tone phone. It costs space and adds nothing.</p>
+          </div>
+        </div>
+
+        <div class="tell-side good">
+          <div class="tell-lbl">ChurPay</div>
+          <div class="phone">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div style="font-family:'Geist Mono',monospace;font-size:9px;color:var(--teal);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">You are giving</div>
+            <div style="font-size:36px;font-weight:800;letter-spacing:-0.05em;line-height:1">R <span style="color:var(--ink)">500</span></div>
+            <div class="numpad good" style="margin-top:14px">
+              <div class="key">1</div>
+              <div class="key">2</div>
+              <div class="key">3</div>
+              <div class="key">4</div>
+              <div class="key">5</div>
+              <div class="key">6</div>
+              <div class="key">7</div>
+              <div class="key">8</div>
+              <div class="key">9</div>
+              <div class="key" style="color:var(--teal);font-size:14px">·</div>
+              <div class="key">0</div>
+              <div class="key" style="color:var(--teal);font-size:14px">⌫</div>
+            </div>
+          </div>
+          <div class="tell-body">
+            <p>Just numbers. Plus a decimal and a backspace in teal so the user knows which keys are <strong>destructive vs additive</strong>.</p>
+            <p>The room saved by killing the dialer letters becomes the hero amount above. <strong>The amount is the page</strong>; the keys are tools.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TELL 06 — GENERIC PROFILE MENU -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="num">06 / PROFILE</div>
+          <h2>Every profile menu<br/>is the <em>same menu</em>.</h2>
+        </div>
+        <div class="right">Personal Details / My Cards / Withdrawal Details / Notifications / Privacy and Security / Customer Support / Close Account / Log Out. PayPath, Coinpay, Monzo's first version, every fintech tutorial — same eight items, same order, same identical icon-and-chevron rows. The order is the tell.</div>
+      </div>
+
+      <div class="tell">
+        <div class="tell-side bad">
+          <div class="tell-lbl">PayPath</div>
+          <div class="phone bad">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div style="text-align:center;margin:8px 0 14px">
+              <div style="width:50px;height:50px;border-radius:50%;background:var(--paypath-blue-soft);margin:0 auto 6px"></div>
+              <div style="font-size:13px;font-weight:700">Lizzie Ayuba</div>
+            </div>
+            <div class="menu-row"><div class="ic"></div>Personal Details</div>
+            <div class="menu-row"><div class="ic"></div>My Cards</div>
+            <div class="menu-row"><div class="ic"></div>Withdrawal Details</div>
+            <div class="menu-row"><div class="ic"></div>Notifications</div>
+            <div class="menu-row"><div class="ic"></div>Privacy and Security</div>
+            <div class="menu-row"><div class="ic"></div>Customer Support</div>
+            <div class="menu-row danger"><div class="ic" style="background:var(--red-soft)"></div>Log Out</div>
+          </div>
+          <div class="tell-body">
+            <p>Eight rows, identical visual weight, identical icon style, alphabetical-ish order. The menu is <strong>indistinguishable</strong> from any other fintech profile menu.</p>
+            <p>"Withdrawal Details" alongside "Customer Support" alongside "Privacy" — these are different categories of thought. Flattening them is the tell.</p>
+          </div>
+        </div>
+
+        <div class="tell-side good">
+          <div class="tell-lbl">ChurPay</div>
+          <div class="phone">
+            <div class="phone-bar"><span>9:41</span><span>●●●</span></div>
+            <div style="margin-bottom:14px">
+              <div style="font-size:13px;font-weight:700;letter-spacing:-0.015em">Sipho Mabunda</div>
+              <div style="font-size:10px;color:var(--fg-mid);margin-top:2px">Member at Grace Fellowship · joined 2024</div>
+            </div>
+
+            <div class="menu-good-h">Your giving</div>
+            <div class="menu-good-row"><span>Recurring tithe</span><span class="meta">R 500 · monthly</span></div>
+            <div class="menu-good-row"><span>Saved cards</span><span class="meta">2 · Capitec · Standard</span></div>
+            <div class="menu-good-row"><span>Section 18A</span><span class="meta">2025 · ready</span></div>
+
+            <div class="menu-good-h">Your church</div>
+            <div class="menu-good-row"><span>Switch church</span><span class="meta">3 nearby</span></div>
+            <div class="menu-good-row"><span>Notifications</span><span class="meta">on</span></div>
+
+            <div class="menu-good-h">Account</div>
+            <div class="menu-good-row"><span>Sign out</span><span class="meta" style="color:var(--red)">→</span></div>
+          </div>
+          <div class="tell-body">
+            <p>Three groups: <strong>Your giving · Your church · Account</strong>. Each row carries a tiny meta on the right that means something — "R 500 monthly," "ready," "3 nearby." The user can answer questions <strong>without tapping in</strong>.</p>
+            <p>"Sign out" is a row, not a giant red button. We're not designing a kill switch.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VOICE RULES -->
+  <section>
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="num">07 / RULES</div>
+          <h2>Five voice rules.<br/>Tape them <em>to the wall</em>.</h2>
+        </div>
+        <div class="right">After every screen draft, run it through these. If it fails one, you're shipping a PayPath tell. The rules don't tell you what to write — they tell you what to delete.</div>
+      </div>
+
+      <div class="rules">
+
+        <div class="rule">
+          <div class="num">01</div>
+          <h4>Specificity over <em>politeness</em>.</h4>
+          <p>"Good afternoon" is polite and useless. "Sunday 11 May, doors open at 09:00" is specific and useful. Always trade greeting energy for context energy.</p>
+          <div class="quote">"<span class="strike">Welcome back, Sipho.</span>" → "<em>4 days since your last gift.</em>"</div>
+        </div>
+
+        <div class="rule">
+          <div class="num">02</div>
+          <h4>One verb <em>per screen</em>.</h4>
+          <p>If you find yourself drawing three equal-weight circles, ask which one is the actual primary. Demote the other two to text links. The home screen of a giving app has one verb: <strong>give</strong>.</p>
+          <div class="quote">"<span class="strike">Withdraw · Transfer · Deposit</span>" → "<em>Give now.</em>"</div>
+        </div>
+
+        <div class="rule">
+          <div class="num">03</div>
+          <h4>Numbers tell <em>change</em>, not state.</h4>
+          <p>"R 3,250 in April" is a state. "R 3,250 — R 750 more than March" is a change. Always tell the user what's different, not what's there. State is what their phone clock does. Change is what we do.</p>
+          <div class="quote">"<span class="strike">Balance · R 3,250</span>" → "<em>R 750 more</em> than March."</div>
+        </div>
+
+        <div class="rule">
+          <div class="num">04</div>
+          <h4>Real names, real <em>places</em>, real Rand.</h4>
+          <p>Never ship "Bisi Fashola £20" or "Lizzie Ayuba." Use real-world South African specificity in every mockup: Capitec, Standard Bank, EFT, Sandton, Pretoria, Section 18A. If a placeholder slips through, the design hasn't met a user.</p>
+          <div class="quote">"<span class="strike">EY Bus · £4⁰⁰</span>" → "<em>Bursary · Lerato's matric · R 1,000.</em>"</div>
+        </div>
+
+        <div class="rule">
+          <div class="num">05</div>
+          <h4>If the chart isn't read, <em>kill it</em>.</h4>
+          <p>Donut charts, animated rings, sparkline overlays — these earn space only if the user makes a decision based on them. Otherwise they're decoration disguised as data. Most analytics screens want one big number, one delta, one bar.</p>
+          <div class="quote">"<span class="strike">46% / 52% / 48%</span>" → "<em>You crossed last year's giving on May 11.</em>"</div>
+        </div>
+
+        <div class="rule">
+          <div class="num">06</div>
+          <h4>Group by <em>thought</em>, not by alphabet.</h4>
+          <p>"Personal Details / My Cards / Notifications / Privacy / Support / Logout" is alphabetised soup. Group by what the user came to do: Your giving / Your church / Account. The header above each group is the actual UX.</p>
+          <div class="quote">"<span class="strike">Eight equal rows</span>" → "<em>Three groups, three jobs.</em>"</div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL -->
+  <div class="final">
+    <h2>The AI tells aren't <em>visual</em>.<br/>They're decisions <em>nobody made</em>.</h2>
+    <p>Every pattern in PayPath survived because the team didn't push back on it. Strip those out of ChurPay and the brand stops sounding like a template — because someone is finally writing for somebody.</p>
+  </div>
+
+</body>
+</html>

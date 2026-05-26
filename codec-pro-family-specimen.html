@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Codec Pro — full family specimen</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ── load every weight from the local family ── */
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-Thin.ttf") format("truetype"); font-weight:100; font-style:normal; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-ThinItalic.ttf") format("truetype"); font-weight:100; font-style:italic; font-display:block; }
+  @font-face { font-family:"Codec Pro Light"; src:url("./.specimen-fonts/CodecPro-Light.ttf") format("truetype"); font-weight:200; font-style:normal; font-display:block; }
+  @font-face { font-family:"Codec Pro Light"; src:url("./.specimen-fonts/CodecPro-LightItalic.ttf") format("truetype"); font-weight:200; font-style:italic; font-display:block; }
+  @font-face { font-family:"Codec Pro News"; src:url("./.specimen-fonts/CodecPro-News.ttf") format("truetype"); font-weight:300; font-style:normal; font-display:block; }
+  @font-face { font-family:"Codec Pro News"; src:url("./.specimen-fonts/CodecPro-NewsItalic.ttf") format("truetype"); font-weight:300; font-style:italic; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-Regular.ttf") format("truetype"); font-weight:400; font-style:normal; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-Italic.ttf") format("truetype"); font-weight:400; font-style:italic; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-Bold.ttf") format("truetype"); font-weight:500; font-style:normal; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-BoldItalic.ttf") format("truetype"); font-weight:500; font-style:italic; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight:600; font-style:normal; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-ExtraBoldItalic.ttf") format("truetype"); font-weight:600; font-style:italic; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight:700; font-style:normal; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-HeavyItalic.ttf") format("truetype"); font-weight:700; font-style:italic; font-display:block; }
+  @font-face { font-family:"Codec Pro Ultra"; src:url("./.specimen-fonts/CodecPro-Ultra.ttf") format("truetype"); font-weight:800; font-style:normal; font-display:block; }
+  @font-face { font-family:"Codec Pro Ultra"; src:url("./.specimen-fonts/CodecPro-UltraItalic.ttf") format("truetype"); font-weight:800; font-style:italic; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-Fat.ttf") format("truetype"); font-weight:900; font-style:normal; font-display:block; }
+  @font-face { font-family:"Codec Pro"; src:url("./.specimen-fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight:900; font-style:italic; font-display:block; }
+  @font-face { font-family:"Codec Pro UltraBlack"; src:url("./.specimen-fonts/CodecPro-UltraBlack.ttf") format("truetype"); font-weight:900; font-style:normal; font-display:block; }
+  @font-face { font-family:"Codec Pro UltraBlack"; src:url("./.specimen-fonts/CodecPro-UltraBlackItalic.ttf") format("truetype"); font-weight:900; font-style:italic; font-display:block; }
+
+  :root {
+    --teal:    #0BA896;
+    --teal-dk: #08907F;
+    --teal-lt: rgba(11,168,150,0.10);
+    --ink:     #0C0C0C;
+    --bg:      #FAFAF9;
+    --card:    #FFFFFF;
+    --fg-mid:  rgba(12,12,12,0.62);
+    --fg-low:  rgba(12,12,12,0.40);
+    --border:  rgba(12,12,12,0.07);
+    --line:    rgba(12,12,12,0.05);
+    --good:    #0BA896;
+    --good-bg: rgba(11,168,150,0.10);
+    --warn-bg: rgba(200,71,46,0.08);
+    --warn:    #C8472E;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.55}
+  .wrap{max-width:1240px;margin:0 auto;padding:64px 32px 120px}
+  ::selection{background:var(--teal);color:#fff}
+
+  h1{font-size:clamp(40px,5vw,72px);line-height:1;letter-spacing:-0.04em;margin:0;font-weight:700}
+  h1 em{color:var(--teal);font-style:normal}
+  .lede{margin-top:24px;color:var(--fg-mid);font-size:17px;line-height:1.65;max-width:720px}
+  .kicker{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:var(--teal);font-weight:600;margin-bottom:18px;display:inline-flex;align-items:center;gap:10px}
+  .kicker::before{content:"";width:24px;height:1px;background:var(--teal)}
+
+  section{margin-top:80px;padding-top:48px;border-top:1px solid var(--border)}
+  section h2{font-size:28px;font-weight:700;letter-spacing:-0.025em;margin:0}
+  section .section-lede{margin:14px 0 36px;color:var(--fg-mid);font-size:15px;max-width:680px}
+
+  .specimen{font-family:"Codec Pro",sans-serif}
+
+  /* family-overview row */
+  .row{
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:24px 32px; display:grid; grid-template-columns:200px 80px 1fr 80px;
+    gap:24px; align-items:baseline; margin-bottom:8px;
+  }
+  .row .name{
+    font-family:'IBM Plex Mono',monospace; font-size:11px;
+    letter-spacing:0.06em; color:var(--teal); font-weight:600;
+  }
+  .row .wgt{
+    font-family:'IBM Plex Mono',monospace; font-size:11px;
+    color:var(--fg-low); font-weight:500;
+  }
+  .row .sample{
+    font-size:38px; line-height:1; letter-spacing:-0.025em; color:var(--ink);
+  }
+  .row .meta{
+    font-family:'IBM Plex Mono',monospace; font-size:10px;
+    color:var(--fg-low); letter-spacing:0.04em; text-align:right;
+  }
+  .row.use-as-canon{background:var(--good-bg); border-color:rgba(11,168,150,0.30)}
+  .row.use-as-canon .meta{color:var(--good); font-weight:600}
+  .row.skip{opacity:0.55}
+  .row.skip .meta{color:var(--warn)}
+
+  .legend{
+    display:flex; gap:18px; flex-wrap:wrap;
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--fg-mid);
+    margin-bottom:24px;
+  }
+  .legend .pill{display:inline-flex;align-items:center;gap:8px}
+  .legend .dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+  .legend .dot.shipped{background:var(--good)}
+  .legend .dot.skipped{background:var(--warn)}
+  .legend .dot.spare{background:var(--border)}
+
+  /* type stack visual */
+  .stack-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:48px}
+  .stack-row{display:flex;align-items:baseline;gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}
+  .stack-row:last-child{border-bottom:0}
+  .stack-row .label{
+    flex:0 0 110px; font-family:'IBM Plex Mono',monospace; font-size:11px;
+    letter-spacing:0.06em; color:var(--fg-low); font-weight:500;
+  }
+  .stack-row .text{flex:1;font-family:"Codec Pro",sans-serif;line-height:1;letter-spacing:-0.025em;color:var(--ink)}
+
+  /* hierarchy demo */
+  .hier-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:48px}
+  .hier-card .l1{font-family:"Codec Pro";font-weight:900;font-size:84px;letter-spacing:-0.045em;line-height:0.95;color:var(--ink)}
+  .hier-card .l1 em{color:var(--teal);font-style:normal}
+  .hier-card .l2{font-family:"Codec Pro";font-weight:700;font-size:42px;letter-spacing:-0.03em;line-height:1.1;color:var(--ink);margin-top:24px}
+  .hier-card .l3{font-family:"Codec Pro";font-weight:600;font-size:24px;letter-spacing:-0.02em;color:var(--ink);margin-top:18px}
+  .hier-card .l4{font-family:"Codec Pro";font-weight:500;font-size:16px;color:var(--ink);margin-top:14px}
+  .hier-card .l5{font-family:"Codec Pro";font-weight:400;font-size:15px;color:var(--fg-mid);line-height:1.65;margin-top:14px;max-width:640px}
+  .hier-card .l6{font-family:"Codec Pro";font-weight:400;font-style:italic;font-size:15px;color:var(--fg-mid);margin-top:12px}
+  .hier-card .l7{font-family:"Codec Pro";font-weight:700;font-style:italic;font-size:14px;color:var(--teal);margin-top:10px}
+
+  /* fintech demo */
+  .ledger-demo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .ledger-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:28px;font-family:"Codec Pro",sans-serif;font-feature-settings:"tnum" 1, "lnum" 1, "case" 1}
+  .ledger-card .lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.06em;color:var(--fg-low);text-transform:uppercase;font-weight:500;margin-bottom:18px;display:flex;justify-content:space-between}
+  .ledger-card .row-l{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--line);font-size:16px}
+  .ledger-card .row-l:last-of-type{border-bottom:0}
+  .ledger-card .row-l .name{color:var(--fg-mid);font-weight:400}
+  .ledger-card .row-l .amt{color:var(--ink);font-weight:600}
+  .ledger-card .total{margin-top:14px;padding-top:14px;border-top:2px solid var(--ink);display:flex;justify-content:space-between;font-weight:700;font-size:18px}
+  .ledger-card .total .amt{color:var(--teal)}
+
+  /* chosen mapping summary */
+  .map-table{
+    background:var(--card); border:1px solid var(--border); border-radius:18px; overflow:hidden;
+    margin-top:32px;
+  }
+  .map-table table{width:100%;border-collapse:collapse}
+  .map-table th{
+    text-align:left;padding:18px 24px;border-bottom:1px solid var(--border);
+    font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.10em;
+    text-transform:uppercase;color:var(--fg-low);font-weight:600;
+    background:var(--bg);
+  }
+  .map-table td{padding:16px 24px;border-bottom:1px solid var(--line);font-size:14px}
+  .map-table tr:last-child td{border-bottom:0}
+  .map-table .file{font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--ink);font-weight:500}
+  .map-table .role{font-family:"Codec Pro";font-size:14px;font-weight:600;color:var(--ink)}
+  .map-table .key{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--teal-dk);background:var(--teal-lt);padding:2px 8px;border-radius:4px;font-weight:500}
+  .map-table .css-w{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--ink);font-weight:600}
+
+  /* summary */
+  .sum-strip{
+    background:var(--ink);color:#fff;border-radius:24px;padding:56px 48px;
+    margin-top:64px;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start;
+    position:relative;overflow:hidden;
+  }
+  .sum-strip::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 80% 30%, rgba(11,168,150,0.20), transparent 60%);pointer-events:none}
+  .sum-strip > *{position:relative;z-index:2}
+  .sum-strip h2{color:#fff;font-size:32px;letter-spacing:-0.03em;font-weight:700;margin:0 0 14px}
+  .sum-strip h2 em{color:var(--teal);font-style:italic;font-weight:600}
+  .sum-strip p{color:rgba(255,255,255,0.62);font-size:14px;line-height:1.65;margin:0}
+  .sum-strip ul{margin:0;padding:0;list-style:none}
+  .sum-strip li{padding:14px 0;border-bottom:1px solid rgba(255,255,255,0.10);font-size:14px;display:flex;gap:14px}
+  .sum-strip li:last-child{border-bottom:0}
+  .sum-strip li b{color:var(--teal);font-weight:600;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.06em;flex-shrink:0;width:48px;padding-top:2px}
+
+  @media (max-width:880px){
+    .row{grid-template-columns:1fr;gap:8px}
+    .row .meta{text-align:left}
+    .ledger-demo{grid-template-columns:1fr}
+    .sum-strip{grid-template-columns:1fr;padding:48px 32px}
+    .hier-card .l1{font-size:48px}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="kicker">Codec Pro · full family · 22 weights</div>
+  <h1 class="specimen">Eleven uprights.<br/><em>Eleven italics.</em></h1>
+  <p class="lede">Pancini &amp; Canovaro shipped a complete family — Thin (100) through Fat (900), with both italic and roman cuts at every step. Codec's weight names are non-standard: <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:2px 6px;border-radius:3px;font-size:12px">Bold</code> is OS/2 500, <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:2px 6px;border-radius:3px;font-size:12px">Heavy</code> is the actual 700, and <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:2px 6px;border-radius:3px;font-size:12px">Fat</code> is 900. Below: the full family laid out at one size, then the seven I shipped to your codebases.</p>
+
+  <!-- FULL FAMILY OVERVIEW -->
+  <section>
+    <h2>The whole family, one size, one phrase.</h2>
+    <p class="section-lede">Each row is one cut. <strong style="color:var(--good)">Green rows</strong> are the seven shipped to your fonts directories. Greyed rows are surplus.</p>
+
+    <div class="legend">
+      <span class="pill"><span class="dot shipped"></span> Shipped to /assets/fonts</span>
+      <span class="pill"><span class="dot skipped"></span> Skipped — surplus weight</span>
+      <span class="pill"><span class="dot spare"></span> Available, not yet wired</span>
+    </div>
+
+    <!-- Thin -->
+    <div class="row skip">
+      <div class="name">Thin</div>
+      <div class="wgt">w 100</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:100">Members give. Leaders operate.</div>
+      <div class="meta">SKIPPED</div>
+    </div>
+    <div class="row skip">
+      <div class="name">Thin Italic</div>
+      <div class="wgt">w 100</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:100;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">SKIPPED</div>
+    </div>
+
+    <!-- ExtraLight (also w 100) -->
+    <div class="row skip">
+      <div class="name">ExtraLight</div>
+      <div class="wgt">w 100*</div>
+      <div class="sample" style="font-family:'Codec Pro Light';font-weight:200">Members give. Leaders operate.</div>
+      <div class="meta">DUPLICATE OF THIN</div>
+    </div>
+    <div class="row skip">
+      <div class="name">ExtraLight Italic</div>
+      <div class="wgt">w 100*</div>
+      <div class="sample" style="font-family:'Codec Pro Light';font-weight:200;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">DUPLICATE</div>
+    </div>
+
+    <!-- Light -->
+    <div class="row skip">
+      <div class="name">Light</div>
+      <div class="wgt">w 200</div>
+      <div class="sample" style="font-family:'Codec Pro Light';font-weight:200">Members give. Leaders operate.</div>
+      <div class="meta">SKIPPED</div>
+    </div>
+    <div class="row skip">
+      <div class="name">Light Italic</div>
+      <div class="wgt">w 200</div>
+      <div class="sample" style="font-family:'Codec Pro Light';font-weight:200;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">SKIPPED</div>
+    </div>
+
+    <!-- News -->
+    <div class="row skip">
+      <div class="name">News</div>
+      <div class="wgt">w 300</div>
+      <div class="sample" style="font-family:'Codec Pro News';font-weight:300">Members give. Leaders operate.</div>
+      <div class="meta">AVAILABLE</div>
+    </div>
+    <div class="row skip">
+      <div class="name">News Italic</div>
+      <div class="wgt">w 300</div>
+      <div class="sample" style="font-family:'Codec Pro News';font-weight:300;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">AVAILABLE</div>
+    </div>
+
+    <!-- Regular ✓ -->
+    <div class="row use-as-canon">
+      <div class="name">Regular</div>
+      <div class="wgt">w 400</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:400">Members give. Leaders operate.</div>
+      <div class="meta">→ body 400</div>
+    </div>
+    <div class="row use-as-canon">
+      <div class="name">Italic</div>
+      <div class="wgt">w 400</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:400;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">→ italic 400</div>
+    </div>
+
+    <!-- Bold ✓ (= 500 / Medium) -->
+    <div class="row use-as-canon">
+      <div class="name">Bold</div>
+      <div class="wgt">w 500</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:500">Members give. Leaders operate.</div>
+      <div class="meta">→ medium 500</div>
+    </div>
+    <div class="row skip">
+      <div class="name">Bold Italic</div>
+      <div class="wgt">w 500</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:500;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">AVAILABLE</div>
+    </div>
+
+    <!-- ExtraBold ✓ (= 600 / SemiBold) -->
+    <div class="row use-as-canon">
+      <div class="name">ExtraBold</div>
+      <div class="wgt">w 600</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:600">Members give. Leaders operate.</div>
+      <div class="meta">→ semibold 600</div>
+    </div>
+    <div class="row skip">
+      <div class="name">ExtraBold Italic</div>
+      <div class="wgt">w 600</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:600;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">AVAILABLE</div>
+    </div>
+
+    <!-- Heavy ✓ (= 700 / the real Bold) -->
+    <div class="row use-as-canon">
+      <div class="name">Heavy</div>
+      <div class="wgt">w 700</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:700">Members give. Leaders operate.</div>
+      <div class="meta">→ bold 700 · headings</div>
+    </div>
+    <div class="row use-as-canon">
+      <div class="name">Heavy Italic</div>
+      <div class="wgt">w 700</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:700;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">→ bold italic 700</div>
+    </div>
+
+    <!-- Ultra (skip) -->
+    <div class="row skip">
+      <div class="name">Ultra</div>
+      <div class="wgt">w 800</div>
+      <div class="sample" style="font-family:'Codec Pro Ultra';font-weight:800">Members give. Leaders operate.</div>
+      <div class="meta">AVAILABLE</div>
+    </div>
+    <div class="row skip">
+      <div class="name">Ultra Italic</div>
+      <div class="wgt">w 800</div>
+      <div class="sample" style="font-family:'Codec Pro Ultra';font-weight:800;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">AVAILABLE</div>
+    </div>
+
+    <!-- Fat ✓ (= 900 Black / wordmark) -->
+    <div class="row use-as-canon">
+      <div class="name">Fat</div>
+      <div class="wgt">w 900</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:900">Members give. Leaders operate.</div>
+      <div class="meta">→ black 900 · wordmark</div>
+    </div>
+    <div class="row skip">
+      <div class="name">Fat Italic</div>
+      <div class="wgt">w 900</div>
+      <div class="sample" style="font-family:'Codec Pro';font-weight:900;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">AVAILABLE</div>
+    </div>
+
+    <!-- UltraBlack (skip — duplicate) -->
+    <div class="row skip">
+      <div class="name">UltraBlack</div>
+      <div class="wgt">w 900*</div>
+      <div class="sample" style="font-family:'Codec Pro UltraBlack';font-weight:900">Members give. Leaders operate.</div>
+      <div class="meta">DUPLICATE OF FAT</div>
+    </div>
+    <div class="row skip">
+      <div class="name">UltraBlack Italic</div>
+      <div class="wgt">w 900*</div>
+      <div class="sample" style="font-family:'Codec Pro UltraBlack';font-weight:900;font-style:italic">Members give. Leaders operate.</div>
+      <div class="meta">DUPLICATE</div>
+    </div>
+  </section>
+
+  <!-- HIERARCHY DEMO -->
+  <section>
+    <h2>Type hierarchy, all in Codec Pro.</h2>
+    <p class="section-lede">No more Poppins fallback. Every weight in this stack resolves locally — no external requests, no flash-of-fallback-text.</p>
+
+    <div class="hier-card">
+      <div class="l1">Members give.<br/><em>Leaders operate.</em></div>
+      <div class="l2">Run the church from one connected workspace.</div>
+      <div class="l3">Two products. One connected platform.</div>
+      <div class="l4">Pricing · 30-Day Free Trial · PayFast Powered</div>
+      <div class="l5">Still collecting EFT references on WhatsApp, reconciling gifts in spreadsheets, and losing follow-up after Sunday? ChurPay handles giving for members while ChurPay Growth runs finance, attendance, people, and operations for leaders.</div>
+      <div class="l6">"The clean, mobile-first giving layer."</div>
+      <div class="l7">— ChurPay product line</div>
+    </div>
+  </section>
+
+  <!-- LEDGER DEMO with tnum -->
+  <section>
+    <h2>R-amount columns lock with tabular figures.</h2>
+    <p class="section-lede">Same stylesheet shipped to <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:2px 6px;border-radius:3px;font-size:12px">churpay-web/src/styles.css</code> already has <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:2px 6px;border-radius:3px;font-size:12px">tnum</code> available — opt in on any table you want to lock.</p>
+
+    <div class="ledger-demo">
+      <div class="ledger-card">
+        <div class="lbl"><span>April · 2026</span><span style="color:var(--teal)">tabular on</span></div>
+        <div class="row-l"><span class="name">Tithe</span><span class="amt">R 12,400.00</span></div>
+        <div class="row-l"><span class="name">Building Fund</span><span class="amt">R 8,750.00</span></div>
+        <div class="row-l"><span class="name">Missions</span><span class="amt">R 1,217.00</span></div>
+        <div class="row-l"><span class="name">Welfare</span><span class="amt">R 999.50</span></div>
+        <div class="row-l"><span class="name">Youth Camp</span><span class="amt">R 4,108.75</span></div>
+        <div class="total"><span>April total</span><span class="amt">R 27,475.25</span></div>
+      </div>
+      <div class="ledger-card">
+        <div class="lbl"><span>March · 2026</span><span style="color:var(--teal)">tabular on</span></div>
+        <div class="row-l"><span class="name">Tithe</span><span class="amt">R 11,200.00</span></div>
+        <div class="row-l"><span class="name">Building Fund</span><span class="amt">R 7,200.00</span></div>
+        <div class="row-l"><span class="name">Missions</span><span class="amt">R 850.00</span></div>
+        <div class="row-l"><span class="name">Welfare</span><span class="amt">R 1,150.00</span></div>
+        <div class="row-l"><span class="name">Youth Camp</span><span class="amt">R 3,425.00</span></div>
+        <div class="total"><span>March total</span><span class="amt">R 23,825.00</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAPPING TABLE -->
+  <section>
+    <h2>The canonical mapping I shipped.</h2>
+    <p class="section-lede">Seven files deployed to all four codebases (native / web / admin / super). Codec's non-standard naming is normalized by mapping each file to the OS/2 weight class CSS expects.</p>
+
+    <div class="map-table">
+      <table>
+        <thead>
+          <tr>
+            <th>File shipped</th>
+            <th>OS/2 wgt</th>
+            <th>CSS asks for</th>
+            <th>Used as</th>
+            <th>Brand role</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="file">CodecPro-Regular.ttf</td>
+            <td><span class="key">400</span></td>
+            <td class="css-w">font-weight: 400</td>
+            <td><span class="role">Regular</span></td>
+            <td>Body, paragraphs, captions</td>
+          </tr>
+          <tr>
+            <td class="file">CodecPro-Italic.ttf</td>
+            <td><span class="key">400 i</span></td>
+            <td class="css-w">font-style: italic</td>
+            <td><span class="role" style="font-style:italic">Italic</span></td>
+            <td>Quotes, emphasis, scripture refs</td>
+          </tr>
+          <tr>
+            <td class="file">CodecPro-Bold.ttf</td>
+            <td><span class="key">500</span></td>
+            <td class="css-w">font-weight: 500</td>
+            <td><span class="role" style="font-weight:500">Medium</span></td>
+            <td>Buttons, labels, list items</td>
+          </tr>
+          <tr>
+            <td class="file">CodecPro-ExtraBold.ttf</td>
+            <td><span class="key">600</span></td>
+            <td class="css-w">font-weight: 600</td>
+            <td><span class="role" style="font-weight:600">SemiBold</span></td>
+            <td>Subheadings, table heads, tags</td>
+          </tr>
+          <tr>
+            <td class="file">CodecPro-Heavy.ttf</td>
+            <td><span class="key">700</span></td>
+            <td class="css-w">font-weight: 700</td>
+            <td><span class="role" style="font-weight:700">Bold</span></td>
+            <td>h2 / h3, dashboard metrics, CTAs</td>
+          </tr>
+          <tr>
+            <td class="file">CodecPro-HeavyItalic.ttf</td>
+            <td><span class="key">700 i</span></td>
+            <td class="css-w">700 + italic</td>
+            <td><span class="role" style="font-weight:700;font-style:italic">Bold Italic</span></td>
+            <td>Strong emphasis in body text</td>
+          </tr>
+          <tr>
+            <td class="file">CodecPro-Fat.ttf</td>
+            <td><span class="key">900</span></td>
+            <td class="css-w">font-weight: 900</td>
+            <td><span class="role" style="font-weight:900">Black</span></td>
+            <td>h1, hero amounts, the wordmark</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- WHAT WAS WIRED -->
+  <section>
+    <h2>What's now wired everywhere.</h2>
+    <p class="section-lede">Six surfaces touched. Poppins removed entirely.</p>
+
+    <div class="map-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Surface</th>
+            <th>File</th>
+            <th>Change</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Native — assets</td>
+            <td class="file">assets/fonts/</td>
+            <td>7 .ttf files deployed</td>
+          </tr>
+          <tr>
+            <td>Native — useFonts</td>
+            <td class="file">App.js : 21391</td>
+            <td>Codec Pro keys for 400/500/600/700/900 + italics. Poppins fallbacks removed.</td>
+          </tr>
+          <tr>
+            <td>Native — tokens</td>
+            <td class="file">brand/brand.js</td>
+            <td>display/body/medium/strong/hero/italic all map to CodecPro_*</td>
+          </tr>
+          <tr>
+            <td>Web — assets</td>
+            <td class="file">churpay-web/public/assets/fonts/</td>
+            <td>7 .ttf files deployed</td>
+          </tr>
+          <tr>
+            <td>Web — stylesheet</td>
+            <td class="file">churpay-web/src/styles.css</td>
+            <td>7 @font-face blocks. Poppins Google Fonts import dropped (IBM Plex Mono kept).</td>
+          </tr>
+          <tr>
+            <td>Admin — assets</td>
+            <td class="file">churpay-api/public/admin/fonts/</td>
+            <td>7 .ttf files deployed</td>
+          </tr>
+          <tr>
+            <td>Admin — index.html</td>
+            <td class="file">churpay-api/public/admin/index.html</td>
+            <td>7 inline @font-face blocks. Poppins Google Fonts link removed.</td>
+          </tr>
+          <tr>
+            <td>Admin — stylesheet</td>
+            <td class="file">churpay-api/public/admin/styles.css</td>
+            <td>--font variable now Codec Pro only.</td>
+          </tr>
+          <tr>
+            <td>Super — assets</td>
+            <td class="file">churpay-api/public/super/fonts/</td>
+            <td>7 .ttf files deployed</td>
+          </tr>
+          <tr>
+            <td>Super — index.html</td>
+            <td class="file">churpay-api/public/super/index.html</td>
+            <td>7 inline @font-face blocks. Poppins Google Fonts link removed.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SUMMARY -->
+  <div class="sum-strip">
+    <div>
+      <h2 class="specimen">Codec Pro is the brand.<br/><em>End to end.</em></h2>
+      <p style="margin-top:14px">No fallback typeface. No Google Fonts request on the critical path. The wordmark, the headings, the body, the receipts, the dashboards — all one family, one designer, one rhythm. Pancini and Canovaro built one of the most quietly capable grotesques shipping in 2024 — you just got the whole thing.</p>
+    </div>
+    <ul>
+      <li><b>Native</b>App.js useFonts loads 7 Codec Pro weights · brand/brand.js maps roles · Poppins removed</li>
+      <li><b>Web</b>7 @font-face blocks in styles.css · Poppins Google Fonts import removed · IBM Plex Mono kept for utility / code</li>
+      <li><b>Admin</b>7 inline @font-face blocks in index.html · --font variable updated · Poppins removed</li>
+      <li><b>Super</b>7 inline @font-face blocks in index.html · inherits admin --font · Poppins removed</li>
+      <li><b>Net</b>~5 MB of font files added per surface · 1 external font request removed · brand consistency restored</li>
+      <li><b>Spare</b>15 unused weights remain in /Users/.../Codec Pro/. Italics for 500/600 and the Ultra cuts can be added later if needed.</li>
+    </ul>
+  </div>
+
+</div>
+
+</body>
+</html>

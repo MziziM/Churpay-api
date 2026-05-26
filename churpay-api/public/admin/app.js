@@ -77,6 +77,7 @@
     dashboardMemberCount: 0,
     chartDays: 14,
     financeWeeks: 12,
+    financeView: "overview",
     financeDonorFilters: {
       search: "",
       source: "",
@@ -90,6 +91,8 @@
     pendingExpenseReceiptId: "",
     financeCashRows: [],
     financeCashMeta: { count: 0, returned: 0, limit: 20, offset: 0 },
+    financeCashDepositRows: [],
+    financeCashDepositMeta: { count: 0, returned: 0, limit: 12, offset: 0 },
     financeAnnualRows: [],
     financeAnnualSummary: { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 },
     financeExpenseAuditRows: [],
@@ -170,6 +173,22 @@
       search: "",
       source: "ALL",
     },
+    payroll: {
+      employees: [],
+      runs: [],
+      summary: {},
+      selectedRun: null,
+      memberOptions: [],
+      editingEmployeeId: "",
+    },
+    volunteers: {
+      ministries: [],
+      ministryRoles: [],
+      members: [],
+      terms: [],
+      teams: [],
+      month: "",
+    },
     operationsChildrenHouseholdRouteMode: "unknown",
     operationsDesk: createInitialOperationsDeskState(),
     operationsChildrenEditor: createInitialOperationsChildrenEditorState(),
@@ -184,6 +203,7 @@
     funds: "/admin/finance/funds",
     payouts: "/admin/finance/payouts",
     budget: "/admin/finance/budget",
+    payroll: "/admin/payroll",
     projects: "/admin/projects",
     jobs: "/admin/jobs",
     qr: "/admin/finance/qr",
@@ -202,6 +222,7 @@
     funds: "Funds",
     payouts: "Payouts",
     budget: "Budget",
+    payroll: "Payroll",
     projects: "Projects",
     jobs: "Church Jobs",
     qr: "QR Codes",
@@ -265,6 +286,14 @@
     events: ["operationsViewEvents"],
     ...(ENABLE_VOLUNTEERS_TIER ? { volunteers: ["operationsViewVolunteers"] } : {}),
     children: ["operationsViewChildren"],
+  };
+  const FINANCE_VIEWS = ["overview", "donors", "cash", "expenses", "reports"];
+  const FINANCE_VIEW_PANELS = {
+    overview: ["financeViewOverview"],
+    donors: ["financeViewDonors", "financeViewPlans"],
+    cash: ["financeViewCash"],
+    expenses: ["financeViewExpenses"],
+    reports: ["financeViewReports"],
   };
   const CHECKIN_DESK_MODES = ["door", "registration", "event", "kids"];
   const CHECKIN_DOOR_MODES = ["member", "visitor"];
@@ -392,10 +421,15 @@
     refreshFinanceBtn: $("refreshFinanceBtn"),
     payoutsPanelMount: $("payoutsPanelMount"),
     financePayoutsSection: $("financePayoutsSection"),
+    financeViewPayouts: $("financeViewPayouts"),
     refreshPayoutsBtn: $("refreshPayoutsBtn"),
     financePayoutsContent: $("financePayoutsContent"),
     financePayoutsDisconnected: $("financePayoutsDisconnected"),
     financePayoutsMeta: $("financePayoutsMeta"),
+    adminPayoutStatusSelect: $("adminPayoutStatusSelect"),
+    adminPayoutFromInput: $("adminPayoutFromInput"),
+    adminPayoutToInput: $("adminPayoutToInput"),
+    applyAdminPayoutFiltersBtn: $("applyAdminPayoutFiltersBtn"),
     financeNextPayoutAmount: $("financeNextPayoutAmount"),
     financeNextPayoutMeta: $("financeNextPayoutMeta"),
     financeLastPayoutAmount: $("financeLastPayoutAmount"),
@@ -424,6 +458,7 @@
     importStatementBtn: $("importStatementBtn"),
     statementImportFileInput: $("statementImportFileInput"),
     expenseReceiptFileInput: $("expenseReceiptFileInput"),
+    financeTitle: $("financeTitle"),
     financeMeta: $("financeMeta"),
     financeThisMonthAmount: $("financeThisMonthAmount"),
     financePreviousMonthAmount: $("financePreviousMonthAmount"),
@@ -454,7 +489,19 @@
     financeExpensesMeta: $("financeExpensesMeta"),
     financeExpensesBody: $("financeExpensesBody"),
     financeCashMeta: $("financeCashMeta"),
+    confirmAllCashGivingsBtn: $("confirmAllCashGivingsBtn"),
+    rejectAllCashGivingsBtn: $("rejectAllCashGivingsBtn"),
     financeCashBody: $("financeCashBody"),
+    financeCashDepositsMeta: $("financeCashDepositsMeta"),
+    financeCashDepositForm: $("financeCashDepositForm"),
+    financeCashDepositAmountInput: $("financeCashDepositAmountInput"),
+    financeCashDepositDateInput: $("financeCashDepositDateInput"),
+    financeCashDepositStartInput: $("financeCashDepositStartInput"),
+    financeCashDepositEndInput: $("financeCashDepositEndInput"),
+    financeCashDepositReferenceInput: $("financeCashDepositReferenceInput"),
+    financeCashDepositSourceInput: $("financeCashDepositSourceInput"),
+    createFinanceCashDepositBtn: $("createFinanceCashDepositBtn"),
+    financeCashDepositsBody: $("financeCashDepositsBody"),
     financeAnnualMeta: $("financeAnnualMeta"),
     financeAnnualIncomeTotal: $("financeAnnualIncomeTotal"),
     financeAnnualExpenseTotal: $("financeAnnualExpenseTotal"),
@@ -478,6 +525,47 @@
     budgetActualAmount: $("budgetActualAmount"),
     budgetRemainingAmount: $("budgetRemainingAmount"),
     budgetRowsBody: $("budgetRowsBody"),
+    refreshPayrollBtn: $("refreshPayrollBtn"),
+    payrollActiveEmployees: $("payrollActiveEmployees"),
+    payrollGrossMonth: $("payrollGrossMonth"),
+    payrollNetMonth: $("payrollNetMonth"),
+    payrollApprovedRuns: $("payrollApprovedRuns"),
+    payrollEmployeeForm: $("payrollEmployeeForm"),
+    payrollEmployeeMemberSelect: $("payrollEmployeeMemberSelect"),
+    payrollEmployeeNameInput: $("payrollEmployeeNameInput"),
+    payrollEmployeeRoleInput: $("payrollEmployeeRoleInput"),
+    payrollEmployeeSalaryInput: $("payrollEmployeeSalaryInput"),
+    payrollEmployeePayTypeSelect: $("payrollEmployeePayTypeSelect"),
+    payrollEmployeeIdNumberInput: $("payrollEmployeeIdNumberInput"),
+    payrollEmployeeDobInput: $("payrollEmployeeDobInput"),
+    payrollEmployeeTaxNumberInput: $("payrollEmployeeTaxNumberInput"),
+    payrollEmployeeUifNumberInput: $("payrollEmployeeUifNumberInput"),
+    payrollEmployeeMedicalDependantsInput: $("payrollEmployeeMedicalDependantsInput"),
+    payrollEmployeeRetirementInput: $("payrollEmployeeRetirementInput"),
+    payrollEmployeeEmailInput: $("payrollEmployeeEmailInput"),
+    payrollEmployeePhoneInput: $("payrollEmployeePhoneInput"),
+    payrollEmployeeBankNameInput: $("payrollEmployeeBankNameInput"),
+    payrollEmployeeBankHolderInput: $("payrollEmployeeBankHolderInput"),
+    payrollEmployeeBankAccountInput: $("payrollEmployeeBankAccountInput"),
+    payrollEmployeeBankBranchInput: $("payrollEmployeeBankBranchInput"),
+    payrollEmployeePayeExemptInput: $("payrollEmployeePayeExemptInput"),
+    payrollEmployeeUifExemptInput: $("payrollEmployeeUifExemptInput"),
+    payrollEmployeeSdlExemptInput: $("payrollEmployeeSdlExemptInput"),
+    savePayrollEmployeeBtn: $("savePayrollEmployeeBtn"),
+    payrollRunForm: $("payrollRunForm"),
+    payrollRunTitleInput: $("payrollRunTitleInput"),
+    payrollPeriodStartInput: $("payrollPeriodStartInput"),
+    payrollPeriodEndInput: $("payrollPeriodEndInput"),
+    payrollPayDateInput: $("payrollPayDateInput"),
+    payrollRunNotesInput: $("payrollRunNotesInput"),
+    payrollSdlEnabledInput: $("payrollSdlEnabledInput"),
+    createPayrollRunBtn: $("createPayrollRunBtn"),
+    generateEmp201Btn: $("generateEmp201Btn"),
+    generateTaxCertificatesBtn: $("generateTaxCertificatesBtn"),
+    payrollEmployeesMeta: $("payrollEmployeesMeta"),
+    payrollEmployeesBody: $("payrollEmployeesBody"),
+    payrollRunsMeta: $("payrollRunsMeta"),
+    payrollRunsBody: $("payrollRunsBody"),
     financeRecurringMeta: $("financeRecurringMeta"),
     financeRecurringBody: $("financeRecurringBody"),
     financePledgesMeta: $("financePledgesMeta"),
@@ -921,6 +1009,20 @@
     volunteerTeamsLoading: $("volunteerTeamsLoading"),
     volunteerTeamsEmpty: $("volunteerTeamsEmpty"),
     volunteerTeamsGrid: $("volunteerTeamsGrid"),
+    volunteerCreateTeamForm: $("volunteerCreateTeamForm"),
+    volunteerTeamNameInput: $("volunteerTeamNameInput"),
+    volunteerTeamCodeInput: $("volunteerTeamCodeInput"),
+    volunteerTeamRoleInput: $("volunteerTeamRoleInput"),
+    volunteerTeamJobDescriptionInput: $("volunteerTeamJobDescriptionInput"),
+    volunteerCreateTeamBtn: $("volunteerCreateTeamBtn"),
+    volunteerAssignMemberForm: $("volunteerAssignMemberForm"),
+    volunteerMemberSelect: $("volunteerMemberSelect"),
+    volunteerMinistrySelect: $("volunteerMinistrySelect"),
+    volunteerRoleSelect: $("volunteerRoleSelect"),
+    volunteerRoleTypeSelect: $("volunteerRoleTypeSelect"),
+    volunteerStartDateInput: $("volunteerStartDateInput"),
+    volunteerTermLengthSelect: $("volunteerTermLengthSelect"),
+    volunteerAssignMemberBtn: $("volunteerAssignMemberBtn"),
     createGroupBtn: $("createGroupBtn"),
     operationsGroupsMeta: $("operationsGroupsMeta"),
     operationsGroupsTotal: $("operationsGroupsTotal"),
@@ -1111,7 +1213,7 @@
     refreshGrowthSubscriptionBtn: $("refreshGrowthSubscriptionBtn"),
   };
 
-  if (el.payoutsPanelMount && el.financePayoutsSection) {
+  if (state.currentTab === "payouts" && el.payoutsPanelMount && el.financePayoutsSection) {
     el.payoutsPanelMount.appendChild(el.financePayoutsSection);
   }
 
@@ -2135,7 +2237,7 @@
   }
 
   function firstAllowedTab() {
-    const preferred = ["dashboard", "finance", "members", "operations", "settings"];
+    const preferred = ["dashboard", "finance", "payroll", "members", "operations", "settings"];
     const match = preferred.find((tab) => isTabAllowed(tab));
     return match || (state.allowedTabs && state.allowedTabs[0]) || "dashboard";
   }
@@ -2169,6 +2271,7 @@
     if (path === "/admin/finance/funds") return "funds";
     if (path === "/admin/finance/payouts") return "payouts";
     if (path === "/admin/finance/budget") return "budget";
+    if (path === "/admin/payroll") return "payroll";
     if (path === "/admin/projects") return "projects";
     if (path === "/admin/jobs") return "jobs";
     if (path === "/admin/finance/qr") return "qr";
@@ -3029,6 +3132,87 @@
     return CHURCH_LIFE_VIEW_PANELS[view] || CHURCH_LIFE_VIEW_PANELS.overview;
   }
 
+  function normalizeFinanceView(viewName) {
+    const view = String(viewName || "").trim().toLowerCase();
+    return FINANCE_VIEWS.includes(view) ? view : "overview";
+  }
+
+  function updateFinanceHeroCopy() {
+    const currentView = normalizeFinanceView(state.financeView);
+    const titles = {
+      overview: "Review giving",
+      donors: "Giving",
+      cash: "Cash",
+      expenses: "Expenses",
+      reports: "Reports",
+    };
+    if (el.financeTitle) el.financeTitle.textContent = titles[currentView] || titles.overview;
+    if (el.financeMeta) {
+      el.financeMeta.textContent = "";
+      el.financeMeta.hidden = true;
+    }
+  }
+
+  function syncFinanceViewUi() {
+    const currentView = normalizeFinanceView(state.financeView);
+    state.financeView = currentView;
+    updateFinanceHeroCopy();
+    $$("[data-finance-view]").forEach((button) => {
+      const targetView = normalizeFinanceView(button.getAttribute("data-finance-view"));
+      const isActive = state.currentTab === "finance" && targetView === currentView;
+      button.classList.toggle("is-active", isActive);
+      button.classList.toggle("a", isActive);
+      button.setAttribute("aria-selected", isActive ? "true" : "false");
+    });
+    const visiblePanelIds = new Set(FINANCE_VIEW_PANELS[currentView] || FINANCE_VIEW_PANELS.overview);
+    $$(".finance-view").forEach((panel) => {
+      panel.classList.toggle("hidden", !visiblePanelIds.has(panel.id));
+    });
+  }
+
+  function enhanceFinanceSubnavs() {
+    const viewItems = [
+      ["overview", "Overview"],
+      ["donors", "Giving"],
+      ["cash", "Cash"],
+      ["expenses", "Expenses"],
+      ["reports", "Reports"],
+    ];
+    $$(".admin-finance-subnav").forEach((nav) => {
+      if (nav.querySelector("[data-finance-view]")) return;
+      const overviewButton = nav.querySelector('[data-jump-tab="finance"]');
+      if (!overviewButton) return;
+      overviewButton.setAttribute("data-finance-view", "overview");
+      let insertAfter = overviewButton;
+      viewItems.slice(1).forEach(([view, label]) => {
+        const button = document.createElement("button");
+        button.className = "btn ghost workspace-tab";
+        button.type = "button";
+        button.dataset.jumpTab = "finance";
+        button.dataset.financeView = view;
+        button.textContent = label;
+        insertAfter.insertAdjacentElement("afterend", button);
+        insertAfter = button;
+      });
+    });
+  }
+
+  function setFinanceView(viewName) {
+    state.financeView = normalizeFinanceView(viewName);
+    syncFinanceViewUi();
+  }
+
+  function syncFinancePayoutPlacement(tabName = state.currentTab) {
+    if (!el.financePayoutsSection) return;
+    if (tabName === "payouts" && el.payoutsPanelMount) {
+      el.payoutsPanelMount.appendChild(el.financePayoutsSection);
+      return;
+    }
+    if (el.financeViewPayouts) {
+      el.financeViewPayouts.appendChild(el.financePayoutsSection);
+    }
+  }
+
   function isCommunicationsTab() {
     return state.currentTab === "communications";
   }
@@ -3390,6 +3574,7 @@
     if (navTab === "dashboard") return "Admin Portal";
     if (navTab === "finance") return "Giving & Payments";
     if (navTab === "payouts") return "Giving & Payments";
+    if (navTab === "payroll") return "Giving & Payments";
     if (navTab === "projects") return "Church Projects";
     if (navTab === "jobs") return "Church Jobs";
     if (navTab === "members") return "People & Roles";
@@ -4003,6 +4188,10 @@
       await loadFinanceBudget();
       return;
     }
+    if (tabName === "payroll") {
+      await loadPayrollWorkspace();
+      return;
+    }
     if (tabName === "projects") {
       await Promise.all([loadFunds(), loadProjects()]);
       return;
@@ -4052,6 +4241,7 @@
     }
 
     state.currentTab = resolved;
+    if (resolved === "finance") syncFinanceViewUi();
     syncCommunicationsEntryForView(state.operationsView);
     syncChurchLifeViewUi();
     setOperationsShellMeta(state.operationsView);
@@ -4064,7 +4254,10 @@
     });
     $$(".admin-finance-subnav [data-jump-tab]").forEach((btn) => {
       const targetTab = String(btn.getAttribute("data-jump-tab") || "").trim();
-      const active = targetTab === resolved;
+      const targetFinanceView = String(btn.getAttribute("data-finance-view") || "").trim();
+      const active = targetTab === "finance" && targetFinanceView
+        ? resolved === "finance" && normalizeFinanceView(targetFinanceView) === state.financeView
+        : targetTab === resolved;
       btn.classList.toggle("is-active", active);
       btn.classList.toggle("a", active);
     });
@@ -4072,6 +4265,7 @@
     $$(".panel[id^='panel-']").forEach((panel) => {
       panel.classList.toggle("hidden", panel.id !== `panel-${activePanelTab}`);
     });
+    syncFinancePayoutPlacement(resolved);
 
     el.pageTitle.textContent = TAB_TITLE[resolved] || "Admin";
     el.pageKicker.textContent = kickerForTab(resolved);
@@ -4986,15 +5180,11 @@
   function calculateDashboardStats() {
     const tx = state.dashboardTransactions.slice();
     const now = new Date();
-
-    const todayStart = new Date(now);
-    todayStart.setHours(0, 0, 0, 0);
-
-    const weekStart = new Date(now);
-    weekStart.setDate(now.getDate() - 6);
-    weekStart.setHours(0, 0, 0, 0);
-
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const todayIso = isoTodayLocal();
+    const weekStartDate = new Date(now);
+    weekStartDate.setDate(now.getDate() - 6);
+    const weekStartIso = localIsoDateFromValue(weekStartDate);
+    const monthStartIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
 
     let todayTotal = 0;
     let weekTotal = 0;
@@ -5006,12 +5196,12 @@
       if (!isVisibleFinanceTransactionStatus(status)) return;
 
       const amount = Number(row.amount || 0);
-      const created = new Date(row.createdAt || row.created_at || 0);
-      if (!Number.isFinite(amount) || Number.isNaN(created.getTime())) return;
+      const givingDateIso = transactionGivingDateIso(row);
+      if (!Number.isFinite(amount) || !givingDateIso) return;
 
-      if (created >= todayStart) todayTotal += amount;
-      if (created >= weekStart) weekTotal += amount;
-      if (created >= monthStart) monthTotal += amount;
+      if (givingDateIso === todayIso) todayTotal += amount;
+      if (givingDateIso >= weekStartIso) weekTotal += amount;
+      if (givingDateIso >= monthStartIso) monthTotal += amount;
 
       const donorKey = row.memberPhone || row.memberName || row.memberEmail || "";
       if (donorKey) donors.add(String(donorKey));
@@ -5092,6 +5282,34 @@
     const totalsHaveData = state.totals.some((row) => Number(row?.total || 0) > 0);
     const transactionsHaveData = Number(stats?.txCount || 0) > 0;
     return totalsHaveData || transactionsHaveData;
+  }
+
+  function localIsoDateFromValue(value) {
+    const direct = String(value || "").trim();
+    if (!direct) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(direct)) return direct;
+    const parsed = new Date(direct);
+    if (Number.isNaN(parsed.getTime())) return "";
+    const yyyy = parsed.getFullYear();
+    const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+    const dd = String(parsed.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function transactionGivingDateIso(row = {}) {
+    return [
+      row.serviceDate,
+      row.donationDate,
+      row.incomeDate,
+      row.transactionDate,
+      row.paidAt,
+      row.confirmedAt,
+      row.completedAt,
+      row.createdAt,
+      row.created_at,
+    ]
+      .map(localIsoDateFromValue)
+      .find(Boolean) || "";
   }
 
   function resolveHomeGrowthSubscription() {
@@ -6305,6 +6523,499 @@
     }
   }
 
+  function renderPayrollWorkspace(data = {}) {
+    const employees = Array.isArray(data.employees) ? data.employees : [];
+    const runs = Array.isArray(data.runs) ? data.runs : [];
+    const summary = data.summary || {};
+    state.payroll = {
+      employees,
+      runs,
+      summary,
+      selectedRun: state.payroll?.selectedRun || null,
+      memberOptions: state.payroll?.memberOptions || [],
+      editingEmployeeId: state.payroll?.editingEmployeeId || "",
+    };
+
+    if (el.payrollActiveEmployees) el.payrollActiveEmployees.textContent = formatCount(summary.activeEmployees || 0);
+    if (el.payrollGrossMonth) el.payrollGrossMonth.textContent = formatMoney(summary.grossThisMonth || 0);
+    if (el.payrollNetMonth) el.payrollNetMonth.textContent = formatMoney(summary.netThisMonth || 0);
+    if (el.payrollApprovedRuns) el.payrollApprovedRuns.textContent = formatCount(summary.approvedRuns || 0);
+
+    if (el.payrollEmployeesMeta) {
+      const active = employees.filter((row) => String(row.status || "").toUpperCase() === "ACTIVE").length;
+      el.payrollEmployeesMeta.textContent = employees.length
+        ? `${formatCount(active)} active of ${formatCount(employees.length)} employee record(s).`
+        : "No payroll employees yet.";
+    }
+    if (el.payrollEmployeesBody) {
+      if (!employees.length) {
+        renderEmpty(el.payrollEmployeesBody, 6, "No payroll employees yet.");
+      } else {
+        renderRowsWithFragment(
+          el.payrollEmployeesBody,
+          employees.map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.fullName || "Employee"));
+            tr.appendChild(createTableCell(row.roleTitle || row.payType || "-"));
+            tr.appendChild(createTableCell(formatMoney(row.baseSalary || 0)));
+            tr.appendChild(createTableCell(createPayrollStatusNode(row.status || "ACTIVE")));
+            tr.appendChild(createTableCell([row.email, row.phone].filter(Boolean).join(" · ") || "-"));
+            const actions = document.createElement("td");
+            const editBtn = document.createElement("button");
+            editBtn.className = "btn ghost";
+            editBtn.type = "button";
+            editBtn.dataset.payrollEmployeeAction = "edit";
+            editBtn.dataset.employeeId = row.id;
+            editBtn.textContent = "Edit";
+            actions.appendChild(editBtn);
+            tr.appendChild(actions);
+            return tr;
+          })
+        );
+      }
+    }
+
+    if (el.payrollRunsMeta) {
+      el.payrollRunsMeta.textContent = runs.length
+        ? `${formatCount(runs.length)} recent pay run(s). Marking paid posts an approved Payroll expense.`
+        : "No pay runs yet.";
+    }
+    if (el.payrollRunsBody) {
+      if (!runs.length) {
+        renderEmpty(el.payrollRunsBody, 7, "No pay runs yet.");
+      } else {
+        renderRowsWithFragment(
+          el.payrollRunsBody,
+          runs.map((row) => {
+            const tr = document.createElement("tr");
+            tr.appendChild(createTableCell(row.title || "Payroll run"));
+            tr.appendChild(createTableCell(`${formatDateOnly(row.periodStart)} - ${formatDateOnly(row.periodEnd)} · pay ${formatDateOnly(row.payDate)} · PAYE ${formatMoney(row.payeTotal || 0)} · UIF ${formatMoney((row.employeeUifTotal || 0) + (row.employerUifTotal || 0))} · SDL ${formatMoney(row.sdlTotal || 0)}`));
+            tr.appendChild(createTableCell(formatMoney(row.grossTotal || 0)));
+            tr.appendChild(createTableCell(formatMoney(row.deductionTotal || 0)));
+            tr.appendChild(createTableCell(formatMoney(row.netTotal || 0)));
+            tr.appendChild(createTableCell(createPayrollStatusNode(row.status || "DRAFT")));
+            tr.appendChild(createPayrollRunActionsNode(row));
+            return tr;
+          })
+        );
+      }
+    }
+  }
+
+  function createPayrollStatusNode(status) {
+    const text = String(status || "DRAFT").trim().toUpperCase();
+    const node = document.createElement("span");
+    node.className = "badge";
+    if (text === "PAID" || text === "APPROVED") node.classList.add("success");
+    else if (text === "DRAFT") node.classList.add("pending");
+    else node.classList.add("inactive");
+    node.textContent = labelizeToken(text);
+    return node;
+  }
+
+  function createPayrollRunActionsNode(row) {
+    const td = document.createElement("td");
+    const status = String(row?.status || "DRAFT").toUpperCase();
+    const viewBtn = document.createElement("button");
+    viewBtn.className = "btn ghost";
+    viewBtn.type = "button";
+    viewBtn.dataset.payrollRunAction = "view";
+    viewBtn.dataset.runId = row.id;
+    viewBtn.textContent = "Payslips";
+    td.appendChild(viewBtn);
+    const bankBtn = document.createElement("button");
+    bankBtn.className = "btn ghost";
+    bankBtn.type = "button";
+    bankBtn.dataset.payrollRunAction = "bank";
+    bankBtn.dataset.runId = row.id;
+    bankBtn.textContent = "Bank CSV";
+    td.appendChild(bankBtn);
+    if (status === "DRAFT") {
+      const approveBtn = document.createElement("button");
+      approveBtn.className = "btn primary";
+      approveBtn.type = "button";
+      approveBtn.dataset.payrollRunAction = "approve";
+      approveBtn.dataset.runId = row.id;
+      approveBtn.textContent = "Approve";
+      td.appendChild(approveBtn);
+    }
+    if (status === "APPROVED") {
+      const paidBtn = document.createElement("button");
+      paidBtn.className = "btn primary";
+      paidBtn.type = "button";
+      paidBtn.dataset.payrollRunAction = "mark-paid";
+      paidBtn.dataset.runId = row.id;
+      paidBtn.textContent = "Mark paid";
+      td.appendChild(paidBtn);
+    }
+    return td;
+  }
+
+  async function loadPayrollWorkspace() {
+    if (el.payrollEmployeesBody) renderSkeletonRows(el.payrollEmployeesBody, 6, 3);
+    if (el.payrollRunsBody) renderSkeletonRows(el.payrollRunsBody, 7, 3);
+    const [data, memberOptionsData] = await Promise.all([
+      apiRequest("/api/admin/payroll"),
+      safeWorkspaceRequest(
+        () => apiRequest("/api/admin/payroll/member-options"),
+        { members: [], meta: { count: 0 } }
+      ),
+    ]);
+    state.payroll.memberOptions = Array.isArray(memberOptionsData?.members) ? memberOptionsData.members : [];
+    renderPayrollWorkspace(data || {});
+    renderPayrollMemberOptions();
+    ensurePayrollDefaults();
+  }
+
+  function renderPayrollMemberOptions() {
+    if (!el.payrollEmployeeMemberSelect) return;
+    const selected = el.payrollEmployeeMemberSelect.value || "";
+    el.payrollEmployeeMemberSelect.innerHTML = "";
+    const manual = document.createElement("option");
+    manual.value = "";
+    manual.textContent = "Type manually";
+    el.payrollEmployeeMemberSelect.appendChild(manual);
+    (state.payroll.memberOptions || []).forEach((member) => {
+      const option = document.createElement("option");
+      const memberPk = String(member.id || member.memberPk || "").trim();
+      if (!memberPk) return;
+      const roleLabel = member.volunteerRoles || labelizeToken(member.role || "member", "Member");
+      option.value = memberPk;
+      option.textContent = `${member.fullName || "Unnamed member"}${roleLabel ? ` - ${roleLabel}` : ""}`;
+      el.payrollEmployeeMemberSelect.appendChild(option);
+    });
+    if (selected && Array.from(el.payrollEmployeeMemberSelect.options).some((option) => option.value === selected)) {
+      el.payrollEmployeeMemberSelect.value = selected;
+    }
+  }
+
+  function selectedPayrollMemberOption() {
+    const memberPk = String(el.payrollEmployeeMemberSelect?.value || "").trim();
+    if (!memberPk) return null;
+    return (state.payroll.memberOptions || []).find((member) => String(member.id || member.memberPk || "") === memberPk) || null;
+  }
+
+  function payrollEmployeeForMember(memberPk) {
+    const id = String(memberPk || "").trim();
+    if (!id) return null;
+    return (state.payroll.employees || []).find((employee) => String(employee.memberId || "") === id) || null;
+  }
+
+  function setPayrollEmployeeEditing(employeeId) {
+    state.payroll.editingEmployeeId = String(employeeId || "").trim();
+    if (el.savePayrollEmployeeBtn) {
+      el.savePayrollEmployeeBtn.textContent = state.payroll.editingEmployeeId ? "Update employee" : "Save employee";
+    }
+  }
+
+  function fillPayrollEmployeeFormFromEmployee(employee) {
+    if (!employee) return;
+    if (el.payrollEmployeeNameInput) el.payrollEmployeeNameInput.value = employee.fullName || "";
+    if (el.payrollEmployeeRoleInput) el.payrollEmployeeRoleInput.value = employee.roleTitle || "";
+    if (el.payrollEmployeeSalaryInput) el.payrollEmployeeSalaryInput.value = Number(employee.baseSalary || 0) || "";
+    if (el.payrollEmployeePayTypeSelect) el.payrollEmployeePayTypeSelect.value = employee.payType || "MONTHLY";
+    if (el.payrollEmployeeIdNumberInput) el.payrollEmployeeIdNumberInput.value = employee.idNumber || "";
+    if (el.payrollEmployeeDobInput) el.payrollEmployeeDobInput.value = employee.dateOfBirth ? String(employee.dateOfBirth).slice(0, 10) : "";
+    if (el.payrollEmployeeTaxNumberInput) el.payrollEmployeeTaxNumberInput.value = employee.taxNumber || "";
+    if (el.payrollEmployeeUifNumberInput) el.payrollEmployeeUifNumberInput.value = employee.uifNumber || "";
+    if (el.payrollEmployeeMedicalDependantsInput) el.payrollEmployeeMedicalDependantsInput.value = Number(employee.medicalDependants || 0);
+    if (el.payrollEmployeeRetirementInput) el.payrollEmployeeRetirementInput.value = Number(employee.retirementEmployee || 0);
+    if (el.payrollEmployeeEmailInput) el.payrollEmployeeEmailInput.value = employee.email || "";
+    if (el.payrollEmployeePhoneInput) el.payrollEmployeePhoneInput.value = employee.phone || "";
+    if (el.payrollEmployeeBankNameInput) el.payrollEmployeeBankNameInput.value = employee.bankName || "";
+    if (el.payrollEmployeeBankHolderInput) el.payrollEmployeeBankHolderInput.value = employee.bankAccountHolder || employee.fullName || "";
+    if (el.payrollEmployeeBankAccountInput) el.payrollEmployeeBankAccountInput.value = employee.bankAccountNumber || "";
+    if (el.payrollEmployeeBankBranchInput) el.payrollEmployeeBankBranchInput.value = employee.bankBranchCode || "";
+    if (el.payrollEmployeePayeExemptInput) el.payrollEmployeePayeExemptInput.checked = employee.payeExempt === true;
+    if (el.payrollEmployeeUifExemptInput) el.payrollEmployeeUifExemptInput.checked = employee.uifExempt === true;
+    if (el.payrollEmployeeSdlExemptInput) el.payrollEmployeeSdlExemptInput.checked = employee.sdlExempt === true;
+  }
+
+  function applyPayrollMemberOption() {
+    const member = selectedPayrollMemberOption();
+    if (!member) {
+      setPayrollEmployeeEditing("");
+      return;
+    }
+    const existingEmployee = payrollEmployeeForMember(member.id || member.memberPk);
+    if (existingEmployee) {
+      fillPayrollEmployeeFormFromEmployee(existingEmployee);
+      setPayrollEmployeeEditing(existingEmployee.id);
+      return;
+    }
+    setPayrollEmployeeEditing("");
+    if (el.payrollEmployeeNameInput) el.payrollEmployeeNameInput.value = member.fullName || "";
+    if (el.payrollEmployeeRoleInput) {
+      el.payrollEmployeeRoleInput.value = member.volunteerRoles || labelizeToken(member.role || "", "");
+    }
+    if (el.payrollEmployeeEmailInput) el.payrollEmployeeEmailInput.value = member.email || "";
+    if (el.payrollEmployeePhoneInput) el.payrollEmployeePhoneInput.value = member.phone || "";
+    if (el.payrollEmployeeDobInput && member.dateOfBirth) {
+      el.payrollEmployeeDobInput.value = String(member.dateOfBirth).slice(0, 10);
+    }
+    if (el.payrollEmployeeBankHolderInput && !el.payrollEmployeeBankHolderInput.value) {
+      el.payrollEmployeeBankHolderInput.value = member.fullName || "";
+    }
+  }
+
+  function payrollEmployeePayload(fullName, baseSalary) {
+    return {
+      fullName,
+      memberId: el.payrollEmployeeMemberSelect?.value || "",
+      roleTitle: el.payrollEmployeeRoleInput?.value || "",
+      baseSalary,
+      payType: el.payrollEmployeePayTypeSelect?.value || "MONTHLY",
+      idNumber: el.payrollEmployeeIdNumberInput?.value || "",
+      dateOfBirth: el.payrollEmployeeDobInput?.value || "",
+      taxNumber: el.payrollEmployeeTaxNumberInput?.value || "",
+      uifNumber: el.payrollEmployeeUifNumberInput?.value || "",
+      medicalDependants: Number(el.payrollEmployeeMedicalDependantsInput?.value || 0),
+      retirementEmployee: Number(el.payrollEmployeeRetirementInput?.value || 0),
+      email: el.payrollEmployeeEmailInput?.value || "",
+      phone: el.payrollEmployeePhoneInput?.value || "",
+      bankName: el.payrollEmployeeBankNameInput?.value || "",
+      bankAccountHolder: el.payrollEmployeeBankHolderInput?.value || "",
+      bankAccountNumber: el.payrollEmployeeBankAccountInput?.value || "",
+      bankBranchCode: el.payrollEmployeeBankBranchInput?.value || "",
+      payeExempt: el.payrollEmployeePayeExemptInput?.checked === true,
+      uifExempt: el.payrollEmployeeUifExemptInput?.checked === true,
+      sdlExempt: el.payrollEmployeeSdlExemptInput?.checked === true,
+    };
+  }
+
+  function ensurePayrollDefaults() {
+    const today = isoTodayLocal();
+    const monthStart = isoStartOfMonthLocal();
+    if (el.payrollPeriodStartInput && !el.payrollPeriodStartInput.value) el.payrollPeriodStartInput.value = monthStart;
+    if (el.payrollPeriodEndInput && !el.payrollPeriodEndInput.value) el.payrollPeriodEndInput.value = today;
+    if (el.payrollPayDateInput && !el.payrollPayDateInput.value) el.payrollPayDateInput.value = today;
+    if (el.payrollRunTitleInput && !el.payrollRunTitleInput.value) {
+      const label = today.slice(0, 7);
+      el.payrollRunTitleInput.value = `${label} payroll`;
+    }
+  }
+
+  function deriveDateOfBirthFromSouthAfricanId(idNumber) {
+    const digits = String(idNumber || "").replace(/\D/g, "");
+    if (digits.length < 6) return "";
+    const yy = Number(digits.slice(0, 2));
+    const mm = Number(digits.slice(2, 4));
+    const dd = Number(digits.slice(4, 6));
+    if (!Number.isInteger(yy) || !Number.isInteger(mm) || !Number.isInteger(dd)) return "";
+    const currentYear = new Date().getFullYear();
+    const currentCentury = Math.floor(currentYear / 100) * 100;
+    const currentYearSuffix = currentYear % 100;
+    const fullYear = (yy <= currentYearSuffix ? currentCentury : currentCentury - 100) + yy;
+    const date = new Date(Date.UTC(fullYear, mm - 1, dd));
+    if (
+      date.getUTCFullYear() !== fullYear ||
+      date.getUTCMonth() !== mm - 1 ||
+      date.getUTCDate() !== dd
+    ) {
+      return "";
+    }
+    return `${String(fullYear).padStart(4, "0")}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+  }
+
+  function syncPayrollEmployeeDobFromIdNumber() {
+    const dob = deriveDateOfBirthFromSouthAfricanId(el.payrollEmployeeIdNumberInput?.value || "");
+    if (dob && el.payrollEmployeeDobInput) el.payrollEmployeeDobInput.value = dob;
+    return dob;
+  }
+
+  async function submitPayrollEmployee(event) {
+    event?.preventDefault?.();
+    syncPayrollEmployeeDobFromIdNumber();
+    const fullName = String(el.payrollEmployeeNameInput?.value || "").trim();
+    const baseSalary = Number(el.payrollEmployeeSalaryInput?.value || 0);
+    if (!fullName) return toast("Add the employee name.", "error");
+    if (!Number.isFinite(baseSalary) || baseSalary < 0) return toast("Enter a valid salary.", "error");
+    setBusy(el.savePayrollEmployeeBtn, true, "Saving...", state.payroll.editingEmployeeId ? "Update employee" : "Save employee");
+    try {
+      const editingEmployeeId = String(state.payroll.editingEmployeeId || "").trim();
+      await apiRequest(editingEmployeeId ? `/api/admin/payroll/employees/${encodeURIComponent(editingEmployeeId)}` : "/api/admin/payroll/employees", {
+        method: editingEmployeeId ? "PATCH" : "POST",
+        body: payrollEmployeePayload(fullName, baseSalary),
+      });
+      el.payrollEmployeeForm?.reset();
+      setPayrollEmployeeEditing("");
+      toast(editingEmployeeId ? "Payroll employee updated for future pay runs." : "Payroll employee saved for future pay runs.", "success");
+      await loadPayrollWorkspace();
+    } finally {
+      setBusy(el.savePayrollEmployeeBtn, false, "Saving...", state.payroll.editingEmployeeId ? "Update employee" : "Save employee");
+    }
+  }
+
+  async function submitPayrollRun(event) {
+    event?.preventDefault?.();
+    ensurePayrollDefaults();
+    setBusy(el.createPayrollRunBtn, true, "Creating...", "Create draft run");
+    try {
+      await apiRequest("/api/admin/payroll/runs", {
+        method: "POST",
+        body: {
+          title: el.payrollRunTitleInput?.value || "",
+          periodStart: el.payrollPeriodStartInput?.value || "",
+          periodEnd: el.payrollPeriodEndInput?.value || "",
+          payDate: el.payrollPayDateInput?.value || "",
+          notes: el.payrollRunNotesInput?.value || "",
+          sdlEnabled: el.payrollSdlEnabledInput?.checked === true,
+        },
+      });
+      toast("Draft pay run created.", "success");
+      await loadPayrollWorkspace();
+    } finally {
+      setBusy(el.createPayrollRunBtn, false, "Creating...", "Create draft run");
+    }
+  }
+
+  async function editPayrollEmployee(employeeId) {
+    const row = state.payroll.employees.find((item) => String(item.id || "") === String(employeeId || ""));
+    if (!row) return;
+    const fullName = await promptAction({ title: "Edit employee", body: "Update the employee name.", label: "Name", value: row.fullName || "", okLabel: "Next" });
+    if (fullName === null) return;
+    const roleTitle = await promptAction({ title: "Role", body: "Update their role or leave blank.", label: "Role", value: row.roleTitle || "", okLabel: "Next" });
+    if (roleTitle === null) return;
+    const salaryRaw = await promptAction({ title: "Salary", body: "Update the salary or stipend amount.", label: "Amount", value: String(Number(row.baseSalary || 0)), inputType: "number", okLabel: "Next" });
+    if (salaryRaw === null) return;
+    const status = await promptAction({ title: "Status", body: "Use ACTIVE or INACTIVE.", label: "Status", value: row.status || "ACTIVE", okLabel: "Save" });
+    if (status === null) return;
+    await apiRequest(`/api/admin/payroll/employees/${encodeURIComponent(row.id)}`, {
+      method: "PATCH",
+      body: {
+        fullName,
+        roleTitle,
+        baseSalary: Number(salaryRaw || 0),
+        payType: row.payType || "MONTHLY",
+        idNumber: row.idNumber || "",
+        dateOfBirth: row.dateOfBirth || "",
+        taxNumber: row.taxNumber || "",
+        uifNumber: row.uifNumber || "",
+        medicalDependants: Number(row.medicalDependants || 0),
+        retirementEmployee: Number(row.retirementEmployee || 0),
+        email: row.email || "",
+        phone: row.phone || "",
+        bankName: row.bankName || "",
+        bankAccountHolder: row.bankAccountHolder || "",
+        bankAccountNumber: row.bankAccountNumber || "",
+        bankBranchCode: row.bankBranchCode || "",
+        bankAccountType: row.bankAccountType || "CURRENT",
+        payeExempt: row.payeExempt === true,
+        uifExempt: row.uifExempt === true,
+        sdlExempt: row.sdlExempt === true,
+        status,
+      },
+    });
+    toast("Payroll employee updated.", "success");
+    await loadPayrollWorkspace();
+  }
+
+  async function onPayrollEmployeeAction(event) {
+    const button = event.target?.closest?.("[data-payroll-employee-action]");
+    if (!button) return;
+    const action = button.dataset.payrollEmployeeAction;
+    const employeeId = button.dataset.employeeId;
+    if (action === "edit") await editPayrollEmployee(employeeId);
+  }
+
+  async function onPayrollRunAction(event) {
+    const button = event.target?.closest?.("[data-payroll-run-action]");
+    if (!button) return;
+    const action = button.dataset.payrollRunAction;
+    const runId = button.dataset.runId;
+    if (!runId) return;
+    if (action === "view") {
+      await showPayrollPayslips(runId);
+      return;
+    }
+    if (action === "bank") {
+      window.open(`/api/admin/payroll/runs/${encodeURIComponent(runId)}/bank-batch.csv`, "_blank", "noopener");
+      return;
+    }
+    if (action === "approve") {
+      const ok = await confirmAction({ title: "Approve payroll", body: "Approve this pay run? It can then be marked paid.", okLabel: "Approve" });
+      if (!ok) return;
+      await apiRequest(`/api/admin/payroll/runs/${encodeURIComponent(runId)}/approve`, { method: "PATCH", body: {} });
+      toast("Payroll run approved.", "success");
+      await loadPayrollWorkspace();
+      return;
+    }
+    if (action === "mark-paid") {
+      const ok = await confirmAction({
+        title: "Mark payroll paid",
+        body: "This will post an approved Payroll expense into finance totals.",
+        okLabel: "Mark paid",
+      });
+      if (!ok) return;
+      await apiRequest(`/api/admin/payroll/runs/${encodeURIComponent(runId)}/mark-paid`, { method: "PATCH", body: {} });
+      toast("Payroll marked paid and posted to expenses.", "success");
+      await Promise.all([loadPayrollWorkspace(), loadFinanceWorkspace().catch(() => null)]);
+    }
+  }
+
+  async function showPayrollPayslips(runId) {
+    const data = await apiRequest(`/api/admin/payroll/runs/${encodeURIComponent(runId)}`);
+    const run = data?.run || null;
+    if (!run || !Array.isArray(run.items) || !run.items.length) {
+      toast("No payslips in this pay run.", "info");
+      return;
+    }
+    const lines = run.items.map((item, index) => `${index + 1}. ${item.employeeName} - ${formatMoney(item.netPay)}`).join("\n");
+    const choice = await promptAction({
+      title: "Open payslip",
+      body: `Type the number to open a printable payslip.\n\n${lines}`,
+      label: "Payslip number",
+      placeholder: "1",
+      inputType: "number",
+      okLabel: "Open",
+    });
+    if (choice === null) return;
+    const idx = Math.max(0, Number(choice || 1) - 1);
+    const item = run.items[idx] || run.items[0];
+    const url = `/api/admin/payroll/runs/${encodeURIComponent(run.id)}/payslips/${encodeURIComponent(item.id)}/print`;
+    window.open(url, "_blank", "noopener");
+  }
+
+  async function generatePayrollEmp201() {
+    const month = await promptAction({
+      title: "Generate EMP201",
+      body: "Enter the payroll month to total PAYE, UIF, and SDL from paid payroll runs.",
+      label: "Month",
+      placeholder: "2026-05",
+      value: isoTodayLocal().slice(0, 7),
+      okLabel: "Generate",
+    });
+    if (month === null) return;
+    const data = await apiRequest("/api/admin/payroll/emp201", {
+      method: "POST",
+      body: { month: `${String(month).slice(0, 7)}-01` },
+    });
+    const emp201 = data?.emp201 || {};
+    toast(`EMP201 ready: ${formatMoney(emp201.total_due || emp201.totalDue || 0)} due.`, "success");
+    if (emp201.id) window.open(`/api/admin/payroll/emp201/${encodeURIComponent(emp201.id)}/export.csv`, "_blank", "noopener");
+  }
+
+  async function generatePayrollTaxCertificates() {
+    const year = await promptAction({
+      title: "Generate tax certificates",
+      body: "Enter the SARS tax year to build IRP5/IT3(a) certificate drafts from paid payroll runs.",
+      label: "Tax year",
+      placeholder: "2027",
+      value: "2027",
+      inputType: "number",
+      okLabel: "Generate",
+    });
+    if (year === null) return;
+    const data = await apiRequest("/api/admin/payroll/tax-certificates/generate", {
+      method: "POST",
+      body: { taxYear: Number(year || 2027) },
+    });
+    const certificates = Array.isArray(data?.certificates) ? data.certificates : [];
+    toast(`${formatCount(data?.count || certificates.length)} certificate(s) generated.`, "success");
+    window.open(`/api/admin/payroll/tax-certificates/export.csv?taxYear=${encodeURIComponent(Number(year || 2027))}`, "_blank", "noopener");
+    if (certificates[0]?.id) window.open(`/api/admin/payroll/tax-certificates/${encodeURIComponent(certificates[0].id)}/print`, "_blank", "noopener");
+  }
+
   function createExpenseStatusNode(row) {
     const status = String(row?.status || "ACTIVE").trim().toUpperCase();
     const node = document.createElement("span");
@@ -6396,6 +7107,13 @@
         el.financeCashMeta.textContent = count ? `${formatCount(count)} pending` : "0 pending";
       }
     }
+    const pendingCount = cashData?.unavailable ? 0 : Number(state.financeCashMeta.count || rows.length || 0);
+    if (el.confirmAllCashGivingsBtn) {
+      el.confirmAllCashGivingsBtn.disabled = pendingCount <= 0;
+    }
+    if (el.rejectAllCashGivingsBtn) {
+      el.rejectAllCashGivingsBtn.disabled = pendingCount <= 0;
+    }
 
     if (el.financeCashBody) {
       if (!rows.length) {
@@ -6430,7 +7148,7 @@
             const status = String(row?.status || "RECORDED").trim().toUpperCase();
             statusTd.appendChild(createBadgeNode(statusBadgeClass(status), status));
             tr.appendChild(statusTd);
-            tr.appendChild(createTableCell(formatDate(row?.createdAt || row?.serviceDate)));
+            tr.appendChild(createTableCell(row?.serviceDate ? formatDateOnly(row.serviceDate) : formatDate(row?.createdAt)));
             const actionsTd = document.createElement("td");
             const wrap = document.createElement("div");
             wrap.className = "actions-cell";
@@ -6454,6 +7172,90 @@
         );
       }
     }
+  }
+
+  function renderFinanceCashDeposits(depositData) {
+    const rows = Array.isArray(depositData?.deposits) ? depositData.deposits : [];
+    state.financeCashDepositRows = rows;
+    state.financeCashDepositMeta = depositData?.meta || { count: rows.length, returned: rows.length, limit: 12, offset: 0 };
+
+    if (el.financeCashDepositsMeta) {
+      if (depositData?.unavailable) {
+        el.financeCashDepositsMeta.textContent = depositData?.error || "Cash deposits are unavailable.";
+      } else {
+        const count = Number(state.financeCashDepositMeta.count || rows.length || 0);
+        el.financeCashDepositsMeta.textContent = count ? `${formatCount(count)} deposits` : "0 deposits";
+      }
+    }
+
+    if (!el.financeCashDepositsBody) return;
+    if (!rows.length) {
+      renderEmpty(
+        el.financeCashDepositsBody,
+        6,
+        depositData?.unavailable ? depositData?.error || "Cash deposit reconciliation is unavailable." : "No cash deposits recorded yet."
+      );
+      return;
+    }
+
+    renderRowsWithFragment(
+      el.financeCashDepositsBody,
+      rows.map((row) => {
+        const tr = document.createElement("tr");
+        const depositTd = document.createElement("td");
+        const strong = document.createElement("strong");
+        strong.textContent = formatMoney(row?.amount || 0);
+        const note = document.createElement("div");
+        note.className = "table-note";
+        const coverageLabel =
+          row?.coverageStart || row?.coverageEnd
+            ? `Giving ${row?.coverageStart ? formatDateOnly(row.coverageStart) : "start"} to ${row?.coverageEnd ? formatDateOnly(row.coverageEnd) : "deposit"}`
+            : "";
+        note.textContent = [
+          formatDateOnly(row?.depositDate),
+          coverageLabel,
+          row?.bankReference || "",
+          row?.sourceAccountName || "",
+        ].filter(Boolean).join(" · ") || "Bank deposit";
+        depositTd.append(strong, note);
+        tr.appendChild(depositTd);
+        tr.appendChild(createTableCell(formatMoney(row?.matchedCashAmount || 0)));
+        tr.appendChild(createTableCell(formatMoney(row?.allocationAmount || 0)));
+        const diff = Number(row?.differenceAmount || 0);
+        const diffTd = document.createElement("td");
+        diffTd.append(document.createTextNode(formatMoney(Math.abs(diff))));
+        const diffNote = document.createElement("div");
+        diffNote.className = "table-note";
+        diffNote.textContent = Math.abs(diff) < 0.005 ? "Balanced" : diff > 0 ? "Still unallocated" : "Variance / short deposit";
+        diffTd.appendChild(diffNote);
+        tr.appendChild(diffTd);
+        const status = String(row?.status || "DRAFT").trim().toUpperCase();
+        const statusTd = document.createElement("td");
+        statusTd.appendChild(createBadgeNode(status === "RECONCILED" ? "success" : status === "VOID" ? "danger" : "warning", status));
+        tr.appendChild(statusTd);
+        const actionsTd = document.createElement("td");
+        const wrap = document.createElement("div");
+        wrap.className = "actions-cell";
+        const addBtn = document.createElement("button");
+        addBtn.className = "btn ghost";
+        addBtn.type = "button";
+        addBtn.dataset.cashDepositAction = "allocate";
+        addBtn.dataset.id = String(row?.id || "");
+        addBtn.textContent = "Add split";
+        addBtn.disabled = status === "RECONCILED" || status === "VOID";
+        const reconcileBtn = document.createElement("button");
+        reconcileBtn.className = "btn primary";
+        reconcileBtn.type = "button";
+        reconcileBtn.dataset.cashDepositAction = "reconcile";
+        reconcileBtn.dataset.id = String(row?.id || "");
+        reconcileBtn.textContent = "Reconcile";
+        reconcileBtn.disabled = status === "RECONCILED" || Math.abs(diff) >= 0.005;
+        wrap.append(addBtn, reconcileBtn);
+        actionsTd.appendChild(wrap);
+        tr.appendChild(actionsTd);
+        return tr;
+      })
+    );
   }
 
   function renderFinanceRecurring(recurringData) {
@@ -7037,6 +7839,16 @@
       { cashGivings: [], meta: { count: 0, returned: 0, limit: 20, offset: 0 } }
     );
     renderFinanceCashGivings(data);
+    return data;
+  }
+
+  async function loadFinanceCashDeposits() {
+    renderSkeletonRows(el.financeCashDepositsBody, 4, 6);
+    const data = await safeFinanceParityRequest(
+      () => apiRequest("/api/admin/cash-deposits" + buildQuery({ limit: 12, offset: 0 })),
+      { deposits: [], meta: { count: 0, returned: 0, limit: 12, offset: 0 } }
+    );
+    renderFinanceCashDeposits(data);
     return data;
   }
 
@@ -8016,11 +8828,22 @@
       body: "Add a note or leave it blank.",
       label: "Note",
       placeholder: "Sunday cash total",
-      okLabel: "Record donation",
+      okLabel: "Next",
     });
     if (noteValue === null) return;
 
     const note = String(noteValue || "").trim();
+    const donationDateValue = await promptAction({
+      title: "Giving date",
+      body: "Use the service/giving date, not the day you are recording it.",
+      label: "Giving date",
+      placeholder: "YYYY-MM-DD",
+      value: isoTodayLocal(),
+      inputType: "date",
+      okLabel: "Record donation",
+    });
+    if (donationDateValue === null) return;
+    const donationDate = toDateInputValue(donationDateValue) || isoTodayLocal();
     await Promise.all(
       donationLines.map((line) =>
         apiRequest("/api/admin/manual-donations", {
@@ -8030,6 +8853,7 @@
             amount: line.amount,
             donorMode,
             ...(donorName ? { donorName } : {}),
+            donationDate,
             ...(note ? { notes: note } : {}),
           },
         })
@@ -8037,6 +8861,196 @@
     );
     toast(donationLines.length === 1 ? "Donation recorded." : `${formatCount(donationLines.length)} donation lines recorded.`, "success");
     await refreshFinanceAndTransactions();
+  }
+
+  async function submitFinanceCashDeposit(event) {
+    event?.preventDefault?.();
+    const amount = Number(el.financeCashDepositAmountInput?.value || 0);
+    const depositDate = String(el.financeCashDepositDateInput?.value || isoTodayLocal()).trim();
+    applyCashDepositDefaultGivingRange();
+    const defaultRange = cashDepositDefaultGivingRange(depositDate);
+    const coverageStart = String(el.financeCashDepositStartInput?.value || defaultRange.start).trim();
+    const coverageEnd = String(el.financeCashDepositEndInput?.value || defaultRange.end).trim();
+    const bankReference = String(el.financeCashDepositReferenceInput?.value || "").trim();
+    const sourceAccountName = String(el.financeCashDepositSourceInput?.value || "").trim();
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast("Enter a valid deposit amount.", "error");
+      return;
+    }
+    setBusy(el.createFinanceCashDepositBtn, true, "Creating...", "Create deposit");
+    try {
+      await apiRequest("/api/admin/cash-deposits", {
+        method: "POST",
+        body: {
+          amount,
+          depositDate,
+          coverageStart,
+          coverageEnd,
+          ...(bankReference ? { bankReference } : {}),
+          ...(sourceAccountName ? { sourceAccountName } : {}),
+          autoMatch: true,
+        },
+      });
+      if (el.financeCashDepositAmountInput) el.financeCashDepositAmountInput.value = "";
+      if (el.financeCashDepositReferenceInput) el.financeCashDepositReferenceInput.value = "";
+      applyCashDepositDefaultGivingRange({ force: true });
+      toast("Cash deposit created and matched to cash giving dates where possible.", "success");
+      await Promise.all([loadFinanceCashDeposits(), loadFinanceDonors(), loadDashboard()]);
+    } finally {
+      setBusy(el.createFinanceCashDepositBtn, false, "Creating...", "Create deposit");
+    }
+  }
+
+  async function addFinanceCashDepositAllocation(depositId) {
+    await loadFunds();
+    if (!state.funds.length) {
+      toast("Create a fund first before splitting a deposit into giving lines.", "error");
+      return;
+    }
+    const deposit = state.financeCashDepositRows.find((row) => String(row?.id || "") === String(depositId)) || null;
+    const remaining = Number(deposit?.differenceAmount || 0);
+    const typeRaw = await promptAction({
+      title: "Add deposit split",
+      body: "Type donor for personal/family offering, unrecorded for loose cash, or variance for shortage/correction.",
+      label: "Split type",
+      placeholder: "donor",
+      value: remaining < 0 ? "variance" : "donor",
+      okLabel: "Next",
+    });
+    if (typeRaw === null) return;
+    const typeKey = String(typeRaw || "").trim().toLowerCase();
+    const allocationType =
+      typeKey.startsWith("var") || typeKey.startsWith("short") || typeKey.startsWith("adjust")
+        ? "ADJUSTMENT"
+        : typeKey.startsWith("donor") || typeKey.startsWith("named")
+        ? "DONOR_GIVING"
+        : "UNRECORDED_CASH";
+    let donorName = "";
+    if (allocationType === "DONOR_GIVING") {
+      donorName = String(
+        (await promptAction({
+          title: "Donor name",
+          body: "Enter the giver's name for this part of the mixed deposit.",
+          label: "Donor name",
+          placeholder: "Mzwakhe Mzizi",
+          okLabel: "Next",
+        })) || ""
+      ).trim();
+      if (!donorName) {
+        toast("Donor name is required for donor giving splits.", "error");
+        return;
+      }
+    }
+    const amountRaw = await promptAction({
+      title: "Split amount",
+      body: remaining ? `Current difference is ${formatMoney(remaining)}. Use a negative amount for shortages.` : "Enter the amount for this split.",
+      label: "Amount",
+      placeholder: "150.00",
+      value: remaining ? String(remaining.toFixed(2)) : "",
+      inputType: "number",
+      okLabel: "Next",
+    });
+    if (amountRaw === null) return;
+    const amount = Number(amountRaw);
+    if (!Number.isFinite(amount) || (allocationType === "ADJUSTMENT" ? amount === 0 : amount <= 0)) {
+      toast("Enter a valid split amount.", "error");
+      return;
+    }
+    let fund = null;
+    if (allocationType !== "ADJUSTMENT") {
+      const fundHint = state.funds
+        .slice(0, 6)
+        .map((row) => row?.code || row?.name || "")
+        .filter(Boolean)
+        .join(", ");
+      const fundRaw = await promptAction({
+        title: "Fund",
+        body: fundHint ? `Choose the fund for this split. Available: ${fundHint}` : "Choose the fund for this split.",
+        label: "Fund name or code",
+        placeholder: "Tithe",
+        okLabel: "Next",
+      });
+      if (fundRaw === null) return;
+      fund = resolveFundInput(fundRaw);
+      if (!fund?.id) {
+        toast("Could not find that fund. Use the fund name or code exactly.", "error");
+        return;
+      }
+    }
+    let donationDate = "";
+    if (allocationType !== "ADJUSTMENT") {
+      const defaultDate = toDateInputValue(deposit?.coverageEnd || deposit?.depositDate || isoTodayLocal()) || isoTodayLocal();
+      const donationDateRaw = await promptAction({
+        title: "Giving date",
+        body: "Use the service/giving date this unrecorded cash belongs to.",
+        label: "Giving date",
+        placeholder: "YYYY-MM-DD",
+        value: defaultDate,
+        inputType: "date",
+        okLabel: "Next",
+      });
+      if (donationDateRaw === null) return;
+      donationDate = toDateInputValue(donationDateRaw);
+      if (!donationDate) {
+        toast("Enter a valid giving date.", "error");
+        return;
+      }
+    }
+    const descriptionRaw = await promptAction({
+      title: "Split note",
+      body: "Add a short note for audit.",
+      label: "Note",
+      placeholder:
+        allocationType === "ADJUSTMENT"
+          ? "Cash shortage / correction / still to deposit"
+          : allocationType === "DONOR_GIVING"
+          ? "Part of mixed deposit"
+          : "Loose offering not individually captured",
+      okLabel: "Add split",
+    });
+    if (descriptionRaw === null) return;
+    await apiRequest(`/api/admin/cash-deposits/${encodeURIComponent(depositId)}/allocations`, {
+      method: "POST",
+      body: {
+        allocationType,
+        amount,
+        ...(fund?.id ? { fundId: fund.id } : {}),
+        ...(donorName ? { donorName } : {}),
+        ...(donationDate ? { donationDate } : {}),
+        description: String(descriptionRaw || "").trim(),
+      },
+    });
+    toast("Deposit split added.", "success");
+    await refreshFinanceAndTransactions();
+  }
+
+  async function reconcileFinanceCashDeposit(depositId) {
+    const ok = await confirmAction({
+      title: "Reconcile cash deposit",
+      body: "Mark this deposit as reconciled? This confirms the recorded cash and split lines equal the bank deposit.",
+      okLabel: "Reconcile",
+    });
+    if (!ok) return;
+    await apiRequest(`/api/admin/cash-deposits/${encodeURIComponent(depositId)}/reconcile`, { method: "POST" });
+    toast("Cash deposit reconciled.", "success");
+    await loadFinanceCashDeposits();
+  }
+
+  async function onFinanceCashDepositAction(event) {
+    const button = event?.target?.closest?.("[data-cash-deposit-action]");
+    if (!button) return;
+    const action = String(button.getAttribute("data-cash-deposit-action") || "").trim();
+    const depositId = String(button.getAttribute("data-id") || "").trim();
+    if (!depositId) return;
+    try {
+      setBusy(button, true, action === "reconcile" ? "Reconciling..." : "Adding...", button.textContent || "Action");
+      if (action === "allocate") await addFinanceCashDepositAllocation(depositId);
+      if (action === "reconcile") await reconcileFinanceCashDeposit(depositId);
+    } catch (err) {
+      toast(err.message || "Could not update cash deposit", "error");
+    } finally {
+      setBusy(button, false, action === "reconcile" ? "Reconciling..." : "Adding...", action === "reconcile" ? "Reconcile" : "Add split");
+    }
   }
 
   async function recordOtherIncome() {
@@ -9249,17 +10263,8 @@
       }
     }
 
-    const { bankCandidates, primaryBankCandidate } = renderPaystackSetupStatus(paystackStatus || {});
-
-    if (el.financeMeta) {
-      const paystackNote = paystackStatus?.connected
-        ? `Paystack connected${paystackStatus?.accountLast4 ? ` · account ending ${paystackStatus.accountLast4}` : ""}.`
-        : bankCandidates.length
-          ? `Paystack not connected yet · ${bankCandidates.length} saved bank account${bankCandidates.length === 1 ? "" : "s"} from onboarding${primaryBankCandidate?.accountLast4 ? ` · primary ending ${primaryBankCandidate.accountLast4}` : ""}.`
-          : "Paystack not connected yet · add church bank details before connecting.";
-      el.financeMeta.textContent =
-        `Reconcile Paystack, cash, anonymous giving, expenses, donors, and statements from one finance workspace. ${paystackNote}`;
-    }
+    renderPaystackSetupStatus(paystackStatus || {});
+    updateFinanceHeroCopy();
     if (el.financeTrendCount) {
       el.financeTrendCount.textContent = "Last 12 statement months";
     }
@@ -9381,6 +10386,34 @@
     return formatDateOnly(payout?.settlementDate || payout?.settledAt || payout?.initiatedAt || payout?.createdAt);
   }
 
+  function createPayoutAmountCell(payout = {}) {
+    const td = document.createElement("td");
+    const stack = document.createElement("div");
+    stack.className = "payout-amount-stack";
+    const rows = [
+      ["Gross", formatMoney(payout.grossProcessedAmount || payout.amountZar)],
+      ["Net", formatMoney(payout.netToChurchAmount || payout.amountZar)],
+    ];
+    if (payout.feeBreakdownPending) {
+      rows.push(["Fees pending link", formatMoney(payout.unallocatedFeeAmount || 0), true]);
+    } else {
+      rows.push(["Paystack", formatMoney(payout.providerFeeAmount || 0)]);
+      rows.push(["ChurPay", formatMoney(payout.platformFeeAmount || 0)]);
+    }
+    rows.forEach(([label, value, muted]) => {
+      const line = document.createElement("span");
+      line.className = muted ? "payout-amount-line is-muted" : "payout-amount-line";
+      const strong = document.createElement("strong");
+      strong.textContent = label;
+      const amount = document.createElement("span");
+      amount.textContent = value;
+      line.append(strong, amount);
+      stack.appendChild(line);
+    });
+    td.appendChild(stack);
+    return td;
+  }
+
   function renderFinancePayouts(payoutData = {}, estimateData = {}, paystackStatus = {}) {
     const connected = !!paystackStatus?.connected;
     if (el.financePayoutsDisconnected) el.financePayoutsDisconnected.classList.toggle("hidden", connected);
@@ -9396,17 +10429,23 @@
     const thisMonth = summary?.thisMonth || { count: 0, totalZar: 0 };
     const lastPayout = payouts.find((row) => String(row?.status || "").toUpperCase() === "SUCCESS") || payouts[0] || null;
     const pendingPayout = estimateData?.pendingPayout || null;
+    const pendingSummary = estimateData?.pendingSummary || {};
+    const pendingCount = Number(pendingSummary?.count || 0);
     const estimate = Number(estimateData?.estimateZar || 0);
     const estimateCount = Number(estimateData?.transactionCount || 0);
 
     if (el.financePayoutsMeta) {
-      el.financePayoutsMeta.textContent = "Paystack settlements into your church bank account.";
+      el.financePayoutsMeta.textContent = "";
+      el.financePayoutsMeta.hidden = true;
     }
     if (el.financeNextPayoutAmount) el.financeNextPayoutAmount.textContent = formatMoney(estimate);
     if (el.financeNextPayoutMeta) {
       const expected = estimateData?.expectedSettlementDate ? formatDateOnly(estimateData.expectedSettlementDate) : "-";
-      if (pendingPayout) {
-        el.financeNextPayoutMeta.textContent = `Paystack pending settlement · expected ${expected} · ${pendingPayout.paystackTransferCode || "No reference yet"}`;
+      if (pendingCount > 1) {
+        const nextRef = pendingPayout?.paystackTransferCode || "No reference yet";
+        el.financeNextPayoutMeta.textContent = `${formatCount(pendingCount)} pending Paystack settlements · next ${expected} · ${nextRef}`;
+      } else if (pendingPayout) {
+        el.financeNextPayoutMeta.textContent = `1 pending Paystack settlement · expected ${expected} · ${pendingPayout.paystackTransferCode || "No reference yet"}`;
       } else {
         el.financeNextPayoutMeta.textContent = estimate > 0 && estimateCount > 0
           ? `${formatCount(estimateCount)} recent Paystack gifts · expected ${expected}`
@@ -9435,12 +10474,7 @@
         tr.className = "clickable-row";
         tr.tabIndex = 0;
         tr.appendChild(createTableCell(payoutDateLabel(payout)));
-        tr.appendChild(createTableCell([
-          `Gross ${formatMoney(payout.grossProcessedAmount || payout.amountZar)}`,
-          `Net ${formatMoney(payout.netToChurchAmount || payout.amountZar)}`,
-          `Paystack ${formatMoney(payout.providerFeeAmount || 0)}`,
-          `ChurPay ${formatMoney(payout.platformFeeAmount || 0)}`,
-        ].join(" · ")));
+        tr.appendChild(createPayoutAmountCell(payout));
         const statusTd = document.createElement("td");
         const statusMeta = payoutStatusMeta(payout.status);
         const statusBadge = createBadgeNode(statusMeta.className, statusMeta.label);
@@ -9476,10 +10510,16 @@
   async function loadFinancePayouts(paystackStatus = null) {
     renderSkeletonRows(el.financePayoutsBody, 6, 3);
     const [payoutData, estimateData, statusData] = await Promise.all([
-      safeWorkspaceRequest(() => apiRequest("/api/admin/payouts" + buildQuery({ limit: 10, offset: 0 })), {
+      safeWorkspaceRequest(() => apiRequest("/api/admin/payouts" + buildQuery({
+        status: el.adminPayoutStatusSelect?.value || "ALL",
+        from: el.adminPayoutFromInput?.value || "",
+        to: el.adminPayoutToInput?.value || "",
+        limit: 50,
+        offset: 0,
+      })), {
         payouts: [],
         summary: { thisMonth: { count: 0, totalZar: 0 }, lastMonth: { count: 0, totalZar: 0 }, pending: { count: 0, totalZar: 0 } },
-        meta: { count: 0, returned: 0, limit: 10, offset: 0 },
+        meta: { count: 0, returned: 0, limit: 50, offset: 0 },
       }),
       safeWorkspaceRequest(() => apiRequest("/api/admin/payouts/next-estimate"), {
         estimateZar: 0,
@@ -9534,7 +10574,7 @@
       const payout = data?.payout || {};
       const transactions = Array.isArray(data?.transactions) ? data.transactions : [];
       const summary = document.createElement("div");
-      summary.className = "admin-vessel-stat-grid finance-stat-grid";
+      summary.className = "finance-payout-detail-stats";
       [
         ["Status", payout.status || "UNKNOWN"],
         ["Gross processed", formatMoney(payout.grossProcessedAmount || payout.amountZar)],
@@ -9593,7 +10633,7 @@
   }
 
   async function loadFinanceWorkspace() {
-    if (el.financeMeta) el.financeMeta.textContent = "Loading finance overview...";
+    updateFinanceHeroCopy();
     if (el.financeMonthlyGraph) {
       const loading = document.createElement("div");
       loading.className = "empty-state finance-monthly-empty";
@@ -9606,13 +10646,14 @@
     renderSkeletonRows(el.financeDonorsBody, 4, 4);
     renderSkeletonRows(el.financeExpensesBody, 4, 6);
     renderSkeletonRows(el.financeCashBody, 4, 6);
+    renderSkeletonRows(el.financeCashDepositsBody, 4, 6);
     renderSkeletonRows(el.financeRecurringBody, 4, 6);
     renderSkeletonRows(el.financePledgesBody, 4, 7);
     renderSkeletonRows(el.financeSection18aBody, 4, 5);
     renderSkeletonRows(el.financeAnnualBody, 4, 4);
     renderSkeletonRows(el.financeExpenseAuditBody, 6, 4);
 
-    const [growthData, recentData, donorsData, expenseData, cashData, recurringData, pledgeData, section18aData, annualData, auditData, paystackStatus] = await Promise.all([
+    const [growthData, recentData, donorsData, expenseData, cashData, cashDepositData, recurringData, pledgeData, section18aData, annualData, auditData, paystackStatus] = await Promise.all([
       safeWorkspaceRequest(
         () => apiRequest("/api/admin/reports/digital-growth" + buildQuery({ weeks: state.financeWeeks || 12 })),
         { overview: {}, labels: {}, weeklyTrend: [] }
@@ -9624,6 +10665,7 @@
       loadFinanceDonors(),
       loadFinanceExpenses(),
       loadFinanceCashGivings(),
+      loadFinanceCashDeposits(),
       loadFinanceRecurring(),
       loadFinancePledges(),
       loadFinanceSection18a(),
@@ -9639,6 +10681,7 @@
     renderFinanceDonors(donorsData);
     renderFinanceExpenses(expenseData);
     renderFinanceCashGivings(cashData);
+    renderFinanceCashDeposits(cashDepositData);
     renderFinanceRecurring(recurringData);
     renderFinancePledges(pledgeData);
     renderFinanceSection18a(section18aData);
@@ -9730,6 +10773,29 @@
     const mm = String(d.getMonth() + 1).padStart(2, "0");
     const dd = String(d.getDate()).padStart(2, "0");
     return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function cashDepositDefaultGivingRange(depositDateValue = isoTodayLocal()) {
+    const depositIso = toDateInputValue(depositDateValue) || isoTodayLocal();
+    const end = new Date(`${depositIso}T00:00:00`);
+    if (Number.isNaN(end.getTime())) {
+      return { start: isoTodayLocal(), end: isoTodayLocal() };
+    }
+    end.setDate(end.getDate() - end.getDay());
+    const start = new Date(end);
+    start.setDate(start.getDate() - 21);
+    return { start: isoDateFromDate(start), end: isoDateFromDate(end) };
+  }
+
+  function applyCashDepositDefaultGivingRange({ force = false } = {}) {
+    const depositDate = el.financeCashDepositDateInput?.value || isoTodayLocal();
+    const range = cashDepositDefaultGivingRange(depositDate);
+    if (el.financeCashDepositStartInput && (force || !el.financeCashDepositStartInput.value)) {
+      el.financeCashDepositStartInput.value = range.start;
+    }
+    if (el.financeCashDepositEndInput && (force || !el.financeCashDepositEndInput.value)) {
+      el.financeCashDepositEndInput.value = range.end;
+    }
   }
 
   function readStatementFiltersFromInputs() {
@@ -10499,6 +11565,75 @@
     await apiRequest(`/api/admin/cash-givings/${encodeURIComponent(id)}/reject`, { method: "POST", body: { note: trimmed } });
     toast("Cash record rejected.", "success");
     await Promise.all([loadTotals(), loadDashboardTransactions(), loadTransactions(), loadFinanceCashGivings()]);
+  }
+
+  async function confirmAllCashGivings() {
+    const pendingCount = Number(state.financeCashMeta?.count || state.financeCashRows?.length || 0);
+    if (pendingCount <= 0) {
+      toast("There are no pending cash records to confirm.", "info");
+      return;
+    }
+
+    const confirmed = await confirmAction({
+      title: "Accept all cash records",
+      body: `Accept all ${formatCount(pendingCount)} pending cash records? They will become trusted finance records for statements and reconciliation.`,
+      okLabel: "Accept all",
+    });
+    if (!confirmed) return;
+
+    setBusy(el.confirmAllCashGivingsBtn, true, "Accepting...", "Accept all");
+    try {
+      const data = await apiRequest("/api/admin/cash-givings/bulk/confirm", { method: "POST", body: {} });
+      const count = Number(data?.count || 0);
+      toast(count ? `${formatCount(count)} cash records accepted.` : "No cash records needed accepting.", "success");
+      await Promise.all([loadTotals(), loadDashboardTransactions(), loadTransactions(), loadFinanceCashGivings()]);
+    } finally {
+      setBusy(el.confirmAllCashGivingsBtn, false, "Accepting...", "Accept all");
+    }
+  }
+
+  async function rejectAllCashGivings() {
+    const pendingCount = Number(state.financeCashMeta?.count || state.financeCashRows?.length || 0);
+    if (pendingCount <= 0) {
+      toast("There are no pending cash records to reject.", "info");
+      return;
+    }
+
+    const note = await promptAction({
+      title: "Reject all cash records",
+      body: "Add the reason that should be saved on every rejected cash record.",
+      label: "Reason",
+      placeholder: "e.g. Duplicate batch, wrong service dates, test records",
+      value: "",
+      okLabel: "Continue",
+      cancelLabel: "Cancel",
+      okVariant: "danger",
+      inputType: "text",
+    });
+    if (note === null) return;
+    const trimmed = String(note || "").trim();
+    if (!trimmed) {
+      toast("A reason is required to reject all.", "error");
+      return;
+    }
+
+    const confirmed = await confirmAction({
+      title: "Reject all cash records",
+      body: `Reject all ${formatCount(pendingCount)} pending cash records with this reason: "${trimmed}"?`,
+      okLabel: "Reject all",
+      okVariant: "danger",
+    });
+    if (!confirmed) return;
+
+    setBusy(el.rejectAllCashGivingsBtn, true, "Rejecting...", "Reject all");
+    try {
+      const data = await apiRequest("/api/admin/cash-givings/bulk/reject", { method: "POST", body: { note: trimmed } });
+      const count = Number(data?.count || 0);
+      toast(count ? `${formatCount(count)} cash records rejected.` : "No cash records needed rejecting.", "success");
+      await Promise.all([loadTotals(), loadDashboardTransactions(), loadTransactions(), loadFinanceCashGivings()]);
+    } finally {
+      setBusy(el.rejectAllCashGivingsBtn, false, "Rejecting...", "Reject all");
+    }
   }
 
   async function onTransactionsAction(event) {
@@ -14751,10 +15886,7 @@
 
   function appendVolunteerPersonRow(parent, label, person) {
     const wrap = document.createElement("div");
-    wrap.style.borderTop = "1px solid var(--admin-border, rgba(15,23,42,0.1))";
-    wrap.style.padding = "12px 0";
-    wrap.style.display = "grid";
-    wrap.style.gap = "4px";
+    wrap.className = "volunteer-person-row";
     const heading = document.createElement("p");
     heading.className = "meta-line";
     heading.textContent = label;
@@ -14768,68 +15900,252 @@
     meta.className = "meta-line";
     meta.textContent = person ? `${renderStars(person.stars)} · ${formatCount(person.checkins || 0)}/${formatCount(person.totalServices || 0)} services` : "Add this person when team management is enabled.";
     wrap.appendChild(meta);
+    if (person?.termId) {
+      const termMeta = document.createElement("p");
+      termMeta.className = "meta-line";
+      termMeta.textContent = `Joined ${formatDateOnly(person.startDate)} · ${formatCount(person.termLengthMonths || 12)} month term · ends ${formatDateOnly(person.endDate)}`;
+      wrap.appendChild(termMeta);
+      const termsStatus = String(person.memberTermsStatus || "NOT_REQUIRED").trim().toUpperCase();
+      if (termsStatus) {
+        const termsLine = document.createElement("div");
+        termsLine.className = "volunteer-terms-status-line";
+        const termsChip = document.createElement("span");
+        termsChip.className = `volunteer-terms-chip ${
+          termsStatus === "ACCEPTED" ? "accepted" : termsStatus === "DECLINED" ? "declined" : termsStatus === "PENDING" ? "pending" : "not-required"
+        }`;
+        termsChip.textContent =
+          termsStatus === "ACCEPTED"
+            ? "Terms accepted"
+            : termsStatus === "DECLINED"
+              ? "Terms declined"
+              : termsStatus === "PENDING"
+                ? "Terms pending"
+                : "Terms not required";
+        termsLine.appendChild(termsChip);
+        if (termsStatus === "ACCEPTED" && person.memberTermsAcceptedAt) {
+          const acceptedAt = document.createElement("span");
+          acceptedAt.className = "meta-line";
+          acceptedAt.textContent = formatDateOnly(person.memberTermsAcceptedAt);
+          termsLine.appendChild(acceptedAt);
+        }
+        wrap.appendChild(termsLine);
+      }
+      const actions = document.createElement("div");
+      actions.className = "volunteer-person-actions";
+      const performanceBtn = document.createElement("button");
+      performanceBtn.className = "btn ghost danger";
+      performanceBtn.type = "button";
+      performanceBtn.dataset.volunteerTermEnd = person.termId;
+      performanceBtn.dataset.endReason = "NON_RENEWED";
+      performanceBtn.textContent = "Remove: performance";
+      const churchBtn = document.createElement("button");
+      churchBtn.className = "btn ghost danger";
+      churchBtn.type = "button";
+      churchBtn.dataset.volunteerTermEnd = person.termId;
+      churchBtn.dataset.endReason = "ENDED";
+      churchBtn.textContent = "No longer church";
+      actions.append(performanceBtn, churchBtn);
+      wrap.appendChild(actions);
+    }
     parent.appendChild(wrap);
   }
 
   function renderVolunteerTeamCard(team) {
     const card = document.createElement("article");
-    card.className = "card";
+    card.className = "volunteer-team-card";
+    card.dataset.ministryId = team.id || "";
     const head = document.createElement("div");
-    head.className = "card-head";
+    head.className = "volunteer-team-head";
+    const titleWrap = document.createElement("div");
     const title = document.createElement("h3");
     title.textContent = team.name || "Ministry";
+    titleWrap.appendChild(title);
+    const sub = document.createElement("p");
+    sub.className = "meta-line";
+    sub.textContent = `${formatCount(team.totalMembers || 0)} active · team avg ${Number(team.avgStars || 0).toFixed(1)} / 5`;
+    titleWrap.appendChild(sub);
     const badge = document.createElement("span");
     badge.className = "count-pill";
-    badge.textContent = `${formatCount(team.totalMembers || 0)} members`;
-    head.appendChild(title);
+    badge.textContent = formatCount(team.totalMembers || 0);
+    head.appendChild(titleWrap);
     head.appendChild(badge);
     card.appendChild(head);
 
-    appendVolunteerPersonRow(card, "Leader", team.leader);
-    appendVolunteerPersonRow(card, "Deputy", team.deputy);
+    const leadership = document.createElement("div");
+    leadership.className = "volunteer-leadership-grid";
+    appendVolunteerPersonRow(leadership, "Leader", team.leader);
+    appendVolunteerPersonRow(leadership, "Deputy", team.deputy);
+    card.appendChild(leadership);
 
     const members = Array.isArray(team.members) ? team.members : [];
-    const listTitle = document.createElement("p");
-    listTitle.className = "meta-line";
-    listTitle.textContent = "Members";
-    card.appendChild(listTitle);
+    const list = document.createElement("div");
+    list.className = "volunteer-member-stack";
     if (!members.length) {
-      card.appendChild(createEmptyStateNode("No team members yet."));
+      list.appendChild(createEmptyStateNode("No team members yet."));
     } else {
-      members.forEach((member) => appendVolunteerPersonRow(card, member.position || "Member", member));
+      members.slice(0, 6).forEach((member) => appendVolunteerPersonRow(list, member.position || "Member", member));
+      if (members.length > 6) {
+        const more = document.createElement("p");
+        more.className = "meta-line";
+        more.textContent = `${formatCount(members.length - 6)} more member(s)`;
+        list.appendChild(more);
+      }
     }
+    card.appendChild(list);
 
-    const footer = document.createElement("p");
-    footer.className = "meta-line";
-    footer.textContent = `Team avg: ${Number(team.avgStars || 0).toFixed(1)} ★`;
+    const footer = document.createElement("div");
+    footer.className = "volunteer-team-actions";
+    const addBtn = document.createElement("button");
+    addBtn.className = "btn ghost";
+    addBtn.type = "button";
+    addBtn.dataset.volunteerTeamPick = team.id || "";
+    addBtn.textContent = "Add member";
+    footer.appendChild(addBtn);
     card.appendChild(footer);
     return card;
   }
 
-  function manageVolunteerTeams() {
-    toast("Team management coming soon.", "info");
+  function updateVolunteerRoleOptions() {
+    if (!el.volunteerRoleSelect) return;
+    const ministryId = String(el.volunteerMinistrySelect?.value || "").trim();
+    const current = el.volunteerRoleSelect.value;
+    const roles = (state.volunteers.ministryRoles || []).filter((role) => String(role.ministryId || "") === ministryId);
+    el.volunteerRoleSelect.replaceChildren(new Option(roles.length ? "Default role: Member" : "Default role: Member", ""));
+    roles.forEach((role) => {
+      el.volunteerRoleSelect.appendChild(new Option(role.roleName || "Member", role.id || ""));
+    });
+    if (current && roles.some((role) => String(role.id || "") === current)) {
+      el.volunteerRoleSelect.value = current;
+    } else if (roles.length === 1) {
+      el.volunteerRoleSelect.value = roles[0].id || "";
+    }
+    el.volunteerRoleSelect.disabled = !ministryId;
+  }
+
+  function getVolunteerRolesForMinistry(ministryId) {
+    const id = String(ministryId || "").trim();
+    if (!id) return [];
+    return (state.volunteers.ministryRoles || []).filter((role) => String(role.ministryId || "") === id);
+  }
+
+  function buildVolunteerMemberTermsText(sourceText = "") {
+    const text = String(sourceText || "").trim();
+    if (text) return text;
+    return "I understand and agree to serve according to this department's responsibilities, expectations, training requirements, and church safeguarding standards.";
+  }
+
+  async function ensureVolunteerDefaultRole(ministryId) {
+    const id = String(ministryId || "").trim();
+    if (!id) throw new Error("Choose a department.");
+    const roles = getVolunteerRolesForMinistry(id);
+    const memberRole =
+      roles.find((role) => String(role.roleName || "").trim().toLowerCase() === "member") ||
+      roles[0] ||
+      null;
+    if (memberRole?.id) return memberRole.id;
+
+    const created = await apiRequest("/api/admin/church-life/ministry-roles", {
+      method: "POST",
+      body: {
+        ministryId: id,
+        roleName: "Member",
+        defaultTermMonths: Number(el.volunteerTermLengthSelect?.value || 12),
+        responsibilitiesTemplate: "",
+        memberTermsRequired: true,
+        memberTermsTitle: "Volunteer agreement",
+        memberTermsText: buildVolunteerMemberTermsText(),
+        active: true,
+      },
+    });
+    const role = created?.ministryRole || created?.role || created;
+    if (!role?.id) throw new Error("Could not create the default volunteer role.");
+    state.volunteers.ministryRoles = [...(state.volunteers.ministryRoles || []), role];
+    if (el.volunteerRoleSelect) {
+      const previousMinistry = el.volunteerMinistrySelect?.value || "";
+      updateVolunteerRoleOptions();
+      if (el.volunteerMinistrySelect) el.volunteerMinistrySelect.value = previousMinistry;
+      el.volunteerRoleSelect.value = role.id;
+    }
+    return role.id;
+  }
+
+  function renderVolunteerControls() {
+    if (el.volunteerStartDateInput && !el.volunteerStartDateInput.value) {
+      el.volunteerStartDateInput.value = isoTodayLocal();
+    }
+    if (el.volunteerTermLengthSelect && !el.volunteerTermLengthSelect.value) {
+      el.volunteerTermLengthSelect.value = "12";
+    }
+    if (el.volunteerMemberSelect) {
+      const current = el.volunteerMemberSelect.value;
+      el.volunteerMemberSelect.replaceChildren(new Option("Select member", ""));
+      (state.volunteers.members || []).forEach((member) => {
+        const label = `${member.fullName || member.email || member.phone || "Unnamed member"}${member.role ? ` · ${labelizeToken(member.role)}` : ""}`;
+        el.volunteerMemberSelect.appendChild(new Option(label, member.id || member.memberPk || ""));
+      });
+      if (current && Array.from(el.volunteerMemberSelect.options).some((option) => option.value === current)) {
+        el.volunteerMemberSelect.value = current;
+      }
+    }
+    if (el.volunteerMinistrySelect) {
+      const current = el.volunteerMinistrySelect.value;
+      el.volunteerMinistrySelect.replaceChildren(new Option("Select team", ""));
+      (state.volunteers.ministries || []).forEach((ministry) => {
+        el.volunteerMinistrySelect.appendChild(new Option(ministry.name || "Team", ministry.id || ""));
+      });
+      if (current && (state.volunteers.ministries || []).some((ministry) => String(ministry.id || "") === current)) {
+        el.volunteerMinistrySelect.value = current;
+      }
+    }
+    updateVolunteerRoleOptions();
+  }
+
+  function renderVolunteerTeams(teams = []) {
+    if (el.volunteerTeamsGrid) {
+      el.volunteerTeamsGrid.innerHTML = "";
+      const fragment = document.createDocumentFragment();
+      teams.forEach((team) => fragment.appendChild(renderVolunteerTeamCard(team)));
+      el.volunteerTeamsGrid.appendChild(fragment);
+    }
+    if (el.volunteerTeamsEmpty) {
+      el.volunteerTeamsEmpty.classList.toggle("hidden", teams.length > 0);
+    }
+  }
+
+  async function manageVolunteerTeams() {
+    await renderOperationsVolunteers();
+    toast("Volunteer teams refreshed.", "info", 1600);
   }
 
   async function renderOperationsVolunteers() {
     if (el.volunteerTeamsLoading) el.volunteerTeamsLoading.classList.remove("hidden");
     if (el.volunteerTeamsEmpty) el.volunteerTeamsEmpty.classList.add("hidden");
     if (el.volunteerTeamsGrid) el.volunteerTeamsGrid.innerHTML = "";
-    if (el.operationsVolunteersMeta) el.operationsVolunteersMeta.textContent = "Loading this month's commitment...";
+    if (el.operationsVolunteersMeta) el.operationsVolunteersMeta.textContent = "Loading teams...";
 
     try {
-      const data = await apiRequest("/api/admin/church-life/ministry-teams");
-      const ministries = Array.isArray(data?.ministries) ? data.ministries : [];
+      const [teamsData, ministriesData, rolesData, membersData, termsData] = await Promise.all([
+        apiRequest("/api/admin/church-life/ministry-teams"),
+        apiRequest("/api/admin/church-life/ministries" + buildQuery({ limit: 300 })),
+        apiRequest("/api/admin/church-life/ministry-roles" + buildQuery({ limit: 500 })),
+        apiRequest("/api/admin/church-life/volunteer-member-options" + buildQuery({ limit: 500 })),
+        apiRequest("/api/admin/church-life/volunteer-terms" + buildQuery({ limit: 500, status: "ACTIVE" })),
+      ]);
+      const teams = Array.isArray(teamsData?.ministries) ? teamsData.ministries : [];
+      state.volunteers = {
+        ministries: Array.isArray(ministriesData?.ministries) ? ministriesData.ministries : [],
+        ministryRoles: Array.isArray(rolesData?.ministryRoles) ? rolesData.ministryRoles : [],
+        members: Array.isArray(membersData?.members) ? membersData.members : [],
+        terms: Array.isArray(termsData?.volunteerTerms) ? termsData.volunteerTerms : [],
+        teams,
+        month: teamsData?.month || "",
+      };
       if (el.volunteerTeamsLoading) el.volunteerTeamsLoading.classList.add("hidden");
       if (el.operationsVolunteersMeta) {
-        el.operationsVolunteersMeta.textContent = `${formatVolunteerMonthLabel(data?.month)} — commitment based on service check-ins`;
+        el.operationsVolunteersMeta.textContent = `${formatCount(state.volunteers.ministries.length)} team(s) · ${formatCount(state.volunteers.terms.length)} active volunteer assignment(s) · ${formatVolunteerMonthLabel(state.volunteers.month)}`;
       }
-      if (!ministries.length) {
-        if (el.volunteerTeamsEmpty) el.volunteerTeamsEmpty.classList.remove("hidden");
-        return;
-      }
-      const fragment = document.createDocumentFragment();
-      ministries.forEach((team) => fragment.appendChild(renderVolunteerTeamCard(team)));
-      if (el.volunteerTeamsGrid) el.volunteerTeamsGrid.appendChild(fragment);
+      renderVolunteerControls();
+      renderVolunteerTeams(teams);
     } catch (err) {
       if (el.volunteerTeamsLoading) el.volunteerTeamsLoading.classList.add("hidden");
       if (el.volunteerTeamsGrid) {
@@ -14838,6 +16154,99 @@
       }
       toast(err?.message || "Could not load volunteer teams.", "error");
     }
+  }
+
+  async function submitVolunteerCreateTeam(event) {
+    event?.preventDefault?.();
+    const name = String(el.volunteerTeamNameInput?.value || "").trim();
+    if (!name) return toast("Add a department or team name.", "error");
+    const roleName = String(el.volunteerTeamRoleInput?.value || "Member").trim() || "Member";
+    const jobDescription = String(el.volunteerTeamJobDescriptionInput?.value || "").trim();
+    setBusy(el.volunteerCreateTeamBtn, true, "Creating...", "Create team");
+    try {
+      const created = await apiRequest("/api/admin/church-life/ministries", {
+        method: "POST",
+        body: {
+          name,
+          code: String(el.volunteerTeamCodeInput?.value || "").trim(),
+          active: true,
+        },
+      });
+      const ministryId = created?.ministry?.id;
+      if (ministryId) {
+        await apiRequest("/api/admin/church-life/ministry-roles", {
+          method: "POST",
+          body: {
+            ministryId,
+            roleName,
+            defaultTermMonths: 12,
+            responsibilitiesTemplate: jobDescription,
+            memberTermsRequired: true,
+            memberTermsTitle: `${name} volunteer agreement`,
+            memberTermsText: buildVolunteerMemberTermsText(jobDescription),
+            active: true,
+          },
+        });
+      }
+      el.volunteerCreateTeamForm?.reset();
+      if (el.volunteerTeamRoleInput) el.volunteerTeamRoleInput.value = "Member";
+      toast("Volunteer team created.", "success");
+      await renderOperationsVolunteers();
+    } finally {
+      setBusy(el.volunteerCreateTeamBtn, false, "Creating...", "Create team");
+    }
+  }
+
+  async function submitVolunteerAssignMember(event) {
+    event?.preventDefault?.();
+    const memberPk = String(el.volunteerMemberSelect?.value || "").trim();
+    const ministryId = String(el.volunteerMinistrySelect?.value || "").trim();
+    let ministryRoleId = String(el.volunteerRoleSelect?.value || "").trim();
+    if (!memberPk) return toast("Choose a member.", "error");
+    if (!ministryId) return toast("Choose a department.", "error");
+    setBusy(el.volunteerAssignMemberBtn, true, "Adding...", "Add to team");
+    try {
+      if (!ministryRoleId) {
+        ministryRoleId = await ensureVolunteerDefaultRole(ministryId);
+      }
+      await apiRequest("/api/admin/church-life/volunteer-terms", {
+        method: "POST",
+        body: {
+          memberPk,
+          ministryRoleId,
+          roleType: el.volunteerRoleTypeSelect?.value || "MEMBER",
+          startDate: el.volunteerStartDateInput?.value || isoTodayLocal(),
+          termLengthMonths: Number(el.volunteerTermLengthSelect?.value || 12),
+        },
+      });
+      if (el.volunteerMemberSelect) el.volunteerMemberSelect.value = "";
+      if (el.volunteerRoleTypeSelect) el.volunteerRoleTypeSelect.value = "MEMBER";
+      toast("Member added to volunteer team.", "success");
+      await renderOperationsVolunteers();
+    } finally {
+      setBusy(el.volunteerAssignMemberBtn, false, "Adding...", "Add to team");
+    }
+  }
+
+  async function endVolunteerTerm(termId, endReason) {
+    const id = String(termId || "").trim();
+    if (!id) return;
+    const reason = String(endReason || "ENDED").trim().toUpperCase();
+    const message = reason === "NON_RENEWED"
+      ? "Remove this member from the volunteer team for performance?"
+      : "Remove this member because they are no longer part of the church?";
+    const ok = await confirmAction({ title: "Remove volunteer", body: message, okLabel: "Remove" });
+    if (!ok) return;
+    await apiRequest(`/api/admin/church-life/volunteer-terms/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: {
+        status: "ENDED",
+        endReason: reason === "NON_RENEWED" ? "NON_RENEWED" : "ENDED",
+        endDate: isoTodayLocal(),
+      },
+    });
+    toast("Volunteer removed from team.", "success");
+    await renderOperationsVolunteers();
   }
 
   function renderOperationsGroups(groupsData, membersData, meetingsData) {
@@ -15126,7 +16535,9 @@
             if (status === "CHECKED_OUT") {
               const note = document.createElement("span");
               note.className = "table-note";
-              note.textContent = "Checked out";
+              note.textContent = row?.pickedUpParentName
+                ? `Collected by ${row.pickedUpParentName}`
+                : "Checked out";
               actions.appendChild(note);
             } else {
               const button = document.createElement("button");
@@ -18675,6 +20086,7 @@
     state.selectedMemberId = "";
     state.growthSubscription = null;
     state.operationsView = "overview";
+    state.financeView = "overview";
     state.operationsGroupId = "";
     state.operationsGroupRows = [];
     state.operationsChildrenHouseholdRouteMode = "unknown";
@@ -18922,6 +20334,26 @@
           return;
         }
       }
+      const financeViewTrigger = origin.closest("[data-finance-view]:not([data-jump-tab])");
+      if (financeViewTrigger) {
+        const view = String(financeViewTrigger.getAttribute("data-finance-view") || "").trim();
+        if (view) {
+          setFinanceView(view);
+          const targetId = String(financeViewTrigger.getAttribute("data-jump-anchor") || "").trim();
+          const target = targetId ? document.getElementById(targetId) : null;
+          if (target) window.setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+          return;
+        }
+      }
+      const anchorTrigger = origin.closest("[data-jump-anchor]");
+      if (anchorTrigger) {
+        const targetId = String(anchorTrigger.getAttribute("data-jump-anchor") || "").trim();
+        const target = targetId ? document.getElementById(targetId) : null;
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+      }
       const operationsTrigger = origin.closest("[data-operations-view]");
       if (operationsTrigger) {
         const view = String(operationsTrigger.getAttribute("data-operations-view") || "").trim();
@@ -18934,7 +20366,13 @@
       if (!trigger) return;
       const tab = String(trigger.getAttribute("data-jump-tab") || "").trim();
       if (!tab) return;
+      const openMenu = trigger.closest("details[open]");
+      if (openMenu) openMenu.removeAttribute("open");
       switchTab(tab, true, { resetOperationsView: tab === "operations" });
+      if (tab === "finance") {
+        const view = String(trigger.getAttribute("data-finance-view") || "").trim();
+        if (view) setFinanceView(view);
+      }
     });
 
     el.chartRangeSelect.addEventListener("change", async () => {
@@ -18983,6 +20421,19 @@
       });
     }
 
+    if (el.applyAdminPayoutFiltersBtn) {
+      el.applyAdminPayoutFiltersBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.applyAdminPayoutFiltersBtn, true, "Applying...", "Apply filters");
+          await loadFinancePayouts();
+        } catch (err) {
+          toast(err.message || "Could not filter payouts", "error");
+        } finally {
+          setBusy(el.applyAdminPayoutFiltersBtn, false, "Applying...", "Apply filters");
+        }
+      });
+    }
+
     if (el.printAnnualReportBtn) {
       el.printAnnualReportBtn.addEventListener("click", printAnnualFinanceReport);
     }
@@ -19018,6 +20469,65 @@
         } catch (err) {
           toast(err.message || "Could not save budget", "error");
         }
+      });
+    }
+
+    if (el.refreshPayrollBtn) {
+      el.refreshPayrollBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.refreshPayrollBtn, true, "Refreshing...", "Refresh");
+          await loadPayrollWorkspace();
+        } catch (err) {
+          toast(err.message || "Could not refresh payroll", "error");
+        } finally {
+          setBusy(el.refreshPayrollBtn, false, "Refreshing...", "Refresh");
+        }
+      });
+    }
+
+    if (el.payrollEmployeeForm) {
+      el.payrollEmployeeForm.addEventListener("submit", (event) => {
+        submitPayrollEmployee(event).catch((err) => toast(err.message || "Could not save payroll employee", "error"));
+      });
+    }
+
+    if (el.payrollEmployeeIdNumberInput) {
+      ["input", "change", "blur"].forEach((eventName) => {
+        el.payrollEmployeeIdNumberInput.addEventListener(eventName, syncPayrollEmployeeDobFromIdNumber);
+      });
+    }
+
+    if (el.payrollEmployeeMemberSelect) {
+      el.payrollEmployeeMemberSelect.addEventListener("change", applyPayrollMemberOption);
+    }
+
+    if (el.payrollRunForm) {
+      el.payrollRunForm.addEventListener("submit", (event) => {
+        submitPayrollRun(event).catch((err) => toast(err.message || "Could not create pay run", "error"));
+      });
+    }
+
+    if (el.payrollEmployeesBody) {
+      el.payrollEmployeesBody.addEventListener("click", (event) => {
+        onPayrollEmployeeAction(event).catch((err) => toast(err.message || "Could not update payroll employee", "error"));
+      });
+    }
+
+    if (el.payrollRunsBody) {
+      el.payrollRunsBody.addEventListener("click", (event) => {
+        onPayrollRunAction(event).catch((err) => toast(err.message || "Could not update payroll run", "error"));
+      });
+    }
+
+    if (el.generateEmp201Btn) {
+      el.generateEmp201Btn.addEventListener("click", () => {
+        generatePayrollEmp201().catch((err) => toast(err.message || "Could not generate EMP201", "error"));
+      });
+    }
+
+    if (el.generateTaxCertificatesBtn) {
+      el.generateTaxCertificatesBtn.addEventListener("click", () => {
+        generatePayrollTaxCertificates().catch((err) => toast(err.message || "Could not generate tax certificates", "error"));
       });
     }
 
@@ -19098,6 +20608,48 @@
     if (el.financeCashBody) {
       el.financeCashBody.addEventListener("click", (event) => {
         void onTransactionsAction(event);
+      });
+    }
+    if (el.confirmAllCashGivingsBtn) {
+      el.confirmAllCashGivingsBtn.addEventListener("click", async () => {
+        try {
+          await confirmAllCashGivings();
+        } catch (err) {
+          toast(err?.message || "Could not confirm cash records.", "error");
+        }
+      });
+    }
+    if (el.rejectAllCashGivingsBtn) {
+      el.rejectAllCashGivingsBtn.addEventListener("click", async () => {
+        try {
+          await rejectAllCashGivings();
+        } catch (err) {
+          toast(err?.message || "Could not reject cash records.", "error");
+        }
+      });
+    }
+
+    if (el.financeCashDepositDateInput && !el.financeCashDepositDateInput.value) {
+      el.financeCashDepositDateInput.value = isoTodayLocal();
+    }
+    applyCashDepositDefaultGivingRange();
+    if (el.financeCashDepositDateInput) {
+      el.financeCashDepositDateInput.addEventListener("change", () => {
+        applyCashDepositDefaultGivingRange({ force: true });
+      });
+    }
+    if (el.financeCashDepositForm) {
+      el.financeCashDepositForm.addEventListener("submit", async (event) => {
+        try {
+          await submitFinanceCashDeposit(event);
+        } catch (err) {
+          toast(err.message || "Could not create cash deposit", "error");
+        }
+      });
+    }
+    if (el.financeCashDepositsBody) {
+      el.financeCashDepositsBody.addEventListener("click", (event) => {
+        void onFinanceCashDepositAction(event);
       });
     }
 
@@ -19437,13 +20989,13 @@
     if (el.openStatementPrintBtn) {
       el.openStatementPrintBtn.addEventListener("click", async () => {
         try {
-          setBusy(el.openStatementPrintBtn, true, "Opening...", "Open printable (PDF)");
+          setBusy(el.openStatementPrintBtn, true, "Opening...", "Open printable");
           await openStatementPrintView();
           toast("Printable statement opened. Use Print to save as PDF.", "success", 4200);
         } catch (err) {
           toast(err.message || "Could not open printable statement", "error");
         } finally {
-          setBusy(el.openStatementPrintBtn, false, "Opening...", "Open printable (PDF)");
+          setBusy(el.openStatementPrintBtn, false, "Opening...", "Open printable");
         }
       });
     }
@@ -19926,7 +21478,42 @@
     }
 
     if (el.volunteerManageTeamsBtn) {
-      el.volunteerManageTeamsBtn.addEventListener("click", manageVolunteerTeams);
+      el.volunteerManageTeamsBtn.addEventListener("click", () => {
+        manageVolunteerTeams().catch((err) => toast(err?.message || "Could not refresh volunteer teams.", "error"));
+      });
+    }
+
+    if (el.volunteerCreateTeamForm) {
+      el.volunteerCreateTeamForm.addEventListener("submit", (event) => {
+        submitVolunteerCreateTeam(event).catch((err) => toast(err?.message || "Could not create volunteer team.", "error"));
+      });
+    }
+
+    if (el.volunteerAssignMemberForm) {
+      el.volunteerAssignMemberForm.addEventListener("submit", (event) => {
+        submitVolunteerAssignMember(event).catch((err) => toast(err?.message || "Could not add member to team.", "error"));
+      });
+    }
+
+    if (el.volunteerMinistrySelect) {
+      el.volunteerMinistrySelect.addEventListener("change", updateVolunteerRoleOptions);
+    }
+
+    if (el.volunteerTeamsGrid) {
+      el.volunteerTeamsGrid.addEventListener("click", (event) => {
+        const removeButton = event.target?.closest?.("[data-volunteer-term-end]");
+        if (removeButton) {
+          const termId = removeButton.getAttribute("data-volunteer-term-end") || "";
+          const reason = removeButton.getAttribute("data-end-reason") || "ENDED";
+          endVolunteerTerm(termId, reason).catch((err) => toast(err?.message || "Could not remove volunteer.", "error"));
+          return;
+        }
+        const button = event.target?.closest?.("[data-volunteer-team-pick]");
+        if (!button || !el.volunteerMinistrySelect) return;
+        el.volunteerMinistrySelect.value = button.getAttribute("data-volunteer-team-pick") || "";
+        updateVolunteerRoleOptions();
+        el.volunteerMemberSelect?.focus?.();
+      });
     }
 
     if (el.createFollowupBtn) {
@@ -20898,6 +22485,7 @@
 
   async function init() {
     installBrandLogoFallback();
+    enhanceFinanceSubnavs();
     bindEvents();
     syncChurchLifeViewUi();
     setSidebarOpen(false);

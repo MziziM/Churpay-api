@@ -1,0 +1,131 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - paragraph [ref=e4]: Paystack on ChurPay app
+    - heading "Wallet-like speed, without holding church money." [level=1] [ref=e5]
+    - paragraph [ref=e6]: Members get saved payment methods, recurring giving, and history. Churches get a clear settlement ledger. Paystack processes and pays out the money.
+    - generic [ref=e7]:
+      - generic [ref=e8]:
+        - generic [ref=e9]: "1"
+        - generic [ref=e10]:
+          - strong [ref=e11]: No top-up balance.
+          - text: ChurPay should not look like it stores member funds or keeps a church float.
+      - generic [ref=e12]:
+        - generic [ref=e13]: "2"
+        - generic [ref=e14]:
+          - strong [ref=e15]: Fast repeat giving.
+          - text: Paystack authorization lets a member give again without re-entering card details.
+      - generic [ref=e16]:
+        - generic [ref=e17]: "3"
+        - generic [ref=e18]:
+          - strong [ref=e19]: Finance visibility.
+          - text: Admins see fund split, fees, settlement status, proof reference, and payout timing.
+  - region "Mobile app preview" [ref=e20]:
+    - generic [ref=e22]:
+      - generic [ref=e23]:
+        - generic [ref=e24]: 09:41
+        - generic [ref=e25]: LTE 100%
+      - generic [ref=e26]:
+        - generic [ref=e27]:
+          - generic [ref=e28]:
+            - generic [ref=e29]: C
+            - text: churpay
+          - generic [ref=e30]: Paystack secure
+        - generic [ref=e31]:
+          - heading "Giving profile" [level=2] [ref=e32]
+          - paragraph [ref=e33]: One place for saved Paystack methods, recurring gifts, and your church giving record.
+        - tablist "Preview tabs" [ref=e34]:
+          - button "Member" [ref=e35] [cursor=pointer]
+          - button "Recurring" [ref=e36] [cursor=pointer]
+          - button "Church ledger" [ref=e37] [cursor=pointer]
+        - generic [ref=e38]:
+          - generic [ref=e39]:
+            - generic [ref=e40]: Given this month
+            - generic [ref=e41]: R 2,450
+            - generic [ref=e42]:
+              - generic [ref=e43]: 4 gifts
+              - generic [ref=e44]: General · Tithe · Building
+            - text: C
+          - generic [ref=e45]:
+            - generic [ref=e46]: i
+            - generic [ref=e47]: This is not a stored wallet balance. Paystack processes the payment and settles to the church.
+          - generic [ref=e48]:
+            - generic [ref=e49]:
+              - generic [ref=e50]: Saved Paystack method
+              - generic [ref=e51]: Visa ending 4082 · tokenized by Paystack
+            - generic [ref=e52]: VISA
+          - generic [ref=e53]:
+            - heading "Recent gifts" [level=3] [ref=e54]
+            - generic [ref=e55]: View all
+          - generic [ref=e56]:
+            - generic [ref=e57]:
+              - generic [ref=e58]:
+                - generic [ref=e59]: Tithe
+                - generic [ref=e60]: Today · Ref CP-9241
+              - generic [ref=e61]: R 850
+            - generic [ref=e62]:
+              - generic [ref=e63]:
+                - generic [ref=e64]: General fund
+                - generic [ref=e65]: 28 Apr · Ref CP-9170
+              - generic [ref=e66]: R 300
+            - generic [ref=e67]:
+              - generic [ref=e68]:
+                - generic [ref=e69]: Building fund
+                - generic [ref=e70]: 21 Apr · Ref CP-9084
+              - generic [ref=e71]: R 1,300
+          - generic [ref=e72]:
+            - button "Give now" [ref=e73] [cursor=pointer]
+            - button "Manage method" [ref=e74] [cursor=pointer]
+        - text: C
+        - generic [ref=e75]:
+          - generic [ref=e76]: Home
+          - generic [ref=e77]: Give
+          - generic [ref=e78]: Church Life
+          - generic [ref=e79]: Profile
+      - complementary [ref=e80]:
+        - generic [ref=e81]:
+          - generic [ref=e82]:
+            - heading [level=3] [ref=e83]: Give now
+            - paragraph [ref=e84]: Select fund, choose amount, then Paystack opens a secure checkout.
+          - button [ref=e85] [cursor=pointer]: ×
+        - generic [ref=e86]:
+          - button [ref=e87] [cursor=pointer]: Tithe
+          - button [ref=e88] [cursor=pointer]: General
+          - button [ref=e89] [cursor=pointer]: Building
+        - generic [ref=e90]:
+          - generic [ref=e91]:
+            - strong [ref=e92]: Tithe calculator
+            - generic [ref=e93]: 10% of income
+          - generic [ref=e94]:
+            - generic [ref=e95]: Income R 8,500
+            - generic [ref=e96]: R 850
+        - generic [ref=e97]:
+          - generic [ref=e98]:
+            - text: Amount
+            - strong [ref=e99]: R 850
+          - generic [ref=e100]: Saved Visa
+        - generic [ref=e101]:
+          - button [ref=e102] [cursor=pointer]: R100
+          - button [ref=e103] [cursor=pointer]: R250
+          - button [ref=e104] [cursor=pointer]: R500
+          - button [ref=e105] [cursor=pointer]: Other
+        - button [ref=e106] [cursor=pointer]: Continue with Paystack
+        - button [ref=e107] [cursor=pointer]: Record cash instead
+      - complementary [ref=e108]:
+        - generic [ref=e109]:
+          - generic [ref=e110]:
+            - heading [level=3] [ref=e111]: Payment method
+            - paragraph [ref=e112]: Saved securely by Paystack. ChurPay never stores full card details.
+          - button [ref=e113] [cursor=pointer]: ×
+        - generic [ref=e114]:
+          - generic [ref=e115]:
+            - strong [ref=e116]: Visa ending 4082
+            - generic [ref=e117]: Default method · tokenized by Paystack
+          - generic [ref=e118]: VISA
+        - generic [ref=e119]:
+          - generic [ref=e120]:
+            - strong [ref=e121]: Recurring gifts
+            - generic [ref=e122]: 2 active gifts use this method
+          - generic [ref=e123]: Active
+        - generic [ref=e124]:
+          - button [ref=e125] [cursor=pointer]: Add new card
+          - button [ref=e126] [cursor=pointer]: Remove method

@@ -66,6 +66,7 @@ import {
   listChurchLifeGroupMeetings,
   listChurchLifeVolunteerTerms,
   acceptChurchLifeVolunteerTerm,
+  declineChurchLifeVolunteerTerm,
   listChurchLifeVolunteerSchedules,
   registerChurchLifeEvent,
   getChurchLifeEventTicket,
@@ -855,21 +856,33 @@ const extractEventTicketTokenFromValue = (value) => {
   }
   return raw;
 };
-const extractPickupTokenFromValue = (value) => {
+const extractPickupPayloadFromValue = (value) => {
   const raw = String(value || "").trim();
-  if (!raw) return "";
+  if (!raw) return { token: "", collectorMemberPk: "", qrPayload: "" };
   try {
     const parsed = new URL(raw, "https://api.churpay.com");
+    const collectorMemberPk = String(parsed.searchParams.get("collector") || "").trim();
     if (String(parsed.protocol || "").toLowerCase() === "churpay:" && parsed.pathname.startsWith("/pickup/")) {
-      return String(parsed.pathname.split("/").filter(Boolean).pop() || "").trim().toUpperCase();
+      return {
+        token: String(parsed.pathname.split("/").filter(Boolean).pop() || "").trim().toUpperCase(),
+        collectorMemberPk,
+        qrPayload: raw,
+      };
     }
     const fromQuery = parsed.searchParams.get("pickup") || parsed.searchParams.get("token");
-    if (fromQuery) return String(fromQuery).trim().toUpperCase();
+    if (fromQuery) return { token: String(fromQuery).trim().toUpperCase(), collectorMemberPk, qrPayload: raw };
   } catch (_err) {
     // Plain codes are valid too.
   }
   const match = raw.match(/pickup\/([A-Za-z0-9]+)/i);
-  return String(match?.[1] || raw).replace(/[\s-]+/g, "").toUpperCase();
+  return {
+    token: String(match?.[1] || raw).replace(/[\s-]+/g, "").toUpperCase(),
+    collectorMemberPk: "",
+    qrPayload: raw,
+  };
+};
+const extractPickupTokenFromValue = (value) => {
+  return extractPickupPayloadFromValue(value).token;
 };
 const normalizeStaffRole = (role) => {
   const key = String(role || "")
@@ -1539,7 +1552,13 @@ const volunteerAppSectionLabel = (value) => {
   const key = String(value || "")
     .trim()
     .toLowerCase();
-  return CHURCH_LIFE_ACTION_LABELS[key] || formatTokenLabel(key || "volunteer");
+  return (
+    CHURCH_LIFE_ACTION_LABELS[key] ||
+    String(key || "volunteer")
+      .replace(/_/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (char) => char.toUpperCase())
+  );
 };
 const volunteerAlertScopeLabel = (value) => {
   const key = String(value || "")
@@ -1547,6 +1566,26 @@ const volunteerAlertScopeLabel = (value) => {
     .toUpperCase();
   if (key === "MINISTRY_ONLY") return "Ministry-wide";
   return "Assigned only";
+};
+const volunteerServiceRatingLabel = (term) => {
+  const prettyToken = (value) =>
+    String(value || "")
+      .trim()
+      .replace(/_/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (char) => char.toUpperCase());
+  const parts = [];
+  const rating = String(term?.systemRating || term?.loadLevel || "")
+    .trim()
+    .toUpperCase();
+  if (rating) parts.push(prettyToken(rating));
+  const attendance = Number(term?.attendanceRate);
+  if (Number.isFinite(attendance)) parts.push(`${Math.round(attendance)}% attendance`);
+  const reliability = Number(term?.reliabilityRate);
+  if (Number.isFinite(reliability)) parts.push(`${Math.round(reliability)}% reliability`);
+  const reviewScore = Number(term?.manualReviewScore);
+  if (Number.isFinite(reviewScore)) parts.push(`${Math.round(reviewScore)} review`);
+  return parts.length ? `Service rating: ${parts.join(" · ")}` : "Service rating: Not rated yet";
 };
 const CHURCH_FAMILY_RELATIONSHIP_LANES = [
   { key: "spouse", label: "Spouse", icon: "heart-outline", types: new Set(["SPOUSE"]) },
@@ -9133,6 +9172,20 @@ function ChurchLifeScreen({ navigation, route }) {
     }
   };
 
+  const submitVolunteerTermsDecline = async (term) => {
+    const termId = String(term?.id || "").trim();
+    if (!termId) throw new Error("Volunteer term reference is missing.");
+    setAcceptingVolunteerTermId(termId);
+    setError("");
+    try {
+      await declineChurchLifeVolunteerTerm(termId);
+      setFeedback("Department terms declined.");
+      await loadChurchLife({ silent: true });
+    } finally {
+      setAcceptingVolunteerTermId("");
+    }
+  };
+
   const submitCheckIn = async () => {
     const serviceId = String(selectedService?.id || "").trim();
     if (!serviceId) throw new Error("Select a service first.");
@@ -9978,18 +10031,69 @@ function ChurchLifeScreen({ navigation, route }) {
                   const ministryName = String(term?.ministryName || "Ministry").trim() || "Ministry";
                   const roleName = String(term?.ministryRoleName || "Role").trim() || "Role";
                   const statusText = String(term?.status || "ACTIVE").trim().toUpperCase();
+                  const joinedLabel = term?.startDate ? formatDateLabel(term.startDate) : "Not set";
+                  const endDateLabel = term?.endDate ? formatDateLabel(term.endDate) : "Open-ended";
+                  const termMonths = Number(term?.termLengthMonths || 0);
+                  const roleType = formatTokenLabel(term?.roleType || "MEMBER");
+                  const responsibilities = Array.isArray(term?.departmentPolicy?.responsibilitiesTemplate)
+                    ? term.departmentPolicy.responsibilitiesTemplate
+                    : [];
+                  const jobDescription = String(term?.departmentPolicy?.jobDescription || responsibilities.join("\n") || "").trim();
                   return (
                     <Card key={String(term?.id || `${ministryName}-${roleName}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
                       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
                         <Text style={churchLifeCardHeadingStyle}>{`${ministryName} (${roleName})`}</Text>
                         <StatusChip label={statusText} active={statusText === "ACTIVE" || statusText === "REVIEW_DUE"} />
                       </View>
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        {`Position: ${roleType} · Joined: ${joinedLabel}`}
+                      </Text>
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        {`Serving term: ${termMonths || 12} months · Ends: ${endDateLabel}`}
+                      </Text>
+                      <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                        {volunteerServiceRatingLabel(term)}
+                      </Text>
+                      {jobDescription ? (
+                        <Text style={{ color: palette.text, fontSize: typography.small }}>
+                          {jobDescription}
+                        </Text>
+                      ) : null}
                       {term?.termsAcceptancePending ? (
-                        <PrimaryButton
-                          label={acceptingVolunteerTermId === String(term?.id || "") && busy ? "Accepting..." : "Accept department terms"}
-                          onPress={() => performAction(() => submitVolunteerTermsAcceptance(term))}
-                          disabled={busy || acceptingVolunteerTermId === String(term?.id || "")}
-                        />
+                        <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.background }} padding={spacing.sm}>
+                          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>
+                            {String(term?.departmentPolicy?.memberTermsTitle || "Volunteer terms")}
+                          </Text>
+                          {term?.memberTermsStatus === "DECLINED" ? (
+                            <Text style={{ color: palette.danger || palette.error || palette.muted, fontSize: typography.small, fontWeight: "700" }}>
+                              You previously selected: I do not agree
+                            </Text>
+                          ) : null}
+                          {term?.departmentPolicy?.memberTermsText ? (
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                              {String(term.departmentPolicy.memberTermsText)}
+                            </Text>
+                          ) : null}
+                          <PrimaryButton
+                            label={acceptingVolunteerTermId === String(term?.id || "") && busy ? "Saving..." : "I agree"}
+                            onPress={() => performAction(() => submitVolunteerTermsAcceptance(term))}
+                            disabled={busy || acceptingVolunteerTermId === String(term?.id || "")}
+                          />
+                          <PrimaryButton
+                            label={acceptingVolunteerTermId === String(term?.id || "") && busy ? "Saving..." : "I do not agree"}
+                            variant="secondary"
+                            onPress={() => performAction(() => submitVolunteerTermsDecline(term))}
+                            disabled={busy || acceptingVolunteerTermId === String(term?.id || "")}
+                          />
+                        </Card>
+                      ) : term?.memberTermsStatus === "ACCEPTED" ? (
+                        <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                          {`Terms accepted${term?.memberTermsAcceptedAt ? ` · ${formatDateLabel(term.memberTermsAcceptedAt)}` : ""}`}
+                        </Text>
+                      ) : term?.memberTermsStatus === "DECLINED" ? (
+                        <Text style={{ color: palette.danger || palette.error || palette.muted, fontSize: typography.small, fontWeight: "700" }}>
+                          Terms declined
+                        </Text>
                       ) : null}
                     </Card>
                   );
@@ -9998,23 +10102,6 @@ function ChurchLifeScreen({ navigation, route }) {
             ) : (
               <EmptyStateCard icon="handshake" title="No volunteer roles yet" />
             )}
-            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>Today&apos;s rota</Text>
-              {todayVolunteerSchedules.length ? (
-                <View style={{ gap: spacing.sm }}>
-                  {todayVolunteerSchedules.map((row) => (
-                    <Card key={String(row?.id || "")} style={{ gap: spacing.xs }} padding={spacing.sm}>
-                      <Text style={{ color: palette.text, fontWeight: "700" }}>{String(row?.title || row?.ministryName || "Schedule")}</Text>
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                        {`${formatDateLabel(row?.scheduleDate)} · ${String(row?.ministryName || "Ministry")}`}
-                      </Text>
-                    </Card>
-                  ))}
-                </View>
-              ) : (
-                <Body muted>No rota assignments yet.</Body>
-              )}
-            </Card>
           </Card>
         ) : null}
 
@@ -10847,10 +10934,17 @@ function ChurchLifeScreen({ navigation, route }) {
                       .trim()
                       .toUpperCase();
                     const endDateLabel = term?.endDate ? formatDateLabel(term.endDate) : "Open-ended";
+                    const joinedLabel = term?.startDate ? formatDateLabel(term.startDate) : "Not set";
+                    const termMonths = Number(term?.termLengthMonths || 0);
+                    const roleType = formatTokenLabel(term?.roleType || "MEMBER");
                     const policySections = Array.isArray(term?.departmentPolicy?.appSections) ? term.departmentPolicy.appSections : [];
                     const policySectionsLabel = policySections.length
                       ? policySections.map((section) => volunteerAppSectionLabel(section)).join(", ")
                       : "Volunteer";
+                    const responsibilities = Array.isArray(term?.departmentPolicy?.responsibilitiesTemplate)
+                      ? term.departmentPolicy.responsibilitiesTemplate
+                      : [];
+                    const jobDescription = String(term?.departmentPolicy?.jobDescription || responsibilities.join("\n") || "").trim();
                     const alertScopeLabel = volunteerAlertScopeLabel(term?.departmentPolicy?.alertScope);
                     const alertLocationLabel = term?.departmentPolicy?.alertIncludeLocation === false ? "no location" : "with location";
                     return (
@@ -10866,11 +10960,27 @@ function ChurchLifeScreen({ navigation, route }) {
                           <StatusChip label={statusText} active={statusText === "ACTIVE" || statusText === "REVIEW_DUE"} />
                         </View>
                         <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                          {`Term: ${formatDateLabel(term?.startDate)} → ${endDateLabel}`}
+                          {`Position: ${roleType} · Joined: ${joinedLabel}`}
+                        </Text>
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          {`Serving term: ${termMonths || 12} months · Ends: ${endDateLabel}`}
                         </Text>
                         <Text style={{ color: palette.muted, fontSize: typography.small }}>
                           {`Load: ${String(term?.loadLevel || "NORMAL")} · Active roles: ${Number(term?.activeRolesCount || 0)}`}
                         </Text>
+                        <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                          {volunteerServiceRatingLabel(term)}
+                        </Text>
+                        {jobDescription ? (
+                          <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.background }} padding={spacing.sm}>
+                            <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>
+                              Job description
+                            </Text>
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                              {jobDescription}
+                            </Text>
+                          </Card>
+                        ) : null}
                         <Text style={{ color: palette.muted, fontSize: typography.small }}>
                           {`App access: ${policySectionsLabel}`}
                         </Text>
@@ -10882,24 +10992,35 @@ function ChurchLifeScreen({ navigation, route }) {
                             <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>
                               {String(term?.departmentPolicy?.memberTermsTitle || "Department terms")}
                             </Text>
+                            {term?.memberTermsStatus === "DECLINED" ? (
+                              <Text style={{ color: palette.danger || palette.error || palette.muted, fontSize: typography.small, fontWeight: "700" }}>
+                                You previously selected: I do not agree
+                              </Text>
+                            ) : null}
                             {term?.departmentPolicy?.memberTermsText ? (
                               <Text style={{ color: palette.muted, fontSize: typography.small }}>
                                 {String(term.departmentPolicy.memberTermsText)}
                               </Text>
                             ) : null}
                             <PrimaryButton
-                              label={
-                                acceptingVolunteerTermId === String(term?.id || "") && busy
-                                  ? "Accepting..."
-                                  : "Accept department terms"
-                              }
+                              label={acceptingVolunteerTermId === String(term?.id || "") && busy ? "Saving..." : "I agree"}
                               onPress={() => performAction(() => submitVolunteerTermsAcceptance(term))}
+                              disabled={busy || acceptingVolunteerTermId === String(term?.id || "")}
+                            />
+                            <PrimaryButton
+                              label={acceptingVolunteerTermId === String(term?.id || "") && busy ? "Saving..." : "I do not agree"}
+                              variant="secondary"
+                              onPress={() => performAction(() => submitVolunteerTermsDecline(term))}
                               disabled={busy || acceptingVolunteerTermId === String(term?.id || "")}
                             />
                           </Card>
                         ) : term?.memberTermsStatus === "ACCEPTED" ? (
                           <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
                             {`Terms accepted${term?.memberTermsAcceptedAt ? ` · ${formatDateLabel(term.memberTermsAcceptedAt)}` : ""}`}
+                          </Text>
+                        ) : term?.memberTermsStatus === "DECLINED" ? (
+                          <Text style={{ color: palette.danger || palette.error || palette.muted, fontSize: typography.small, fontWeight: "700" }}>
+                            Terms declined
                           </Text>
                         ) : null}
                       </Card>
@@ -10924,60 +11045,6 @@ function ChurchLifeScreen({ navigation, route }) {
                 </Card>
               ) : null}
 
-              <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-                <Text style={churchLifeCardHeadingStyle}>Today&apos;s rota</Text>
-                {todayVolunteerSchedules.length ? (
-                  <View style={{ gap: spacing.sm }}>
-                    {todayVolunteerSchedules.map((row) => (
-                      <Card key={String(row?.id || "")} style={{ gap: spacing.xs }} padding={spacing.sm}>
-                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                          <Text style={{ color: palette.text, fontWeight: "700" }}>
-                            {String(row?.title || row?.ministryName || "Schedule")}
-                          </Text>
-                          <StatusChip
-                            label={String(row?.assignment?.status || "ASSIGNED").replaceAll("_", " ")}
-                            active={String(row?.assignment?.status || "").toUpperCase() !== "DECLINED"}
-                          />
-                        </View>
-                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                          {`${formatDateLabel(row?.scheduleDate)} · ${String(row?.ministryName || "Ministry")}`}
-                        </Text>
-                        {row?.assignment?.alertIncludeLocation !== false && (row?.serviceName || row?.campusName) ? (
-                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                            {`Serving at: ${[row?.serviceName, row?.campusName].filter(Boolean).join(" · ")}`}
-                          </Text>
-                        ) : null}
-                        {row?.assignment?.ministryRoleName ? (
-                          <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>
-                            {`Role: ${row.assignment.ministryRoleName}`}
-                          </Text>
-                        ) : null}
-                      </Card>
-                    ))}
-                  </View>
-                ) : upcomingVolunteerSchedules.length ? (
-                  <View style={{ gap: spacing.sm }}>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                      No rota assignment for today. Upcoming:
-                    </Text>
-                    {upcomingVolunteerSchedules.slice(0, 3).map((row) => (
-                      <Card key={String(row?.id || "")} style={{ gap: spacing.xs }} padding={spacing.sm}>
-                        <Text style={{ color: palette.text, fontWeight: "700" }}>{String(row?.title || row?.ministryName || "Schedule")}</Text>
-                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                          {`${formatDateLabel(row?.scheduleDate)} · ${String(row?.ministryName || "Ministry")}`}
-                        </Text>
-                        {row?.assignment?.alertIncludeLocation !== false && (row?.serviceName || row?.campusName) ? (
-                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                            {`Serving at: ${[row?.serviceName, row?.campusName].filter(Boolean).join(" · ")}`}
-                          </Text>
-                        ) : null}
-                      </Card>
-                    ))}
-                  </View>
-                ) : (
-                  <Body muted>No rota assignments yet.</Body>
-                )}
-              </Card>
             </Card>
           ) : null}
 
@@ -18379,7 +18446,9 @@ function AdminCheckInsScreen({ navigation, route }) {
 
   const submitPickupToken = useCallback(
     async (rawToken) => {
-      const token = extractPickupTokenFromValue(rawToken);
+      const pickupPayload =
+        rawToken && typeof rawToken === "object" ? rawToken : extractPickupPayloadFromValue(rawToken);
+      const token = String(pickupPayload?.token || "").trim();
       if (!token) {
         setError("Enter or scan a pickup code.");
         return;
@@ -18389,11 +18458,15 @@ function AdminCheckInsScreen({ navigation, route }) {
         setFeedback("");
         setPickupResult(null);
         setChildrenSubmitting(true);
-        const res = await verifyAdminChurchLifeChildPickupToken(token);
+        const res = await verifyAdminChurchLifeChildPickupToken(pickupPayload);
         const child = res?.child || {};
         setPickupResult(child);
         setPickupManualCode("");
-        setFeedback(`Picked up: ${child?.childName || "Child"}.`);
+        setFeedback(
+          `Picked up: ${child?.childName || "Child"}${
+            child?.pickedUpParentName ? ` by ${child.pickedUpParentName}` : ""
+          }.`
+        );
         if (selectedServiceId) {
           await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter);
         }
@@ -18425,11 +18498,11 @@ function AdminCheckInsScreen({ navigation, route }) {
       if (pickupScannerLocked) return;
       const rawValue = String(scanResult?.data || "").trim();
       if (!rawValue) return;
-      const token = extractPickupTokenFromValue(rawValue);
-      if (!token) return;
+      const pickupPayload = extractPickupPayloadFromValue(rawValue);
+      if (!pickupPayload.token) return;
       setPickupScannerLocked(true);
       setPickupScannerVisible(false);
-      void submitPickupToken(token).finally(() => {
+      void submitPickupToken(pickupPayload).finally(() => {
         setTimeout(() => setPickupScannerLocked(false), 600);
       });
     },
@@ -21192,6 +21265,11 @@ function AdminCheckInsScreen({ navigation, route }) {
                     <Text style={{ color: palette.muted, fontSize: typography.small }}>
                       {formatDateTimeLabel(pickupResult?.pickedUpAt)}
                     </Text>
+                    {pickupResult?.pickedUpParentName ? (
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        Collected by: {pickupResult.pickedUpParentName}
+                      </Text>
+                    ) : null}
                   </View>
                 ) : null}
                 <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
@@ -21331,9 +21409,16 @@ function AdminCheckInsScreen({ navigation, route }) {
                           Checked in: {formatDateTimeLabel(row?.checkedInAt)}
                         </Text>
                         {checkedOut ? (
-                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                            Picked up: {formatDateTimeLabel(row?.checkedOutAt)}
-                          </Text>
+                          <View style={{ gap: 2 }}>
+                            <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                              Picked up: {formatDateTimeLabel(row?.checkedOutAt)}
+                            </Text>
+                            {row?.pickedUpParentName ? (
+                              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                                Collected by: {row.pickedUpParentName}
+                              </Text>
+                            ) : null}
+                          </View>
                         ) : (
                           <PrimaryButton
                             label={childrenSubmitting ? "Saving..." : "Check out child"}

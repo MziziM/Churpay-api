@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Ambassador Compensation Model</title>
+<style>
+  :root {
+    --teal: #0D9488;
+    --teal-soft: rgba(13, 148, 136, 0.10);
+    --teal-deep: #0B7B72;
+    --ink: #0A0A0A;
+    --ink-muted: #525252;
+    --ink-faint: #A3A3A3;
+    --line: #E5E5E5;
+    --bg: #FAFAFA;
+    --card: #FFFFFF;
+    --good: #15803D;
+    --warn: #B45309;
+    --bad: #B91C1C;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 24px 80px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .container { max-width: 1280px; margin: 0 auto; }
+
+  header {
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  header .sub { color: var(--ink-muted); font-size: 14px; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 28px;
+  }
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* Inputs card */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 22px;
+  }
+  .card h2 {
+    margin: 0 0 16px;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--ink-muted);
+  }
+
+  .field { margin-bottom: 18px; }
+  .field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--ink);
+  }
+  .field .hint { font-size: 11px; color: var(--ink-faint); margin-top: 4px; }
+  .field input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--card);
+    font-variant-numeric: tabular-nums;
+  }
+  .field input:focus {
+    outline: 0;
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px var(--teal-soft);
+  }
+
+  .input-prefix {
+    position: relative;
+  }
+  .input-prefix .prefix {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ink-muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .input-prefix input { padding-left: 32px; }
+
+  .assumptions-summary {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--ink-muted);
+    line-height: 1.6;
+  }
+  .assumptions-summary strong { color: var(--ink); }
+
+  /* Results */
+  .results { display: flex; flex-direction: column; gap: 16px; }
+
+  .top-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .stat .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin-bottom: 6px;
+  }
+  .stat .value {
+    font-size: 22px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.4px;
+  }
+  .stat .sub {
+    font-size: 12px;
+    color: var(--ink-muted);
+    margin-top: 4px;
+  }
+
+  /* Model cards */
+  .models {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 960px) {
+    .models { grid-template-columns: 1fr; }
+  }
+  .model-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+    position: relative;
+  }
+  .model-card.recommended {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px var(--teal-soft);
+  }
+  .model-card .pill {
+    position: absolute;
+    top: -10px;
+    right: 16px;
+    background: var(--teal);
+    color: white;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .model-card h3 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 800;
+  }
+  .model-card .tagline {
+    font-size: 12px;
+    color: var(--ink-muted);
+    margin-bottom: 14px;
+  }
+
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    font-size: 13px;
+    border-bottom: 1px solid var(--line);
+  }
+  .row:last-of-type { border-bottom: 0; }
+  .row .key { color: var(--ink-muted); }
+  .row .val { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .net-band {
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--teal-soft);
+    text-align: center;
+  }
+  .net-band .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 700;
+    color: var(--teal-deep);
+    margin-bottom: 4px;
+  }
+  .net-band .value {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .net-band.warn { background: rgba(180, 83, 9, 0.08); }
+  .net-band.warn .label { color: var(--warn); }
+  .net-band.bad { background: rgba(185, 28, 28, 0.08); }
+  .net-band.bad .label { color: var(--bad); }
+
+  .notes {
+    margin-top: 18px;
+    padding: 16px 20px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    font-size: 13px;
+    color: var(--ink-muted);
+    line-height: 1.6;
+  }
+  .notes strong { color: var(--ink); }
+
+  /* Brand mark */
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.5px;
+    margin-bottom: 2px;
+  }
+  .brand-mark .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .brand-mark .bars span {
+    display: block;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--teal);
+  }
+  .brand-mark .bars span:nth-child(1) { width: 18px; }
+  .brand-mark .bars span:nth-child(2) { width: 12px; }
+  .brand-mark .bars span:nth-child(3) { width: 18px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="brand-mark">
+      <span class="bars"><span></span><span></span><span></span></span>
+      <span>churpay</span>
+    </div>
+    <h1>Ambassador Compensation Model</h1>
+    <div class="sub">Adjust assumptions on the left. The three compensation models update live.</div>
+  </header>
+
+  <div class="layout">
+
+    <!-- Inputs -->
+    <div class="card">
+      <h2>Assumptions</h2>
+
+      <div class="field">
+        <label for="churches">Churches signed per month</label>
+        <input type="number" id="churches" value="5" min="1" step="1" />
+        <div class="hint">How many churches one ambassador onboards monthly</div>
+      </div>
+
+      <div class="field">
+        <label for="avgGiving">Average monthly giving per church (ZAR)</label>
+        <div class="input-prefix">
+          <span class="prefix">R</span>
+          <input type="number" id="avgGiving" value="30000" min="0" step="1000" />
+        </div>
+        <div class="hint">Typical small church: R20,000 – R50,000</div>
+      </div>
+
+      <div class="field">
+        <label for="feePct">Platform fee % (Growth tier)</label>
+        <input type="number" id="feePct" value="1.25" min="0" step="0.05" />
+        <div class="hint">Default: Growth tier = 1.25% + R2.50/txn</div>
+      </div>
+
+      <div class="field">
+        <label for="txnCount">Avg transactions per church per month</label>
+        <input type="number" id="txnCount" value="40" min="0" step="1" />
+        <div class="hint">Used to calculate the R2.50 per-transaction fee</div>
+      </div>
+
+      <div class="field">
+        <label for="subPrice">Growth subscription price (ZAR / month)</label>
+        <div class="input-prefix">
+          <span class="prefix">R</span>
+          <input type="number" id="subPrice" value="299" min="0" step="10" />
+        </div>
+        <div class="hint">Your monthly SaaS fee per church on Growth</div>
+      </div>
+
+      <div class="field">
+        <label for="activeRate">% of signups that become active (3+ txns)</label>
+        <input type="number" id="activeRate" value="80" min="0" max="100" step="5" />
+        <div class="hint">Realistic range: 60–85%</div>
+      </div>
+
+      <div class="assumptions-summary" id="summary">
+        <!-- live summary -->
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div class="results">
+
+      <!-- Top stats -->
+      <div class="top-stats">
+        <div class="stat">
+          <div class="label">Year-1 platform revenue / church</div>
+          <div class="value" id="statRevPerChurch">R—</div>
+          <div class="sub" id="statRevBreakdown">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Active churches (year 1)</div>
+          <div class="value" id="statActive">—</div>
+          <div class="sub" id="statActiveSub">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Total year-1 revenue</div>
+          <div class="value" id="statTotalRev">R—</div>
+          <div class="sub">Gross, before ambassador cost</div>
+        </div>
+      </div>
+
+      <!-- Models -->
+      <div class="models">
+
+        <!-- Model A -->
+        <div class="model-card" id="cardA">
+          <h3>Option A — Flat Referral</h3>
+          <div class="tagline">R750 per active church. One-off.</div>
+          <div class="row"><span class="key">Per church paid</span><span class="val" id="aPerChurch">R750</span></div>
+          <div class="row"><span class="key">Year-1 ambassador cost</span><span class="val" id="aCost">R—</span></div>
+          <div class="row"><span class="key">Cost as % of revenue</span><span class="val" id="aRatio">—</span></div>
+          <div class="net-band" id="aNet">
+            <div class="label">Net year 1</div>
+            <div class="value" id="aNetVal">R—</div>
+          </div>
+        </div>
+
+        <!-- Model B -->
+        <div class="model-card" id="cardB">
+          <h3>Option B — Revenue Share</h3>
+          <div class="tagline">20% of platform + subscription, 12 months.</div>
+          <div class="row"><span class="key">% share</span><span class="val">20%</span></div>
+          <div class="row"><span class="key">Per active church (year 1)</span><span class="val" id="bPerChurch">R—</span></div>
+          <div class="row"><span class="key">Year-1 ambassador cost</span><span class="val" id="bCost">R—</span></div>
+          <div class="row"><span class="key">Cost as % of revenue</span><span class="val" id="bRatio">—</span></div>
+          <div class="net-band" id="bNet">
+            <div class="label">Net year 1</div>
+            <div class="value" id="bNetVal">R—</div>
+          </div>
+        </div>
+
+        <!-- Model C -->
+        <div class="model-card recommended" id="cardC">
+          <div class="pill">Recommended</div>
+          <h3>Option C — Hybrid</h3>
+          <div class="tagline">R500 signup + 15% revenue share, 12 months.</div>
+          <div class="row"><span class="key">Signup bonus</span><span class="val">R500</span></div>
+          <div class="row"><span class="key">% share</span><span class="val">15%</span></div>
+          <div class="row"><span class="key">Per active church (year 1)</span><span class="val" id="cPerChurch">R—</span></div>
+          <div class="row"><span class="key">Year-1 ambassador cost</span><span class="val" id="cCost">R—</span></div>
+          <div class="row"><span class="key">Cost as % of revenue</span><span class="val" id="cRatio">—</span></div>
+          <div class="net-band" id="cNet">
+            <div class="label">Net year 1</div>
+            <div class="value" id="cNetVal">R—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notes -->
+      <div class="notes" id="notes">
+        <strong>Reading the model:</strong> "Per active church" only counts churches that processed 3+ transactions. Inactive signups are excluded from revenue but Option A still pays the R750 only on active. Year-1 totals assume each church onboards mid-year (avg 6 months of revenue accrued).
+        <br><br>
+        <strong>What to compare:</strong> the lower the <em>Cost as % of revenue</em>, the better for margin. Healthy SaaS ambassador programs sit at <strong>15–25%</strong>. Above 30% means you're paying out more than you're keeping, which only makes sense if these churches expand to higher tiers later.
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---- Helpers ----
+  const fmt = (n) => "R" + Math.round(n).toLocaleString("en-ZA");
+  const fmtPct = (n) => (n * 100).toFixed(1) + "%";
+
+  const inputs = ["churches", "avgGiving", "feePct", "txnCount", "subPrice", "activeRate"];
+  inputs.forEach(id => {
+    document.getElementById(id).addEventListener("input", recalc);
+  });
+
+  function recalc() {
+    const churches    = parseFloat(document.getElementById("churches").value) || 0;
+    const avgGiving   = parseFloat(document.getElementById("avgGiving").value) || 0;
+    const feePct      = parseFloat(document.getElementById("feePct").value) || 0;
+    const txnCount    = parseFloat(document.getElementById("txnCount").value) || 0;
+    const subPrice    = parseFloat(document.getElementById("subPrice").value) || 0;
+    const activeRate  = (parseFloat(document.getElementById("activeRate").value) || 0) / 100;
+
+    // Monthly revenue per active church
+    const pctFee      = avgGiving * (feePct / 100);
+    const txnFee      = txnCount * 2.5;
+    const monthlyPlatformRev = pctFee + txnFee;
+    const monthlyTotalRev    = monthlyPlatformRev + subPrice;
+
+    // Year-1: assume average 6 months of revenue accrued (churches onboard mid-year)
+    const avgMonthsActive = 6;
+    const yearRevPerChurch = monthlyTotalRev * avgMonthsActive;
+
+    // Volume
+    const totalSignups     = churches * 12;
+    const activeChurches   = totalSignups * activeRate;
+    const totalYearRev     = activeChurches * yearRevPerChurch;
+
+    // ---- Top stats ----
+    document.getElementById("statRevPerChurch").textContent = fmt(yearRevPerChurch);
+    document.getElementById("statRevBreakdown").textContent =
+      `${fmt(monthlyTotalRev)}/mo × ${avgMonthsActive} avg months`;
+    document.getElementById("statActive").textContent = Math.round(activeChurches);
+    document.getElementById("statActiveSub").textContent =
+      `${Math.round(activeRate * 100)}% of ${Math.round(totalSignups)} signups`;
+    document.getElementById("statTotalRev").textContent = fmt(totalYearRev);
+
+    // ---- Option A: R750 per active church ----
+    const aPerChurch = 750;
+    const aCost      = activeChurches * aPerChurch;
+    const aRatio     = totalYearRev > 0 ? aCost / totalYearRev : 0;
+    const aNet       = totalYearRev - aCost;
+    document.getElementById("aCost").textContent     = fmt(aCost);
+    document.getElementById("aRatio").textContent    = fmtPct(aRatio);
+    document.getElementById("aNetVal").textContent   = fmt(aNet);
+    styleNet("aNet", aRatio);
+
+    // ---- Option B: 20% of revenue for 12 months ----
+    const bShare     = 0.20;
+    const bPerChurch = yearRevPerChurch * bShare;
+    const bCost      = activeChurches * bPerChurch;
+    const bRatio     = totalYearRev > 0 ? bCost / totalYearRev : 0;
+    const bNet       = totalYearRev - bCost;
+    document.getElementById("bPerChurch").textContent = fmt(bPerChurch);
+    document.getElementById("bCost").textContent      = fmt(bCost);
+    document.getElementById("bRatio").textContent     = fmtPct(bRatio);
+    document.getElementById("bNetVal").textContent    = fmt(bNet);
+    styleNet("bNet", bRatio);
+
+    // ---- Option C: R500 signup + 15% of revenue ----
+    const cBonus     = 500;
+    const cShare     = 0.15;
+    const cPerChurch = cBonus + (yearRevPerChurch * cShare);
+    const cCost      = activeChurches * cPerChurch;
+    const cRatio     = totalYearRev > 0 ? cCost / totalYearRev : 0;
+    const cNet       = totalYearRev - cCost;
+    document.getElementById("cPerChurch").textContent = fmt(cPerChurch);
+    document.getElementById("cCost").textContent      = fmt(cCost);
+    document.getElementById("cRatio").textContent     = fmtPct(cRatio);
+    document.getElementById("cNetVal").textContent    = fmt(cNet);
+    styleNet("cNet", cRatio);
+
+    // ---- Summary ----
+    const summary = `
+      <strong>Per active church / month:</strong> ${fmt(monthlyTotalRev)}
+      (${fmt(pctFee)} platform fee + R${(txnCount * 2.5).toFixed(0)} txn fees + ${fmt(subPrice)} subscription)
+      <br>
+      <strong>Signups / year:</strong> ${Math.round(totalSignups)} —
+      <strong>Active:</strong> ${Math.round(activeChurches)} (${Math.round(activeRate * 100)}%)
+    `;
+    document.getElementById("summary").innerHTML = summary;
+  }
+
+  function styleNet(id, ratio) {
+    const el = document.getElementById(id);
+    el.classList.remove("warn", "bad");
+    if (ratio > 0.30) el.classList.add("bad");
+    else if (ratio > 0.25) el.classList.add("warn");
+  }
+
+  recalc();
+</script>
+</body>
+</html>

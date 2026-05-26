@@ -1,0 +1,99 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - generic [ref=e4]: C
+    - text: Chur
+    - generic [ref=e5]: Pay
+  - generic [ref=e6]:
+    - heading "Kiosk without the kiosk clutter." [level=1] [ref=e7]
+    - paragraph [ref=e8]: Search by name, check people in, and capture giving in the same live attendance flow.
+  - generic [ref=e9]:
+    - generic [ref=e11]:
+      - complementary [ref=e12]:
+        - generic [ref=e13]:
+          - generic [ref=e14]: C
+          - generic [ref=e15]:
+            - text: Grace Fellowship
+            - generic [ref=e16]: Sunday desk
+        - generic [ref=e17]:
+          - generic [ref=e18]: Live attendance
+          - generic [ref=e19]: "86"
+        - generic [ref=e20]:
+          - generic [ref=e21]:
+            - generic [ref=e22]: Giving captured
+            - generic [ref=e23]: R 7,850
+          - generic [ref=e24]:
+            - generic [ref=e25]: Visitors
+            - generic [ref=e26]: "12"
+          - generic [ref=e27]:
+            - generic [ref=e28]: Children
+            - generic [ref=e29]: "18"
+          - generic [ref=e30]:
+            - generic [ref=e31]: Pending cash
+            - generic [ref=e32]: "4"
+        - generic [ref=e33]:
+          - button "Register visitor" [ref=e34] [cursor=pointer]
+          - button "Event check-in" [ref=e35] [cursor=pointer]
+      - generic [ref=e36]:
+        - generic [ref=e37]:
+          - generic [ref=e38]:
+            - strong [ref=e39]: 11:00 AM Service
+            - generic [ref=e40]: Members, visitors, children, and giving
+          - generic [ref=e41]: Live now
+        - generic [ref=e42]:
+          - generic [ref=e43]:
+            - img [ref=e44]
+            - textbox [ref=e47]:
+              - /placeholder: Search member name
+              - text: Sipho
+          - button "Scan QR" [ref=e48] [cursor=pointer]
+        - generic [ref=e49]:
+          - generic [ref=e50]:
+            - generic [ref=e51]: Matching people
+            - button "SD Sipho Dlamini Member · Family linked · Last attended 28 Apr R 100" [ref=e53] [cursor=pointer]:
+              - generic [ref=e54]: SD
+              - generic [ref=e55]:
+                - strong [ref=e56]: Sipho Dlamini
+                - generic [ref=e57]: Member · Family linked · Last attended 28 Apr
+              - generic [ref=e58]: R 100
+          - generic [ref=e59]:
+            - generic [ref=e60]:
+              - generic [ref=e61]:
+                - generic [ref=e62]: Selected member
+                - heading "Sipho Dlamini" [level=2] [ref=e63]
+                - paragraph [ref=e64]: Member · Family linked · Last attended 28 Apr
+              - generic [ref=e65]:
+                - generic [ref=e66]: Giving with attendance
+                - generic [ref=e67]:
+                  - generic [ref=e68]: Tithe
+                  - generic [ref=e69]: Change
+                - generic [ref=e70]:
+                  - button "R 50" [ref=e71] [cursor=pointer]
+                  - button "R 100" [ref=e72] [cursor=pointer]
+                  - button "R 200" [ref=e73] [cursor=pointer]
+                - generic [ref=e75]: Already gave digitally
+              - button "Check in + save giving →" [ref=e78] [cursor=pointer]:
+                - generic [ref=e79]: Check in + save giving
+                - generic [ref=e80]: →
+            - generic [ref=e81]:
+              - generic [ref=e82]: Recent activity
+              - generic [ref=e83]:
+                - strong [ref=e84]: Naledi Mokoena
+                - generic [ref=e85]: Checked in · R 200
+              - generic [ref=e86]:
+                - strong [ref=e87]: Thabo Khumalo
+                - generic [ref=e88]: Visitor · No giving
+              - generic [ref=e89]:
+                - strong [ref=e90]: Grace Family
+                - generic [ref=e91]: 3 children checked in
+    - complementary [ref=e92]:
+      - heading "The kiosk becomes one live desk." [level=3] [ref=e93]
+      - paragraph [ref=e94]: No separate check-in and giving tiles. Ushers search a person, pick giving if needed, and finish in one action.
+      - generic [ref=e95]:
+        - button "Member" [ref=e96] [cursor=pointer]
+        - button "Visitor" [ref=e97] [cursor=pointer]
+        - button "Event" [ref=e98] [cursor=pointer]
+      - generic [ref=e99]:
+        - generic [ref=e100]: Name search first, no church member code required.
+        - generic [ref=e101]: Giving is part of live attendance, not another dashboard block.
+        - generic [ref=e102]: Visitor and event registration stay available but out of the way.
+        - generic [ref=e103]: Only totals show after check-in, keeping the desk clean.

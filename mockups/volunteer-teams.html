@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Church Life — Member App Redesign</title>
+<style>
+  :root {
+    --cp-teal: #09A895;
+    --cp-teal-dim: rgba(9, 168, 149, 0.12);
+    --cp-teal-hover: #0DC5AE;
+    --cp-bg: #000000;
+    --cp-surface: #0E0F11;
+    --cp-card: #141518;
+    --cp-elevated: #1A1B1F;
+    --cp-line: rgba(255,255,255,0.07);
+    --cp-line-strong: rgba(255,255,255,0.14);
+    --cp-text: rgba(255,255,255,0.92);
+    --cp-text-muted: rgba(255,255,255,0.55);
+    --cp-text-faint: rgba(255,255,255,0.30);
+    --cp-success: #1E9E6B;
+    --cp-warn: #F59E0B;
+    --cp-danger: #E5463A;
+    --gold: #FFC940;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 40px 24px 80px;
+    background: #050505;
+    color: var(--cp-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    line-height: 1.4;
+    min-height: 100vh;
+  }
+  .page-head {
+    max-width: 1280px;
+    margin: 0 auto 32px;
+    text-align: center;
+  }
+  .page-head h1 {
+    margin: 0 0 6px;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .page-head .sub {
+    color: var(--cp-text-muted);
+    font-size: 14px;
+  }
+
+  .phones-row {
+    display: flex;
+    gap: 28px;
+    justify-content: center;
+    flex-wrap: wrap;
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+
+  /* Phone frame */
+  .phone {
+    width: 340px;
+    background: var(--cp-bg);
+    border-radius: 36px;
+    border: 8px solid #1a1a1a;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .phone-label {
+    text-align: center;
+    color: var(--cp-text-muted);
+    font-size: 12px;
+    margin-top: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 600;
+  }
+  .status-bar {
+    height: 36px;
+    background: var(--cp-bg);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 22px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .screen {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 18px 22px;
+    min-height: 640px;
+    max-height: 700px;
+  }
+  .screen-head {
+    padding: 8px 0 20px;
+  }
+  .back-link {
+    color: var(--cp-teal);
+    font-size: 13px;
+    margin-bottom: 12px;
+    display: inline-block;
+  }
+  .screen-title {
+    font-size: 22px;
+    font-weight: 800;
+    margin: 0 0 4px;
+    letter-spacing: -0.3px;
+  }
+  .screen-sub {
+    color: var(--cp-text-muted);
+    font-size: 13px;
+  }
+
+  /* SCREEN 1 — Home menu */
+  .tab-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .tab-tile {
+    background: var(--cp-card);
+    border: 1px solid var(--cp-line);
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .tab-icon {
+    width: 42px;
+    height: 42px;
+    background: var(--cp-teal-dim);
+    color: var(--cp-teal);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .tab-text { flex: 1; }
+  .tab-title { font-size: 15px; font-weight: 700; }
+  .tab-meta { font-size: 12px; color: var(--cp-text-muted); margin-top: 2px; }
+  .tab-arrow { color: var(--cp-text-faint); }
+
+  /* Streak chip */
+  .streak-chip {
+    background: linear-gradient(135deg, var(--cp-teal-dim), rgba(9,168,149,0.04));
+    border: 1px solid rgba(9,168,149,0.25);
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .streak-chip .fire { font-size: 22px; }
+  .streak-chip-text { font-size: 13px; }
+  .streak-chip-text strong { color: var(--cp-teal); }
+
+  /* SCREEN 2 — Check In */
+  .service-pick {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .service-row {
+    background: var(--cp-card);
+    border: 1px solid var(--cp-line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .service-row.selected {
+    border-color: var(--cp-teal);
+    background: var(--cp-teal-dim);
+  }
+  .service-name { font-size: 14px; font-weight: 600; }
+  .service-date { font-size: 12px; color: var(--cp-text-muted); margin-top: 2px; }
+  .radio-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--cp-text-faint);
+  }
+  .radio-dot.on {
+    border-color: var(--cp-teal);
+    background: var(--cp-teal);
+  }
+
+  .btn-primary {
+    background: var(--cp-teal);
+    color: #000;
+    font-weight: 800;
+    border: 0;
+    padding: 14px;
+    border-radius: 14px;
+    width: 100%;
+    font-size: 15px;
+    margin-top: 12px;
+    cursor: pointer;
+  }
+  .link-button {
+    background: transparent;
+    border: 0;
+    color: var(--cp-text-muted);
+    font-size: 13px;
+    margin-top: 14px;
+    width: 100%;
+    text-align: center;
+    padding: 10px;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  /* SCREEN 3 — My Ministries */
+  .ministry-card {
+    background: var(--cp-card);
+    border: 1px solid var(--cp-line);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .min-name {
+    font-size: 16px;
+    font-weight: 800;
+    margin: 0;
+  }
+  .min-role {
+    font-size: 13px;
+    color: var(--cp-text-muted);
+    margin-top: 2px;
+  }
+  .min-leader {
+    font-size: 12px;
+    color: var(--cp-text-faint);
+    margin-top: 4px;
+  }
+  .commit-block {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--cp-line);
+  }
+  .commit-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--cp-text-muted);
+    margin-bottom: 6px;
+  }
+  .commit-stars {
+    color: var(--gold);
+    font-size: 22px;
+    letter-spacing: 2px;
+  }
+  .commit-stars .faint { color: var(--cp-text-faint); }
+  .commit-meta {
+    font-size: 12px;
+    color: var(--cp-text-muted);
+    margin-top: 4px;
+  }
+  .commit-cta {
+    font-size: 12px;
+    color: var(--cp-teal);
+    margin-top: 6px;
+    font-weight: 600;
+  }
+  .commit-trophy {
+    font-size: 12px;
+    color: var(--gold);
+    margin-top: 6px;
+    font-weight: 600;
+  }
+
+  /* SCREEN 4 — Prayer simplified */
+  .prayer-card {
+    background: var(--cp-card);
+    border: 1px solid var(--cp-line);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .prayer-textarea {
+    background: var(--cp-elevated);
+    border: 1px solid var(--cp-line);
+    border-radius: 12px;
+    padding: 14px;
+    color: var(--cp-text);
+    width: 100%;
+    min-height: 140px;
+    font-family: inherit;
+    font-size: 14px;
+    resize: none;
+  }
+  .more-options {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 4px;
+    color: var(--cp-text-muted);
+    font-size: 13px;
+    margin-top: 8px;
+  }
+  .my-prayers-link {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 14px;
+    background: var(--cp-card);
+    border: 1px solid var(--cp-line);
+    border-radius: 12px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+  .my-prayers-link .pill {
+    background: var(--cp-teal-dim);
+    color: var(--cp-teal);
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .annotation {
+    margin: 22px auto 0;
+    max-width: 1500px;
+    text-align: center;
+    color: var(--cp-text-muted);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+
+  <div class="page-head">
+    <h1>Church Life — Member App Redesign</h1>
+    <div class="sub">Four key screens showing the simplified plan</div>
+  </div>
+
+  <div class="phones-row">
+
+    <!-- ============ PHONE 1: Home menu ============ -->
+    <div>
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+        <div class="screen">
+          <div class="screen-head">
+            <h2 class="screen-title">Church Life</h2>
+            <div class="screen-sub">Grace City Church</div>
+          </div>
+
+          <div class="streak-chip">
+            <span class="fire">🔥</span>
+            <div class="streak-chip-text">
+              <strong>3rd Sunday in a row</strong><br>
+              <span style="color:var(--cp-text-muted)">Keep it up — 1 more for ★★★★★</span>
+            </div>
+          </div>
+
+          <div class="tab-list">
+            <div class="tab-tile">
+              <div class="tab-icon">✓</div>
+              <div class="tab-text">
+                <div class="tab-title">Check In</div>
+                <div class="tab-meta">Sunday 19 May — 09:00</div>
+              </div>
+              <div class="tab-arrow">›</div>
+            </div>
+            <div class="tab-tile">
+              <div class="tab-icon">🙏</div>
+              <div class="tab-text">
+                <div class="tab-title">Prayer</div>
+                <div class="tab-meta">2 replies waiting</div>
+              </div>
+              <div class="tab-arrow">›</div>
+            </div>
+            <div class="tab-tile">
+              <div class="tab-icon">📅</div>
+              <div class="tab-text">
+                <div class="tab-title">Events</div>
+                <div class="tab-meta">3 upcoming · 1 ticket</div>
+              </div>
+              <div class="tab-arrow">›</div>
+            </div>
+            <div class="tab-tile">
+              <div class="tab-icon">★</div>
+              <div class="tab-text">
+                <div class="tab-title">My Ministries</div>
+                <div class="tab-meta">2 teams — ★★★★☆ this month</div>
+              </div>
+              <div class="tab-arrow">›</div>
+            </div>
+            <div class="tab-tile">
+              <div class="tab-icon">👪</div>
+              <div class="tab-text">
+                <div class="tab-title">My Family</div>
+                <div class="tab-meta">5 linked</div>
+              </div>
+              <div class="tab-arrow">›</div>
+            </div>
+            <div class="tab-tile" style="background: var(--cp-teal-dim); border-color: rgba(9,168,149,0.3);">
+              <div class="tab-icon" style="background:var(--cp-teal); color:#000;">👶</div>
+              <div class="tab-text">
+                <div class="tab-title">Children Pickup</div>
+                <div class="tab-meta" style="color:var(--cp-teal);">1 child checked in now</div>
+              </div>
+              <div class="tab-arrow">›</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-label">Home — 6 tabs (was 9)</div>
+    </div>
+
+    <!-- ============ PHONE 2: Check In with Can't Make It ============ -->
+    <div>
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+        <div class="screen">
+          <div class="screen-head">
+            <span class="back-link">‹ Back</span>
+            <h2 class="screen-title">Check In</h2>
+            <div class="screen-sub">Select today's service</div>
+          </div>
+
+          <div class="service-pick">
+            <div class="service-row selected">
+              <div>
+                <div class="service-name">Sunday Main Service</div>
+                <div class="service-date">19 May · 09:00</div>
+              </div>
+              <div class="radio-dot on"></div>
+            </div>
+            <div class="service-row">
+              <div>
+                <div class="service-name">Sunday Evening</div>
+                <div class="service-date">19 May · 18:00</div>
+              </div>
+              <div class="radio-dot"></div>
+            </div>
+            <div class="service-row">
+              <div>
+                <div class="service-name">Midweek</div>
+                <div class="service-date">Wed 22 May · 19:00</div>
+              </div>
+              <div class="radio-dot"></div>
+            </div>
+          </div>
+
+          <button class="btn-primary">I'm here ✓</button>
+          <button class="link-button">Can't make it today</button>
+
+          <div style="margin-top:24px; padding-top:18px; border-top:1px solid var(--cp-line); text-align:center; color:var(--cp-text-muted); font-size:12px;">
+            Your check-ins count toward your<br>monthly commitment stars ★
+          </div>
+        </div>
+      </div>
+      <div class="phone-label">Check In + Can't Make It merged</div>
+    </div>
+
+    <!-- ============ PHONE 3: My Ministries ============ -->
+    <div>
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+        <div class="screen">
+          <div class="screen-head">
+            <span class="back-link">‹ Back</span>
+            <h2 class="screen-title">My Ministries</h2>
+            <div class="screen-sub">May 2026</div>
+          </div>
+
+          <div class="ministry-card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div>
+                <h3 class="min-name">Praise &amp; Worship</h3>
+                <div class="min-role">Drummer</div>
+                <div class="min-leader">Leader: Thabo Maseko</div>
+              </div>
+              <div style="background:var(--cp-teal-dim); color:var(--cp-teal); padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700;">MEMBER</div>
+            </div>
+            <div class="commit-block">
+              <div class="commit-label">Your commitment this month</div>
+              <div class="commit-stars">★★★★<span class="faint">☆</span></div>
+              <div class="commit-meta">9 of 12 services</div>
+              <div class="commit-cta">Attend 1 more to reach ★★★★★</div>
+            </div>
+          </div>
+
+          <div class="ministry-card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div>
+                <h3 class="min-name">Ushers</h3>
+                <div class="min-role">Door Greeter</div>
+                <div class="min-leader">Leader: Mandla Sibanyoni</div>
+              </div>
+              <div style="background:rgba(255,201,64,0.15); color:var(--gold); padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700;">DEPUTY</div>
+            </div>
+            <div class="commit-block">
+              <div class="commit-label">Your commitment this month</div>
+              <div class="commit-stars">★★★★★</div>
+              <div class="commit-meta">12 of 12 services</div>
+              <div class="commit-trophy">🏆 Top commitment — thank you!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-label">My Ministries — same data as admin</div>
+    </div>
+
+    <!-- ============ PHONE 4: Simplified Prayer ============ -->
+    <div>
+      <div class="phone">
+        <div class="status-bar"><span>9:41</span><span>●●●</span></div>
+        <div class="screen">
+          <div class="screen-head">
+            <span class="back-link">‹ Back</span>
+            <h2 class="screen-title">Prayer</h2>
+            <div class="screen-sub">Share what's on your heart</div>
+          </div>
+
+          <div class="my-prayers-link">
+            <span>My previous prayers</span>
+            <span class="pill">2 replies</span>
+          </div>
+
+          <textarea class="prayer-textarea" placeholder="Type your prayer request here..."></textarea>
+
+          <div class="more-options">
+            <span>More options (urgency, visibility)</span>
+            <span style="color:var(--cp-text-faint);">▾</span>
+          </div>
+
+          <button class="btn-primary" style="margin-top:8px;">Send to prayer team</button>
+
+          <div style="margin-top:18px; padding:14px; background:var(--cp-card); border:1px solid var(--cp-line); border-radius:12px; font-size:12px; color:var(--cp-text-muted); line-height:1.5;">
+            Defaults: <strong style="color:var(--cp-text);">Normal urgency</strong>, shared with the <strong style="color:var(--cp-text);">Prayer team only</strong>. Tap "More options" to change.
+          </div>
+        </div>
+      </div>
+      <div class="phone-label">Prayer — one input, defaults hidden</div>
+    </div>
+
+  </div>
+
+  <div class="annotation">
+    Four key flows in the redesigned Church Life: a leaner home menu with a streak chip,<br>
+    a merged Check In screen, the new My Ministries view with stars, and a one-field Prayer form.<br>
+    "My Family" merges the old Family Tree + Household tabs. Groups tab decision is still pending.
+  </div>
+
+</body>
+</html>

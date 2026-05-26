@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ChurPay — Minimal native UI · Vessel C kept</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ChurPay · Minimal native UI
+     One ink, one paper, one accent. Everything else is weight, scale, and silence. */
+
+  :root{
+    --paper:#FAFAF8;          /* page bg */
+    --canvas:#FFFFFF;          /* card surface */
+    --ink:#0A0A0A;             /* the only "color" */
+    --muted:#666;
+    --faint:#999;
+    --hairline:#EAEAEA;
+    --hairline-2:#F2F2F2;
+    --accent:#1F4D3F;          /* vessel green — used twice per screen, max */
+
+    --r-sm:8px;
+    --r-md:12px;
+    --r-lg:16px;
+
+    --sans:'Inter',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;font-feature-settings:'cv11','ss01'}
+  body{padding:48px 24px 96px}
+
+  /* Vessel C — UNCHANGED */
+  .v{display:inline-block;width:20px;height:20px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;position:relative;transform:rotate(-30deg)}
+  .v::after{content:"";position:absolute;right:-2px;top:-1px;width:7px;height:7px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg)}
+  .v.sm{width:14px;height:14px;border-width:1.3px}
+  .v.sm::after{width:5px;height:5px;border-top-width:1.3px;border-right-width:1.3px}
+
+  /* page header */
+  .head{max-width:1320px;margin:0 auto 56px}
+  .head .eyebrow{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:0;margin-bottom:18px;display:flex;align-items:center;gap:10px}
+  .head .eyebrow::before{content:"";width:18px;height:1px;background:var(--ink)}
+  .head h1{font-weight:600;font-size:clamp(36px,4.4vw,52px);line-height:1.04;letter-spacing:-0.035em;margin:0 0 14px;max-width:920px}
+  .head p{color:var(--muted);font-size:16px;line-height:1.55;max-width:680px;margin:0}
+
+  /* phone grid */
+  .grid{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:36px;align-items:start}
+  @media (max-width:1080px){.grid{grid-template-columns:1fr 1fr}}
+  @media (max-width:760px){.grid{grid-template-columns:1fr}}
+
+  .col h2{font-weight:550;font-size:13px;margin:0 0 4px;letter-spacing:-0.005em;display:flex;align-items:center;gap:10px}
+  .col h2 .num{font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:400}
+  .col p.lede{color:var(--muted);font-size:13px;line-height:1.55;margin:0 0 24px;max-width:380px}
+
+  /* phone frame */
+  .phone{
+    width:100%; max-width:380px; margin:0 auto;
+    background:#0A0A0A; border-radius:48px;
+    padding:10px;
+    box-shadow:0 80px 160px -40px rgba(0,0,0,.18), 0 30px 60px -20px rgba(0,0,0,.10);
+    position:relative;
+  }
+  .phone::before{content:"";position:absolute;top:22px;left:50%;transform:translateX(-50%);width:104px;height:28px;background:#000;border-radius:999px;z-index:5}
+  .screen{
+    background:var(--canvas); border-radius:38px; overflow:hidden;
+    height:780px; display:flex; flex-direction:column; position:relative;
+  }
+  .screen.dark{background:#0A0A0A;color:#FFF}
+
+  .status{display:flex;justify-content:space-between;align-items:center;padding:16px 30px 0;font-size:13px;color:var(--ink);font-weight:550;letter-spacing:-0.01em}
+  .screen.dark .status{color:#FFF}
+  .status .right{display:flex;gap:5px;align-items:center;font-size:11px}
+
+  .scroll{flex:1;overflow-y:auto;padding:48px 22px 110px;scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+
+  /* atoms */
+  .label{font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:400;letter-spacing:0}
+  .meta{font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+  /* tab bar */
+  .tabbar{position:absolute;left:14px;right:14px;bottom:14px;background:rgba(255,255,255,.92);backdrop-filter:blur(20px);border-radius:18px;padding:8px;display:flex;justify-content:space-around;border:1px solid var(--hairline)}
+  .tabbar.dark{background:rgba(20,20,20,.92);border-color:rgba(255,255,255,.08)}
+  .tabbar .tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 10px;color:var(--faint);font-size:10px;font-weight:500;flex:1;border-radius:12px;letter-spacing:-0.005em}
+  .tabbar.dark .tab{color:rgba(255,255,255,.40)}
+  .tabbar .tab.active{color:var(--ink)}
+  .tabbar.dark .tab.active{color:#FFF}
+  .tabbar .tab .ic{width:18px;height:18px;border:1.4px solid currentColor;border-radius:5px;opacity:.6}
+  .tabbar .tab.active .ic{opacity:1}
+
+  /* top row */
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:32px}
+  .top .who{display:flex;align-items:center;gap:10px}
+  .top .av{width:32px;height:32px;border-radius:50%;background:transparent;border:1.5px solid var(--ink);display:grid;place-items:center;color:var(--ink);font-weight:600;font-size:12px;letter-spacing:-0.01em}
+  .top .nm{font-size:13px;font-weight:550;letter-spacing:-0.005em}
+  .top .nm small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+  .top .bell{width:32px;height:32px;border-radius:50%;border:1px solid var(--hairline);display:grid;place-items:center;font-size:14px;color:var(--muted);position:relative}
+  .top .bell::after{content:"";position:absolute;top:6px;right:6px;width:6px;height:6px;background:var(--ink);border-radius:50%;border:1.5px solid var(--canvas)}
+  .screen.dark .top .av{border-color:#FFF;color:#FFF}
+  .screen.dark .top .nm small{color:rgba(255,255,255,.55)}
+  .screen.dark .top .bell{border-color:rgba(255,255,255,.12);color:rgba(255,255,255,.55)}
+  .screen.dark .top .bell::after{background:#FFF;border-color:#0A0A0A}
+
+  .h-block .label{display:block;margin-bottom:6px}
+  .h-block h1{font-size:28px;font-weight:600;letter-spacing:-0.03em;line-height:1.1;margin:0;color:var(--ink)}
+  .h-block h1 span{color:var(--faint);font-weight:500}
+  .screen.dark .h-block h1{color:#FFF}
+  .screen.dark .h-block h1 span{color:rgba(255,255,255,.40)}
+
+  /* hero number — minimal, no background */
+  .hero{margin-top:36px;padding-bottom:24px;border-bottom:1px solid var(--hairline)}
+  .hero .label{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .hero .label .live{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-weight:500}
+  .hero .label .live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink)}
+  .hero .amt{font-size:48px;font-weight:600;letter-spacing:-0.045em;line-height:1;font-feature-settings:'tnum';display:flex;align-items:flex-start;gap:3px;color:var(--ink)}
+  .hero .amt .c{font-size:.40em;font-weight:500;color:var(--muted);margin-top:.45em}
+  .hero .amt .cents{font-size:.34em;font-weight:500;color:var(--faint);margin-top:.55em}
+  .hero .compare{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:10px;display:flex;gap:10px;align-items:center}
+  .hero .compare .arrow{color:var(--ink);font-weight:500}
+  /* line chart — single hairline, no fill */
+  .chart{margin-top:18px;height:48px}
+  .chart svg{width:100%;height:100%;display:block}
+
+  /* KPI grid — no boxes, just dividers */
+  .kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);margin-top:24px}
+  .kpi{padding:16px 12px;border-right:1px solid var(--hairline)}
+  .kpi:last-child{border-right:0}
+  .kpi .ttl{font-family:var(--mono);font-size:10px;color:var(--muted);font-weight:400;letter-spacing:0;margin-bottom:8px}
+  .kpi .num{font-size:22px;font-weight:600;letter-spacing:-0.03em;color:var(--ink);font-feature-settings:'tnum';line-height:1}
+  .kpi .delta{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:6px}
+
+  .sec{margin-top:32px}
+  .sec-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .sec-head h3{font-weight:600;font-size:14px;margin:0;letter-spacing:-0.01em}
+  .sec-head .more{font-size:12px;color:var(--muted);font-weight:450}
+
+  /* lists — no cards, just rows */
+  .list .row{display:grid;grid-template-columns:auto 1fr auto;gap:14px;padding:16px 0;border-top:1px solid var(--hairline-2);align-items:center}
+  .list .row:first-child{border-top:0}
+
+  /* notification rows — minimal glyph */
+  .notif .glyph{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--ink);flex-shrink:0}
+  .notif .glyph.muted{border-color:var(--hairline);color:var(--muted)}
+  .notif .body{min-width:0}
+  .notif .ttl{font-size:13px;font-weight:550;letter-spacing:-0.005em;line-height:1.35;color:var(--ink)}
+  .notif .sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px}
+  .notif .arrow{color:var(--faint);font-size:14px;font-weight:400}
+
+  /* church table */
+  .churches .row{display:grid;grid-template-columns:auto 1fr auto auto;gap:14px}
+  .churches .rk{font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:400;width:18px}
+  .churches .nm{font-size:13px;font-weight:550;color:var(--ink);letter-spacing:-0.005em}
+  .churches .nm small{display:block;font-family:var(--mono);font-size:10px;color:var(--muted);font-weight:400;margin-top:2px}
+  .churches .am{font-size:13px;font-weight:600;color:var(--ink);font-feature-settings:'tnum';letter-spacing:-0.005em;text-align:right}
+  .churches .ch{font-family:var(--mono);font-size:10px;color:var(--muted);font-weight:400;text-align:right;margin-top:2px}
+
+  /* === PASTOR === */
+  .focus{margin-top:36px;padding:24px 0;border-top:1px solid var(--ink);border-bottom:1px solid var(--hairline)}
+  .focus .label{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .focus .live{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--ink);font-weight:500}
+  .focus .live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink);animation:blink 2s ease-in-out infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+  .focus h3{font-size:24px;font-weight:600;letter-spacing:-0.025em;line-height:1.1;margin:0;color:var(--ink)}
+  .focus h3 small{display:block;font-family:var(--mono);font-size:12px;color:var(--muted);font-weight:400;margin-top:6px;letter-spacing:0}
+  .focus .countdown{font-size:48px;font-weight:600;letter-spacing:-0.045em;color:var(--ink);line-height:1;margin:18px 0 4px;font-feature-settings:'tnum'}
+  .focus .countdown small{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:400;margin-top:8px}
+  .focus .meta-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding-top:18px;margin-top:18px;border-top:1px solid var(--hairline)}
+  .focus .meta-grid .item{padding-right:10px}
+  .focus .meta-grid .item .l{font-family:var(--mono);font-size:10px;color:var(--muted);font-weight:400;margin-bottom:4px}
+  .focus .meta-grid .item .r{font-size:14px;font-weight:600;color:var(--ink);font-feature-settings:'tnum';letter-spacing:-0.01em}
+  .focus .actions{display:flex;gap:8px;margin-top:18px}
+
+  /* buttons */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;border-radius:10px;font-size:13px;font-weight:550;letter-spacing:-0.005em;cursor:pointer;font-family:var(--sans);border:1px solid transparent}
+  .btn-primary{background:var(--ink);color:#FFF}
+  .btn-secondary{background:transparent;color:var(--ink);border-color:var(--hairline)}
+  .btn-w{flex:1}
+
+  /* attention — three numbers, divided */
+  .att{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);margin-top:24px}
+  .att .item{padding:16px 12px;border-right:1px solid var(--hairline)}
+  .att .item:last-child{border-right:0}
+  .att .item .ttl{font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:6px}
+  .att .item .num{font-size:24px;font-weight:600;letter-spacing:-0.03em;color:var(--ink);font-feature-settings:'tnum';line-height:1}
+  .att .item .sub{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:6px}
+  .att .item .num.flag::after{content:"·";color:var(--ink);margin-left:4px}
+
+  /* people list — initial circles, no color */
+  .person .av{width:32px;height:32px;border-radius:50%;border:1px solid var(--hairline);display:grid;place-items:center;color:var(--ink);font-weight:600;font-size:12px;letter-spacing:-0.01em}
+  .person .nm{font-size:13px;font-weight:550;letter-spacing:-0.005em}
+  .person .sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:2px}
+  .person .tag{font-family:var(--mono);font-size:10px;color:var(--muted);font-weight:400}
+  .person .tag.act{color:var(--ink);font-weight:500}
+  .person .tag.act::before{content:"●";font-size:6px;margin-right:5px;vertical-align:middle}
+
+  /* prayer */
+  .prayer{padding:18px 0 0;margin-top:8px}
+  .prayer .quote{font-size:16px;line-height:1.5;color:var(--ink);font-weight:450;letter-spacing:-0.01em;padding-left:14px;border-left:1.5px solid var(--ink)}
+  .prayer .who{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:14px}
+  .prayer .who strong{color:var(--ink);font-weight:500}
+
+  /* week */
+  .week .row{display:grid;grid-template-columns:48px 1fr auto;gap:14px}
+  .week .day{font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.2}
+  .week .day strong{display:block;font-size:18px;font-weight:600;color:var(--ink);font-feature-settings:'tnum';letter-spacing:-0.02em;margin-top:2px}
+  .week .nm{font-size:13px;font-weight:550;letter-spacing:-0.005em}
+  .week .nm small{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:400;margin-top:3px}
+  .week .arrow{color:var(--faint);font-size:14px;align-self:center}
+
+  /* === GIVE — minimal === */
+  .give-screen{background:#FFF}
+  .give-top{padding:48px 22px 32px;display:flex;align-items:center;justify-content:space-between}
+  .give-top .mark{display:flex;align-items:center;gap:8px}
+  .give-top .word{font-size:15px;font-weight:600;letter-spacing:-0.015em}
+  .give-top .close{width:30px;height:30px;border-radius:50%;border:1px solid var(--hairline);display:grid;place-items:center;color:var(--muted);font-size:14px}
+
+  .give-scroll{flex:1;overflow-y:auto;padding:0 22px;display:flex;flex-direction:column;gap:24px}
+  .give-scroll::-webkit-scrollbar{display:none}
+
+  /* church header — single line, no card */
+  .church-line{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--hairline)}
+  .church-line .logo{width:36px;height:36px;border-radius:8px;border:1px solid var(--hairline);display:grid;place-items:center}
+  .church-line .nm{flex:1}
+  .church-line .nm strong{display:block;font-size:14px;font-weight:600;letter-spacing:-0.01em}
+  .church-line .nm small{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:400;margin-top:2px}
+  .church-line .verified{font-family:var(--mono);font-size:10px;color:var(--ink);font-weight:500;display:flex;align-items:center;gap:5px}
+  .church-line .verified::before{content:"●";font-size:7px}
+
+  .field-block{display:flex;flex-direction:column;gap:10px}
+  .field-lbl{display:flex;justify-content:space-between;align-items:center}
+  .field-lbl .l{font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:400}
+  .field-lbl .r{font-family:var(--mono);font-size:11px;color:var(--ink);font-weight:500}
+  .pills{display:flex;gap:6px;flex-wrap:wrap}
+  .fp{font-size:12px;padding:8px 14px;border-radius:999px;background:transparent;border:1px solid var(--hairline);color:var(--muted);font-weight:500;letter-spacing:-0.005em;cursor:pointer}
+  .fp.active{background:var(--ink);color:#FFF;border-color:var(--ink)}
+
+  /* amount — biggest thing on screen, no background */
+  .amt-display{padding:8px 0;text-align:center}
+  .amt-display .preset-tag{font-family:var(--mono);font-size:10px;color:var(--muted);font-weight:400;display:block;margin-bottom:14px}
+  .amt-display .display{font-size:80px;font-weight:600;letter-spacing:-0.055em;color:var(--ink);font-feature-settings:'tnum';line-height:1;display:flex;justify-content:center;align-items:flex-start;gap:3px}
+  .amt-display .display .c{font-size:.36em;font-weight:500;color:var(--muted);margin-top:.5em}
+  .amt-display .display .cents{font-size:.30em;font-weight:500;color:var(--faint);margin-top:.62em}
+  .amt-display .freq{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:14px}
+
+  .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .qb{font-size:12px;padding:11px 6px;border-radius:10px;background:transparent;border:1px solid var(--hairline);color:var(--ink);font-weight:550;letter-spacing:-0.005em;cursor:pointer;font-feature-settings:'tnum'}
+  .qb.on{background:var(--ink);color:#FFF;border-color:var(--ink)}
+
+  /* summary — flat, no background */
+  .summary{display:flex;flex-direction:column;gap:0;padding-top:18px;border-top:1px solid var(--hairline)}
+  .summary .row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;font-size:13px}
+  .summary .row .l{color:var(--muted);font-weight:450}
+  .summary .row .r{color:var(--ink);font-weight:550;font-feature-settings:'tnum'}
+  .summary .row.total{padding-top:14px;margin-top:6px;border-top:1px solid var(--ink);font-size:14px}
+  .summary .row.total .l{color:var(--ink);font-weight:550}
+  .summary .row.total .r{color:var(--ink);font-weight:600;font-size:16px}
+
+  .give-foot{padding:18px 22px 22px;border-top:1px solid var(--hairline);background:#FFF;display:flex;flex-direction:column;gap:10px}
+  .give-foot .pay-btn{
+    width:100%;padding:15px;border-radius:12px;border:none;cursor:pointer;
+    background:var(--ink);color:#FFF;font-size:14px;font-weight:600;letter-spacing:-0.01em;font-family:var(--sans);
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .give-foot .pay-btn .amt-r{font-feature-settings:'tnum'}
+  .give-foot .secured{display:flex;align-items:center;justify-content:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:400}
+
+  /* footnote */
+  .foot{max-width:1320px;margin:64px auto 0;padding-top:32px;border-top:1px solid var(--hairline);display:grid;grid-template-columns:repeat(4,1fr);gap:24px;color:var(--muted);font-size:13px;line-height:1.55}
+  @media (max-width:760px){.foot{grid-template-columns:1fr 1fr}}
+  .foot strong{display:block;color:var(--ink);font-weight:600;font-size:13px;margin-bottom:6px;letter-spacing:-0.005em}
+</style>
+</head>
+<body>
+
+<header class="head">
+  <div class="eyebrow">Minimal · One ink · One paper · Vessel C kept</div>
+  <h1>Less to look at. More to read.</h1>
+  <p>One ink, one paper, one accent used twice per screen at most. No coloured pills, no gradient meshes, no avatar tints. Hierarchy comes from weight and scale — the way Things, Linear, and Apple's Wallet do it.</p>
+</header>
+
+<main class="grid">
+
+  <!-- ============ ADMIN ============ -->
+  <section class="col">
+    <h2><span class="num">01</span> Admin · Operator</h2>
+    <p class="lede">A live total. Three numbers across. A hairline line chart. Inbox below.</p>
+
+    <div class="phone">
+      <div class="screen">
+        <div class="status"><span>9:41</span><span class="right"><span>5G</span><span>●●●●</span></span></div>
+        <div class="scroll">
+
+          <div class="top">
+            <div class="who">
+              <div class="av">M</div>
+              <div class="nm">Mzwakhe<small>Operator</small></div>
+            </div>
+            <div class="bell"></div>
+          </div>
+
+          <div class="h-block">
+            <span class="label">OVERVIEW · LAST 7 DAYS</span>
+            <h1>Network <span>· 47 churches</span></h1>
+          </div>
+
+          <!-- HERO -->
+          <div class="hero">
+            <div class="label"><span class="live">Total volume</span><span>vs. last week</span></div>
+            <div class="amt"><span class="c">R</span>2,184,720<span class="cents">.00</span></div>
+            <div class="compare"><span class="arrow">↑ 12.4%</span><span>R 1,943,512 last week</span></div>
+            <div class="chart">
+              <svg viewBox="0 0 320 48" preserveAspectRatio="none">
+                <path d="M0,38 C20,34 40,36 60,30 C80,24 100,32 120,26 C140,18 160,24 180,18 C200,12 220,18 240,12 C260,8 280,12 300,6 L320,4" fill="none" stroke="#0A0A0A" stroke-width="1.25" stroke-linecap="round"/>
+                <circle cx="320" cy="4" r="3" fill="#0A0A0A"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- KPIs — three slim numbers -->
+          <div class="kpis">
+            <div class="kpi">
+              <div class="ttl">GIVERS</div>
+              <div class="num">8,420</div>
+              <div class="delta">↑ 4.1%</div>
+            </div>
+            <div class="kpi">
+              <div class="ttl">AVG GIFT</div>
+              <div class="num">R 259</div>
+              <div class="delta">↑ 8.0%</div>
+            </div>
+            <div class="kpi">
+              <div class="ttl">PENDING</div>
+              <div class="num">R 142k</div>
+              <div class="delta">2 stuck</div>
+            </div>
+          </div>
+
+          <!-- INBOX -->
+          <div class="sec">
+            <div class="sec-head">
+              <h3>Inbox</h3>
+              <span class="more">3 unread →</span>
+            </div>
+            <div class="list">
+              <div class="row notif">
+                <div class="glyph">!</div>
+                <div class="body">
+                  <div class="ttl">Payouts blocked — KYC mismatch</div>
+                  <div class="sub">Grace · Mt Zion · since 25 Apr</div>
+                </div>
+                <div class="arrow">›</div>
+              </div>
+              <div class="row notif">
+                <div class="glyph">3</div>
+                <div class="body">
+                  <div class="ttl">3 onboarding applications pending</div>
+                  <div class="sub">Submitted 28 · 29 · 30 Apr</div>
+                </div>
+                <div class="arrow">›</div>
+              </div>
+              <div class="row notif">
+                <div class="glyph muted">✓</div>
+                <div class="body">
+                  <div class="ttl" style="color:var(--muted)">PayFast settlement reconciled</div>
+                  <div class="sub">R 487,210 · batch #4421 · 06:12</div>
+                </div>
+                <div class="arrow">›</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CHURCHES -->
+          <div class="sec">
+            <div class="sec-head">
+              <h3>Top churches</h3>
+              <span class="more">All 47 →</span>
+            </div>
+            <div class="list churches">
+              <div class="row">
+                <div class="rk">01</div>
+                <div class="nm">Grace Fellowship<small>SANDTON · 1,240</small></div>
+                <div class="am">R 412,820</div>
+                <div class="ch">↑ 18.2%</div>
+              </div>
+              <div class="row">
+                <div class="rk">02</div>
+                <div class="nm">Mount Zion AFM<small>SOWETO · 980</small></div>
+                <div class="am">R 298,140</div>
+                <div class="ch">↑ 9.4%</div>
+              </div>
+              <div class="row">
+                <div class="rk">03</div>
+                <div class="nm">Hillsong Cape Town<small>CAPE TOWN · 720</small></div>
+                <div class="am">R 241,007</div>
+                <div class="ch">↓ 3.1%</div>
+              </div>
+              <div class="row">
+                <div class="rk">04</div>
+                <div class="nm">City Harvest<small>DURBAN · 612</small></div>
+                <div class="am">R 188,433</div>
+                <div class="ch">↑ 22.0%</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="tabbar">
+          <div class="tab active"><div class="ic"></div>Home</div>
+          <div class="tab"><div class="ic"></div>Pay</div>
+          <div class="tab"><div class="ic"></div>Churches</div>
+          <div class="tab"><div class="ic"></div>People</div>
+          <div class="tab"><div class="ic"></div>More</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PASTOR ============ -->
+  <section class="col">
+    <h2><span class="num">02</span> Pastor · Sunday</h2>
+    <p class="lede">A countdown. Three numbers. Three people. One prayer.</p>
+
+    <div class="phone">
+      <div class="screen">
+        <div class="status"><span>9:41</span><span class="right"><span>5G</span><span>●●●●</span></span></div>
+        <div class="scroll">
+
+          <div class="top">
+            <div class="who">
+              <div class="av">D</div>
+              <div class="nm">Pastor Daniel<small>Grace City</small></div>
+            </div>
+            <div class="bell"></div>
+          </div>
+
+          <div class="h-block">
+            <span class="label">SUNDAY · 30 APRIL · 06:46</span>
+            <h1>Good morning. <span>3 things need you.</span></h1>
+          </div>
+
+          <!-- FOCUS -->
+          <div class="focus">
+            <div class="label"><span class="live">Next service</span><span>in 02h 14m</span></div>
+            <h3>Resurrection Sunday<small>MAIN HALL · 09:00</small></h3>
+            <div class="countdown">02:14:32<small>UNTIL DOORS OPEN</small></div>
+            <div class="meta-grid">
+              <div class="item"><div class="l">EXPECTED</div><div class="r">240</div></div>
+              <div class="item"><div class="l">VOLUNTEERS</div><div class="r">14 / 16</div></div>
+              <div class="item"><div class="l">RUN SHEET</div><div class="r">Locked</div></div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-primary btn-w">Open run sheet</button>
+              <button class="btn btn-secondary">Roster</button>
+            </div>
+          </div>
+
+          <!-- ATTENTION -->
+          <div class="att">
+            <div class="item">
+              <div class="ttl">FOLLOW-UPS</div>
+              <div class="num flag">7</div>
+              <div class="sub">3 due</div>
+            </div>
+            <div class="item">
+              <div class="ttl">PRAYER</div>
+              <div class="num">12</div>
+              <div class="sub">3 urgent</div>
+            </div>
+            <div class="item">
+              <div class="ttl">COVER</div>
+              <div class="num">94%</div>
+              <div class="sub">2 gaps</div>
+            </div>
+          </div>
+
+          <!-- PEOPLE -->
+          <div class="sec">
+            <div class="sec-head">
+              <h3>People to reach</h3>
+              <span class="more">All 7 →</span>
+            </div>
+            <div class="list">
+              <div class="row person">
+                <div class="av">N</div>
+                <div class="body">
+                  <div class="nm">Naledi Mokoena</div>
+                  <div class="sub">FIRST VISIT · 28 APR</div>
+                </div>
+                <div class="tag act">Call</div>
+              </div>
+              <div class="row person">
+                <div class="av">M</div>
+                <div class="body">
+                  <div class="nm">The Mokoena family</div>
+                  <div class="sub">BEREAVEMENT · 25 APR</div>
+                </div>
+                <div class="tag act">Visit</div>
+              </div>
+              <div class="row person">
+                <div class="av">S</div>
+                <div class="body">
+                  <div class="nm">Sipho Khumalo</div>
+                  <div class="sub">RETURNING · 23 APR</div>
+                </div>
+                <div class="tag">Reconnect</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PRAYER -->
+          <div class="sec">
+            <div class="sec-head">
+              <h3>Prayer · most urgent</h3>
+              <span class="more">12 open →</span>
+            </div>
+            <div class="prayer">
+              <div class="quote">For my mother's surgery on Tuesday — that her hands would steady and her heart would rest.</div>
+              <div class="who"><span><strong>Thandi N.</strong> · 3h ago</span><span>12 PRAYING</span></div>
+            </div>
+          </div>
+
+          <!-- WEEK -->
+          <div class="sec">
+            <div class="sec-head">
+              <h3>This week</h3>
+              <span class="more">Calendar →</span>
+            </div>
+            <div class="list week">
+              <div class="row">
+                <div class="day">TUE<strong>02</strong></div>
+                <div class="nm">Leaders' prayer<small>BOARDROOM · 19:00 · 8 RSVP</small></div>
+                <div class="arrow">›</div>
+              </div>
+              <div class="row">
+                <div class="day">WED<strong>03</strong></div>
+                <div class="nm">Youth midweek<small>HALL B · 18:30 · 32 RSVP</small></div>
+                <div class="arrow">›</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="tabbar">
+          <div class="tab active"><div class="ic"></div>Home</div>
+          <div class="tab"><div class="ic"></div>Sunday</div>
+          <div class="tab"><div class="ic"></div>Care</div>
+          <div class="tab"><div class="ic"></div>Inbox</div>
+          <div class="tab"><div class="ic"></div>More</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MEMBER GIVE ============ -->
+  <section class="col">
+    <h2><span class="num">03</span> Member · Give</h2>
+    <p class="lede">The amount is the page. Everything else is a hairline above and below it.</p>
+
+    <div class="phone">
+      <div class="screen give-screen">
+        <div class="status"><span>9:41</span><span class="right"><span>5G</span><span>●●●●</span></span></div>
+
+        <div class="give-top">
+          <div class="mark">
+            <span class="v sm" style="color:var(--ink)"></span>
+            <span class="word">ChurPay</span>
+          </div>
+          <div class="close">×</div>
+        </div>
+
+        <div class="give-scroll">
+
+          <div class="church-line">
+            <div class="logo"><span class="v sm" style="color:var(--ink)"></span></div>
+            <div class="nm"><strong>Grace City</strong><small>SANDTON · JOHANNESBURG</small></div>
+            <div class="verified">VERIFIED</div>
+          </div>
+
+          <div class="field-block">
+            <div class="field-lbl">
+              <span class="l">FUND</span>
+              <span class="r">All 5 →</span>
+            </div>
+            <div class="pills">
+              <button class="fp active">Tithe</button>
+              <button class="fp">Building</button>
+              <button class="fp">Missions</button>
+              <button class="fp">Offering</button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <div class="field-lbl">
+              <span class="l">AMOUNT · ZAR</span>
+              <span class="r" style="color:var(--muted)">One-time</span>
+            </div>
+            <div class="amt-display">
+              <span class="preset-tag">SUGGESTED · YOUR LAST GIFT</span>
+              <div class="display"><span class="c">R</span>500<span class="cents">.00</span></div>
+              <div class="freq">30 APRIL 2026</div>
+            </div>
+            <div class="quick">
+              <button class="qb">R 100</button>
+              <button class="qb">R 250</button>
+              <button class="qb on">R 500</button>
+              <button class="qb">R 1k</button>
+            </div>
+          </div>
+
+          <div class="summary">
+            <div class="row">
+              <span class="l">Gift</span>
+              <span class="r">R 500.00</span>
+            </div>
+            <div class="row">
+              <span class="l">Cover the fee · R 7.50</span>
+              <span class="r" style="color:var(--muted);font-weight:450">+ Add</span>
+            </div>
+            <div class="row">
+              <span class="l">Method</span>
+              <span class="r">•••• 4242</span>
+            </div>
+            <div class="row total">
+              <span class="l">Total</span>
+              <span class="r">R 500.00</span>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="give-foot">
+          <button class="pay-btn"><span>Pay Grace City</span><span class="amt-r">R 500.00 →</span></button>
+          <div class="secured">SECURED BY PAYFAST · RECEIPT IN 10s</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<section class="foot">
+  <div>
+    <strong>One ink, one paper.</strong>
+    Black on warm white. No coloured pills, no gradient meshes, no avatar tints. The dot, the chevron, and the hairline carry the load.
+  </div>
+  <div>
+    <strong>Hierarchy by weight.</strong>
+    Inter 600 for the number, 550 for the name, 450 for the supporting line. Mono only on labels and timestamps. No second typeface needed.
+  </div>
+  <div>
+    <strong>Dividers, not boxes.</strong>
+    Cards are replaced by 1px hairlines. Less ink on screen, more breathing room, the eye drops naturally instead of jumping between containers.
+  </div>
+  <div>
+    <strong>Vessel C, untouched.</strong>
+    Same proportions, same tick. Sits in the give-flow logo and the verified church row. The brand lives in the mark — the rest is silence.
+  </div>
+</section>
+
+</body>
+</html>

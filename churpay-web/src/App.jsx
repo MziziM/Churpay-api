@@ -183,9 +183,29 @@ function getPageTitleForPath(pathname) {
   if (path === "/status") return "Churpay | Status";
   if (path === "/delete-account") return "Churpay | Delete Account";
   if (path === "/paystack-review") return "Churpay | Paystack Review";
+  if (path === "/legal/privacy") return "Churpay | Privacy Policy";
+  if (path === "/legal/terms") return "Churpay | Terms of Service";
+  if (path === "/legal/acceptable-use") return "Churpay | Acceptable Use";
   if (path.startsWith("/legal/")) return "Churpay | Legal";
   if (path === "/onboarding") return "Churpay | Church Onboarding";
   return "Churpay";
+}
+
+function getMarketingHeaderTitle(pathname) {
+  const path = String(pathname || "").trim();
+  if (path === "/projects") return "Projects";
+  if (path === "/book-demo") return "Book a demo";
+  if (path === "/jobs" || path.startsWith("/jobs/")) return "Church Jobs";
+  if (path === "/careers") return "ChurPay Jobs";
+  if (path === "/about") return "About";
+  if (path === "/contact") return "Contact";
+  if (path === "/legal/privacy") return "Privacy Policy";
+  if (path === "/legal/terms") return "Terms of Service";
+  if (path === "/legal/acceptable-use") return "Acceptable Use";
+  if (path === "/paystack-review") return "Payment Review";
+  if (path === "/delete-account") return "Account Deletion";
+  if (path === "/status") return "Status";
+  return "";
 }
 
 function getPageDescriptionForPath(pathname) {
@@ -236,6 +256,7 @@ function WhatsAppFloatingButton() {
 function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen = false, setMobileMenuOpen, onNavigate }) {
   const location = useLocation();
   const navSections = getLandingNavSections(getShellProductForPath(location.pathname));
+  const headerTitle = getMarketingHeaderTitle(location.pathname);
   const closeMenu = () => {
     if (typeof setMobileMenuOpen === "function") setMobileMenuOpen(false);
     if (typeof onNavigate === "function") onNavigate();
@@ -250,6 +271,11 @@ function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen =
         <Link to="/" className="vm-nav-brand" onClick={closeMenu}>
           <img src="/assets/churpay-logo.png?v=20260509finalpng1" alt="Churpay" className="vm-nav-logo" />
         </Link>
+        {headerTitle ? (
+          <Link to={location.pathname} className="vm-nav-current" onClick={closeMenu} aria-current="page">
+            {headerTitle}
+          </Link>
+        ) : null}
         <div className="vm-nav-links vm-desktop-only">
           {navSections.map((section) => (
             <Link

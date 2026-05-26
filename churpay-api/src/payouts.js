@@ -227,6 +227,23 @@ export async function attachTransactionsToPayout({
   const payoutAmount = toMoney(payoutAmountZar);
   const cutoffAt = parseTimestamp(payoutCutoffAt);
   return db.tx(async (t) => {
+    const existingLink = await t.one(
+      `
+      select
+        count(*)::int as linked_count,
+        coalesce(sum(amount_share_zar),0)::numeric(14,2) as linked_total
+      from church_payout_transactions
+      where payout_id = $1
+      `,
+      [payoutId]
+    );
+    let linkedTotal = toMoney(existingLink.linked_total);
+    let linkedCount = Number(existingLink.linked_count || 0);
+    const remainingAmount = toMoney(payoutAmount - linkedTotal);
+    if (remainingAmount <= 0.01) {
+      return { linkedCount, linkedTotal, drift: toMoney(payoutAmount - linkedTotal) };
+    }
+
     const params = [churchId];
     const cutoffSql = cutoffAt ? "and coalesce(pi.created_at, tx.created_at) <= $2::timestamptz" : "";
     if (cutoffAt) params.push(cutoffAt);
@@ -247,19 +264,20 @@ export async function attachTransactionsToPayout({
       `,
       params
     );
-    let linkedTotal = 0;
-    let linkedCount = 0;
-    const exactMatch = rows.find((row) => Math.abs(toMoney(row.net_amount) - payoutAmount) <= 0.01);
+    const exactMatch = rows.find((row) => Math.abs(toMoney(row.net_amount) - remainingAmount) <= 0.01);
     if (exactMatch) {
+      const amount = toMoney(exactMatch.net_amount);
       await t.none(
         `
         insert into church_payout_transactions (payout_id, transaction_id, amount_share_zar)
         values ($1,$2,$3)
         on conflict (payout_id, transaction_id) do nothing
         `,
-        [payoutId, exactMatch.id, payoutAmount]
+        [payoutId, exactMatch.id, amount]
       );
-      return { linkedCount: 1, linkedTotal: payoutAmount, drift: 0 };
+      linkedTotal = toMoney(linkedTotal + amount);
+      linkedCount += 1;
+      return { linkedCount, linkedTotal, drift: toMoney(payoutAmount - linkedTotal) };
     }
     for (const row of rows) {
       const amount = toMoney(row.net_amount);

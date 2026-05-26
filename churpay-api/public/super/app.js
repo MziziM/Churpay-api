@@ -12,6 +12,7 @@
   const TAB_PATHS = {
     dashboard: "/super/dashboard",
     financial: "/super/financial",
+    payouts: "/super/payouts",
     analytics: "/super/analytics",
     churches: "/super/churches",
     projects: "/super/projects",
@@ -28,6 +29,7 @@
   const TAB_TITLES = {
     dashboard: "Home",
     financial: "Financial",
+    payouts: "Payouts",
     analytics: "Analytics",
     churches: "Churches",
     projects: "Projects",
@@ -44,6 +46,7 @@
   const TAB_KICKERS = {
     dashboard: "Super Admin Portal",
     financial: "Advanced Finance",
+    payouts: "Paystack Settlements",
     analytics: "Website Analytics",
     churches: "Church Network",
     projects: "Project Reviews",
@@ -59,6 +62,7 @@
 
   const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "qr", "members"];
   const ACCOUNTANT_DEFAULT_TABS = ["dashboard", "transactions", "statements"];
+  const SUPPORT_TABS = new Set(["churches", "onboarding", "projects", "jobs", "payouts", "transactions", "members"]);
 
   const state = {
     token: "",
@@ -93,6 +97,7 @@
     loaded: {
       dashboard: false,
       financial: false,
+      payouts: false,
       analytics: false,
       churches: false,
       projects: false,
@@ -1608,10 +1613,60 @@
 
   function setPageMeta(tab) {
     if (el.pageTitle) el.pageTitle.textContent = TAB_TITLES[tab] || "Home";
-    if (el.pageKicker) el.pageKicker.textContent = TAB_KICKERS[tab] || "Super Admin Portal";
+    if (el.pageKicker) el.pageKicker.textContent = isSuperOwner() ? TAB_KICKERS[tab] || "Super Admin Portal" : "Support Console";
+  }
+
+  function currentSuperRole() {
+    return String(state.profile?.superRole || "OWNER").trim().toUpperCase() === "SUPPORT" ? "SUPPORT" : "OWNER";
+  }
+
+  function isSuperOwner() {
+    return currentSuperRole() === "OWNER";
+  }
+
+  function canOpenTab(tab) {
+    return isSuperOwner() || SUPPORT_TABS.has(String(tab || ""));
+  }
+
+  function applySuperRoleUi() {
+    const owner = isSuperOwner();
+    document.body.dataset.superRole = currentSuperRole().toLowerCase();
+    $$(".nav-link[data-tab]").forEach((btn) => {
+      const tab = btn.getAttribute("data-tab") || "";
+      const allowed = canOpenTab(tab);
+      if (!owner && !allowed) {
+        btn.remove();
+        return;
+      }
+      btn.classList.toggle("hidden", !allowed);
+      btn.disabled = !allowed;
+    });
+    if (el.sidebar?.querySelector(".sidebar-footer span")) {
+      el.sidebar.querySelector(".sidebar-footer span").textContent = owner ? "v2.0 · Super Admin" : "v2.0 · Support";
+    }
+    [
+      el.openCreateChurchBtn,
+      el.inviteChurchAdminBtn,
+      el.startChurchGrowthTrialBtn,
+      el.markChurchGrowthPastDueBtn,
+      el.cancelChurchGrowthBtn,
+      el.editChurchBankAccountsBtn,
+      el.saveChurchAccountantAccessBtn,
+      el.onboardingEditBtn,
+      el.onboardingReplaceCipcBtn,
+      el.onboardingReplaceBankBtn,
+      el.onboardingConfirmBankProofBtn,
+      el.onboardingDeleteBtn,
+      el.openCreateJobBtn,
+    ].forEach((node) => {
+      if (!node) return;
+      node.classList.toggle("hidden", !owner);
+      node.disabled = !owner;
+    });
   }
 
   function activateTab(tab, pushHistory = true) {
+    if (!canOpenTab(tab)) tab = "churches";
     state.currentTab = tab;
     $$(".nav-link[data-tab]").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
@@ -1686,7 +1741,11 @@
       const me = await apiRequest("/api/super/me");
       state.profile = me.profile || null;
       if (el.superName) el.superName.textContent = state.profile?.fullName || "Super Admin";
-      if (el.superMeta) el.superMeta.textContent = state.profile?.email || "Platform-wide control";
+      if (el.superMeta) {
+        const role = currentSuperRole() === "SUPPORT" ? "Support access" : "Platform-wide control";
+        el.superMeta.textContent = `${state.profile?.email || "super@churpay.com"} · ${role}`;
+      }
+      applySuperRoleUi();
       startInactivityWatch();
       return true;
     } catch (err) {

@@ -49,7 +49,7 @@
     @font-face { font-family: "Codec Pro Fat"; src: url("/super/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260513analytics1" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260523pendingbadge1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260525statementbg1" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -672,9 +672,9 @@
       <div class="sidebar-divider sb-div"></div>
       <nav id="navTabs" class="sidebar-nav" aria-label="Super admin navigation">
         <div class="sb-label">Core</div>
-        <button class="nav-link ni active" data-tab="dashboard" data-icon="overview" type="button">Overview</button>
-        <button class="nav-link ni" data-tab="analytics" data-icon="revenue" type="button">Analytics</button>
-        <button class="nav-link ni" data-tab="financial" data-icon="transactions" type="button">Financial</button>
+        <button class="nav-link ni active owner-only hidden" data-tab="dashboard" data-icon="overview" type="button">Overview</button>
+        <button class="nav-link ni owner-only hidden" data-tab="analytics" data-icon="revenue" type="button">Analytics</button>
+        <button class="nav-link ni owner-only hidden" data-tab="financial" data-icon="transactions" type="button">Financial</button>
         <button class="nav-link ni" data-tab="payouts" data-icon="transactions" type="button">Payouts</button>
         <button class="nav-link ni" data-tab="churches" data-icon="churches" type="button">Churches</button>
         <button class="nav-link ni" data-tab="onboarding" data-icon="onboarding" type="button">
@@ -683,14 +683,14 @@
         </button>
         <button class="nav-link ni" data-tab="projects" data-icon="jobs" type="button">Projects</button>
         <button class="nav-link ni" data-tab="jobs" data-icon="jobs" type="button">Church Jobs</button>
-        <button class="nav-link ni" data-tab="bookings" data-icon="growth" type="button">Growth Ops</button>
-        <button class="nav-link ni" data-tab="settings" data-icon="setup" type="button">Settings</button>
+        <button class="nav-link ni owner-only hidden" data-tab="bookings" data-icon="growth" type="button">Growth Ops</button>
+        <button class="nav-link ni owner-only hidden" data-tab="settings" data-icon="setup" type="button">Settings</button>
         <div class="sidebar-divider"></div>
         <div class="sb-label">Tools</div>
         <button class="nav-link ni" data-tab="transactions" data-icon="transactions" type="button">Transactions</button>
-        <button class="nav-link ni" data-tab="funds" data-icon="funds" type="button">Funds</button>
+        <button class="nav-link ni owner-only hidden" data-tab="funds" data-icon="funds" type="button">Funds</button>
         <button class="nav-link ni" data-tab="members" data-icon="members" type="button">Members</button>
-        <button class="nav-link ni" data-tab="audit" data-icon="audit" type="button">Audit Logs</button>
+        <button class="nav-link ni owner-only hidden" data-tab="audit" data-icon="audit" type="button">Audit Logs</button>
       </nav>
       <div class="sidebar-footer sb-ft">
         <span>v2.0 · Super Admin</span>
@@ -874,10 +874,10 @@
         </section>
 
         <section id="panel-payouts" class="panel hidden super-workspace-panel super-payouts-panel">
-          <div class="card super-overview-shell-card">
-            <div class="super-overview-intro">
-              <span class="super-overview-chip">Paystack settlements</span>
-              <div class="card-head super-overview-header">
+          <div class="card super-workspace-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Paystack settlements</span>
+              <div class="card-head super-workspace-header">
                 <div>
                   <h2>Payouts</h2>
                   <p class="meta-line">Track settled, pending, failed, and reversed church payouts across the platform.</p>
@@ -888,22 +888,23 @@
             <div id="payoutAnomalyStrip" class="status-inline hidden"></div>
           </div>
 
-          <div class="card card-grid super-overview-stat-grid">
+          <div class="card card-grid super-workspace-stat-grid">
             <article class="stat-card"><p>Total settled</p><h3 id="payoutSettledTotal">R 0.00</h3></article>
             <article class="stat-card"><p>Pending</p><h3 id="payoutPendingTotal">R 0.00</h3></article>
             <article class="stat-card"><p>Successful payouts</p><h3 id="payoutSuccessCount">0</h3></article>
             <article class="stat-card"><p>Failed / reversed</p><h3 id="payoutFailedCount">0</h3></article>
           </div>
 
-          <div class="card super-overview-section">
-            <div class="card-head super-overview-section-head">
+          <div class="card super-workspace-surface-card">
+            <div class="card-head super-workspace-section-head">
               <div>
                 <h2>All payouts</h2>
                 <p id="payoutsMeta" class="meta-line">Loading payouts...</p>
               </div>
             </div>
-            <div class="filters compact-filters">
-              <label>Status
+            <div class="filter-grid compact-grid super-workspace-filter-grid super-payouts-filter-grid">
+              <label class="field">
+                <span>Status</span>
                 <select id="payoutStatusSelect">
                   <option value="ALL">All statuses</option>
                   <option value="PENDING">Pending</option>
@@ -912,22 +913,25 @@
                   <option value="REVERSED">Reversed</option>
                 </select>
               </label>
-              <label>Church
+              <label class="field">
+                <span>Church</span>
                 <input id="payoutChurchSearchInput" type="search" placeholder="Search church" />
               </label>
-              <label>From
+              <label class="field">
+                <span>From</span>
                 <input id="payoutFromInput" type="date" />
               </label>
-              <label>To
+              <label class="field">
+                <span>To</span>
                 <input id="payoutToInput" type="date" />
               </label>
-              <label class="checkbox-line">
+              <label class="field field-checkbox super-payouts-anomaly-filter">
                 <input id="payoutAnomaliesOnlyInput" type="checkbox" />
-                Anomalies only
+                <span>Anomalies only</span>
               </label>
-              <button id="applyPayoutFiltersBtn" class="btn ghost" type="button">Apply filters</button>
+              <button id="applyPayoutFiltersBtn" class="btn primary" type="button">Apply</button>
             </div>
-            <div class="table-wrap super-overview-table-wrap">
+            <div class="table-wrap super-workspace-table-wrap">
               <table>
                 <thead><tr><th>Church</th><th>Date</th><th>Amount / fees</th><th>Status</th><th>Bank</th><th>Paystack reference</th></tr></thead>
                 <tbody id="payoutsBody"></tbody>
@@ -1546,17 +1550,17 @@
               <article class="settings-feature-card">
                 <span class="settings-feature-kicker">Growth</span>
                 <h3>R2.50 + 1.25%</h3>
-                <p class="meta-line settings-feature-value">Everything in Starter, plus expense correction, cash verification, other income, recurring overview, bank statements, budgets, receipts, projects, care/prayer, attendance, and broadcasts.</p>
+                <p class="meta-line settings-feature-value">Everything in Starter, plus expense correction, cash verification, other income, recurring overview, bank statements, budgets, payroll, receipts, projects, care/prayer, attendance, and broadcasts.</p>
               </article>
               <article class="settings-feature-card">
                 <span class="settings-feature-kicker">Church+</span>
                 <h3>R2.50 + 1%</h3>
-                <p class="meta-line settings-feature-value">Everything in Growth, plus audit logs, bank reconciliation, expense approvals, pledge tracking, advanced exports, and larger operating limits.</p>
+                <p class="meta-line settings-feature-value">Everything in Growth, plus payroll, audit logs, bank reconciliation, expense approvals, pledge tracking, advanced exports, and larger operating limits.</p>
               </article>
               <article class="settings-feature-card">
                 <span class="settings-feature-kicker">Enterprise</span>
                 <h3>R2.50 + 0.75%</h3>
-                <p class="meta-line settings-feature-value">Everything in Church+, plus VAT support where needed, custom reports, migration assistance, custom onboarding, dedicated support, and negotiated fees.</p>
+                <p class="meta-line settings-feature-value">Everything in Church+, plus payroll, VAT support where needed, custom reports, migration assistance, custom onboarding, dedicated support, and negotiated fees.</p>
               </article>
             </div>
           </div>
@@ -1607,6 +1611,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260513analytics1"></script>
-  <script src="/super/app.js?v=20260520churchjobs2"></script>
+  <script src="/super/app.js?v=20260525supportconsole5"></script>
 </body>
 </html>

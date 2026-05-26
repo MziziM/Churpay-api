@@ -91,6 +91,7 @@ const ADMIN_PORTAL_TABS = [
   "transactions",
   "statements",
   "funds",
+  "payroll",
   "projects",
   "jobs",
   "qr",
@@ -99,6 +100,29 @@ const ADMIN_PORTAL_TABS = [
   "settings",
 ];
 const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "qr", "members"];
+const PAYROLL_ENABLED_TIER_CODES = new Set(["GROWTH", "CHURCH_PLUS", "ENTERPRISE"]);
+const PAYROLL_TAX_RULES = Object.freeze({
+  2027: {
+    label: "2027",
+    yearStart: "2026-03-01",
+    yearEnd: "2027-02-28",
+    brackets: [
+      { threshold: 0, base: 0, rate: 0.18 },
+      { threshold: 245100, base: 44118, rate: 0.26 },
+      { threshold: 383100, base: 79998, rate: 0.31 },
+      { threshold: 530200, base: 125599, rate: 0.36 },
+      { threshold: 695800, base: 185215, rate: 0.39 },
+      { threshold: 887000, base: 259783, rate: 0.41 },
+      { threshold: 1878600, base: 666339, rate: 0.45 },
+    ],
+    rebates: { primary: 17820, secondary: 9765, tertiary: 3249 },
+    medicalCreditsMonthly: { taxpayer: 376, firstDependent: 376, additionalDependent: 254 },
+    uifMonthlyLimit: 17712,
+    uifRate: 0.01,
+    sdlRate: 0.01,
+  },
+});
+const PAYROLL_DEFAULT_TAX_YEAR = 2027;
 const ACCOUNTANT_DEFAULT_TABS = ["dashboard", "transactions", "statements"];
 const PRAYER_POLICY_EDITABLE_ROLES = ["super", "admin", "pastor", "prayer_team_lead", "volunteer", "usher", "teacher", "finance"];
 const DEFAULT_PRAYER_STAFF_POLICY = Object.freeze({
@@ -218,6 +242,7 @@ const WHATSAPP_TEMPLATE_STATUSES = new Set(["PENDING", "APPROVED", "REJECTED", "
 const VOLUNTEER_TERM_STATUSES = new Set(["ACTIVE", "REVIEW_DUE", "ENDED", "RENEWED"]);
 const VOLUNTEER_TERM_END_REASONS = new Set(["PROMOTED", "ENDED", "NON_RENEWED"]);
 const VOLUNTEER_SYSTEM_RATINGS = new Set(["NORMAL", "HIGH", "OVERLOAD", "HEALTHY", "NEEDS_ATTENTION", "AT_RISK"]);
+const VOLUNTEER_ROLE_TYPES = new Set(["LEADER", "DEPUTY", "MEMBER"]);
 const VOLUNTEER_APP_SECTIONS = new Set([
   "checkin",
   "children",
@@ -440,6 +465,8 @@ const ADMIN_MANUAL_DONATION_SOURCE = "ADMIN_MANUAL";
 const ADMIN_STATEMENT_IMPORT_SOURCE = "ADMIN_STATEMENT_IMPORT";
 const DONOR_ADMIN_ROLES = new Set(["super", "admin", "finance"]);
 const MANUAL_DONATION_MODES = new Set(["ANONYMOUS", "UNATTRIBUTED", "NAMED"]);
+const CASH_DEPOSIT_STATUSES = new Set(["DRAFT", "RECONCILING", "RECONCILED", "VOID"]);
+const CASH_DEPOSIT_ALLOCATION_TYPES = new Set(["UNRECORDED_CASH", "DONOR_GIVING", "OTHER_GIVING", "ADJUSTMENT"]);
 const CHURCH_MEMBER_IMPORT_TARGET_FIELDS = Object.freeze([
   { key: "fullName", label: "Full Name" },
   { key: "memberId", label: "Member ID" },
@@ -766,11 +793,19 @@ async function getAdminPortalAccess({ role, churchId }) {
   const settings = await loadAdminPortalSettingsForChurch(churchId);
   const churchOperations = await loadChurchOperationsSubscription(churchId);
   const operationsEnabled = normalizedRole === "super" ? true : !!churchOperations?.hasAccess;
+  let payrollEnabled = false;
+  try {
+    const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
+    payrollEnabled = PAYROLL_ENABLED_TIER_CODES.has(normalizePlatformFeeTierCode(platformFee?.tierCode));
+  } catch (err) {
+    if (err?.code !== "42703" && err?.code !== "42P01") throw err;
+  }
 
   if (normalizedRole === "admin" || normalizedRole === "super") {
-    const allowedTabs = operationsEnabled
+    let allowedTabs = operationsEnabled
       ? ADMIN_PORTAL_TABS.slice()
       : ADMIN_PORTAL_TABS.filter((tab) => tab !== "operations" && tab !== "communications");
+    if (!payrollEnabled) allowedTabs = allowedTabs.filter((tab) => tab !== "payroll");
     return {
       role: normalizedRole,
       allowedTabs,
@@ -803,6 +838,7 @@ async function getAdminPortalAccess({ role, churchId }) {
   if (!operationsEnabled) {
     allowedTabs = allowedTabs.filter((tab) => tab !== "operations" && tab !== "communications");
   }
+  allowedTabs = allowedTabs.filter((tab) => tab !== "payroll");
   if (!allowedTabs.length) {
     allowedTabs = ["dashboard"];
   }
@@ -864,6 +900,27 @@ async function requireVolunteersFeature(req, res, next) {
     });
   } catch (err) {
     console.error("[volunteers] tier guard error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+}
+
+async function requirePayrollFeature(req, res, next) {
+  try {
+    const role = normalizeChurchStaffRole(req.user?.role);
+    if (role !== "admin" && role !== "super") {
+      return res.status(403).json({ error: "Payroll is limited to church admins.", code: "PAYROLL_ADMIN_REQUIRED" });
+    }
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
+    const tier = normalizePlatformFeeTierCode(platformFee?.tierCode);
+    if (PAYROLL_ENABLED_TIER_CODES.has(tier)) return next();
+    return res.status(403).json({
+      error: "Payroll is available on Growth, Church+, and Enterprise plans.",
+      code: "PAYROLL_TIER_REQUIRED",
+    });
+  } catch (err) {
+    console.error("[payroll] tier guard error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 }
@@ -6724,6 +6781,13 @@ function buildChurchChildPickupQrPayload(token) {
   return `churpay://pickup/${String(token || "").trim().toUpperCase()}`;
 }
 
+function buildChurchChildPickupQrPayloadForCollector(token, collectorMemberPk) {
+  const base = buildChurchChildPickupQrPayload(token);
+  const collector = String(collectorMemberPk || "").trim();
+  if (!UUID_REGEX.test(collector)) return base;
+  return `${base}?collector=${encodeURIComponent(collector)}`;
+}
+
 function normalizeChurchChildPickupToken(value) {
   const raw = String(value || "").trim();
   const urlMatch = raw.match(/^churpay:\/\/pickup\/([^/?#]+)/i);
@@ -6779,6 +6843,8 @@ function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = 
     checkedOutByMemberPk: row?.checkedOutByMemberPk || null,
     checkedOutByRole: row?.checkedOutByRole ? normalizeChurchStaffRole(row?.checkedOutByRole) : null,
     checkoutNotes: row?.checkoutNotes || null,
+    pickedUpParentMemberPk: row?.pickedUpParentMemberPk || null,
+    pickedUpParentName: formatChurchPersonName(row?.pickedUpParentName) || null,
     pickup: pickupToken
       ? {
           token: pickupToken,
@@ -8006,6 +8072,11 @@ function normalizeVolunteerSystemRating(value) {
   return VOLUNTEER_SYSTEM_RATINGS.has(rating) ? rating : null;
 }
 
+function normalizeVolunteerRoleType(value, fallback = "MEMBER") {
+  const roleType = normalizeUpperToken(value || fallback);
+  return VOLUNTEER_ROLE_TYPES.has(roleType) ? roleType : fallback;
+}
+
 function computeVolunteerLoadLevel(activeRoles) {
   const count = Math.max(0, Number(activeRoles || 0));
   if (count >= 4) return "OVERLOAD";
@@ -8150,6 +8221,12 @@ function normalizeVolunteerTermRow(row) {
       row?.volunteerAlertIncludeLocation === false
         ? false
         : true,
+    responsibilitiesTemplate: normalizeResponsibilitiesTemplate(
+      row?.roleResponsibilitiesTemplate || row?.responsibilitiesTemplate
+    ),
+    jobDescription: normalizeResponsibilitiesTemplate(
+      row?.roleResponsibilitiesTemplate || row?.responsibilitiesTemplate
+    ).join("\n"),
     memberTermsRequired,
     memberTermsVersion: policyTermsVersion,
     memberTermsTitle:
@@ -8172,6 +8249,7 @@ function normalizeVolunteerTermRow(row) {
     ministryName: row?.ministryName || null,
     ministryRoleId: row?.ministryRoleId || null,
     ministryRoleName: row?.ministryRoleName || null,
+    roleType: normalizeVolunteerRoleType(row?.roleType),
     startDate: formatDateIsoLike(row?.startDate),
     endDate: formatDateIsoLike(row?.endDate),
     termLengthMonths: Number(row?.termLengthMonths || 0),
@@ -8689,6 +8767,7 @@ async function loadVolunteerRoleTermById(churchId, termId, conn = db) {
       ministry.name as "ministryName",
       t.ministry_role_id as "ministryRoleId",
       role.role_name as "ministryRoleName",
+      coalesce(t.role_type, 'MEMBER') as "roleType",
       t.start_date as "startDate",
       t.end_date as "endDate",
       t.term_length_months as "termLengthMonths",
@@ -8712,6 +8791,7 @@ async function loadVolunteerRoleTermById(churchId, termId, conn = db) {
       role.volunteer_app_sections as "roleAppSections",
       role.volunteer_alert_scope as "roleAlertScope",
       role.volunteer_alert_include_location as "roleAlertIncludeLocation",
+      role.responsibilities_template as "roleResponsibilitiesTemplate",
       role.member_terms_required as "roleTermsRequired",
       role.member_terms_version as "roleTermsVersion",
       role.member_terms_title as "roleTermsTitle",
@@ -20613,6 +20693,7 @@ router.get("/church-life/volunteer-terms", requireAuth, requireChurchGrowthActiv
         ministry.name as "ministryName",
         t.ministry_role_id as "ministryRoleId",
         role.role_name as "ministryRoleName",
+        coalesce(t.role_type, 'MEMBER') as "roleType",
         t.start_date as "startDate",
         t.end_date as "endDate",
         t.term_length_months as "termLengthMonths",
@@ -20636,6 +20717,7 @@ router.get("/church-life/volunteer-terms", requireAuth, requireChurchGrowthActiv
         role.volunteer_app_sections as "roleAppSections",
         role.volunteer_alert_scope as "roleAlertScope",
         role.volunteer_alert_include_location as "roleAlertIncludeLocation",
+        role.responsibilities_template as "roleResponsibilitiesTemplate",
         role.member_terms_required as "roleTermsRequired",
         role.member_terms_version as "roleTermsVersion",
         role.member_terms_title as "roleTermsTitle",
@@ -20788,6 +20870,80 @@ router.post("/church-life/volunteer-terms/:termId/accept", requireAuth, requireC
       return res.status(503).json({ error: "Volunteer governance is not available yet. Run migrations and retry." });
     }
     console.error("[church-life/volunteer-terms] accept error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/church-life/volunteer-terms/:termId/decline", requireAuth, requireChurchGrowthActive, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = String(req.user?.id || "").trim();
+    if (!UUID_REGEX.test(memberPk)) {
+      return res.status(403).json({ error: "Your profile is not linked for volunteer terms." });
+    }
+
+    const termId = String(req.params?.termId || "").trim();
+    if (!UUID_REGEX.test(termId)) return res.status(400).json({ error: "Invalid termId" });
+
+    const current = await loadVolunteerRoleTermById(churchId, termId);
+    if (!current || String(current.memberPk || "") !== memberPk) {
+      return res.status(404).json({ error: "Volunteer term not found." });
+    }
+
+    const status = normalizeVolunteerTermStatus(current?.status, "ACTIVE");
+    if (!["ACTIVE", "REVIEW_DUE", "RENEWED"].includes(status)) {
+      return res.status(400).json({ error: "Volunteer term is not active." });
+    }
+
+    const policy = current?.departmentPolicy && typeof current.departmentPolicy === "object" ? current.departmentPolicy : {};
+    const termsRequired = policy.memberTermsRequired === true;
+    if (!termsRequired) {
+      return res.json({ ok: true, idempotent: true, volunteerTerm: normalizeVolunteerTermRow(current) });
+    }
+
+    const existingDecision = normalizeVolunteerMemberTermsStatus(current?.memberTermsStatus, "PENDING");
+    if (existingDecision === "DECLINED") {
+      return res.json({ ok: true, idempotent: true, volunteerTerm: normalizeVolunteerTermRow(current) });
+    }
+
+    const updated = await db.tx(async (t) => {
+      await t.none(
+        `
+        update volunteer_role_terms
+        set
+          member_terms_status = 'DECLINED',
+          member_terms_version = coalesce(member_terms_version, $4::int),
+          member_terms_accepted_at = null,
+          member_terms_updated_at = now(),
+          updated_by = $3::uuid,
+          updated_at = now()
+        where church_id = $1 and id = $2 and member_pk = $3::uuid
+        `,
+        [churchId, termId, memberPk, normalizeVolunteerRoleTermsVersion(policy.memberTermsVersion, 1)]
+      );
+      return loadVolunteerRoleTermById(churchId, termId, t);
+    });
+
+    await writeChurchLifeAuditLog({
+      churchId,
+      actorMemberId: memberPk,
+      actorRole: req.user?.role || null,
+      action: "VOLUNTEER_TERM_UPDATED",
+      entityType: "VOLUNTEER_TERM",
+      entityId: updated?.id || null,
+      entityRef: updated?.memberId || updated?.memberPk || null,
+      before: { term: normalizeVolunteerTermRow(current) },
+      after: { term: normalizeVolunteerTermRow(updated) },
+      meta: { route: "church-life/volunteer-terms:decline" },
+    });
+
+    return res.json({ ok: true, idempotent: false, volunteerTerm: normalizeVolunteerTermRow(updated) });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Volunteer governance is not available yet. Run migrations and retry." });
+    }
+    console.error("[church-life/volunteer-terms] decline error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -27223,6 +27379,8 @@ async function listChurchChildCheckIns({
       cc.pickup_token_qr_payload as "pickupTokenQrPayload",
       cc.picked_up_token_used_at as "pickedUpTokenUsedAt",
       cc.picked_up_verified_by as "pickedUpVerifiedBy",
+      cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
+      cc.picked_up_parent_name as "pickedUpParentName",
       cc.created_at as "createdAt",
       cc.updated_at as "updatedAt"
     from church_children_checkins cc
@@ -27238,7 +27396,30 @@ async function listChurchChildCheckIns({
         or ($3::text = 'checked_out' and cc.checked_out_at is not null)
       )
       and ($4::uuid is null or coalesce(cc.campus_id, s.campus_id) = $4::uuid)
-      and ($5::uuid is null or cc.parent_member_pk = $5)
+      and (
+        $5::uuid is null
+        or cc.parent_member_pk = $5
+        or exists (
+          select 1
+          from church_household_children sibling
+          where sibling.church_id = cc.church_id
+            and sibling.parent_member_pk = $5
+            and sibling.active is not false
+            and c.id is not null
+            and (
+              (
+                sibling.child_member_pk is not null
+                and c.child_member_pk is not null
+                and sibling.child_member_pk = c.child_member_pk
+              )
+              or (
+                lower(trim(coalesce(sibling.child_name, ''))) <> ''
+                and lower(trim(coalesce(sibling.child_name, ''))) = lower(trim(coalesce(c.child_name, '')))
+                and sibling.date_of_birth is not distinct from c.date_of_birth
+              )
+            )
+        )
+      )
     order by cc.checked_in_at desc
     limit $6
     `,
@@ -27288,6 +27469,8 @@ async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberP
       cc.pickup_token_qr_payload as "pickupTokenQrPayload",
       cc.picked_up_token_used_at as "pickedUpTokenUsedAt",
       cc.picked_up_verified_by as "pickedUpVerifiedBy",
+      cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
+      cc.picked_up_parent_name as "pickedUpParentName",
       cc.created_at as "createdAt",
       cc.updated_at as "updatedAt"
     from church_children_checkins cc
@@ -27297,7 +27480,30 @@ async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberP
     left join members cm on cm.id = c.child_member_pk and cm.church_id = cc.church_id
     where cc.church_id = $1
       and cc.id = $2
-      and ($3::uuid is null or cc.parent_member_pk = $3)
+      and (
+        $3::uuid is null
+        or cc.parent_member_pk = $3
+        or exists (
+          select 1
+          from church_household_children sibling
+          where sibling.church_id = cc.church_id
+            and sibling.parent_member_pk = $3
+            and sibling.active is not false
+            and c.id is not null
+            and (
+              (
+                sibling.child_member_pk is not null
+                and c.child_member_pk is not null
+                and sibling.child_member_pk = c.child_member_pk
+              )
+              or (
+                lower(trim(coalesce(sibling.child_name, ''))) <> ''
+                and lower(trim(coalesce(sibling.child_name, ''))) = lower(trim(coalesce(c.child_name, '')))
+                and sibling.date_of_birth is not distinct from c.date_of_birth
+              )
+            )
+        )
+      )
     limit 1
     `,
     [churchId, checkInId, safeParentMemberPk]
@@ -27346,6 +27552,8 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
       cc.pickup_token_qr_payload as "pickupTokenQrPayload",
       cc.picked_up_token_used_at as "pickedUpTokenUsedAt",
       cc.picked_up_verified_by as "pickedUpVerifiedBy",
+      cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
+      cc.picked_up_parent_name as "pickedUpParentName",
       cc.created_at as "createdAt",
       cc.updated_at as "updatedAt"
     from church_children_checkins cc
@@ -27359,6 +27567,60 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
     `,
     [churchId, pickupToken]
   );
+}
+
+async function resolveChurchChildPickupCollector(churchId, checkIn, collectorMemberPk) {
+  const collectorId = String(collectorMemberPk || "").trim();
+  if (!churchId || !checkIn?.id || !UUID_REGEX.test(collectorId)) return null;
+  const row = await db.oneOrNone(
+    `
+    select
+      m.id,
+      m.full_name as "fullName",
+      m.member_id as "memberId"
+    from members m
+    where m.church_id = $1
+      and m.id = $2
+      and (
+        m.id = $3::uuid
+        or exists (
+          select 1
+          from church_household_children sibling
+          left join church_household_children checked_child
+            on checked_child.id = $4::uuid
+           and checked_child.church_id = sibling.church_id
+          where sibling.church_id = $1
+            and sibling.parent_member_pk = m.id
+            and sibling.active is not false
+            and checked_child.id is not null
+            and (
+              (
+                sibling.child_member_pk is not null
+                and checked_child.child_member_pk is not null
+                and sibling.child_member_pk = checked_child.child_member_pk
+              )
+              or (
+                lower(trim(coalesce(sibling.child_name, ''))) <> ''
+                and lower(trim(coalesce(sibling.child_name, ''))) = lower(trim(coalesce(checked_child.child_name, '')))
+                and sibling.date_of_birth is not distinct from checked_child.date_of_birth
+              )
+            )
+        )
+      )
+    limit 1
+    `,
+    [
+      churchId,
+      collectorId,
+      checkIn.parentMemberPk || null,
+      checkIn.householdChildId || null,
+    ]
+  );
+  if (!row?.id) return null;
+  return {
+    memberPk: row.id,
+    name: formatChurchPersonName(row.fullName || row.memberId) || null,
+  };
 }
 
 router.get(
@@ -29438,6 +29700,11 @@ router.post(
           checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
         });
       }
+      const collector = await resolveChurchChildPickupCollector(
+        churchId,
+        existing,
+        req.body?.collectorMemberPk || req.body?.collector || req.body?.parentMemberPk
+      );
 
       const updated = await db.oneOrNone(
         `
@@ -29449,6 +29716,8 @@ router.post(
           checked_out_by_role = $4,
           picked_up_token_used_at = now(),
           picked_up_verified_by = $3,
+          picked_up_parent_member_pk = $5,
+          picked_up_parent_name = $6,
           updated_at = now()
         where church_id = $1
           and pickup_token = $2
@@ -29456,7 +29725,14 @@ router.post(
           and picked_up_token_used_at is null
         returning id, checked_out_at as "pickedUpAt"
         `,
-        [churchId, pickupToken, req.user?.id || null, normalizeChurchStaffRole(req.user?.role || "teacher")]
+        [
+          churchId,
+          pickupToken,
+          req.user?.id || null,
+          normalizeChurchStaffRole(req.user?.role || "teacher"),
+          collector?.memberPk || null,
+          collector?.name || null,
+        ]
       );
       if (!updated) return res.status(409).json({ error: "This code has been used — ask parent for new one.", code: "TOKEN_USED" });
 
@@ -29469,6 +29745,7 @@ router.post(
           checkedInAt: saved?.checkedInAt || null,
           pickedUpAt: saved?.checkedOutAt || updated?.pickedUpAt || null,
           parentName: formatChurchPersonName(saved?.parentName) || null,
+          pickedUpParentName: formatChurchPersonName(saved?.pickedUpParentName) || null,
         },
       });
     } catch (err) {
@@ -29599,6 +29876,8 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
         cc.pickup_token_qr_payload as "pickupTokenQrPayload",
         cc.picked_up_token_used_at as "pickedUpTokenUsedAt",
         cc.picked_up_verified_by as "pickedUpVerifiedBy",
+        cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
+        cc.picked_up_parent_name as "pickedUpParentName",
         cc.created_at as "createdAt",
         cc.updated_at as "updatedAt"
       from church_children_checkins cc
@@ -29614,6 +29893,26 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
         and (
           cc.parent_member_pk = $2
           or c.parent_member_pk = $2
+          or exists (
+            select 1
+            from church_household_children sibling
+            where sibling.church_id = cc.church_id
+              and sibling.parent_member_pk = $2
+              and sibling.active is not false
+              and c.id is not null
+              and (
+                (
+                  sibling.child_member_pk is not null
+                  and c.child_member_pk is not null
+                  and sibling.child_member_pk = c.child_member_pk
+                )
+                or (
+                  lower(trim(coalesce(sibling.child_name, ''))) <> ''
+                  and lower(trim(coalesce(sibling.child_name, ''))) = lower(trim(coalesce(c.child_name, '')))
+                  and sibling.date_of_birth is not distinct from c.date_of_birth
+                )
+              )
+          )
           or (
             nullif(btrim(cc.parent_phone), '') is not null
             and nullif(btrim(parent.phone), '') is not null
@@ -29636,6 +29935,7 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
       items: rows.map((row) => {
         const normalized = normalizeChurchChildCheckInRow(row, { includeParentContact: true });
         const token = normalized.pickup?.token || normalizeChurchChildPickupToken(row?.pickupToken || "");
+        const qrPayload = token ? buildChurchChildPickupQrPayloadForCollector(token, memberPk) : "";
         return {
           checkinId: normalized.id,
           childName: normalized.childName || "Child",
@@ -29644,7 +29944,7 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
           roomName: normalized.campusName || normalized.campusCode || null,
           pickup: {
             token,
-            qrPayload: normalized.pickup?.qrPayload || buildChurchChildPickupQrPayload(token),
+            qrPayload,
             instructions: "Show this QR to the kids' desk volunteer at pickup.",
           },
         };
@@ -29755,14 +30055,48 @@ router.post(
         checked_out_by_member_pk = $4,
         checked_out_by_role = $5,
         checkout_notes = $6,
+        picked_up_parent_member_pk = $4,
+        picked_up_parent_name = $7,
         updated_at = now()
       where id=$1
         and church_id=$2
-        and parent_member_pk=$4
+        and (
+          parent_member_pk=$4
+          or exists (
+            select 1
+            from church_household_children checked_child
+            join church_household_children sibling
+              on sibling.church_id = checked_child.church_id
+             and sibling.parent_member_pk = $4
+             and sibling.active is not false
+            where checked_child.id = church_children_checkins.household_child_id
+              and checked_child.church_id = church_children_checkins.church_id
+              and (
+                (
+                  sibling.child_member_pk is not null
+                  and checked_child.child_member_pk is not null
+                  and sibling.child_member_pk = checked_child.child_member_pk
+                )
+                or (
+                  lower(trim(coalesce(sibling.child_name, ''))) <> ''
+                  and lower(trim(coalesce(sibling.child_name, ''))) = lower(trim(coalesce(checked_child.child_name, '')))
+                  and sibling.date_of_birth is not distinct from checked_child.date_of_birth
+                )
+              )
+          )
+        )
         and checked_out_at is null
       returning id
       `,
-      [checkInId, churchId, checkoutMethod, req.user.id, String(req.user?.role || "member").toLowerCase(), checkoutNotes]
+      [
+        checkInId,
+        churchId,
+        checkoutMethod,
+        req.user.id,
+        String(req.user?.role || "member").toLowerCase(),
+        checkoutNotes,
+        formatChurchPersonName(req.user?.fullName || req.user?.full_name || req.user?.memberId || "") || null,
+      ]
     );
     if (!updated) return res.status(409).json({ error: "Child is already checked out." });
 
@@ -33101,26 +33435,51 @@ router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("d
           select
             date_trunc('month', now()) as this_month_start,
             (date_trunc('month', now()) + interval '1 month') as next_month_start
+        ),
+        tx_totals as (
+          select
+            coalesce(sum(case when ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL} then t.amount else 0 end),0)::numeric(12,2) as all_time_total,
+            coalesce(
+              sum(
+                case
+                  when ${TX_STATUS_EXPR} = any($2)
+                    and ${NON_TICKET_INTENT_SQL}
+                    and ${TX_EFFECTIVE_DATE_SQL} >= b.this_month_start::date
+                    and ${TX_EFFECTIVE_DATE_SQL} < b.next_month_start::date
+                  then t.amount
+                  else 0
+                end
+              ),
+              0
+            )::numeric(12,2) as current_month_total
+          from transactions t
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          cross join bounds b
+          where t.church_id = $1
+        ),
+        other_income_totals as (
+          select
+            coalesce(sum(i.amount),0)::numeric(12,2) as all_time_total,
+            coalesce(
+              sum(
+                case
+                  when i.income_date >= b.this_month_start::date
+                    and i.income_date < b.next_month_start::date
+                  then i.amount
+                  else 0
+                end
+              ),
+              0
+            )::numeric(12,2) as current_month_total
+          from church_income i
+          cross join bounds b
+          where i.church_id = $1
         )
         select
-          coalesce(sum(case when ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL} then t.amount else 0 end),0)::numeric(12,2) as "allTimeTotal",
-          coalesce(
-            sum(
-              case
-                when ${TX_STATUS_EXPR} = any($2)
-                  and ${NON_TICKET_INTENT_SQL}
-                  and t.created_at >= b.this_month_start
-                  and t.created_at < b.next_month_start
-                then t.amount
-                else 0
-              end
-            ),
-            0
-          )::numeric(12,2) as "currentMonthTotal"
-        from transactions t
-        left join payment_intents pi on pi.id = t.payment_intent_id
-        cross join bounds b
-        where t.church_id = $1
+          (tx_totals.all_time_total + other_income_totals.all_time_total)::numeric(12,2) as "allTimeTotal",
+          (tx_totals.current_month_total + other_income_totals.current_month_total)::numeric(12,2) as "currentMonthTotal"
+        from tx_totals
+        cross join other_income_totals
         `,
         [churchId, STATEMENT_DEFAULT_STATUSES]
       ),
@@ -33414,16 +33773,24 @@ function payoutAmount(value) {
 }
 
 function serializePayoutRow(row = {}) {
+  const amountZar = payoutAmount(row.amountZar ?? row.amount_zar);
+  const grossProcessedAmount = payoutAmount(row.grossProcessedAmount ?? row.gross_processed_amount ?? row.amountZar ?? row.amount_zar);
+  const providerFeeAmount = payoutAmount(row.providerFeeAmount ?? row.provider_fee_amount);
+  const platformFeeAmount = payoutAmount(row.platformFeeAmount ?? row.platform_fee_amount);
+  const netToChurchAmount = payoutAmount(row.netToChurchAmount ?? row.net_to_church_amount);
+  const unallocatedFeeAmount = payoutAmount(Math.max(0, grossProcessedAmount - netToChurchAmount - providerFeeAmount - platformFeeAmount));
   return {
     id: row.id,
     churchId: row.churchId || row.church_id || undefined,
     churchName: row.churchName || row.church_name || undefined,
     status: row.status || "UNKNOWN",
-    amountZar: payoutAmount(row.amountZar ?? row.amount_zar),
-    grossProcessedAmount: payoutAmount(row.grossProcessedAmount ?? row.gross_processed_amount ?? row.amountZar ?? row.amount_zar),
-    providerFeeAmount: payoutAmount(row.providerFeeAmount ?? row.provider_fee_amount),
-    platformFeeAmount: payoutAmount(row.platformFeeAmount ?? row.platform_fee_amount),
-    netToChurchAmount: payoutAmount(row.netToChurchAmount ?? row.net_to_church_amount),
+    amountZar,
+    grossProcessedAmount,
+    providerFeeAmount,
+    platformFeeAmount,
+    netToChurchAmount,
+    unallocatedFeeAmount,
+    feeBreakdownPending: unallocatedFeeAmount > 0.01 && providerFeeAmount + platformFeeAmount <= 0.01,
     settlementDate: row.settlementDate || row.settlement_date || null,
     initiatedAt: row.initiatedAt || row.initiated_at || null,
     settledAt: row.settledAt || row.settled_at || null,
@@ -33534,15 +33901,33 @@ router.get(
         `,
         [churchId]
       );
+      const pendingSummary = await db.one(
+        `
+        select
+          count(*)::int as count,
+          coalesce(sum(coalesce(p.net_to_church_amount, p.amount_zar, 0)),0)::numeric(14,2) as "totalZar",
+          min(coalesce(p.settlement_date, p.created_at::date)) as "nextSettlementDate"
+        from church_payouts p
+        where p.church_id = $1 and p.status = 'PENDING'
+        `,
+        [churchId]
+      );
+      const pendingCount = Number(pendingSummary?.count || 0);
+      const pendingTotal = payoutAmount(pendingSummary?.totalZar || 0);
 
       return res.json({
-        estimateZar: pendingPayout ? payoutAmount(pendingPayout.netToChurchAmount) : payoutAmount(row.estimateZar),
+        estimateZar: pendingCount > 0 ? pendingTotal : payoutAmount(row.estimateZar),
         transactionCount: pendingPayout ? Number(pendingPayout.transactionCount || 0) : Number(row.transactionCount || 0),
-        expectedSettlementDate: pendingPayout?.settlementDate || addBusinessDays(new Date(), 2),
+        expectedSettlementDate: pendingSummary?.nextSettlementDate || pendingPayout?.settlementDate || addBusinessDays(new Date(), 2),
         nextPaystackSettlementCutoff: `${addBusinessDays(new Date(), 1)} 16:00`,
         lookbackDays: 7,
         oldestTransactionAt: row.oldestTransactionAt || null,
         newestTransactionAt: row.newestTransactionAt || null,
+        pendingSummary: {
+          count: pendingCount,
+          totalZar: pendingTotal,
+          nextSettlementDate: pendingSummary?.nextSettlementDate || pendingPayout?.settlementDate || null,
+        },
         pendingPayout: pendingPayout ? serializePayoutRow(pendingPayout) : null,
       });
     } catch (err) {
@@ -33711,6 +34096,340 @@ router.get(
   }
 );
 
+function normalizeCashDepositStatus(value, fallback = "") {
+  const status = String(value || fallback || "").trim().toUpperCase();
+  return CASH_DEPOSIT_STATUSES.has(status) ? status : "";
+}
+
+function serializeCashDepositRow(row = {}) {
+  const amount = toCurrencyNumber(row.amount || 0);
+  const matchedCashAmount = toCurrencyNumber(row.matchedCashAmount || 0);
+  const allocationAmount = toCurrencyNumber(row.allocationAmount || 0);
+  const allocatedAmount = toCurrencyNumber(row.allocatedAmount || matchedCashAmount + allocationAmount);
+  return {
+    id: row.id,
+    churchId: row.churchId,
+    batchId: row.batchId || null,
+    batchTitle: row.batchTitle || "",
+    depositDate: row.depositDate,
+    amount,
+    bankReference: row.bankReference || "",
+    sourceAccountName: row.sourceAccountName || "",
+    coverageStart: row.coverageStart || null,
+    coverageEnd: row.coverageEnd || null,
+    status: normalizeCashDepositStatus(row.status, "DRAFT") || "DRAFT",
+    notes: row.notes || "",
+    matchedCashAmount,
+    allocationAmount,
+    allocatedAmount,
+    differenceAmount: toCurrencyNumber(amount - allocatedAmount),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    reconciledAt: row.reconciledAt || null,
+  };
+}
+
+function serializeCashBatchRow(row = {}) {
+  return {
+    id: row.id,
+    churchId: row.churchId,
+    batchDate: row.batchDate,
+    title: row.title || "",
+    coverageStart: row.coverageStart || null,
+    coverageEnd: row.coverageEnd || null,
+    status: String(row.status || "OPEN").trim().toUpperCase(),
+    notes: row.notes || "",
+    cashRecordCount: Number(row.cashRecordCount || 0),
+    cashRecordAmount: toCurrencyNumber(row.cashRecordAmount || 0),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    closedAt: row.closedAt || null,
+  };
+}
+
+async function createAdminManualGivingRecord(client, {
+  churchId,
+  fundId,
+  amount,
+  donorMode = "UNATTRIBUTED",
+  donorName = "",
+  donorPhone = "",
+  donorEmail = "",
+  donationDate = isoTodayDate(),
+  notes = "",
+  source = ADMIN_MANUAL_DONATION_SOURCE,
+  itemSuffix = "Manual donation",
+}) {
+  const normalizedAmount = toCurrencyNumber(amount);
+  const normalizedMode = String(donorMode || "UNATTRIBUTED").trim().toUpperCase();
+  if (!churchId || !fundId || !UUID_REGEX.test(String(fundId))) {
+    throw Object.assign(new Error("Valid fundId is required."), { status: 400 });
+  }
+  if (!Number.isFinite(normalizedAmount) || normalizedAmount <= 0) {
+    throw Object.assign(new Error("Valid donation amount is required."), { status: 400 });
+  }
+  if (!MANUAL_DONATION_MODES.has(normalizedMode)) {
+    throw Object.assign(new Error("donorMode must be ANONYMOUS, UNATTRIBUTED, or NAMED."), { status: 400 });
+  }
+  const normalizedDonorName = String(donorName || "").trim().slice(0, 180);
+  if (normalizedMode === "NAMED" && !normalizedDonorName) {
+    throw Object.assign(new Error("Donor name is required for named donations."), { status: 400 });
+  }
+
+  const fund = await client.oneOrNone(`select id, code, name, active from funds where id=$1 and church_id=$2`, [fundId, churchId]);
+  const church = await client.oneOrNone(`select id, name from churches where id=$1`, [churchId]);
+  if (!fund?.id || !church?.id) {
+    throw Object.assign(new Error("Church or fund not found."), { status: 404 });
+  }
+  if (!fund.active) {
+    throw Object.assign(new Error("Fund is inactive."), { status: 400 });
+  }
+
+  const payerName =
+    normalizedMode === "NAMED"
+      ? normalizedDonorName
+      : normalizedMode === "UNATTRIBUTED"
+      ? "Unattributed donation"
+      : null;
+  const payerType =
+    normalizedMode === "NAMED"
+      ? "donor"
+      : normalizedMode === "UNATTRIBUTED"
+      ? "unattributed"
+      : "anonymous";
+  const payerPhone = normalizedMode === "NAMED" ? String(donorPhone || "").trim().slice(0, 80) || null : null;
+  const payerEmail = normalizedMode === "NAMED" ? String(donorEmail || "").trim().toLowerCase().slice(0, 180) || null : null;
+  const reference = makeCashReference();
+  const mPaymentId = makeMpaymentId();
+  const itemName = `${church.name} - ${fund.name} (${itemSuffix})`
+    .normalize("NFKD")
+    .replace(/[^\x20-\x7E]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
+
+  const intent = await client.one(
+    `
+    insert into payment_intents (
+      church_id, fund_id, amount, currency, status, provider,
+      payer_name, payer_phone, payer_email, payer_type, channel, item_name, m_payment_id,
+      platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
+      superadmin_cut_amount, superadmin_cut_pct, service_date, notes, source, updated_at
+    ) values (
+      $1,$2,$3,'ZAR','CONFIRMED','manual',
+      $4,$5,$6,$7,'manual',$8,$9,
+      0,0,0,$3,
+      0,0,$10,$11,$12,now()
+    )
+    returning *
+    `,
+    [
+      churchId,
+      fundId,
+      normalizedAmount,
+      payerName,
+      payerPhone,
+      payerEmail,
+      payerType,
+      itemName,
+      mPaymentId,
+      donationDate,
+      notes || null,
+      source,
+    ]
+  );
+
+  const tx = await client.one(
+    `
+    insert into transactions (
+      church_id, fund_id, payment_intent_id, amount,
+      platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
+      superadmin_cut_amount, superadmin_cut_pct,
+      payer_name, payer_phone, payer_email, payer_type,
+      reference, channel, provider, provider_payment_id, created_at
+    ) values (
+      $1,$2,$3,$4,
+      0,0,0,$4,
+      0,0,
+      $5,$6,$7,$8,
+      $9,'manual','manual',null,now()
+    )
+    returning id, reference, created_at
+    `,
+    [churchId, fundId, intent.id, normalizedAmount, payerName, payerPhone, payerEmail, payerType, reference]
+  );
+
+  return { fund, intent, tx, amount: normalizedAmount, donorMode: normalizedMode };
+}
+
+async function updateCashDepositStatus(client, depositId, churchId, { reconcile = false, reconciledBy = null } = {}) {
+  const row = await client.oneOrNone(
+    `
+    with totals as (
+      select
+        coalesce((select sum(amount) from cash_deposit_items where deposit_id=$1),0)::numeric(14,2) as matched_cash,
+        coalesce((select sum(amount) from cash_deposit_allocations where deposit_id=$1),0)::numeric(14,2) as allocations
+    )
+    update cash_deposits d
+    set
+      status = case
+        when d.status = 'VOID' then d.status
+        when $3::boolean and abs((d.amount - totals.matched_cash - totals.allocations)) < 0.005 then 'RECONCILED'
+        when (totals.matched_cash + totals.allocations) > 0 then 'RECONCILING'
+        else 'DRAFT'
+      end,
+      reconciled_at = case
+        when d.status <> 'VOID' and $3::boolean and abs((d.amount - totals.matched_cash - totals.allocations)) < 0.005 then now()
+        else d.reconciled_at
+      end,
+      reconciled_by = case
+        when d.status <> 'VOID' and $3::boolean and abs((d.amount - totals.matched_cash - totals.allocations)) < 0.005 then $4
+        else d.reconciled_by
+      end,
+      updated_at = now()
+    from totals
+    where d.id=$1 and d.church_id=$2
+    returning d.*
+    `,
+    [depositId, churchId, !!reconcile, reconciledBy]
+  );
+  return row;
+}
+
+const CASH_DEPOSIT_MATCH_DATE_SQL =
+  "coalesce(pi.service_date::date, pi.cash_verified_at::date, pi.created_at::date)";
+
+function defaultCashDepositCoverageRange(depositDateValue = isoTodayDate()) {
+  const depositIso =
+    typeof depositDateValue === "string" && /^\d{4}-\d{2}-\d{2}$/.test(depositDateValue.trim())
+      ? depositDateValue.trim()
+      : isoTodayDate();
+  const end = new Date(`${depositIso}T00:00:00.000Z`);
+  if (Number.isNaN(end.getTime())) {
+    return { coverageStart: depositIso, coverageEnd: depositIso };
+  }
+  end.setUTCDate(end.getUTCDate() - end.getUTCDay());
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - 21);
+  return {
+    coverageStart: start.toISOString().slice(0, 10),
+    coverageEnd: end.toISOString().slice(0, 10),
+  };
+}
+
+async function loadCashDepositDetail(depositId, churchId) {
+  const deposit = await db.oneOrNone(
+    `
+    select
+      d.id,
+      d.church_id as "churchId",
+      d.batch_id as "batchId",
+      b.title as "batchTitle",
+      d.deposit_date as "depositDate",
+      d.amount,
+      d.bank_reference as "bankReference",
+      d.source_account_name as "sourceAccountName",
+      d.coverage_start as "coverageStart",
+      d.coverage_end as "coverageEnd",
+      d.status,
+      d.notes,
+      d.created_at as "createdAt",
+      d.updated_at as "updatedAt",
+      d.reconciled_at as "reconciledAt"
+    from cash_deposits d
+    left join cash_batches b on b.id = d.batch_id
+    where d.id=$1 and d.church_id=$2
+    `,
+    [depositId, churchId]
+  );
+  if (!deposit) return null;
+  const items = await db.manyOrNone(
+    `
+    select
+      i.id,
+      i.payment_intent_id as "paymentIntentId",
+      i.amount,
+      pi.member_name as "memberName",
+      pi.payer_name as "payerName",
+      pi.payer_phone as "payerPhone",
+      pi.service_date as "serviceDate",
+      pi.status,
+      f.name as "fundName",
+      i.created_at as "createdAt"
+    from cash_deposit_items i
+    join payment_intents pi on pi.id = i.payment_intent_id
+    left join funds f on f.id = pi.fund_id
+    where i.deposit_id=$1 and i.church_id=$2
+    order by pi.service_date desc nulls last, i.created_at desc
+    `,
+    [depositId, churchId]
+  );
+  const allocations = await db.manyOrNone(
+    `
+    select
+      a.id,
+      a.allocation_type as "allocationType",
+      a.amount,
+      a.fund_id as "fundId",
+      f.name as "fundName",
+      a.payment_intent_id as "paymentIntentId",
+      a.transaction_id as "transactionId",
+      a.donor_name as "donorName",
+      a.donor_phone as "donorPhone",
+      a.donor_email as "donorEmail",
+      a.description,
+      a.created_at as "createdAt"
+    from cash_deposit_allocations a
+    left join funds f on f.id = a.fund_id
+    where a.deposit_id=$1 and a.church_id=$2
+    order by a.created_at desc
+    `,
+    [depositId, churchId]
+  );
+  const matchedCashAmount = items.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const allocationAmount = allocations.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const amount = Number(deposit.amount || 0);
+  const batch = deposit.batchId
+    ? await db.oneOrNone(
+        `
+        select
+          b.id,
+          b.church_id as "churchId",
+          b.batch_date as "batchDate",
+          b.title,
+          b.coverage_start as "coverageStart",
+          b.coverage_end as "coverageEnd",
+          b.status,
+          b.notes,
+          b.created_at as "createdAt",
+          b.updated_at as "updatedAt",
+          b.closed_at as "closedAt",
+          count(i.id)::int as "cashRecordCount",
+          coalesce(sum(i.amount),0)::numeric(14,2) as "cashRecordAmount"
+        from cash_batches b
+        left join cash_batch_items i on i.batch_id=b.id
+        where b.id=$1 and b.church_id=$2
+        group by b.id
+        `,
+        [deposit.batchId, churchId]
+      )
+    : null;
+  return {
+    deposit: serializeCashDepositRow({ ...deposit, matchedCashAmount, allocationAmount }),
+    batch: batch ? serializeCashBatchRow(batch) : null,
+    items: items.map((row) => ({ ...row, amount: toCurrencyNumber(row.amount || 0) })),
+    allocations: allocations.map((row) => ({ ...row, amount: toCurrencyNumber(row.amount || 0) })),
+    summary: {
+      depositAmount: toCurrencyNumber(amount),
+      matchedCashAmount: toCurrencyNumber(matchedCashAmount),
+      allocationAmount: toCurrencyNumber(allocationAmount),
+      allocatedAmount: toCurrencyNumber(matchedCashAmount + allocationAmount),
+      differenceAmount: toCurrencyNumber(amount - matchedCashAmount - allocationAmount),
+      reconciled: Math.abs(amount - matchedCashAmount - allocationAmount) < 0.005,
+    },
+  };
+}
+
 router.post(
   "/admin/manual-donations",
   requireStaff,
@@ -33846,6 +34565,394 @@ router.post(
       });
     } catch (err) {
       console.error("[admin/manual-donations] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/cash-deposits",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const role = normalizeChurchStaffRole(req.user?.role);
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Only admin and finance roles can access cash deposits." });
+      }
+
+      const limit = Math.min(Math.max(Number(req.query.limit || 12), 1), 50);
+      const offset = Math.max(Number(req.query.offset || 0), 0);
+      const status = normalizeCashDepositStatus(req.query.status, "");
+      const where = ["d.church_id=$1"];
+      const params = [churchId];
+      let idx = 2;
+      if (status) {
+        where.push(`d.status=$${idx}`);
+        params.push(status);
+        idx += 1;
+      }
+
+      const countRow = await db.one(
+        `select count(*)::int as count from cash_deposits d where ${where.join(" and ")}`,
+        params
+      );
+      const rows = await db.manyOrNone(
+        `
+        select
+          d.id,
+          d.church_id as "churchId",
+          d.batch_id as "batchId",
+          b.title as "batchTitle",
+          d.deposit_date as "depositDate",
+          d.amount,
+          d.bank_reference as "bankReference",
+          d.source_account_name as "sourceAccountName",
+          d.coverage_start as "coverageStart",
+          d.coverage_end as "coverageEnd",
+          d.status,
+          d.notes,
+          d.created_at as "createdAt",
+          d.updated_at as "updatedAt",
+          d.reconciled_at as "reconciledAt",
+          coalesce(items.matched_cash_amount,0)::numeric(14,2) as "matchedCashAmount",
+          coalesce(allocations.allocation_amount,0)::numeric(14,2) as "allocationAmount"
+        from cash_deposits d
+        left join cash_batches b on b.id=d.batch_id
+        left join lateral (
+          select sum(i.amount)::numeric(14,2) as matched_cash_amount
+          from cash_deposit_items i
+          where i.deposit_id=d.id
+        ) items on true
+        left join lateral (
+          select sum(a.amount)::numeric(14,2) as allocation_amount
+          from cash_deposit_allocations a
+          where a.deposit_id=d.id
+        ) allocations on true
+        where ${where.join(" and ")}
+        order by d.deposit_date desc, d.created_at desc
+        limit $${idx} offset $${idx + 1}
+        `,
+        [...params, limit, offset]
+      );
+
+      return res.json({
+        deposits: rows.map(serializeCashDepositRow),
+        meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01") {
+        return res.status(503).json({ error: "Cash deposit reconciliation is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/cash-deposits] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/cash-deposits",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const role = normalizeChurchStaffRole(req.user?.role);
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Only admin and finance roles can create cash deposits." });
+      }
+
+      const amount = toCurrencyNumber(req.body?.amount);
+      const depositDate =
+        typeof req.body?.depositDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.depositDate.trim())
+          ? req.body.depositDate.trim()
+          : isoTodayDate();
+      let coverageStart =
+        typeof req.body?.coverageStart === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.coverageStart.trim())
+          ? req.body.coverageStart.trim()
+          : null;
+      let coverageEnd =
+        typeof req.body?.coverageEnd === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.coverageEnd.trim())
+          ? req.body.coverageEnd.trim()
+          : null;
+      const bankReference = typeof req.body?.bankReference === "string" ? req.body.bankReference.trim().slice(0, 180) : "";
+      const sourceAccountName =
+        typeof req.body?.sourceAccountName === "string" ? req.body.sourceAccountName.trim().slice(0, 180) : "";
+      const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 500) : "";
+      const autoMatch = req.body?.autoMatch !== false;
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return res.status(400).json({ error: "Valid deposit amount is required." });
+      }
+      if (!coverageStart || !coverageEnd) {
+        const defaults = defaultCashDepositCoverageRange(depositDate);
+        coverageStart = coverageStart || defaults.coverageStart;
+        coverageEnd = coverageEnd || defaults.coverageEnd;
+      }
+      if (coverageStart && coverageEnd && coverageStart > coverageEnd) {
+        return res.status(400).json({ error: "Coverage start must be before coverage end." });
+      }
+
+      const created = await db.tx(async (t) => {
+        const batchTitle = coverageStart || coverageEnd
+          ? `Cash batch ${coverageStart || "start"} to ${coverageEnd || "deposit"}`
+          : `Cash batch ${depositDate}`;
+        const batch = await t.one(
+          `
+          insert into cash_batches (
+            church_id, batch_date, title, coverage_start, coverage_end,
+            status, notes, created_by, closed_by, closed_at
+          ) values ($1,$2,$3,$4,$5,'CLOSED',$6,$7,$7,now())
+          returning id
+          `,
+          [churchId, depositDate, batchTitle, coverageStart, coverageEnd, notes || null, req.user.id]
+        );
+
+        const deposit = await t.one(
+          `
+          insert into cash_deposits (
+            church_id, batch_id, deposit_date, amount, bank_reference, source_account_name,
+            coverage_start, coverage_end, notes, created_by
+          ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+          returning id
+          `,
+          [
+            churchId,
+            batch.id,
+            depositDate,
+            amount,
+            bankReference || null,
+            sourceAccountName || null,
+            coverageStart,
+            coverageEnd,
+            notes || null,
+            req.user.id,
+          ]
+        );
+
+        if (autoMatch) {
+          await t.none(
+            `
+            insert into cash_batch_items (batch_id, church_id, payment_intent_id, amount, created_by)
+            select $1, pi.church_id, pi.id, pi.amount, $5
+            from payment_intents pi
+            where pi.church_id=$2
+              and pi.provider='cash'
+              and upper(coalesce(pi.status,'')) in ('CONFIRMED','PAID')
+              and coalesce(pi.cash_verified_by_admin,false)=true
+              and ($3::date is null or ${CASH_DEPOSIT_MATCH_DATE_SQL} >= $3::date)
+              and ($4::date is null or ${CASH_DEPOSIT_MATCH_DATE_SQL} <= $4::date)
+              and not exists (
+                select 1 from cash_batch_items existing
+                where existing.payment_intent_id=pi.id
+              )
+            on conflict (payment_intent_id) do nothing
+            `,
+            [batch.id, churchId, coverageStart, coverageEnd, req.user.id]
+          );
+
+          await t.none(
+            `
+            with candidates as (
+              select
+                bi.payment_intent_id,
+                bi.church_id,
+                bi.amount
+              from cash_batch_items bi
+              where bi.batch_id=$2
+                and not exists (select 1 from cash_deposit_items existing where existing.payment_intent_id=bi.payment_intent_id)
+            )
+            insert into cash_deposit_items (deposit_id, church_id, payment_intent_id, amount, created_by)
+            select $1, church_id, payment_intent_id, amount, $3
+            from candidates
+            on conflict (payment_intent_id) do nothing
+            `,
+            [deposit.id, batch.id, req.user.id]
+          );
+        }
+
+        await updateCashDepositStatus(t, deposit.id, churchId);
+        return deposit;
+      });
+
+      const detail = await loadCashDepositDetail(created.id, churchId);
+      return res.status(201).json({ ok: true, ...detail });
+    } catch (err) {
+      if (err?.code === "42P01") {
+        return res.status(503).json({ error: "Cash deposit reconciliation is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/cash-deposits] create error", err?.message || err, err?.stack);
+      return res.status(err?.status || 500).json({ error: err?.status ? err.message : "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/cash-deposits/:depositId",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const role = normalizeChurchStaffRole(req.user?.role);
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Only admin and finance roles can access cash deposits." });
+      }
+      const depositId = String(req.params.depositId || "").trim();
+      if (!UUID_REGEX.test(depositId)) return res.status(400).json({ error: "Valid depositId is required." });
+      const detail = await loadCashDepositDetail(depositId, churchId);
+      if (!detail) return res.status(404).json({ error: "Cash deposit not found." });
+      return res.json(detail);
+    } catch (err) {
+      if (err?.code === "42P01") {
+        return res.status(503).json({ error: "Cash deposit reconciliation is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/cash-deposits] detail error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/cash-deposits/:depositId/allocations",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const role = normalizeChurchStaffRole(req.user?.role);
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Only admin and finance roles can allocate cash deposits." });
+      }
+      const depositId = String(req.params.depositId || "").trim();
+      if (!UUID_REGEX.test(depositId)) return res.status(400).json({ error: "Valid depositId is required." });
+      const allocationType = String(req.body?.allocationType || "UNRECORDED_CASH").trim().toUpperCase();
+      if (!CASH_DEPOSIT_ALLOCATION_TYPES.has(allocationType)) {
+        return res.status(400).json({ error: "Invalid allocation type." });
+      }
+      const amount = toCurrencyNumber(req.body?.amount);
+      if (!Number.isFinite(amount) || (allocationType === "ADJUSTMENT" ? amount === 0 : amount <= 0)) {
+        return res.status(400).json({ error: "Valid allocation amount is required." });
+      }
+      const fundId = typeof req.body?.fundId === "string" ? req.body.fundId.trim() : "";
+      if (allocationType !== "ADJUSTMENT" && (!fundId || !UUID_REGEX.test(fundId))) {
+        return res.status(400).json({ error: "Valid fundId is required for deposit giving allocations." });
+      }
+      const donorName = typeof req.body?.donorName === "string" ? req.body.donorName.trim().slice(0, 180) : "";
+      const donorPhone = typeof req.body?.donorPhone === "string" ? req.body.donorPhone.trim().slice(0, 80) : "";
+      const donorEmail = typeof req.body?.donorEmail === "string" ? req.body.donorEmail.trim().toLowerCase().slice(0, 180) : "";
+      const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 500) : "";
+      const requestedDonationDate =
+        typeof req.body?.donationDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.donationDate.trim())
+          ? req.body.donationDate.trim()
+          : "";
+
+      const detail = await db.tx(async (t) => {
+        const deposit = await t.oneOrNone(`select * from cash_deposits where id=$1 and church_id=$2 for update`, [depositId, churchId]);
+        if (!deposit) throw Object.assign(new Error("Cash deposit not found."), { status: 404 });
+        if (deposit.status === "VOID") throw Object.assign(new Error("Voided deposits cannot be allocated."), { status: 400 });
+        if (deposit.status === "RECONCILED") throw Object.assign(new Error("Reconciled deposits cannot be changed."), { status: 400 });
+
+        let givingRecord = null;
+        if (allocationType !== "ADJUSTMENT") {
+          const donorMode = allocationType === "DONOR_GIVING" ? "NAMED" : donorName ? "NAMED" : "UNATTRIBUTED";
+          const depositCoverageEnd =
+            deposit.coverage_end instanceof Date
+              ? deposit.coverage_end.toISOString().slice(0, 10)
+              : String(deposit.coverage_end || "").slice(0, 10);
+          const depositDate =
+            deposit.deposit_date instanceof Date
+              ? deposit.deposit_date.toISOString().slice(0, 10)
+              : String(deposit.deposit_date || isoTodayDate()).slice(0, 10);
+          givingRecord = await createAdminManualGivingRecord(t, {
+            churchId,
+            fundId,
+            amount,
+            donorMode,
+            donorName,
+            donorPhone,
+            donorEmail,
+            donationDate: requestedDonationDate || depositCoverageEnd || depositDate,
+            notes: description || `Cash deposit allocation ${deposit.bank_reference || deposit.id}`,
+            itemSuffix: allocationType === "DONOR_GIVING" ? "Mixed deposit giving" : "Cash deposit allocation",
+          });
+        }
+
+        await t.one(
+          `
+          insert into cash_deposit_allocations (
+            deposit_id, church_id, allocation_type, amount, fund_id,
+            payment_intent_id, transaction_id, donor_name, donor_phone, donor_email,
+            description, created_by
+          ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+          returning id
+          `,
+          [
+            depositId,
+            churchId,
+            allocationType,
+            amount,
+            fundId || null,
+            givingRecord?.intent?.id || null,
+            givingRecord?.tx?.id || null,
+            donorName || null,
+            donorPhone || null,
+            donorEmail || null,
+            description || null,
+            req.user.id,
+          ]
+        );
+        await updateCashDepositStatus(t, depositId, churchId);
+        return { depositId };
+      });
+
+      const next = await loadCashDepositDetail(detail.depositId, churchId);
+      return res.status(201).json({ ok: true, ...next });
+    } catch (err) {
+      if (err?.code === "42P01") {
+        return res.status(503).json({ error: "Cash deposit reconciliation is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/cash-deposits] allocation error", err?.message || err, err?.stack);
+      return res.status(err?.status || 500).json({ error: err?.status ? err.message : "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/cash-deposits/:depositId/reconcile",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const role = normalizeChurchStaffRole(req.user?.role);
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Only admin and finance roles can reconcile cash deposits." });
+      }
+      const depositId = String(req.params.depositId || "").trim();
+      if (!UUID_REGEX.test(depositId)) return res.status(400).json({ error: "Valid depositId is required." });
+      const current = await loadCashDepositDetail(depositId, churchId);
+      if (!current) return res.status(404).json({ error: "Cash deposit not found." });
+      if (!current.summary.reconciled) {
+        return res.status(400).json({
+          error: `Deposit is not balanced. Difference: R ${Math.abs(Number(current.summary.differenceAmount || 0)).toFixed(2)}.`,
+          summary: current.summary,
+        });
+      }
+      await db.tx((t) => updateCashDepositStatus(t, depositId, churchId, { reconcile: true, reconciledBy: req.user.id }));
+      const detail = await loadCashDepositDetail(depositId, churchId);
+      return res.json({ ok: true, ...detail });
+    } catch (err) {
+      if (err?.code === "42P01") {
+        return res.status(503).json({ error: "Cash deposit reconciliation is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/cash-deposits] reconcile error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -34285,6 +35392,1342 @@ router.post(
       }
       console.error("[admin/statement-imports] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+function payrollTaxRulesForYear(taxYear) {
+  const year = Number(taxYear || PAYROLL_DEFAULT_TAX_YEAR);
+  return PAYROLL_TAX_RULES[year] || PAYROLL_TAX_RULES[PAYROLL_DEFAULT_TAX_YEAR];
+}
+
+function payrollTaxYearForDate(dateValue) {
+  const value = normalizePayrollDate(dateValue, isoTodayDate());
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  return month >= 3 ? year + 1 : year;
+}
+
+function calculateAnnualTaxFromBrackets(annualTaxable, rules) {
+  const amount = Math.max(0, Number(annualTaxable || 0));
+  const brackets = Array.isArray(rules?.brackets) ? rules.brackets : [];
+  let selected = brackets[0] || { threshold: 0, base: 0, rate: 0 };
+  for (const bracket of brackets) {
+    if (amount >= Number(bracket.threshold || 0)) selected = bracket;
+  }
+  return Math.max(0, Number(selected.base || 0) + Math.max(0, amount - Number(selected.threshold || 0)) * Number(selected.rate || 0));
+}
+
+function calculateAgeAtDate(dateOfBirth, asAtDate) {
+  const birth = String(dateOfBirth || "").slice(0, 10);
+  const asAt = String(asAtDate || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || !/^\d{4}-\d{2}-\d{2}$/.test(asAt)) return 0;
+  let age = Number(asAt.slice(0, 4)) - Number(birth.slice(0, 4));
+  if (asAt.slice(5) < birth.slice(5)) age -= 1;
+  return Math.max(0, age);
+}
+
+function calculateMedicalCreditMonthly(dependants, rules) {
+  const count = Math.max(0, Math.floor(Number(dependants || 0)));
+  const credits = rules?.medicalCreditsMonthly || {};
+  if (count <= 0) return 0;
+  if (count === 1) return Number(credits.taxpayer || 0);
+  if (count === 2) return Number(credits.taxpayer || 0) + Number(credits.firstDependent || 0);
+  return Number(credits.taxpayer || 0) + Number(credits.firstDependent || 0) + (count - 2) * Number(credits.additionalDependent || 0);
+}
+
+function calculatePayrollStatutory(item = {}, employee = {}, options = {}) {
+  const taxYear = Number(options.taxYear || PAYROLL_DEFAULT_TAX_YEAR);
+  const rules = payrollTaxRulesForYear(taxYear);
+  const grossPay = toCurrencyNumber(item.grossPay);
+  const manualDeductions = toCurrencyNumber(item.deductions);
+  const retirementEmployee = toCurrencyNumber(item.retirementEmployee ?? employee.retirementEmployee);
+  const taxablePay = Math.max(0, grossPay - retirementEmployee);
+  const annualizedTaxablePay = taxablePay * 12;
+  const age = calculateAgeAtDate(employee.dateOfBirth, rules.yearEnd);
+  const rebates = rules.rebates || {};
+  const rebateTotal =
+    Number(rebates.primary || 0) +
+    (age >= 65 ? Number(rebates.secondary || 0) : 0) +
+    (age >= 75 ? Number(rebates.tertiary || 0) : 0);
+  const annualTaxBeforeCredits = calculateAnnualTaxFromBrackets(annualizedTaxablePay, rules);
+  const medicalCreditAnnual = calculateMedicalCreditMonthly(employee.medicalDependants, rules) * 12;
+  const paye = employee.payeExempt ? 0 : toCurrencyNumber(Math.max(0, annualTaxBeforeCredits - rebateTotal - medicalCreditAnnual) / 12);
+  const uifBase = Math.min(grossPay, Number(rules.uifMonthlyLimit || 0));
+  const employeeUif = employee.uifExempt ? 0 : toCurrencyNumber(uifBase * Number(rules.uifRate || 0));
+  const employerUif = employee.uifExempt ? 0 : toCurrencyNumber(uifBase * Number(rules.uifRate || 0));
+  const sdl = options.sdlEnabled && !employee.sdlExempt ? toCurrencyNumber(grossPay * Number(rules.sdlRate || 0)) : 0;
+  const totalEmployeeDeductions = toCurrencyNumber(manualDeductions + paye + employeeUif);
+  const netPay = Math.max(0, toCurrencyNumber(grossPay - totalEmployeeDeductions));
+  const employerCost = toCurrencyNumber(grossPay + employerUif + sdl);
+  return {
+    taxYear,
+    grossPay,
+    manualDeductions,
+    taxablePay,
+    annualizedTaxablePay,
+    annualizedTax: toCurrencyNumber(Math.max(0, annualTaxBeforeCredits - rebateTotal - medicalCreditAnnual)),
+    paye,
+    employeeUif,
+    employerUif,
+    sdl,
+    totalEmployeeDeductions,
+    netPay,
+    employerCost,
+    incomeSourceCode: item.incomeSourceCode || "3601",
+    payeSourceCode: "4102",
+    uifSourceCode: "4141",
+    statutoryNotes: [
+      `Tax year ${taxYear}`,
+      employee.payeExempt ? "PAYE exempt" : "",
+      employee.uifExempt ? "UIF exempt" : "",
+      options.sdlEnabled ? "SDL applied" : "SDL not applied",
+    ].filter(Boolean).join(" · "),
+  };
+}
+
+function normalizePayrollEmployeeRow(row = {}) {
+  return {
+    id: row.id,
+    memberId: row.memberId || null,
+    employeeNumber: row.employeeNumber || "",
+    fullName: row.fullName || "",
+    idNumber: row.idNumber || "",
+    dateOfBirth: row.dateOfBirth || null,
+    email: row.email || "",
+    phone: row.phone || "",
+    roleTitle: row.roleTitle || "",
+    payType: row.payType || "MONTHLY",
+    baseSalary: Number(row.baseSalary || 0),
+    bankName: row.bankName || "",
+    bankAccountHolder: row.bankAccountHolder || "",
+    bankAccountNumber: row.bankAccountNumber || "",
+    bankBranchCode: row.bankBranchCode || "",
+    bankAccountType: row.bankAccountType || "",
+    bankAccountLast4: row.bankAccountLast4 || "",
+    taxNumber: row.taxNumber || "",
+    uifNumber: row.uifNumber || "",
+    payeExempt: row.payeExempt === true,
+    uifExempt: row.uifExempt === true,
+    sdlExempt: row.sdlExempt === true,
+    medicalDependants: Number(row.medicalDependants || 0),
+    retirementEmployee: Number(row.retirementEmployee || 0),
+    status: row.status || "ACTIVE",
+    startDate: row.startDate || null,
+    endDate: row.endDate || null,
+    notes: row.notes || "",
+    createdAt: row.createdAt || null,
+    updatedAt: row.updatedAt || null,
+  };
+}
+
+function normalizePayrollItemRow(row = {}) {
+  return {
+    id: row.id,
+    employeeId: row.employeeId || null,
+    employeeName: row.employeeName || "",
+    roleTitle: row.roleTitle || "",
+    grossPay: Number(row.grossPay || 0),
+    deductions: Number(row.deductions || 0),
+    benefits: Number(row.benefits || 0),
+    taxablePay: Number(row.taxablePay || 0),
+    paye: Number(row.paye || 0),
+    employeeUif: Number(row.employeeUif || 0),
+    employerUif: Number(row.employerUif || 0),
+    sdl: Number(row.sdl || 0),
+    employerCost: Number(row.employerCost || 0),
+    annualizedTaxablePay: Number(row.annualizedTaxablePay || 0),
+    annualizedTax: Number(row.annualizedTax || 0),
+    incomeSourceCode: row.incomeSourceCode || "3601",
+    payeSourceCode: row.payeSourceCode || "4102",
+    uifSourceCode: row.uifSourceCode || "4141",
+    statutoryNotes: row.statutoryNotes || "",
+    netPay: Number(row.netPay || 0),
+    notes: row.notes || "",
+  };
+}
+
+function normalizePayrollRunRow(row = {}, items = []) {
+  return {
+    id: row.id,
+    title: row.title || "",
+    periodStart: row.periodStart || null,
+    periodEnd: row.periodEnd || null,
+    payDate: row.payDate || null,
+    taxYear: Number(row.taxYear || payrollTaxYearForDate(row.payDate || row.periodEnd || isoTodayDate())),
+    status: row.status || "DRAFT",
+    grossTotal: Number(row.grossTotal || 0),
+    deductionTotal: Number(row.deductionTotal || 0),
+    netTotal: Number(row.netTotal || 0),
+    payeTotal: Number(row.payeTotal || 0),
+    employeeUifTotal: Number(row.employeeUifTotal || 0),
+    employerUifTotal: Number(row.employerUifTotal || 0),
+    sdlTotal: Number(row.sdlTotal || 0),
+    employerCostTotal: Number(row.employerCostTotal || 0),
+    expenseId: row.expenseId || null,
+    statutoryProfile: row.statutoryProfile || {},
+    notes: row.notes || "",
+    approvedAt: row.approvedAt || null,
+    paidAt: row.paidAt || null,
+    createdAt: row.createdAt || null,
+    updatedAt: row.updatedAt || null,
+    items: items.map(normalizePayrollItemRow),
+  };
+}
+
+function normalizePayrollDate(value, fallback = isoTodayDate()) {
+  const text = String(value || "").trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : fallback;
+}
+
+function deriveDateOfBirthFromSouthAfricanId(idNumber) {
+  const digits = String(idNumber || "").replace(/\D/g, "");
+  if (digits.length < 6) return null;
+  const yy = Number(digits.slice(0, 2));
+  const mm = Number(digits.slice(2, 4));
+  const dd = Number(digits.slice(4, 6));
+  if (!Number.isInteger(yy) || !Number.isInteger(mm) || !Number.isInteger(dd)) return null;
+  const currentYear = new Date().getUTCFullYear();
+  const currentCentury = Math.floor(currentYear / 100) * 100;
+  const currentYearSuffix = currentYear % 100;
+  const fullYear = (yy <= currentYearSuffix ? currentCentury : currentCentury - 100) + yy;
+  const date = new Date(Date.UTC(fullYear, mm - 1, dd));
+  if (
+    date.getUTCFullYear() !== fullYear ||
+    date.getUTCMonth() !== mm - 1 ||
+    date.getUTCDate() !== dd
+  ) {
+    return null;
+  }
+  return `${String(fullYear).padStart(4, "0")}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+}
+
+function normalizePayrollDateOfBirth(dateOfBirth, idNumber) {
+  return dateOfBirth
+    ? normalizePayrollDate(dateOfBirth, null)
+    : deriveDateOfBirthFromSouthAfricanId(idNumber);
+}
+
+function normalizePayrollText(value, max = 180) {
+  return String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+async function loadPayrollRunWithItems(runId, churchId, client = db) {
+  const run = await client.oneOrNone(
+    `
+    select
+      id,
+      title,
+      period_start as "periodStart",
+      period_end as "periodEnd",
+      pay_date as "payDate",
+      tax_year as "taxYear",
+      status,
+      gross_total as "grossTotal",
+      deduction_total as "deductionTotal",
+      net_total as "netTotal",
+      paye_total as "payeTotal",
+      employee_uif_total as "employeeUifTotal",
+      employer_uif_total as "employerUifTotal",
+      sdl_total as "sdlTotal",
+      employer_cost_total as "employerCostTotal",
+      expense_id as "expenseId",
+      statutory_profile as "statutoryProfile",
+      notes,
+      approved_at as "approvedAt",
+      paid_at as "paidAt",
+      created_at as "createdAt",
+      updated_at as "updatedAt"
+    from church_payroll_runs
+    where id = $1 and church_id = $2
+    limit 1
+    `,
+    [runId, churchId]
+  );
+  if (!run) return null;
+  const items = await client.manyOrNone(
+    `
+    select
+      id,
+      employee_id as "employeeId",
+      employee_name as "employeeName",
+      role_title as "roleTitle",
+      gross_pay as "grossPay",
+      deductions,
+      benefits,
+      taxable_pay as "taxablePay",
+      paye,
+      employee_uif as "employeeUif",
+      employer_uif as "employerUif",
+      sdl,
+      employer_cost as "employerCost",
+      annualized_taxable_pay as "annualizedTaxablePay",
+      annualized_tax as "annualizedTax",
+      income_source_code as "incomeSourceCode",
+      paye_source_code as "payeSourceCode",
+      uif_source_code as "uifSourceCode",
+      statutory_notes as "statutoryNotes",
+      net_pay as "netPay",
+      notes
+    from church_payroll_items
+    where run_id = $1 and church_id = $2
+    order by employee_name asc, created_at asc
+    `,
+    [runId, churchId]
+  );
+  return normalizePayrollRunRow(run, items);
+}
+
+router.get(
+  "/admin/payroll/member-options",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const limit = Math.min(Math.max(Number(req.query.limit || 250), 1), 500);
+      const search = normalizePayrollText(req.query.search, 120);
+      const hasVolunteerTerms =
+        (await hasDbColumn("volunteer_role_terms", "member_pk")) &&
+        (await hasDbColumn("church_ministries", "name")) &&
+        (await hasDbColumn("church_ministry_roles", "role_name"));
+
+      const volunteerJoinSql = hasVolunteerTerms
+        ? `
+        left join lateral (
+          select
+            count(*)::int as active_count,
+            string_agg(role_label, ', ' order by role_label) as volunteer_roles
+          from (
+            select distinct trim(concat_ws(' ', ministry.name, role.role_name)) as role_label
+            from volunteer_role_terms t
+            join church_ministries ministry on ministry.id = t.ministry_id and ministry.church_id = t.church_id
+            join church_ministry_roles role on role.id = t.ministry_role_id and role.church_id = t.church_id
+            where t.church_id = m.church_id
+              and t.member_pk = m.id
+              and t.status in ('ACTIVE', 'REVIEW_DUE')
+          ) active_roles
+        ) volunteer on true
+        `
+        : "";
+
+      const volunteerSelectSql = hasVolunteerTerms
+        ? `
+          coalesce(volunteer.active_count, 0)::int as "activeVolunteerRoles",
+          coalesce(volunteer.volunteer_roles, '') as "volunteerRoles",
+        `
+        : `
+          0::int as "activeVolunteerRoles",
+          ''::text as "volunteerRoles",
+        `;
+
+      const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'"];
+      const params = [churchId];
+      let idx = 2;
+      if (search) {
+        params.push(`%${search}%`);
+        where.push(
+          `(coalesce(m.full_name, '') ilike $${idx} or coalesce(m.email, '') ilike $${idx} or coalesce(m.phone, '') ilike $${idx} or coalesce(m.member_id, '') ilike $${idx})`
+        );
+        idx++;
+      }
+
+      const rows = await db.manyOrNone(
+        `
+        select
+          m.id,
+          m.member_id as "memberId",
+          m.full_name as "fullName",
+          m.phone,
+          m.email,
+          m.date_of_birth as "dateOfBirth",
+          lower(coalesce(m.role, 'member')) as role,
+          ${volunteerSelectSql}
+          m.created_at as "createdAt",
+          m.updated_at as "updatedAt"
+        from members m
+        ${volunteerJoinSql}
+        where ${where.join(" and ")}
+        order by
+          case
+            when ${hasVolunteerTerms ? "coalesce(volunteer.active_count, 0) > 0" : "false"} then 0
+            when lower(coalesce(m.role, 'member')) in ('admin','super','accountant','finance','pastor','volunteer','usher','teacher') then 1
+            else 2
+          end,
+          m.full_name asc nulls last,
+          m.created_at desc
+        limit $${idx}
+        `,
+        [...params, limit]
+      );
+
+      return res.json({
+        ok: true,
+        members: rows,
+        meta: { count: rows.length, returned: rows.length, limit },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Payroll member lookup is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/payroll/member-options] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/payroll",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const employees = await db.manyOrNone(
+        `
+        select
+          id,
+          member_id as "memberId",
+          employee_number as "employeeNumber",
+          full_name as "fullName",
+          id_number as "idNumber",
+          date_of_birth as "dateOfBirth",
+          email,
+          phone,
+          role_title as "roleTitle",
+          pay_type as "payType",
+          base_salary as "baseSalary",
+          bank_name as "bankName",
+          bank_account_holder as "bankAccountHolder",
+          bank_account_number as "bankAccountNumber",
+          bank_branch_code as "bankBranchCode",
+          bank_account_type as "bankAccountType",
+          bank_account_last4 as "bankAccountLast4",
+          tax_number as "taxNumber",
+          uif_number as "uifNumber",
+          paye_exempt as "payeExempt",
+          uif_exempt as "uifExempt",
+          sdl_exempt as "sdlExempt",
+          medical_dependants as "medicalDependants",
+          retirement_employee as "retirementEmployee",
+          status,
+          start_date as "startDate",
+          end_date as "endDate",
+          notes,
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        from church_payroll_employees
+        where church_id = $1
+        order by status asc, full_name asc
+        `,
+        [churchId]
+      );
+
+      const runRows = await db.manyOrNone(
+        `
+        select
+          id,
+          title,
+          period_start as "periodStart",
+          period_end as "periodEnd",
+          pay_date as "payDate",
+          tax_year as "taxYear",
+          status,
+          gross_total as "grossTotal",
+          deduction_total as "deductionTotal",
+          net_total as "netTotal",
+          paye_total as "payeTotal",
+          employee_uif_total as "employeeUifTotal",
+          employer_uif_total as "employerUifTotal",
+          sdl_total as "sdlTotal",
+          employer_cost_total as "employerCostTotal",
+          expense_id as "expenseId",
+          statutory_profile as "statutoryProfile",
+          notes,
+          approved_at as "approvedAt",
+          paid_at as "paidAt",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        from church_payroll_runs
+        where church_id = $1
+        order by period_end desc, created_at desc
+        limit 24
+        `,
+        [churchId]
+      );
+
+      const summary = await db.one(
+        `
+        select
+          coalesce(sum(case when status <> 'VOIDED' and date_trunc('month', pay_date) = date_trunc('month', current_date) then gross_total end),0)::numeric(14,2) as "grossThisMonth",
+          coalesce(sum(case when status <> 'VOIDED' and date_trunc('month', pay_date) = date_trunc('month', current_date) then net_total end),0)::numeric(14,2) as "netThisMonth",
+          count(*) filter (where status = 'DRAFT')::int as "draftRuns",
+          count(*) filter (where status = 'APPROVED')::int as "approvedRuns"
+        from church_payroll_runs
+        where church_id = $1
+        `,
+        [churchId]
+      );
+
+      return res.json({
+        ok: true,
+        employees: employees.map(normalizePayrollEmployeeRow),
+        runs: runRows.map((row) => normalizePayrollRunRow(row)),
+        summary: {
+          activeEmployees: employees.filter((row) => String(row.status || "").toUpperCase() === "ACTIVE").length,
+          grossThisMonth: Number(summary.grossThisMonth || 0),
+          netThisMonth: Number(summary.netThisMonth || 0),
+          draftRuns: Number(summary.draftRuns || 0),
+          approvedRuns: Number(summary.approvedRuns || 0),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Payroll is not available yet. Run migrations and retry.", code: "PAYROLL_NOT_READY" });
+      }
+      console.error("[admin/payroll] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/payroll/employees",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const fullName = normalizePayrollText(req.body?.fullName, 180);
+      const baseSalary = toCurrencyNumber(req.body?.baseSalary);
+      const payTypeRaw = String(req.body?.payType || "MONTHLY").trim().toUpperCase();
+      const payType = ["MONTHLY", "HOURLY", "STIPEND"].includes(payTypeRaw) ? payTypeRaw : "MONTHLY";
+      if (!fullName) return res.status(400).json({ error: "Employee name is required." });
+      if (!Number.isFinite(baseSalary) || baseSalary < 0) return res.status(400).json({ error: "Base salary must be zero or more." });
+      const memberId = UUID_REGEX.test(String(req.body?.memberId || "").trim()) ? String(req.body.memberId).trim() : null;
+      const idNumber = normalizePayrollText(req.body?.idNumber, 40);
+      const dateOfBirth = normalizePayrollDateOfBirth(req.body?.dateOfBirth, idNumber);
+      const row = await db.one(
+        `
+        insert into church_payroll_employees (
+          church_id, member_id, employee_number, full_name, id_number, date_of_birth, email, phone, role_title, pay_type,
+          base_salary, bank_name, bank_account_holder, bank_account_number, bank_branch_code, bank_account_type,
+          bank_account_last4, tax_number, uif_number, paye_exempt, uif_exempt, sdl_exempt, medical_dependants,
+          retirement_employee, start_date, notes, created_by, updated_by
+        ) values (
+          $1,$2,nullif($3,''),$4,nullif($5,''),$6,nullif($7,''),nullif($8,''),nullif($9,''),$10,
+          $11,nullif($12,''),nullif($13,''),nullif($14,''),nullif($15,''),nullif($16,''),
+          nullif($17,''),nullif($18,''),nullif($19,''),$20,$21,$22,$23,$24,$25,nullif($26,''),$27,$27
+        )
+        returning
+          id, member_id as "memberId", employee_number as "employeeNumber", full_name as "fullName",
+          id_number as "idNumber", date_of_birth as "dateOfBirth", email, phone, role_title as "roleTitle",
+          pay_type as "payType", base_salary as "baseSalary", bank_name as "bankName",
+          bank_account_holder as "bankAccountHolder", bank_account_number as "bankAccountNumber",
+          bank_branch_code as "bankBranchCode", bank_account_type as "bankAccountType",
+          bank_account_last4 as "bankAccountLast4", tax_number as "taxNumber", uif_number as "uifNumber",
+          paye_exempt as "payeExempt", uif_exempt as "uifExempt", sdl_exempt as "sdlExempt",
+          medical_dependants as "medicalDependants", retirement_employee as "retirementEmployee",
+          status, start_date as "startDate", end_date as "endDate", notes, created_at as "createdAt", updated_at as "updatedAt"
+        `,
+        [
+          churchId,
+          memberId,
+          normalizePayrollText(req.body?.employeeNumber, 80),
+          fullName,
+          idNumber,
+          dateOfBirth,
+          normalizePayrollText(req.body?.email, 180),
+          normalizePayrollText(req.body?.phone, 80),
+          normalizePayrollText(req.body?.roleTitle, 160),
+          payType,
+          baseSalary,
+          normalizePayrollText(req.body?.bankName, 120),
+          normalizePayrollText(req.body?.bankAccountHolder || fullName, 180),
+          normalizePayrollText(req.body?.bankAccountNumber, 40).replace(/\s+/g, ""),
+          normalizePayrollText(req.body?.bankBranchCode, 12).replace(/\D/g, "").slice(0, 8),
+          normalizePayrollText(req.body?.bankAccountType || "CURRENT", 40),
+          normalizePayrollText(req.body?.bankAccountLast4 || req.body?.bankAccountNumber, 40).replace(/\D/g, "").slice(-4),
+          normalizePayrollText(req.body?.taxNumber, 80),
+          normalizePayrollText(req.body?.uifNumber, 80),
+          toBoolean(req.body?.payeExempt) === true,
+          toBoolean(req.body?.uifExempt) === true,
+          toBoolean(req.body?.sdlExempt) === true,
+          Math.max(0, Math.floor(Number(req.body?.medicalDependants || 0))),
+          toCurrencyNumber(req.body?.retirementEmployee),
+          req.body?.startDate ? normalizePayrollDate(req.body.startDate, null) : null,
+          normalizePayrollText(req.body?.notes, 1000),
+          req.user.id,
+        ]
+      );
+      await db.none(
+        `insert into church_payroll_audit_logs (church_id, employee_id, action, actor_id, after_data) values ($1,$2,'EMPLOYEE_CREATE',$3,$4::jsonb)`,
+        [churchId, row.id, req.user.id, JSON.stringify(row)]
+      ).catch(() => null);
+      return res.status(201).json({ ok: true, employee: normalizePayrollEmployeeRow(row) });
+    } catch (err) {
+      console.error("[admin/payroll/employees] create error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.patch(
+  "/admin/payroll/employees/:employeeId",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const employeeId = String(req.params?.employeeId || "").trim();
+      if (!UUID_REGEX.test(employeeId)) return res.status(400).json({ error: "Valid employeeId is required." });
+      const fullName = normalizePayrollText(req.body?.fullName, 180);
+      const baseSalary = toCurrencyNumber(req.body?.baseSalary);
+      const statusRaw = String(req.body?.status || "ACTIVE").trim().toUpperCase();
+      const status = statusRaw === "INACTIVE" ? "INACTIVE" : "ACTIVE";
+      const payTypeRaw = String(req.body?.payType || "MONTHLY").trim().toUpperCase();
+      const payType = ["MONTHLY", "HOURLY", "STIPEND"].includes(payTypeRaw) ? payTypeRaw : "MONTHLY";
+      if (!fullName) return res.status(400).json({ error: "Employee name is required." });
+      if (!Number.isFinite(baseSalary) || baseSalary < 0) return res.status(400).json({ error: "Base salary must be zero or more." });
+      const before = await db.oneOrNone(`select * from church_payroll_employees where id=$1 and church_id=$2`, [employeeId, churchId]);
+      if (!before) return res.status(404).json({ error: "Payroll employee was not found." });
+      const idNumber = normalizePayrollText(req.body?.idNumber, 40);
+      const dateOfBirth = normalizePayrollDateOfBirth(req.body?.dateOfBirth, idNumber);
+      const row = await db.one(
+        `
+        update church_payroll_employees
+        set
+          employee_number = nullif($3,''),
+          full_name = $4,
+          id_number = nullif($5,''),
+          date_of_birth = $6,
+          email = nullif($7,''),
+          phone = nullif($8,''),
+          role_title = nullif($9,''),
+          pay_type = $10,
+          base_salary = $11,
+          bank_name = nullif($12,''),
+          bank_account_holder = nullif($13,''),
+          bank_account_number = nullif($14,''),
+          bank_branch_code = nullif($15,''),
+          bank_account_type = nullif($16,''),
+          bank_account_last4 = nullif($17,''),
+          tax_number = nullif($18,''),
+          uif_number = nullif($19,''),
+          paye_exempt = $20,
+          uif_exempt = $21,
+          sdl_exempt = $22,
+          medical_dependants = $23,
+          retirement_employee = $24,
+          status = $25,
+          notes = nullif($26,''),
+          end_date = $27,
+          updated_by = $28,
+          updated_at = now()
+        where id = $1 and church_id = $2
+        returning
+          id, member_id as "memberId", employee_number as "employeeNumber", full_name as "fullName",
+          id_number as "idNumber", date_of_birth as "dateOfBirth", email, phone, role_title as "roleTitle",
+          pay_type as "payType", base_salary as "baseSalary", bank_name as "bankName",
+          bank_account_holder as "bankAccountHolder", bank_account_number as "bankAccountNumber",
+          bank_branch_code as "bankBranchCode", bank_account_type as "bankAccountType",
+          bank_account_last4 as "bankAccountLast4", tax_number as "taxNumber", uif_number as "uifNumber",
+          paye_exempt as "payeExempt", uif_exempt as "uifExempt", sdl_exempt as "sdlExempt",
+          medical_dependants as "medicalDependants", retirement_employee as "retirementEmployee",
+          status, start_date as "startDate", end_date as "endDate", notes, created_at as "createdAt", updated_at as "updatedAt"
+        `,
+        [
+          employeeId,
+          churchId,
+          normalizePayrollText(req.body?.employeeNumber, 80),
+          fullName,
+          idNumber,
+          dateOfBirth,
+          normalizePayrollText(req.body?.email, 180),
+          normalizePayrollText(req.body?.phone, 80),
+          normalizePayrollText(req.body?.roleTitle, 160),
+          payType,
+          baseSalary,
+          normalizePayrollText(req.body?.bankName, 120),
+          normalizePayrollText(req.body?.bankAccountHolder || fullName, 180),
+          normalizePayrollText(req.body?.bankAccountNumber, 40).replace(/\s+/g, ""),
+          normalizePayrollText(req.body?.bankBranchCode, 12).replace(/\D/g, "").slice(0, 8),
+          normalizePayrollText(req.body?.bankAccountType || "CURRENT", 40),
+          normalizePayrollText(req.body?.bankAccountLast4 || req.body?.bankAccountNumber, 40).replace(/\D/g, "").slice(-4),
+          normalizePayrollText(req.body?.taxNumber, 80),
+          normalizePayrollText(req.body?.uifNumber, 80),
+          toBoolean(req.body?.payeExempt) === true,
+          toBoolean(req.body?.uifExempt) === true,
+          toBoolean(req.body?.sdlExempt) === true,
+          Math.max(0, Math.floor(Number(req.body?.medicalDependants || 0))),
+          toCurrencyNumber(req.body?.retirementEmployee),
+          status,
+          normalizePayrollText(req.body?.notes, 1000),
+          req.body?.endDate ? normalizePayrollDate(req.body.endDate, null) : null,
+          req.user.id,
+        ]
+      );
+      await db.none(
+        `insert into church_payroll_audit_logs (church_id, employee_id, action, actor_id, before_data, after_data) values ($1,$2,'EMPLOYEE_UPDATE',$3,$4::jsonb,$5::jsonb)`,
+        [churchId, employeeId, req.user.id, JSON.stringify(before), JSON.stringify(row)]
+      ).catch(() => null);
+      return res.json({ ok: true, employee: normalizePayrollEmployeeRow(row) });
+    } catch (err) {
+      console.error("[admin/payroll/employees] update error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/payroll/runs",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const periodStart = normalizePayrollDate(req.body?.periodStart);
+      const periodEnd = normalizePayrollDate(req.body?.periodEnd, periodStart);
+      const payDate = normalizePayrollDate(req.body?.payDate);
+      const taxYear = payrollTaxYearForDate(payDate);
+      const sdlEnabled = toBoolean(req.body?.sdlEnabled) === true;
+      if (periodEnd < periodStart) return res.status(400).json({ error: "Payroll period end must be after the start date." });
+      let itemInputs = Array.isArray(req.body?.items) ? req.body.items : [];
+      if (!itemInputs.length) {
+        const activeEmployees = await db.manyOrNone(
+          `
+          select
+            id as "employeeId",
+            full_name as "employeeName",
+            role_title as "roleTitle",
+            base_salary as "grossPay",
+            date_of_birth as "dateOfBirth",
+            paye_exempt as "payeExempt",
+            uif_exempt as "uifExempt",
+            sdl_exempt as "sdlExempt",
+            medical_dependants as "medicalDependants",
+            retirement_employee as "retirementEmployee"
+          from church_payroll_employees
+          where church_id=$1 and status='ACTIVE' and base_salary > 0
+          order by full_name asc
+          `,
+          [churchId]
+        );
+        itemInputs = activeEmployees;
+      }
+      const normalizedItems = itemInputs.map((item) => {
+        const grossPay = toCurrencyNumber(item?.grossPay ?? item?.amount ?? item?.baseSalary);
+        const deductions = toCurrencyNumber(item?.deductions);
+        const benefits = toCurrencyNumber(item?.benefits);
+        const netPay = Math.max(0, toCurrencyNumber(item?.netPay ?? grossPay - deductions));
+        return {
+          employeeId: UUID_REGEX.test(String(item?.employeeId || "").trim()) ? String(item.employeeId).trim() : null,
+          employeeName: normalizePayrollText(item?.employeeName || item?.fullName, 180),
+          roleTitle: normalizePayrollText(item?.roleTitle, 160),
+          dateOfBirth: item?.dateOfBirth || null,
+          payeExempt: item?.payeExempt === true,
+          uifExempt: item?.uifExempt === true,
+          sdlExempt: item?.sdlExempt === true,
+          medicalDependants: Number(item?.medicalDependants || 0),
+          retirementEmployee: toCurrencyNumber(item?.retirementEmployee),
+          grossPay,
+          deductions,
+          benefits,
+          netPay,
+          notes: normalizePayrollText(item?.notes, 1000),
+        };
+      }).filter((item) => item.employeeName && Number.isFinite(item.grossPay) && item.grossPay > 0);
+      if (!normalizedItems.length) return res.status(400).json({ error: "Add at least one payroll employee with gross pay." });
+
+      const grossTotal = normalizedItems.reduce((sum, item) => sum + item.grossPay, 0);
+      const statutoryItems = normalizedItems.map((item) => ({
+        ...item,
+        statutory: calculatePayrollStatutory(item, item, { taxYear, sdlEnabled }),
+      }));
+      const deductionTotal = statutoryItems.reduce((sum, item) => sum + item.statutory.totalEmployeeDeductions, 0);
+      const netTotal = statutoryItems.reduce((sum, item) => sum + item.statutory.netPay, 0);
+      const payeTotal = statutoryItems.reduce((sum, item) => sum + item.statutory.paye, 0);
+      const employeeUifTotal = statutoryItems.reduce((sum, item) => sum + item.statutory.employeeUif, 0);
+      const employerUifTotal = statutoryItems.reduce((sum, item) => sum + item.statutory.employerUif, 0);
+      const sdlTotal = statutoryItems.reduce((sum, item) => sum + item.statutory.sdl, 0);
+      const employerCostTotal = statutoryItems.reduce((sum, item) => sum + item.statutory.employerCost, 0);
+
+      const run = await db.tx(async (t) => {
+        const created = await t.one(
+          `
+          insert into church_payroll_runs (
+            church_id, title, period_start, period_end, pay_date, tax_year, gross_total, deduction_total, net_total,
+            paye_total, employee_uif_total, employer_uif_total, sdl_total, employer_cost_total, statutory_profile,
+            notes, created_by, updated_by
+          ) values (
+            $1,nullif($2,''),$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,nullif($16,''),$17,$17
+          )
+          returning id
+          `,
+          [
+            churchId,
+            normalizePayrollText(req.body?.title || `Payroll ${periodStart} to ${periodEnd}`, 180),
+            periodStart,
+            periodEnd,
+            payDate,
+            taxYear,
+            grossTotal,
+            deductionTotal,
+            netTotal,
+            payeTotal,
+            employeeUifTotal,
+            employerUifTotal,
+            sdlTotal,
+            employerCostTotal,
+            JSON.stringify({ taxYear, sdlEnabled, rulesLabel: payrollTaxRulesForYear(taxYear).label }),
+            normalizePayrollText(req.body?.notes, 1000),
+            req.user.id,
+          ]
+        );
+        for (const item of statutoryItems) {
+          const statutory = item.statutory;
+          await t.none(
+            `
+            insert into church_payroll_items (
+              church_id, run_id, employee_id, employee_name, role_title, gross_pay, deductions, benefits, taxable_pay,
+              paye, employee_uif, employer_uif, sdl, employer_cost, annualized_taxable_pay, annualized_tax,
+              income_source_code, paye_source_code, uif_source_code, statutory_notes, net_pay, notes
+            ) values ($1,$2,$3,$4,nullif($5,''),$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,nullif($20,''),$21,nullif($22,''))
+            `,
+            [
+              churchId,
+              created.id,
+              item.employeeId,
+              item.employeeName,
+              item.roleTitle,
+              statutory.grossPay,
+              statutory.totalEmployeeDeductions,
+              item.benefits,
+              statutory.taxablePay,
+              statutory.paye,
+              statutory.employeeUif,
+              statutory.employerUif,
+              statutory.sdl,
+              statutory.employerCost,
+              statutory.annualizedTaxablePay,
+              statutory.annualizedTax,
+              statutory.incomeSourceCode,
+              statutory.payeSourceCode,
+              statutory.uifSourceCode,
+              statutory.statutoryNotes,
+              statutory.netPay,
+              item.notes,
+            ]
+          );
+        }
+        await t.none(
+          `insert into church_payroll_audit_logs (church_id, run_id, action, actor_id, after_data) values ($1,$2,'RUN_CREATE',$3,$4::jsonb)`,
+          [churchId, created.id, req.user.id, JSON.stringify({ periodStart, periodEnd, payDate, taxYear, grossTotal, deductionTotal, netTotal, payeTotal, employeeUifTotal, employerUifTotal, sdlTotal })]
+        ).catch(() => null);
+        return loadPayrollRunWithItems(created.id, churchId, t);
+      });
+
+      return res.status(201).json({ ok: true, run });
+    } catch (err) {
+      console.error("[admin/payroll/runs] create error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/payroll/runs/:runId",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const runId = String(req.params?.runId || "").trim();
+      if (!UUID_REGEX.test(runId)) return res.status(400).json({ error: "Valid runId is required." });
+      const run = await loadPayrollRunWithItems(runId, churchId);
+      if (!run) return res.status(404).json({ error: "Payroll run was not found." });
+      return res.json({ ok: true, run });
+    } catch (err) {
+      console.error("[admin/payroll/runs] detail error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.patch(
+  "/admin/payroll/runs/:runId/approve",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const runId = String(req.params?.runId || "").trim();
+      if (!UUID_REGEX.test(runId)) return res.status(400).json({ error: "Valid runId is required." });
+      const before = await db.oneOrNone(`select * from church_payroll_runs where id=$1 and church_id=$2`, [runId, churchId]);
+      if (!before) return res.status(404).json({ error: "Payroll run was not found." });
+      if (before.status !== "DRAFT") return res.status(400).json({ error: "Only draft payroll runs can be approved." });
+      await db.none(
+        `
+        update church_payroll_runs
+        set status='APPROVED', approved_by=$3, approved_at=now(), updated_by=$3, updated_at=now()
+        where id=$1 and church_id=$2
+        `,
+        [runId, churchId, req.user.id]
+      );
+      const run = await loadPayrollRunWithItems(runId, churchId);
+      await db.none(
+        `insert into church_payroll_audit_logs (church_id, run_id, action, actor_id, before_data, after_data) values ($1,$2,'RUN_APPROVE',$3,$4::jsonb,$5::jsonb)`,
+        [churchId, runId, req.user.id, JSON.stringify(before), JSON.stringify(run)]
+      ).catch(() => null);
+      return res.json({ ok: true, run });
+    } catch (err) {
+      console.error("[admin/payroll/runs] approve error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.patch(
+  "/admin/payroll/runs/:runId/mark-paid",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const runId = String(req.params?.runId || "").trim();
+      if (!UUID_REGEX.test(runId)) return res.status(400).json({ error: "Valid runId is required." });
+      const result = await db.tx(async (t) => {
+        const before = await t.oneOrNone(`select * from church_payroll_runs where id=$1 and church_id=$2 for update`, [runId, churchId]);
+        if (!before) return { status: 404, error: "Payroll run was not found." };
+        if (before.status !== "APPROVED") return { status: 400, error: "Only approved payroll runs can be marked paid." };
+        let expenseId = before.expense_id || null;
+        if (!expenseId) {
+          const expense = await t.one(
+            `
+            insert into church_expenses (
+              church_id, amount, category, payee, description, reference, source, expense_date, notes,
+              status, approved_at, approved_by, created_by, updated_by
+            ) values (
+              $1,$2,'Payroll','Payroll',$3,$4,'PAYROLL',$5,$6,
+              'APPROVED',now(),$7,$7,$7
+            )
+            returning id
+            `,
+            [
+              churchId,
+              Number(before.employer_cost_total || before.gross_total || 0),
+              normalizePayrollText(before.title || "Payroll run", 180),
+              `PAYROLL-${String(runId).slice(0, 8).toUpperCase()}`,
+              before.pay_date,
+              `Payroll period ${before.period_start} to ${before.period_end}. Gross ${formatMoneyZar(before.gross_total)}. PAYE ${formatMoneyZar(before.paye_total)}. Employee UIF ${formatMoneyZar(before.employee_uif_total)}. Employer UIF ${formatMoneyZar(before.employer_uif_total)}. SDL ${formatMoneyZar(before.sdl_total)}. Net paid ${formatMoneyZar(before.net_total)}.`,
+              req.user.id,
+            ]
+          );
+          expenseId = expense.id;
+        }
+        await t.none(
+          `
+          update church_payroll_runs
+          set status='PAID', expense_id=$3, paid_by=$4, paid_at=now(), updated_by=$4, updated_at=now()
+          where id=$1 and church_id=$2
+          `,
+          [runId, churchId, expenseId, req.user.id]
+        );
+        const run = await loadPayrollRunWithItems(runId, churchId, t);
+        await t.none(
+          `insert into church_payroll_audit_logs (church_id, run_id, action, actor_id, before_data, after_data) values ($1,$2,'RUN_MARK_PAID',$3,$4::jsonb,$5::jsonb)`,
+          [churchId, runId, req.user.id, JSON.stringify(before), JSON.stringify(run)]
+        ).catch(() => null);
+        return { status: 200, run };
+      });
+      if (result.error) return res.status(result.status || 400).json({ error: result.error });
+      return res.json({ ok: true, run: result.run });
+    } catch (err) {
+      console.error("[admin/payroll/runs] mark paid error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/payroll/runs/:runId/payslips/:itemId/print",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const runId = String(req.params?.runId || "").trim();
+      const itemId = String(req.params?.itemId || "").trim();
+      if (!UUID_REGEX.test(runId) || !UUID_REGEX.test(itemId)) return res.status(400).send("Invalid payslip.");
+      const church = await db.oneOrNone(`select name from churches where id=$1`, [churchId]);
+      const run = await loadPayrollRunWithItems(runId, churchId);
+      if (!run) return res.status(404).send("Payroll run was not found.");
+      const item = run.items.find((row) => row.id === itemId);
+      if (!item) return res.status(404).send("Payslip was not found.");
+      const autoprint = ["1", "true", "yes"].includes(String(req.query.autoprint || "").toLowerCase());
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.send(`<!doctype html>
+<html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Payslip - ${escapeHtml(item.employeeName)}</title>
+<style>
+body{font-family:Inter,Arial,sans-serif;margin:0;background:#f7f7f5;color:#111}.sheet{max-width:820px;margin:32px auto;background:#fff;border:1px solid #ddd;border-radius:18px;padding:32px}.head{display:flex;justify-content:space-between;gap:24px;border-bottom:1px solid #eee;padding-bottom:18px}.k{color:#777;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.v{font-weight:800}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0}.box{border:1px solid #eee;border-radius:14px;padding:14px}.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}.total{border:1px solid #ddd;border-radius:14px;padding:16px}.total strong{display:block;font-size:22px}.line{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:9px 0}.note{margin-top:20px;color:#666;font-size:12px}@media print{body{background:#fff}.sheet{margin:0;max-width:none;border:0;border-radius:0}}</style>
+</head><body><main class="sheet">
+<div class="head"><div><div class="k">Payslip</div><h1>${escapeHtml(church?.name || "Church")}</h1></div><div><div class="k">Pay date</div><div class="v">${escapeHtml(formatDateIsoLike(run.payDate))}</div></div></div>
+<div class="grid">
+<div class="box"><div class="k">Employee</div><div class="v">${escapeHtml(item.employeeName)}</div><div>${escapeHtml(item.roleTitle || "")}</div></div>
+<div class="box"><div class="k">Period</div><div class="v">${escapeHtml(formatDateIsoLike(run.periodStart))} - ${escapeHtml(formatDateIsoLike(run.periodEnd))}</div><div>${escapeHtml(run.title || "")}</div></div>
+</div>
+<div class="totals">
+<div class="total"><div class="k">Gross pay</div><strong>${escapeHtml(formatMoneyZar(item.grossPay))}</strong></div>
+<div class="total"><div class="k">PAYE + UIF + deductions</div><strong>${escapeHtml(formatMoneyZar(item.deductions))}</strong></div>
+<div class="total"><div class="k">Net pay</div><strong>${escapeHtml(formatMoneyZar(item.netPay))}</strong></div>
+</div>
+<div class="grid">
+<div class="box"><div class="k">Employee deductions</div>
+<div class="line"><span>PAYE (${escapeHtml(item.payeSourceCode)})</span><strong>${escapeHtml(formatMoneyZar(item.paye))}</strong></div>
+<div class="line"><span>UIF (${escapeHtml(item.uifSourceCode)})</span><strong>${escapeHtml(formatMoneyZar(item.employeeUif))}</strong></div>
+<div class="line"><span>Other deductions</span><strong>${escapeHtml(formatMoneyZar(Math.max(0, item.deductions - item.paye - item.employeeUif)))}</strong></div>
+</div>
+<div class="box"><div class="k">Employer statutory cost</div>
+<div class="line"><span>Employer UIF</span><strong>${escapeHtml(formatMoneyZar(item.employerUif))}</strong></div>
+<div class="line"><span>SDL</span><strong>${escapeHtml(formatMoneyZar(item.sdl))}</strong></div>
+<div class="line"><span>Total employer cost</span><strong>${escapeHtml(formatMoneyZar(item.employerCost))}</strong></div>
+</div>
+</div>
+<p class="note">${escapeHtml(item.notes || "Generated by Churpay payroll.")}</p>
+</main><script>if(${JSON.stringify(autoprint)})setTimeout(()=>{try{window.print()}catch(e){}},250)</script></body></html>`);
+    } catch (err) {
+      console.error("[admin/payroll/payslip] print error", err?.message || err, err?.stack);
+      return res.status(500).send("Could not render payslip.");
+    }
+  }
+);
+
+router.get(
+  "/admin/payroll/runs/:runId/bank-batch.csv",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const runId = String(req.params?.runId || "").trim();
+      if (!UUID_REGEX.test(runId)) return res.status(400).send("Invalid payroll run.");
+      const run = await loadPayrollRunWithItems(runId, churchId);
+      if (!run) return res.status(404).send("Payroll run was not found.");
+      const rows = await db.manyOrNone(
+        `
+        select
+          i.employee_name as "employeeName",
+          i.net_pay as "netPay",
+          e.bank_name as "bankName",
+          e.bank_account_holder as "accountHolder",
+          e.bank_account_number as "accountNumber",
+          e.bank_branch_code as "branchCode",
+          e.bank_account_type as "accountType"
+        from church_payroll_items i
+        left join church_payroll_employees e on e.id = i.employee_id and e.church_id = i.church_id
+        where i.church_id=$1 and i.run_id=$2
+        order by i.employee_name asc
+        `,
+        [churchId, runId]
+      );
+      const header = ["employee_name", "account_holder", "bank_name", "branch_code", "account_number", "account_type", "amount", "reference"];
+      const lines = [header.map(csvEscape).join(",")];
+      rows.forEach((row) => {
+        lines.push([
+          row.employeeName,
+          row.accountHolder || row.employeeName,
+          row.bankName || "",
+          row.branchCode || "",
+          row.accountNumber || "",
+          row.accountType || "CURRENT",
+          toCurrencyNumber(row.netPay).toFixed(2),
+          `PAYROLL ${run.payDate}`,
+        ].map(csvEscape).join(","));
+      });
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="payroll-bank-batch-${run.payDate || runId}.csv"`);
+      return res.send(`${lines.join("\n")}\n`);
+    } catch (err) {
+      console.error("[admin/payroll/bank-batch] export error", err?.message || err, err?.stack);
+      return res.status(500).send("Could not export bank batch.");
+    }
+  }
+);
+
+router.post(
+  "/admin/payroll/emp201",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const month = normalizePayrollDate(req.body?.month || isoTodayDate()).slice(0, 7) + "-01";
+      const taxYear = payrollTaxYearForDate(month);
+      const dueDate = new Date(`${month}T00:00:00.000Z`);
+      dueDate.setUTCMonth(dueDate.getUTCMonth() + 1);
+      dueDate.setUTCDate(7);
+      const totals = await db.one(
+        `
+        select
+          coalesce(sum(paye_total),0)::numeric(14,2) as "payeTotal",
+          coalesce(sum(employee_uif_total),0)::numeric(14,2) as "employeeUifTotal",
+          coalesce(sum(employer_uif_total),0)::numeric(14,2) as "employerUifTotal",
+          coalesce(sum(sdl_total),0)::numeric(14,2) as "sdlTotal"
+        from church_payroll_runs
+        where church_id=$1
+          and status='PAID'
+          and date_trunc('month', pay_date) = $2::date
+        `,
+        [churchId, month]
+      );
+      const payeTotal = toCurrencyNumber(totals.payeTotal);
+      const employeeUifTotal = toCurrencyNumber(totals.employeeUifTotal);
+      const employerUifTotal = toCurrencyNumber(totals.employerUifTotal);
+      const sdlTotal = toCurrencyNumber(totals.sdlTotal);
+      const totalDue = toCurrencyNumber(payeTotal + employeeUifTotal + employerUifTotal + sdlTotal);
+      const row = await db.one(
+        `
+        insert into church_payroll_emp201_returns (
+          church_id, period_month, tax_year, paye_total, employee_uif_total, employer_uif_total, sdl_total, total_due, due_date, notes, created_by, updated_by
+        ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,nullif($10,''),$11,$11)
+        on conflict (church_id, period_month) do update set
+          tax_year=excluded.tax_year,
+          paye_total=excluded.paye_total,
+          employee_uif_total=excluded.employee_uif_total,
+          employer_uif_total=excluded.employer_uif_total,
+          sdl_total=excluded.sdl_total,
+          total_due=excluded.total_due,
+          due_date=excluded.due_date,
+          notes=excluded.notes,
+          updated_by=excluded.updated_by,
+          updated_at=now()
+        returning *
+        `,
+        [churchId, month, taxYear, payeTotal, employeeUifTotal, employerUifTotal, sdlTotal, totalDue, dueDate.toISOString().slice(0, 10), normalizePayrollText(req.body?.notes, 1000), req.user.id]
+      );
+      return res.json({ ok: true, emp201: row });
+    } catch (err) {
+      console.error("[admin/payroll/emp201] generate error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/payroll/emp201/:emp201Id/export.csv",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const emp201Id = String(req.params?.emp201Id || "").trim();
+      if (!UUID_REGEX.test(emp201Id)) return res.status(400).send("Invalid EMP201.");
+      const row = await db.oneOrNone(`select * from church_payroll_emp201_returns where id=$1 and church_id=$2`, [emp201Id, churchId]);
+      if (!row) return res.status(404).send("EMP201 was not found.");
+      const lines = [
+        ["period_month", "tax_year", "paye", "employee_uif", "employer_uif", "uif_total", "sdl", "eti", "total_due", "due_date", "prn", "status"].map(csvEscape).join(","),
+        [
+          row.period_month,
+          row.tax_year,
+          row.paye_total,
+          row.employee_uif_total,
+          row.employer_uif_total,
+          toCurrencyNumber(row.employee_uif_total) + toCurrencyNumber(row.employer_uif_total),
+          row.sdl_total,
+          row.eti_total,
+          row.total_due,
+          row.due_date,
+          row.prn || "",
+          row.status,
+        ].map(csvEscape).join(","),
+      ];
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="emp201-${String(row.period_month).slice(0, 10)}.csv"`);
+      return res.send(`${lines.join("\n")}\n`);
+    } catch (err) {
+      console.error("[admin/payroll/emp201] export error", err?.message || err, err?.stack);
+      return res.status(500).send("Could not export EMP201.");
+    }
+  }
+);
+
+router.post(
+  "/admin/payroll/tax-certificates/generate",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const taxYear = Number(req.body?.taxYear || PAYROLL_DEFAULT_TAX_YEAR);
+      const rows = await db.manyOrNone(
+        `
+        select
+          coalesce(i.employee_id::text, i.employee_name) as "employeeKey",
+          i.employee_id as "employeeId",
+          max(i.employee_name) as "employeeName",
+          coalesce(sum(i.gross_pay),0)::numeric(14,2) as "grossIncome",
+          coalesce(sum(i.taxable_pay),0)::numeric(14,2) as "taxableIncome",
+          coalesce(sum(i.paye),0)::numeric(14,2) as "payeTotal",
+          coalesce(sum(i.employee_uif),0)::numeric(14,2) as "employeeUifTotal",
+          coalesce(sum(i.employer_uif),0)::numeric(14,2) as "employerUifTotal",
+          coalesce(sum(i.sdl),0)::numeric(14,2) as "sdlTotal"
+        from church_payroll_items i
+        join church_payroll_runs r on r.id = i.run_id and r.church_id = i.church_id
+        where i.church_id=$1 and r.status='PAID' and r.tax_year=$2
+        group by coalesce(i.employee_id::text, i.employee_name), i.employee_id
+        order by max(i.employee_name)
+        `,
+        [churchId, taxYear]
+      );
+      const certificates = [];
+      for (const item of rows) {
+        const certificateNumber = `IRP5-${taxYear}-${String(item.employeeId || item.employeeKey).replace(/[^a-z0-9]/gi, "").slice(0, 10).toUpperCase()}`;
+        const cert = await db.one(
+          `
+          insert into church_payroll_tax_certificates (
+            church_id, employee_id, tax_year, certificate_type, certificate_number, employee_name,
+            gross_income, taxable_income, paye_total, employee_uif_total, employer_uif_total, sdl_total, data
+          ) values ($1,$2,$3,'IRP5',$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)
+          on conflict (church_id, employee_id, tax_year) do update set
+            certificate_number=excluded.certificate_number,
+            employee_name=excluded.employee_name,
+            gross_income=excluded.gross_income,
+            taxable_income=excluded.taxable_income,
+            paye_total=excluded.paye_total,
+            employee_uif_total=excluded.employee_uif_total,
+            employer_uif_total=excluded.employer_uif_total,
+            sdl_total=excluded.sdl_total,
+            data=excluded.data,
+            updated_at=now()
+          returning *
+          `,
+          [
+            churchId,
+            item.employeeId || null,
+            taxYear,
+            certificateNumber,
+            item.employeeName,
+            toCurrencyNumber(item.grossIncome),
+            toCurrencyNumber(item.taxableIncome),
+            toCurrencyNumber(item.payeTotal),
+            toCurrencyNumber(item.employeeUifTotal),
+            toCurrencyNumber(item.employerUifTotal),
+            toCurrencyNumber(item.sdlTotal),
+            JSON.stringify({ sourceCodes: { income: "3601", paye: "4102", uif: "4141" } }),
+          ]
+        );
+        certificates.push(cert);
+      }
+      return res.json({ ok: true, count: certificates.length, certificates });
+    } catch (err) {
+      console.error("[admin/payroll/tax-certificates] generate error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/payroll/tax-certificates/export.csv",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const taxYear = Number(req.query?.taxYear || PAYROLL_DEFAULT_TAX_YEAR);
+      const rows = await db.manyOrNone(
+        `
+        select certificate_type, certificate_number, employee_name, tax_year, gross_income, taxable_income,
+               paye_total, employee_uif_total, employer_uif_total, sdl_total, status
+        from church_payroll_tax_certificates
+        where church_id=$1 and tax_year=$2
+        order by employee_name asc
+        `,
+        [churchId, taxYear]
+      );
+      const header = ["certificate_type", "certificate_number", "employee_name", "tax_year", "income_3601", "taxable_income", "paye_4102", "uif_4141", "employer_uif", "sdl", "status"];
+      const lines = [header.map(csvEscape).join(",")];
+      rows.forEach((row) => {
+        lines.push([
+          row.certificate_type,
+          row.certificate_number,
+          row.employee_name,
+          row.tax_year,
+          row.gross_income,
+          row.taxable_income,
+          row.paye_total,
+          row.employee_uif_total,
+          row.employer_uif_total,
+          row.sdl_total,
+          row.status,
+        ].map(csvEscape).join(","));
+      });
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="payroll-tax-certificates-${taxYear}.csv"`);
+      return res.send(`${lines.join("\n")}\n`);
+    } catch (err) {
+      console.error("[admin/payroll/tax-certificates] export error", err?.message || err, err?.stack);
+      return res.status(500).send("Could not export tax certificates.");
+    }
+  }
+);
+
+router.get(
+  "/admin/payroll/tax-certificates/:certificateId/print",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const certificateId = String(req.params?.certificateId || "").trim();
+      if (!UUID_REGEX.test(certificateId)) return res.status(400).send("Invalid certificate.");
+      const church = await db.oneOrNone(`select name from churches where id=$1`, [churchId]);
+      const cert = await db.oneOrNone(`select * from church_payroll_tax_certificates where id=$1 and church_id=$2`, [certificateId, churchId]);
+      if (!cert) return res.status(404).send("Certificate was not found.");
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.send(`<!doctype html><html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>${escapeHtml(cert.certificate_type)} - ${escapeHtml(cert.employee_name)}</title>
+<style>body{font-family:Inter,Arial,sans-serif;background:#f7f7f5;margin:0;color:#111}.sheet{max-width:820px;margin:32px auto;background:#fff;border:1px solid #ddd;border-radius:18px;padding:32px}.head{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding-bottom:18px}.k{color:#777;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.v{font-weight:800}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:22px 0}.box{border:1px solid #eee;border-radius:14px;padding:14px}.line{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:9px 0}@media print{body{background:#fff}.sheet{margin:0;max-width:none;border:0;border-radius:0}}</style>
+</head><body><main class="sheet"><div class="head"><div><div class="k">Employee tax certificate</div><h1>${escapeHtml(cert.certificate_type)} / IT3(a)</h1><p>${escapeHtml(church?.name || "Church")}</p></div><div><div class="k">Certificate no.</div><div class="v">${escapeHtml(cert.certificate_number)}</div><div>Tax year ${escapeHtml(cert.tax_year)}</div></div></div>
+<div class="grid"><div class="box"><div class="k">Employee</div><div class="v">${escapeHtml(cert.employee_name)}</div></div><div class="box"><div class="k">Status</div><div class="v">${escapeHtml(cert.status)}</div></div></div>
+<div class="box"><div class="line"><span>Income source 3601</span><strong>${escapeHtml(formatMoneyZar(cert.gross_income))}</strong></div><div class="line"><span>Taxable income</span><strong>${escapeHtml(formatMoneyZar(cert.taxable_income))}</strong></div><div class="line"><span>PAYE source 4102</span><strong>${escapeHtml(formatMoneyZar(cert.paye_total))}</strong></div><div class="line"><span>UIF source 4141</span><strong>${escapeHtml(formatMoneyZar(cert.employee_uif_total))}</strong></div></div>
+<p class="k">Use this as a Churpay payroll certificate pack. Final SARS e@syFile submission must still be checked against the current SARS BRS before filing.</p>
+</main></body></html>`);
+    } catch (err) {
+      console.error("[admin/payroll/tax-certificates] print error", err?.message || err, err?.stack);
+      return res.status(500).send("Could not render certificate.");
     }
   }
 );
@@ -37645,6 +40088,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
             role.volunteer_app_sections as "roleAppSections",
             role.volunteer_alert_scope as "roleAlertScope",
             role.volunteer_alert_include_location as "roleAlertIncludeLocation",
+            role.responsibilities_template as "roleResponsibilitiesTemplate",
             role.member_terms_required as "roleTermsRequired",
             role.member_terms_version as "roleTermsVersion",
             role.member_terms_title as "roleTermsTitle",
@@ -38776,10 +41220,17 @@ router.get(
         select
           ministry.id as "ministryId",
           ministry.name as "ministryName",
+          t.id as "termId",
           t.member_pk as "memberPk",
           coalesce(nullif(btrim(member.full_name), ''), t.member_id, 'Volunteer') as "name",
           coalesce(t.role_type, 'MEMBER') as "roleType",
           role.role_name as "position",
+          t.start_date as "startDate",
+          t.end_date as "endDate",
+          t.term_length_months as "termLengthMonths",
+          t.member_terms_status as "memberTermsStatus",
+          t.member_terms_accepted_at as "memberTermsAcceptedAt",
+          t.member_terms_updated_at as "memberTermsUpdatedAt",
           count(service.id)::int as "checkins"
         from church_ministries ministry
         left join volunteer_role_terms t
@@ -38802,7 +41253,7 @@ router.get(
          and service.service_date < $3::date
         where ministry.church_id = $1
           and ministry.active = true
-        group by ministry.id, ministry.name, t.member_pk, member.full_name, t.member_id, t.role_type, role.role_name
+        group by ministry.id, ministry.name, t.id, t.member_pk, member.full_name, t.member_id, t.role_type, role.role_name, t.start_date, t.end_date, t.term_length_months, t.member_terms_status, t.member_terms_accepted_at, t.member_terms_updated_at
         order by ministry.name asc, lower(coalesce(nullif(btrim(member.full_name), ''), t.member_id, 'Volunteer')) asc
         `,
         [churchId, monthStart, nextMonthStart]
@@ -38836,9 +41287,16 @@ router.get(
         const team = teams.get(ministryId);
         if (!row.memberPk) continue;
         const person = {
+          termId: row.termId || null,
           memberPk: row.memberPk || null,
           name: row.name || "Volunteer",
           position: row.position || null,
+          startDate: row.startDate || null,
+          endDate: row.endDate || null,
+          termLengthMonths: Number(row.termLengthMonths || 0),
+          memberTermsStatus: normalizeVolunteerMemberTermsStatus(row.memberTermsStatus, "NOT_REQUIRED"),
+          memberTermsAcceptedAt: row.memberTermsAcceptedAt || null,
+          memberTermsUpdatedAt: row.memberTermsUpdatedAt || null,
           stars: starsFor(row.checkins),
           checkins: Number(row.checkins || 0),
           totalServices: servicesThisMonth,
@@ -38865,6 +41323,75 @@ router.get(
         return res.status(503).json({ error: "Volunteer teams are not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/ministry-teams] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/church-life/volunteer-member-options",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireVolunteersFeature,
+  requireChurchLifePermission("volunteers.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const limit = parseChurchLifeLimit(req.query?.limit, 300, 1000);
+      const search = String(req.query?.search || "").trim();
+      const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'"];
+      const params = [churchId];
+      let idx = 2;
+      if (search) {
+        params.push(`%${search}%`);
+        where.push(
+          `(coalesce(m.full_name, '') ilike $${idx} or coalesce(m.email, '') ilike $${idx} or coalesce(m.phone, '') ilike $${idx} or coalesce(m.member_id, '') ilike $${idx})`
+        );
+        idx += 1;
+      }
+      params.push(limit);
+      const rows = await db.manyOrNone(
+        `
+        select
+          m.id,
+          m.member_id as "memberId",
+          coalesce(nullif(btrim(m.full_name), ''), m.email, m.phone, m.member_id, 'Unnamed member') as "fullName",
+          m.email,
+          m.phone,
+          lower(coalesce(m.role, 'member')) as role,
+          coalesce(volunteer.active_count, 0)::int as "activeVolunteerRoles",
+          coalesce(volunteer.volunteer_roles, '') as "volunteerRoles"
+        from members m
+        left join lateral (
+          select
+            count(*)::int as active_count,
+            string_agg(role_label, ', ' order by role_label) as volunteer_roles
+          from (
+            select distinct trim(concat_ws(' ', ministry.name, role.role_name)) as role_label
+            from volunteer_role_terms t
+            join church_ministries ministry on ministry.id = t.ministry_id and ministry.church_id = t.church_id
+            join church_ministry_roles role on role.id = t.ministry_role_id and role.church_id = t.church_id
+            where t.church_id = m.church_id
+              and t.member_pk = m.id
+              and t.status in ('ACTIVE', 'REVIEW_DUE')
+          ) active_roles
+        ) volunteer on true
+        where ${where.join(" and ")}
+        order by
+          case when coalesce(volunteer.active_count, 0) > 0 then 0 else 1 end,
+          lower(coalesce(nullif(btrim(m.full_name), ''), m.email, m.phone, m.member_id, 'zzzz')) asc
+        limit $${idx}
+        `,
+        params
+      );
+      return res.json({ ok: true, members: rows, meta: { limit, search: search || null, returned: rows.length } });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Volunteer member options are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/volunteer-member-options] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -39083,6 +41610,7 @@ router.get(
           ministry.name as "ministryName",
           t.ministry_role_id as "ministryRoleId",
           role.role_name as "ministryRoleName",
+          coalesce(t.role_type, 'MEMBER') as "roleType",
           t.start_date as "startDate",
           t.end_date as "endDate",
           t.term_length_months as "termLengthMonths",
@@ -39106,6 +41634,7 @@ router.get(
           role.volunteer_app_sections as "roleAppSections",
           role.volunteer_alert_scope as "roleAlertScope",
           role.volunteer_alert_include_location as "roleAlertIncludeLocation",
+          role.responsibilities_template as "roleResponsibilitiesTemplate",
           role.member_terms_required as "roleTermsRequired",
           role.member_terms_version as "roleTermsVersion",
           role.member_terms_title as "roleTermsTitle",
@@ -39215,6 +41744,7 @@ router.get(
           role.volunteer_app_sections as "roleAppSections",
           role.volunteer_alert_scope as "roleAlertScope",
           role.volunteer_alert_include_location as "roleAlertIncludeLocation",
+          role.responsibilities_template as "roleResponsibilitiesTemplate",
           role.member_terms_required as "roleTermsRequired",
           role.member_terms_version as "roleTermsVersion",
           role.member_terms_title as "roleTermsTitle",
@@ -39300,6 +41830,7 @@ router.post(
       if (!endDate) return res.status(400).json({ error: "Unable to compute endDate from startDate/termLengthMonths." });
 
       const status = normalizeVolunteerTermStatus(req.body?.status, "ACTIVE");
+      const roleType = normalizeVolunteerRoleType(req.body?.roleType, "MEMBER");
       const endReason = normalizeVolunteerTermEndReason(req.body?.endReason);
       if (status === "ENDED" && !endReason) {
         return res.status(400).json({ error: "endReason is required when status is ENDED." });
@@ -39387,6 +41918,7 @@ router.post(
             member_id,
             ministry_id,
             ministry_role_id,
+            role_type,
             start_date,
             end_date,
             term_length_months,
@@ -39407,7 +41939,7 @@ router.post(
             updated_by
           )
           values (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,now(),$19,$20,$21::uuid,$21::uuid
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,now(),$20,$21,$22::uuid,$22::uuid
           )
           returning id
           `,
@@ -39417,6 +41949,7 @@ router.post(
             member.memberId || null,
             ministryRole.ministryId,
             ministryRole.id,
+            roleType,
             startDate,
             endDate,
             termLengthMonths,
@@ -39475,6 +42008,13 @@ router.post(
         return res.status(Number(err.statusCode) || 400).json({ error: err?.message || "Invalid request" });
       }
       if (err?.code === "23505") {
+        const constraint = String(err?.constraint || "");
+        if (constraint.includes("ministry_leader")) {
+          return res.status(409).json({ error: "This team already has an active leader." });
+        }
+        if (constraint.includes("ministry_deputy")) {
+          return res.status(409).json({ error: "This team already has an active deputy." });
+        }
         return res.status(409).json({ error: "Member already has an active role term for this ministry." });
       }
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -39512,7 +42052,7 @@ router.patch(
           ? normalizeVolunteerTermEndReason(current.endReason)
           : normalizeVolunteerTermEndReason(req.body?.endReason);
 
-      const startDate = parseChurchLifeDate(
+      const startDate = toChurchLifeIsoDate(
         typeof req.body?.startDate === "undefined" ? current.startDate : req.body?.startDate
       );
       if (!startDate) return res.status(400).json({ error: "startDate must be YYYY-MM-DD." });
@@ -39526,7 +42066,7 @@ router.patch(
 
       const requestedEndDateInput =
         typeof req.body?.endDate === "undefined" ? current.endDate : req.body?.endDate;
-      let endDate = requestedEndDateInput ? parseChurchLifeDate(requestedEndDateInput) : null;
+      let endDate = requestedEndDateInput ? toChurchLifeIsoDate(requestedEndDateInput) : null;
       if (requestedEndDateInput && !endDate) return res.status(400).json({ error: "endDate must be YYYY-MM-DD." });
       if (!endDate && (status === "ACTIVE" || status === "REVIEW_DUE")) {
         endDate = buildVolunteerTermDefaultEndDate(startDate, termLengthMonths);
@@ -40542,6 +43082,94 @@ router.get("/admin/cash-givings", requireStaff, requireAdminPortalTabsAny("trans
     return res.status(500).json({ error: "Internal server error" });
   }
 });
+
+router.post(
+  "/admin/cash-givings/bulk/confirm",
+  requireStaff,
+  requireAdminPortalTabsAny("transactions", "statements"),
+  async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+
+    const result = await db.one(
+      `
+      with updated as (
+      update payment_intents
+      set
+        status='CONFIRMED',
+        cash_verified_by_admin=true,
+        cash_verified_by=$1,
+        cash_verified_at=now(),
+        cash_verification_note=null,
+        updated_at=now()
+      where church_id=$2
+        and provider='cash'
+        and coalesce(cash_verified_by_admin,false)=false
+        and upper(coalesce(status,'')) = any($3)
+      returning amount
+      )
+      select
+        count(*)::int as count,
+        coalesce(sum(amount),0)::numeric as "totalAmount"
+      from updated
+      `,
+      [req.user.id, churchId, ["PREPARED", "RECORDED"]]
+    );
+
+    return res.json({ ok: true, count: Number(result.count || 0), totalAmount: toCurrencyNumber(result.totalAmount || 0) });
+  } catch (err) {
+    console.error("[admin/cash-givings] bulk confirm error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+  }
+);
+
+router.post(
+  "/admin/cash-givings/bulk/reject",
+  requireStaff,
+  requireAdminPortalTabsAny("transactions", "statements"),
+  async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+
+    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+    if (!note) return res.status(400).json({ error: "note is required when rejecting" });
+    const rejectionNote = note.slice(0, 500);
+
+    const result = await db.one(
+      `
+      with updated as (
+      update payment_intents
+      set
+        status='REJECTED',
+        cash_verified_by_admin=true,
+        cash_verified_by=$1,
+        cash_verified_at=now(),
+        cash_verification_note=$2,
+        updated_at=now()
+      where church_id=$3
+        and provider='cash'
+        and coalesce(cash_verified_by_admin,false)=false
+        and upper(coalesce(status,'')) = any($4)
+      returning amount
+      )
+      select
+        count(*)::int as count,
+        coalesce(sum(amount),0)::numeric as "totalAmount"
+      from updated
+      `,
+      [req.user.id, rejectionNote, churchId, ["PREPARED", "RECORDED"]]
+    );
+
+    return res.json({ ok: true, count: Number(result.count || 0), totalAmount: toCurrencyNumber(result.totalAmount || 0), note: rejectionNote });
+  } catch (err) {
+    console.error("[admin/cash-givings] bulk reject error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+  }
+);
 
 router.post(
   "/admin/cash-givings/:paymentIntentId/confirm",

@@ -157,6 +157,11 @@ Accepted preview formats:
 - dummy coded screen with fake data
 - static preview in the existing portal shell
 
+For native app work specifically:
+- `native-sample-brand-locked.html` is the locked visual reference
+- do not add interpretation beyond that sample
+- if code and preview differ, match the sample first
+
 Do not skip directly to a broad UI implementation when the user is still exploring layout or visual direction.
 
 ---

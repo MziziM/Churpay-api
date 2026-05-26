@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChurPay — PayPath inspiration applied</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  /* PayPath structure · ChurPay palette */
+  --teal:    #0BA896;
+  --teal-2:  #067E72;
+  --teal-bg: #E6F7F5;
+  --teal-10: rgba(11,168,150,0.10);
+
+  --ink:     #0F172A;
+  --mid:     #64748B;
+  --low:     #94A3B8;
+
+  --bg:      #FFFFFF;       /* PayPath canvas — pure white */
+  --soft:    #F5F7FA;       /* PayPath card surface */
+  --hairline:#EEF1F4;
+
+  --pos:     #16A34A;       /* received / confirmation */
+  --neg:     #E74C3C;       /* refund / failed */
+
+  --r-card:  24px;
+  --r-mid:   16px;
+  --r-pill:  999px;
+
+  --font: 'Inter', -apple-system, system-ui, sans-serif;
+}
+body {
+  background: #E2E8F0;
+  font-family: var(--font);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  font-feature-settings: 'cv11','ss01';
+}
+
+.v {
+  display:inline-block; width:18px; height:18px;
+  border:1.4px solid currentColor; border-right-color:transparent;
+  border-radius:50%; position:relative; transform:rotate(-30deg);
+}
+.v::after{
+  content:""; position:absolute; right:-2px; top:-1px;
+  width:7px; height:7px;
+  border-top:1.4px solid currentColor; border-right:1.4px solid currentColor;
+  transform:rotate(45deg);
+}
+.v.lg { width:28px; height:28px; border-width:1.7px; }
+.v.lg::after { width:11px; height:11px; border-top-width:1.7px; border-right-width:1.7px; }
+
+/* canvas */
+.canvas { max-width: 1320px; margin: 0 auto; padding: 56px 32px 80px; }
+.canvas-top { margin-bottom: 36px; display:flex; justify-content:space-between; align-items:flex-end; gap:32px; flex-wrap:wrap; }
+.canvas-top-l { max-width: 720px; }
+.wordmark { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); margin-bottom: 4px; display:flex; align-items:center; gap:8px; }
+.wordmark .v { color: var(--teal); }
+.wordmark span { color: var(--teal); }
+.canvas-label { font-size: 11px; font-weight: 600; letter-spacing: 0.10em; text-transform: uppercase; color: var(--low); margin-bottom: 14px; }
+.canvas-h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; line-height:1.1; margin-bottom: 8px; }
+.canvas-h1 em { font-style: normal; color: var(--teal); }
+.canvas-p { font-size: 14px; color: var(--mid); line-height: 1.55; max-width: 600px; }
+.legend { background: #fff; border-radius: 14px; padding: 14px 18px; min-width: 260px; max-width: 340px; box-shadow: 0 1px 0 rgba(0,0,0,0.04); }
+.legend-h { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--teal); margin-bottom: 10px; }
+.legend ul { list-style:none; display:flex; flex-direction:column; gap:6px; }
+.legend li { font-size: 11px; color: var(--mid); display:flex; gap:8px; align-items:flex-start; line-height: 1.45; }
+.legend li::before { content:""; flex-shrink:0; width:6px; height:6px; border-radius:50%; background: var(--teal); margin-top:6px; }
+
+.screens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 1080px) { .screens { grid-template-columns: repeat(2, 1fr); } }
+
+.col { display: flex; flex-direction: column; gap: 10px; }
+.col-label { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--low); }
+.col-label .src { color: var(--teal); margin-left: 8px; font-weight: 500; }
+
+/* phone */
+.phone {
+  background: var(--bg);
+  border-radius: 40px;
+  overflow: hidden;
+  border: 1px solid rgba(0,0,0,0.06);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.04), 0 12px 36px rgba(15,23,42,0.10), 0 32px 80px rgba(15,23,42,0.06);
+}
+.sb { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px 4px; font-size: 12px; font-weight: 700; letter-spacing: -0.01em; }
+.sb-icons svg { width: 13px; height: 13px; }
+
+/* common atoms */
+.icon-btn {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--soft);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--mid); flex-shrink:0;
+}
+.icon-btn svg { width: 16px; height: 16px; }
+.dot-badge { position:relative; }
+.dot-badge::after {
+  content:""; position:absolute; top:6px; right:6px;
+  width:7px; height:7px; border-radius:50%;
+  background: var(--neg); border: 1.5px solid #fff;
+}
+
+.section-title { font-size: 14px; font-weight: 700; letter-spacing: -0.015em; }
+.see-all { font-size: 12px; color: var(--mid); font-weight: 600; }
+
+/* ════════════ HOME ════════════ */
+.home-top {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 24px 18px;
+}
+.home-top-l { display: flex; align-items: center; gap: 12px; }
+.home-avatar {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: linear-gradient(135deg, #FDE2C9, #F6B999);
+  display:grid; place-items:center;
+  font-weight:700; font-size:13px; color:#7A4A2B; letter-spacing:-0.01em;
+}
+.home-greet { font-size: 11px; color: var(--mid); font-weight: 500; }
+.home-name  { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; margin-top: 1px; }
+.home-actions { display: flex; gap: 8px; }
+
+/* Hero balance — PayPath's Account Balance card */
+.balance {
+  margin: 0 16px; padding: 20px 24px 18px;
+  background: var(--soft);
+  border-radius: var(--r-card);
+  text-align: center;
+}
+.balance-eye { font-size: 11px; color: var(--mid); font-weight: 500; margin-bottom: 6px; }
+.balance-eye .vessel-tag {
+  display: inline-flex; align-items:center; gap:5px;
+  background: #fff; padding: 3px 10px; border-radius: 999px;
+  font-weight: 700; font-size: 10px; color: var(--teal);
+  letter-spacing: 0.04em; margin-left: 6px;
+}
+.balance-eye .vessel-tag .v { width:9px; height:9px; border-width:1.1px; }
+.balance-eye .vessel-tag .v::after { width:4px; height:4px; border-top-width:1.1px; border-right-width:1.1px; }
+
+.balance-amt {
+  font-size: 36px; font-weight: 800; letter-spacing: -0.045em; line-height: 1;
+  color: var(--ink);
+  font-feature-settings: 'tnum';
+  display:inline-flex; align-items:flex-start; gap:2px;
+}
+.balance-amt .currency { font-size: 14px; font-weight: 700; color: var(--mid); margin-top:.4em; }
+.balance-amt .cents { font-size: 16px; font-weight: 700; color: var(--low); margin-top:.55em; }
+
+/* 3 circular action buttons — PayPath's Withdraw/Transfer/Deposit */
+.actions-row {
+  display: flex; justify-content: center; gap: 28px;
+  margin-top: 16px;
+}
+.action-circle {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.action-circle-btn {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--teal); color: #fff;
+  display: grid; place-items: center;
+  box-shadow: 0 4px 10px rgba(11,168,150,0.30);
+}
+.action-circle-btn svg { width: 18px; height: 18px; }
+.action-circle-lbl { font-size: 11px; color: var(--mid); font-weight: 600; }
+
+/* Targeted funds — PayPath's "Targeted Savings" rings */
+.tf-block { margin-top: 22px; padding: 0 24px; }
+.tf-head {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 10px;
+}
+.tf-cards {
+  display: flex; gap: 10px;
+  overflow-x: auto; scrollbar-width: none;
+  margin: 0 -24px; padding: 4px 24px 4px;
+}
+.tf-cards::-webkit-scrollbar { display: none; }
+.tf-card {
+  flex-shrink: 0; min-width: 160px;
+  padding: 12px 12px 12px 8px;
+  background: var(--soft);
+  border-radius: 14px;
+  display: flex; align-items: center; gap: 10px;
+}
+.tf-ring {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: conic-gradient(var(--teal) 0% 63%, #DCE3EB 63% 100%);
+  position: relative; flex-shrink:0;
+}
+.tf-ring::before {
+  content: ""; position: absolute; inset: 4px;
+  background: var(--soft); border-radius: 50%;
+}
+.tf-ring-pct { position: relative; font-size: 10px; font-weight: 700; color: var(--ink); z-index: 1; font-feature-settings:'tnum'; }
+.tf-ring.r41 { background: conic-gradient(var(--teal) 0% 41%, #DCE3EB 41% 100%); }
+.tf-card-name { font-size: 11px; font-weight: 700; color: var(--ink); }
+.tf-card-goal { font-size: 10px; color: var(--mid); margin-top: 2px; font-weight: 500; font-feature-settings:'tnum'; }
+
+/* Recent transactions — PayPath list with circular icon */
+.tx-block { margin-top: 22px; padding: 0 24px; }
+.tx-head {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 6px;
+}
+.tx-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 0;
+}
+.tx-icon {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--teal-bg);
+  display: grid; place-items: center;
+  flex-shrink: 0;
+}
+.tx-icon svg { width: 14px; height: 14px; color: var(--teal); }
+.tx-row.refund .tx-icon { background: #FEE2E2; }
+.tx-row.refund .tx-icon svg { color: var(--neg); }
+.tx-body { flex: 1; min-width: 0; }
+.tx-fund { font-size: 13px; font-weight: 600; color: var(--ink); }
+.tx-when { font-size: 11px; color: var(--low); margin-top: 1px; }
+.tx-amt { font-size: 13px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); font-feature-settings:'tnum'; }
+
+/* bottom nav — 4 tabs, PayPath style */
+.bnav {
+  display: flex; justify-content: space-around; align-items: center;
+  padding: 14px 16px 22px; background: #fff;
+  border-top: 1px solid var(--hairline);
+  margin-top: 12px;
+}
+.bnav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+.bnav-item svg { width: 20px; height: 20px; }
+.bnav-item span { font-size: 10px; font-weight: 600; }
+.bnav-item.on svg, .bnav-item.on span { color: var(--teal); }
+.bnav-item.off svg, .bnav-item.off span { color: var(--low); }
+.bnav-item.on { position: relative; }
+.bnav-item.on::after {
+  content:""; position:absolute; top:-15px; left:50%; transform:translateX(-50%);
+  width: 6px; height: 6px; border-radius: 50%; background: var(--teal);
+}
+
+/* ════════════ FUNDS / WALLET ════════════ */
+.gen-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 24px 18px;
+}
+.gen-hd-title { font-size: 17px; font-weight: 700; letter-spacing: -0.025em; }
+
+/* Wallet card — fund as a credit-card-like tile */
+.fund-cards-wrap { padding: 0 16px; }
+.fund-card-stack {
+  position: relative; height: 152px;
+}
+.fund-card {
+  position: absolute; left: 0; right: 0;
+  background: linear-gradient(135deg, var(--teal) 0%, var(--teal-2) 100%);
+  border-radius: 18px;
+  padding: 18px 20px;
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(11,168,150,0.28);
+}
+.fund-card.peek { left: 32px; right: -18px; top: 12px; opacity: .55; transform: scale(0.96); background: linear-gradient(135deg, #2D62FA 0%, #1E40AF 100%); box-shadow: 0 6px 16px rgba(45,98,250,.20); }
+.fund-card.front { left: 0; right: 0; top: 0; }
+.fund-card-row { display: flex; justify-content: space-between; align-items: flex-start; }
+.fund-card-eye { font-size: 11px; opacity: .70; font-weight: 500; }
+.fund-card-name { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; margin-top: 2px; }
+.fund-card-amt {
+  font-size: 28px; font-weight: 800; letter-spacing: -0.04em;
+  margin-top: 22px; font-feature-settings:'tnum';
+  display:inline-flex; align-items:flex-start; gap:2px;
+}
+.fund-card-amt .currency { font-size: 12px; font-weight: 700; opacity: .75; margin-top:.4em; }
+.fund-card-amt .cents { font-size: 13px; font-weight: 700; opacity: .55; margin-top:.55em; }
+.fund-card-pulse {
+  width: 28px; height: 18px; border-radius: 5px;
+  background: rgba(255,255,255,.15);
+  display: grid; place-items: center;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.04em;
+}
+
+/* Analytics donut — PayPath's January 2023 chart */
+.analytics {
+  margin: 22px 16px 0;
+  padding: 18px 20px;
+  background: var(--soft);
+  border-radius: var(--r-card);
+}
+.analytics-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.analytics-title { font-size: 14px; font-weight: 700; letter-spacing: -0.015em; }
+.analytics-period { font-size: 11px; color: var(--mid); font-weight: 600; display:flex; align-items:center; gap:4px; }
+.analytics-period svg { width: 11px; height: 11px; }
+
+.analytics-grid {
+  display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: center;
+}
+.donut {
+  width: 110px; height: 110px; border-radius: 50%;
+  background: conic-gradient(
+    var(--teal) 0% 52%,
+    #2D62FA 52% 84%,
+    #FDE68A 84% 100%
+  );
+  position: relative;
+  display: grid; place-items: center;
+}
+.donut::before {
+  content: ""; position: absolute; inset: 14px;
+  background: var(--soft); border-radius: 50%;
+}
+.donut-label { position: relative; text-align: center; z-index: 1; }
+.donut-label .pct { font-size: 18px; font-weight: 800; letter-spacing: -0.025em; font-feature-settings:'tnum'; }
+.donut-label .lbl { font-size: 9px; color: var(--mid); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin-top: 1px; }
+
+.legend-list { display: flex; flex-direction: column; gap: 8px; }
+.legend-item { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+.legend-item-l { display: flex; align-items: center; gap: 8px; color: var(--mid); font-weight: 500; }
+.legend-item-l::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
+.legend-item.tithe .legend-item-l::before { background: var(--teal); }
+.legend-item.bldg  .legend-item-l::before { background: #2D62FA; }
+.legend-item.miss  .legend-item-l::before { background: #FDE68A; }
+.legend-item-r { font-weight: 700; color: var(--ink); font-feature-settings:'tnum'; }
+
+/* ════════════ TRANSACTIONS ════════════ */
+.tx-search {
+  margin: 0 24px 14px; padding: 10px 14px;
+  background: var(--soft); border-radius: var(--r-pill);
+  display: flex; align-items: center; gap: 8px;
+}
+.tx-search svg { width: 13px; height: 13px; color: var(--low); flex-shrink: 0; }
+.tx-search input { border: none; background: transparent; outline: none; flex: 1; font-size: 13px; color: var(--ink); font-family: inherit; }
+
+.tx-date-label { padding: 12px 24px 4px; font-size: 11px; font-weight: 700; color: var(--low); letter-spacing: 0.04em; }
+
+/* ════════════ PROFILE ════════════ */
+.profile-top {
+  padding: 6px 24px 22px;
+  display: flex; flex-direction: column; align-items: center;
+  position: relative;
+}
+.profile-top .icon-btn { position: absolute; right: 24px; top: 6px; }
+.profile-top .icon-btn.left { left: 24px; right: auto; }
+.profile-photo {
+  width: 80px; height: 80px; border-radius: 50%;
+  background: linear-gradient(135deg, #FDE2C9, #F6B999);
+  display:grid; place-items:center;
+  color: #7A4A2B; font-size: 26px; font-weight: 800; letter-spacing: -0.02em;
+  margin-top: 10px; margin-bottom: 12px;
+  border: 3px solid #fff; box-shadow: 0 0 0 1px var(--hairline);
+}
+.profile-name { font-size: 18px; font-weight: 800; letter-spacing: -0.025em; }
+
+.profile-detail-row {
+  margin: 16px 16px 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--soft); border-radius: var(--r-pill);
+}
+.profile-detail-l { display: flex; align-items: center; gap: 10px; }
+.profile-detail-badge {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--teal); color: #fff;
+  display: grid; place-items: center;
+  font-size: 11px; font-weight: 700; letter-spacing: -0.005em;
+}
+.profile-detail-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+.profile-detail-r svg { width: 13px; height: 13px; color: var(--low); }
+
+/* settings list — small circular icon containers, PayPath pattern */
+.settings { padding: 14px 16px 0; display: flex; flex-direction: column; gap: 4px; }
+.s-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+.s-row:hover { background: var(--soft); }
+.s-row-l { display: flex; align-items: center; gap: 12px; }
+.s-icon {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--teal-bg);
+  display: grid; place-items: center;
+  flex-shrink: 0;
+}
+.s-icon svg { width: 14px; height: 14px; color: var(--teal); }
+.s-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.s-row-r svg { width: 13px; height: 13px; color: var(--low); }
+
+.s-row.danger { padding: 16px 14px; border-top: 1px solid var(--hairline); margin-top: 10px; }
+.s-row.danger .s-icon { background: #FEE2E2; }
+.s-row.danger .s-icon svg { color: var(--neg); }
+.s-row.danger .s-name { color: var(--neg); }
+
+/* footer */
+.note {
+  margin-top: 56px; background: #fff; border-radius: var(--r-card);
+  padding: 24px 28px;
+}
+.note-title { font-size: 11px; font-weight: 700; letter-spacing: 0.10em; text-transform: uppercase; color: var(--teal); margin-bottom: 14px; }
+.principles { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+@media (max-width: 900px) { .principles { grid-template-columns: 1fr; } }
+.principle { padding: 14px 16px; background: var(--soft); border-radius: var(--r-mid); }
+.principle-head { font-size: 12px; font-weight: 700; color: var(--ink); margin-bottom: 4px; letter-spacing:-0.005em; }
+.principle-body { font-size: 11px; color: var(--mid); line-height: 1.55; }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <div class="canvas-top">
+    <div class="canvas-top-l">
+      <div class="wordmark"><span class="v"></span> Chur<span>Pay</span></div>
+      <div class="canvas-label">PayPath inspiration · ChurPay applied</div>
+      <h1 class="canvas-h1">Same structural <em>language.</em><br>Giving copy. Vessel C kept.</h1>
+      <p class="canvas-p">Pure-white canvas, big bold hero number, three circular action buttons under it, ring-progress fund cards, transaction rows with circular avatar icons, photo-led profile with pill-shaped settings — all of PayPath's structural moves, rebuilt for ChurPay with teal accent and giving-specific copy.</p>
+    </div>
+    <div class="legend">
+      <div class="legend-h">PayPath moves applied</div>
+      <ul>
+        <li>Hero balance card on soft-tinted surface, R 12,400 in display weight</li>
+        <li>Three circular teal buttons: Give · Tithe · History (was Withdraw / Transfer / Deposit)</li>
+        <li>Ring-progress cards on Funds — Building 63% of R 100,000, Missions 41%</li>
+        <li>Transaction rows with small circular icon avatars (teal for given, red for refunds)</li>
+        <li>Profile pill row + settings list with circular icon containers</li>
+        <li>Bottom nav: 4 tabs, dot indicator above active</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="screens">
+
+    <!-- ══ HOME ══ -->
+    <div class="col">
+      <div class="col-label">Home <span class="src">/ PayPath "Welcome Lizzie!"</span></div>
+      <div class="phone">
+
+        <div class="sb">
+          <span>9:41</span>
+          <div class="sb-icons"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="7" width="18" height="11" rx="2"/></svg></div>
+        </div>
+
+        <div class="home-top">
+          <div class="home-top-l">
+            <div class="home-avatar">SD</div>
+            <div>
+              <div class="home-greet">Good morning</div>
+              <div class="home-name">Sarah</div>
+            </div>
+          </div>
+          <div class="home-actions">
+            <div class="icon-btn dot-badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </div>
+            <div class="icon-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hero balance -->
+        <div class="balance">
+          <div class="balance-eye">
+            Total Given · 2025
+            <span class="vessel-tag"><span class="v"></span> CHURPAY</span>
+          </div>
+          <div class="balance-amt"><span class="currency">R</span>12,400<span class="cents">.00</span></div>
+
+          <div class="actions-row">
+            <div class="action-circle">
+              <div class="action-circle-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+              </div>
+              <div class="action-circle-lbl">Give</div>
+            </div>
+            <div class="action-circle">
+              <div class="action-circle-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </div>
+              <div class="action-circle-lbl">Tithe</div>
+            </div>
+            <div class="action-circle">
+              <div class="action-circle-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+              </div>
+              <div class="action-circle-lbl">History</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Targeted Funds — PayPath's Targeted Savings rings -->
+        <div class="tf-block">
+          <div class="tf-head">
+            <div class="section-title">Fund Goals</div>
+            <div class="see-all">See all</div>
+          </div>
+          <div class="tf-cards">
+            <div class="tf-card">
+              <div class="tf-ring"><div class="tf-ring-pct">63%</div></div>
+              <div>
+                <div class="tf-card-name">Building</div>
+                <div class="tf-card-goal">R 63,000<br>Goal: R 100,000</div>
+              </div>
+            </div>
+            <div class="tf-card">
+              <div class="tf-ring r41"><div class="tf-ring-pct">41%</div></div>
+              <div>
+                <div class="tf-card-name">Missions</div>
+                <div class="tf-card-goal">R 4,100<br>Goal: R 10,000</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent transactions -->
+        <div class="tx-block">
+          <div class="tx-head">
+            <div class="section-title">Recent</div>
+            <div class="see-all">See all</div>
+          </div>
+          <div class="tx-row">
+            <div class="tx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+            <div class="tx-body">
+              <div class="tx-fund">General Tithe</div>
+              <div class="tx-when">Today · 09:12</div>
+            </div>
+            <div class="tx-amt">R 800</div>
+          </div>
+          <div class="tx-row">
+            <div class="tx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+            <div class="tx-body">
+              <div class="tx-fund">Building Fund</div>
+              <div class="tx-when">28 Apr · 14:30</div>
+            </div>
+            <div class="tx-amt">R 1,200</div>
+          </div>
+          <div class="tx-row">
+            <div class="tx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+            <div class="tx-body">
+              <div class="tx-fund">Missions</div>
+              <div class="tx-when">20 Apr · 11:00</div>
+            </div>
+            <div class="tx-amt">R 400</div>
+          </div>
+        </div>
+
+        <div class="bnav">
+          <div class="bnav-item on"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></div>
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>History</span></div>
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><span>Funds</span></div>
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/></svg><span>Profile</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ FUNDS / WALLET ══ -->
+    <div class="col">
+      <div class="col-label">Funds <span class="src">/ PayPath "Wallet"</span></div>
+      <div class="phone">
+
+        <div class="sb"><span>9:41</span><div class="sb-icons"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="7" width="18" height="11" rx="2"/></svg></div></div>
+
+        <div class="gen-hd">
+          <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></div>
+          <div class="gen-hd-title">Funds</div>
+          <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></div>
+        </div>
+
+        <div class="fund-cards-wrap">
+          <div class="fund-card-stack">
+            <div class="fund-card peek">
+              <div class="fund-card-row">
+                <div>
+                  <div class="fund-card-eye">Building Fund</div>
+                  <div class="fund-card-name">63% of goal</div>
+                </div>
+                <div class="fund-card-pulse"><span class="v" style="color:#fff"></span></div>
+              </div>
+              <div class="fund-card-amt"><span class="currency">R</span>63,000<span class="cents">.00</span></div>
+            </div>
+            <div class="fund-card front">
+              <div class="fund-card-row">
+                <div>
+                  <div class="fund-card-eye">General Tithe · 2025</div>
+                  <div class="fund-card-name">You've given</div>
+                </div>
+                <div class="fund-card-pulse"><span class="v" style="color:#fff"></span></div>
+              </div>
+              <div class="fund-card-amt"><span class="currency">R</span>6,400<span class="cents">.00</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions-row" style="margin-top: 26px;">
+          <div class="action-circle">
+            <div class="action-circle-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+            </div>
+            <div class="action-circle-lbl">Give</div>
+          </div>
+          <div class="action-circle">
+            <div class="action-circle-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+            </div>
+            <div class="action-circle-lbl">Set goal</div>
+          </div>
+          <div class="action-circle">
+            <div class="action-circle-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+            </div>
+            <div class="action-circle-lbl">18A</div>
+          </div>
+        </div>
+
+        <div class="analytics">
+          <div class="analytics-hd">
+            <div class="analytics-title">Analytics</div>
+            <div class="analytics-period">January 2025
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+          </div>
+          <div class="analytics-grid">
+            <div class="donut">
+              <div class="donut-label">
+                <div class="pct">100%</div>
+                <div class="lbl">Given</div>
+              </div>
+            </div>
+            <div class="legend-list">
+              <div class="legend-item tithe">
+                <div class="legend-item-l">Tithe</div>
+                <div class="legend-item-r">52%</div>
+              </div>
+              <div class="legend-item bldg">
+                <div class="legend-item-l">Building</div>
+                <div class="legend-item-r">32%</div>
+              </div>
+              <div class="legend-item miss">
+                <div class="legend-item-l">Missions</div>
+                <div class="legend-item-r">16%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bnav">
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></div>
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>History</span></div>
+          <div class="bnav-item on"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="6" width="18" height="13" rx="2"/></svg><span>Funds</span></div>
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/></svg><span>Profile</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ TRANSACTIONS ══ -->
+    <div class="col">
+      <div class="col-label">History <span class="src">/ PayPath "Transactions"</span></div>
+      <div class="phone">
+
+        <div class="sb"><span>9:41</span><div class="sb-icons"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="7" width="18" height="11" rx="2"/></svg></div></div>
+
+        <div class="gen-hd">
+          <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></div>
+          <div class="gen-hd-title">Giving History</div>
+          <div style="width: 40px"></div>
+        </div>
+
+        <div class="tx-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input type="text" placeholder="Search any transaction" readonly>
+        </div>
+
+        <div class="tx-date-label">Today</div>
+        <div class="tx-block" style="margin-top:0; padding:0 24px;">
+          <div class="tx-row">
+            <div class="tx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+            <div class="tx-body">
+              <div class="tx-fund">General Tithe</div>
+              <div class="tx-when">Card · 09:12</div>
+            </div>
+            <div class="tx-amt">R 800<span style="font-size:9px;color:var(--low);font-weight:500">.00</span></div>
+          </div>
+        </div>
+
+        <div class="tx-date-label">Yesterday</div>
+        <div class="tx-block" style="margin-top:0; padding:0 24px;">
+          <div class="tx-row">
+            <div class="tx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+            <div class="tx-body">
+              <div class="tx-fund">Building Fund</div>
+              <div class="tx-when">EFT · 14:30</div>
+            </div>
+            <div class="tx-amt">R 1,200<span style="font-size:9px;color:var(--low);font-weight:500">.00</span></div>
+          </div>
+        </div>
+
+        <div class="tx-date-label">27/04/2025</div>
+        <div class="tx-block" style="margin-top:0; padding:0 24px;">
+          <div class="tx-row">
+            <div class="tx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+            <div class="tx-body">
+              <div class="tx-fund">Missions</div>
+              <div class="tx-when">Card · 11:00</div>
+            </div>
+            <div class="tx-amt">R 400<span style="font-size:9px;color:var(--low);font-weight:500">.00</span></div>
+          </div>
+          <div class="tx-row">
+            <div class="tx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+            <div class="tx-body">
+              <div class="tx-fund">General Tithe</div>
+              <div class="tx-when">Recurring · 10:55</div>
+            </div>
+            <div class="tx-amt">R 800<span style="font-size:9px;color:var(--low);font-weight:500">.00</span></div>
+          </div>
+          <div class="tx-row refund">
+            <div class="tx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12l7 7 7-7"/></svg></div>
+            <div class="tx-body">
+              <div class="tx-fund">Refund · Wrong fund</div>
+              <div class="tx-when">Admin reversal · 09:42</div>
+            </div>
+            <div class="tx-amt">R 200<span style="font-size:9px;color:var(--low);font-weight:500">.00</span></div>
+          </div>
+          <div class="tx-row">
+            <div class="tx-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+            <div class="tx-body">
+              <div class="tx-fund">Building Fund</div>
+              <div class="tx-when">Recurring · midnight</div>
+            </div>
+            <div class="tx-amt">R 600<span style="font-size:9px;color:var(--low);font-weight:500">.00</span></div>
+          </div>
+        </div>
+
+        <div class="bnav" style="margin-top:14px">
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></div>
+          <div class="bnav-item on"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></svg><span>History</span></div>
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="2"/></svg><span>Funds</span></div>
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"/></svg><span>Profile</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PROFILE ══ -->
+    <div class="col">
+      <div class="col-label">Profile <span class="src">/ PayPath "Lizzie Ayuba"</span></div>
+      <div class="phone">
+
+        <div class="sb"><span>9:41</span><div class="sb-icons"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="7" width="18" height="11" rx="2"/></svg></div></div>
+
+        <div class="profile-top">
+          <div class="icon-btn left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></div>
+          <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+
+          <div class="profile-photo">SD</div>
+          <div class="profile-name">Sarah Dlamini</div>
+        </div>
+
+        <div class="profile-detail-row">
+          <div class="profile-detail-l">
+            <div class="profile-detail-badge">SD</div>
+            <div class="profile-detail-name">Personal Details</div>
+          </div>
+          <div class="profile-detail-r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+        </div>
+
+        <div class="settings">
+          <div class="s-row">
+            <div class="s-row-l">
+              <div class="s-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg></div>
+              <div class="s-name">My Funds</div>
+            </div>
+            <div class="s-row-r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+          </div>
+          <div class="s-row">
+            <div class="s-row-l">
+              <div class="s-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><polyline points="21 4 21 12 13 12"/></svg></div>
+              <div class="s-name">Recurring Giving</div>
+            </div>
+            <div class="s-row-r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+          </div>
+          <div class="s-row">
+            <div class="s-row-l">
+              <div class="s-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+              <div class="s-name">Tax Certificates</div>
+            </div>
+            <div class="s-row-r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+          </div>
+          <div class="s-row">
+            <div class="s-row-l">
+              <div class="s-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>
+              <div class="s-name">Notifications</div>
+            </div>
+            <div class="s-row-r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+          </div>
+          <div class="s-row">
+            <div class="s-row-l">
+              <div class="s-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+              <div class="s-name">Privacy &amp; Security</div>
+            </div>
+            <div class="s-row-r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+          </div>
+          <div class="s-row">
+            <div class="s-row-l">
+              <div class="s-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+              <div class="s-name">Customer Support</div>
+            </div>
+            <div class="s-row-r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></div>
+          </div>
+          <div class="s-row danger">
+            <div class="s-row-l">
+              <div class="s-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div>
+              <div class="s-name">Log Out</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="height: 28px;"></div>
+
+        <div class="bnav">
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></div>
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>History</span></div>
+          <div class="bnav-item off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="13" rx="2"/></svg><span>Funds</span></div>
+          <div class="bnav-item on"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2" stroke="currentColor" stroke-width="0"/></svg><span>Profile</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="note">
+    <div class="note-title">Where I diverged from PayPath — and why</div>
+    <div class="principles">
+      <div class="principle">
+        <div class="principle-head">Two arrow colours, not three.</div>
+        <div class="principle-body">PayPath uses red ↑ for expenses and green ↓ for income — banking metaphor. ChurPay members don't have income inside the app; everything is a gift going out. So all rows use teal ↑ "given." Red is reserved for the rare refund row.</div>
+      </div>
+      <div class="principle">
+        <div class="principle-head">Goal rings ≠ savings goals.</div>
+        <div class="principle-body">PayPath's "Targeted Savings" rings track your own savings progress. ChurPay's rings track the <em>church's</em> goal — Building Fund 63% of R 100,000 — and the member's contribution to it. The pressure flips outward.</div>
+      </div>
+      <div class="principle">
+        <div class="principle-head">Profile detail row, kept.</div>
+        <div class="principle-body">PayPath's pill-shaped "LA · Personal Details" row is the cleanest pattern in the file — replaces a "Profile" header with a tap-target. Adopted as-is.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

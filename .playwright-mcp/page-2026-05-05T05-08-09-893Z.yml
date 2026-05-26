@@ -1,0 +1,148 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - generic [ref=e6]: C
+        - text: ChurPay
+      - generic [ref=e7]: Black and white only app direction
+    - paragraph [ref=e8]: "A strict monochrome system: white paper, black ink, no teal. It feels calmer and more premium, but less immediately ownable than the current teal-led ChurPay."
+  - generic [ref=e9]:
+    - generic [ref=e10]:
+      - generic [ref=e11]: Splash
+      - generic [ref=e12]:
+        - generic [ref=e14]: 9:41
+        - generic [ref=e17]:
+          - generic [ref=e18]: C
+          - generic [ref=e19]: churpay
+    - generic [ref=e21]:
+      - generic [ref=e22]: Give
+      - generic [ref=e23]:
+        - generic [ref=e25]: 9:41
+        - generic [ref=e27]:
+          - generic [ref=e28]:
+            - generic [ref=e29]:
+              - generic [ref=e30]: Good morning
+              - generic [ref=e31]: Sarah Dlamini
+            - generic [ref=e32]: ⌕
+          - generic [ref=e33]:
+            - generic [ref=e34]:
+              - generic [ref=e35]: Total given
+              - generic [ref=e36]: "2026"
+            - generic [ref=e37]: R12,400
+            - generic [ref=e38]:
+              - generic [ref=e39]: R 2,400 this month
+              - generic [ref=e40]: ·
+              - generic [ref=e41]: 47 gifts
+          - generic [ref=e42]:
+            - generic [ref=e43]: Give Now
+            - generic [ref=e44]: →
+          - generic [ref=e45]:
+            - generic [ref=e46]: Recent giving
+            - generic [ref=e47]: All
+          - generic [ref=e48]:
+            - generic [ref=e49]:
+              - generic [ref=e51]: TitheToday · Card
+              - generic [ref=e52]: R 800
+            - generic [ref=e53]:
+              - generic [ref=e55]: Building Fund28 Apr · EFT
+              - generic [ref=e56]: R 1,200
+            - generic [ref=e57]:
+              - generic [ref=e59]: Special Offering20 Apr · Card
+              - generic [ref=e60]: R 400
+        - navigation [ref=e61]:
+          - generic [ref=e62]:
+            - text: $
+            - text: Give
+          - generic [ref=e63]:
+            - text: ⌂
+            - text: Church
+          - generic [ref=e64]:
+            - text: ○
+            - text: Profile
+    - generic [ref=e65]:
+      - generic [ref=e66]: Giving amount
+      - generic [ref=e67]:
+        - generic [ref=e69]: 9:41
+        - generic [ref=e71]:
+          - generic [ref=e72]:
+            - generic [ref=e73]: ‹
+            - generic [ref=e74]: Give
+          - generic [ref=e75]:
+            - generic [ref=e76]: Fund
+            - generic [ref=e77]:
+              - generic [ref=e78]: Tithe
+              - generic [ref=e79]: ⌄
+          - generic [ref=e81]:
+            - generic [ref=e82]: Amount
+            - generic [ref=e83]: R800
+          - generic [ref=e84]:
+            - generic [ref=e85]: Once
+            - generic [ref=e86]: Weekly
+            - generic [ref=e87]: Monthly
+          - generic [ref=e88]:
+            - generic [ref=e89]: "1"
+            - generic [ref=e90]: "2"
+            - generic [ref=e91]: "3"
+            - generic [ref=e92]: "4"
+            - generic [ref=e93]: "5"
+            - generic [ref=e94]: "6"
+            - generic [ref=e95]: "7"
+            - generic [ref=e96]: "8"
+            - generic [ref=e97]: "9"
+            - generic [ref=e99]: "0"
+            - generic [ref=e100]: ⌫
+          - generic [ref=e101]:
+            - text: Confirm Gift
+            - generic [ref=e102]: R 800
+    - generic [ref=e103]:
+      - generic [ref=e104]: Profile
+      - generic [ref=e105]:
+        - generic [ref=e107]: 9:41
+        - generic [ref=e109]:
+          - generic [ref=e110]:
+            - generic [ref=e111]: Profile
+            - generic [ref=e112]: (o)
+          - generic [ref=e113]:
+            - generic [ref=e114]: SD
+            - generic [ref=e115]:
+              - generic [ref=e116]: Sarah Dlamini
+              - generic [ref=e117]: Grace Fellowship · Cape Town
+          - generic [ref=e118]:
+            - generic [ref=e119]:
+              - strong [ref=e120]: R 12,400
+              - text: Given
+            - generic [ref=e121]:
+              - strong [ref=e122]: "47"
+              - text: Gifts
+            - generic [ref=e123]:
+              - strong [ref=e124]: 2 yr
+              - text: Member
+          - generic [ref=e125]:
+            - generic [ref=e126]: Account
+            - generic [ref=e127]:
+              - generic [ref=e128]: Personal details
+              - generic [ref=e129]: ›
+            - generic [ref=e130]:
+              - generic [ref=e131]: Recurring giving
+              - generic [ref=e132]: 2 active ›
+            - generic [ref=e133]:
+              - generic [ref=e134]: Tax certificates
+              - generic [ref=e135]: Section 18A ›
+          - generic [ref=e136]:
+            - generic [ref=e137]: Preferences
+            - generic [ref=e138]:
+              - generic [ref=e139]: Notifications
+              - generic [ref=e140]: ›
+            - generic [ref=e141]:
+              - generic [ref=e142]: Privacy & security
+              - generic [ref=e143]: ›
+        - navigation [ref=e144]:
+          - generic [ref=e145]:
+            - text: $
+            - text: Give
+          - generic [ref=e146]:
+            - text: ⌂
+            - text: Church
+          - generic [ref=e147]:
+            - text: ○
+            - text: Profile

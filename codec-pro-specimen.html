@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Codec Pro Regular — what's actually inside the file</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ── load the local font file ── */
+  @font-face {
+    font-family: "Codec Pro";
+    src: url("./codec-pro-specimen.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
+    font-display: block;
+  }
+
+  /* ── tokens ── */
+  :root{
+    --teal:    #0BA896;
+    --teal-dk: #08907F;
+    --teal-lt: rgba(11,168,150,0.10);
+    --ink:     #0C0C0C;
+    --bg:      #FAFAF9;
+    --card:    #FFFFFF;
+    --fg-mid:  rgba(12,12,12,0.62);
+    --fg-low:  rgba(12,12,12,0.40);
+    --border:  rgba(12,12,12,0.07);
+    --line:    rgba(12,12,12,0.05);
+    --warn:    #C8472E;
+    --warn-bg: rgba(200,71,46,0.08);
+    --good:    #0BA896;
+    --good-bg: rgba(11,168,150,0.10);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.55;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:64px 32px 120px}
+  ::selection{background:var(--teal);color:#fff}
+
+  .specimen{font-family:"Codec Pro",sans-serif}
+
+  /* hero */
+  h1{font-size:clamp(40px,5vw,72px);line-height:1;letter-spacing:-0.04em;margin:0;font-weight:700}
+  h1 em{color:var(--teal);font-style:normal}
+  .lede{margin-top:24px;color:var(--fg-mid);font-size:17px;line-height:1.65;max-width:680px}
+  .kicker{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;
+    letter-spacing:0.18em;text-transform:uppercase;color:var(--teal);
+    font-weight:600;margin-bottom:18px;display:inline-flex;align-items:center;gap:10px;
+  }
+  .kicker::before{content:"";width:24px;height:1px;background:var(--teal)}
+
+  /* sections */
+  section{margin-top:80px;padding-top:48px;border-top:1px solid var(--border)}
+  section h2{font-size:28px;font-weight:700;letter-spacing:-0.025em;margin:0}
+  section .section-lede{margin:14px 0 36px;color:var(--fg-mid);font-size:15px;max-width:680px}
+
+  /* metadata table */
+  .meta-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .meta-card{
+    background:var(--card);border:1px solid var(--border);border-radius:14px;
+    padding:24px 28px;
+  }
+  .meta-card h3{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;
+    letter-spacing:0.10em;text-transform:uppercase;color:var(--fg-low);
+    font-weight:600;margin:0 0 14px;
+  }
+  .meta-card dl{margin:0;display:flex;flex-direction:column;gap:8px}
+  .meta-card dl div{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .meta-card dl div:last-child{border-bottom:0}
+  .meta-card dt{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--fg-mid)}
+  .meta-card dd{margin:0;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink);font-weight:500;text-align:right}
+  .meta-card dd em{color:var(--teal);font-style:normal;font-weight:600}
+
+  /* full alphabet */
+  .alphabet-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:48px}
+  .alpha-row{margin-bottom:14px;line-height:1;letter-spacing:-0.025em;color:var(--ink)}
+  .alpha-row.size-1{font-size:160px;letter-spacing:-0.05em}
+  .alpha-row.size-2{font-size:64px;margin-top:32px}
+  .alpha-row.size-3{font-size:32px;margin-top:14px}
+  .alpha-row.size-4{font-size:18px;margin-top:14px;line-height:1.5;color:var(--fg-mid);letter-spacing:-0.005em}
+  .alpha-grid{
+    display:grid;grid-template-columns:repeat(8,1fr);gap:10px;
+    margin-top:36px;padding-top:36px;border-top:1px solid var(--line);
+  }
+  .alpha-cell{
+    background:var(--bg);border:1px solid var(--border);border-radius:10px;
+    aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;
+    font-size:36px;letter-spacing:-0.02em;color:var(--ink);
+  }
+
+  /* size scale */
+  .scale-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:40px 48px}
+  .scale-row{display:flex;align-items:baseline;gap:32px;padding:18px 0;border-bottom:1px solid var(--line)}
+  .scale-row:last-child{border-bottom:0}
+  .scale-meta{
+    flex:0 0 100px;font-family:'IBM Plex Mono',monospace;font-size:11px;
+    color:var(--fg-low);letter-spacing:0.06em;font-weight:500;
+  }
+  .scale-text{flex:1;line-height:1;color:var(--ink);letter-spacing:-0.025em}
+
+  /* features panel */
+  .feats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .feat-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:26px 24px}
+  .feat-tag{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;
+    letter-spacing:0.10em;text-transform:uppercase;color:var(--teal);
+    font-weight:600;margin-bottom:8px;
+  }
+  .feat-card h4{font-size:14px;font-weight:700;letter-spacing:-0.015em;margin:0 0 14px;color:var(--ink)}
+  .feat-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .feat-side{
+    background:var(--bg);border:1px solid var(--border);border-radius:10px;
+    padding:18px 14px;text-align:center;font-size:28px;line-height:1;color:var(--ink);
+    letter-spacing:-0.015em;min-height:80px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .feat-side small{
+    display:block;font-family:'IBM Plex Mono',monospace;font-size:9px;
+    color:var(--fg-low);letter-spacing:0.10em;text-transform:uppercase;
+    font-weight:600;margin-top:8px;
+  }
+  .feat-card p{font-size:12.5px;color:var(--fg-mid);line-height:1.55;margin:14px 0 0}
+  .feat-card p b{color:var(--ink);font-weight:600}
+
+  /* feature toggles using OpenType features */
+  .ot-tnum  { font-feature-settings: "tnum" 1, "lnum" 1; font-variant-numeric: tabular-nums lining-nums; }
+  .ot-pnum  { font-feature-settings: "pnum" 1; font-variant-numeric: proportional-nums; }
+  .ot-onum  { font-feature-settings: "onum" 1; font-variant-numeric: oldstyle-nums; }
+  .ot-zero  { font-feature-settings: "zero" 1, "tnum" 1; font-variant-numeric: slashed-zero tabular-nums; }
+  .ot-nozero{ font-feature-settings: "tnum" 1; font-variant-numeric: tabular-nums; }
+  .ot-smcp  { font-feature-settings: "smcp" 1; font-variant-caps: small-caps; }
+  .ot-c2sc  { font-feature-settings: "c2sc" 1, "smcp" 1; font-variant-caps: all-small-caps; }
+  .ot-frac  { font-feature-settings: "frac" 1; }
+  .ot-sups  { font-feature-settings: "sups" 1; }
+  .ot-subs  { font-feature-settings: "subs" 1; }
+  .ot-case  { font-feature-settings: "case" 1; }
+  .ot-dlig  { font-feature-settings: "dlig" 1; }
+  .ot-ss01  { font-feature-settings: "ss01" 1; }
+  .ot-ss02  { font-feature-settings: "ss02" 1; }
+  .ot-ss03  { font-feature-settings: "ss03" 1; }
+  .ot-ss04  { font-feature-settings: "ss04" 1; }
+  .ot-ss05  { font-feature-settings: "ss05" 1; }
+  .ot-ss06  { font-feature-settings: "ss06" 1; }
+  .ot-ss07  { font-feature-settings: "ss07" 1; }
+  .ot-ss08  { font-feature-settings: "ss08" 1; }
+  .ot-ss09  { font-feature-settings: "ss09" 1; }
+  .ot-ss10  { font-feature-settings: "ss10" 1; }
+
+  /* fintech demo: real R-amount columns */
+  .ledger-demo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .ledger-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:28px}
+  .ledger-card .label{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;
+    letter-spacing:0.10em;color:var(--fg-low);text-transform:uppercase;
+    font-weight:600;margin-bottom:18px;display:flex;justify-content:space-between;
+  }
+  .ledger-card .label .verdict{padding:3px 8px;border-radius:4px;font-size:10px}
+  .ledger-card .label .verdict.bad{background:var(--warn-bg);color:var(--warn)}
+  .ledger-card .label .verdict.good{background:var(--good-bg);color:var(--good)}
+  .ledger-card .row{
+    display:flex;justify-content:space-between;
+    font-size:16px;padding:9px 0;border-bottom:1px dashed var(--line);
+    color:var(--ink);letter-spacing:-0.005em;
+  }
+  .ledger-card .row:last-child{border-bottom:0}
+  .ledger-card .row .name{color:var(--fg-mid)}
+
+  /* stylistic sets specimen */
+  .ss-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .ss-card{
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:18px 22px;display:flex;align-items:center;gap:18px;
+  }
+  .ss-card .tag{
+    flex-shrink:0;font-family:'IBM Plex Mono',monospace;font-size:11px;
+    letter-spacing:0.06em;color:var(--teal);font-weight:600;width:50px;
+  }
+  .ss-card .sample{
+    font-size:32px;line-height:1;flex:1;color:var(--ink);
+    letter-spacing:-0.02em;
+  }
+  .ss-card .vs{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--fg-low);font-weight:500}
+  .ss-card.ref .sample{color:var(--fg-low)}
+
+  /* recipes */
+  .recipe{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:32px 36px;margin-top:14px}
+  .recipe h4{font-size:16px;font-weight:700;letter-spacing:-0.018em;margin:0 0 6px}
+  .recipe .where{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--teal);font-weight:600;letter-spacing:0.06em;margin-bottom:18px}
+  .recipe .pair-block{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0 6px}
+  .recipe code{
+    display:block;background:var(--bg);border:1px solid var(--border);border-radius:8px;
+    padding:14px 16px;font-family:'IBM Plex Mono',monospace;font-size:12px;
+    color:var(--ink);line-height:1.65;overflow-x:auto;
+  }
+  .recipe code .com{color:var(--fg-low)}
+  .recipe code .key{color:var(--teal-dk)}
+  .recipe p{font-size:13.5px;color:var(--fg-mid);line-height:1.65;margin:14px 0 0}
+
+  /* summary */
+  .sum-strip{
+    background:var(--ink);color:#fff;border-radius:24px;padding:56px 48px;
+    margin-top:64px;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start;
+    position:relative;overflow:hidden;
+  }
+  .sum-strip::before{
+    content:"";position:absolute;inset:0;
+    background:radial-gradient(ellipse 60% 50% at 80% 30%, rgba(11,168,150,0.20), transparent 60%);
+    pointer-events:none;
+  }
+  .sum-strip > *{position:relative;z-index:2}
+  .sum-strip h2{color:#fff;font-size:32px;letter-spacing:-0.03em;font-weight:700;margin:0 0 14px}
+  .sum-strip h2 em{color:var(--teal);font-style:italic;font-weight:600}
+  .sum-strip p{color:rgba(255,255,255,0.62);font-size:14px;line-height:1.65;margin:0}
+  .sum-strip ul{margin:0;padding:0;list-style:none}
+  .sum-strip li{padding:14px 0;border-bottom:1px solid rgba(255,255,255,0.10);font-size:14px;display:flex;gap:14px}
+  .sum-strip li:last-child{border-bottom:0}
+  .sum-strip li b{color:var(--teal);font-weight:600;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.06em;flex-shrink:0;width:48px;padding-top:2px}
+
+  @media (max-width:880px){
+    .meta-grid,.feats,.ledger-demo,.ss-grid,.recipe .pair-block,.sum-strip{grid-template-columns:1fr}
+    .alpha-grid{grid-template-columns:repeat(4,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- ── HERO ── -->
+  <div class="kicker">Type specimen · what's actually in the .ttf</div>
+  <h1 class="specimen">Codec Pro Regular —<br/><em>professional-grade.</em></h1>
+  <p class="lede">Cosimo Lorenzo Pancini &amp; Francesco Canovaro, 2019. 1,793 glyphs. Full GPOS kerning. Thirty-seven OpenType features including tabular figures, slashed zero, small caps, fractions, and ten stylistic sets. This is not a hobby font — it's a fully-spec'd brand face missing only its heavier weights.</p>
+
+  <!-- ── 1. METADATA ── -->
+  <section>
+    <h2>What's inside the file.</h2>
+    <p class="section-lede">From the font's own <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal);padding:2px 6px;border-radius:3px;font-size:12px">name</code>, <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal);padding:2px 6px;border-radius:3px;font-size:12px">OS/2</code>, and <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal);padding:2px 6px;border-radius:3px;font-size:12px">GSUB</code> tables.</p>
+
+    <div class="meta-grid">
+      <div class="meta-card">
+        <h3>Identity</h3>
+        <dl>
+          <div><dt>Family</dt><dd>Codec Pro</dd></div>
+          <div><dt>Subfamily</dt><dd>Regular</dd></div>
+          <div><dt>Full name</dt><dd>Codec Pro Regular</dd></div>
+          <div><dt>Version</dt><dd>1.000 · 2019</dd></div>
+          <div><dt>PostScript</dt><dd>CodecPro-Regular</dd></div>
+          <div><dt>Designers</dt><dd>Pancini · Canovaro</dd></div>
+        </dl>
+      </div>
+
+      <div class="meta-card">
+        <h3>Metrics</h3>
+        <dl>
+          <div><dt>Weight class</dt><dd>400 <em>(Regular only)</em></dd></div>
+          <div><dt>Width class</dt><dd>5 (normal)</dd></div>
+          <div><dt>Variable axes</dt><dd><em>none — static</em></dd></div>
+          <div><dt>Units per em</dt><dd>2048</dd></div>
+          <div><dt>Cap height</dt><dd>1360 <em>(66.4%)</em></dd></div>
+          <div><dt>x-height</dt><dd>1020 <em>(49.8%)</em></dd></div>
+          <div><dt>Glyph count</dt><dd>1,793</dd></div>
+          <div><dt>GPOS kerning</dt><dd><em>yes — built in</em></dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 2. THE ALPHABET ── -->
+  <section>
+    <h2>The alphabet, at the sizes you'll actually use.</h2>
+    <p class="section-lede">From a hero amount to a fine-print ref code. Every glyph below is rendered from the file you sent.</p>
+
+    <div class="alphabet-card specimen">
+      <div class="alpha-row size-1">churpay.</div>
+      <div class="alpha-row size-2">R 12,400.00</div>
+      <div class="alpha-row size-3">Members give. Leaders operate.</div>
+      <div class="alpha-row size-4">Still collecting EFT references on WhatsApp, reconciling gifts in spreadsheets, and losing follow-up after Sunday? ChurPay handles giving for members while ChurPay Growth runs finance, attendance, people, and operations for leaders.</div>
+
+      <div class="alpha-grid">
+        <div class="alpha-cell">A</div><div class="alpha-cell">B</div><div class="alpha-cell">C</div><div class="alpha-cell">D</div>
+        <div class="alpha-cell">E</div><div class="alpha-cell">F</div><div class="alpha-cell">G</div><div class="alpha-cell">H</div>
+        <div class="alpha-cell">I</div><div class="alpha-cell">J</div><div class="alpha-cell">K</div><div class="alpha-cell">L</div>
+        <div class="alpha-cell">M</div><div class="alpha-cell">N</div><div class="alpha-cell">O</div><div class="alpha-cell">P</div>
+        <div class="alpha-cell">Q</div><div class="alpha-cell">R</div><div class="alpha-cell">S</div><div class="alpha-cell">T</div>
+        <div class="alpha-cell">U</div><div class="alpha-cell">V</div><div class="alpha-cell">W</div><div class="alpha-cell">X</div>
+        <div class="alpha-cell">Y</div><div class="alpha-cell">Z</div><div class="alpha-cell">&amp;</div><div class="alpha-cell">@</div>
+        <div class="alpha-cell">a</div><div class="alpha-cell">b</div><div class="alpha-cell">c</div><div class="alpha-cell">d</div>
+        <div class="alpha-cell">e</div><div class="alpha-cell">f</div><div class="alpha-cell">g</div><div class="alpha-cell">h</div>
+        <div class="alpha-cell">i</div><div class="alpha-cell">j</div><div class="alpha-cell">k</div><div class="alpha-cell">l</div>
+        <div class="alpha-cell">m</div><div class="alpha-cell">n</div><div class="alpha-cell">o</div><div class="alpha-cell">p</div>
+        <div class="alpha-cell">q</div><div class="alpha-cell">r</div><div class="alpha-cell">s</div><div class="alpha-cell">t</div>
+        <div class="alpha-cell">u</div><div class="alpha-cell">v</div><div class="alpha-cell">w</div><div class="alpha-cell">x</div>
+        <div class="alpha-cell">y</div><div class="alpha-cell">z</div><div class="alpha-cell">.</div><div class="alpha-cell">,</div>
+        <div class="alpha-cell">0</div><div class="alpha-cell">1</div><div class="alpha-cell">2</div><div class="alpha-cell">3</div>
+        <div class="alpha-cell">4</div><div class="alpha-cell">5</div><div class="alpha-cell">6</div><div class="alpha-cell">7</div>
+        <div class="alpha-cell">8</div><div class="alpha-cell">9</div><div class="alpha-cell">R</div><div class="alpha-cell">€</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 3. SIZE SCALE ── -->
+  <section>
+    <h2>Reads at every size.</h2>
+    <p class="section-lede">From hero (96px) to UI label (12px) — same Regular weight, no synthetic boldness, no rendering breakdown.</p>
+
+    <div class="scale-card specimen">
+      <div class="scale-row"><div class="scale-meta">96px</div><div class="scale-text" style="font-size:96px">Give R500</div></div>
+      <div class="scale-row"><div class="scale-meta">64px</div><div class="scale-text" style="font-size:64px">Members give</div></div>
+      <div class="scale-row"><div class="scale-meta">42px</div><div class="scale-text" style="font-size:42px">Run the church from one workspace</div></div>
+      <div class="scale-row"><div class="scale-meta">28px</div><div class="scale-text" style="font-size:28px">Two products. One connected platform.</div></div>
+      <div class="scale-row"><div class="scale-meta">20px</div><div class="scale-text" style="font-size:20px">Members give in ChurPay. Leaders operate in ChurPay Growth.</div></div>
+      <div class="scale-row"><div class="scale-meta">16px</div><div class="scale-text" style="font-size:16px;line-height:1.5">Still collecting EFT references on WhatsApp, reconciling gifts in spreadsheets, and losing follow-up after Sunday? ChurPay handles giving for members.</div></div>
+      <div class="scale-row"><div class="scale-meta">12px</div><div class="scale-text" style="font-size:12px;line-height:1.5">CHP-8821-7K3M · Grace Community Church · Tithe · 09 May 2026 09:42:11 SAST</div></div>
+    </div>
+  </section>
+
+  <!-- ── 4. NUMERALS — THE FINTECH FEATURE ── -->
+  <section>
+    <h2>The fintech feature: tabular figures.</h2>
+    <p class="section-lede">Codec Pro ships with both proportional and tabular numerals. Proportional means each digit takes the width its shape needs. <b style="color:var(--ink)">Tabular means every digit is the same width — so columns of R-amounts lock perfectly</b>. This is the single most important feature for finance UIs and statements.</p>
+
+    <div class="ledger-demo">
+      <div class="ledger-card specimen">
+        <div class="label">
+          <span>Proportional · default</span>
+          <span class="verdict bad">jiggly columns</span>
+        </div>
+        <div class="row ot-pnum"><span class="name">Tithe</span><span>R 1,200.00</span></div>
+        <div class="row ot-pnum"><span class="name">Building</span><span>R 999.50</span></div>
+        <div class="row ot-pnum"><span class="name">Missions</span><span>R 217.00</span></div>
+        <div class="row ot-pnum"><span class="name">Welfare</span><span>R 1,108.75</span></div>
+        <div class="row ot-pnum"><span class="name">Tithe</span><span>R 12,400.00</span></div>
+      </div>
+
+      <div class="ledger-card specimen">
+        <div class="label">
+          <span>Tabular · with <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:1px 6px;border-radius:3px;font-size:10px">tnum</code> on</span>
+          <span class="verdict good">columns lock</span>
+        </div>
+        <div class="row ot-tnum"><span class="name">Tithe</span><span>R 1,200.00</span></div>
+        <div class="row ot-tnum"><span class="name">Building</span><span>R 999.50</span></div>
+        <div class="row ot-tnum"><span class="name">Missions</span><span>R 217.00</span></div>
+        <div class="row ot-tnum"><span class="name">Welfare</span><span>R 1,108.75</span></div>
+        <div class="row ot-tnum"><span class="name">Tithe</span><span>R 12,400.00</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 5. KEY FEATURES ── -->
+  <section>
+    <h2>The features worth turning on.</h2>
+    <p class="section-lede">Of the 37 OpenType features in the file, six matter for ChurPay specifically. Each pair below shows default vs feature-on.</p>
+
+    <div class="feats">
+      <div class="feat-card specimen">
+        <div class="feat-tag">tnum + lnum</div>
+        <h4>Tabular lining figures</h4>
+        <div class="feat-pair">
+          <div class="feat-side ot-pnum">R 999.99<small>off · proportional</small></div>
+          <div class="feat-side ot-tnum">R 999.99<small>on · tabular</small></div>
+        </div>
+        <p><b>Use everywhere a number sits in a column</b> — transactions, statements, dashboard metrics, hero amount on Give. Apply at the body level so it's universal.</p>
+      </div>
+
+      <div class="feat-card specimen">
+        <div class="feat-tag">zero</div>
+        <h4>Slashed zero</h4>
+        <div class="feat-pair">
+          <div class="feat-side ot-nozero">R 1,008<small>off · round zero</small></div>
+          <div class="feat-side ot-zero">R 1,008<small>on · slashed</small></div>
+        </div>
+        <p><b>Use on receipt reference codes</b> like <span style="font-family:'IBM Plex Mono',monospace;font-size:11px">CHP-8821-7K3M</span> where readers must distinguish 0 from O.</p>
+      </div>
+
+      <div class="feat-card specimen">
+        <div class="feat-tag">smcp</div>
+        <h4>Real small caps</h4>
+        <div class="feat-pair">
+          <div class="feat-side" style="font-size:14px">members give<small>off · lowercase</small></div>
+          <div class="feat-side ot-smcp" style="font-size:14px">members give<small>on · small caps</small></div>
+        </div>
+        <p><b>Use for kicker labels</b> — <span class="ot-smcp" style="font-family:'Codec Pro',sans-serif;font-size:11px;letter-spacing:0.10em">02 — growth</span> reads cleaner than the all-caps version. True small caps, not CSS-shrunk.</p>
+      </div>
+
+      <div class="feat-card specimen">
+        <div class="feat-tag">case</div>
+        <h4>Case-sensitive forms</h4>
+        <div class="feat-pair">
+          <div class="feat-side" style="font-size:18px">CHURPAY (R500)<small>off</small></div>
+          <div class="feat-side ot-case" style="font-size:18px">CHURPAY (R500)<small>on</small></div>
+        </div>
+        <p><b>Use on all-caps strings</b> — wordmark, bucket headers, status chips. Aligns punctuation cap-height instead of x-height.</p>
+      </div>
+
+      <div class="feat-card specimen">
+        <div class="feat-tag">frac</div>
+        <h4>Fractions</h4>
+        <div class="feat-pair">
+          <div class="feat-side" style="font-size:18px">68% of 1/3<small>off</small></div>
+          <div class="feat-side ot-frac" style="font-size:18px">68% of 1/3<small>on</small></div>
+        </div>
+        <p>Use on giving progress bars (3/4 of goal) and statements where fractional displays appear.</p>
+      </div>
+
+      <div class="feat-card specimen">
+        <div class="feat-tag">onum</div>
+        <h4>Old-style figures</h4>
+        <div class="feat-pair">
+          <div class="feat-side" style="font-size:24px">2026 · 09:42<small>off · lining</small></div>
+          <div class="feat-side ot-onum" style="font-size:24px">2026 · 09:42<small>on · old-style</small></div>
+        </div>
+        <p><b>Avoid for fintech.</b> Old-style figures sit on the x-height with descenders — beautiful in editorial body text, but they make money read like prose. Keep them off.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 6. STYLISTIC SETS ── -->
+  <section>
+    <h2>The ten stylistic sets.</h2>
+    <p class="section-lede">Codec Pro ships with 10 alternate letter sets (<code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:1px 6px;border-radius:3px;font-size:11px">ss01</code>–<code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:1px 6px;border-radius:3px;font-size:11px">ss10</code>). Compare each against the default — the ones that change the wordmark's impression are the ones to consider for the brand mark.</p>
+
+    <div class="ss-grid">
+      <div class="ss-card ref specimen">
+        <div class="tag">default</div>
+        <div class="sample">churpay g R 0 a</div>
+      </div>
+      <div class="ss-card specimen">
+        <div class="tag">ss01</div>
+        <div class="sample ot-ss01">churpay g R 0 a</div>
+      </div>
+      <div class="ss-card specimen">
+        <div class="tag">ss02</div>
+        <div class="sample ot-ss02">churpay g R 0 a</div>
+      </div>
+      <div class="ss-card specimen">
+        <div class="tag">ss03</div>
+        <div class="sample ot-ss03">churpay g R 0 a</div>
+      </div>
+      <div class="ss-card specimen">
+        <div class="tag">ss04</div>
+        <div class="sample ot-ss04">churpay g R 0 a</div>
+      </div>
+      <div class="ss-card specimen">
+        <div class="tag">ss05</div>
+        <div class="sample ot-ss05">churpay g R 0 a</div>
+      </div>
+      <div class="ss-card specimen">
+        <div class="tag">ss06</div>
+        <div class="sample ot-ss06">churpay g R 0 a</div>
+      </div>
+      <div class="ss-card specimen">
+        <div class="tag">ss07</div>
+        <div class="sample ot-ss07">churpay g R 0 a</div>
+      </div>
+      <div class="ss-card specimen">
+        <div class="tag">ss08</div>
+        <div class="sample ot-ss08">churpay g R 0 a</div>
+      </div>
+      <div class="ss-card specimen">
+        <div class="tag">ss09</div>
+        <div class="sample ot-ss09">churpay g R 0 a</div>
+      </div>
+      <div class="ss-card specimen">
+        <div class="tag">ss10</div>
+        <div class="sample ot-ss10">churpay g R 0 a</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 7. RECIPES ── -->
+  <section>
+    <h2>What to actually wire — three recipes.</h2>
+    <p class="section-lede">CSS you can drop into <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:1px 6px;border-radius:3px;font-size:12px">churpay-web/src/styles.css</code> and the equivalent React Native style props.</p>
+
+    <div class="recipe">
+      <div class="where">RECIPE 01 · GLOBAL BODY</div>
+      <h4>Turn on tabular figures and case-sensitive forms everywhere.</h4>
+      <p>Catches every Rand amount and every all-caps string in one rule. The two features cost nothing and never look wrong.</p>
+      <code><span class="com">/* churpay-web/src/styles.css — add to body */</span><br/>body {<br/>&nbsp;&nbsp;<span class="key">font-feature-settings</span>: <span style="color:var(--ink)">"tnum" 1, "lnum" 1, "case" 1</span>;<br/>&nbsp;&nbsp;<span class="key">font-variant-numeric</span>: <span style="color:var(--ink)">tabular-nums lining-nums</span>;<br/>}</code>
+    </div>
+
+    <div class="recipe">
+      <div class="where">RECIPE 02 · REFERENCE CODES</div>
+      <h4>Slashed zero on every CHP-* reference, transaction ID, OTP, and bank account number.</h4>
+      <p>Apply to a utility class, not the whole body — the slashed zero looks deliberate in a code, weird in a paragraph.</p>
+      <code><span class="com">/* utility class for ref codes */</span><br/>.ref, .otp, .iban, .tx-id {<br/>&nbsp;&nbsp;<span class="key">font-feature-settings</span>: <span style="color:var(--ink)">"tnum" 1, "zero" 1, "case" 1</span>;<br/>&nbsp;&nbsp;<span class="key">font-variant-numeric</span>: <span style="color:var(--ink)">slashed-zero tabular-nums</span>;<br/>}</code>
+    </div>
+
+    <div class="recipe">
+      <div class="where">RECIPE 03 · KICKER LABELS</div>
+      <h4>Real small caps for the section eyebrows ("01 — products", "for south african churches").</h4>
+      <p>Replaces every <code style="font-family:'IBM Plex Mono',monospace;font-size:11px">text-transform: uppercase + letter-spacing: 0.18em</code> hack you currently have. Codec Pro's small caps are drawn correctly — heavier than artificially-shrunk uppercase, sits at exactly 0.74× cap-height.</p>
+      <code><span class="com">/* eyebrow / kicker labels */</span><br/>.eyebrow, .kicker, .vm-section-index {<br/>&nbsp;&nbsp;<span class="key">font-feature-settings</span>: <span style="color:var(--ink)">"smcp" 1, "case" 1</span>;<br/>&nbsp;&nbsp;<span class="key">font-variant-caps</span>: <span style="color:var(--ink)">small-caps</span>;<br/>&nbsp;&nbsp;<span class="key">letter-spacing</span>: 0.06em; <span class="com">/* relax — small caps need less */</span><br/>&nbsp;&nbsp;<span class="key">text-transform</span>: <span style="color:var(--ink)">none</span>; <span class="com">/* let smcp do the work */</span><br/>}</code>
+      <p style="margin-top:18px">For React Native, <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:1px 6px;border-radius:3px;font-size:11px">font-feature-settings</code> is supported on iOS (always) and Android API 26+ via the <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:1px 6px;border-radius:3px;font-size:11px">style.fontVariant</code> prop. Use <code style="font-family:'IBM Plex Mono',monospace;background:var(--teal-lt);color:var(--teal-dk);padding:1px 6px;border-radius:3px;font-size:11px">{ fontVariant: ["tabular-nums"] }</code> on the relevant Text components.</p>
+    </div>
+  </section>
+
+  <!-- ── SUMMARY ── -->
+  <div class="sum-strip">
+    <div>
+      <h2 class="specimen">It's a real typeface.<br/><em>Treat it like one.</em></h2>
+      <p style="margin-top:14px">Codec Pro Regular is fully spec'd — 1,793 glyphs, GPOS kerning, 37 OpenType features. The only thing you don't have is the heavier weights. Wire the features today, license the weights when you can.</p>
+    </div>
+    <ul>
+      <li><b>01</b>Turn on <code style="font-family:inherit;color:#fff">tnum + lnum + case</code> on the body. Three lines of CSS.</li>
+      <li><b>02</b>Add a <code style="font-family:inherit;color:#fff">.ref</code> utility class with <code style="font-family:inherit;color:#fff">zero</code> for codes, OTPs, IBANs.</li>
+      <li><b>03</b>Replace eyebrow <code style="font-family:inherit;color:#fff">text-transform: uppercase</code> with real <code style="font-family:inherit;color:#fff">smcp</code>.</li>
+      <li><b>04</b>Audit <code style="font-family:inherit;color:#fff">ss01</code>–<code style="font-family:inherit;color:#fff">ss10</code> with the team — pick at most one for the wordmark if any.</li>
+      <li><b>05</b>License Bold (700) and Black (900). Bold for headings, Black for the wordmark itself.</li>
+      <li><b>06</b>When licensed, drop heavy <code style="font-family:inherit;color:#fff">.ttf</code> files in the four <code style="font-family:inherit;color:#fff">/fonts/</code> folders, add three <code style="font-family:inherit;color:#fff">@font-face</code> blocks, swap the Poppins fallback keys.</li>
+    </ul>
+  </div>
+
+</div>
+
+</body>
+</html>

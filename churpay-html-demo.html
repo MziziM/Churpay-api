@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChurPay - Church Giving & Operations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Syne:wght@800&display=swap" rel="stylesheet">
+  <style>
+    /* ========================================
+       BRAND TOKENS (from brand/brand.js)
+       ======================================== */
+    :root {
+      /* Colors - Dark Mode (default) */
+      --color-background: #0A0A0A;
+      --color-card: #141518;
+      --color-elevated: #1A1B1F;
+      --color-text: rgba(255, 255, 255, 0.92);
+      --color-muted: rgba(255, 255, 255, 0.55);
+      --color-border: rgba(255, 255, 255, 0.07);
+      --color-primary: #0BA896;
+      --color-accent: #0DC5AE;
+      --color-focus: rgba(11, 168, 150, 0.12);
+      --color-on-primary: #0A0A0A;
+      --color-success: #1E9E6B;
+      --color-danger: #E5463A;
+      --color-warning: #E89C1D;
+
+      /* Spacing */
+      --spacing-xs: 4px;
+      --spacing-sm: 8px;
+      --spacing-md: 12px;
+      --spacing-lg: 20px;
+      --spacing-xl: 28px;
+      --spacing-xxl: 36px;
+
+      /* Border Radius */
+      --radius-sm: 12px;
+      --radius-md: 16px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+
+      /* Typography */
+      --font-display: 'Syne', sans-serif;
+      --font-body: 'Inter', sans-serif;
+      --font-size-h1: 28px;
+      --font-size-h2: 22px;
+      --font-size-body: 16px;
+      --font-size-small: 14px;
+      --font-size-xs: 12px;
+    }
+
+    /* Light Mode Override */
+    @media (prefers-color-scheme: light) {
+      :root {
+        --color-background: #FAFAF9;
+        --color-card: #FFFFFF;
+        --color-elevated: #F5F5F4;
+        --color-text: #0A0A0A;
+        --color-muted: rgba(8, 8, 10, 0.55);
+        --color-border: rgba(8, 8, 10, 0.07);
+        --color-on-primary: #FAFAF9;
+      }
+    }
+
+    /* ========================================
+       RESET & BASE STYLES
+       ======================================== */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--color-background);
+      color: var(--color-text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ========================================
+       COMPONENT STYLES
+       ======================================== */
+    
+    /* Screen Container */
+    .screen {
+      min-height: 100vh;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: var(--spacing-xl) var(--spacing-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-lg);
+    }
+
+    /* Card Component */
+    .card {
+      background-color: var(--color-card);
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      border: 1px solid var(--color-border);
+    }
+
+    .card--dark {
+      background-color: var(--color-text);
+      color: var(--color-background);
+    }
+
+    .card--elevated {
+      background-color: var(--color-elevated);
+    }
+
+    /* Typography */
+    .h1 {
+      font-family: var(--font-display);
+      font-size: var(--font-size-h1);
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .h2 {
+      font-family: var(--font-display);
+      font-size: var(--font-size-h2);
+      font-weight: 800;
+      line-height: 1.3;
+    }
+
+    .body {
+      font-size: var(--font-size-body);
+      font-weight: 400;
+    }
+
+    .body--strong {
+      font-weight: 600;
+    }
+
+    .body--medium {
+      font-weight: 500;
+    }
+
+    .small {
+      font-size: var(--font-size-small);
+    }
+
+    .xs {
+      font-size: var(--font-size-xs);
+    }
+
+    .muted {
+      color: var(--color-muted);
+    }
+
+    /* Primary Button */
+    .btn-primary {
+      background-color: var(--color-primary);
+      color: var(--color-on-primary);
+      border: none;
+      border-radius: var(--radius-md);
+      padding: var(--spacing-md) var(--spacing-lg);
+      font-family: var(--font-body);
+      font-size: var(--font-size-body);
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+      width: 100%;
+      text-align: center;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.9;
+    }
+
+    .btn-primary:active {
+      opacity: 0.8;
+    }
+
+    /* Text Field */
+    .text-field {
+      width: 100%;
+      background-color: var(--color-elevated);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--spacing-md);
+      font-family: var(--font-body);
+      font-size: var(--font-size-body);
+      color: var(--color-text);
+      transition: border-color 0.2s ease;
+    }
+
+    .text-field:focus {
+      outline: none;
+      border-color: var(--color-primary);
+    }
+
+    .text-field::placeholder {
+      color: var(--color-muted);
+    }
+
+    /* Status Chip */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: var(--spacing-xs) var(--spacing-md);
+      border-radius: var(--radius-pill);
+      font-size: var(--font-size-xs);
+      font-weight: 700;
+      gap: var(--spacing-xs);
+    }
+
+    .chip--focus {
+      background-color: var(--color-focus);
+      color: var(--color-primary);
+    }
+
+    .chip--success {
+      background-color: rgba(30, 158, 107, 0.12);
+      color: var(--color-success);
+    }
+
+    .chip--danger {
+      background-color: rgba(229, 70, 58, 0.12);
+      color: var(--color-danger);
+    }
+
+    .chip--warning {
+      background-color: rgba(232, 156, 29, 0.12);
+      color: var(--color-warning);
+    }
+
+    /* Avatar */
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: var(--radius-md);
+      background-color: var(--color-primary);
+      color: var(--color-on-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: var(--font-size-body);
+      font-weight: 800;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--spacing-md);
+    }
+
+    .kpi-item {
+      text-align: center;
+    }
+
+    .kpi-value {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .kpi-label {
+      font-size: var(--font-size-xs);
+      color: var(--color-muted);
+      margin-top: var(--spacing-xs);
+    }
+
+    /* Quick Actions Grid */
+    .actions-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--spacing-sm);
+    }
+
+    .action-item {
+      background-color: var(--color-focus);
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+
+    .action-item:hover {
+      opacity: 0.8;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--spacing-md);
+    }
+
+    .top-bar-left {
+      flex: 1;
+    }
+
+    /* Logo */
+    .logo {
+      font-family: var(--font-display);
+      font-size: var(--font-size-h2);
+      font-weight: 800;
+      color: var(--color-primary);
+    }
+
+    /* Bottom Tab Bar */
+    .tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background-color: var(--color-text);
+      opacity: 0.96;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-xs);
+      display: flex;
+      justify-content: space-around;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: var(--spacing-xs) var(--spacing-md);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .tab-item--active {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .tab-item--active .tab-icon,
+    .tab-item--active .tab-label {
+      color: white;
+    }
+
+    .tab-icon {
+      width: 24px;
+      height: 24px;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    .tab-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    /* Utility Classes */
+    .flex { display: flex; }
+    .flex-row { flex-direction: row; }
+    .flex-col { flex-direction: column; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-sm { gap: var(--spacing-sm); }
+    .gap-md { gap: var(--spacing-md); }
+    .mt-lg { margin-top: var(--spacing-lg); }
+    .mb-sm { margin-bottom: var(--spacing-sm); }
+    .text-center { text-align: center; }
+
+    /* Screen padding for bottom tab bar */
+    .screen--with-tabs {
+      padding-bottom: 80px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================
+       HOME SCREEN DEMO
+       This demonstrates how the app would be
+       structured with proper component separation
+       ======================================== -->
+  
+  <div class="screen screen--with-tabs">
+    
+    <!-- Top Bar Component -->
+    <div class="top-bar">
+      <div class="top-bar-left">
+        <h1 class="h1">Home</h1>
+        <p class="small muted">Good morning, Pastor</p>
+      </div>
+      <div class="avatar">PM</div>
+    </div>
+
+    <!-- Attention Chips (only shown when count > 0) -->
+    <div class="flex flex-row gap-sm" style="overflow-x: auto; padding-bottom: var(--spacing-xs);">
+      <div class="chip chip--danger">
+        <span>3</span>
+        <span>Urgent follow-ups</span>
+      </div>
+      <div class="chip chip--warning">
+        <span>2</span>
+        <span>Care needs</span>
+      </div>
+      <div class="chip chip--success">
+        <span>12</span>
+        <span>Volunteers confirmed</span>
+      </div>
+    </div>
+
+    <!-- This Sunday Card (Dark/Inverted) -->
+    <div class="card card--dark">
+      <div class="flex flex-row justify-between items-center mb-sm">
+        <h2 class="h2">This Sunday</h2>
+        <span class="small muted">11:00 AM service</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-item">
+          <div class="kpi-value">245</div>
+          <div class="kpi-label">Expected attendance</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-value">18</div>
+          <div class="kpi-label">First-time guests</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-value">5</div>
+          <div class="kpi-label">Open serving gaps</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-value">8</div>
+          <div class="kpi-label">Care follow-ups</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Actions Grid -->
+    <div class="actions-grid">
+      <div class="action-item">
+        <h3 class="h2 body--strong">Services</h3>
+        <p class="small muted mt-lg">Plan and manage</p>
+      </div>
+      <div class="action-item">
+        <h3 class="h2 body--strong">Care</h3>
+        <p class="small muted mt-lg">Follow-ups & prayer</p>
+      </div>
+      <div class="action-item">
+        <h3 class="h2 body--strong">Comms</h3>
+        <p class="small muted mt-lg">Broadcasts</p>
+      </div>
+      <div class="action-item">
+        <h3 class="h2 body--strong">Check-ins</h3>
+        <p class="small muted mt-lg">Service desk mode</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Tab Bar Component -->
+  <nav class="tab-bar">
+    <div class="tab-item tab-item--active">
+      <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+      </svg>
+      <span class="tab-label">Home</span>
+    </div>
+    <div class="tab-item">
+      <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/>
+      </svg>
+      <span class="tab-label">Services</span>
+    </div>
+    <div class="tab-item">
+      <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+      </svg>
+      <span class="tab-label">Care</span>
+    </div>
+    <div class="tab-item">
+      <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
+      </svg>
+      <span class="tab-label">Comms</span>
+    </div>
+    <div class="tab-item">
+      <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
+      </svg>
+      <span class="tab-label">More</span>
+    </div>
+  </nav>
+
+  <!-- ========================================
+       ARCHITECTURE NOTES
+       
+       In a real implementation, this would be
+       split into:
+       
+       /src
+         /components
+           /ui
+             Screen.js
+             Card.js
+             PrimaryButton.js
+             TextField.js
+             Avatar.js
+             Chip.js
+           /layout
+             TopBar.js
+             TabBar.js
+         /screens
+           /home
+             HomeScreen.js
+             AttentionChips.js
+             SundayCard.js
+             QuickActions.js
+           /services
+             ServicesScreen.js
+           /care
+             CareScreen.js
+         /hooks
+           useTheme.js
+           useAuth.js
+           usePastorData.js
+         /api
+           api.js
+         /utils
+           formatters.js
+           validators.js
+         /brand
+           brand.js
+         App.js (navigation only, ~200 lines)
+       
+       Key improvements over current App.js:
+       - Each file < 500 lines
+       - Clear separation of concerns
+       - Reusable components
+       - Easy to test
+       - Type-safe with TypeScript
+       - Consistent naming conventions
+       ======================================== -->
+
+</body>
+</html>

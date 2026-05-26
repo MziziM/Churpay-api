@@ -12,8 +12,17 @@ if (!process.env.JWT_SECRET) {
   console.warn("[auth] JWT_SECRET missing; using insecure development fallback secret");
 }
 
-export function signSuperToken(email) {
-  return jwt.sign({ role: "super", email }, JWT_SECRET, { expiresIn: "12h" });
+const SUPER_ROLE_VALUES = new Set(["OWNER", "SUPPORT"]);
+
+export function normalizeSuperRole(value) {
+  const role = String(value || "")
+    .trim()
+    .toUpperCase();
+  return SUPER_ROLE_VALUES.has(role) ? role : "OWNER";
+}
+
+export function signSuperToken(email, superRole = "OWNER") {
+  return jwt.sign({ role: "super", email, superRole: normalizeSuperRole(superRole) }, JWT_SECRET, { expiresIn: "12h" });
 }
 
 export function getSuperAdminConfig() {
@@ -40,7 +49,8 @@ async function loadStoredSuperAdminCredential(email) {
       `
       select
         lower(email) as email,
-        password_hash as "passwordHash"
+        password_hash as "passwordHash",
+        coalesce(super_role, 'OWNER') as "superRole"
       from super_admin_credentials
       where lower(email) = $1
       limit 1
@@ -48,6 +58,20 @@ async function loadStoredSuperAdminCredential(email) {
       [normalizedEmail]
     );
   } catch (err) {
+    if (err?.code === "42703") {
+      return await db.oneOrNone(
+        `
+        select
+          lower(email) as email,
+          password_hash as "passwordHash",
+          'OWNER' as "superRole"
+        from super_admin_credentials
+        where lower(email) = $1
+        limit 1
+        `,
+        [normalizedEmail]
+      );
+    }
     if (isMissingSuperAdminCredentialTable(err)) return null;
     throw err;
   }
@@ -59,27 +83,53 @@ export async function persistSuperAdminPasswordHash(email, passwordHash) {
   if (!normalizedEmail) throw new Error("Super admin email is required");
   if (!normalizedHash) throw new Error("Super admin password hash is required");
 
-  await db.none(
-    `
-    insert into super_admin_credentials (
-      email,
-      password_hash,
-      reset_token_hash,
-      reset_code_hash,
-      reset_expires_at,
-      reset_sent_at,
-      reset_used_at,
-      created_at,
-      updated_at
-    )
-    values ($1, $2, null, null, null, null, null, now(), now())
-    on conflict (email) do update
-    set
-      password_hash = excluded.password_hash,
-      updated_at = now()
-    `,
-    [normalizedEmail, normalizedHash]
-  );
+  try {
+    await db.none(
+      `
+      insert into super_admin_credentials (
+        email,
+        password_hash,
+        reset_token_hash,
+        reset_code_hash,
+        reset_expires_at,
+        reset_sent_at,
+        reset_used_at,
+        super_role,
+        created_at,
+        updated_at
+      )
+      values ($1, $2, null, null, null, null, null, 'OWNER', now(), now())
+      on conflict (email) do update
+      set
+        password_hash = excluded.password_hash,
+        updated_at = now()
+      `,
+      [normalizedEmail, normalizedHash]
+    );
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    await db.none(
+      `
+      insert into super_admin_credentials (
+        email,
+        password_hash,
+        reset_token_hash,
+        reset_code_hash,
+        reset_expires_at,
+        reset_sent_at,
+        reset_used_at,
+        created_at,
+        updated_at
+      )
+      values ($1, $2, null, null, null, null, null, now(), now())
+      on conflict (email) do update
+      set
+        password_hash = excluded.password_hash,
+        updated_at = now()
+      `,
+      [normalizedEmail, normalizedHash]
+    );
+  }
 }
 
 export async function getResolvedSuperAdminConfig() {
@@ -89,10 +139,11 @@ export async function getResolvedSuperAdminConfig() {
     return {
       email: stored.email || config.email,
       passwordHash: stored.passwordHash,
+      superRole: normalizeSuperRole(stored.superRole),
       password: "",
     };
   }
-  return config;
+  return { ...config, superRole: "OWNER" };
 }
 
 export async function authenticateSuperAdmin(identifier, password) {
@@ -103,7 +154,15 @@ export async function authenticateSuperAdmin(identifier, password) {
     return { ok: false, status: 400, error: "Missing credentials" };
   }
 
-  const config = await getResolvedSuperAdminConfig();
+  const storedForIdentifier = await loadStoredSuperAdminCredential(normalizedIdentifier);
+  const config = storedForIdentifier?.passwordHash
+    ? {
+        email: storedForIdentifier.email,
+        passwordHash: storedForIdentifier.passwordHash,
+        superRole: normalizeSuperRole(storedForIdentifier.superRole),
+        password: "",
+      }
+    : await getResolvedSuperAdminConfig();
   if (!config.email) {
     return { ok: false, status: 500, error: "Super admin not configured" };
   }
@@ -137,8 +196,13 @@ export async function authenticateSuperAdmin(identifier, password) {
 
   return {
     ok: true,
-    token: signSuperToken(config.email),
-    profile: { role: "super", email: config.email, fullName: "Super Admin" },
+    token: signSuperToken(config.email, config.superRole),
+    profile: {
+      role: "super",
+      superRole: normalizeSuperRole(config.superRole),
+      email: config.email,
+      fullName: normalizeSuperRole(config.superRole) === "SUPPORT" ? "Support Admin" : "Super Admin",
+    },
   };
 }
 
@@ -285,9 +349,67 @@ export function requireSuperAdmin(req, res, next) {
     if (!payload || payload.id || !payload.email || (payload.role !== "super" && payload.role !== "super_admin")) {
       return res.status(403).json({ error: "Forbidden" });
     }
+    payload.superRole = normalizeSuperRole(payload.superRole || payload.super_role);
     req.superAdmin = payload;
+    attachSuperMutationAudit(req, res);
     return next();
   } catch (e) {
     return res.status(401).json({ error: "Unauthorized" });
   }
+}
+
+function attachSuperMutationAudit(req, res) {
+  const method = String(req?.method || "").toUpperCase();
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) return;
+  if (req.__superMutationAuditAttached) return;
+  req.__superMutationAuditAttached = true;
+  res.on("finish", () => {
+    if (res.statusCode >= 400) return;
+    const actorEmail = String(req.superAdmin?.email || "").toLowerCase().trim() || "super-admin";
+    const actorRole = normalizeSuperRole(req.superAdmin?.superRole);
+    const path = String(req.originalUrl || req.url || "").split("?")[0] || "unknown";
+    const userAgent = String(req.headers?.["user-agent"] || "").slice(0, 500) || null;
+    db.none(
+      `
+      insert into super_audit_logs (
+        actor_email,
+        actor_role,
+        action,
+        target_type,
+        target_id,
+        metadata,
+        ip_address,
+        user_agent
+      )
+      values ($1,$2,$3,$4,$5,$6::jsonb,$7,$8)
+      `,
+      [
+        actorEmail,
+        actorRole,
+        `${method} ${path}`,
+        "super_api_route",
+        path,
+        JSON.stringify({ statusCode: res.statusCode }),
+        String(req.ip || req.socket?.remoteAddress || "").trim() || null,
+        userAgent,
+      ]
+    ).catch((err) => {
+      if (err?.code !== "42P01" && err?.code !== "42703") {
+        console.error("[super/audit] mutation write error", err?.message || err, err?.stack);
+      }
+    });
+  });
+}
+
+export function requireSuperRole(...allowedRoles) {
+  const allowed = new Set((allowedRoles || []).map(normalizeSuperRole));
+  return (req, res, next) => {
+    return requireSuperAdmin(req, res, () => {
+      const role = normalizeSuperRole(req.superAdmin?.superRole);
+      if (!allowed.has(role)) {
+        return res.status(403).json({ error: "Owner super admin access required" });
+      }
+      return next();
+    });
+  };
 }

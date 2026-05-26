@@ -5,8 +5,10 @@ import {
   authenticateSuperAdmin,
   getResolvedSuperAdminConfig,
   getSuperAdminConfig,
+  normalizeSuperRole,
   persistSuperAdminPasswordHash,
   requireSuperAdmin,
+  requireSuperRole,
   signSuperToken,
 } from "./auth.js";
 import { db } from "./db.js";
@@ -115,6 +117,54 @@ const superRecoveryRateLimiter = createRouteRateLimiter({
   max: superRecoveryRateMax,
   keyPrefix: "super-recovery",
 });
+const requireSuperOwner = requireSuperRole("OWNER");
+
+function superAdminRole(req) {
+  return normalizeSuperRole(req?.superAdmin?.superRole);
+}
+
+function superAdminEmail(req) {
+  return normalizeEmail(req?.superAdmin?.email) || "super-admin";
+}
+
+async function recordSuperAudit(req, { action, targetType = null, targetId = null, churchId = null, metadata = {} } = {}) {
+  const normalizedAction = normalize(action);
+  if (!normalizedAction) return;
+  try {
+    const safeMetadata = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata : {};
+    await db.none(
+      `
+      insert into super_audit_logs (
+        actor_email,
+        actor_role,
+        action,
+        target_type,
+        target_id,
+        church_id,
+        metadata,
+        ip_address,
+        user_agent
+      )
+      values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
+      `,
+      [
+        superAdminEmail(req),
+        superAdminRole(req),
+        normalizedAction,
+        targetType ? normalize(targetType) : null,
+        targetId ? normalize(targetId) : null,
+        churchId && isUuid(String(churchId)) ? String(churchId) : null,
+        JSON.stringify(safeMetadata),
+        normalize(req?.ip || req?.socket?.remoteAddress),
+        normalize(req?.headers?.["user-agent"]).slice(0, 500) || null,
+      ]
+    );
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") {
+      console.error("[super/audit] write error", err?.message || err, err?.stack);
+    }
+  }
+}
 
 function parseDate(value, endOfDay = false) {
   if (!value) return null;
@@ -156,6 +206,7 @@ async function loadSuperAdminCredentialResetRow(email) {
       select
         lower(email) as email,
         password_hash as "passwordHash",
+        coalesce(super_role, 'OWNER') as "superRole",
         reset_token_hash as "resetTokenHash",
         reset_code_hash as "resetCodeHash",
         reset_expires_at as "resetExpiresAt",
@@ -167,6 +218,24 @@ async function loadSuperAdminCredentialResetRow(email) {
       [normalizedEmail]
     );
   } catch (err) {
+    if (err?.code === "42703") {
+      return await db.oneOrNone(
+        `
+        select
+          lower(email) as email,
+          password_hash as "passwordHash",
+          'OWNER' as "superRole",
+          reset_token_hash as "resetTokenHash",
+          reset_code_hash as "resetCodeHash",
+          reset_expires_at as "resetExpiresAt",
+          reset_used_at as "resetUsedAt"
+        from super_admin_credentials
+        where lower(email) = $1
+        limit 1
+        `,
+        [normalizedEmail]
+      );
+    }
     if (isMissingSuperAdminCredentialTable(err)) return null;
     throw err;
   }
@@ -1632,16 +1701,30 @@ router.post("/login/verify-2fa", superLoginRateLimiter, async (req, res) => {
       return res.status(verification.status || 400).json({ error: verification.error, code: verification.code });
     }
 
-    const config = await getResolvedSuperAdminConfig();
     const challengeEmail = normalizeEmail(verification.challenge?.email);
+    const storedCredential = challengeEmail ? await loadSuperAdminCredentialResetRow(challengeEmail) : null;
+    const fallbackConfig = await getResolvedSuperAdminConfig();
+    const config =
+      storedCredential?.passwordHash
+        ? {
+            email: storedCredential.email,
+            superRole: normalizeSuperRole(storedCredential.superRole),
+          }
+        : fallbackConfig;
     if (!config?.email || !challengeEmail || challengeEmail !== config.email) {
       return res.status(401).json({ error: "Invalid credentials" });
     }
+    const role = normalizeSuperRole(config.superRole);
 
     return res.json({
       ok: true,
-      token: signSuperToken(config.email),
-      profile: { role: "super", email: config.email, fullName: "Super Admin" },
+      token: signSuperToken(config.email, role),
+      profile: {
+        role: "super",
+        superRole: role,
+        email: config.email,
+        fullName: role === "SUPPORT" ? "Support Admin" : "Super Admin",
+      },
     });
   } catch (err) {
     if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
@@ -1686,13 +1769,15 @@ router.post("/login/resend-2fa", superLoginRateLimiter, async (req, res) => {
   }
 });
 
-router.get("/me", requireSuperAdmin, (_req, res) => {
-  const config = getSuperAdminConfig();
+router.get("/me", requireSuperAdmin, async (req, res) => {
+  const config = await getResolvedSuperAdminConfig();
+  const role = normalizeSuperRole(req.superAdmin?.superRole || config.superRole);
   return res.json({
     profile: {
       role: "super",
-      email: config.email || "super@churpay.com",
-      fullName: "Super Admin",
+      superRole: role,
+      email: normalizeEmail(req.superAdmin?.email) || config.email || "super@churpay.com",
+      fullName: role === "SUPPORT" ? "Support Admin" : "Super Admin",
     },
   });
 });
@@ -1701,7 +1786,7 @@ router.get("/ping", requireSuperAdmin, (req, res) => {
   return res.json({ ok: true, super: req.superAdmin?.email });
 });
 
-router.get("/analytics/overview", requireSuperAdmin, async (req, res) => {
+router.get("/analytics/overview", requireSuperOwner, async (req, res) => {
   try {
     const days = Math.min(Math.max(Number(req.query.days || DEFAULT_ANALYTICS_DAYS), 7), 90);
     const [internal, ga4] = await Promise.all([loadInternalWebsiteAnalytics(days), loadGoogleAnalyticsOverview(days)]);
@@ -1719,7 +1804,7 @@ router.get("/analytics/overview", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperAdmin, async (req, res) => {
+router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, async (req, res) => {
   try {
     const churchId = typeof req.query.churchId === "string" && req.query.churchId.trim() ? req.query.churchId.trim() : null;
     const from = parseDate(req.query.from, false);
@@ -2208,7 +2293,7 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.post("/churches", requireSuperAdmin, async (req, res) => {
+router.post("/churches", requireSuperOwner, async (req, res) => {
   try {
     const name = String(req.body?.name || "").trim();
     const requestedJoinCode = String(req.body?.joinCode || "").trim().toUpperCase();
@@ -2264,7 +2349,7 @@ router.post("/churches", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.patch("/churches/:churchId", requireSuperAdmin, async (req, res) => {
+router.patch("/churches/:churchId", requireSuperOwner, async (req, res) => {
   try {
     const churchId = String(req.params.churchId || "").trim();
     if (!churchId) return res.status(400).json({ error: "Church ID is required" });
@@ -2337,7 +2422,7 @@ router.patch("/churches/:churchId", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.delete("/churches/:churchId", requireSuperAdmin, async (req, res) => {
+router.delete("/churches/:churchId", requireSuperOwner, async (req, res) => {
   try {
     const churchId = normalize(req.params.churchId);
     if (!churchId) return res.status(400).json({ error: "Church ID is required" });
@@ -2418,7 +2503,7 @@ router.delete("/churches/:churchId", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.delete("/churches/:churchId/purge", requireSuperAdmin, async (req, res) => {
+router.delete("/churches/:churchId/purge", requireSuperOwner, async (req, res) => {
   try {
     if (!isTruthy(process.env.DATA_PURGE_ENABLED)) {
       return res.status(403).json({
@@ -2719,7 +2804,7 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.put("/churches/:churchId/bank-accounts", requireSuperAdmin, async (req, res) => {
+router.put("/churches/:churchId/bank-accounts", requireSuperOwner, async (req, res) => {
   try {
     const churchId = normalize(req.params.churchId);
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
@@ -2816,7 +2901,7 @@ router.put("/churches/:churchId/bank-accounts", requireSuperAdmin, async (req, r
   }
 });
 
-router.patch("/churches/:churchId/admin-portal-settings", requireSuperAdmin, async (req, res) => {
+router.patch("/churches/:churchId/admin-portal-settings", requireSuperOwner, async (req, res) => {
   try {
     const churchId = normalize(req.params.churchId);
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
@@ -2881,7 +2966,7 @@ router.patch("/churches/:churchId/admin-portal-settings", requireSuperAdmin, asy
   }
 });
 
-router.patch("/churches/:churchId/operations-subscription", requireSuperAdmin, async (req, res) => {
+router.patch("/churches/:churchId/operations-subscription", requireSuperOwner, async (req, res) => {
   try {
     const churchId = normalize(req.params.churchId);
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
@@ -3059,7 +3144,7 @@ router.patch("/churches/:churchId/operations-subscription", requireSuperAdmin, a
   }
 });
 
-router.post("/churches/:churchId/operations-subscription/trial", requireSuperAdmin, async (req, res) => {
+router.post("/churches/:churchId/operations-subscription/trial", requireSuperOwner, async (req, res) => {
   try {
     const churchId = normalize(req.params.churchId);
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
@@ -3444,7 +3529,7 @@ router.get("/church-onboarding/:requestId/documents/:documentType", requireSuper
   }
 });
 
-router.put("/church-onboarding/:requestId/documents/:documentType", requireSuperAdmin, async (req, res) => {
+router.put("/church-onboarding/:requestId/documents/:documentType", requireSuperOwner, async (req, res) => {
   try {
     const requestId = normalize(req.params.requestId);
     const documentType = normalize(req.params.documentType).toLowerCase();
@@ -3490,7 +3575,7 @@ router.put("/church-onboarding/:requestId/documents/:documentType", requireSuper
   }
 });
 
-router.patch("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) => {
+router.patch("/church-onboarding/:requestId", requireSuperOwner, async (req, res) => {
   try {
     const requestId = normalize(req.params.requestId);
     if (!requestId) return res.status(400).json({ error: "requestId is required" });
@@ -4467,6 +4552,17 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       }
     }
 
+    await recordSuperAudit(req, {
+      action: "church_onboarding.approve",
+      targetType: "church_onboarding_request",
+      targetId: requestId,
+      churchId: result?.church?.id || null,
+      metadata: {
+        churchName: result?.church?.name || null,
+        adminEmail: result?.meta?.adminEmail || null,
+      },
+    });
+
     return res.json({ ...result, email });
   } catch (err) {
     if (String(err?.code || "") === "PAYFAST_CREDENTIAL_ENCRYPTION_KEY_MISSING") {
@@ -4545,6 +4641,17 @@ router.post("/church-onboarding/:requestId/reject", requireSuperAdmin, async (re
       }
     }
 
+    await recordSuperAudit(req, {
+      action: "church_onboarding.reject",
+      targetType: "church_onboarding_request",
+      targetId: requestId,
+      metadata: {
+        churchName: existing.church_name || null,
+        adminEmail: existing.admin_email || null,
+        reason: verificationNote,
+      },
+    });
+
     return res.json({ request: row, email });
   } catch (err) {
     console.error("[super/church-onboarding] reject error", err?.message || err, err?.stack);
@@ -4552,7 +4659,7 @@ router.post("/church-onboarding/:requestId/reject", requireSuperAdmin, async (re
   }
 });
 
-router.delete("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) => {
+router.delete("/church-onboarding/:requestId", requireSuperOwner, async (req, res) => {
   try {
     const requestId = normalize(req.params.requestId);
     if (!requestId) return res.status(400).json({ error: "requestId is required" });
@@ -4768,6 +4875,17 @@ router.patch("/bookings/demo/:bookingId", requireSuperAdmin, async (req, res) =>
       }
     }
 
+    await recordSuperAudit(req, {
+      action: "demo_booking.update_status",
+      targetType: "demo_booking",
+      targetId: bookingId,
+      metadata: {
+        status: normalizedStatus,
+        churchName: row?.churchName || null,
+        email: row?.email || null,
+      },
+    });
+
     return res.json({
       ok: true,
       booking: {
@@ -4785,7 +4903,7 @@ router.patch("/bookings/demo/:bookingId", requireSuperAdmin, async (req, res) =>
   }
 });
 
-router.post("/churches/:churchId/admins/invite", requireSuperAdmin, async (req, res) => {
+router.post("/churches/:churchId/admins/invite", requireSuperOwner, async (req, res) => {
   try {
     const churchId = normalize(req.params.churchId);
     if (!churchId) return res.status(400).json({ error: "Church ID is required" });
@@ -4947,7 +5065,7 @@ router.get("/jobs", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.post("/jobs", requireSuperAdmin, async (req, res) => {
+router.post("/jobs", requireSuperOwner, async (req, res) => {
   try {
     const title = normalize(req.body?.title);
     const description = normalize(req.body?.description);
@@ -5089,6 +5207,9 @@ router.patch("/jobs/:jobId", requireSuperAdmin, async (req, res) => {
       [jobId]
     );
     if (!existing) return res.status(404).json({ error: "Job advert not found" });
+    if (superAdminRole(req) !== "OWNER" && !existing.churchId) {
+      return res.status(403).json({ error: "Support can only review church-submitted jobs." });
+    }
 
     if (existing.churchId) {
       const allowedChurchJobFields = new Set(["status", "publishedAt"]);
@@ -5269,6 +5390,17 @@ router.patch("/jobs/:jobId", requireSuperAdmin, async (req, res) => {
       [...params, jobId]
     );
 
+    await recordSuperAudit(req, {
+      action: "church_job.review",
+      targetType: "job_advert",
+      targetId: jobId,
+      churchId: row.churchId || null,
+      metadata: {
+        title: row.title || null,
+        status: row.status || null,
+      },
+    });
+
     return res.json({ job: row });
   } catch (err) {
     console.error("[super/jobs] update error", err?.message || err, err?.stack);
@@ -5276,7 +5408,7 @@ router.patch("/jobs/:jobId", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.delete("/jobs/:jobId", requireSuperAdmin, async (req, res) => {
+router.delete("/jobs/:jobId", requireSuperOwner, async (req, res) => {
   try {
     const jobId = normalize(req.params.jobId);
     if (!isUuid(jobId)) return res.status(400).json({ error: "jobId must be a valid UUID" });
@@ -5949,7 +6081,7 @@ router.patch("/projects/:id", requireSuperAdmin, async (req, res) => {
     if (!existing) return res.status(404).json({ error: "Project not found" });
 
     const nextStatus = action === "APPROVE" ? "APPROVED" : action === "REJECT" ? "PENDING" : "ARCHIVED";
-    const actor = req.user?.email || req.user?.id || "super";
+    const actor = req.superAdmin?.email || "super";
     const row = await db.one(
       `
       update church_projects
@@ -5974,6 +6106,17 @@ router.patch("/projects/:id", requireSuperAdmin, async (req, res) => {
       ]
     );
     console.info("[super/projects] status", { id, status: nextStatus, actor });
+    await recordSuperAudit(req, {
+      action: "church_project.review",
+      targetType: "church_project",
+      targetId: id,
+      metadata: {
+        action,
+        status: nextStatus,
+        title: existing.title || null,
+        reviewComment: reviewComment || null,
+      },
+    });
     res.json({ project: row });
   } catch (err) {
     console.error("[super/projects] update error", err?.message || err, err?.stack);
@@ -5981,7 +6124,7 @@ router.patch("/projects/:id", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.patch("/funds/:id", requireSuperAdmin, async (req, res) => {
+router.patch("/funds/:id", requireSuperOwner, async (req, res) => {
   try {
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ error: "Fund ID is required" });
@@ -6040,7 +6183,7 @@ router.patch("/funds/:id", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.get("/qr", requireSuperAdmin, async (req, res) => {
+router.get("/qr", requireSuperOwner, async (req, res) => {
   try {
     const churchId = String(req.query.churchId || "").trim();
     const fundId = String(req.query.fundId || "").trim();
@@ -6173,7 +6316,7 @@ router.get("/members", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.patch("/members/:memberId/date-of-birth", requireSuperAdmin, async (req, res) => {
+router.patch("/members/:memberId/date-of-birth", requireSuperOwner, async (req, res) => {
   try {
     const memberId = req.params.memberId;
     if (!isUuid(memberId)) return res.status(400).json({ error: "Invalid member id" });
@@ -6221,7 +6364,7 @@ router.patch("/members/:memberId/date-of-birth", requireSuperAdmin, async (req, 
   }
 });
 
-router.patch("/members/:memberId", requireSuperAdmin, async (req, res) => {
+router.patch("/members/:memberId", requireSuperOwner, async (req, res) => {
   try {
     const memberId = req.params.memberId;
     if (!isUuid(memberId)) return res.status(400).json({ error: "Invalid member id" });
@@ -6358,7 +6501,7 @@ router.patch("/members/:memberId", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.delete("/members/:memberId", requireSuperAdmin, async (req, res) => {
+router.delete("/members/:memberId", requireSuperOwner, async (req, res) => {
   try {
     const memberId = normalize(req.params.memberId);
     if (!isUuid(memberId)) return res.status(400).json({ error: "Invalid member id" });
@@ -6473,7 +6616,7 @@ router.delete("/members/:memberId", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.patch("/members/:memberId/role", requireSuperAdmin, async (req, res) => {
+router.patch("/members/:memberId/role", requireSuperOwner, async (req, res) => {
   try {
     const memberId = req.params.memberId;
     if (!isUuid(memberId)) return res.status(400).json({ error: "Invalid member id" });
@@ -6589,6 +6732,16 @@ router.post("/members/:memberId/password-reset", requireSuperAdmin, async (req, 
     });
 
     const delivery = await sendEmail({ to: email, ...mail });
+    await recordSuperAudit(req, {
+      action: "member.password_reset_requested",
+      targetType: "member",
+      targetId: memberId,
+      metadata: {
+        email,
+        fullName: member.fullName || null,
+        provider: delivery?.provider || "log",
+      },
+    });
 
     return res.json({
       ok: true,
@@ -6602,7 +6755,7 @@ router.post("/members/:memberId/password-reset", requireSuperAdmin, async (req, 
   }
 });
 
-router.get("/settings", requireSuperAdmin, async (_req, res) => {
+router.get("/settings", requireSuperOwner, async (_req, res) => {
   const analyticsConfig = resolveGoogleAnalyticsConfig();
   res.json({
     settings: {
@@ -6631,7 +6784,7 @@ router.get("/settings", requireSuperAdmin, async (_req, res) => {
   });
 });
 
-router.get("/legal-documents", requireSuperAdmin, async (_req, res) => {
+router.get("/legal-documents", requireSuperOwner, async (_req, res) => {
   try {
     const rows = await db.manyOrNone(
       `
@@ -6655,7 +6808,7 @@ router.get("/legal-documents", requireSuperAdmin, async (_req, res) => {
   }
 });
 
-router.get("/legal-documents/:docKey", requireSuperAdmin, async (req, res) => {
+router.get("/legal-documents/:docKey", requireSuperOwner, async (req, res) => {
   try {
     const docKey = normalize(req.params.docKey).toLowerCase();
     if (!docKey) return res.status(400).json({ error: "Document key is required" });
@@ -6686,7 +6839,7 @@ router.get("/legal-documents/:docKey", requireSuperAdmin, async (req, res) => {
   }
 });
 
-router.patch("/legal-documents/:docKey", requireSuperAdmin, async (req, res) => {
+router.patch("/legal-documents/:docKey", requireSuperOwner, async (req, res) => {
   try {
     const docKey = normalize(req.params.docKey).toLowerCase();
     if (!docKey) return res.status(400).json({ error: "Document key is required" });
@@ -6730,18 +6883,68 @@ router.patch("/legal-documents/:docKey", requireSuperAdmin, async (req, res) => 
   }
 });
 
-router.get("/audit-logs", requireSuperAdmin, async (_req, res) => {
-  res.json({
-    logs: [
-      {
-        id: "seed-1",
-        actor: "system",
-        action: "Super admin portal initialized",
-        createdAt: new Date().toISOString(),
+router.get("/audit-logs", requireSuperAdmin, async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 300);
+    const offset = Math.max(Number(req.query.offset || 0), 0);
+    const isOwner = superAdminRole(req) === "OWNER";
+    const where = [];
+    const params = [];
+    let idx = 1;
+
+    if (!isOwner) {
+      where.push(`lower(actor_email) = lower($${idx})`);
+      params.push(superAdminEmail(req));
+      idx += 1;
+    }
+
+    const whereSql = where.length ? `where ${where.join(" and ")}` : "";
+    const rows = await db.manyOrNone(
+      `
+      select
+        id,
+        actor_email as actor,
+        actor_role as "actorRole",
+        action,
+        target_type as "targetType",
+        target_id as "targetId",
+        church_id as "churchId",
+        metadata,
+        created_at as "createdAt"
+      from super_audit_logs
+      ${whereSql}
+      order by created_at desc
+      limit $${idx} offset $${idx + 1}
+      `,
+      [...params, limit, offset]
+    );
+    return res.json({
+      logs: rows,
+      meta: {
+        returned: rows.length,
+        limit,
+        offset,
+        scope: isOwner ? "all" : "own",
       },
-    ],
-    meta: { returned: 1 },
-  });
+    });
+  } catch (err) {
+    if (err?.code === "42P01") {
+      return res.json({
+        logs: [
+          {
+            id: "seed-1",
+            actor: "system",
+            actorRole: "SYSTEM",
+            action: "Super audit log migration pending",
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        meta: { returned: 1, scope: "fallback" },
+      });
+    }
+    console.error("[super/audit-logs] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
 });
 
 export default router;

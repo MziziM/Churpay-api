@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ChurPay logo — refinement pass</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Poppins:wght@800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --teal:    #0BA896;
+    --teal-dk: #08907F;
+    --teal-lt: rgba(11,168,150,0.10);
+    --ink:     #2D2D2D;          /* the disc colour from your file */
+    --ink-deep:#0C0C0C;
+    --bg:      #FAFAF9;
+    --card:    #FFFFFF;
+    --fg-mid:  rgba(12,12,12,0.62);
+    --fg-low:  rgba(12,12,12,0.40);
+    --border:  rgba(12,12,12,0.08);
+    --line:    rgba(12,12,12,0.05);
+    --warn:    #C8472E;
+    --warn-bg: rgba(200,71,46,0.08);
+    --good:    #0BA896;
+    --good-bg: rgba(11,168,150,0.10);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink-deep);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.55;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:64px 32px 120px}
+  ::selection{background:var(--teal);color:#fff}
+
+  /* ── chrome ── */
+  h1, h2, h3, h4{margin:0;font-family:'IBM Plex Sans',sans-serif;letter-spacing:-0.025em}
+  h1{font-size:clamp(36px,4.4vw,56px);font-weight:700;line-height:1.05;max-width:840px}
+  h1 em{color:var(--teal);font-style:normal;font-weight:700}
+  .lede{margin-top:22px;color:var(--fg-mid);font-size:17px;line-height:1.65;max-width:680px}
+  .kicker{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;
+    letter-spacing:0.16em;color:var(--teal);font-weight:600;
+    text-transform:uppercase;margin-bottom:18px;
+    display:inline-flex;align-items:center;gap:10px;
+  }
+  .kicker::before{content:"";width:24px;height:1px;background:var(--teal)}
+
+  /* ── sections ── */
+  section{margin-top:96px;padding-top:64px;border-top:1px solid var(--border)}
+  section > h2{font-size:clamp(28px,2.8vw,40px);font-weight:700;letter-spacing:-0.03em;margin-bottom:14px}
+  section > p.section-lede{color:var(--fg-mid);font-size:15px;max-width:640px;margin-bottom:48px}
+
+  /* ── compare grid ── */
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .compare-card{
+    background:var(--card);border:1px solid var(--border);
+    border-radius:22px;padding:48px 36px 36px;position:relative;overflow:hidden;
+  }
+  .compare-card.dark{background:var(--ink);border-color:var(--ink)}
+  .compare-card.teal{background:var(--teal);border-color:var(--teal)}
+  .compare-card .badge{
+    position:absolute;top:18px;right:18px;
+    font-family:'IBM Plex Mono',monospace;font-size:10px;
+    letter-spacing:0.10em;text-transform:uppercase;font-weight:600;
+    padding:4px 10px;border-radius:4px;
+  }
+  .compare-card .badge.bad{background:var(--warn-bg);color:var(--warn);border:1px solid rgba(200,71,46,0.20)}
+  .compare-card .badge.good{background:var(--good-bg);color:var(--good);border:1px solid rgba(11,168,150,0.25)}
+  .compare-card .label{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;
+    letter-spacing:0.10em;text-transform:uppercase;color:var(--fg-low);font-weight:600;
+    margin-bottom:32px;
+  }
+  .compare-card.dark .label, .compare-card.teal .label{color:rgba(255,255,255,0.55)}
+  .logo-stage{display:flex;align-items:center;justify-content:center;min-height:160px}
+  .compare-card .notes{
+    margin-top:36px;padding-top:24px;border-top:1px solid var(--line);
+    font-size:13px;color:var(--fg-mid);line-height:1.65;
+  }
+  .compare-card.dark .notes{border-top-color:rgba(255,255,255,0.10);color:rgba(255,255,255,0.62)}
+  .compare-card.teal .notes{border-top-color:rgba(255,255,255,0.20);color:rgba(255,255,255,0.85)}
+  .notes ul{padding-left:18px;margin:0}
+  .notes li{margin-bottom:6px}
+  .notes li b{color:var(--ink-deep);font-weight:600}
+  .compare-card.dark .notes li b, .compare-card.teal .notes li b{color:#fff}
+
+  /* ── refinements detail ── */
+  .refinements{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:32px}
+  .refinement{
+    background:var(--card);border:1px solid var(--border);
+    border-radius:18px;padding:32px 32px 28px;display:flex;flex-direction:column;gap:16px;
+  }
+  .refinement-num{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--teal);
+    letter-spacing:0.14em;font-weight:600;
+  }
+  .refinement h3{font-size:18px;font-weight:700;letter-spacing:-0.02em}
+  .refinement p{font-size:13.5px;color:var(--fg-mid);line-height:1.65;margin:0}
+  .refinement .pair{
+    display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;
+  }
+  .pair .panel{
+    background:var(--bg);border:1px solid var(--border);border-radius:12px;
+    padding:24px 16px;display:flex;align-items:center;justify-content:center;
+    min-height:120px;position:relative;
+  }
+  .pair .panel small{
+    position:absolute;top:8px;left:10px;
+    font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.10em;
+    color:var(--fg-low);font-weight:600;text-transform:uppercase;
+  }
+
+  /* ── variant grid ── */
+  .variants{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:32px}
+  .variant{
+    background:var(--card);border:1px solid var(--border);
+    border-radius:14px;padding:24px;
+    display:flex;flex-direction:column;gap:14px;align-items:center;
+    aspect-ratio:1/1;justify-content:center;position:relative;
+  }
+  .variant.dark{background:var(--ink);border-color:var(--ink)}
+  .variant.teal{background:var(--teal);border-color:var(--teal)}
+  .variant .v-label{
+    position:absolute;bottom:12px;left:14px;
+    font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.10em;
+    color:var(--fg-low);font-weight:600;text-transform:uppercase;
+  }
+  .variant.dark .v-label, .variant.teal .v-label{color:rgba(255,255,255,0.55)}
+
+  /* ── favicon scale strip ── */
+  .scale-strip{
+    background:var(--card);border:1px solid var(--border);border-radius:18px;
+    padding:48px;display:flex;align-items:flex-end;justify-content:space-around;gap:24px;flex-wrap:wrap;
+    margin-top:32px;
+  }
+  .scale-item{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .scale-size{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.10em;
+    color:var(--fg-low);font-weight:600;text-transform:uppercase;
+  }
+
+  /* ── app icon ── */
+  .app-icons{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:32px}
+  .app-icon-card{
+    background:var(--card);border:1px solid var(--border);border-radius:18px;
+    padding:32px;display:flex;flex-direction:column;align-items:center;gap:14px;
+  }
+  .app-icon-shape{
+    width:140px;height:140px;border-radius:32px;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 8px 20px rgba(12,12,12,0.10);
+  }
+  .app-icon-shape.bg-ink{background:var(--ink)}
+  .app-icon-shape.bg-teal{background:var(--teal)}
+  .app-icon-shape.bg-paper{background:var(--bg);border:1px solid var(--border)}
+  .app-icon-card .v-label{
+    font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.10em;
+    color:var(--fg-low);font-weight:600;text-transform:uppercase;
+  }
+
+  /* ── final summary ── */
+  .summary-strip{
+    background:var(--ink-deep);color:#fff;border-radius:24px;padding:64px 56px;
+    margin-top:64px;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;
+    position:relative;overflow:hidden;
+  }
+  .summary-strip::before{
+    content:"";position:absolute;inset:0;
+    background:radial-gradient(ellipse 60% 50% at 80% 30%, rgba(11,168,150,0.20), transparent 60%);
+    pointer-events:none;
+  }
+  .summary-strip > *{position:relative;z-index:2}
+  .summary-strip h2{color:#fff;font-size:36px;letter-spacing:-0.03em;font-weight:700;margin:0 0 14px}
+  .summary-strip h2 em{color:var(--teal);font-style:italic;font-weight:600}
+  .summary-strip p{color:rgba(255,255,255,0.62);font-size:14.5px;line-height:1.65;margin:0}
+  .summary-strip ul{margin:0;padding:0;list-style:none}
+  .summary-strip li{
+    padding:14px 0;border-bottom:1px solid rgba(255,255,255,0.10);
+    display:flex;align-items:flex-start;gap:14px;font-size:14px;
+  }
+  .summary-strip li::before{
+    content:counter(steps,decimal-leading-zero);counter-increment:steps;
+    font-family:'IBM Plex Mono',monospace;color:var(--teal);font-weight:600;
+    font-size:11px;letter-spacing:0.06em;flex-shrink:0;width:28px;
+  }
+  .summary-strip ul{counter-reset:steps}
+
+  @media (max-width:880px){
+    .compare,.refinements{grid-template-columns:1fr}
+    .variants{grid-template-columns:repeat(2,1fr)}
+    .app-icons{grid-template-columns:1fr}
+    .summary-strip{grid-template-columns:1fr}
+    .summary-strip{padding:48px 32px}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- ── HERO ── -->
+  <div class="kicker">Brand mark · refinement pass · before / after</div>
+  <h1>Same concept. <em>Tighter execution.</em></h1>
+  <p class="lede">Keeping the disc-as-knockout, the chur/pay split, and the teal accent. Pushing four small calls — disc ratio, r-cut, full stop shape, and kerning — that compound into a mark that holds at 16px and on a billboard.</p>
+
+  <!-- ══════════════════════════════════════════════════════
+       SECTION 1 — full lockup compare on three backgrounds
+       ══════════════════════════════════════════════════════ -->
+  <section>
+    <h2>The three core lockups, side by side.</h2>
+    <p class="section-lede">Left column is what you have now. Right column is the refined version, same concept.</p>
+
+    <!-- Light bg -->
+    <div class="compare">
+      <div class="compare-card">
+        <span class="badge bad">Now</span>
+        <div class="label">On paper · current</div>
+        <div class="logo-stage">
+          <!-- CURRENT — disc smaller, rounded full stop, "r" cropping mid-bowl -->
+          <svg viewBox="0 0 540 160" width="420" height="124" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <clipPath id="cur-light-inside"><circle cx="84" cy="80" r="74"/></clipPath>
+              <mask id="cur-light-outside"><rect width="540" height="160" fill="white"/><circle cx="84" cy="80" r="74" fill="black"/></mask>
+            </defs>
+            <circle cx="84" cy="80" r="74" fill="#2D2D2D"/>
+            <g clip-path="url(#cur-light-inside)">
+              <text x="22" y="116" font-family="Poppins" font-weight="900" font-size="118" fill="#FFFFFF" letter-spacing="-3">churpay.</text>
+            </g>
+            <g mask="url(#cur-light-outside)">
+              <text x="22" y="116" font-family="Poppins" font-weight="900" font-size="118" fill="#0BA896" letter-spacing="-3">churpay.</text>
+            </g>
+          </svg>
+        </div>
+        <div class="notes">
+          <ul>
+            <li><b>Disc ≈ 1.40× cap-height.</b> Reads as a circle that happens to contain text rather than a deliberate badge.</li>
+            <li><b>"r" tail cropped mid-bowl</b> by the disc edge — feels accidental, especially small.</li>
+            <li><b>Round full stop</b> matches the disc — same shape repeats, no tension.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="compare-card">
+        <span class="badge good">Refined</span>
+        <div class="label">On paper · v2</div>
+        <div class="logo-stage">
+          <!-- REFINED — disc 1.55x, square full stop, wordmark shifted so r sits cleanly -->
+          <svg viewBox="0 0 540 160" width="420" height="124" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <clipPath id="ref-light-inside"><circle cx="92" cy="80" r="82"/></clipPath>
+              <mask id="ref-light-outside"><rect width="540" height="160" fill="white"/><circle cx="92" cy="80" r="82" fill="black"/></mask>
+            </defs>
+            <circle cx="92" cy="80" r="82" fill="#2D2D2D"/>
+            <g clip-path="url(#ref-light-inside)">
+              <text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#FFFFFF" letter-spacing="-2.6">churpay</text>
+            </g>
+            <g mask="url(#ref-light-outside)">
+              <text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#0BA896" letter-spacing="-2.6">churpay</text>
+            </g>
+            <!-- Square full stop -->
+            <rect x="498" y="100" width="18" height="18" fill="#0BA896" rx="2"/>
+          </svg>
+        </div>
+        <div class="notes">
+          <ul>
+            <li><b>Disc 1.55× cap-height.</b> Reads as a confident badge — the disc is now a *thing*, not a frame.</li>
+            <li><b>"r" sits inside the disc</b> with optical breathing room. Cleaner cut, no mid-bowl chop.</li>
+            <li><b>Square full stop</b> in teal. One geometric tension against the disc's circle.</li>
+            <li><b>Slightly tighter kerning</b> (-2.6 vs -3) so the wordmark doesn't crowd itself at small sizes.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dark bg -->
+    <div class="compare" style="margin-top:14px">
+      <div class="compare-card dark">
+        <span class="badge bad">Now</span>
+        <div class="label">On ink · current</div>
+        <div class="logo-stage">
+          <svg viewBox="0 0 540 160" width="420" height="124" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <clipPath id="cur-dark-inside"><circle cx="84" cy="80" r="74"/></clipPath>
+              <mask id="cur-dark-outside"><rect width="540" height="160" fill="white"/><circle cx="84" cy="80" r="74" fill="black"/></mask>
+            </defs>
+            <circle cx="84" cy="80" r="74" fill="#FFFFFF"/>
+            <g clip-path="url(#cur-dark-inside)">
+              <text x="22" y="116" font-family="Poppins" font-weight="900" font-size="118" fill="#2D2D2D" letter-spacing="-3">churpay.</text>
+            </g>
+            <g mask="url(#cur-dark-outside)">
+              <text x="22" y="116" font-family="Poppins" font-weight="900" font-size="118" fill="#0BA896" letter-spacing="-3">churpay.</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="compare-card dark">
+        <span class="badge good">Refined</span>
+        <div class="label">On ink · v2</div>
+        <div class="logo-stage">
+          <svg viewBox="0 0 540 160" width="420" height="124" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <clipPath id="ref-dark-inside"><circle cx="92" cy="80" r="82"/></clipPath>
+              <mask id="ref-dark-outside"><rect width="540" height="160" fill="white"/><circle cx="92" cy="80" r="82" fill="black"/></mask>
+            </defs>
+            <circle cx="92" cy="80" r="82" fill="#FFFFFF"/>
+            <g clip-path="url(#ref-dark-inside)">
+              <text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#2D2D2D" letter-spacing="-2.6">churpay</text>
+            </g>
+            <g mask="url(#ref-dark-outside)">
+              <text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#0BA896" letter-spacing="-2.6">churpay</text>
+            </g>
+            <rect x="498" y="100" width="18" height="18" fill="#0BA896" rx="2"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Teal bg -->
+    <div class="compare" style="margin-top:14px">
+      <div class="compare-card teal">
+        <span class="badge bad">Now</span>
+        <div class="label">On teal · current</div>
+        <div class="logo-stage">
+          <svg viewBox="0 0 540 160" width="420" height="124" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <clipPath id="cur-teal-inside"><circle cx="84" cy="80" r="74"/></clipPath>
+              <mask id="cur-teal-outside"><rect width="540" height="160" fill="white"/><circle cx="84" cy="80" r="74" fill="black"/></mask>
+            </defs>
+            <circle cx="84" cy="80" r="74" fill="#2D2D2D"/>
+            <g clip-path="url(#cur-teal-inside)">
+              <text x="22" y="116" font-family="Poppins" font-weight="900" font-size="118" fill="#FFFFFF" letter-spacing="-3">churpay.</text>
+            </g>
+            <g mask="url(#cur-teal-outside)">
+              <text x="22" y="116" font-family="Poppins" font-weight="900" font-size="118" fill="#FFFFFF" letter-spacing="-3">churpay.</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <div class="compare-card teal">
+        <span class="badge good">Refined</span>
+        <div class="label">On teal · v2</div>
+        <div class="logo-stage">
+          <svg viewBox="0 0 540 160" width="420" height="124" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <clipPath id="ref-teal-inside"><circle cx="92" cy="80" r="82"/></clipPath>
+              <mask id="ref-teal-outside"><rect width="540" height="160" fill="white"/><circle cx="92" cy="80" r="82" fill="black"/></mask>
+            </defs>
+            <circle cx="92" cy="80" r="82" fill="#2D2D2D"/>
+            <g clip-path="url(#ref-teal-inside)">
+              <text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#FFFFFF" letter-spacing="-2.6">churpay</text>
+            </g>
+            <g mask="url(#ref-teal-outside)">
+              <text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#FFFFFF" letter-spacing="-2.6">churpay</text>
+            </g>
+            <rect x="498" y="100" width="18" height="18" fill="#FFFFFF" rx="2"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════
+       SECTION 2 — the four refinements in detail
+       ══════════════════════════════════════════════════════ -->
+  <section>
+    <h2>The four calls, isolated.</h2>
+    <p class="section-lede">Each one looks small. Together they're the difference between a stock-typeface logo and a brand mark.</p>
+
+    <div class="refinements">
+      <div class="refinement">
+        <div class="refinement-num">01 — DISC RATIO</div>
+        <h3>From 1.40× cap-height to 1.55×.</h3>
+        <p>The disc was a circle that happened to contain text. Now it's a deliberate badge — the dominant geometric form, with the wordmark living *inside* it.</p>
+        <div class="pair">
+          <div class="panel"><small>1.40×</small>
+            <svg viewBox="0 0 200 120" width="160" height="96"><circle cx="60" cy="60" r="50" fill="#2D2D2D"/></svg>
+          </div>
+          <div class="panel"><small>1.55×</small>
+            <svg viewBox="0 0 200 120" width="160" height="96"><circle cx="60" cy="60" r="56" fill="#2D2D2D"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="refinement">
+        <div class="refinement-num">02 — R-CUT</div>
+        <h3>From mid-bowl to clean stem.</h3>
+        <p>Currently the disc cuts through the "r" right where its bowl curves. Optical accident. With the disc enlarged and the wordmark shifted in by ~6px, the entire "r" sits inside the disc with breathing room.</p>
+        <div class="pair">
+          <div class="panel"><small>Mid-bowl</small>
+            <svg viewBox="0 0 200 120" width="160" height="96">
+              <defs>
+                <clipPath id="cut-bad"><circle cx="64" cy="60" r="50"/></clipPath>
+                <mask id="cut-bad-out"><rect width="200" height="120" fill="white"/><circle cx="64" cy="60" r="50" fill="black"/></mask>
+              </defs>
+              <circle cx="64" cy="60" r="50" fill="#2D2D2D"/>
+              <g clip-path="url(#cut-bad)"><text x="14" y="84" font-family="Poppins" font-weight="900" font-size="80" fill="#FFFFFF" letter-spacing="-2">chur</text></g>
+              <g mask="url(#cut-bad-out)"><text x="14" y="84" font-family="Poppins" font-weight="900" font-size="80" fill="#0BA896" letter-spacing="-2">chur</text></g>
+            </svg>
+          </div>
+          <div class="panel"><small>Inside disc</small>
+            <svg viewBox="0 0 200 120" width="160" height="96">
+              <defs>
+                <clipPath id="cut-good"><circle cx="68" cy="60" r="56"/></clipPath>
+                <mask id="cut-good-out"><rect width="200" height="120" fill="white"/><circle cx="68" cy="60" r="56" fill="black"/></mask>
+              </defs>
+              <circle cx="68" cy="60" r="56" fill="#2D2D2D"/>
+              <g clip-path="url(#cut-good)"><text x="20" y="84" font-family="Poppins" font-weight="900" font-size="80" fill="#FFFFFF" letter-spacing="-1.6">chur</text></g>
+              <g mask="url(#cut-good-out)"><text x="20" y="84" font-family="Poppins" font-weight="900" font-size="80" fill="#0BA896" letter-spacing="-1.6">chur</text></g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="refinement">
+        <div class="refinement-num">03 — FULL STOP</div>
+        <h3>Square instead of round.</h3>
+        <p>A circular dot beside a circular disc is too much same-shape. A square dot adds one micro-tension to the mark — the kind Klarna and Pleo build their period-marks around. Free typographic personality.</p>
+        <div class="pair">
+          <div class="panel"><small>Round</small>
+            <svg viewBox="0 0 200 120" width="160" height="96">
+              <text x="20" y="92" font-family="Poppins" font-weight="900" font-size="100" fill="#0BA896" letter-spacing="-3">pay.</text>
+            </svg>
+          </div>
+          <div class="panel"><small>Square</small>
+            <svg viewBox="0 0 200 120" width="160" height="96">
+              <text x="20" y="92" font-family="Poppins" font-weight="900" font-size="100" fill="#0BA896" letter-spacing="-2.6">pay</text>
+              <rect x="138" y="74" width="16" height="16" fill="#0BA896" rx="2"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="refinement">
+        <div class="refinement-num">04 — KERNING</div>
+        <h3>From -3 letter-spacing to -2.6.</h3>
+        <p>The letters were touching at small sizes. A 0.4px relax saves the reading on favicon and watermark uses without changing the lockup's visual weight at billboard scale. Easy, often skipped.</p>
+        <div class="pair">
+          <div class="panel"><small>Tight (-3)</small>
+            <svg viewBox="0 0 200 120" width="160" height="96"><text x="22" y="84" font-family="Poppins" font-weight="900" font-size="60" fill="#2D2D2D" letter-spacing="-3">churpay.</text></svg>
+          </div>
+          <div class="panel"><small>Refined (-2.6)</small>
+            <svg viewBox="0 0 200 120" width="160" height="96"><text x="20" y="84" font-family="Poppins" font-weight="900" font-size="60" fill="#2D2D2D" letter-spacing="-2.6">churpay</text><rect x="172" y="72" width="10" height="10" fill="#2D2D2D" rx="1.5"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════
+       SECTION 3 — variant grid
+       ══════════════════════════════════════════════════════ -->
+  <section>
+    <h2>The variant system you actually need.</h2>
+    <p class="section-lede">Eight artboards in one Affinity file. Symbols make every edit propagate. Export Persona ships them all in one click.</p>
+
+    <div class="variants">
+      <!-- Primary -->
+      <div class="variant">
+        <svg viewBox="0 0 540 160" width="180" height="54">
+          <defs>
+            <clipPath id="va1-in"><circle cx="92" cy="80" r="82"/></clipPath>
+            <mask id="va1-out"><rect width="540" height="160" fill="white"/><circle cx="92" cy="80" r="82" fill="black"/></mask>
+          </defs>
+          <circle cx="92" cy="80" r="82" fill="#2D2D2D"/>
+          <g clip-path="url(#va1-in)"><text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#FFFFFF" letter-spacing="-2.6">churpay</text></g>
+          <g mask="url(#va1-out)"><text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#0BA896" letter-spacing="-2.6">churpay</text></g>
+          <rect x="498" y="100" width="18" height="18" fill="#0BA896" rx="2"/>
+        </svg>
+        <span class="v-label">Primary horizontal</span>
+      </div>
+
+      <!-- Mark only -->
+      <div class="variant">
+        <svg viewBox="0 0 200 200" width="120" height="120">
+          <defs><clipPath id="va2-in"><circle cx="100" cy="100" r="90"/></clipPath></defs>
+          <circle cx="100" cy="100" r="90" fill="#2D2D2D"/>
+          <g clip-path="url(#va2-in)"><text x="20" y="142" font-family="Poppins" font-weight="900" font-size="124" fill="#FFFFFF" letter-spacing="-2.6">chur</text></g>
+        </svg>
+        <span class="v-label">Mark only · favicon · app icon</span>
+      </div>
+
+      <!-- Wordmark only -->
+      <div class="variant">
+        <svg viewBox="0 0 540 120" width="200" height="44">
+          <text x="20" y="92" font-family="Poppins" font-weight="900" font-size="100" fill="#2D2D2D" letter-spacing="-2.6">chur</text>
+          <text x="220" y="92" font-family="Poppins" font-weight="900" font-size="100" fill="#0BA896" letter-spacing="-2.6">pay</text>
+          <rect x="416" y="76" width="16" height="16" fill="#0BA896" rx="2"/>
+        </svg>
+        <span class="v-label">Wordmark only</span>
+      </div>
+
+      <!-- Stacked -->
+      <div class="variant">
+        <svg viewBox="0 0 200 240" width="100" height="120">
+          <defs><clipPath id="va4-in"><circle cx="100" cy="60" r="56"/></clipPath></defs>
+          <circle cx="100" cy="60" r="56" fill="#2D2D2D"/>
+          <g clip-path="url(#va4-in)"><text x="56" y="86" font-family="Poppins" font-weight="900" font-size="76" fill="#FFFFFF" letter-spacing="-1.8">chur</text></g>
+          <text x="22" y="180" font-family="Poppins" font-weight="900" font-size="60" fill="#2D2D2D" letter-spacing="-1.8">chur</text>
+          <text x="120" y="180" font-family="Poppins" font-weight="900" font-size="60" fill="#0BA896" letter-spacing="-1.8">pay</text>
+          <rect x="240" y="172" width="10" height="10" fill="#0BA896" rx="1.5"/>
+        </svg>
+        <span class="v-label">Stacked</span>
+      </div>
+
+      <!-- Reverse on dark -->
+      <div class="variant dark">
+        <svg viewBox="0 0 540 160" width="180" height="54">
+          <defs>
+            <clipPath id="va5-in"><circle cx="92" cy="80" r="82"/></clipPath>
+            <mask id="va5-out"><rect width="540" height="160" fill="white"/><circle cx="92" cy="80" r="82" fill="black"/></mask>
+          </defs>
+          <circle cx="92" cy="80" r="82" fill="#FFFFFF"/>
+          <g clip-path="url(#va5-in)"><text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#2D2D2D" letter-spacing="-2.6">churpay</text></g>
+          <g mask="url(#va5-out)"><text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#0BA896" letter-spacing="-2.6">churpay</text></g>
+          <rect x="498" y="100" width="18" height="18" fill="#0BA896" rx="2"/>
+        </svg>
+        <span class="v-label">Reverse · ink</span>
+      </div>
+
+      <!-- On teal -->
+      <div class="variant teal">
+        <svg viewBox="0 0 540 160" width="180" height="54">
+          <defs>
+            <clipPath id="va6-in"><circle cx="92" cy="80" r="82"/></clipPath>
+            <mask id="va6-out"><rect width="540" height="160" fill="white"/><circle cx="92" cy="80" r="82" fill="black"/></mask>
+          </defs>
+          <circle cx="92" cy="80" r="82" fill="#2D2D2D"/>
+          <g clip-path="url(#va6-in)"><text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#FFFFFF" letter-spacing="-2.6">churpay</text></g>
+          <g mask="url(#va6-out)"><text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#FFFFFF" letter-spacing="-2.6">churpay</text></g>
+          <rect x="498" y="100" width="18" height="18" fill="#FFFFFF" rx="2"/>
+        </svg>
+        <span class="v-label">On teal</span>
+      </div>
+
+      <!-- Mono on light -->
+      <div class="variant">
+        <svg viewBox="0 0 540 160" width="180" height="54">
+          <defs>
+            <clipPath id="va7-in"><circle cx="92" cy="80" r="82"/></clipPath>
+            <mask id="va7-out"><rect width="540" height="160" fill="white"/><circle cx="92" cy="80" r="82" fill="black"/></mask>
+          </defs>
+          <circle cx="92" cy="80" r="82" fill="#2D2D2D"/>
+          <g clip-path="url(#va7-in)"><text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#FFFFFF" letter-spacing="-2.6">churpay</text></g>
+          <g mask="url(#va7-out)"><text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#2D2D2D" letter-spacing="-2.6">churpay</text></g>
+          <rect x="498" y="100" width="18" height="18" fill="#2D2D2D" rx="2"/>
+        </svg>
+        <span class="v-label">Single-colour · ink</span>
+      </div>
+
+      <!-- Mono on dark -->
+      <div class="variant dark">
+        <svg viewBox="0 0 540 160" width="180" height="54">
+          <defs>
+            <clipPath id="va8-in"><circle cx="92" cy="80" r="82"/></clipPath>
+            <mask id="va8-out"><rect width="540" height="160" fill="white"/><circle cx="92" cy="80" r="82" fill="black"/></mask>
+          </defs>
+          <circle cx="92" cy="80" r="82" fill="#FFFFFF"/>
+          <g clip-path="url(#va8-in)"><text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#2D2D2D" letter-spacing="-2.6">churpay</text></g>
+          <g mask="url(#va8-out)"><text x="28" y="116" font-family="Poppins" font-weight="900" font-size="116" fill="#FFFFFF" letter-spacing="-2.6">churpay</text></g>
+          <rect x="498" y="100" width="18" height="18" fill="#FFFFFF" rx="2"/>
+        </svg>
+        <span class="v-label">Single-colour · paper</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════
+       SECTION 4 — favicon scale strip
+       ══════════════════════════════════════════════════════ -->
+  <section>
+    <h2>The favicon test.</h2>
+    <p class="section-lede">If the disc + "chur" doesn't read at 16px, the rest doesn't matter. Your customer sees the favicon more than the lockup.</p>
+
+    <div class="scale-strip">
+      <div class="scale-item">
+        <svg viewBox="0 0 200 200" width="16" height="16">
+          <defs><clipPath id="fav-16"><circle cx="100" cy="100" r="90"/></clipPath></defs>
+          <circle cx="100" cy="100" r="90" fill="#2D2D2D"/>
+          <g clip-path="url(#fav-16)"><text x="20" y="142" font-family="Poppins" font-weight="900" font-size="124" fill="#FFFFFF" letter-spacing="-2.6">chur</text></g>
+        </svg>
+        <span class="scale-size">16px</span>
+      </div>
+      <div class="scale-item">
+        <svg viewBox="0 0 200 200" width="24" height="24">
+          <defs><clipPath id="fav-24"><circle cx="100" cy="100" r="90"/></clipPath></defs>
+          <circle cx="100" cy="100" r="90" fill="#2D2D2D"/>
+          <g clip-path="url(#fav-24)"><text x="20" y="142" font-family="Poppins" font-weight="900" font-size="124" fill="#FFFFFF" letter-spacing="-2.6">chur</text></g>
+        </svg>
+        <span class="scale-size">24px</span>
+      </div>
+      <div class="scale-item">
+        <svg viewBox="0 0 200 200" width="32" height="32">
+          <defs><clipPath id="fav-32"><circle cx="100" cy="100" r="90"/></clipPath></defs>
+          <circle cx="100" cy="100" r="90" fill="#2D2D2D"/>
+          <g clip-path="url(#fav-32)"><text x="20" y="142" font-family="Poppins" font-weight="900" font-size="124" fill="#FFFFFF" letter-spacing="-2.6">chur</text></g>
+        </svg>
+        <span class="scale-size">32px</span>
+      </div>
+      <div class="scale-item">
+        <svg viewBox="0 0 200 200" width="48" height="48">
+          <defs><clipPath id="fav-48"><circle cx="100" cy="100" r="90"/></clipPath></defs>
+          <circle cx="100" cy="100" r="90" fill="#2D2D2D"/>
+          <g clip-path="url(#fav-48)"><text x="20" y="142" font-family="Poppins" font-weight="900" font-size="124" fill="#FFFFFF" letter-spacing="-2.6">chur</text></g>
+        </svg>
+        <span class="scale-size">48px</span>
+      </div>
+      <div class="scale-item">
+        <svg viewBox="0 0 200 200" width="80" height="80">
+          <defs><clipPath id="fav-80"><circle cx="100" cy="100" r="90"/></clipPath></defs>
+          <circle cx="100" cy="100" r="90" fill="#2D2D2D"/>
+          <g clip-path="url(#fav-80)"><text x="20" y="142" font-family="Poppins" font-weight="900" font-size="124" fill="#FFFFFF" letter-spacing="-2.6">chur</text></g>
+        </svg>
+        <span class="scale-size">80px</span>
+      </div>
+      <div class="scale-item">
+        <svg viewBox="0 0 200 200" width="160" height="160">
+          <defs><clipPath id="fav-160"><circle cx="100" cy="100" r="90"/></clipPath></defs>
+          <circle cx="100" cy="100" r="90" fill="#2D2D2D"/>
+          <g clip-path="url(#fav-160)"><text x="20" y="142" font-family="Poppins" font-weight="900" font-size="124" fill="#FFFFFF" letter-spacing="-2.6">chur</text></g>
+        </svg>
+        <span class="scale-size">160px</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════
+       SECTION 5 — app icon
+       ══════════════════════════════════════════════════════ -->
+  <section>
+    <h2>App icon &amp; social avatar.</h2>
+    <p class="section-lede">Three variants Apple's grid wants. Same disc-mark in three contexts. Pick one for the App Store, one for Android, one for X / Instagram / WhatsApp Business.</p>
+
+    <div class="app-icons">
+      <div class="app-icon-card">
+        <div class="app-icon-shape bg-paper">
+          <svg viewBox="0 0 200 200" width="100" height="100">
+            <defs><clipPath id="ai1"><circle cx="100" cy="100" r="78"/></clipPath></defs>
+            <circle cx="100" cy="100" r="78" fill="#2D2D2D"/>
+            <g clip-path="url(#ai1)"><text x="28" y="138" font-family="Poppins" font-weight="900" font-size="106" fill="#FFFFFF" letter-spacing="-2.4">chur</text></g>
+          </svg>
+        </div>
+        <span class="v-label">Light · App Store</span>
+      </div>
+
+      <div class="app-icon-card">
+        <div class="app-icon-shape bg-ink">
+          <svg viewBox="0 0 200 200" width="100" height="100">
+            <defs><clipPath id="ai2"><circle cx="100" cy="100" r="78"/></clipPath></defs>
+            <circle cx="100" cy="100" r="78" fill="#0BA896"/>
+            <g clip-path="url(#ai2)"><text x="28" y="138" font-family="Poppins" font-weight="900" font-size="106" fill="#FFFFFF" letter-spacing="-2.4">chur</text></g>
+          </svg>
+        </div>
+        <span class="v-label">Dark · Android · monochrome theme</span>
+      </div>
+
+      <div class="app-icon-card">
+        <div class="app-icon-shape bg-teal">
+          <svg viewBox="0 0 200 200" width="100" height="100">
+            <defs><clipPath id="ai3"><circle cx="100" cy="100" r="78"/></clipPath></defs>
+            <circle cx="100" cy="100" r="78" fill="#2D2D2D"/>
+            <g clip-path="url(#ai3)"><text x="28" y="138" font-family="Poppins" font-weight="900" font-size="106" fill="#FFFFFF" letter-spacing="-2.4">chur</text></g>
+          </svg>
+        </div>
+        <span class="v-label">Teal tile · social</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════
+       SUMMARY
+       ══════════════════════════════════════════════════════ -->
+  <div class="summary-strip">
+    <div>
+      <h2>Four micro-calls.<br/>One brand mark <em>that holds.</em></h2>
+      <p>Same concept you have. Same disc-knockout. Same teal accent. The work above is what brand designers actually do — not redrawing from scratch, just deciding the four things the first pass left undecided.</p>
+    </div>
+    <ul>
+      <li>Disc 1.55× cap-height — reads as a badge, not a frame.</li>
+      <li>"r" sits inside the disc — clean cut, no mid-letter chop.</li>
+      <li>Square full stop in teal — one micro-tension.</li>
+      <li>Letter-spacing relaxed -2.6 — survives at favicon.</li>
+      <li>Symbols-driven Affinity master — one edit ripples to every artboard.</li>
+      <li>Eight variants exported in a single Export Persona pass.</li>
+    </ul>
+  </div>
+
+</div>
+
+</body>
+</html>

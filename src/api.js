@@ -922,6 +922,19 @@ export function acceptChurchLifeVolunteerTerm(termId, { note } = {}) {
   });
 }
 
+export function declineChurchLifeVolunteerTerm(termId, { note } = {}) {
+  const id = String(termId || "").trim();
+  if (!id) return Promise.reject(new Error("termId is required"));
+  const body = {};
+  if (typeof note !== "undefined" && note !== null && String(note).trim()) {
+    body.note = String(note).trim();
+  }
+  return request(`/church-life/volunteer-terms/${encodeURIComponent(id)}/decline`, {
+    method: "POST",
+    ...(Object.keys(body).length ? { body } : {}),
+  });
+}
+
 export function listChurchLifeVolunteerSchedules({
   status,
   assignmentStatus,
@@ -1548,11 +1561,17 @@ export function pickupAdminChurchLifeChildCheckIn(checkInId, { checkoutMethod, c
 }
 
 export function verifyAdminChurchLifeChildPickupToken(token) {
-  const value = String(token || "").trim();
+  const input = token && typeof token === "object" ? token : { token };
+  const value = String(input.token || "").trim();
   if (!value) return Promise.reject(new Error("Pickup code is required"));
+  const body = { token: value };
+  const collectorMemberPk = String(input.collectorMemberPk || input.collector || "").trim();
+  if (collectorMemberPk) body.collectorMemberPk = collectorMemberPk;
+  const qrPayload = String(input.qrPayload || "").trim();
+  if (qrPayload) body.qrPayload = qrPayload;
   return request("/admin/church-life/children-check-ins/verify-pickup", {
     method: "POST",
-    body: { token: value },
+    body,
   });
 }
 
