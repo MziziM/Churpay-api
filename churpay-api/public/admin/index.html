@@ -50,7 +50,7 @@
     @font-face { font-family: "Codec Pro Fat"; src: url("/admin/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260512nativeportal24" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260526volunteerterms2" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260526kidpickup1" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -273,7 +273,7 @@
             </div>
             <div class="filter-grid compact-grid">
               <label class="field">
-                <span>Ticket target (optional)</span>
+                <span>Seats / chairs available</span>
                 <input id="operationsEventCapacityInput" type="number" min="1" step="1" placeholder="300" />
               </label>
               <label class="field">
@@ -296,25 +296,25 @@
           <section class="portal-form-section operations-event-form-section">
             <div class="portal-form-section-head operations-event-form-section-head">
               <div>
-                <p class="meta-line">Poster</p>
-                <h4>Poster image</h4>
+                <p class="meta-line">Ticket branding</p>
+                <h4>Event logo or poster</h4>
               </div>
-              <p class="meta-line">Choose an image up to 20MB. Churpay will optimize it for the event poster view, or you can add a poster URL.</p>
+              <p class="meta-line">Upload the event logo, flyer, or poster that should appear on member tickets and ticket emails.</p>
             </div>
             <div class="filter-grid compact-grid">
               <label class="field">
-                <span>Poster image</span>
+                <span>Event logo / poster image</span>
                 <input id="operationsEventPosterFileInput" type="file" accept="image/png,image/jpeg,image/webp" />
               </label>
               <label class="field">
-                <span>Poster URL</span>
+                <span>Event logo / poster URL</span>
                 <input id="operationsEventPosterUrlInput" type="url" placeholder="https://..." />
               </label>
             </div>
-            <p id="operationsEventPosterHelp" class="meta-line">No poster uploaded yet.</p>
-            <div id="operationsEventPosterPreview" class="operations-event-poster-preview empty-state">No poster uploaded yet.</div>
+            <p id="operationsEventPosterHelp" class="meta-line">No event logo or poster uploaded yet.</p>
+            <div id="operationsEventPosterPreview" class="operations-event-poster-preview empty-state">No event logo or poster uploaded yet.</div>
             <div class="portal-form-inline-actions operations-event-inline-actions">
-              <button id="operationsEventPosterClearBtn" class="btn ghost" type="button">Clear uploaded poster</button>
+              <button id="operationsEventPosterClearBtn" class="btn ghost" type="button">Clear uploaded image</button>
             </div>
           </section>
 
@@ -1549,6 +1549,9 @@
                   <option value="RECORDED">Recorded</option>
                   <option value="PREPARED">Prepared</option>
                   <option value="PENDING">Pending</option>
+                  <option value="REFUND_REQUESTED">Refund requested</option>
+                  <option value="REFUNDED">Refunded</option>
+                  <option value="REFUND_FAILED">Refund failed</option>
                   <option value="FAILED">Failed</option>
                   <option value="CANCELLED">Cancelled</option>
                   <option value="REJECTED">Rejected</option>
@@ -4137,7 +4140,7 @@
               <div>
                 <h2>Paystack subaccount</h2>
                 <p id="paystackSetupMeta" class="meta-line">Connect this church's settlement bank account for Paystack payouts.</p>
-                <p id="platformFeeTierMeta" class="meta-line">Platform fee tier: Enterprise - R2.50 + 0.75%</p>
+                <p id="platformFeeTierMeta" class="meta-line">Platform fee tier: Starter - R2.50 + 1.5%</p>
                 <p id="platformTierFeaturesMeta" class="meta-line">Enterprise features: everything in Church+, plus payroll, VAT support where needed, custom reports, migration assistance, custom onboarding, dedicated support, and negotiated fees.</p>
               </div>
               <span id="paystackSetupBadge" class="badge inactive">Not connected</span>
@@ -4265,6 +4268,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260526volunteerterms2"></script>
+  <script src="/admin/app.js?v=20260526kidpickup1"></script>
 </body>
 </html>

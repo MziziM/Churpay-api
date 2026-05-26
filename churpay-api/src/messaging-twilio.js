@@ -2,6 +2,8 @@ import twilio from "twilio";
 
 export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   service_reminder: "MARKETING",
+  cash_record_reminder: "MARKETING",
+  sunday_checkin_reminder: "MARKETING",
   event_invite: "MARKETING",
   visitor_welcome: "MARKETING",
   giving_receipt: "UTILITY",
@@ -15,6 +17,8 @@ export const KNOWN_MESSAGE_TEMPLATE_KEYS = Object.freeze(Object.keys(TEMPLATE_CO
 
 export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   service_reminder: "Hi {{firstName}}, reminder from {{churchName}}: {{serviceName}}.",
+  cash_record_reminder: "Hi {{firstName}}, if you give cash tomorrow at {{churchName}}, remember to record it in ChurPay.",
+  sunday_checkin_reminder: "Hi {{firstName}}, {{serviceName}} is today. Please check in on ChurPay when you arrive.",
   event_invite: "Hi {{firstName}}, {{churchName}} invites you to {{eventName}}.",
   visitor_welcome: "Hi {{firstName}}, thank you for visiting {{churchName}}. We are glad you joined us.",
   giving_receipt: "Hi {{firstName}}, {{churchName}} received your gift of {{amount}}. Thank you.",

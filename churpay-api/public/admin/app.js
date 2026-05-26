@@ -2167,14 +2167,14 @@
   }
 
   function isVisibleFinanceTransactionStatus(status) {
-    return ["PAID", "CONFIRMED", "RECORDED", "PREPARED"].includes(String(status || "").toUpperCase());
+    return ["PAID", "CONFIRMED", "RECORDED", "PREPARED", "REFUNDED", "REFUND_REQUESTED"].includes(String(status || "").toUpperCase());
   }
 
   function statusBadgeClass(status) {
     const s = String(status || "").toLowerCase();
     if (["paid", "complete", "confirmed"].includes(s)) return "paid";
-    if (["pending", "prepared", "recorded"].includes(s)) return "pending";
-    if (["failed", "cancelled", "rejected"].includes(s)) return "failed";
+    if (["pending", "prepared", "recorded", "refunded", "refund_requested"].includes(s)) return "pending";
+    if (["failed", "cancelled", "rejected", "refund_failed"].includes(s)) return "failed";
     return "failed";
   }
 
@@ -10042,8 +10042,8 @@
 
   function renderPlatformFeeTierMeta(platformFee) {
     if (!el.platformFeeTierMeta) return;
-    const label = platformFee?.tierLabel || "Enterprise";
-    const display = platformFee?.tierDisplay || "R2.50 + 0.75%";
+    const label = platformFee?.tierLabel || "Starter";
+    const display = platformFee?.tierDisplay || "R2.50 + 1.5%";
     el.platformFeeTierMeta.textContent = `Platform fee tier: ${label} - ${display}`;
     if (el.platformTierFeaturesMeta) {
       const tier = state.portalSettings?.platformTier || {};
@@ -15128,21 +15128,21 @@
     } else if (editorState.posterUploadName) {
       el.operationsEventPosterHelp.textContent = `${editorState.posterUploadName} is ready for this event.`;
     } else if (posterUrl) {
-      el.operationsEventPosterHelp.textContent = "Hosted poster URL will be used for this event.";
+      el.operationsEventPosterHelp.textContent = "Hosted event logo or poster URL will be used on tickets and event pages.";
     } else {
-      el.operationsEventPosterHelp.textContent = "No poster uploaded yet.";
+      el.operationsEventPosterHelp.textContent = "No event logo or poster uploaded yet.";
     }
 
     if (!previewSrc) {
       el.operationsEventPosterPreview.className = "operations-event-poster-preview empty-state";
-      el.operationsEventPosterPreview.textContent = "No poster uploaded yet.";
+      el.operationsEventPosterPreview.textContent = "No event logo or poster uploaded yet.";
       return;
     }
 
     el.operationsEventPosterPreview.className = "operations-event-poster-preview";
     const img = document.createElement("img");
     img.src = previewSrc;
-    img.alt = "Event poster preview";
+    img.alt = "Event logo or poster preview";
     el.operationsEventPosterPreview.replaceChildren(img);
   }
 
@@ -15273,7 +15273,7 @@
           ? Number(capacityValue)
           : NaN;
     if (Number.isNaN(capacity)) {
-      throw new Error("Ticket target must be a whole number greater than zero.");
+      throw new Error("Seats/chairs available must be a whole number greater than zero.");
     }
 
     const price =
@@ -15318,7 +15318,7 @@
       };
       image.onerror = () => {
         URL.revokeObjectURL(objectUrl);
-        reject(new Error("Could not read the poster image."));
+        reject(new Error("Could not read the event image."));
       };
       image.src = objectUrl;
     });
@@ -15327,14 +15327,14 @@
   async function compressOperationsEventPosterFile(file) {
     if (!(file instanceof File)) throw new Error("Choose an image file first.");
     if (file.size > EVENT_POSTER_SOURCE_MAX_BYTES) {
-      throw new Error("Poster image must be 20MB or smaller.");
+      throw new Error("Event logo or poster image must be 20MB or smaller.");
     }
 
     const image = await loadImageElementFromFile(file);
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d");
     if (!context) {
-      throw new Error("This browser cannot prepare the poster image.");
+      throw new Error("This browser cannot prepare the event image.");
     }
 
     const strategies = [
@@ -15362,7 +15362,7 @@
       }
     }
 
-    throw new Error("This poster is too large to upload here. Use a poster URL or a smaller image.");
+    throw new Error("This event image is too large to upload here. Use an image URL or a smaller image.");
   }
 
   function clearOperationsEventPosterUpload({ keepMessage = false } = {}) {
@@ -15392,17 +15392,17 @@
         posterDataUrl: dataUrl,
         posterUploadName: file.name,
         posterTooLarge: false,
-        posterWarning: `Uploaded ${file.name}. ChurPay optimized it for this event.`,
+        posterWarning: `Uploaded ${file.name}. ChurPay optimized it for this event and its tickets.`,
       });
-      toast("Poster image ready.", "success");
+      toast("Event image ready.", "success");
     } catch (err) {
       setOperationsEventEditorState({
         posterDataUrl: "",
         posterUploadName: file.name,
         posterTooLarge: true,
-        posterWarning: err?.message || "Could not prepare the poster image.",
+        posterWarning: err?.message || "Could not prepare the event image.",
       });
-      toast(err?.message || "Could not prepare the poster image.", "error");
+      toast(err?.message || "Could not prepare the event image.", "error");
     } finally {
       if (el.operationsEventPosterFileInput) el.operationsEventPosterFileInput.value = "";
       syncOperationsEventSubmitUi();

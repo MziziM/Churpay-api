@@ -605,10 +605,42 @@ export class PaystackGateway extends PaymentGateway {
     return buildPaystackPaymentEvent({ payload, data: eventData, intent });
   }
 
-  async refund(_input = {}) {
-    throw makeGatewayError("Paystack refund is not implemented", {
-      code: "PAYSTACK_REFUND_NOT_IMPLEMENTED",
-      statusCode: 501,
-    });
+  async refund(input = {}) {
+    const transaction = normalize(input.transaction || input.providerIntentRef || input.reference || input.providerRef);
+    const amount = Number(input.amount || 0);
+    if (!transaction) {
+      throw makeGatewayError("transaction is required for Paystack refund", {
+        code: "PAYSTACK_REFUND_TRANSACTION_REQUIRED",
+        statusCode: 400,
+      });
+    }
+    if (!hasPaystackSecretKey()) {
+      throw makeGatewayError("PAYSTACK_SECRET_KEY is not configured", {
+        code: "PAYSTACK_SECRET_KEY_MISSING",
+        statusCode: 500,
+      });
+    }
+
+    const body = {
+      transaction,
+      merchant_note: normalize(input.merchantNote || input.reason || "ChurPay refund"),
+      customer_note: normalize(input.customerNote || input.reason || "Refund requested by ChurPay"),
+    };
+    if (Number.isFinite(amount) && amount > 0) {
+      body.amount = toPaystackSubunit(amount);
+    }
+
+    const result = await paystackRequest("/refund", { method: "POST", body });
+    const data = result?.data || {};
+    return {
+      ok: result?.status === true,
+      provider: this.provider,
+      refundId: normalize(data.id || data.refund_id) || null,
+      refundReference: normalize(data.reference || data.transaction_reference) || null,
+      status: normalize(data.status || result?.message || "requested") || "requested",
+      amount: Number.isFinite(Number(data.amount)) ? toCurrencyNumber(Number(data.amount) / 100) : amount || null,
+      currency: normalize(data.currency || input.currency || "ZAR").toUpperCase() || "ZAR",
+      raw: result,
+    };
   }
 }

@@ -149,6 +149,29 @@
           <section class="super-form-section">
             <div class="super-form-section-head">
               <div>
+                <p class="form-kicker">Support details</p>
+                <h4>Address and contacts</h4>
+              </div>
+              <p class="meta-line">Use these fields when helping a church correct onboarding/profile details.</p>
+            </div>
+            <div class="form-grid super-form-grid">
+              <label class="field"><span>Address line 1</span><input id="churchDialogAddressLine1" type="text" /></label>
+              <label class="field"><span>Address line 2</span><input id="churchDialogAddressLine2" type="text" /></label>
+              <label class="field"><span>City</span><input id="churchDialogCity" type="text" /></label>
+              <label class="field"><span>Province</span><input id="churchDialogProvince" type="text" /></label>
+              <label class="field"><span>Postal code</span><input id="churchDialogPostalCode" type="text" /></label>
+              <label class="field"><span>Country</span><input id="churchDialogCountry" type="text" placeholder="South Africa" /></label>
+              <label class="field"><span>Church contact person</span><input id="churchDialogContactName" type="text" /></label>
+              <label class="field"><span>Church contact phone</span><input id="churchDialogContactPhone" type="tel" /></label>
+              <label class="field"><span>Church contact email</span><input id="churchDialogContactEmail" type="email" /></label>
+              <label class="field"><span>Senior pastor</span><input id="churchDialogPastorFullName" type="text" /></label>
+              <label class="field"><span>Pastor phone</span><input id="churchDialogPastorPhone" type="tel" /></label>
+              <label class="field"><span>Pastor email</span><input id="churchDialogPastorEmail" type="email" /></label>
+            </div>
+          </section>
+          <section class="super-form-section">
+            <div class="super-form-section-head">
+              <div>
                 <p class="form-kicker">Platform state</p>
                 <h4>Activation</h4>
               </div>
@@ -179,7 +202,10 @@
           <h3 id="churchDetailDialogTitle">Church details</h3>
           <p id="churchDetailsMeta" class="meta-line super-churches-detail-meta">Select a church to view details.</p>
         </div>
-        <button type="submit" value="cancel" class="btn ghost">Close</button>
+        <div class="inline-actions">
+          <button id="editChurchDetailsBtn" type="button" class="btn ghost">Edit details</button>
+          <button type="submit" value="cancel" class="btn ghost">Close</button>
+        </div>
       </div>
       <div class="dialog-body super-form-body church-detail-dialog-body">
         <div class="card card-grid super-churches-stat-grid">
@@ -221,7 +247,10 @@
         <section class="super-churches-subsection">
           <div class="card-head super-churches-bank-head">
             <h3 class="super-churches-subtitle">Bank accounts</h3>
-            <button id="editChurchBankAccountsBtn" class="btn ghost" type="button">Edit bank accounts</button>
+            <div class="inline-actions">
+              <button id="connectChurchPaystackBtn" class="btn ghost" type="button">Connect Paystack</button>
+              <button id="editChurchBankAccountsBtn" class="btn ghost" type="button">Edit bank accounts</button>
+            </div>
           </div>
           <div id="churchBankAccountsMeta" class="meta-line">Select a church to view bank accounts.</div>
           <div id="churchPaystackSummary" class="church-paystack-summary hidden" aria-live="polite"></div>
@@ -766,6 +795,8 @@
             <article class="stat-card" role="button" tabindex="0" data-dashboard-target="transactions" title="Open transactions"><p>Total processed</p><h3 id="statTotalProcessed">R 0.00</h3></article>
             <article class="stat-card" role="button" tabindex="0" data-dashboard-target="transactions" title="Open transactions"><p>Net platform income</p><h3 id="statNetPlatformRevenue">R 0.00</h3></article>
             <article class="stat-card" role="button" tabindex="0" data-dashboard-target="churches" title="Open churches"><p>Active churches</p><h3 id="statChurches">0</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="churches" title="Open churches"><p>Onboarded churches</p><h3 id="statTotalChurches">0</h3></article>
+            <article class="stat-card" role="button" tabindex="0" data-dashboard-target="onboarding" title="Open onboarding"><p>Onboarding pending</p><h3 id="statPendingOnboarding">0</h3></article>
             <article class="stat-card" role="button" tabindex="0" data-dashboard-target="funds" title="Open funds"><p>Active funds</p><h3 id="statFunds">0</h3></article>
             <article class="stat-card" role="button" tabindex="0" data-dashboard-target="transactions" data-dashboard-status="FAILED" title="Open failed payments"><p>Failed payments</p><h3 id="statFailed">0</h3></article>
           </div>
@@ -1430,7 +1461,7 @@
               <label class="field"><span>Church</span><select id="txChurchSelect"><option value="">All churches</option></select></label>
               <label class="field"><span>Fund</span><select id="txFundSelect"><option value="">All funds</option></select></label>
               <label class="field"><span>Provider</span><select id="txProviderSelect"><option value="">All providers</option><option value="paystack">Paystack</option><option value="app">App</option><option value="simulated">Simulated</option><option value="manual">Manual</option></select></label>
-              <label class="field"><span>Status</span><select id="txStatusSelect"><option value="PAID" selected>Approved / paid</option><option value="PENDING">Pending only</option><option value="FAILED">Failed only</option><option value="ALL">All statuses</option></select></label>
+              <label class="field"><span>Status</span><select id="txStatusSelect"><option value="PAID" selected>Approved / paid</option><option value="PENDING">Pending only</option><option value="REFUND_REQUESTED">Refund requested</option><option value="REFUNDED">Refunded</option><option value="REFUND_FAILED">Refund failed</option><option value="FAILED">Failed only</option><option value="ALL">All statuses</option></select></label>
               <label class="field"><span>Search</span><input id="txSearchInput" type="text" placeholder="Reference, member, church" /></label>
               <label class="field"><span>From</span><input id="txFromInput" type="date" /></label>
               <label class="field"><span>To</span><input id="txToInput" type="date" /></label>
@@ -1611,6 +1642,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260513analytics1"></script>
-  <script src="/super/app.js?v=20260525supportconsole5"></script>
+  <script src="/super/app.js?v=20260526churchopen1"></script>
 </body>
 </html>

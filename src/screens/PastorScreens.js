@@ -750,8 +750,8 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, actions = [] }) => 
 // ---------------------------------------------------------------------------
 const PastorTabBar = ({ navigation, activeTab }) => {
   const { palette, spacing, radius, fonts } = useTheme();
-  const activeColor = palette.onPrimary || "white";
-  const inactiveColor = "rgba(255,255,255,0.55)";
+  const activeColor = palette.onPrimary || "#FFFFFF";
+  const inactiveColor = palette.muted;
 
   return (
     <View style={{ paddingTop: spacing.sm }}>
@@ -759,8 +759,10 @@ const PastorTabBar = ({ navigation, activeTab }) => {
         style={{
           flexDirection: "row",
           gap: spacing.xs,
-          backgroundColor: withAlpha(palette.text, 0.96),
-          borderRadius: radius.lg,
+          backgroundColor: palette.card,
+          borderRadius: radius.pill,
+          borderWidth: 1,
+          borderColor: palette.border,
           padding: spacing.sm,
         }}
       >
@@ -781,8 +783,8 @@ const PastorTabBar = ({ navigation, activeTab }) => {
                 gap: 4,
                 paddingVertical: spacing.sm,
                 paddingHorizontal: spacing.xs,
-                borderRadius: radius.md,
-                backgroundColor: active ? "rgba(255,255,255,0.10)" : "transparent",
+                borderRadius: radius.pill,
+                backgroundColor: active ? palette.primary : "transparent",
                 opacity: pressed ? 0.86 : 1,
               })}
             >
@@ -1108,7 +1110,8 @@ function PastorHomeScreen({ navigation }) {
     ],
     [pastorServiceSummary]
   );
-  const sundayCardBackground = scheme === "dark" ? palette.card : palette.text;
+  const sundayCardBackground = scheme === "dark" ? withAlpha(palette.primary, 0.16) : palette.text;
+  const sundayCardBorder = scheme === "dark" ? withAlpha(palette.primary, 0.34) : palette.text;
   const sundayCardText = scheme === "dark" ? palette.text : palette.background;
   const sundayCardMuted = withAlpha(sundayCardText, 0.68);
   const quickActions = useMemo(
@@ -1117,24 +1120,28 @@ function PastorHomeScreen({ navigation }) {
         key: "services",
         title: "Services",
         description: "Plan the next service",
+        icon: "calendar-outline",
         onPress: () => navigation.navigate("PastorServices"),
       },
       {
         key: "care",
         title: "Care",
         description: "Work through follow-ups",
+        icon: "heart-outline",
         onPress: () => navigation.navigate("PastorCare"),
       },
       {
         key: "comms",
         title: "Comms",
         description: "Review broadcasts",
+        icon: "mail-outline",
         onPress: () => navigation.navigate("PastorComms"),
       },
       {
         key: "checkins",
         title: "Check-ins",
         description: "Open desk mode",
+        icon: "qr-code-outline",
         onPress: () => navigation.navigate("AdminCheckIns"),
       },
     ],
@@ -1178,7 +1185,7 @@ function PastorHomeScreen({ navigation }) {
             </ScrollView>
           ) : null}
 
-          <Card style={{ gap: spacing.md, backgroundColor: sundayCardBackground, borderColor: sundayCardBackground }}>
+          <Card style={{ gap: spacing.md, backgroundColor: sundayCardBackground, borderColor: sundayCardBorder }}>
             <View style={{ gap: spacing.xs }}>
               <RNText
                 style={{
@@ -1234,7 +1241,26 @@ function PastorHomeScreen({ navigation }) {
                   opacity: pressed ? 0.86 : 1,
                 })}
               >
-                <Card style={{ minHeight: 112, gap: spacing.xs }}>
+                <Card
+                  style={{
+                    minHeight: 112,
+                    gap: spacing.sm,
+                    backgroundColor: palette.card,
+                    borderColor: withAlpha(palette.primary, scheme === "dark" ? 0.26 : 0.16),
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: radius.md,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: withAlpha(palette.primary, 0.14),
+                    }}
+                  >
+                    <Ionicons name={action.icon} size={18} color={palette.primary} />
+                  </View>
                   <RNText
                     style={{
                       color: palette.text,

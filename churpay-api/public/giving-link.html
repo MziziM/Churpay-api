@@ -487,10 +487,12 @@
         return "R " + n.toFixed(2);
       }
 
+      var pricingCfg = { fixed: 2.5, pct: 0.015 };
+
       function feeBreakdown(amount) {
         var a = Number(amount || 0);
         if (!Number.isFinite(a) || a < 0) a = 0;
-        var fee = 2.5 + (a * 0.0075);
+        var fee = pricingCfg.fixed + (a * pricingCfg.pct);
         var total = a + fee;
         return {
           amount: Math.round(a * 100) / 100,
@@ -573,6 +575,12 @@
         heroFund.textContent = "to " + fundName;
         providerLabel.textContent = "Paystack checkout";
         elMessageLine.textContent = ctx.message ? ctx.message : "Secure giving powered by Churpay.";
+        if (ctx.pricing) {
+          var fixed = Number(ctx.pricing.fixed);
+          var pct = Number(ctx.pricing.pct);
+          if (Number.isFinite(fixed)) pricingCfg.fixed = fixed;
+          if (Number.isFinite(pct)) pricingCfg.pct = pct;
+        }
 
         if (String(ctx.amountType || "").toUpperCase() === "FIXED") {
           amountInput.value = Number(ctx.amountFixed || 0).toFixed(2);

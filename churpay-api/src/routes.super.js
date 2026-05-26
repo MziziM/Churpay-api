@@ -30,7 +30,12 @@ import {
 } from "./login-two-factor.js";
 import { buildBookDemoCustomerEmail, resolveBookDemoDetails } from "./book-demo-email.js";
 import { churchSubscriptionPlanConfig, DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS, loadChurchSubscription, startChurchTrialSubscription } from "./church-subscriptions.js";
-import { disablePaystackSubscriptionByCode, getChurchPaystackStatus } from "./paystack-church.js";
+import {
+  connectChurchPaystackSubaccount,
+  disablePaystackSubscriptionByCode,
+  getChurchPaystackStatus,
+  getPrimaryChurchPaystackBankAccount,
+} from "./paystack-church.js";
 import { readPlatformFeeConfigForTier } from "./platform-fees.js";
 import { serializePlatformTierCatalog, serializePlatformTierEntitlements } from "./platform-features.js";
 
@@ -56,6 +61,19 @@ const PI_NOTE_TYPE_TEXT_SQL =
   "nullif((regexp_match(coalesce(pi.notes, ''), '\"type\"\\s*:\\s*\"([A-Za-z_]+)\"'))[1], '')";
 const PI_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), ${PI_NOTE_TYPE_TEXT_SQL}, 'DIRECT_APP')`;
 const PI_DIRECT_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'noteType', ''), 'DIRECT_APP')`;
+const TX_BASE_STATUS_EXPR =
+  "coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else t.provider end)";
+const TX_REFUND_JSON_SQL = "coalesce(pi.metadata, '{}'::jsonb)->'eventTicketRefund'";
+const TX_STATUS_EXPR =
+  `upper(case
+    when ${TX_REFUND_JSON_SQL} ? 'requestedAt' then
+      case
+        when lower(coalesce(${TX_REFUND_JSON_SQL}->>'ok', '')) = 'false' then 'REFUND_FAILED'
+        when upper(coalesce(${TX_REFUND_JSON_SQL}->>'status', '')) in ('SUCCESS','SUCCESSFUL','PROCESSED','COMPLETED','COMPLETE','REFUNDED') then 'REFUNDED'
+        else 'REFUND_REQUESTED'
+      end
+    else ${TX_BASE_STATUS_EXPR}
+  end)`;
 const NON_TICKET_INTENT_SQL = `upper(${PI_SOURCE_TEXT_SQL}) <> 'EVENT_TICKET'`;
 const TX_FUND_CODE_DISPLAY_SQL = `case when upper(${PI_SOURCE_TEXT_SQL}) = 'EVENT_TICKET' then 'tickets' else f.code end`;
 const TX_FUND_NAME_DISPLAY_SQL = `case when upper(${PI_SOURCE_TEXT_SQL}) = 'EVENT_TICKET' then 'Tickets' else f.name end`;
@@ -1439,9 +1457,7 @@ function buildTransactionFilter({ churchId, fundId, provider, status, source, se
 
   if (status) {
     const normalizedStatus = String(status).toUpperCase();
-    where.push(
-      `upper(coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else upper(t.provider) end)) = $${idx}`
-    );
+    where.push(`${TX_STATUS_EXPR} = $${idx}`);
     params.push(normalizedStatus);
     idx++;
   }
@@ -1809,9 +1825,13 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
     const churchId = typeof req.query.churchId === "string" && req.query.churchId.trim() ? req.query.churchId.trim() : null;
     const from = parseDate(req.query.from, false);
     const to = parseDate(req.query.to, true);
+    const hasChurchActive = await hasColumn("churches", "active").catch(() => false);
+    const hasOnboardingRequests = await hasTable("church_onboarding_requests").catch(() => false);
 
     const churchFilterSql = churchId ? " and t.church_id = $1" : "";
     const churchFilterParams = churchId ? [churchId] : [];
+    const sastMonthStartSql =
+      "(date_trunc('month', now() at time zone 'Africa/Johannesburg') at time zone 'Africa/Johannesburg')";
 
     const totalRow = await db.one(
       `
@@ -1834,7 +1854,7 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
         count(*) filter (where upper(coalesce(pi.status, 'PAID')) = 'FAILED')::int as failed_payments,
         count(*) filter (where upper(${PI_SOURCE_TEXT_SQL}) = 'CHURPAY_GROWTH_SUBSCRIPTION')::int as subscription_transactions,
         coalesce(sum(case when upper(${PI_SOURCE_TEXT_SQL}) = 'CHURPAY_GROWTH_SUBSCRIPTION' then t.amount else 0 end), 0)::numeric(12,2) as subscription_total,
-        coalesce(sum(case when upper(${PI_SOURCE_TEXT_SQL}) = 'CHURPAY_GROWTH_SUBSCRIPTION' and t.created_at >= now() - interval '30 day' then t.amount else 0 end), 0)::numeric(12,2) as subscription_month_total
+        coalesce(sum(case when upper(${PI_SOURCE_TEXT_SQL}) = 'CHURPAY_GROWTH_SUBSCRIPTION' and t.created_at >= ${sastMonthStartSql} then t.amount else 0 end), 0)::numeric(12,2) as subscription_month_total
       from transactions t
       left join payment_intents pi on pi.id = t.payment_intent_id
       where 1=1 ${churchFilterSql}
@@ -1845,12 +1865,36 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
 
     const churchesRow = await db.one(
       `
-      select count(*)::int as total_churches
+      select
+        count(*)::int as total_churches,
+        count(*) filter (where ${hasChurchActive ? "coalesce(c.active, true) = true" : "true"})::int as active_churches,
+        count(*) filter (where ${hasChurchActive ? "coalesce(c.active, true) = false" : "false"})::int as inactive_churches
       from churches c
       ${churchId ? "where c.id = $1" : ""}
       `,
       churchId ? [churchId] : []
     );
+
+    let onboardingRow = {
+      total_onboarding: 0,
+      pending_onboarding: 0,
+      approved_onboarding: 0,
+      rejected_onboarding: 0,
+    };
+    if (hasOnboardingRequests) {
+      onboardingRow = await db.one(
+        `
+        select
+          count(*)::int as total_onboarding,
+          count(*) filter (where r.verification_status = 'pending')::int as pending_onboarding,
+          count(*) filter (where r.verification_status = 'approved')::int as approved_onboarding,
+          count(*) filter (where r.verification_status = 'rejected')::int as rejected_onboarding
+        from church_onboarding_requests r
+        ${churchId ? "where r.approved_church_id = $1" : ""}
+        `,
+        churchId ? [churchId] : []
+      );
+    }
 
     const fundsRow = await db.one(
       `
@@ -1870,7 +1914,7 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
         coalesce(
           sum(
             case
-              when coalesce(pi.updated_at, pi.created_at) >= now() - interval '30 day'
+              when coalesce(pi.updated_at, pi.created_at) >= ${sastMonthStartSql}
                 then coalesce(pi.amount_gross, pi.amount)
               else 0
             end
@@ -1930,7 +1974,7 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
           order by latest_subscription.updated_at desc nulls last, latest_subscription.created_at desc nulls last
           limit 1
         ) s on true
-        ${churchId ? "where c.id = $1" : ""}
+        ${churchId ? "where c.id = $1" : `where ${hasChurchActive ? "coalesce(c.active, true) = true" : "true"}`}
         `,
         churchId ? [churchId] : []
       );
@@ -2005,7 +2049,13 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
         coalesce(t.superadmin_cut_amount,0)::numeric(12,2) as "superadminCutAmount",
         t.channel,
         t.provider,
-        coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else upper(t.provider) end) as status,
+        ${TX_STATUS_EXPR} as status,
+        ${TX_REFUND_JSON_SQL} as refund,
+        ${TX_REFUND_JSON_SQL}->>'status' as "refundStatus",
+        case when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$'
+          then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(12,2)
+          else null
+        end as "refundAmount",
         t.created_at as "createdAt",
         c.id as "churchId",
         c.name as "churchName",
@@ -2088,6 +2138,12 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
         weekTotal: Number(totalRow.week_total || 0).toFixed(2),
         monthTotal: Number(totalRow.month_total || 0).toFixed(2),
         totalChurches: Number(churchesRow.total_churches || 0),
+        activeChurches: Number(churchesRow.active_churches || 0),
+        inactiveChurches: Number(churchesRow.inactive_churches || 0),
+        onboardingTotal: Number(onboardingRow.total_onboarding || 0),
+        onboardingPending: Number(onboardingRow.pending_onboarding || 0),
+        onboardingApproved: Number(onboardingRow.approved_onboarding || 0),
+        onboardingRejected: Number(onboardingRow.rejected_onboarding || 0),
         activeFunds: Number(fundsRow.active_funds || 0),
         failedPayments: Number(totalRow.failed_payments || 0),
         totalDonors: Number(totalRow.total_donors || 0),
@@ -2195,7 +2251,19 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
         } as "operationsSubscriptionCurrentPeriodEnd",
         ${hasOpsSubCancelledAt ? "c.operations_subscription_cancelled_at" : "null::timestamptz"} as "operationsSubscriptionCancelledAt",
         ${hasOpsSubNote ? "c.operations_subscription_note" : "null::text"} as "operationsSubscriptionNote",
-        ${hasPlatformFeeTier ? "coalesce(c.platform_fee_tier, 'ENTERPRISE')" : "'ENTERPRISE'"} as "platformFeeTier",
+        ${hasPlatformFeeTier ? "coalesce(c.platform_fee_tier, 'STARTER')" : "'STARTER'"} as "platformFeeTier",
+        c.address_line1 as "addressLine1",
+        c.address_line2 as "addressLine2",
+        c.city,
+        c.province,
+        c.postal_code as "postalCode",
+        c.country,
+        c.contact_name as "contactName",
+        c.contact_phone as "contactPhone",
+        c.contact_email as "contactEmail",
+        c.pastor_full_name as "pastorFullName",
+        c.pastor_phone as "pastorPhone",
+        c.pastor_email as "pastorEmail",
         c.created_at as "createdAt"
       from churches c
       ${where.length ? `where ${where.join(" and ")}` : ""}
@@ -2306,7 +2374,7 @@ router.post("/churches", requireSuperOwner, async (req, res) => {
     });
     const hasActive = await hasColumn("churches", "active");
     const hasPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
-    let platformFeeTier = "ENTERPRISE";
+    let platformFeeTier = "STARTER";
     if (typeof req.body?.platformFeeTier !== "undefined") {
       const rawTier = String(req.body.platformFeeTier || "").trim();
       const normalizedTier = parsePlatformFeeTierInput(rawTier);
@@ -2318,6 +2386,20 @@ router.post("/churches", requireSuperOwner, async (req, res) => {
     const columns = ["name", "join_code"];
     const values = ["$1", "$2"];
     const params = [name, joinCode];
+    const supportFields = [
+      ["addressLine1", "address_line1", normalize],
+      ["addressLine2", "address_line2", normalize],
+      ["city", "city", normalize],
+      ["province", "province", normalize],
+      ["postalCode", "postal_code", normalize],
+      ["country", "country", normalize],
+      ["contactName", "contact_name", normalize],
+      ["contactPhone", "contact_phone", (value) => normalizePhone(value) || normalize(value)],
+      ["contactEmail", "contact_email", (value) => normalizeEmail(value) || normalize(value)],
+      ["pastorFullName", "pastor_full_name", normalize],
+      ["pastorPhone", "pastor_phone", (value) => normalizePhone(value) || normalize(value)],
+      ["pastorEmail", "pastor_email", (value) => normalizeEmail(value) || normalize(value)],
+    ];
     if (hasActive) {
       columns.push("active");
       values.push("true");
@@ -2327,10 +2409,28 @@ router.post("/churches", requireSuperOwner, async (req, res) => {
       columns.push("platform_fee_tier");
       values.push(`$${params.length}`);
     }
+    for (const [inputKey, columnName, normalizer] of supportFields) {
+      if (typeof req.body?.[inputKey] === "undefined") continue;
+      params.push(normalizer(req.body[inputKey]) || null);
+      columns.push(columnName);
+      values.push(`$${params.length}`);
+    }
     const row = await db.one(
       `insert into churches (${columns.join(", ")}) values (${values.join(", ")})
        returning id, name, join_code as "joinCode", ${hasActive ? "coalesce(active, true)" : "true"} as active,
-       ${hasPlatformFeeTier ? "platform_fee_tier" : "'ENTERPRISE'"} as "platformFeeTier",
+       ${hasPlatformFeeTier ? "platform_fee_tier" : "'STARTER'"} as "platformFeeTier",
+       address_line1 as "addressLine1",
+       address_line2 as "addressLine2",
+       city,
+       province,
+       postal_code as "postalCode",
+       country,
+       contact_name as "contactName",
+       contact_phone as "contactPhone",
+       contact_email as "contactEmail",
+       pastor_full_name as "pastorFullName",
+       pastor_phone as "pastorPhone",
+       pastor_email as "pastorEmail",
        created_at as "createdAt"`,
       params
     );
@@ -2359,6 +2459,20 @@ router.patch("/churches/:churchId", requireSuperOwner, async (req, res) => {
     const updates = [];
     const params = [];
     let idx = 1;
+    const supportFields = [
+      ["addressLine1", "address_line1", normalize],
+      ["addressLine2", "address_line2", normalize],
+      ["city", "city", normalize],
+      ["province", "province", normalize],
+      ["postalCode", "postal_code", normalize],
+      ["country", "country", normalize],
+      ["contactName", "contact_name", normalize],
+      ["contactPhone", "contact_phone", (value) => normalizePhone(value) || normalize(value)],
+      ["contactEmail", "contact_email", (value) => normalizeEmail(value) || normalize(value)],
+      ["pastorFullName", "pastor_full_name", normalize],
+      ["pastorPhone", "pastor_phone", (value) => normalizePhone(value) || normalize(value)],
+      ["pastorEmail", "pastor_email", (value) => normalizeEmail(value) || normalize(value)],
+    ];
 
     if (typeof req.body?.name !== "undefined") {
       const name = String(req.body.name || "").trim();
@@ -2390,6 +2504,12 @@ router.patch("/churches/:churchId", requireSuperOwner, async (req, res) => {
       params.push(tierCode);
     }
 
+    for (const [inputKey, columnName, normalizer] of supportFields) {
+      if (typeof req.body?.[inputKey] === "undefined") continue;
+      updates.push(`${columnName} = nullif($${idx++}, '')`);
+      params.push(normalizer(req.body[inputKey]) || "");
+    }
+
     if (!updates.length) return res.status(400).json({ error: "No updates supplied" });
 
     params.push(churchId);
@@ -2403,7 +2523,19 @@ router.patch("/churches/:churchId", requireSuperOwner, async (req, res) => {
         name,
         join_code as "joinCode",
         ${hasActive ? "coalesce(active, true)" : "true"} as active,
-        ${hasPlatformFeeTier ? "platform_fee_tier" : "'ENTERPRISE'"} as "platformFeeTier",
+        ${hasPlatformFeeTier ? "platform_fee_tier" : "'STARTER'"} as "platformFeeTier",
+        address_line1 as "addressLine1",
+        address_line2 as "addressLine2",
+        city,
+        province,
+        postal_code as "postalCode",
+        country,
+        contact_name as "contactName",
+        contact_phone as "contactPhone",
+        contact_email as "contactEmail",
+        pastor_full_name as "pastorFullName",
+        pastor_phone as "pastorPhone",
+        pastor_email as "pastorEmail",
         created_at as "createdAt"
       `,
       params
@@ -2673,7 +2805,19 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         } as "operationsSubscriptionCurrentPeriodEnd",
         ${hasOpsSubCancelledAt ? "c.operations_subscription_cancelled_at" : "null::timestamptz"} as "operationsSubscriptionCancelledAt",
         ${hasOpsSubNote ? "c.operations_subscription_note" : "null::text"} as "operationsSubscriptionNote",
-        ${hasPlatformFeeTier ? "coalesce(c.platform_fee_tier, 'ENTERPRISE')" : "'ENTERPRISE'"} as "platformFeeTier",
+        ${hasPlatformFeeTier ? "coalesce(c.platform_fee_tier, 'STARTER')" : "'STARTER'"} as "platformFeeTier",
+        c.address_line1 as "addressLine1",
+        c.address_line2 as "addressLine2",
+        c.city,
+        c.province,
+        c.postal_code as "postalCode",
+        c.country,
+        c.contact_name as "contactName",
+        c.contact_phone as "contactPhone",
+        c.contact_email as "contactEmail",
+        c.pastor_full_name as "pastorFullName",
+        c.pastor_phone as "pastorPhone",
+        c.pastor_email as "pastorEmail",
         c.created_at as "createdAt"
       from churches c
       where c.id = $1
@@ -2730,7 +2874,12 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         t.channel,
         t.provider,
         t.provider_payment_id as "providerPaymentId",
-        coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else upper(t.provider) end) as status,
+        ${TX_STATUS_EXPR} as status,
+        ${TX_REFUND_JSON_SQL}->>'status' as "refundStatus",
+        case when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$'
+          then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(12,2)
+          else null
+        end as "refundAmount",
         t.created_at as "createdAt",
         f.id as "fundId",
         ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
@@ -2897,6 +3046,76 @@ router.put("/churches/:churchId/bank-accounts", requireSuperOwner, async (req, r
     return res.json({ ok: true, churchId, bankAccounts: result.bankAccounts || [] });
   } catch (err) {
     console.error("[super/churches/bank-accounts] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/churches/:churchId/paystack/connect", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+
+    const church = await db.oneOrNone(
+      `
+      select
+        id,
+        name,
+        contact_email,
+        contact_name,
+        contact_phone,
+        pastor_email,
+        pastor_full_name,
+        pastor_phone
+      from churches
+      where id = $1
+      limit 1
+      `,
+      [churchId]
+    );
+    if (!church) return res.status(404).json({ error: "Church not found" });
+
+    const savedBankAccount = await getPrimaryChurchPaystackBankAccount(churchId);
+    const settlementBank = normalize(req.body?.settlementBank || req.body?.bankCode || savedBankAccount?.branchCode || savedBankAccount?.bankName);
+    const accountNumber = normalizeAccountNumber(req.body?.accountNumber || savedBankAccount?.accountNumber);
+    const businessName = normalize(req.body?.businessName || church.name || savedBankAccount?.accountName);
+
+    if (!settlementBank || !accountNumber) {
+      return res.status(400).json({
+        error: "Settlement bank and account number are required. Add a primary church bank account first.",
+        code: "PAYSTACK_BANK_DETAILS_REQUIRED",
+      });
+    }
+
+    const result = await connectChurchPaystackSubaccount({
+      churchId,
+      businessName,
+      settlementBank,
+      accountNumber,
+      primaryContactEmail: normalize(req.body?.primaryContactEmail || church.contact_email || church.pastor_email || req.superAdmin?.email),
+      primaryContactName: normalize(req.body?.primaryContactName || church.contact_name || church.pastor_full_name || req.superAdmin?.fullName),
+      primaryContactPhone: normalize(req.body?.primaryContactPhone || church.contact_phone || church.pastor_phone),
+    });
+    const paystackStatus = await getChurchPaystackStatus(churchId);
+    console.info("[super/churches/paystack/connect] connected", {
+      churchId,
+      superAdminId: req.superAdmin?.id || null,
+      subaccountCode: result?.subaccount?.subaccount_code || null,
+    });
+    return res.json({
+      ok: true,
+      churchId,
+      subaccountCode: result?.subaccount?.subaccount_code || null,
+      paystackStatus,
+    });
+  } catch (err) {
+    const statusCode = Number(err?.statusCode || 500);
+    if (statusCode >= 400 && statusCode < 500) {
+      return res.status(statusCode).json({ error: err?.message || "Could not connect Paystack." });
+    }
+    if (["PAYSTACK_DISABLED", "PAYSTACK_STORAGE_NOT_READY", "PAYSTACK_CURRENCY_UNSUPPORTED"].includes(String(err?.code || ""))) {
+      return res.status(Number(err?.statusCode || 503)).json({ error: err?.message || "Paystack is not ready." });
+    }
+    console.error("[super/churches/paystack/connect] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -5705,7 +5924,13 @@ router.get("/transactions", requireSuperAdmin, async (req, res) => {
         t.channel,
         t.provider,
         t.provider_payment_id as "providerPaymentId",
-        coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else upper(t.provider) end) as status,
+        ${TX_STATUS_EXPR} as status,
+        ${TX_REFUND_JSON_SQL} as refund,
+        ${TX_REFUND_JSON_SQL}->>'status' as "refundStatus",
+        case when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$'
+          then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(12,2)
+          else null
+        end as "refundAmount",
         pi.service_date as "serviceDate",
         t.created_at as "createdAt",
         c.id as "churchId",
@@ -5793,7 +6018,12 @@ router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
         coalesce(t.superadmin_cut_amount,0)::numeric(12,2) as "superadminCutAmount",
         t.channel,
         t.provider,
-        coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else upper(t.provider) end) as status,
+        ${TX_STATUS_EXPR} as status,
+        ${TX_REFUND_JSON_SQL}->>'status' as "refundStatus",
+        case when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$'
+          then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(12,2)
+          else null
+        end as "refundAmount",
         pi.service_date as "serviceDate",
         t.created_at as "createdAt",
         c.name as "churchName",

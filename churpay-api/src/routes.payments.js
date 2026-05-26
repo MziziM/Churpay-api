@@ -5062,6 +5062,7 @@ async function loadPaidChurchEventTicketIntent(churchId, paymentIntentId, { tx =
       amount_gross as "amountGross",
       m_payment_id as "mPaymentId",
       payer_email as "payerEmail",
+      metadata,
       created_at as "createdAt",
       updated_at as "updatedAt"
     from payment_intents
@@ -5096,6 +5097,7 @@ async function findLatestPaidChurchEventTicketIntentForMember(
       amount_gross as "amountGross",
       m_payment_id as "mPaymentId",
       payer_email as "payerEmail",
+      metadata,
       created_at as "createdAt",
       updated_at as "updatedAt"
     from payment_intents
@@ -5794,6 +5796,28 @@ async function countChurchEventAllActiveRegistrations(churchId, eventId, { tx = 
   };
 }
 
+async function assertChurchEventCapacityAvailable(churchId, eventId, eventRow, { tx = db } = {}) {
+  const capacity = eventRow?.capacity == null ? null : Number(eventRow.capacity);
+  if (!(Number.isFinite(capacity) && capacity > 0)) {
+    return countChurchEventAllActiveRegistrations(churchId, eventId, { tx });
+  }
+
+  await tx.oneOrNone(
+    `
+    select id
+    from church_events
+    where church_id = $1 and id = $2
+    for update
+    `,
+    [churchId, eventId]
+  );
+  const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx });
+  if (activeCounts.totalCount >= capacity) {
+    throw Object.assign(new Error("This event is full."), { statusCode: 409 });
+  }
+  return activeCounts;
+}
+
 function normalizeChurchGroupType(value) {
   const key = normalizeUpperToken(value);
   if (CHURCH_GROUP_TYPES.has(key)) return key;
@@ -6405,6 +6429,8 @@ function normalizeChurchEventRow(row) {
       ? normalizeChurchEventRegistrationStatus(row.myRegistrationStatus, "REGISTERED")
       : null,
     myRegisteredAt: row?.myRegisteredAt || null,
+    myPaidTicketIntentId: row?.myPaidTicketIntentId || null,
+    myHasPaidTicket: row?.myHasPaidTicket === true || Boolean(row?.myPaidTicketIntentId),
     notifyOnPublish: row?.notifyOnPublish !== false,
     publicRegistrationUrl: buildPublicEventRegistrationUrl(row?.id),
     publishedAt: row?.publishedAt || null,
@@ -7863,10 +7889,24 @@ function formatChurchEventDateTimeLabel(value) {
 function buildChurchEventTicketEmailContent(ticket) {
   const safeTicket = ticket && typeof ticket === "object" ? ticket : null;
   if (!safeTicket) return { textLines: [], html: "" };
+  const event = safeTicket.event && typeof safeTicket.event === "object" ? safeTicket.event : null;
   const webTicketUrl = String(safeTicket.webTicketUrl || "").trim();
   const qrImageUrl = String(safeTicket.qrImageUrl || "").trim();
   const ticketCode = String(safeTicket.ticketCode || "").trim();
   const holderName = String(safeTicket.holderName || "").trim();
+  const eventTitle = String(event?.title || "Church event").trim() || "Church event";
+  const eventStarts = event?.startsAt ? formatChurchEventDateTimeLabel(event.startsAt) : "TBA";
+  const eventVenue = String(event?.venue || "Venue to be confirmed").trim();
+  const posterUrl = String(event?.posterDataUrl || event?.posterUrl || "").trim();
+  const ticketType = event?.isTicketed ? "General admission" : "Registration";
+  const rowCode =
+    holderName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "GA";
+  const seatCode = ticketCode.replace(/[^A-Z0-9]/gi, "").slice(-3).toUpperCase() || "GA";
   const checkedInAtRaw = safeTicket.checkedInAt ? new Date(safeTicket.checkedInAt) : null;
   const checkedInAt =
     checkedInAtRaw && !Number.isNaN(checkedInAtRaw.getTime()) ? checkedInAtRaw.toLocaleString() : null;
@@ -7876,8 +7916,10 @@ function buildChurchEventTicketEmailContent(ticket) {
   if (!webTicketUrl && !ticketCode) return { textLines: [], html: "" };
 
   const textLines = [
-    "Ticket proof:",
+    `Ticket for ${eventTitle}:`,
     ticketCode ? `Ticket code: ${ticketCode}` : null,
+    `Event starts: ${eventStarts}`,
+    eventVenue ? `Location: ${eventVenue}` : null,
     webTicketUrl ? `Ticket link: ${webTicketUrl}` : null,
     holderName ? `Ticket holder: ${holderName}` : null,
     checkedInAt ? `Checked in at: ${checkedInAt}` : null,
@@ -7885,29 +7927,71 @@ function buildChurchEventTicketEmailContent(ticket) {
   ].filter(Boolean);
 
   const html = [
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:2px dashed #8ac5dc;border-radius:14px;background:#ffffff;">',
-    '<tr><td style="padding:14px 14px 6px;">',
-    '<p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#52607a;">ChurPay Event Ticket</p>',
-    `<p style="margin:8px 0 0;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:1px;color:#08345a;">${escapeHtml(
-      ticketCode || "TICKET"
-    )}</p>`,
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;background:#eef2f7;border-radius:22px;">',
+    '<tr><td style="padding:18px;">',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #dfe4ea;border-radius:18px;box-shadow:0 12px 30px rgba(15,23,42,0.10);overflow:hidden;">',
+    '<tr><td style="padding:18px 20px 8px;">',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>',
+    `<td valign="top" width="72">${
+      posterUrl
+        ? `<img src="${escapeHtml(
+            posterUrl
+          )}" alt="" width="58" height="58" style="display:block;width:58px;height:58px;object-fit:cover;border:1px solid #e2e8f0;border-radius:4px;" />`
+        : '<div style="width:58px;height:58px;background:#0b0b0b;border-radius:4px;color:#13ad9b;font-weight:900;font-size:22px;text-align:center;line-height:58px;">C</div>'
+    }</td>`,
+    '<td valign="top" align="right">',
+    '<p style="margin:0;color:#111111;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;">Event starts</p>',
+    `<p style="margin:3px 0 0;color:#111111;font-size:14px;line-height:1.35;">${escapeHtml(eventStarts)}</p>`,
+    "</td>",
+    "</tr></table>",
     "</td></tr>",
-    '<tr><td style="padding:4px 14px 8px;">',
-    `<p style="margin:0;font-size:13px;color:#0f1a2c;"><strong>Status:</strong> ${escapeHtml(status)}</p>`,
-    holderName ? `<p style="margin:6px 0 0;font-size:13px;color:#0f1a2c;"><strong>Holder:</strong> ${escapeHtml(holderName)}</p>` : "",
-    checkedInAt ? `<p style="margin:6px 0 0;font-size:13px;color:#0f1a2c;"><strong>Checked in:</strong> ${escapeHtml(checkedInAt)}</p>` : "",
+    '<tr><td style="padding:10px 20px 0;">',
+    '<p style="margin:0;color:#111111;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;">Event</p>',
+    `<p style="margin:6px 0 0;color:#111111;font-size:28px;line-height:1.15;font-weight:500;">${escapeHtml(eventTitle)}</p>`,
     "</td></tr>",
+    '<tr><td style="padding:22px 20px 0;">',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>',
+    `<td valign="top" width="50%"><p style="margin:0;color:#111111;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;">Row</p><p style="margin:4px 0 0;color:#111111;font-size:26px;line-height:1;">${escapeHtml(
+      rowCode
+    )}</p></td>`,
+    `<td valign="top" align="right" width="50%"><p style="margin:0;color:#111111;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;">Seat</p><p style="margin:4px 0 0;color:#111111;font-size:26px;line-height:1;">${escapeHtml(
+      seatCode
+    )}</p></td>`,
+    "</tr></table>",
+    "</td></tr>",
+    '<tr><td style="padding:22px 20px 0;">',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>',
+    `<td valign="top" width="50%" style="padding-right:12px;"><p style="margin:0;color:#111111;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;">Location</p><p style="margin:5px 0 0;color:#111111;font-size:16px;line-height:1.35;">${escapeHtml(
+      eventVenue
+    )}</p></td>`,
+    `<td valign="top" width="50%" style="padding-left:12px;"><p style="margin:0;color:#111111;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;">Ticket type</p><p style="margin:5px 0 0;color:#111111;font-size:18px;line-height:1.25;">${escapeHtml(
+      ticketType
+    )}</p></td>`,
+    "</tr></table>",
+    "</td></tr>",
+    `<tr><td style="padding:18px 20px 0;"><p style="margin:0;font-size:13px;color:#52607a;"><strong>Status:</strong> ${escapeHtml(
+      status.replace(/_/g, " ")
+    )}${holderName ? ` &nbsp; <strong>Holder:</strong> ${escapeHtml(holderName)}` : ""}</p></td></tr>`,
+    checkedInAt ? `<tr><td style="padding:8px 20px 0;"><p style="margin:0;font-size:13px;color:#13ad9b;"><strong>Checked in:</strong> ${escapeHtml(checkedInAt)}</p></td></tr>` : "",
+    '<tr><td style="padding:22px 20px 0;"><div style="border-top:1px dashed #d1d5db;height:1px;line-height:1px;font-size:1px;">&nbsp;</div></td></tr>',
     qrImageUrl
-      ? `<tr><td align="center" style="padding:6px 14px 8px;"><img src="${escapeHtml(
+      ? `<tr><td align="center" style="padding:18px 20px 4px;"><img src="${escapeHtml(
           qrImageUrl
-        )}" alt="Event ticket QR code" width="220" height="220" style="display:block;margin:0 auto;border:1px solid #d9e2f0;border-radius:12px;" /></td></tr>`
+        )}" alt="Event ticket QR code" width="220" height="220" style="display:block;margin:0 auto;border:0;" /></td></tr>`
+      : "",
+    ticketCode
+      ? `<tr><td align="center" style="padding:0 20px 10px;"><p style="margin:0;color:#111111;font-size:18px;letter-spacing:2px;">${escapeHtml(
+          ticketCode
+        )}</p></td></tr>`
       : "",
     webTicketUrl
-      ? `<tr><td align="center" style="padding:6px 14px 12px;"><a href="${escapeHtml(
+      ? `<tr><td align="center" style="padding:8px 20px 18px;"><a href="${escapeHtml(
           webTicketUrl
-        )}" style="display:inline-block;padding:10px 14px;border-radius:999px;background:#00a9c0;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;">Open web ticket</a></td></tr>`
+        )}" style="display:inline-block;padding:12px 18px;border-radius:999px;background:#13ad9b;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800;">Open web ticket</a></td></tr>`
       : "",
-    '<tr><td style="padding:0 14px 14px;"><p style="margin:0;color:#52607a;font-size:13px;">Show this ticket at the venue for check-in.</p></td></tr>',
+    '<tr><td style="padding:0 20px 20px;"><p style="margin:0;color:#52607a;font-size:13px;text-align:center;">Show this ticket at the venue for check-in.</p></td></tr>',
+    "</table>",
+    "</td></tr>",
     "</table>",
   ]
     .filter(Boolean)
@@ -8001,6 +8085,51 @@ async function sendChurchEventCheckInEmail({
     return { ok: true };
   } catch (err) {
     console.error("[church-life/events] checkin email failed", err?.message || err);
+    return { ok: false, error: err?.message || "email_failed" };
+  }
+}
+
+async function sendChurchEventCancellationEmail({
+  to,
+  fullName,
+  eventRow,
+  refund = null,
+} = {}) {
+  const recipient = normalizeExternalEventEmail(to);
+  if (!recipient) return { ok: false, skipped: true };
+  const eventTitle = String(eventRow?.title || "Church event").trim() || "Church event";
+  const whenLabel = formatChurchEventWhenLabel(eventRow);
+  const venue = String(eventRow?.venue || "").trim();
+  const greetingName = String(fullName || "there").trim();
+  const refundStatus = String(refund?.status || "").trim();
+  const refundAmount = Number.isFinite(Number(refund?.amount)) ? `R ${toCurrencyNumber(refund.amount).toFixed(2)}` : null;
+  const mail = buildBrandedInfoEmail({
+    subject: `Registration cancelled: ${eventTitle}`,
+    recipientName: greetingName,
+    headline: "Registration Cancelled",
+    intro: `Your registration for ${eventTitle} has been cancelled.`,
+    statusPill: "CANCELLED",
+    details: [
+      ["Event time", whenLabel],
+      venue ? ["Venue", venue] : null,
+      refundStatus ? ["Refund status", refundStatus] : null,
+      refundAmount ? ["Refund amount", refundAmount] : null,
+    ].filter(Boolean),
+    notes: refund?.ok
+      ? ["Your ticket refund has been requested with Paystack. Bank processing times may apply."]
+      : refund?.error
+        ? ["Your registration was cancelled, but the refund request needs admin follow-up."]
+        : [],
+    actionLabel: "Open ChurPay",
+    actionUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
+    webBaseUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
+  });
+
+  try {
+    await sendEmail({ to: recipient, ...mail });
+    return { ok: true };
+  } catch (err) {
+    console.error("[church-life/events] cancellation email failed", err?.message || err);
     return { ok: false, error: err?.message || "email_failed" };
   }
 }
@@ -8332,8 +8461,19 @@ function csvEscape(value) {
   return str;
 }
 
+const TX_BASE_STATUS_EXPR =
+  "coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else t.provider end)";
+const TX_REFUND_JSON_SQL = "coalesce(pi.metadata, '{}'::jsonb)->'eventTicketRefund'";
 const TX_STATUS_EXPR =
-  "upper(coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else t.provider end))";
+  `upper(case
+    when ${TX_REFUND_JSON_SQL} ? 'requestedAt' then
+      case
+        when lower(coalesce(${TX_REFUND_JSON_SQL}->>'ok', '')) = 'false' then 'REFUND_FAILED'
+        when upper(coalesce(${TX_REFUND_JSON_SQL}->>'status', '')) in ('SUCCESS','SUCCESSFUL','PROCESSED','COMPLETED','COMPLETE','REFUNDED') then 'REFUNDED'
+        else 'REFUND_REQUESTED'
+      end
+    else ${TX_BASE_STATUS_EXPR}
+  end)`;
 const TX_EFFECTIVE_AT_SQL = "coalesce(pi.service_date::timestamp, t.created_at)";
 const TX_EFFECTIVE_DATE_SQL = "coalesce(pi.service_date::date, t.created_at::date)";
 const PI_NOTE_TYPE_TEXT_SQL =
@@ -10044,6 +10184,106 @@ async function createCheckoutWithGateway(churchId, payload, options = {}) {
   };
 }
 
+async function requestChurchEventTicketRefund({
+  churchId,
+  eventId,
+  memberPk,
+  member = null,
+  eventRow = null,
+} = {}) {
+  const ticketIntent = await findLatestPaidChurchEventTicketIntentForMember(churchId, eventId, memberPk, {
+    memberEmail: member?.email || "",
+    memberPhone: member?.phone || "",
+  });
+  if (!ticketIntent?.id) return null;
+
+  const existingRefund = ticketIntent?.metadata?.eventTicketRefund;
+  if (existingRefund?.requestedAt || existingRefund?.refundId || existingRefund?.status) {
+    return {
+      ok: true,
+      skipped: true,
+      status: existingRefund.status || "already_requested",
+      amount: existingRefund.amount || ticketIntent.amountGross || ticketIntent.amount || null,
+      paymentIntentId: ticketIntent.id,
+    };
+  }
+
+  const ticketMeta = parseChurchEventTicketNote(ticketIntent?.notes);
+  if (!ticketMeta || ticketMeta.eventId !== eventId || ticketMeta.memberPk !== memberPk) return null;
+
+  const refundAmount = toCurrencyNumber(ticketIntent.amountGross || ticketIntent.amount || 0);
+  const refundPayloadBase = {
+    requestedAt: new Date().toISOString(),
+    eventId,
+    memberPk,
+    amount: refundAmount,
+    reason: "event_registration_cancelled",
+  };
+
+  try {
+    const gateway = await PaymentGatewayFactory.get(churchId);
+    const refund = await gateway.refund({
+      transaction: ticketIntent.mPaymentId,
+      amount: refundAmount,
+      currency: "ZAR",
+      reason: `Event registration cancelled${eventRow?.title ? `: ${eventRow.title}` : ""}`,
+      merchantNote: `ChurPay event cancellation ${eventId}`,
+      customerNote: "Event registration cancelled",
+    });
+    const refundRecord = {
+      ...refundPayloadBase,
+      ok: refund?.ok === true,
+      status: refund?.status || "requested",
+      refundId: refund?.refundId || null,
+      refundReference: refund?.refundReference || null,
+      provider: refund?.provider || "paystack",
+    };
+    await db.none(
+      `
+      update payment_intents
+      set metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('eventTicketRefund', $2::jsonb),
+          updated_at = now()
+      where id = $1
+      `,
+      [ticketIntent.id, JSON.stringify(refundRecord)]
+    );
+    return {
+      ok: refundRecord.ok,
+      status: refundRecord.status,
+      amount: refundAmount,
+      paymentIntentId: ticketIntent.id,
+      refundId: refundRecord.refundId,
+      refundReference: refundRecord.refundReference,
+    };
+  } catch (err) {
+    const refundRecord = {
+      ...refundPayloadBase,
+      ok: false,
+      status: "needs_admin_follow_up",
+      error: err?.message || "refund_failed",
+      code: err?.code || null,
+    };
+    await db.none(
+      `
+      update payment_intents
+      set metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('eventTicketRefund', $2::jsonb),
+          updated_at = now()
+      where id = $1
+      `,
+      [ticketIntent.id, JSON.stringify(refundRecord)]
+    );
+    console.error("[church-life/events] ticket refund request failed", err?.message || err);
+    return {
+      ok: false,
+      status: refundRecord.status,
+      amount: refundAmount,
+      paymentIntentId: ticketIntent.id,
+      error: refundRecord.error,
+      code: refundRecord.code,
+    };
+  }
+}
+
 function renderPayfastBridgePage({ title, message, deepLink, fallbackUrl }) {
   const safeTitle = String(title || "Redirecting");
   const safeMessage = String(message || "Opening the app...");
@@ -11127,7 +11367,13 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
         t.provider,
         t.provider_payment_id as "providerPaymentId",
         t.payment_intent_id as "paymentIntentId",
-        coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else upper(t.provider) end) as status,
+        ${TX_STATUS_EXPR} as status,
+        ${TX_REFUND_JSON_SQL} as refund,
+        ${TX_REFUND_JSON_SQL}->>'status' as "refundStatus",
+        case when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$'
+          then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(12,2)
+          else null
+        end as "refundAmount",
         coalesce(pi.cash_verified_by_admin, false) as "cashVerifiedByAdmin",
         pi.cash_verification_note as "cashVerificationNote",
         pi.service_date as "serviceDate",
@@ -11777,6 +12023,10 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
         donationAmount: pricing.amount,
         churpayFee: pricing.platformFeeAmount,
         totalCharged: pricing.amountGross,
+        feeRate: pricing.platformFeePct,
+        feeFixed: pricing.platformFeeFixed,
+        tierCode: pricing.platformFeeTierCode,
+        tierLabel: pricing.platformFeeTierLabel,
         superadminCutAmount: pricing.superadminCutAmount,
       },
     });
@@ -11983,6 +12233,15 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
         amount: pricing.amount,
         processingFee: pricing.platformFeeAmount,
         totalCharged: pricing.amountGross,
+        pricing: {
+          donationAmount: pricing.amount,
+          churpayFee: pricing.platformFeeAmount,
+          totalCharged: pricing.amountGross,
+          feeRate: pricing.platformFeePct,
+          feeFixed: pricing.platformFeeFixed,
+          tierCode: pricing.platformFeeTierCode,
+          tierLabel: pricing.platformFeeTierLabel,
+        },
         currency: "ZAR",
         church: { id: recipientChurch.id, name: recipientChurch.name, joinCode: recipientChurch.joinCode },
         fund: { id: fund.id, code: fund.code, name: fund.name },
@@ -18552,6 +18811,8 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           my.id as "myRegistrationId",
           my.status as "myRegistrationStatus",
           my.created_at as "myRegisteredAt",
+          paid.id as "myPaidTicketIntentId",
+          (paid.id is not null) as "myHasPaidTicket",
           e.status,
           e.notify_on_publish as "notifyOnPublish",
           e.published_at as "publishedAt",
@@ -18575,6 +18836,18 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
         left join church_event_registrations my
           on my.event_id = e.id
           and my.member_pk = $6::uuid
+        left join lateral (
+          select pi.id
+          from payment_intents pi
+          where pi.church_id = e.church_id
+            and $6::uuid is not null
+            and ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}'
+            and upper(pi.status) = 'PAID'
+            and lower((regexp_match(coalesce(pi.notes, ''), '"eventId"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower(e.id::text)
+            and lower((regexp_match(coalesce(pi.notes, ''), '"memberPk"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower($6::text)
+          order by pi.updated_at desc nulls last, pi.created_at desc
+          limit 1
+        ) paid on true
         where e.church_id = $1
           and e.status = 'PUBLISHED'
           and e.starts_at >= (current_date - ($2::int * interval '1 day'))
@@ -18618,6 +18891,8 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           null::uuid as "myRegistrationId",
           null::text as "myRegistrationStatus",
           null::timestamptz as "myRegisteredAt",
+          null::uuid as "myPaidTicketIntentId",
+          false as "myHasPaidTicket",
           e.status,
           e.notify_on_publish as "notifyOnPublish",
           e.published_at as "publishedAt",
@@ -19278,11 +19553,7 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
       }
 
       if (!alreadyActive) {
-        const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
-        const capacity = event?.capacity == null ? null : Number(event.capacity);
-        if (Number.isFinite(capacity) && capacity > 0 && activeCounts.totalCount >= capacity) {
-          throw Object.assign(new Error("This event is full."), { statusCode: 409 });
-        }
+        await assertChurchEventCapacityAvailable(churchId, eventId, event, { tx: t });
       }
 
       const saved = await t.one(
@@ -19443,9 +19714,28 @@ router.post("/church-life/events/:eventId/cancel", requireAuth, requireChurchGro
       return { event, saved, registrationCounts, idempotent: alreadyCanceled };
     });
 
+    let refund = null;
+    if (!outcome.idempotent && outcome.event?.isTicketed === true && Number(outcome.event?.price || 0) > 0) {
+      refund = await requestChurchEventTicketRefund({
+        churchId,
+        eventId,
+        memberPk,
+        member,
+        eventRow: outcome.event,
+      });
+    }
+
+    await sendChurchEventCancellationEmail({
+      to: member?.email || null,
+      fullName: member?.full_name || null,
+      eventRow: outcome.event,
+      refund,
+    });
+
     return res.json({
       ok: true,
       idempotent: outcome.idempotent,
+      refund,
       event: normalizeChurchEventRow({
         ...outcome.event,
         registrationCount: outcome.registrationCounts?.memberCount || 0,
@@ -19905,11 +20195,7 @@ router.post("/public/church-life/events/:eventId/register", async (req, res) => 
         }
 
         if (!alreadyActive) {
-          const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
-          const capacity = event?.capacity == null ? null : Number(event.capacity);
-          if (Number.isFinite(capacity) && capacity > 0 && activeCounts.totalCount >= capacity) {
-            throw Object.assign(new Error("This event is full."), { statusCode: 409 });
-          }
+          await assertChurchEventCapacityAvailable(churchId, eventId, event, { tx: t });
         }
 
         const saved = await t.one(
@@ -19983,11 +20269,7 @@ router.post("/public/church-life/events/:eventId/register", async (req, res) => 
         }
       }
 
-      const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
-      const capacity = event?.capacity == null ? null : Number(event.capacity);
-      if (Number.isFinite(capacity) && capacity > 0 && activeCounts.totalCount >= capacity) {
-        throw Object.assign(new Error("This event is full."), { statusCode: 409 });
-      }
+      await assertChurchEventCapacityAvailable(churchId, eventId, event, { tx: t });
 
       const registration = await upsertChurchEventExternalRegistration({
         churchId,
@@ -20138,11 +20420,7 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
         }
       }
 
-      const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
-      const capacity = event?.capacity == null ? null : Number(event.capacity);
-      if (Number.isFinite(capacity) && capacity > 0 && activeCounts.totalCount >= capacity) {
-        throw Object.assign(new Error("This event is full."), { statusCode: 409 });
-      }
+      await assertChurchEventCapacityAvailable(churchId, eventId, event, { tx: t });
 
       const unitPrice = toCurrencyNumber(Number(event?.price || 0));
       const amount = toCurrencyNumber(unitPrice * quantity);
@@ -25021,11 +25299,7 @@ router.patch(
           CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES.includes(nextStatus) &&
           !CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES.includes(currentStatus)
         ) {
-          const activeCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
-          const capacity = event?.capacity == null ? null : Number(event.capacity);
-          if (Number.isFinite(capacity) && capacity > 0 && activeCounts.totalCount >= capacity) {
-            throw Object.assign(new Error("This event is full."), { statusCode: 409 });
-          }
+          await assertChurchEventCapacityAvailable(churchId, eventId, event, { tx: t });
         }
 
         const row = await t.one(
@@ -38728,7 +39002,12 @@ router.get(
         t.channel,
         t.provider,
         t.provider_payment_id as "providerPaymentId",
-        coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else upper(t.provider) end) as status,
+        ${TX_STATUS_EXPR} as status,
+        ${TX_REFUND_JSON_SQL}->>'status' as "refundStatus",
+        case when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$'
+          then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(12,2)
+          else null
+        end as "refundAmount",
         pi.service_date as "serviceDate",
         coalesce(pi.cash_verified_by_admin,false) as "cashVerifiedByAdmin",
         pi.cash_verified_at as "cashVerifiedAt",
@@ -38859,6 +39138,9 @@ router.get(
         pi.provider,
         pi.provider_payment_id as "providerPaymentId",
         upper(coalesce(pi.status, 'PENDING')) as status,
+        null::jsonb as refund,
+        null::text as "refundStatus",
+        null::numeric(12,2) as "refundAmount",
         pi.service_date as "serviceDate",
         coalesce(pi.cash_verified_by_admin,false) as "cashVerifiedByAdmin",
         pi.cash_verified_at as "cashVerifiedAt",
@@ -38949,7 +39231,12 @@ router.get(
         coalesce(t.superadmin_cut_amount,0)::numeric(12,2) as "superadminCutAmount",
         t.channel,
         t.provider,
-        coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else upper(t.provider) end) as status,
+        ${TX_STATUS_EXPR} as status,
+        ${TX_REFUND_JSON_SQL}->>'status' as "refundStatus",
+        case when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$'
+          then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(12,2)
+          else null
+        end as "refundAmount",
         pi.service_date as "serviceDate",
         t.created_at as "createdAt",
         coalesce(pi.payer_name, pi.member_name) as "memberName",

@@ -1,5 +1,6 @@
 import { db } from "./db.js";
 import { createNotification, sendPushForNotification } from "./notifications.js";
+import { dispatchMessage } from "./messaging-router.js";
 import { sendWhatsAppMessage } from "./whatsapp-delivery.js";
 
 const CHURCH_SERVICE_MAIN_CATEGORY = "MAIN";
@@ -64,6 +65,32 @@ function serviceActionNotificationData(serviceId, preferredAction = "checkin") {
     },
     deepLink: serviceActionDeepLink(serviceId, preferredAction),
   };
+}
+
+async function sendExternalReminder({ churchId, memberPk, templateKey, vars = {}, title, body }) {
+  if (!parseBool(process.env.REMINDER_EXTERNAL_MESSAGES_ENABLED, true)) {
+    return { ok: false, skipped: true, reason: "external_reminders_disabled" };
+  }
+  if (!churchId || !memberPk || !templateKey) return { ok: false, skipped: true, reason: "missing_context" };
+  try {
+    return await dispatchMessage({
+      churchId,
+      memberPk,
+      templateKey,
+      vars,
+      title,
+      body,
+      preferredChannels: ["WHATSAPP", "SMS"],
+    });
+  } catch (err) {
+    console.warn("[notification-jobs] external reminder failed", {
+      churchId,
+      memberPk,
+      templateKey,
+      error: err?.message || err,
+    });
+    return { ok: false, error: err?.message || String(err) };
+  }
 }
 
 export async function runSundayMainServiceAutoCreate({ tz } = {}) {
@@ -218,8 +245,15 @@ export async function runSaturdayCashReminder({ tz } = {}) {
 
   const members = await db.manyOrNone(
     `
-    select m.id, m.full_name as "fullName"
+    select
+      m.id,
+      m.church_id as "churchId",
+      m.full_name as "fullName",
+      c.name as "churchName"
     from members m
+    join churches c
+      on c.id = m.church_id
+     and coalesce(c.active, true) = true
     where
       m.church_id is not null
       and lower(m.role) = 'member'
@@ -236,21 +270,36 @@ export async function runSaturdayCashReminder({ tz } = {}) {
   );
 
   let sent = 0;
+  let externalSent = 0;
   for (const member of members) {
     const name = firstName(member.fullName);
+    const churchName = String(member.churchName || "your church").trim() || "your church";
+    const body = name
+      ? `Hi ${name}, if you're giving cash tomorrow, remember to record it in Churpay.`
+      : "If you're giving cash tomorrow, remember to record it in Churpay.";
     await createNotification({
       memberId: member.id,
       type: "CASH_REMINDER",
       title: "Cash giving reminder",
-      body: name
-        ? `Hi ${name}, if you're giving cash tomorrow, remember to record it in Churpay.`
-        : "If you're giving cash tomorrow, remember to record it in Churpay.",
+      body,
       data: { timezone, kind: "cash_reminder" },
     });
+    const externalResult = await sendExternalReminder({
+      churchId: member.churchId,
+      memberPk: member.id,
+      templateKey: "cash_record_reminder",
+      vars: {
+        firstName: name || "Friend",
+        churchName,
+      },
+      title: "Cash giving reminder",
+      body,
+    });
+    if (externalResult?.ok) externalSent += 1;
     sent += 1;
   }
 
-  return { ok: true, sent, hourLocal };
+  return { ok: true, sent, externalSent, hourLocal };
 }
 
 export async function runSaturdayCheckInApologyReminder({ tz } = {}) {
@@ -398,12 +447,17 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
     `
     select distinct on (m.id, s.id)
       m.id,
+      m.church_id as "churchId",
       m.full_name as "fullName",
+      c.name as "churchName",
       s.id as "serviceId",
       s.service_name as "serviceName",
       s.service_date as "serviceDate",
       s.starts_at as "startsAt"
     from members m
+    join churches c
+      on c.id = m.church_id
+     and coalesce(c.active, true) = true
     join church_services s
       on s.church_id = m.church_id
      and s.published = true
@@ -434,16 +488,19 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
   );
 
   let sent = 0;
+  let externalSent = 0;
   for (const member of members) {
     const name = firstName(member.fullName);
     const serviceLabel = String(member.serviceName || "").trim() || "today's service";
+    const churchName = String(member.churchName || "your church").trim() || "your church";
+    const body = name
+      ? `Hi ${name}, ${serviceLabel} is today. Tap Check in or Can't attend.`
+      : `${serviceLabel} is today. Tap Check in or Can't attend.`;
     await createNotification({
       memberId: member.id,
       type: "SUNDAY_SERVICE_REMINDER",
       title: "Sunday service today",
-      body: name
-        ? `Hi ${name}, ${serviceLabel} is today. Tap Check in or Can't attend.`
-        : `${serviceLabel} is today. Tap Check in or Can't attend.`,
+      body,
       data: {
         timezone,
         kind: "sunday_service_reminder",
@@ -455,12 +512,26 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
         startsAt: member.startsAt || null,
       },
     });
+    const externalResult = await sendExternalReminder({
+      churchId: member.churchId,
+      memberPk: member.id,
+      templateKey: "sunday_checkin_reminder",
+      vars: {
+        firstName: name || "Friend",
+        churchName,
+        serviceName: serviceLabel,
+      },
+      title: "Sunday service today",
+      body,
+    });
+    if (externalResult?.ok) externalSent += 1;
     sent += 1;
   }
 
   return {
     ok: true,
     sent,
+    externalSent,
     eligibleRecipients: members.length,
     serviceCount: Number(serviceSummary?.serviceCount || 0),
     hourLocal,

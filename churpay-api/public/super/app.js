@@ -4,7 +4,7 @@
   const TOKEN_KEY = "churpay.super.token";
   const THEME_KEY = "churpay.admin.theme.vessel";
   const LAST_ACTIVITY_KEY = "churpay.super.lastActivityAt";
-  const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000;
+  const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
   const INACTIVITY_WARNING_BEFORE_MS = 60 * 1000;
   const ACTIVITY_EVENTS = ["pointerdown", "click", "keydown", "touchstart", "input", "wheel"];
   const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";
@@ -208,6 +208,8 @@
     statProviderPayoutNetPayable: $("statProviderPayoutNetPayable"),
     financialBarChart: $("financialBarChart"),
     statChurches: $("statChurches"),
+    statTotalChurches: $("statTotalChurches"),
+    statPendingOnboarding: $("statPendingOnboarding"),
     statFunds: $("statFunds"),
     statFailed: $("statFailed"),
     statActiveSubscriptions: $("statActiveSubscriptions"),
@@ -287,10 +289,12 @@
     churchDetailFundsBody: $("churchDetailFundsBody"),
     churchDetailAdminsBody: $("churchDetailAdminsBody"),
     churchDetailTransactionsBody: $("churchDetailTransactionsBody"),
+    editChurchDetailsBtn: $("editChurchDetailsBtn"),
     churchBankAccountsMeta: $("churchBankAccountsMeta"),
     churchPaystackSummary: $("churchPaystackSummary"),
     churchBankAccountsBody: $("churchBankAccountsBody"),
     editChurchBankAccountsBtn: $("editChurchBankAccountsBtn"),
+    connectChurchPaystackBtn: $("connectChurchPaystackBtn"),
     churchAccountantAccessSection: $("churchAccountantAccessSection"),
     churchAccTabDashboard: $("churchAccTabDashboard"),
     churchAccTabTransactions: $("churchAccTabTransactions"),
@@ -395,6 +399,18 @@
     churchDialogName: $("churchDialogName"),
     churchDialogJoinCode: $("churchDialogJoinCode"),
     churchDialogPlatformFeeTier: $("churchDialogPlatformFeeTier"),
+    churchDialogAddressLine1: $("churchDialogAddressLine1"),
+    churchDialogAddressLine2: $("churchDialogAddressLine2"),
+    churchDialogCity: $("churchDialogCity"),
+    churchDialogProvince: $("churchDialogProvince"),
+    churchDialogPostalCode: $("churchDialogPostalCode"),
+    churchDialogCountry: $("churchDialogCountry"),
+    churchDialogContactName: $("churchDialogContactName"),
+    churchDialogContactPhone: $("churchDialogContactPhone"),
+    churchDialogContactEmail: $("churchDialogContactEmail"),
+    churchDialogPastorFullName: $("churchDialogPastorFullName"),
+    churchDialogPastorPhone: $("churchDialogPastorPhone"),
+    churchDialogPastorEmail: $("churchDialogPastorEmail"),
     churchDialogActive: $("churchDialogActive"),
     churchDialogSaveBtn: $("churchDialogSaveBtn"),
 
@@ -1567,7 +1583,7 @@
   function statusBadgeClass(status) {
     const s = String(status || "").toLowerCase();
     if (s === "paid" || s === "complete" || s === "active") return "paid";
-    if (s === "pending") return "pending";
+    if (s === "pending" || s === "refunded" || s === "refund_requested") return "pending";
     return "failed";
   }
 
@@ -1650,6 +1666,7 @@
       el.startChurchGrowthTrialBtn,
       el.markChurchGrowthPastDueBtn,
       el.cancelChurchGrowthBtn,
+      el.editChurchDetailsBtn,
       el.editChurchBankAccountsBtn,
       el.saveChurchAccountantAccessBtn,
       el.onboardingEditBtn,
@@ -1838,7 +1855,9 @@
       el.statProviderPayoutNetPayable.textContent = formatMoney(summary.providerPayoutNetPayable);
     }
     renderFinancialBarChart(summary);
-    el.statChurches.textContent = String(summary.totalChurches || 0);
+    el.statChurches.textContent = String(summary.activeChurches ?? summary.totalChurches ?? 0);
+    if (el.statTotalChurches) el.statTotalChurches.textContent = String(summary.totalChurches || 0);
+    if (el.statPendingOnboarding) el.statPendingOnboarding.textContent = String(summary.onboardingPending || 0);
     el.statFunds.textContent = String(summary.activeFunds || 0);
     el.statFailed.textContent = String(summary.failedPayments || 0);
     if (el.statActiveSubscriptions) el.statActiveSubscriptions.textContent = String(summary.activeSubscriptions || 0);
@@ -2328,7 +2347,7 @@
         nameDiv.textContent = church.name || "-";
         const sublineDiv = document.createElement("div");
         sublineDiv.className = "super-church-subline";
-        const tierDisplay = church.platformFeeTierDisplay || church.platformFeeTierLabel || "Enterprise";
+        const tierDisplay = church.platformFeeTierDisplay || church.platformFeeTierLabel || "Starter";
         sublineDiv.textContent = `${active ? "Live church workspace" : "Disabled church workspace"} · ${tierDisplay}`;
         nameTd.append(nameDiv, sublineDiv);
         tr.appendChild(nameTd);
@@ -2350,7 +2369,6 @@
         const actionsTd = document.createElement("td");
         actionsTd.className = "actions-cell super-church-actions-cell";
         actionsTd.appendChild(createSuperRowActionButton("Open", "view", church.id));
-        actionsTd.appendChild(createSuperRowActionButton("Edit", "edit", church.id));
         if (canActivateGrowth) {
           actionsTd.appendChild(createSuperRowActionButton("Activate Growth", "activate-growth", church.id));
         }
@@ -2389,8 +2407,20 @@
     el.churchDialogName.value = church?.name || "";
     el.churchDialogJoinCode.value = church?.joinCode || "";
     if (el.churchDialogPlatformFeeTier) {
-      el.churchDialogPlatformFeeTier.value = church?.platformFeeTier || "ENTERPRISE";
+      el.churchDialogPlatformFeeTier.value = church?.platformFeeTier || "STARTER";
     }
+    if (el.churchDialogAddressLine1) el.churchDialogAddressLine1.value = church?.addressLine1 || "";
+    if (el.churchDialogAddressLine2) el.churchDialogAddressLine2.value = church?.addressLine2 || "";
+    if (el.churchDialogCity) el.churchDialogCity.value = church?.city || "";
+    if (el.churchDialogProvince) el.churchDialogProvince.value = church?.province || "";
+    if (el.churchDialogPostalCode) el.churchDialogPostalCode.value = church?.postalCode || "";
+    if (el.churchDialogCountry) el.churchDialogCountry.value = church?.country || "";
+    if (el.churchDialogContactName) el.churchDialogContactName.value = church?.contactName || "";
+    if (el.churchDialogContactPhone) el.churchDialogContactPhone.value = church?.contactPhone || "";
+    if (el.churchDialogContactEmail) el.churchDialogContactEmail.value = church?.contactEmail || "";
+    if (el.churchDialogPastorFullName) el.churchDialogPastorFullName.value = church?.pastorFullName || "";
+    if (el.churchDialogPastorPhone) el.churchDialogPastorPhone.value = church?.pastorPhone || "";
+    if (el.churchDialogPastorEmail) el.churchDialogPastorEmail.value = church?.pastorEmail || "";
     el.churchDialogActive.checked = church ? !!church.active : true;
 
     if (el.churchDialog && typeof el.churchDialog.showModal === "function") {
@@ -2402,7 +2432,7 @@
   async function saveChurchFromDialog() {
     const name = String(el.churchDialogName.value || "").trim();
     const joinCode = String(el.churchDialogJoinCode.value || "").trim();
-    const platformFeeTier = String(el.churchDialogPlatformFeeTier?.value || "ENTERPRISE").trim();
+    const platformFeeTier = String(el.churchDialogPlatformFeeTier?.value || "STARTER").trim();
     const active = !!el.churchDialogActive.checked;
 
     if (!name) {
@@ -2413,6 +2443,18 @@
     const body = { name };
     if (joinCode) body.joinCode = joinCode;
     if (platformFeeTier) body.platformFeeTier = platformFeeTier;
+    body.addressLine1 = String(el.churchDialogAddressLine1?.value || "").trim();
+    body.addressLine2 = String(el.churchDialogAddressLine2?.value || "").trim();
+    body.city = String(el.churchDialogCity?.value || "").trim();
+    body.province = String(el.churchDialogProvince?.value || "").trim();
+    body.postalCode = String(el.churchDialogPostalCode?.value || "").trim();
+    body.country = String(el.churchDialogCountry?.value || "").trim();
+    body.contactName = String(el.churchDialogContactName?.value || "").trim();
+    body.contactPhone = String(el.churchDialogContactPhone?.value || "").trim();
+    body.contactEmail = String(el.churchDialogContactEmail?.value || "").trim();
+    body.pastorFullName = String(el.churchDialogPastorFullName?.value || "").trim();
+    body.pastorPhone = String(el.churchDialogPastorPhone?.value || "").trim();
+    body.pastorEmail = String(el.churchDialogPastorEmail?.value || "").trim();
     if (state.churchDialogMode === "edit") body.active = active;
 
     if (state.churchDialogMode === "create") {
@@ -2566,7 +2608,9 @@
       renderEmpty(el.churchBankAccountsBody, 6, "No church selected.");
       if (el.churchBankAccountsMeta) el.churchBankAccountsMeta.textContent = "Select a church to view bank accounts.";
       renderChurchPaystackSummary(null);
+      if (el.editChurchDetailsBtn) el.editChurchDetailsBtn.disabled = true;
       if (el.editChurchBankAccountsBtn) el.editChurchBankAccountsBtn.disabled = true;
+      if (el.connectChurchPaystackBtn) el.connectChurchPaystackBtn.disabled = true;
       el.churchAccountantAccessSection?.classList.add("hidden");
       if (el.churchAccountantAccessMeta) el.churchAccountantAccessMeta.textContent = "Select a church to configure access.";
       return;
@@ -2612,7 +2656,8 @@
     } else {
       el.churchDetailsMeta.textContent = detailUnavailable ? unavailableMessage : "Church details loaded.";
     }
-    if (el.editChurchBankAccountsBtn) el.editChurchBankAccountsBtn.disabled = !church || detailUnavailable;
+    if (el.editChurchDetailsBtn) el.editChurchDetailsBtn.disabled = !church || detailUnavailable || !isSuperOwner();
+    if (el.editChurchBankAccountsBtn) el.editChurchBankAccountsBtn.disabled = !church || detailUnavailable || !isSuperOwner();
 
     const funds = Array.isArray(data.funds) ? data.funds : [];
     if (!funds.length) {
@@ -2662,6 +2707,16 @@
     }
     const visibleBankAccounts = bankAccounts.length ? bankAccounts : paystackSettlementRows;
     renderChurchPaystackSummary(paystackStatus);
+    if (el.connectChurchPaystackBtn) {
+      const canConnectPaystack = !!church && !detailUnavailable && isSuperOwner() && bankAccounts.length > 0;
+      el.connectChurchPaystackBtn.disabled = !canConnectPaystack;
+      el.connectChurchPaystackBtn.textContent = paystackStatus?.connected ? "Update Paystack" : "Connect Paystack";
+      el.connectChurchPaystackBtn.title = canConnectPaystack
+        ? "Create or update the Paystack subaccount from the primary saved bank account."
+        : isSuperOwner()
+          ? "Add a primary bank account first."
+          : "Only Super Owner can connect Paystack settlement.";
+    }
     if (el.churchBankAccountsMeta) {
       if (bankAccounts.length) {
         const paystackNote = paystackStatus?.connected
@@ -2746,7 +2801,7 @@
     ]);
     if (el.churchDetailGrowthStatus) el.churchDetailGrowthStatus.textContent = growthStatus || "-";
     if (el.churchDetailPlatformFeeTier) {
-      el.churchDetailPlatformFeeTier.textContent = church?.platformFeeTierDisplay || church?.platformFeeTierLabel || "Enterprise";
+      el.churchDetailPlatformFeeTier.textContent = church?.platformFeeTierDisplay || church?.platformFeeTierLabel || "Starter";
     }
     if (el.churchDetailProcessedTotal) el.churchDetailProcessedTotal.textContent = formatMoney(totalProcessed);
     if (el.churchDetailRecentTxCount) el.churchDetailRecentTxCount.textContent = formatCount(txs.length);
@@ -3463,6 +3518,50 @@
     });
     toast("Bank accounts updated", "success");
     await loadChurchDetail(churchId);
+  }
+
+  async function connectSelectedChurchPaystack() {
+    const churchId = String(state.selectedChurchId || "").trim();
+    if (!churchId) {
+      toast("Select a church first", "error");
+      return;
+    }
+    if (!isSuperOwner()) {
+      toast("Only Super Owner can connect Paystack settlement.", "error");
+      return;
+    }
+    const bankAccounts = Array.isArray(state.selectedChurchDetail?.bankAccounts)
+      ? state.selectedChurchDetail.bankAccounts
+      : [];
+    if (!bankAccounts.length) {
+      toast("Add a primary bank account first.", "error");
+      return;
+    }
+    const primary = bankAccounts.find((acct) => acct?.isPrimary) || bankAccounts[0];
+    const last4 = String(primary?.accountNumber || "").slice(-4);
+    const churchName = state.selectedChurchDetail?.church?.name || selectedChurchById(churchId)?.name || "this church";
+    const ok = await confirmAction({
+      title: "Connect Paystack",
+      body: `Connect ${churchName} to Paystack using ${primary?.bankName || "the primary bank"} account ending ${last4 || "----"}?`,
+      okLabel: "Connect Paystack",
+      okVariant: "primary",
+    });
+    if (!ok) return;
+
+    const btn = el.connectChurchPaystackBtn;
+    if (btn) btn.disabled = true;
+    try {
+      await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/paystack/connect`, {
+        method: "POST",
+      });
+      toast("Paystack connected from primary bank account", "success");
+      await loadChurchDetail(churchId);
+    } catch (err) {
+      toast(err?.message || "Could not connect Paystack", "error");
+      await loadChurchDetail(churchId).catch(() => null);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   function openOnboardingEditDialog() {
@@ -5464,6 +5563,21 @@
 
     el.editChurchBankAccountsBtn?.addEventListener("click", () => {
       openChurchBankDialog();
+    });
+    el.editChurchDetailsBtn?.addEventListener("click", () => {
+      if (!state.selectedChurchId) {
+        toast("Select a church first", "error");
+        return;
+      }
+      const church = state.selectedChurchDetail?.church || selectedChurchById(state.selectedChurchId);
+      if (!church) {
+        toast("Church details are still loading. Try again.", "error");
+        return;
+      }
+      openChurchDialog(church);
+    });
+    el.connectChurchPaystackBtn?.addEventListener("click", () => {
+      void connectSelectedChurchPaystack();
     });
 
     el.churchBankDialogForm?.addEventListener("submit", (event) => {

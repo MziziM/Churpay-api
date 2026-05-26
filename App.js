@@ -720,7 +720,7 @@ const PLATFORM_FEE_TIERS = Object.freeze({
   CHURCH_PLUS: { fixed: 2.5, pct: 0.01, label: "Church+" },
   ENTERPRISE: { fixed: 2.5, pct: 0.0075, label: "Enterprise" },
 });
-const DEFAULT_PLATFORM_FEE_TIER = PLATFORM_FEE_TIERS.ENTERPRISE;
+const DEFAULT_PLATFORM_FEE_TIER = PLATFORM_FEE_TIERS.STARTER;
 const PLATFORM_FEE_FIXED = DEFAULT_PLATFORM_FEE_TIER.fixed;
 const PLATFORM_FEE_PCT = DEFAULT_PLATFORM_FEE_TIER.pct;
 const PROFILE_CACHE_KEY = "churpay.profile.cache.v1";
@@ -8411,6 +8411,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const [eventTicketSubmitting, setEventTicketSubmitting] = useState(false);
   const [eventTicketData, setEventTicketData] = useState(null);
   const [eventTicketEventId, setEventTicketEventId] = useState("");
+  const eventTicketPassAnim = useRef(new Animated.Value(0)).current;
   const [acceptingVolunteerTermId, setAcceptingVolunteerTermId] = useState("");
   const pendingVolunteerTermsPromptedRef = useRef(false);
   const churchLifeQueueFlushingRef = useRef(false);
@@ -9489,6 +9490,29 @@ function ChurchLifeScreen({ navigation, route }) {
     if (!eventId) throw new Error("Event is missing id.");
     const isTicketed = eventRow?.isTicketed === true && Number(eventRow?.price || 0) > 0;
     if (isTicketed) {
+      try {
+        const existingTicket = await getChurchLifeEventTicket(eventId);
+        if (existingTicket?.ticket) {
+          const title = String(existingTicket?.event?.title || eventRow?.title || "event").trim() || "event";
+          setEventTicketModalOpen(true);
+          setEventTicketLoading(false);
+          setEventTicketSubmitting(false);
+          setEventTicketData(existingTicket);
+          setEventTicketEventId(String(existingTicket?.event?.id || eventId));
+          mergeChurchLifeEvent(existingTicket?.event);
+          setFeedback(`Ticket ready for ${title}.`);
+          await loadChurchLife({ silent: true });
+          return;
+        }
+      } catch (err) {
+        const status = Number(err?.status || err?.statusCode || err?.response?.status || 0);
+        if (![404, 410].includes(status)) {
+          const message = String(err?.message || "").toLowerCase();
+          if (!message.includes("not registered") && !message.includes("cancelled") && !message.includes("not found")) {
+            throw err;
+          }
+        }
+      }
       const checkout = await createChurchLifeEventTicketCheckout(eventId, { quantity: 1 });
       const checkoutUrl = checkout?.checkoutUrl || checkout?.paymentUrl;
       if (!checkoutUrl) throw new Error("Ticket checkout link is missing.");
@@ -9622,6 +9646,33 @@ function ChurchLifeScreen({ navigation, route }) {
   const eventTicketHolderEmail = String(activeEventTicket?.holderEmail || activeEventTicketRegistration?.memberEmail || "").trim();
   const eventTicketHolderPhone = String(activeEventTicket?.holderPhone || activeEventTicketRegistration?.memberPhone || "").trim();
   const eventTicketIsMember = String(activeEventTicket?.kind || "").trim().toUpperCase() === "MEMBER";
+  const eventTicketHolderInitials =
+    eventTicketHolderName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "GA";
+  const eventTicketSeatCode = String(activeEventTicket?.ticketCode || "")
+    .replace(/[^A-Z0-9]/gi, "")
+    .slice(-3)
+    .toUpperCase();
+  const eventTicketTypeLabel = activeEventTicketEvent?.isTicketed ? "General admission" : "Registration";
+  const eventTicketPosterUri = String(activeEventTicketEvent?.posterDataUrl || activeEventTicketEvent?.posterUrl || "").trim();
+  const eventTicketDateLabel = formatDateTimeLabel(activeEventTicketEvent?.startsAt);
+  useEffect(() => {
+    if (!eventTicketModalOpen || !activeEventTicket) {
+      eventTicketPassAnim.setValue(0);
+      return;
+    }
+    eventTicketPassAnim.setValue(0);
+    Animated.timing(eventTicketPassAnim, {
+      toValue: 1,
+      duration: 420,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [activeEventTicket, eventTicketModalOpen, eventTicketPassAnim]);
   const churchLifePrimaryHeadingStyle = {
     color: palette.text,
     fontFamily: Brand.fonts.display,
@@ -9945,7 +9996,9 @@ function ChurchLifeScreen({ navigation, route }) {
                   const registrationStatus = String(event?.myRegistrationStatus || "").trim().toUpperCase();
                   const isRegistered = registrationStatus === "REGISTERED";
                   const isCheckedIn = registrationStatus === "CHECKED_IN";
+                  const isCancelled = registrationStatus === "CANCELLED";
                   const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
+                  const hasPaidTicket = isTicketed && event?.myHasPaidTicket === true && !isCancelled;
                   const capacityRaw = Number(event?.capacity || 0);
                   const hasCapacity = Number.isFinite(capacityRaw) && capacityRaw > 0;
                   const registrationsCount = Math.max(0, Number(event?.registrationsCount || 0));
@@ -9953,7 +10006,15 @@ function ChurchLifeScreen({ navigation, route }) {
                     ? Math.max(Number.isFinite(Number(event?.availableSpots)) ? Number(event?.availableSpots) : capacityRaw - registrationsCount, 0)
                     : null;
                   const isFull = hasCapacity ? event?.isFull === true || availableSpots <= 0 : false;
-                  const canRegister = !isRegistered && !isCheckedIn && !isFull;
+                  const hasTicketAccess = isRegistered || isCheckedIn || hasPaidTicket;
+                  const canRegister = !hasTicketAccess && !isFull;
+                  const primaryActionLabel = isTicketed
+                    ? isCancelled
+                      ? "Buy ticket again"
+                      : "Buy ticket"
+                    : isCancelled
+                      ? "Register again"
+                      : "Register";
                   return (
                     <Card key={String(event?.id)} style={{ gap: spacing.sm }} padding={spacing.md}>
                       {posterUri ? (
@@ -9981,12 +10042,21 @@ function ChurchLifeScreen({ navigation, route }) {
                         <Body>Registrations: {registrationsCount}</Body>
                       )}
                       {registrationStatus ? (
-                        <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                        <Text style={{ color: isCancelled ? palette.muted : palette.primary, fontSize: typography.small, fontWeight: "700" }}>
                           Your status: {registrationStatus.replace(/_/g, " ")}
+                        </Text>
+                      ) : hasPaidTicket ? (
+                        <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                          Your status: TICKET PAID
+                        </Text>
+                      ) : null}
+                      {isCancelled ? (
+                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                          Your previous registration was cancelled. You can buy again if you still want to attend.
                         </Text>
                       ) : null}
                       {event?.description ? <Text style={{ color: palette.muted }}>{event.description}</Text> : null}
-                      {(isRegistered || isCheckedIn) ? (
+                      {hasTicketAccess ? (
                         <View style={{ gap: spacing.xs }}>
                           <PrimaryButton
                             label={busy || eventTicketLoading ? "Loading..." : "View ticket"}
@@ -10006,7 +10076,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       ) : (
                         <View style={{ gap: spacing.xs }}>
                           <PrimaryButton
-                            label={busy ? "Saving..." : isTicketed ? "Buy ticket" : "Register"}
+                            label={busy ? "Saving..." : primaryActionLabel}
                             onPress={() => performAction(() => submitEventRegistration(event))}
                             disabled={busy || !canRegister}
                           />
@@ -10599,21 +10669,23 @@ function ChurchLifeScreen({ navigation, route }) {
             >
               Church tools
             </Text>
-            <Card style={{ gap: 0, borderColor: memberPalette.border, backgroundColor: memberPalette.card }} padding={0}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
               {churchLifeSecondaryActions.map((item, index, rows) => (
                 <Pressable
                   key={item.key}
                   onPress={() => openChurchLifeAction(item.key)}
                   style={({ pressed }) => ({
-                    minHeight: 68,
+                    flexBasis: "48%",
+                    flexGrow: 1,
+                    minHeight: 118,
                     paddingVertical: spacing.md,
-                    paddingHorizontal: spacing.lg,
-                    flexDirection: "row",
-                    alignItems: "center",
+                    paddingHorizontal: spacing.md,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: memberPalette.border,
+                    backgroundColor: pressed ? memberPalette.focus : memberPalette.card,
+                    justifyContent: "space-between",
                     gap: spacing.md,
-                    borderBottomWidth: index === rows.length - 1 ? 0 : StyleSheet.hairlineWidth,
-                    borderBottomColor: memberPalette.border,
-                    backgroundColor: pressed ? memberPalette.focus : "transparent",
                     opacity: pressed ? 0.88 : 1,
                   })}
                 >
@@ -10629,13 +10701,14 @@ function ChurchLifeScreen({ navigation, route }) {
                   >
                     <Ionicons name={item.icon} size={18} color={memberPalette.primary} />
                   </View>
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ gap: 4 }}>
                     <Text
-                      numberOfLines={1}
+                      numberOfLines={2}
                       style={{
                         color: memberPalette.text,
                         fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
                         fontSize: 15,
+                        lineHeight: 19,
                       }}
                     >
                       {item.label}
@@ -10652,15 +10725,17 @@ function ChurchLifeScreen({ navigation, route }) {
                       {item.meta}
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color={memberPalette.muted} />
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Ionicons name="arrow-forward" size={17} color={memberPalette.muted} />
+                  </View>
                 </Pressable>
               ))}
               {!churchLifeSecondaryActions.length ? (
-                <View style={{ padding: spacing.lg }}>
+                <Card style={{ width: "100%", borderColor: memberPalette.border, backgroundColor: memberPalette.card }} padding={spacing.lg}>
                   <Body muted>No extra tools are enabled for this church yet.</Body>
-                </View>
+                </Card>
                 ) : null}
-            </Card>
+            </View>
           </View>
 
           </View>
@@ -10689,7 +10764,9 @@ function ChurchLifeScreen({ navigation, route }) {
                       .toUpperCase();
                     const isRegistered = registrationStatus === "REGISTERED";
                     const isCheckedIn = registrationStatus === "CHECKED_IN";
+                    const isCancelled = registrationStatus === "CANCELLED";
                     const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
+                    const hasPaidTicket = isTicketed && event?.myHasPaidTicket === true && !isCancelled;
                     const capacityRaw = Number(event?.capacity || 0);
                     const hasCapacity = Number.isFinite(capacityRaw) && capacityRaw > 0;
                     const registrationsCount = Math.max(0, Number(event?.registrationsCount || 0));
@@ -10702,7 +10779,15 @@ function ChurchLifeScreen({ navigation, route }) {
                         )
                       : null;
                     const isFull = hasCapacity ? event?.isFull === true || availableSpots <= 0 : false;
-                    const canRegister = !isRegistered && !isCheckedIn && !isFull;
+                    const hasTicketAccess = isRegistered || isCheckedIn || hasPaidTicket;
+                    const canRegister = !hasTicketAccess && !isFull;
+                    const primaryActionLabel = isTicketed
+                      ? isCancelled
+                        ? "Buy ticket again"
+                        : "Buy ticket"
+                      : isCancelled
+                        ? "Register again"
+                        : "Register";
                     return (
                       <Card key={String(event?.id)} style={{ gap: spacing.sm }} padding={spacing.md}>
                         {posterUri ? (
@@ -10747,15 +10832,24 @@ function ChurchLifeScreen({ navigation, route }) {
                           <Body>Registrations: {registrationsCount}</Body>
                         )}
                         {registrationStatus ? (
-                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                          <Text style={{ color: isCancelled ? palette.muted : palette.primary, fontSize: typography.small, fontWeight: "700" }}>
                             Your status: {registrationStatus.replace(/_/g, " ")}
+                          </Text>
+                        ) : hasPaidTicket ? (
+                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                            Your status: TICKET PAID
+                          </Text>
+                        ) : null}
+                        {isCancelled ? (
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            Your previous registration was cancelled. You can buy again if you still want to attend.
                           </Text>
                         ) : null}
                         {event?.description ? <Text style={{ color: palette.muted }}>{event.description}</Text> : null}
                         {posterUri ? (
                           <Text style={{ color: palette.muted, fontSize: typography.small }}>Tap poster to view full image</Text>
                         ) : null}
-                        {(isRegistered || isCheckedIn) ? (
+                        {hasTicketAccess ? (
                           <View style={{ gap: spacing.xs }}>
                             <PrimaryButton
                               label={busy || eventTicketLoading ? "Loading..." : "View ticket"}
@@ -10785,24 +10879,10 @@ function ChurchLifeScreen({ navigation, route }) {
                         ) : (
                           <View style={{ gap: spacing.xs }}>
                             <PrimaryButton
-                              label={busy ? "Saving..." : isTicketed ? "Buy ticket" : "Register"}
+                              label={busy ? "Saving..." : primaryActionLabel}
                               onPress={() => performAction(() => submitEventRegistration(event))}
                               disabled={busy || !canRegister}
                             />
-                            {isTicketed ? (
-                              <PrimaryButton
-                                label={busy || eventTicketLoading ? "Loading..." : "View ticket"}
-                                variant="secondary"
-                                onPress={() =>
-                                  performAction(() =>
-                                    openMemberEventTicketModal({
-                                      eventId: event?.id,
-                                    })
-                                  )
-                                }
-                                disabled={busy || eventTicketLoading}
-                              />
-                            ) : null}
                           </View>
                         )}
                         {!canRegister && !isRegistered && !isCheckedIn && isFull ? (
@@ -11684,6 +11764,7 @@ function ChurchLifeScreen({ navigation, route }) {
               gap: spacing.sm,
               width: "100%",
               maxWidth: Math.min(viewportWidth - spacing.lg * 2, 560),
+              maxHeight: "90%",
               alignSelf: "center",
               borderWidth: 1,
               borderColor: palette.border,
@@ -11715,85 +11796,172 @@ function ChurchLifeScreen({ navigation, route }) {
                 </Pressable>
               </View>
             ) : activeEventTicket ? (
-              <View style={{ gap: spacing.sm }}>
-                <View style={{ gap: spacing.xs }}>
-                  <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
-                    {activeEventTicketEvent?.title || "Church event"}
-                  </Text>
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                    {formatDateTimeLabel(activeEventTicketEvent?.startsAt)}
-                  </Text>
-                  {activeEventTicketEvent?.venue ? (
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{activeEventTicketEvent.venue}</Text>
-                  ) : null}
-                </View>
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+                <Animated.View
+                  style={{
+                    opacity: eventTicketPassAnim,
+                    transform: [
+                      {
+                        translateY: eventTicketPassAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [28, 0],
+                        }),
+                      },
+                      {
+                        scale: eventTicketPassAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [0.96, 1],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <View
+                    style={{
+                      backgroundColor: "#ffffff",
+                      borderRadius: 24,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      overflow: "hidden",
+                      shadowColor: "#000",
+                      shadowOpacity: 0.12,
+                      shadowRadius: 18,
+                      shadowOffset: { width: 0, height: 10 },
+                      elevation: 6,
+                    }}
+                  >
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: "absolute",
+                        top: -28,
+                        left: "50%",
+                        marginLeft: -36,
+                        width: 72,
+                        height: 72,
+                        borderRadius: 36,
+                        backgroundColor: palette.card,
+                        borderWidth: 1,
+                        borderColor: palette.border,
+                        zIndex: 2,
+                      }}
+                    />
+                    <View style={{ padding: spacing.md, gap: spacing.md }}>
+                      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md }}>
+                        {eventTicketPosterUri ? (
+                          <Image
+                            source={{ uri: eventTicketPosterUri }}
+                            style={{
+                              width: 62,
+                              height: 62,
+                              borderRadius: 4,
+                              borderWidth: 1,
+                              borderColor: palette.border,
+                              backgroundColor: "#f5f5f5",
+                            }}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <View
+                            style={{
+                              width: 62,
+                              height: 62,
+                              borderRadius: 4,
+                              backgroundColor: "#0b0b0b",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <BrandMark size={30} color={palette.primary} />
+                          </View>
+                        )}
+                        <View style={{ alignItems: "flex-end", flex: 1 }}>
+                          <Text style={{ color: "#111111", fontSize: 12, fontWeight: "900", letterSpacing: 0.8 }}>
+                            EVENT STARTS
+                          </Text>
+                          <Text style={{ color: "#111111", fontSize: 14, textAlign: "right" }}>{eventTicketDateLabel}</Text>
+                        </View>
+                      </View>
 
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                      <View style={{ gap: 6 }}>
+                        <Text style={{ color: "#111111", fontSize: 12, fontWeight: "900", letterSpacing: 0.8 }}>EVENT</Text>
+                        <Text style={{ color: "#111111", fontSize: 27, lineHeight: 31, fontWeight: "500" }}>
+                          {activeEventTicketEvent?.title || "Church event"}
+                        </Text>
+                      </View>
+
+                      <View style={{ flexDirection: "row", gap: spacing.md }}>
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <Text style={{ color: "#111111", fontSize: 12, fontWeight: "900", letterSpacing: 0.8 }}>ROW</Text>
+                          <Text style={{ color: "#111111", fontSize: 25 }}>{eventTicketHolderInitials}</Text>
+                        </View>
+                        <View style={{ width: 86, gap: 4, alignItems: "flex-end" }}>
+                          <Text style={{ color: "#111111", fontSize: 12, fontWeight: "900", letterSpacing: 0.8 }}>SEAT</Text>
+                          <Text style={{ color: "#111111", fontSize: 25 }}>{eventTicketSeatCode || "GA"}</Text>
+                        </View>
+                      </View>
+
+                      <View style={{ flexDirection: "row", gap: spacing.lg }}>
+                        <View style={{ flex: 1, gap: 5 }}>
+                          <Text style={{ color: "#111111", fontSize: 12, fontWeight: "900", letterSpacing: 0.8 }}>LOCATION</Text>
+                          <Text style={{ color: "#111111", fontSize: 15, lineHeight: 20 }}>
+                            {activeEventTicketEvent?.venue || "Venue to be confirmed"}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1, gap: 5 }}>
+                          <Text style={{ color: "#111111", fontSize: 12, fontWeight: "900", letterSpacing: 0.8 }}>TICKET TYPE</Text>
+                          <Text style={{ color: "#111111", fontSize: 18, lineHeight: 22 }}>{eventTicketTypeLabel}</Text>
+                        </View>
+                      </View>
+
+                      <View
+                        style={{
+                          borderTopWidth: 1,
+                          borderColor: "#dddddd",
+                          borderStyle: "dashed",
+                          paddingTop: spacing.md,
+                          alignItems: "center",
+                          gap: spacing.xs,
+                        }}
+                      >
+                        <View style={{ padding: spacing.sm, backgroundColor: "#ffffff" }}>
+                          {activeEventTicket?.qrValue ? (
+                            <QRCode value={activeEventTicket.qrValue} size={190} />
+                          ) : activeEventTicket?.qrImageUrl ? (
+                            <Image source={{ uri: activeEventTicket.qrImageUrl }} style={{ width: 190, height: 190 }} resizeMode="contain" />
+                          ) : null}
+                        </View>
+                        {activeEventTicket?.ticketCode ? (
+                          <Text style={{ color: "#111111", fontSize: 18, letterSpacing: 1.2 }}>{activeEventTicket.ticketCode}</Text>
+                        ) : null}
+                        <Text style={{ color: "#777777", fontSize: typography.small, textAlign: "center" }}>
+                          Show this QR at the venue for scan check-in.
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                </Animated.View>
+
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
                   <StatusChip
                     label={activeEventTicketStatus ? activeEventTicketStatus.replace(/_/g, " ") : "REGISTERED"}
                     active={eventTicketCheckedIn || activeEventTicketStatus === "REGISTERED"}
                   />
                   {eventTicketIsMember ? <Text style={{ color: palette.muted, fontSize: typography.small }}>Member ticket</Text> : null}
                 </View>
-
-                {activeEventTicket?.qrValue ? (
-                  <View style={{ alignItems: "center", gap: spacing.xs }}>
-                    <View
-                      style={{
-                        padding: spacing.md,
-                        borderRadius: radius.md,
-                        borderWidth: 1,
-                        borderColor: palette.border,
-                        backgroundColor: "#ffffff",
-                      }}
-                    >
-                      <QRCode value={activeEventTicket.qrValue} size={180} />
-                    </View>
-                    <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
-                      Show this QR at the venue for scan check-in.
-                    </Text>
-                  </View>
-                ) : activeEventTicket?.qrImageUrl ? (
-                  <View style={{ alignItems: "center", gap: spacing.xs }}>
-                    <Image
-                      source={{ uri: activeEventTicket.qrImageUrl }}
-                      style={{
-                        width: 180,
-                        height: 180,
-                        borderRadius: radius.md,
-                        borderWidth: 1,
-                        borderColor: palette.border,
-                        backgroundColor: "#ffffff",
-                      }}
-                      resizeMode="contain"
-                    />
-                    <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
-                      Show this QR at the venue for scan check-in.
-                    </Text>
-                  </View>
+                {eventTicketHolderName ? (
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Holder: {eventTicketHolderName}</Text>
                 ) : null}
-
-                {activeEventTicket?.ticketCode ? (
-                  <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }} padding={spacing.sm}>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>Ticket code</Text>
-                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
-                      {activeEventTicket.ticketCode}
-                    </Text>
-                    {eventTicketHolderName ? (
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>Holder: {eventTicketHolderName}</Text>
-                    ) : null}
-                    {eventTicketHolderEmail ? (
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventTicketHolderEmail}</Text>
-                    ) : null}
-                    {!eventTicketHolderEmail && eventTicketHolderPhone ? (
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventTicketHolderPhone}</Text>
-                    ) : null}
-                    {activeEventTicket?.checkedInAt ? (
-                      <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                        Checked in: {formatDateTimeLabel(activeEventTicket.checkedInAt)}
-                      </Text>
-                    ) : null}
-                  </Card>
+                {eventTicketHolderEmail ? (
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventTicketHolderEmail}</Text>
+                ) : null}
+                {!eventTicketHolderEmail && eventTicketHolderPhone ? (
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventTicketHolderPhone}</Text>
+                ) : null}
+                {activeEventTicket?.checkedInAt ? (
+                  <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                    Checked in: {formatDateTimeLabel(activeEventTicket.checkedInAt)}
+                  </Text>
                 ) : null}
 
                 {!eventTicketCheckedIn ? (
@@ -11842,7 +12010,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 >
                   <Text style={{ color: palette.muted, fontSize: 18, lineHeight: 20 }}>✕</Text>
                 </Pressable>
-              </View>
+              </ScrollView>
             ) : (
               <View style={{ gap: spacing.sm }}>
                 <Text style={{ color: palette.muted }}>No ticket data yet.</Text>
