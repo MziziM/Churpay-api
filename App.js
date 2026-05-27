@@ -23028,6 +23028,7 @@ function RootNavigator() {
   const pendingCheckInLinkRef = useRef(null);
   const pendingEventLinkRef = useRef(null);
   const pendingEventTicketLinkRef = useRef(null);
+  const pendingPaymentLinkRef = useRef(null);
   const handledNotificationResponseRef = useRef("");
   const inactivityTimerRef = useRef(null);
   const inactivityWarningTimerRef = useRef(null);
@@ -23350,8 +23351,53 @@ function RootNavigator() {
     return true;
   }, [profile, profile?.organizationId || profile?.churchId, profile?.role, sessionToken]);
 
+  const applyPaymentCallbackLink = useCallback((payload) => {
+    if (!payload) return false;
+
+    const paymentIntentId = String(payload.paymentIntentId || "").trim();
+    const mPaymentId = String(payload.mPaymentId || "").trim();
+    const provider = String(payload.provider || "paystack").trim().toLowerCase() || "paystack";
+    const isCancel = payload.isCancel === true;
+
+    if (!sessionToken || !navigationRef.current) {
+      pendingPaymentLinkRef.current = { paymentIntentId, mPaymentId, provider, isCancel };
+      if (sessionToken && !navigationRef.current) {
+        setTimeout(() => applyPaymentCallbackLink({ paymentIntentId, mPaymentId, provider, isCancel }), 250);
+      }
+      return true;
+    }
+
+    pendingPaymentLinkRef.current = null;
+
+    if (isCancel) {
+      navigationRef.current.navigate("Give");
+      return true;
+    }
+
+    if (!paymentIntentId) return false;
+
+    navigationRef.current.navigate("Pending", {
+      intent: {
+        paymentIntentId,
+        mPaymentId: mPaymentId || null,
+        provider,
+      },
+    });
+    return true;
+  }, [sessionToken]);
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    if (!pendingPaymentLinkRef.current) return;
+    const payload = pendingPaymentLinkRef.current;
+    const timer = setTimeout(() => {
+      applyPaymentCallbackLink(payload);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [applyPaymentCallbackLink, sessionToken, navKey]);
+
   const handleIncomingUrl = useCallback((url) => {
-    if (!url || !navigationRef.current) return;
+    if (!url) return;
     let parsed;
     try {
       parsed = new URL(url);
@@ -23372,27 +23418,11 @@ function RootNavigator() {
       path === "/cancel";
 
     if (isPaymentCallbackLink) {
-      if (!token) return;
-
       const paymentIntentId = parsed.searchParams.get("pi");
       const mPaymentId = parsed.searchParams.get("mp");
       const provider = "paystack";
       const isCancel = path.endsWith("/cancel") || path === "/cancel";
-
-      if (isCancel) {
-        navigationRef.current.navigate("Give");
-        return;
-      }
-
-      if (paymentIntentId) {
-        navigationRef.current.navigate("Pending", {
-          intent: {
-            paymentIntentId,
-            mPaymentId: mPaymentId || null,
-            provider,
-          },
-        });
-      }
+      applyPaymentCallbackLink({ paymentIntentId, mPaymentId, provider, isCancel });
       return;
     }
 
@@ -23485,7 +23515,7 @@ function RootNavigator() {
       fundCode: fundCode || null,
       amount: safeAmount,
     });
-  }, [applyEventLink, applyEventTicketLink, applyGiveLink, applyProjectLink, applyServiceActionLink, token]);
+  }, [applyEventLink, applyEventTicketLink, applyGiveLink, applyPaymentCallbackLink, applyProjectLink, applyServiceActionLink]);
 
   useEffect(() => {
     const processIncomingUrl = (url) => {

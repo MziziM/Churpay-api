@@ -1768,29 +1768,33 @@ function ProjectsPage() {
 
 function EventPosterGrid({ events = [] }) {
   return (
-    <div className="vm-events-grid">
-      {events.map((event) => {
+    <div className="events-grid">
+      {events.map((event, index) => {
         const poster = String(event?.posterDataUrl || event?.posterUrl || "").trim();
         const registerUrl = `${API_BASE}/event-register.html?eventId=${encodeURIComponent(String(event?.id || ""))}`;
         const description = String(event?.description || "").trim();
         const venue = String(event?.venue || event?.churchName || "").trim();
         return (
-          <a key={event?.id} className="vm-event-card" href={registerUrl}>
-            <div className="vm-event-poster">
-              {poster ? <img src={poster} alt={`${event?.title || "Church event"} poster`} loading="lazy" /> : <span>{event?.title || "Event"}</span>}
-              <span className={`vm-event-badge ${event?.isTicketed ? "is-ticketed" : "is-free"}`}>
+          <a key={event?.id} className={`event-card${index === 0 ? " event-card--featured" : ""}`} href={registerUrl}>
+            <div className="event-poster">
+              {poster ? (
+                <img src={poster} alt={`${event?.title || "Church event"} poster`} loading="lazy" />
+              ) : (
+                <div className={`event-poster-fallback slide-bg-${(index % 3) + 1}`}>{event?.title || "Event"}</div>
+              )}
+              <span className={`event-badge ${event?.isTicketed ? "badge-ticketed" : "badge-free"}`}>
                 {event?.isTicketed ? "Ticketed" : "Free"}
               </span>
             </div>
-            <div className="vm-event-body">
-              <span className="vm-project-church">{event?.churchName || "Churpay church event"}</span>
-              <h3>{event?.title || "Church event"}</h3>
-              <p className="vm-event-meta">{formatEventDate(event?.startsAt)}</p>
-              {venue ? <p className="vm-event-meta">{venue}</p> : null}
-              {description ? <p>{description.length > 130 ? `${description.slice(0, 127)}...` : description}</p> : null}
-              <div className="vm-event-footer">
-                <strong>{event?.isTicketed ? formatRand(event?.price) : "Free"}</strong>
-                <span>{event?.isTicketed ? "Buy ticket" : "Register"}</span>
+            <div className="event-body">
+              <span className="event-church">{event?.churchName || "Churpay church event"}</span>
+              <h3 className="event-title">{event?.title || "Church event"}</h3>
+              <p className="event-meta">{formatEventDate(event?.startsAt)}</p>
+              {venue ? <p className="event-meta">{venue}</p> : null}
+              {description ? <p className="event-desc">{description.length > 130 ? `${description.slice(0, 127)}...` : description}</p> : null}
+              <div className="event-footer">
+                <span className="event-price">{event?.isTicketed ? formatRand(event?.price) : "Free"}</span>
+                <span className="event-cta-chip">{event?.isTicketed ? "Buy ticket" : "Register"}</span>
               </div>
             </div>
           </a>
@@ -1818,73 +1822,95 @@ function EventPosterCarousel({ events = [] }) {
   if (!total) return null;
 
   return (
-    <div
-      className="vm-events-carousel"
-      aria-label="Featured event posters"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-    >
+    <section className="carousel-section">
       <div
-        className="vm-events-carousel-track"
-        style={{ transform: `translateX(-${current * 100}%)` }}
+        className="carousel-wrap"
+        aria-label="Featured event posters"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
       >
-        {featured.map((event, i) => {
-          const poster = String(event?.posterDataUrl || event?.posterUrl || "").trim();
-          const registerUrl = `${API_BASE}/event-register.html?eventId=${encodeURIComponent(String(event?.id || ""))}`;
-          const venue = String(event?.venue || event?.churchName || "").trim();
-          return (
-            <a
-              key={event?.id}
-              className="vm-events-carousel-slide"
-              href={registerUrl}
-              tabIndex={i === current ? 0 : -1}
-            >
-              <div className="vm-events-carousel-poster">
-                {poster ? (
-                  <img src={poster} alt={`${event?.title || "Church event"} poster`} loading="lazy" />
-                ) : (
-                  <span>{event?.title || "Event"}</span>
-                )}
-              </div>
-              <div className="vm-events-carousel-copy">
-                <span className="vm-carousel-copy-church">{event?.churchName || "Churpay church event"}</span>
-                <strong>{event?.title || "Church event"}</strong>
-                <div className="vm-carousel-meta">
-                  <small>{formatEventDate(event?.startsAt)}</small>
-                  {venue ? <small>{venue}</small> : null}
+        <div className="carousel-track">
+          {featured.map((event, i) => {
+            const poster = String(event?.posterDataUrl || event?.posterUrl || "").trim();
+            const registerUrl = `${API_BASE}/event-register.html?eventId=${encodeURIComponent(String(event?.id || ""))}`;
+            const venue = String(event?.venue || event?.churchName || "").trim();
+            return (
+              <a
+                key={event?.id}
+                className={`carousel-slide${i === current ? " is-active" : ""}`}
+                href={registerUrl}
+                tabIndex={i === current ? 0 : -1}
+              >
+                <div className="slide-poster">
+                  {poster ? (
+                    <img src={poster} alt={`${event?.title || "Church event"} poster`} loading="lazy" />
+                  ) : (
+                    <div className={`slide-poster-fallback slide-bg-${(i % 3) + 1}`}>
+                      <div className="slide-poster-text">{event?.title || "Event"}</div>
+                    </div>
+                  )}
                 </div>
-                <span className="vm-carousel-cta">{event?.isTicketed ? `Buy ticket · ${formatRand(event?.price)}` : "Register — Free"}</span>
-              </div>
-            </a>
-          );
-        })}
+                <div className="slide-overlay" />
+                <div className="slide-copy">
+                  <span className="slide-church">{event?.churchName || "Churpay church event"}</span>
+                  <h2 className="slide-title">{event?.title || "Church event"}</h2>
+                  <div className="slide-meta">
+                    <span className="slide-meta-item">
+                      <svg className="slide-meta-icon" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="18" rx="2" />
+                        <path d="M16 2v4M8 2v4M3 10h18" />
+                      </svg>
+                      {formatEventDate(event?.startsAt)}
+                    </span>
+                    {venue ? (
+                      <span className="slide-meta-item">
+                        <svg className="slide-meta-icon" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+                          <circle cx="12" cy="10" r="3" />
+                        </svg>
+                        {venue}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="slide-actions">
+                    <span className="btn-primary-slide">{event?.isTicketed ? `Buy ticket - ${formatRand(event?.price)}` : "Register - Free"}</span>
+                    <span className="btn-ghost-slide">Learn more</span>
+                  </div>
+                </div>
+              </a>
+            );
+          })}
+        </div>
+        {total > 1 && (
+          <>
+            <button className="carousel-arrow carousel-arrow--prev" onClick={prev} aria-label="Previous event">
+              &#8249;
+            </button>
+            <button className="carousel-arrow carousel-arrow--next" onClick={next} aria-label="Next event">
+              &#8250;
+            </button>
+            <div className="carousel-counter">
+              <strong>{current + 1}</strong> / {total}
+            </div>
+            <div className="carousel-dots" role="tablist">
+              {featured.map((_, i) => (
+                <button
+                  key={i}
+                  role="tab"
+                  aria-selected={i === current}
+                  className={`carousel-dot${i === current ? " active" : ""}`}
+                  onClick={() => setCurrent(i)}
+                  aria-label={`Event ${i + 1}`}
+                />
+              ))}
+            </div>
+          </>
+        )}
+        <div className="carousel-progress">
+          <div key={current} className="carousel-progress-bar" />
+        </div>
       </div>
-      {total > 1 && (
-        <>
-          <button className="vm-carousel-btn vm-carousel-btn--prev" onClick={prev} aria-label="Previous event">
-            &#8249;
-          </button>
-          <button className="vm-carousel-btn vm-carousel-btn--next" onClick={next} aria-label="Next event">
-            &#8250;
-          </button>
-          <div className="vm-carousel-counter">
-            <strong>{current + 1}</strong> / {total}
-          </div>
-          <div className="vm-carousel-dots" role="tablist">
-            {featured.map((_, i) => (
-              <button
-                key={i}
-                role="tab"
-                aria-selected={i === current}
-                className={`vm-carousel-dot${i === current ? " is-active" : ""}`}
-                onClick={() => setCurrent(i)}
-                aria-label={`Event ${i + 1}`}
-              />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+    </section>
   );
 }
 
@@ -1945,59 +1971,67 @@ function EventsPage() {
         setMobileMenuOpen={setMobileMenuOpen}
       />
       <main>
-        <section className="vm-section vm-projects-section">
-          {(loading || error || (!loading && !error && !events.length)) ? (
-            <div className="vm-container">
+        {(loading || error || (!loading && !error && !events.length)) ? (
+          <section className="events-section">
+            <div className="events-inner">
               {loading ? <p className="vm-projects-state">Loading upcoming events...</p> : null}
               {!loading && error ? <p className="vm-projects-state">{error}</p> : null}
               {!loading && !error && !events.length ? <p className="vm-projects-state">No public events are live yet.</p> : null}
             </div>
-          ) : null}
-          {events.length ? (
-            <>
-              <EventPosterCarousel events={events} />
-              <div className="vm-container">
-                <div className="vm-events-filterbar" aria-label="Event filters">
-                  <div className="vm-events-filter-pills">
-                    {[
-                      ["ALL", "All events"],
-                      ["TICKETED", "Ticketed"],
-                      ["FREE", "Free"],
-                      ["WEEK", "This week"],
-                      ["MONTH", "This month"],
-                    ].map(([value, label]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className={eventFilter === value ? "is-active" : ""}
-                        onClick={() => setEventFilter(value)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="vm-events-filter-right">
-                    <span className="vm-events-count">{filteredEvents.length} events</span>
-                    <label className="vm-events-search">
-                      <span>Search</span>
-                      <input
-                        value={eventSearch}
-                        onChange={(event) => setEventSearch(event.target.value)}
-                        placeholder="Church, event, or venue..."
-                      />
-                    </label>
-                  </div>
+          </section>
+        ) : null}
+        {events.length ? (
+          <>
+            <EventPosterCarousel events={events} />
+            <div className="filter-section">
+              <div className="filter-inner" aria-label="Event filters">
+                <div className="filter-pills">
+                  {[
+                    ["ALL", "All events"],
+                    ["TICKETED", "Ticketed"],
+                    ["FREE", "Free"],
+                    ["WEEK", "This week"],
+                    ["MONTH", "This month"],
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`filter-pill${eventFilter === value ? " active" : ""}`}
+                      onClick={() => setEventFilter(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
-                <p className="vm-events-section-label">Featured & upcoming</p>
-                {filteredEvents.length ? (
-                  <EventPosterGrid events={filteredEvents} />
-                ) : (
-                  <p className="vm-projects-state">No events match this filter.</p>
-                )}
+                <div className="filter-right">
+                  <span className="filter-count">{filteredEvents.length} events</span>
+                  <label className="search-wrap">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <input
+                      value={eventSearch}
+                      onChange={(event) => setEventSearch(event.target.value)}
+                      placeholder="Church, event, or venue..."
+                      aria-label="Search events"
+                    />
+                  </label>
+                </div>
               </div>
+            </div>
+              <section className="events-section">
+                <div className="events-inner">
+                  <p className="section-label">Featured &amp; upcoming</p>
+                  {filteredEvents.length ? (
+                    <EventPosterGrid events={filteredEvents} />
+                  ) : (
+                    <p className="vm-projects-state">No events match this filter.</p>
+                  )}
+                </div>
+              </section>
             </>
-          ) : null}
-        </section>
+        ) : null}
       </main>
     </div>
   );
