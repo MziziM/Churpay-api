@@ -57,6 +57,14 @@ const PLATFORM_FEE_TIER_INPUT_ALIASES = new Map([
   ["GROWTH_PLUS", "CHURCH_PLUS"],
   ["ENTERPRISE", "ENTERPRISE"],
 ]);
+const MESSAGING_TIER_INPUT_ALIASES = new Map([
+  ["STARTER", "STARTER"],
+  ["GROWTH", "GROWTH"],
+  ["CHURCH_PLUS", "CHURCH_PLUS"],
+  ["CHURCHPLUS", "CHURCH_PLUS"],
+  ["CHURCH_PLUS_PLAN", "CHURCH_PLUS"],
+  ["ENTERPRISE", "ENTERPRISE"],
+]);
 const PI_NOTE_TYPE_TEXT_SQL =
   "nullif((regexp_match(coalesce(pi.notes, ''), '\"type\"\\s*:\\s*\"([A-Za-z_]+)\"'))[1], '')";
 const PI_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), ${PI_NOTE_TYPE_TEXT_SQL}, 'DIRECT_APP')`;
@@ -98,6 +106,22 @@ function parsePlatformFeeTierInput(value) {
     .replace(/[\s-]+/g, "_")
     .replace(/\+/g, "_PLUS");
   return PLATFORM_FEE_TIER_INPUT_ALIASES.get(key) || null;
+}
+
+function parseMessagingTierInput(value) {
+  const key = String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_")
+    .replace(/\+/g, "_PLUS");
+  return MESSAGING_TIER_INPUT_ALIASES.get(key) || null;
+}
+
+function parseNullableIntInput(value) {
+  if (value === null || typeof value === "undefined" || String(value).trim() === "") return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.max(0, Math.trunc(parsed));
 }
 const ONBOARDING_LAUNCH_FUND_CODES = new Set(ONBOARDING_LAUNCH_FUNDS.map((fund) => fund.code));
 const superAuthRateWindowMs = 15 * 60 * 1000;
@@ -2215,6 +2239,10 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
     const hasOpsSubCancelledAt = await hasColumn("churches", "operations_subscription_cancelled_at").catch(() => false);
     const hasOpsSubNote = await hasColumn("churches", "operations_subscription_note").catch(() => false);
     const hasPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
+    const hasLogoUrl = await hasColumn("churches", "logo_url").catch(() => false);
+    const hasPortalSettings = await hasColumn("churches", "admin_portal_settings").catch(() => false);
+    const hasMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
+    const hasMessagingAllowanceOverride = await hasColumn("churches", "messaging_allowance_override").catch(() => false);
 
     const where = [];
     const params = [];
@@ -2252,6 +2280,10 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
         ${hasOpsSubCancelledAt ? "c.operations_subscription_cancelled_at" : "null::timestamptz"} as "operationsSubscriptionCancelledAt",
         ${hasOpsSubNote ? "c.operations_subscription_note" : "null::text"} as "operationsSubscriptionNote",
         ${hasPlatformFeeTier ? "coalesce(c.platform_fee_tier, 'STARTER')" : "'STARTER'"} as "platformFeeTier",
+        ${hasLogoUrl ? "c.logo_url" : "null::text"} as "logoUrl",
+        ${hasPortalSettings ? "coalesce(c.admin_portal_settings, '{}'::jsonb)" : "'{}'::jsonb"} as "adminPortalSettings",
+        ${hasMessagingTier ? "coalesce(c.messaging_tier, 'STARTER')" : "'STARTER'"} as "messagingTier",
+        ${hasMessagingAllowanceOverride ? "c.messaging_allowance_override" : "null::int"} as "messagingAllowanceOverride",
         c.address_line1 as "addressLine1",
         c.address_line2 as "addressLine2",
         c.city,
@@ -2374,6 +2406,9 @@ router.post("/churches", requireSuperOwner, async (req, res) => {
     });
     const hasActive = await hasColumn("churches", "active");
     const hasPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
+    const hasLogoUrl = await hasColumn("churches", "logo_url").catch(() => false);
+    const hasMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
+    const hasMessagingAllowanceOverride = await hasColumn("churches", "messaging_allowance_override").catch(() => false);
     let platformFeeTier = "STARTER";
     if (typeof req.body?.platformFeeTier !== "undefined") {
       const rawTier = String(req.body.platformFeeTier || "").trim();
@@ -2409,6 +2444,23 @@ router.post("/churches", requireSuperOwner, async (req, res) => {
       columns.push("platform_fee_tier");
       values.push(`$${params.length}`);
     }
+    if (hasLogoUrl && typeof req.body?.logoUrl !== "undefined") {
+      params.push(normalize(req.body.logoUrl) || null);
+      columns.push("logo_url");
+      values.push(`$${params.length}`);
+    }
+    if (hasMessagingTier && typeof req.body?.messagingTier !== "undefined") {
+      const messagingTier = parseMessagingTierInput(req.body.messagingTier);
+      if (!messagingTier) return res.status(400).json({ error: "Invalid messaging tier" });
+      params.push(messagingTier);
+      columns.push("messaging_tier");
+      values.push(`$${params.length}`);
+    }
+    if (hasMessagingAllowanceOverride && typeof req.body?.messagingAllowanceOverride !== "undefined") {
+      params.push(parseNullableIntInput(req.body.messagingAllowanceOverride));
+      columns.push("messaging_allowance_override");
+      values.push(`$${params.length}`);
+    }
     for (const [inputKey, columnName, normalizer] of supportFields) {
       if (typeof req.body?.[inputKey] === "undefined") continue;
       params.push(normalizer(req.body[inputKey]) || null);
@@ -2419,6 +2471,9 @@ router.post("/churches", requireSuperOwner, async (req, res) => {
       `insert into churches (${columns.join(", ")}) values (${values.join(", ")})
        returning id, name, join_code as "joinCode", ${hasActive ? "coalesce(active, true)" : "true"} as active,
        ${hasPlatformFeeTier ? "platform_fee_tier" : "'STARTER'"} as "platformFeeTier",
+       ${hasLogoUrl ? "logo_url" : "null::text"} as "logoUrl",
+       ${hasMessagingTier ? "messaging_tier" : "'STARTER'"} as "messagingTier",
+       ${hasMessagingAllowanceOverride ? "messaging_allowance_override" : "null::int"} as "messagingAllowanceOverride",
        address_line1 as "addressLine1",
        address_line2 as "addressLine2",
        city,
@@ -2440,6 +2495,13 @@ router.post("/churches", requireSuperOwner, async (req, res) => {
     row.platformFeeTierDisplay = platformFee.tierDisplay;
     row.platformTier = serializePlatformTierEntitlements(platformFee.tierCode);
     await ensureLaunchFunds(db, row.id, ["general", "tithe"]);
+    await recordSuperAudit(req, {
+      action: "CHURCH_CREATED",
+      targetType: "church",
+      targetId: row.id,
+      churchId: row.id,
+      metadata: { name: row.name, joinCode: row.joinCode, platformFeeTier: row.platformFeeTier },
+    });
 
     res.status(201).json({ church: row });
   } catch (err) {
@@ -2455,6 +2517,9 @@ router.patch("/churches/:churchId", requireSuperOwner, async (req, res) => {
     if (!churchId) return res.status(400).json({ error: "Church ID is required" });
     const hasActive = await hasColumn("churches", "active");
     const hasPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
+    const hasLogoUrl = await hasColumn("churches", "logo_url").catch(() => false);
+    const hasMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
+    const hasMessagingAllowanceOverride = await hasColumn("churches", "messaging_allowance_override").catch(() => false);
 
     const updates = [];
     const params = [];
@@ -2504,6 +2569,26 @@ router.patch("/churches/:churchId", requireSuperOwner, async (req, res) => {
       params.push(tierCode);
     }
 
+    if (typeof req.body?.logoUrl !== "undefined") {
+      if (!hasLogoUrl) return res.status(400).json({ error: "Logo URL is not available yet" });
+      updates.push(`logo_url = nullif($${idx++}, '')`);
+      params.push(normalize(req.body.logoUrl));
+    }
+
+    if (typeof req.body?.messagingTier !== "undefined") {
+      if (!hasMessagingTier) return res.status(400).json({ error: "Messaging tiers are not available yet" });
+      const messagingTier = parseMessagingTierInput(req.body.messagingTier);
+      if (!messagingTier) return res.status(400).json({ error: "Invalid messaging tier" });
+      updates.push(`messaging_tier = $${idx++}`);
+      params.push(messagingTier);
+    }
+
+    if (typeof req.body?.messagingAllowanceOverride !== "undefined") {
+      if (!hasMessagingAllowanceOverride) return res.status(400).json({ error: "Messaging allowance override is not available yet" });
+      updates.push(`messaging_allowance_override = $${idx++}`);
+      params.push(parseNullableIntInput(req.body.messagingAllowanceOverride));
+    }
+
     for (const [inputKey, columnName, normalizer] of supportFields) {
       if (typeof req.body?.[inputKey] === "undefined") continue;
       updates.push(`${columnName} = nullif($${idx++}, '')`);
@@ -2524,6 +2609,9 @@ router.patch("/churches/:churchId", requireSuperOwner, async (req, res) => {
         join_code as "joinCode",
         ${hasActive ? "coalesce(active, true)" : "true"} as active,
         ${hasPlatformFeeTier ? "platform_fee_tier" : "'STARTER'"} as "platformFeeTier",
+        ${hasLogoUrl ? "logo_url" : "null::text"} as "logoUrl",
+        ${hasMessagingTier ? "messaging_tier" : "'STARTER'"} as "messagingTier",
+        ${hasMessagingAllowanceOverride ? "messaging_allowance_override" : "null::int"} as "messagingAllowanceOverride",
         address_line1 as "addressLine1",
         address_line2 as "addressLine2",
         city,
@@ -2546,6 +2634,17 @@ router.patch("/churches/:churchId", requireSuperOwner, async (req, res) => {
     row.platformFeeTierLabel = platformFee.tierLabel;
     row.platformFeeTierDisplay = platformFee.tierDisplay;
     row.platformTier = serializePlatformTierEntitlements(platformFee.tierCode);
+    await recordSuperAudit(req, {
+      action: "CHURCH_UPDATED",
+      targetType: "church",
+      targetId: row.id,
+      churchId: row.id,
+      metadata: {
+        fields: updates.map((entry) => entry.split("=")[0].trim()),
+        platformFeeTier: row.platformFeeTier,
+        messagingTier: row.messagingTier || null,
+      },
+    });
     res.json({ church: row });
   } catch (err) {
     if (err?.code === "23505") return res.status(409).json({ error: "Join code already exists" });
@@ -2806,6 +2905,9 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         ${hasOpsSubCancelledAt ? "c.operations_subscription_cancelled_at" : "null::timestamptz"} as "operationsSubscriptionCancelledAt",
         ${hasOpsSubNote ? "c.operations_subscription_note" : "null::text"} as "operationsSubscriptionNote",
         ${hasPlatformFeeTier ? "coalesce(c.platform_fee_tier, 'STARTER')" : "'STARTER'"} as "platformFeeTier",
+        ${hasLogoUrl ? "c.logo_url" : "null::text"} as "logoUrl",
+        ${hasMessagingTier ? "coalesce(c.messaging_tier, 'STARTER')" : "'STARTER'"} as "messagingTier",
+        ${hasMessagingAllowanceOverride ? "c.messaging_allowance_override" : "null::int"} as "messagingAllowanceOverride",
         c.address_line1 as "addressLine1",
         c.address_line2 as "addressLine2",
         c.city,
@@ -3043,6 +3145,13 @@ router.put("/churches/:churchId/bank-accounts", requireSuperOwner, async (req, r
     });
 
     if (result?.notFound) return res.status(404).json({ error: "Church not found" });
+    await recordSuperAudit(req, {
+      action: "CHURCH_BANK_ACCOUNTS_UPDATED",
+      targetType: "church",
+      targetId: churchId,
+      churchId,
+      metadata: { count: result.bankAccounts?.length || 0 },
+    });
     return res.json({ ok: true, churchId, bankAccounts: result.bankAccounts || [] });
   } catch (err) {
     console.error("[super/churches/bank-accounts] error", err?.message || err, err?.stack);
@@ -3101,6 +3210,16 @@ router.post("/churches/:churchId/paystack/connect", requireSuperOwner, async (re
       superAdminId: req.superAdmin?.id || null,
       subaccountCode: result?.subaccount?.subaccount_code || null,
     });
+    await recordSuperAudit(req, {
+      action: "CHURCH_PAYSTACK_CONNECTED",
+      targetType: "church",
+      targetId: churchId,
+      churchId,
+      metadata: {
+        subaccountCode: result?.subaccount?.subaccount_code || null,
+        accountLast4: paystackStatus?.accountLast4 || null,
+      },
+    });
     return res.json({
       ok: true,
       churchId,
@@ -3127,7 +3246,8 @@ router.patch("/churches/:churchId/admin-portal-settings", requireSuperOwner, asy
     const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     const hasAccountantTabs = Object.prototype.hasOwnProperty.call(body, "accountantTabs");
     const hasPrayerPolicy = Object.prototype.hasOwnProperty.call(body, "prayerPolicy");
-    if (!hasAccountantTabs && !hasPrayerPolicy) {
+    const hasPortalSettings = Object.prototype.hasOwnProperty.call(body, "portalSettings");
+    if (!hasAccountantTabs && !hasPrayerPolicy && !hasPortalSettings) {
       return res.status(400).json({ error: "No portal settings changes provided." });
     }
 
@@ -3159,6 +3279,23 @@ router.patch("/churches/:churchId/admin-portal-settings", requireSuperOwner, asy
       else delete nextSettings.prayerPolicy;
     }
 
+    if (hasPortalSettings) {
+      const portalSettings = body.portalSettings && typeof body.portalSettings === "object" && !Array.isArray(body.portalSettings)
+        ? body.portalSettings
+        : {};
+      const supportedFlags = [
+        "volunteersEnabled",
+        "communicationsEnabled",
+        "payrollEnabled",
+        "projectsEnabled",
+        "churchLifeEnabled",
+      ];
+      for (const key of supportedFlags) {
+        if (typeof portalSettings[key] === "undefined") continue;
+        nextSettings[key] = !!portalSettings[key];
+      }
+    }
+
     const accountantTabs = normalizeAccountantTabs(nextSettings?.accountantTabs || []);
     const prayerPolicy = serializePrayerPolicyForResponse(nextSettings);
 
@@ -3178,7 +3315,19 @@ router.patch("/churches/:churchId/admin-portal-settings", requireSuperOwner, asy
       throw err;
     }
 
-    return res.json({ ok: true, churchId, settings: { accountantTabs, prayerPolicy } });
+    await recordSuperAudit(req, {
+      action: "CHURCH_PORTAL_SETTINGS_UPDATED",
+      targetType: "church",
+      targetId: churchId,
+      churchId,
+      metadata: {
+        accountantTabsChanged: hasAccountantTabs,
+        prayerPolicyChanged: hasPrayerPolicy,
+        portalSettingsChanged: hasPortalSettings,
+      },
+    });
+
+    return res.json({ ok: true, churchId, settings: { accountantTabs, prayerPolicy, portalSettings: nextSettings } });
   } catch (err) {
     console.error("[super/churches/admin-portal-settings] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });

@@ -398,7 +398,10 @@
     churchDialogMeta: $("churchDialogMeta"),
     churchDialogName: $("churchDialogName"),
     churchDialogJoinCode: $("churchDialogJoinCode"),
+    churchDialogLogoUrl: $("churchDialogLogoUrl"),
     churchDialogPlatformFeeTier: $("churchDialogPlatformFeeTier"),
+    churchDialogMessagingTier: $("churchDialogMessagingTier"),
+    churchDialogMessagingAllowanceOverride: $("churchDialogMessagingAllowanceOverride"),
     churchDialogAddressLine1: $("churchDialogAddressLine1"),
     churchDialogAddressLine2: $("churchDialogAddressLine2"),
     churchDialogCity: $("churchDialogCity"),
@@ -412,6 +415,11 @@
     churchDialogPastorPhone: $("churchDialogPastorPhone"),
     churchDialogPastorEmail: $("churchDialogPastorEmail"),
     churchDialogActive: $("churchDialogActive"),
+    churchDialogModuleChurchLife: $("churchDialogModuleChurchLife"),
+    churchDialogModuleComms: $("churchDialogModuleComms"),
+    churchDialogModuleVolunteers: $("churchDialogModuleVolunteers"),
+    churchDialogModuleProjects: $("churchDialogModuleProjects"),
+    churchDialogModulePayroll: $("churchDialogModulePayroll"),
     churchDialogSaveBtn: $("churchDialogSaveBtn"),
 
     adminInviteDialog: $("adminInviteDialog"),
@@ -2412,8 +2420,15 @@
     el.churchDialogSaveBtn.textContent = church ? "Update church" : "Create church";
     el.churchDialogName.value = church?.name || "";
     el.churchDialogJoinCode.value = church?.joinCode || "";
+    if (el.churchDialogLogoUrl) el.churchDialogLogoUrl.value = church?.logoUrl || "";
     if (el.churchDialogPlatformFeeTier) {
       el.churchDialogPlatformFeeTier.value = church?.platformFeeTier || "STARTER";
+    }
+    if (el.churchDialogMessagingTier) {
+      el.churchDialogMessagingTier.value = church?.messagingTier || "STARTER";
+    }
+    if (el.churchDialogMessagingAllowanceOverride) {
+      el.churchDialogMessagingAllowanceOverride.value = church?.messagingAllowanceOverride == null ? "" : String(church.messagingAllowanceOverride);
     }
     if (el.churchDialogAddressLine1) el.churchDialogAddressLine1.value = church?.addressLine1 || "";
     if (el.churchDialogAddressLine2) el.churchDialogAddressLine2.value = church?.addressLine2 || "";
@@ -2428,6 +2443,12 @@
     if (el.churchDialogPastorPhone) el.churchDialogPastorPhone.value = church?.pastorPhone || "";
     if (el.churchDialogPastorEmail) el.churchDialogPastorEmail.value = church?.pastorEmail || "";
     el.churchDialogActive.checked = church ? !!church.active : true;
+    const settings = church?.adminPortalSettings && typeof church.adminPortalSettings === "object" ? church.adminPortalSettings : {};
+    if (el.churchDialogModuleChurchLife) el.churchDialogModuleChurchLife.checked = settings.churchLifeEnabled !== false;
+    if (el.churchDialogModuleComms) el.churchDialogModuleComms.checked = settings.communicationsEnabled !== false;
+    if (el.churchDialogModuleVolunteers) el.churchDialogModuleVolunteers.checked = settings.volunteersEnabled === true;
+    if (el.churchDialogModuleProjects) el.churchDialogModuleProjects.checked = settings.projectsEnabled !== false;
+    if (el.churchDialogModulePayroll) el.churchDialogModulePayroll.checked = settings.payrollEnabled === true;
 
     if (el.churchDialog && typeof el.churchDialog.showModal === "function") {
       el.churchDialog.showModal();
@@ -2439,6 +2460,8 @@
     const name = String(el.churchDialogName.value || "").trim();
     const joinCode = String(el.churchDialogJoinCode.value || "").trim();
     const platformFeeTier = String(el.churchDialogPlatformFeeTier?.value || "STARTER").trim();
+    const messagingTier = String(el.churchDialogMessagingTier?.value || "STARTER").trim();
+    const messagingAllowanceOverrideRaw = String(el.churchDialogMessagingAllowanceOverride?.value || "").trim();
     const active = !!el.churchDialogActive.checked;
 
     if (!name) {
@@ -2449,6 +2472,9 @@
     const body = { name };
     if (joinCode) body.joinCode = joinCode;
     if (platformFeeTier) body.platformFeeTier = platformFeeTier;
+    body.logoUrl = String(el.churchDialogLogoUrl?.value || "").trim();
+    body.messagingTier = messagingTier || "STARTER";
+    body.messagingAllowanceOverride = messagingAllowanceOverrideRaw ? Number(messagingAllowanceOverrideRaw) : null;
     body.addressLine1 = String(el.churchDialogAddressLine1?.value || "").trim();
     body.addressLine2 = String(el.churchDialogAddressLine2?.value || "").trim();
     body.city = String(el.churchDialogCity?.value || "").trim();
@@ -2462,11 +2488,20 @@
     body.pastorPhone = String(el.churchDialogPastorPhone?.value || "").trim();
     body.pastorEmail = String(el.churchDialogPastorEmail?.value || "").trim();
     if (state.churchDialogMode === "edit") body.active = active;
+    const portalSettings = {
+      churchLifeEnabled: !!el.churchDialogModuleChurchLife?.checked,
+      communicationsEnabled: !!el.churchDialogModuleComms?.checked,
+      volunteersEnabled: !!el.churchDialogModuleVolunteers?.checked,
+      projectsEnabled: !!el.churchDialogModuleProjects?.checked,
+      payrollEnabled: !!el.churchDialogModulePayroll?.checked,
+    };
 
+    let changedChurchId = "";
     if (state.churchDialogMode === "create") {
       const created = await apiRequest("/api/super/churches", { method: "POST", body });
       const createdChurch = created?.church;
       if (createdChurch?.id) state.selectedChurchId = createdChurch.id;
+      changedChurchId = createdChurch?.id || "";
       toast("Church created", "success");
     } else {
       await apiRequest(`/api/super/churches/${encodeURIComponent(state.churchDialogId)}`, {
@@ -2474,7 +2509,15 @@
         body,
       });
       state.selectedChurchId = state.churchDialogId;
+      changedChurchId = state.churchDialogId;
       toast("Church updated", "success");
+    }
+
+    if (changedChurchId) {
+      await apiRequest(`/api/super/churches/${encodeURIComponent(changedChurchId)}/admin-portal-settings`, {
+        method: "PATCH",
+        body: { portalSettings },
+      });
     }
 
     el.churchDialog.close("ok");
@@ -2654,6 +2697,10 @@
       const tierDisplay = church.platformFeeTierDisplay || church.platformFeeTierLabel || "";
       if (tierDisplay) {
         metaParts.push(`Fees: ${tierDisplay}`);
+      }
+      if (church.messagingTier) {
+        const override = church.messagingAllowanceOverride == null ? "" : ` · override ${Number(church.messagingAllowanceOverride).toLocaleString()} units`;
+        metaParts.push(`Messaging: ${String(church.messagingTier).replace(/_/g, "+")}${override}`);
       }
       if (detailUnavailable) {
         metaParts.push("Advanced detail unavailable");

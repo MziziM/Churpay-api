@@ -11590,20 +11590,21 @@ ul.vm-price-detail {
 }
 
 .vm-nav {
-  background: rgba(255, 255, 255, 0.86);
-  border-bottom: 1px solid var(--vm-line);
-  box-shadow: 0 14px 38px rgba(31, 29, 25, 0.06);
-  backdrop-filter: blur(18px);
+  background: rgba(255, 255, 255, 0.90);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+  box-shadow: 0 2px 20px rgba(31, 29, 25, 0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
 .vm-nav-inner {
-  min-height: 74px;
-  justify-content: flex-start;
-  gap: 14px;
+  min-height: 64px;
+  justify-content: space-between;
+  gap: 24px;
 }
 
 .vm-nav-logo {
-  width: 118px;
+  width: 140px;
   filter: none;
 }
 
@@ -11633,28 +11634,29 @@ ul.vm-price-detail {
 }
 
 .vm-nav-links {
-  margin-left: 2px;
-  margin-right: auto;
-  gap: 2px;
+  margin-left: 0;
+  margin-right: 0;
+  gap: 4px;
 }
 
 .vm-nav-cta {
-  margin-left: auto;
+  margin-left: 0;
+  gap: 8px;
 }
 
 .vm-nav-links a {
-  color: var(--vm-ink);
-  font-weight: 700;
+  color: rgba(0, 0, 0, 0.52);
+  font-weight: 500;
 }
 
 .vm-nav-links a:hover {
-  color: var(--vm-ink);
-  background: rgba(16, 16, 16, 0.05);
+  color: #000;
+  background: rgba(0, 0, 0, 0.04);
 }
 
 .vm-nav-links a.active {
-  color: rgba(16, 16, 16, 0.58);
-  background: rgba(16, 16, 16, 0.07);
+  color: #000;
+  background: rgba(0, 0, 0, 0.06);
 }
 
 .vm-nav-links a.active::after {
@@ -11680,6 +11682,41 @@ ul.vm-price-detail {
   background: #ffffff;
   border-color: var(--vm-line);
   color: var(--vm-ink);
+}
+
+/* Nav-specific button overrides */
+.vm-nav-cta .btn-ghost {
+  background: transparent;
+  border: 1.5px solid rgba(0, 0, 0, 0.18);
+  color: #000;
+  min-height: 40px;
+  padding: 8px 18px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vm-nav-cta .btn-ghost:hover {
+  border-color: rgba(0, 0, 0, 0.32);
+  background: rgba(0, 0, 0, 0.03);
+  box-shadow: none;
+  transform: none;
+}
+
+.vm-nav-cta .btn-primary {
+  background: #09a895;
+  border-color: #09a895;
+  color: #fff;
+  min-height: 40px;
+  padding: 8px 18px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vm-nav-cta .btn-primary:hover {
+  background: #077e6f;
+  border-color: #077e6f;
+  box-shadow: 0 8px 24px rgba(9, 168, 149, 0.22);
+  transform: none;
 }
 
 .vm-page .btn:hover {

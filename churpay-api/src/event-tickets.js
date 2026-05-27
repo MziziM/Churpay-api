@@ -114,7 +114,7 @@ export function buildEventTicketWebUrl(token, baseUrl = resolvePublicBaseUrl()) 
 export function buildEventTicketShortUrl(ticketCode, baseUrl = resolvePublicBaseUrl()) {
   const safeCode = normalize(ticketCode).toUpperCase();
   if (!safeCode) return "";
-  return `${String(baseUrl || resolvePublicBaseUrl()).replace(/\/+$/, "")}/t/${encodeURIComponent(safeCode)}`;
+  return `${String(baseUrl || resolvePublicBaseUrl()).replace(/\/+$/, "")}/api/t/${encodeURIComponent(safeCode)}`;
 }
 
 export function buildEventTicketCode(token) {

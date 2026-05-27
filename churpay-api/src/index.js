@@ -492,7 +492,7 @@ app.get("/public/event-ticket.html", (_req, res) => {
 
 // Short ticket links used by SMS/WhatsApp delivery. They redirect to the
 // signed, full-length web ticket URL without exposing the long token in SMS.
-app.get("/t/:ticketCode", async (req, res) => {
+app.get(["/t/:ticketCode", "/api/t/:ticketCode"], async (req, res) => {
   try {
     const ticketCode = String(req.params?.ticketCode || "").trim().toUpperCase();
     if (!/^EVT-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/.test(ticketCode)) {

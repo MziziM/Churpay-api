@@ -136,6 +136,10 @@
                 <input id="churchDialogJoinCode" type="text" placeholder="Auto-generate if blank" />
               </label>
               <label class="field">
+                <span>Logo URL</span>
+                <input id="churchDialogLogoUrl" type="url" placeholder="https://..." />
+              </label>
+              <label class="field">
                 <span>Platform fee tier</span>
                 <select id="churchDialogPlatformFeeTier">
                   <option value="STARTER">Starter - R2.50 + 1.5%</option>
@@ -143,6 +147,19 @@
                   <option value="CHURCH_PLUS">Church+ - R2.50 + 1%</option>
                   <option value="ENTERPRISE">Enterprise - R2.50 + 0.75%</option>
                 </select>
+              </label>
+              <label class="field">
+                <span>Messaging tier</span>
+                <select id="churchDialogMessagingTier">
+                  <option value="STARTER">Starter - 200 units</option>
+                  <option value="GROWTH">Growth - 2,000 units</option>
+                  <option value="CHURCH_PLUS">Church+ - 7,000 units</option>
+                  <option value="ENTERPRISE">Enterprise - unlimited</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Messaging allowance override</span>
+                <input id="churchDialogMessagingAllowanceOverride" type="number" min="0" step="1" placeholder="Use tier default" />
               </label>
             </div>
           </section>
@@ -173,9 +190,9 @@
             <div class="super-form-section-head">
               <div>
                 <p class="form-kicker">Platform state</p>
-                <h4>Activation</h4>
+                <h4>Activation and modules</h4>
               </div>
-              <p class="meta-line">Controls whether this church appears as active.</p>
+              <p class="meta-line">Control whether this church operates and which admin modules support can enable.</p>
             </div>
             <div class="super-form-toggle-card">
               <label class="field field-checkbox super-form-toggle">
@@ -183,6 +200,13 @@
                 <span>Active</span>
               </label>
               <p class="meta-line">Inactive churches remain visible but won't operate.</p>
+            </div>
+            <div class="filter-grid compact-grid super-churches-access-grid">
+              <label class="field field-checkbox"><input id="churchDialogModuleChurchLife" type="checkbox" /><span>Church Life</span></label>
+              <label class="field field-checkbox"><input id="churchDialogModuleComms" type="checkbox" /><span>Comms</span></label>
+              <label class="field field-checkbox"><input id="churchDialogModuleVolunteers" type="checkbox" /><span>Volunteers</span></label>
+              <label class="field field-checkbox"><input id="churchDialogModuleProjects" type="checkbox" /><span>Projects</span></label>
+              <label class="field field-checkbox"><input id="churchDialogModulePayroll" type="checkbox" /><span>Payroll</span></label>
             </div>
           </section>
         </div>
