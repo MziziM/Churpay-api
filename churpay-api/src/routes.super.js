@@ -2882,6 +2882,9 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
     const hasOpsSubCancelledAt = await hasColumn("churches", "operations_subscription_cancelled_at").catch(() => false);
     const hasOpsSubNote = await hasColumn("churches", "operations_subscription_note").catch(() => false);
     const hasPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
+    const hasLogoUrl = await hasColumn("churches", "logo_url").catch(() => false);
+    const hasMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
+    const hasMessagingAllowanceOverride = await hasColumn("churches", "messaging_allowance_override").catch(() => false);
 
     const church = await db.oneOrNone(
       `
