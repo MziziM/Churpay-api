@@ -49,7 +49,7 @@
     @font-face { font-family: "Codec Pro Fat"; src: url("/super/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260513analytics1" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260525statementbg1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260527churchlogo1" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -135,10 +135,23 @@
                 <span>Join code</span>
                 <input id="churchDialogJoinCode" type="text" placeholder="Auto-generate if blank" />
               </label>
-              <label class="field">
-                <span>Logo URL</span>
-                <input id="churchDialogLogoUrl" type="url" placeholder="https://..." />
-              </label>
+              <div class="church-logo-setup super-church-logo-setup">
+                <div class="church-logo-preview" id="churchDialogLogoPreview" aria-label="Church logo preview">
+                  <img id="churchDialogLogoPreviewImg" alt="Church logo preview" class="hidden" />
+                  <span id="churchDialogLogoPreviewFallback">Logo</span>
+                </div>
+                <div class="church-logo-controls">
+                  <label class="field">
+                    <span>Church logo</span>
+                    <input id="churchDialogLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+                  </label>
+                  <label class="field">
+                    <span>Logo URL</span>
+                    <input id="churchDialogLogoUrl" type="text" placeholder="https://example.com/church-logo.png" />
+                  </label>
+                  <p class="meta-line">Upload a small PNG, JPG, WebP, SVG, or paste a public logo URL.</p>
+                </div>
+              </div>
               <label class="field">
                 <span>Platform fee tier</span>
                 <select id="churchDialogPlatformFeeTier">
@@ -1666,6 +1679,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260513analytics1"></script>
-  <script src="/super/app.js?v=20260526churchopen1"></script>
+  <script src="/super/app.js?v=20260527churchlogo1"></script>
 </body>
 </html>

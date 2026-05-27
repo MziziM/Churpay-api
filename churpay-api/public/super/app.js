@@ -398,6 +398,9 @@
     churchDialogMeta: $("churchDialogMeta"),
     churchDialogName: $("churchDialogName"),
     churchDialogJoinCode: $("churchDialogJoinCode"),
+    churchDialogLogoPreviewImg: $("churchDialogLogoPreviewImg"),
+    churchDialogLogoPreviewFallback: $("churchDialogLogoPreviewFallback"),
+    churchDialogLogoFile: $("churchDialogLogoFile"),
     churchDialogLogoUrl: $("churchDialogLogoUrl"),
     churchDialogPlatformFeeTier: $("churchDialogPlatformFeeTier"),
     churchDialogMessagingTier: $("churchDialogMessagingTier"),
@@ -836,6 +839,41 @@
       reader.onerror = () => reject(new Error("Could not read selected file"));
       reader.readAsDataURL(file);
     });
+  }
+
+  function imageFileToDataUrl(file, { label = "Logo", maxBytes = 768 * 1024 } = {}) {
+    return new Promise((resolve, reject) => {
+      if (!(file instanceof File) || !file.size) return reject(new Error(`Missing required ${label.toLowerCase()}`));
+      if (!String(file.type || "").toLowerCase().startsWith("image/")) {
+        return reject(new Error(`${label} must be an image file`));
+      }
+      if (file.size > maxBytes) {
+        return reject(new Error(`${label} must be ${(maxBytes / 1024).toFixed(0)}KB or smaller`));
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = typeof reader.result === "string" ? reader.result : "";
+        if (!dataUrl.startsWith("data:image/")) return reject(new Error("Invalid image encoding"));
+        resolve(dataUrl);
+      };
+      reader.onerror = () => reject(new Error(`Could not read selected ${label.toLowerCase()}`));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderChurchDialogLogoPreview(src) {
+    const logoSrc = String(src || "").trim();
+    if (!el.churchDialogLogoPreviewImg || !el.churchDialogLogoPreviewFallback) return;
+    if (logoSrc) {
+      el.churchDialogLogoPreviewImg.src = logoSrc;
+      el.churchDialogLogoPreviewImg.classList.remove("hidden");
+      el.churchDialogLogoPreviewFallback.classList.add("hidden");
+      return;
+    }
+    el.churchDialogLogoPreviewImg.removeAttribute("src");
+    el.churchDialogLogoPreviewImg.classList.add("hidden");
+    el.churchDialogLogoPreviewFallback.classList.remove("hidden");
   }
 
   function formatPayerDisplay(row) {
@@ -2421,6 +2459,8 @@
     el.churchDialogName.value = church?.name || "";
     el.churchDialogJoinCode.value = church?.joinCode || "";
     if (el.churchDialogLogoUrl) el.churchDialogLogoUrl.value = church?.logoUrl || "";
+    if (el.churchDialogLogoFile) el.churchDialogLogoFile.value = "";
+    renderChurchDialogLogoPreview(church?.logoUrl || "");
     if (el.churchDialogPlatformFeeTier) {
       el.churchDialogPlatformFeeTier.value = church?.platformFeeTier || "STARTER";
     }
@@ -5613,6 +5653,23 @@
       }
       void saveChurchFromDialog();
     });
+    el.churchDialogLogoUrl?.addEventListener("input", () => {
+      renderChurchDialogLogoPreview(el.churchDialogLogoUrl.value || "");
+    });
+    el.churchDialogLogoFile?.addEventListener("change", (event) => {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      void imageFileToDataUrl(file, { label: "Logo", maxBytes: 768 * 1024 })
+        .then((dataUrl) => {
+          if (el.churchDialogLogoUrl) el.churchDialogLogoUrl.value = dataUrl;
+          renderChurchDialogLogoPreview(dataUrl);
+          toast("Logo ready to save", "success");
+        })
+        .catch((err) => {
+          if (el.churchDialogLogoFile) el.churchDialogLogoFile.value = "";
+          toast(err?.message || "Could not read logo", "error");
+        });
+    });
 
     el.editChurchBankAccountsBtn?.addEventListener("click", () => {
       openChurchBankDialog();
@@ -5626,6 +5683,9 @@
       if (!church) {
         toast("Church details are still loading. Try again.", "error");
         return;
+      }
+      if (el.churchDetailDialog?.open) {
+        el.churchDetailDialog.close("edit");
       }
       openChurchDialog(church);
     });
