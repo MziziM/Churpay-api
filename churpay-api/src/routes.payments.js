@@ -13394,7 +13394,7 @@ router.get("/payment-intents/:id", requireAuth, async (req, res) => {
         c.name as "churchName",
         f.id as "fundId",
         f.code as "fundCode",
-        f.name as "fundName"
+        case when ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}' then 'Event ticket' else f.name end as "fundName"
       from payment_intents pi
       left join churches c on c.id = pi.church_id
       left join funds f on f.id = pi.fund_id
@@ -19697,7 +19697,8 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
           currency: "ZAR",
           source: CHURCH_EVENT_TICKET_SOURCE,
           platformFeeAmount: pricing.platformFeeAmount,
-          metadata: { paymentIntentId: intent.id, eventId, memberPk, quantity, unitPrice },
+          fundName: "Event ticket",
+          metadata: { paymentIntentId: intent.id, eventId, memberPk, quantity, unitPrice, fundName: "Event ticket" },
           providerIntentRef: intent.mPaymentId || intent.id,
           itemName: intent.itemName || itemName || "Event ticket",
           returnUrl: callbackUrls.returnUrl,
@@ -20968,6 +20969,7 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
           currency: "ZAR",
           source: CHURCH_EVENT_TICKET_SOURCE,
           platformFeeAmount: pricing.platformFeeAmount,
+          fundName: "Event ticket",
           metadata: {
             paymentIntentId: intent.id,
             eventId,
@@ -20975,6 +20977,7 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
             externalRegistrationId,
             quantity,
             unitPrice,
+            fundName: "Event ticket",
           },
           providerIntentRef: intent.mPaymentId || intent.id,
           itemName: intent.itemName || itemName || "Event ticket",
@@ -34719,7 +34722,7 @@ router.get(
           coalesce(tx.payfast_fee_amount,0)::numeric(14,2) as "providerFee",
           coalesce(tx.church_net_amount, tx.amount,0)::numeric(14,2) as "netToChurch",
           coalesce(nullif(pi.payer_name,''), nullif(pi.member_name,''), nullif(tx.payer_name,''), 'Anonymous') as "donorName",
-          coalesce(f.name, 'Giving') as "fundName"
+          case when ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}' then 'Event ticket' else coalesce(f.name, 'Giving') end as "fundName"
         from church_payout_transactions cpt
         join transactions tx on tx.id = cpt.transaction_id
         left join payment_intents pi on pi.id = tx.payment_intent_id

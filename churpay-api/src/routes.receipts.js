@@ -22,6 +22,11 @@ import { buildGrowthSubscriptionConfirmationEmail } from "./subscription-email.j
 const router = express.Router();
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CHURCH_EVENT_TICKET_SOURCE = "EVENT_TICKET";
+const PI_NOTE_TYPE_TEXT_SQL =
+  "nullif((regexp_match(coalesce(pi.notes, ''), '\"type\"\\s*:\\s*\"([A-Za-z_]+)\"'))[1], '')";
+const PI_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), ${PI_NOTE_TYPE_TEXT_SQL}, 'DIRECT_APP')`;
+const RECEIPT_FUND_NAME_DISPLAY_SQL = `case when upper(${PI_SOURCE_TEXT_SQL}) = '${CHURCH_EVENT_TICKET_SOURCE}' then 'Event ticket' else f.name end`;
 
 function normalize(value) {
   return String(value || "").trim();
@@ -89,10 +94,10 @@ async function fetchTransactionForReceipt(transactionId) {
       t.payer_name as "payerName",
       t.payer_email as "payerEmail",
       t.created_at as "createdAt",
-      f.name as "fundName",
+      ${RECEIPT_FUND_NAME_DISPLAY_SQL} as "fundName",
       c.name as "churchName",
       pi.status as "intentStatus",
-      pi.source,
+      ${PI_SOURCE_TEXT_SQL} as source,
       pi.member_phone as "memberPhone",
       pi.member_name as "memberName",
       pi.on_behalf_of_member_id as "onBehalfOfMemberId",
@@ -114,7 +119,7 @@ async function fetchPaymentIntentForReceipt(intentId) {
       pi.id,
       pi.status,
       pi.amount,
-      pi.source,
+      ${PI_SOURCE_TEXT_SQL} as source,
       pi.provider,
       pi.m_payment_id as reference,
       pi.member_name as "memberName",
@@ -124,7 +129,7 @@ async function fetchPaymentIntentForReceipt(intentId) {
       pi.created_at as "createdAt",
       pi.recurring_giving_id as "recurringGivingId",
       pi.cash_verified_by as "cashVerifiedBy",
-      f.name as "fundName",
+      ${RECEIPT_FUND_NAME_DISPLAY_SQL} as "fundName",
       c.name as "churchName"
     FROM payment_intents pi
     LEFT JOIN funds f ON f.id = pi.fund_id

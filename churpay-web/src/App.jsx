@@ -487,6 +487,16 @@ function formatEventDate(value) {
   });
 }
 
+function isEventWithinDays(value, days) {
+  if (!value) return false;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return false;
+  const now = new Date();
+  const end = new Date(now);
+  end.setDate(now.getDate() + days);
+  return d >= now && d <= end;
+}
+
 function formatRand(value) {
   const amount = Number(value || 0);
   if (!Number.isFinite(amount) || amount <= 0) return "Free registration";
@@ -1768,6 +1778,9 @@ function EventPosterGrid({ events = [] }) {
           <a key={event?.id} className="vm-event-card" href={registerUrl}>
             <div className="vm-event-poster">
               {poster ? <img src={poster} alt={`${event?.title || "Church event"} poster`} loading="lazy" /> : <span>{event?.title || "Event"}</span>}
+              <span className={`vm-event-badge ${event?.isTicketed ? "is-ticketed" : "is-free"}`}>
+                {event?.isTicketed ? "Ticketed" : "Free"}
+              </span>
             </div>
             <div className="vm-event-body">
               <span className="vm-project-church">{event?.churchName || "Churpay church event"}</span>
@@ -1818,6 +1831,7 @@ function EventPosterCarousel({ events = [] }) {
         {featured.map((event, i) => {
           const poster = String(event?.posterDataUrl || event?.posterUrl || "").trim();
           const registerUrl = `${API_BASE}/event-register.html?eventId=${encodeURIComponent(String(event?.id || ""))}`;
+          const venue = String(event?.venue || event?.churchName || "").trim();
           return (
             <a
               key={event?.id}
@@ -1835,7 +1849,10 @@ function EventPosterCarousel({ events = [] }) {
               <div className="vm-events-carousel-copy">
                 <span className="vm-carousel-copy-church">{event?.churchName || "Churpay church event"}</span>
                 <strong>{event?.title || "Church event"}</strong>
-                <small>{formatEventDate(event?.startsAt)}</small>
+                <div className="vm-carousel-meta">
+                  <small>{formatEventDate(event?.startsAt)}</small>
+                  {venue ? <small>{venue}</small> : null}
+                </div>
                 <span className="vm-carousel-cta">{event?.isTicketed ? `Buy ticket · ${formatRand(event?.price)}` : "Register — Free"}</span>
               </div>
             </a>
@@ -1850,6 +1867,9 @@ function EventPosterCarousel({ events = [] }) {
           <button className="vm-carousel-btn vm-carousel-btn--next" onClick={next} aria-label="Next event">
             &#8250;
           </button>
+          <div className="vm-carousel-counter">
+            <strong>{current + 1}</strong> / {total}
+          </div>
           <div className="vm-carousel-dots" role="tablist">
             {featured.map((_, i) => (
               <button
@@ -1903,6 +1923,8 @@ function EventsPage() {
     return events.filter((event) => {
       if (eventFilter === "TICKETED" && !event?.isTicketed) return false;
       if (eventFilter === "FREE" && event?.isTicketed) return false;
+      if (eventFilter === "WEEK" && !isEventWithinDays(event?.startsAt, 7)) return false;
+      if (eventFilter === "MONTH" && !isEventWithinDays(event?.startsAt, 31)) return false;
       if (search) {
         const haystack = [event?.title, event?.churchName, event?.venue, event?.description]
           .filter(Boolean)
@@ -1923,15 +1945,6 @@ function EventsPage() {
         setMobileMenuOpen={setMobileMenuOpen}
       />
       <main>
-        <section className="vm-section vm-events-hero">
-          <div className="vm-container">
-            <div className="vm-section-head vm-projects-page-head">
-              <span className="vm-section-index">Events</span>
-              <h1>Upcoming church events.</h1>
-              <p>Browse live event posters from Churpay churches and register or buy tickets securely.</p>
-            </div>
-          </div>
-        </section>
         <section className="vm-section vm-projects-section">
           {(loading || error || (!loading && !error && !events.length)) ? (
             <div className="vm-container">
@@ -1950,6 +1963,8 @@ function EventsPage() {
                       ["ALL", "All events"],
                       ["TICKETED", "Ticketed"],
                       ["FREE", "Free"],
+                      ["WEEK", "This week"],
+                      ["MONTH", "This month"],
                     ].map(([value, label]) => (
                       <button
                         key={value}
@@ -1961,15 +1976,19 @@ function EventsPage() {
                       </button>
                     ))}
                   </div>
-                  <label className="vm-events-search">
-                    <span>Search</span>
-                    <input
-                      value={eventSearch}
-                      onChange={(event) => setEventSearch(event.target.value)}
-                      placeholder="Church, event, or venue"
-                    />
-                  </label>
+                  <div className="vm-events-filter-right">
+                    <span className="vm-events-count">{filteredEvents.length} events</span>
+                    <label className="vm-events-search">
+                      <span>Search</span>
+                      <input
+                        value={eventSearch}
+                        onChange={(event) => setEventSearch(event.target.value)}
+                        placeholder="Church, event, or venue..."
+                      />
+                    </label>
+                  </div>
                 </div>
+                <p className="vm-events-section-label">Featured & upcoming</p>
                 {filteredEvents.length ? (
                   <EventPosterGrid events={filteredEvents} />
                 ) : (
