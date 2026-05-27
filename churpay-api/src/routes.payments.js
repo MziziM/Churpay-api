@@ -732,16 +732,41 @@ function getChurchLifeAccess(req) {
 }
 
 function requireChurchLifeStaff(req, res, next) {
-  return requireAuth(req, res, () => {
-    const kioskMode = isKioskAccount(req.user);
-    const role = normalizeChurchStaffRole(req.user?.role);
-    const isVolunteerRole = ["volunteer", "usher", "teacher"].includes(role);
-    const isStaff = isChurchStaffRole(role) || (isVolunteerRole && kioskMode);
-    if (!isStaff) {
-      return res.status(403).json({ error: "Staff role required", code: CHURCH_LIFE_PERMISSION_DENIED_CODE });
+  return requireAuth(req, res, async () => {
+    try {
+      const kioskMode = isKioskAccount(req.user);
+      const role = normalizeChurchStaffRole(req.user?.role);
+      const isVolunteerRole = ["volunteer", "usher", "teacher"].includes(role);
+      const isStaff = isChurchStaffRole(role) || (isVolunteerRole && kioskMode);
+      if (!isStaff) {
+        return res.status(403).json({ error: "Staff role required", code: CHURCH_LIFE_PERMISSION_DENIED_CODE });
+      }
+
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      if (role !== "super") {
+        const subscription = await loadChurchOperationsSubscription(churchId);
+        if (!hasChurchOperationsAccess(subscription)) {
+          const computed = computeSubscriptionAccess(subscription);
+          return res.status(402).json({
+            error: "ChurPay Growth Church Life access is locked.",
+            code: CHURCH_LIFE_ACCESS_REQUIRED_CODE,
+            reason: computed.reason || "subscription_inactive",
+            accessLevel: computed.accessLevel,
+            banner: computed.banner,
+            subscription: { ...subscription, hasAccess: false, reason: computed.reason, accessLevel: computed.accessLevel, banner: computed.banner },
+          });
+        }
+        req.churchOperationsSubscription = { ...subscription, hasAccess: true };
+      }
+
+      getChurchLifeAccess(req);
+      return next();
+    } catch (err) {
+      console.error("[admin/church-life] staff guard error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
     }
-    getChurchLifeAccess(req);
-    return next();
   });
 }
 

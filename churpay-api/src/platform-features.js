@@ -74,6 +74,21 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
 });
 
 const PLATFORM_TIER_ORDER = Object.freeze(["STARTER", "GROWTH", "CHURCH_PLUS", "ENTERPRISE"]);
+const VISIBLE_PLATFORM_TIER_ORDER = Object.freeze(["STARTER", "GROWTH", "CHURCH_PLUS"]);
+
+export function platformTierRank(value) {
+  const tierCode = normalizePlatformFeeTierCode(value);
+  const rank = PLATFORM_TIER_ORDER.indexOf(tierCode);
+  return rank >= 0 ? rank : PLATFORM_TIER_ORDER.indexOf(DEFAULT_PLATFORM_FEE_TIER_CODE);
+}
+
+export function platformTierAtLeast(value, minimumValue) {
+  return platformTierRank(value) >= platformTierRank(minimumValue);
+}
+
+export function platformTierSupportsChurchLife(value) {
+  return platformTierAtLeast(value, "GROWTH");
+}
 
 export function readPlatformTierFeatures(value) {
   const tierCode = normalizePlatformFeeTierCode(value);
@@ -82,7 +97,10 @@ export function readPlatformTierFeatures(value) {
 
 export function serializePlatformTierCatalog(activeTierValue = DEFAULT_PLATFORM_FEE_TIER_CODE) {
   const activeTierCode = normalizePlatformFeeTierCode(activeTierValue);
-  return PLATFORM_TIER_ORDER.map((tierCode) => {
+  const tierOrder = VISIBLE_PLATFORM_TIER_ORDER.includes(activeTierCode)
+    ? VISIBLE_PLATFORM_TIER_ORDER
+    : [...VISIBLE_PLATFORM_TIER_ORDER, activeTierCode];
+  return tierOrder.map((tierCode) => {
     const featureTier = PLATFORM_TIER_FEATURES[tierCode];
     const feeTier = PLATFORM_FEE_TIERS[tierCode];
     return {

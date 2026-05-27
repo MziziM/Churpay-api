@@ -37,7 +37,7 @@ import {
   getPrimaryChurchPaystackBankAccount,
 } from "./paystack-church.js";
 import { readPlatformFeeConfigForTier } from "./platform-fees.js";
-import { serializePlatformTierCatalog, serializePlatformTierEntitlements } from "./platform-features.js";
+import { platformTierSupportsChurchLife, serializePlatformTierCatalog, serializePlatformTierEntitlements } from "./platform-features.js";
 
 const router = express.Router();
 
@@ -160,6 +160,14 @@ const superRecoveryRateLimiter = createRouteRateLimiter({
   keyPrefix: "super-recovery",
 });
 const requireSuperOwner = requireSuperRole("OWNER");
+
+function applyPlatformTierPortalRules(settings, platformFeeTier) {
+  const nextSettings = settings && typeof settings === "object" && !Array.isArray(settings) ? { ...settings } : {};
+  if (!platformTierSupportsChurchLife(platformFeeTier)) {
+    nextSettings.churchLifeEnabled = false;
+  }
+  return nextSettings;
+}
 
 function superAdminRole(req) {
   return normalizeSuperRole(req?.superAdmin?.superRole);
@@ -2634,6 +2642,24 @@ router.patch("/churches/:churchId", requireSuperOwner, async (req, res) => {
     row.platformFeeTierLabel = platformFee.tierLabel;
     row.platformFeeTierDisplay = platformFee.tierDisplay;
     row.platformTier = serializePlatformTierEntitlements(platformFee.tierCode);
+    if (!platformTierSupportsChurchLife(row.platformFeeTier)) {
+      const hasAdminPortalSettings = await hasColumn("churches", "admin_portal_settings").catch(() => false);
+      if (hasAdminPortalSettings) {
+        await db.none(
+          `
+          update churches
+          set admin_portal_settings = jsonb_set(
+            coalesce(admin_portal_settings, '{}'::jsonb),
+            '{churchLifeEnabled}',
+            'false'::jsonb,
+            true
+          )
+          where id = $1
+          `,
+          [row.id]
+        );
+      }
+    }
     await recordSuperAudit(req, {
       action: "CHURCH_UPDATED",
       targetType: "church",
@@ -3255,10 +3281,23 @@ router.patch("/churches/:churchId/admin-portal-settings", requireSuperOwner, asy
     }
 
     let existingSettings = {};
+    let churchPlatformFeeTier = "STARTER";
     try {
-      const row = await db.oneOrNone(`select coalesce(admin_portal_settings, '{}'::jsonb) as settings from churches where id = $1`, [churchId]);
+      const hasPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
+      const row = await db.oneOrNone(
+        `
+        select
+          coalesce(admin_portal_settings, '{}'::jsonb) as settings,
+          ${hasPlatformFeeTier ? "coalesce(platform_fee_tier, 'STARTER')" : "'STARTER'"} as "platformFeeTier"
+        from churches
+        where id = $1
+        `,
+        [churchId]
+      );
+      if (!row) return res.status(404).json({ error: "Church not found" });
       const settings = row?.settings;
       existingSettings = settings && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+      churchPlatformFeeTier = row?.platformFeeTier || "STARTER";
     } catch (err) {
       if (err?.code === "42703") {
         return res.status(503).json({ error: "Portal settings not available yet. Run migrations and retry." });
@@ -3298,6 +3337,8 @@ router.patch("/churches/:churchId/admin-portal-settings", requireSuperOwner, asy
         nextSettings[key] = !!portalSettings[key];
       }
     }
+
+    Object.assign(nextSettings, applyPlatformTierPortalRules(nextSettings, churchPlatformFeeTier));
 
     const accountantTabs = normalizeAccountantTabs(nextSettings?.accountantTabs || []);
     const prayerPolicy = serializePrayerPolicyForResponse(nextSettings);

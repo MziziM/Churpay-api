@@ -876,6 +876,20 @@
     el.churchDialogLogoPreviewFallback.classList.remove("hidden");
   }
 
+  function platformTierAllowsChurchLife(tier) {
+    return ["GROWTH", "CHURCH_PLUS"].includes(String(tier || "STARTER").trim().toUpperCase());
+  }
+
+  function syncChurchDialogTierFeatureLocks() {
+    const platformFeeTier = String(el.churchDialogPlatformFeeTier?.value || "STARTER").trim().toUpperCase();
+    const allowsChurchLife = platformTierAllowsChurchLife(platformFeeTier);
+    if (el.churchDialogModuleChurchLife) {
+      el.churchDialogModuleChurchLife.disabled = !allowsChurchLife;
+      el.churchDialogModuleChurchLife.title = allowsChurchLife ? "" : "Church Life starts from Growth.";
+      if (!allowsChurchLife) el.churchDialogModuleChurchLife.checked = false;
+    }
+  }
+
   function formatPayerDisplay(row) {
     const paymentSource = String(row?.paymentSource || "DIRECT_APP").toUpperCase();
     const payerType = String(row?.payerType || "member").toLowerCase();
@@ -2489,6 +2503,7 @@
     if (el.churchDialogModuleVolunteers) el.churchDialogModuleVolunteers.checked = settings.volunteersEnabled === true;
     if (el.churchDialogModuleProjects) el.churchDialogModuleProjects.checked = settings.projectsEnabled !== false;
     if (el.churchDialogModulePayroll) el.churchDialogModulePayroll.checked = settings.payrollEnabled === true;
+    syncChurchDialogTierFeatureLocks();
 
     if (el.churchDialog && typeof el.churchDialog.showModal === "function") {
       el.churchDialog.showModal();
@@ -2528,8 +2543,9 @@
     body.pastorPhone = String(el.churchDialogPastorPhone?.value || "").trim();
     body.pastorEmail = String(el.churchDialogPastorEmail?.value || "").trim();
     if (state.churchDialogMode === "edit") body.active = active;
+    const churchLifeAllowed = platformTierAllowsChurchLife(platformFeeTier);
     const portalSettings = {
-      churchLifeEnabled: !!el.churchDialogModuleChurchLife?.checked,
+      churchLifeEnabled: churchLifeAllowed && !!el.churchDialogModuleChurchLife?.checked,
       communicationsEnabled: !!el.churchDialogModuleComms?.checked,
       volunteersEnabled: !!el.churchDialogModuleVolunteers?.checked,
       projectsEnabled: !!el.churchDialogModuleProjects?.checked,
@@ -5655,6 +5671,9 @@
     });
     el.churchDialogLogoUrl?.addEventListener("input", () => {
       renderChurchDialogLogoPreview(el.churchDialogLogoUrl.value || "");
+    });
+    el.churchDialogPlatformFeeTier?.addEventListener("change", () => {
+      syncChurchDialogTierFeatureLocks();
     });
     el.churchDialogLogoFile?.addEventListener("change", (event) => {
       const file = event.target?.files?.[0];
