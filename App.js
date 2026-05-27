@@ -6312,6 +6312,12 @@ function JoinChurchScreen({ navigation, route }) {
       setError("");
       const res = await joinChurch(requestedJoinCode);
       const responseProfile = normalizeProfileOrganizationAliases(res?.member || res?.profile || null);
+      const targetChurchId =
+        res?.church?.id ||
+        res?.organization?.id ||
+        responseProfile?.organizationId ||
+        responseProfile?.churchId ||
+        null;
       if (res?.token) {
         await setSession({
           ...res,
@@ -6322,8 +6328,22 @@ function JoinChurchScreen({ navigation, route }) {
         setProfile((current) => preserveKnownProfilePhoto(responseProfile, current));
       }
       const refreshed = await safe(refreshProfile());
-      const nextProfile = normalizeProfileOrganizationAliases(refreshed || responseProfile || profile);
+      let nextProfile = normalizeProfileOrganizationAliases(refreshed || responseProfile || profile);
+      const nextChurchId = nextProfile?.organizationId || nextProfile?.churchId || null;
+      if (targetChurchId && String(nextChurchId || "") !== String(targetChurchId)) {
+        nextProfile = normalizeProfileOrganizationAliases(responseProfile || {
+          ...profile,
+          churchId: targetChurchId,
+          organizationId: targetChurchId,
+          churchName: res?.church?.name || res?.organization?.name || profile?.churchName || null,
+          organizationName: res?.church?.name || res?.organization?.name || profile?.organizationName || null,
+        });
+        if (nextProfile) setProfile((current) => preserveKnownProfilePhoto(nextProfile, current));
+      }
       if (!(nextProfile?.organizationId || nextProfile?.churchId)) {
+        throw new Error("Church switch did not apply. Please try again.");
+      }
+      if (targetChurchId && String(nextProfile.organizationId || nextProfile.churchId || "") !== String(targetChurchId)) {
         throw new Error("Church switch did not apply. Please try again.");
       }
       if (isStaffRole(nextProfile?.role, nextProfile)) {
