@@ -20365,6 +20365,104 @@ router.get("/public/church-life/events/ticket", async (req, res) => {
   }
 });
 
+router.get("/public/church-life/events", async (req, res) => {
+  try {
+    const limitRaw = Number(req.query?.limit || 60);
+    const limit = Math.min(Math.max(Number.isFinite(limitRaw) ? Math.trunc(limitRaw) : 60, 1), 100);
+    const rows = await db.any(
+      `
+      select
+        e.id,
+        e.church_id as "churchId",
+        c.name as "churchName",
+        e.campus_id as "campusId",
+        cc.name as "campusName",
+        cc.code as "campusCode",
+        e.title,
+        e.description,
+        e.starts_at as "startsAt",
+        e.ends_at as "endsAt",
+        e.venue,
+        e.poster_url as "posterUrl",
+        e.poster_data_url as "posterDataUrl",
+        e.capacity,
+        e.is_ticketed as "isTicketed",
+        e.price,
+        e.seating_mode as "seatingMode",
+        e.seating_section_name as "seatingSectionName",
+        e.seating_rows as "seatingRows",
+        e.seating_seats_per_row as "seatingSeatsPerRow",
+        e.seating_auto_assign as "seatingAutoAssign",
+        e.status,
+        e.notify_on_publish as "notifyOnPublish",
+        e.published_at as "publishedAt",
+        e.created_at as "createdAt",
+        e.updated_at as "updatedAt",
+        coalesce(member_counts.count, 0)::int as "registrationCount",
+        coalesce(external_counts.count, 0)::int as "externalRegistrationCount",
+        (coalesce(member_counts.count, 0) + coalesce(external_counts.count, 0))::int as "totalRegistrationCount",
+        coalesce(ticket_counts.count, 0)::int as "ticketsSoldCount"
+      from church_events e
+      join churches c on c.id = e.church_id
+      left join church_campuses cc on cc.id = e.campus_id
+      left join lateral (
+        select count(*)::int as count
+        from church_event_registrations cer
+        where cer.church_id = e.church_id
+          and cer.event_id = e.id
+          and cer.status = any($2::text[])
+      ) member_counts on true
+      left join lateral (
+        select count(*)::int as count
+        from church_event_external_registrations ceer
+        where ceer.church_id = e.church_id
+          and ceer.event_id = e.id
+          and ceer.status = any($3::text[])
+      ) external_counts on true
+      left join lateral (
+        select
+          coalesce(
+            sum(
+              greatest(
+                1,
+                least(
+                  ${CHURCH_EVENT_TICKET_MAX_QUANTITY},
+                  coalesce((regexp_match(coalesce(pi.notes, ''), '"quantity"\\s*:\\s*([0-9]+)'))[1]::int, 1)
+                )
+              )
+            ),
+            0
+          )::int as count
+        from payment_intents pi
+        where pi.church_id = e.church_id
+          and ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}'
+          and upper(pi.status) = 'PAID'
+          and lower((regexp_match(coalesce(pi.notes, ''), '"eventId"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower(e.id::text)
+      ) ticket_counts on true
+      where e.status = 'PUBLISHED'
+        and coalesce(e.ends_at, e.starts_at) >= now() - interval '1 day'
+      order by e.starts_at asc nulls last, e.created_at desc
+      limit $1
+      `,
+      [limit, CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES, CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES]
+    );
+
+    return res.json({
+      ok: true,
+      events: rows.map((row) => ({
+        ...normalizeChurchEventRow(row),
+        churchName: row?.churchName || null,
+      })),
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Public events are not available yet. Run migrations and retry." });
+    }
+    console.error("[public/church-life/events] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/public/church-life/events/:eventId", async (req, res) => {
   try {
     const eventId = String(req.params?.eventId || "").trim();

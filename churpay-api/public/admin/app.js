@@ -1279,8 +1279,8 @@
   }
 
   function createTransactionFundNode(tx) {
-    const fundName = tx?.fundName || tx?.fundCode || "-";
     const source = String(tx?.paymentSource || "").toUpperCase();
+    const fundName = source === "EVENT_TICKET" ? "Tickets" : tx?.fundName || tx?.fundCode || "-";
     const note = source === "EVENT_TICKET" ? "Event ticket" : (tx?.fundCode && tx?.fundCode !== fundName ? String(tx.fundCode) : "");
     if (!note) return document.createTextNode(String(fundName));
     const wrapper = document.createElement("div");
@@ -5917,7 +5917,7 @@
         const status = parseTransactionStatus(tx);
         tr.appendChild(createTableCell(formatPayerDisplay(tx)));
         tr.appendChild(createTableCell(formatMoney(tx.amount)));
-        tr.appendChild(createTableCell(tx.fundName || tx.fundCode || "-"));
+        tr.appendChild(createTableCell(createTransactionFundNode(tx)));
         const statusTd = document.createElement("td");
         statusTd.appendChild(createBadgeNode(statusBadgeClass(status), labelizeToken(status, "Paid")));
         tr.appendChild(statusTd);
@@ -10629,7 +10629,7 @@
             const tr = document.createElement("tr");
             tr.appendChild(createTableCell(formatDate(tx.createdAt)));
             tr.appendChild(createTableCell(tx.donorName || "Anonymous"));
-            tr.appendChild(createTableCell(tx.fundName || "-"));
+            tr.appendChild(createTableCell(createTransactionFundNode(tx)));
             tr.appendChild(createTableCell(formatMoney(tx.amount)));
             tr.appendChild(createTableCell(formatMoney(tx.platformFee)));
             tr.appendChild(createTableCell(formatMoney(tx.providerFee || 0)));
@@ -15646,11 +15646,32 @@
             const deskEligible = rowStatus === "PUBLISHED" && String(row?.endsAt || row?.startsAt || "") >= todayIso;
             const shareEligible = rowStatus === "PUBLISHED" && !!buildOperationsPublicEventRegistrationUrl(row);
             const titleTd = document.createElement("td");
-            titleTd.append(document.createTextNode(row?.title || "Event"));
+            const eventTitleWrap = document.createElement("div");
+            eventTitleWrap.className = "operations-event-title-cell";
+            const posterSrc = String(row?.posterDataUrl || row?.posterUrl || "").trim();
+            if (posterSrc) {
+              const posterImg = document.createElement("img");
+              posterImg.className = "operations-event-thumb";
+              posterImg.src = posterSrc;
+              posterImg.alt = `${row?.title || "Event"} poster`;
+              posterImg.loading = "lazy";
+              eventTitleWrap.appendChild(posterImg);
+            } else {
+              const posterPlaceholder = document.createElement("div");
+              posterPlaceholder.className = "operations-event-thumb-placeholder";
+              posterPlaceholder.textContent = "EV";
+              eventTitleWrap.appendChild(posterPlaceholder);
+            }
+            const eventTitleCopy = document.createElement("div");
+            const eventTitle = document.createElement("div");
+            eventTitle.className = "operations-event-title-text";
+            eventTitle.textContent = row?.title || "Event";
             const note = document.createElement("div");
             note.className = "table-note";
             note.textContent = row?.campusName || row?.campusCode || "Main / Unassigned";
-            titleTd.appendChild(note);
+            eventTitleCopy.append(eventTitle, note);
+            eventTitleWrap.appendChild(eventTitleCopy);
+            titleTd.appendChild(eventTitleWrap);
             tr.appendChild(titleTd);
             tr.appendChild(createTableCell(formatDate(row?.startsAt || row?.createdAt)));
             const statusTd = document.createElement("td");

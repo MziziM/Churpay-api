@@ -10017,8 +10017,9 @@ function ChurchLifeScreen({ navigation, route }) {
                   const isCheckedIn = registrationStatus === "CHECKED_IN";
                   const isCancelled = registrationStatus === "CANCELLED";
                   const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
-                  const hasPaidTicket = isTicketed && event?.myHasPaidTicket === true && !isCancelled;
+                  const hasPaidTicket = isTicketed && event?.myHasPaidTicket === true;
                   const hasMemberRegistration = Boolean(event?.myRegistrationId) && !isCancelled;
+                  const paidTicketOverridesCancelled = hasPaidTicket && isCancelled;
                   const capacityRaw = Number(event?.capacity || 0);
                   const hasCapacity = Number.isFinite(capacityRaw) && capacityRaw > 0;
                   const registrationsCount = Math.max(0, Number(event?.registrationsCount || 0));
@@ -10062,15 +10063,15 @@ function ChurchLifeScreen({ navigation, route }) {
                         <Body>Registrations: {registrationsCount}</Body>
                       )}
                       {registrationStatus ? (
-                        <Text style={{ color: isCancelled ? palette.muted : palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                          Your status: {registrationStatus.replace(/_/g, " ")}
+                        <Text style={{ color: paidTicketOverridesCancelled ? palette.primary : isCancelled ? palette.muted : palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                          Your status: {paidTicketOverridesCancelled ? "TICKET PAID" : registrationStatus.replace(/_/g, " ")}
                         </Text>
                       ) : hasPaidTicket ? (
                         <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
                           Your status: TICKET PAID
                         </Text>
                       ) : null}
-                      {isCancelled ? (
+                      {isCancelled && !paidTicketOverridesCancelled ? (
                         <Text style={{ color: palette.muted, fontSize: typography.small }}>
                           Your previous registration was cancelled. You can buy again if you still want to attend.
                         </Text>
@@ -10084,7 +10085,7 @@ function ChurchLifeScreen({ navigation, route }) {
                             onPress={() => performAction(() => openMemberEventTicketModal({ eventId: event?.id }))}
                             disabled={busy || eventTicketLoading}
                           />
-                          {isRegistered ? (
+                          {isRegistered && !paidTicketOverridesCancelled ? (
                             <PrimaryButton
                               label={busy ? "Saving..." : "Cancel registration"}
                               variant="ghost"
@@ -10786,8 +10787,9 @@ function ChurchLifeScreen({ navigation, route }) {
                     const isCheckedIn = registrationStatus === "CHECKED_IN";
                     const isCancelled = registrationStatus === "CANCELLED";
                     const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
-                    const hasPaidTicket = isTicketed && event?.myHasPaidTicket === true && !isCancelled;
+                    const hasPaidTicket = isTicketed && event?.myHasPaidTicket === true;
                     const hasMemberRegistration = Boolean(event?.myRegistrationId) && !isCancelled;
+                    const paidTicketOverridesCancelled = hasPaidTicket && isCancelled;
                     const capacityRaw = Number(event?.capacity || 0);
                     const hasCapacity = Number.isFinite(capacityRaw) && capacityRaw > 0;
                     const registrationsCount = Math.max(0, Number(event?.registrationsCount || 0));
@@ -10853,15 +10855,15 @@ function ChurchLifeScreen({ navigation, route }) {
                           <Body>Registrations: {registrationsCount}</Body>
                         )}
                         {registrationStatus ? (
-                          <Text style={{ color: isCancelled ? palette.muted : palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                            Your status: {registrationStatus.replace(/_/g, " ")}
+                          <Text style={{ color: paidTicketOverridesCancelled ? palette.primary : isCancelled ? palette.muted : palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                            Your status: {paidTicketOverridesCancelled ? "TICKET PAID" : registrationStatus.replace(/_/g, " ")}
                           </Text>
                         ) : hasPaidTicket ? (
                           <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
                             Your status: TICKET PAID
                           </Text>
                         ) : null}
-                        {isCancelled ? (
+                        {isCancelled && !paidTicketOverridesCancelled ? (
                           <Text style={{ color: palette.muted, fontSize: typography.small }}>
                             Your previous registration was cancelled. You can buy again if you still want to attend.
                           </Text>
@@ -10884,7 +10886,7 @@ function ChurchLifeScreen({ navigation, route }) {
                               }
                               disabled={busy || eventTicketLoading}
                             />
-                            {isRegistered ? (
+                            {isRegistered && !paidTicketOverridesCancelled ? (
                               <PrimaryButton
                                 label={busy ? "Saving..." : "Cancel registration"}
                                 variant="ghost"

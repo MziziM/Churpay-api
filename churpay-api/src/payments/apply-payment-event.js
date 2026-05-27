@@ -1909,12 +1909,14 @@ export async function applyPaymentEvent(event) {
         const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
         const amountValue = toCurrencyNumber(intent.amount || 0);
         const payerName = normalize(intent.payer_name) || "Someone";
-        const fundName = normalize(fund?.name) || "a fund";
+        const fundName = isEventTicketPayment ? "Tickets" : normalize(fund?.name) || "a fund";
         result.requesterNotification = {
           memberId: intent.on_behalf_of_member_id,
-          type: "GIVING_LINK_PAID",
-          title: "Someone gave for you",
-          body: `${payerName} gave R ${amountValue.toFixed(2)} to ${fundName}.`,
+          type: isEventTicketPayment ? "EVENT_TICKET_PAID" : "GIVING_LINK_PAID",
+          title: isEventTicketPayment ? "Event ticket paid" : "Someone gave for you",
+          body: isEventTicketPayment
+            ? `${payerName} bought an event ticket for R ${amountValue.toFixed(2)}.`
+            : `${payerName} gave R ${amountValue.toFixed(2)} to ${fundName}.`,
           data: {
             paymentIntentId: intent.id,
             transactionId: createdTransactionId,
@@ -1933,14 +1935,16 @@ export async function applyPaymentEvent(event) {
           const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
           const amountValue = toCurrencyNumber(intent.amount || 0);
           const payerName = normalize(intent.payer_name || intent.member_name) || "Someone";
-          const fundName = normalize(fund?.name) || "a fund";
+          const fundName = isEventTicketPayment ? "Tickets" : normalize(fund?.name) || "a fund";
           const payerType = normalize(intent.payer_type || "member").toLowerCase();
 
           result.staffNotifications = staff.map((staffMember) => ({
             memberId: staffMember.id,
-            type: "GIVING_RECEIVED",
-            title: "New giving received",
-            body: `${payerName} gave R ${amountValue.toFixed(2)} to ${fundName}.`,
+            type: isEventTicketPayment ? "EVENT_TICKET_SOLD" : "GIVING_RECEIVED",
+            title: isEventTicketPayment ? "Event ticket sold" : "New giving received",
+            body: isEventTicketPayment
+              ? `${payerName} bought an event ticket for R ${amountValue.toFixed(2)}.`
+              : `${payerName} gave R ${amountValue.toFixed(2)} to ${fundName}.`,
             data: {
               paymentIntentId: intent.id,
               transactionId: createdTransactionId,
@@ -1957,7 +1961,7 @@ export async function applyPaymentEvent(event) {
       }
 
       // ── Payment success notification email ──
-      if (createdTransactionId && !isGrowthSubscription) {
+      if (createdTransactionId && !isGrowthSubscription && !isEventTicketPayment) {
         try {
           const memberEmail = normalize(intent.payer_email);
           const memberName = normalize(intent.payer_name || intent.member_name);

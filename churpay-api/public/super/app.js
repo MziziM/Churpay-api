@@ -590,6 +590,12 @@
     return `R ${n.toFixed(2)}`;
   }
 
+  function transactionFundLabel(tx) {
+    const source = String(tx?.paymentSource || "").trim().toUpperCase();
+    if (source === "EVENT_TICKET") return "Tickets";
+    return tx?.fundName || tx?.fundCode || "-";
+  }
+
   function formatCount(value) {
     const n = Number(value || 0);
     if (!Number.isFinite(n)) return "0";
@@ -2842,7 +2848,7 @@
           const status = String(tx.status || "PAID").toUpperCase();
           tr.appendChild(createTableCell(tx.reference || "-"));
           tr.appendChild(createTableCell(formatMoney(tx.amount)));
-          tr.appendChild(createTableCell(tx.fundName || "-"));
+          tr.appendChild(createTableCell(transactionFundLabel(tx)));
           tr.appendChild(createTableCellWithBadge(statusBadgeClass(status), status));
           tr.appendChild(createTableCell(formatDate(tx.createdAt)));
           return tr;
@@ -4191,7 +4197,7 @@
         tr.appendChild(createTableCell(formatMoney(tx.amountGross || tx.amount)));
         tr.appendChild(createTableCell(formatMoney(tx.superadminCutAmount)));
         tr.appendChild(createTableCell(tx.churchName || "-"));
-        tr.appendChild(createTableCell(tx.fundName || "-"));
+        tr.appendChild(createTableCell(transactionFundLabel(tx)));
         tr.appendChild(createTableCell(formatPayerDisplay(tx)));
         tr.appendChild(createTableCell((tx.provider || tx.channel || "-").toUpperCase()));
         tr.appendChild(createTableCellWithBadge(statusBadgeClass(status), status));

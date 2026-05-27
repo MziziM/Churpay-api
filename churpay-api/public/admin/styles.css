@@ -13418,6 +13418,43 @@ tbody tr:hover {
   color: var(--admin-color-text-muted) !important;
 }
 
+.operations-event-title-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 220px;
+}
+
+.operations-event-thumb,
+.operations-event-thumb-placeholder {
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  border-radius: 8px;
+  border: 1px solid var(--admin-color-border-soft);
+  background: var(--admin-color-accent-wash);
+}
+
+.operations-event-thumb {
+  display: block;
+  object-fit: cover;
+}
+
+.operations-event-thumb-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--admin-color-accent);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.operations-event-title-text {
+  color: var(--admin-color-text);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
 html[data-theme="dark"] .auth-logo-lockup,
 html[data-theme="dark"] .topbar-logo,
 html[data-theme="dark"] .sidebar-logo {

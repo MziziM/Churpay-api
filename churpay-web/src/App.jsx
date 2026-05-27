@@ -118,6 +118,7 @@ const LANDING_NAV_SECTIONS = {
     { id: "growth-features", label: "Growth" },
     { id: "giving-features", label: "Giving" },
     { to: "/projects", page: "projects", label: "Projects" },
+    { to: "/events", page: "events", label: "Events" },
     { to: "/jobs", page: "jobs", label: "Church Jobs" },
     { id: "pricing", label: "Pricing" },
     { id: "security", label: "Security" },
@@ -127,6 +128,7 @@ const LANDING_NAV_SECTIONS = {
     { id: "growth-features", label: "Growth" },
     { id: "giving-features", label: "Giving" },
     { to: "/projects", page: "projects", label: "Projects" },
+    { to: "/events", page: "events", label: "Events" },
     { to: "/jobs", page: "jobs", label: "Church Jobs" },
     { id: "pricing", label: "Pricing" },
     { id: "security", label: "Security" },
@@ -136,7 +138,7 @@ const HEADER_SCROLL_OFFSET = 84;
 
 function isLandingRoutePath(pathname) {
   const path = String(pathname || "").trim();
-  return path === "/" || path === "/growth" || path === "/pricing" || path === "/security" || path === "/projects";
+  return path === "/" || path === "/growth" || path === "/pricing" || path === "/security" || path === "/projects" || path === "/events";
 }
 
 function getShellProductForPath(pathname) {
@@ -147,6 +149,7 @@ function getShellProductForPath(pathname) {
     path.startsWith("/app/") ||
     path === "/members" ||
     path === "/projects" ||
+    path === "/events" ||
     path === "/about" ||
     path.startsWith("/g/") ||
     path.startsWith("/l/")
@@ -175,6 +178,7 @@ function getPageTitleForPath(pathname) {
   if (path === "/" || path === "/app" || path.startsWith("/app/")) return "Churpay | Giving App";
   if (path === "/growth" || path === "/pricing" || path === "/security") return "Churpay | Church Operating System";
   if (path === "/projects") return "Churpay | Projects";
+  if (path === "/events") return "Churpay | Events";
   if (path === "/about") return "Churpay | About";
   if (path === "/contact") return "Churpay | Contact";
   if (path === "/book-demo") return "Churpay | Book a Demo";
@@ -194,6 +198,7 @@ function getPageTitleForPath(pathname) {
 function getMarketingHeaderTitle(pathname) {
   const path = String(pathname || "").trim();
   if (path === "/projects") return "Projects";
+  if (path === "/events") return "Events";
   if (path === "/book-demo") return "Book a demo";
   if (path === "/jobs" || path.startsWith("/jobs/")) return "Church Jobs";
   if (path === "/careers") return "ChurPay Jobs";
@@ -219,6 +224,7 @@ function getPageDescriptionForPath(pathname) {
   if (path === "/pricing") return "Churpay pricing for church giving and Growth operations, including monthly and annual plan options.";
   if (path === "/security") return "Churpay security, access control, payment review, and operational safeguards for churches.";
   if (path === "/projects") return "Browse approved Churpay Projects and support verified church projects with your details or anonymously.";
+  if (path === "/events") return "Browse upcoming church events, view posters, and register or buy tickets securely through Churpay.";
   if (path === "/jobs" || path.startsWith("/jobs/")) return "Browse church jobs posted by verified churches using Churpay.";
   if (path === "/careers") return "Explore open roles at Churpay.";
   if (path === "/book-demo") return "Book a Churpay demo for your church team.";
@@ -466,6 +472,25 @@ function formatJobDate(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
   return d.toLocaleDateString();
+}
+
+function formatEventDate(value) {
+  if (!value) return "Date to be confirmed";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleString("en-ZA", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatRand(value) {
+  const amount = Number(value || 0);
+  if (!Number.isFinite(amount) || amount <= 0) return "Free registration";
+  return `R${amount.toFixed(2)}`;
 }
 
 function buildJobShareUrl(job) {
@@ -1724,6 +1749,176 @@ function ProjectsPage() {
               <p className="vm-projects-state">No approved public projects are live yet.</p>
             ) : null}
             {projects.length ? <ProjectGrid projects={projects} /> : null}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function EventPosterGrid({ events = [] }) {
+  return (
+    <div className="vm-events-grid">
+      {events.map((event) => {
+        const poster = String(event?.posterDataUrl || event?.posterUrl || "").trim();
+        const registerUrl = `${API_BASE}/event-register.html?eventId=${encodeURIComponent(String(event?.id || ""))}`;
+        const description = String(event?.description || "").trim();
+        const venue = String(event?.venue || event?.churchName || "").trim();
+        return (
+          <a key={event?.id} className="vm-event-card" href={registerUrl}>
+            <div className="vm-event-poster">
+              {poster ? <img src={poster} alt={`${event?.title || "Church event"} poster`} loading="lazy" /> : <span>{event?.title || "Event"}</span>}
+            </div>
+            <div className="vm-event-body">
+              <span className="vm-project-church">{event?.churchName || "Churpay church event"}</span>
+              <h3>{event?.title || "Church event"}</h3>
+              <p className="vm-event-meta">{formatEventDate(event?.startsAt)}</p>
+              {venue ? <p className="vm-event-meta">{venue}</p> : null}
+              {description ? <p>{description.length > 130 ? `${description.slice(0, 127)}...` : description}</p> : null}
+              <div className="vm-event-footer">
+                <strong>{event?.isTicketed ? formatRand(event?.price) : "Free"}</strong>
+                <span>{event?.isTicketed ? "Buy ticket" : "Register"}</span>
+              </div>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+function EventPosterCarousel({ events = [] }) {
+  const featured = events.slice(0, 8);
+  if (!featured.length) return null;
+  return (
+    <div className="vm-events-carousel" aria-label="Featured event posters">
+      {featured.map((event) => {
+        const poster = String(event?.posterDataUrl || event?.posterUrl || "").trim();
+        const registerUrl = `${API_BASE}/event-register.html?eventId=${encodeURIComponent(String(event?.id || ""))}`;
+        return (
+          <a key={event?.id} className="vm-events-carousel-slide" href={registerUrl}>
+            <div className="vm-events-carousel-poster">
+              {poster ? <img src={poster} alt={`${event?.title || "Church event"} poster`} loading="lazy" /> : <span>{event?.title || "Event"}</span>}
+            </div>
+            <div className="vm-events-carousel-copy">
+              <span>{event?.churchName || "Churpay church event"}</span>
+              <strong>{event?.title || "Church event"}</strong>
+              <small>{formatEventDate(event?.startsAt)}</small>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+function EventsPage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [eventFilter, setEventFilter] = useState("ALL");
+  const [eventSearch, setEventSearch] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    fetch(`${API_BASE}/api/public/church-life/events?limit=60`, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("events"))))
+      .then((payload) => {
+        if (cancelled) return;
+        const rows = Array.isArray(payload?.events) ? payload.events : [];
+        setEvents(rows.filter((event) => event?.id && event?.title));
+      })
+      .catch(() => {
+        if (!cancelled) setError("We could not load events right now.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filteredEvents = useMemo(() => {
+    const search = eventSearch.trim().toLowerCase();
+    return events.filter((event) => {
+      if (eventFilter === "TICKETED" && !event?.isTicketed) return false;
+      if (eventFilter === "FREE" && event?.isTicketed) return false;
+      if (search) {
+        const haystack = [event?.title, event?.churchName, event?.venue, event?.description]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(search)) return false;
+      }
+      return true;
+    });
+  }, [eventFilter, eventSearch, events]);
+
+  return (
+    <div className="vm-page vm-events-page">
+      <MarketingNav
+        pageBasePath="/"
+        activeSection="events"
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+      />
+      <main>
+        <section className="vm-section vm-events-hero">
+          <div className="vm-container">
+            <div className="vm-section-head vm-projects-page-head">
+              <span className="vm-section-index">Events</span>
+              <h1>Upcoming church events.</h1>
+              <p>Browse live event posters from Churpay churches and register or buy tickets securely.</p>
+            </div>
+          </div>
+        </section>
+        <section className="vm-section vm-projects-section">
+          <div className="vm-container">
+            {loading ? <p className="vm-projects-state">Loading upcoming events...</p> : null}
+            {!loading && error ? <p className="vm-projects-state">{error}</p> : null}
+            {!loading && !error && !events.length ? (
+              <p className="vm-projects-state">No public events are live yet.</p>
+            ) : null}
+            {events.length ? (
+              <>
+                <EventPosterCarousel events={events} />
+                <div className="vm-events-filterbar" aria-label="Event filters">
+                  <div className="vm-events-filter-pills">
+                    {[
+                      ["ALL", "All events"],
+                      ["TICKETED", "Ticketed"],
+                      ["FREE", "Free"],
+                    ].map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={eventFilter === value ? "is-active" : ""}
+                        onClick={() => setEventFilter(value)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="vm-events-search">
+                    <span>Search</span>
+                    <input
+                      value={eventSearch}
+                      onChange={(event) => setEventSearch(event.target.value)}
+                      placeholder="Church, event, or venue"
+                    />
+                  </label>
+                </div>
+                {filteredEvents.length ? (
+                  <EventPosterGrid events={filteredEvents} />
+                ) : (
+                  <p className="vm-projects-state">No events match this filter.</p>
+                )}
+              </>
+            ) : null}
           </div>
         </section>
       </main>
@@ -4648,6 +4843,7 @@ export default function App() {
         <Route path="/" element={<VesselMarketingPage />} />
         <Route path="/growth" element={<VesselMarketingPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/events" element={<EventsPage />} />
         <Route path="/g/:joinCode" element={<LegacyApiRedirectPage />} />
         <Route path="/l/:token" element={<LegacyApiRedirectPage />} />
         <Route path="/app" element={<AppHubPage />} />
