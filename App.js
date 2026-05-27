@@ -9514,6 +9514,13 @@ function ChurchLifeScreen({ navigation, route }) {
         }
       }
       const checkout = await createChurchLifeEventTicketCheckout(eventId, { quantity: 1 });
+      if (checkout?.alreadyRegistered || checkout?.registration) {
+        await openMemberEventTicketModal({ eventId });
+        const title = String(checkout?.event?.title || eventRow?.title || "event").trim() || "event";
+        setFeedback(`Ticket ready for ${title}.`);
+        await loadChurchLife({ silent: true });
+        return;
+      }
       const checkoutUrl = checkout?.checkoutUrl || checkout?.paymentUrl;
       if (!checkoutUrl) throw new Error("Ticket checkout link is missing.");
       const title = String(eventRow?.title || checkout?.event?.title || "event").trim() || "event";
@@ -9653,11 +9660,23 @@ function ChurchLifeScreen({ navigation, route }) {
       .slice(0, 2)
       .map((part) => part.charAt(0).toUpperCase())
       .join("") || "GA";
+  const eventTicketAssignedSeatLabel = String(activeEventTicket?.seatLabel || activeEventTicketRegistration?.seatLabel || "").trim();
+  const eventTicketAssignedRow = String(activeEventTicket?.seatRow || activeEventTicketRegistration?.seatRow || "").trim();
+  const eventTicketAssignedSeatNumber = activeEventTicket?.seatNumber ?? activeEventTicketRegistration?.seatNumber ?? null;
   const eventTicketSeatCode = String(activeEventTicket?.ticketCode || "")
     .replace(/[^A-Z0-9]/gi, "")
     .slice(-3)
     .toUpperCase();
-  const eventTicketTypeLabel = activeEventTicketEvent?.isTicketed ? "General admission" : "Registration";
+  const eventTicketDisplayRow = eventTicketAssignedRow || (eventTicketAssignedSeatLabel ? "ASSIGNED" : eventTicketHolderInitials);
+  const eventTicketDisplaySeat =
+    eventTicketAssignedSeatNumber == null || eventTicketAssignedSeatNumber === ""
+      ? eventTicketAssignedSeatLabel || eventTicketSeatCode || "GA"
+      : String(eventTicketAssignedSeatNumber);
+  const eventTicketTypeLabel = eventTicketAssignedSeatLabel
+    ? `Assigned seating - ${String(activeEventTicket?.seatSection || activeEventTicketEvent?.seatingSectionName || "General").trim() || "General"}`
+    : activeEventTicketEvent?.isTicketed
+      ? "General admission"
+      : "Registration";
   const eventTicketPosterUri = String(activeEventTicketEvent?.posterDataUrl || activeEventTicketEvent?.posterUrl || "").trim();
   const eventTicketDateLabel = formatDateTimeLabel(activeEventTicketEvent?.startsAt);
   useEffect(() => {
@@ -9999,6 +10018,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   const isCancelled = registrationStatus === "CANCELLED";
                   const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
                   const hasPaidTicket = isTicketed && event?.myHasPaidTicket === true && !isCancelled;
+                  const hasMemberRegistration = Boolean(event?.myRegistrationId) && !isCancelled;
                   const capacityRaw = Number(event?.capacity || 0);
                   const hasCapacity = Number.isFinite(capacityRaw) && capacityRaw > 0;
                   const registrationsCount = Math.max(0, Number(event?.registrationsCount || 0));
@@ -10006,7 +10026,7 @@ function ChurchLifeScreen({ navigation, route }) {
                     ? Math.max(Number.isFinite(Number(event?.availableSpots)) ? Number(event?.availableSpots) : capacityRaw - registrationsCount, 0)
                     : null;
                   const isFull = hasCapacity ? event?.isFull === true || availableSpots <= 0 : false;
-                  const hasTicketAccess = isRegistered || isCheckedIn || hasPaidTicket;
+                  const hasTicketAccess = isRegistered || isCheckedIn || hasPaidTicket || hasMemberRegistration;
                   const canRegister = !hasTicketAccess && !isFull;
                   const primaryActionLabel = isTicketed
                     ? isCancelled
@@ -10767,6 +10787,7 @@ function ChurchLifeScreen({ navigation, route }) {
                     const isCancelled = registrationStatus === "CANCELLED";
                     const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
                     const hasPaidTicket = isTicketed && event?.myHasPaidTicket === true && !isCancelled;
+                    const hasMemberRegistration = Boolean(event?.myRegistrationId) && !isCancelled;
                     const capacityRaw = Number(event?.capacity || 0);
                     const hasCapacity = Number.isFinite(capacityRaw) && capacityRaw > 0;
                     const registrationsCount = Math.max(0, Number(event?.registrationsCount || 0));
@@ -10779,7 +10800,7 @@ function ChurchLifeScreen({ navigation, route }) {
                         )
                       : null;
                     const isFull = hasCapacity ? event?.isFull === true || availableSpots <= 0 : false;
-                    const hasTicketAccess = isRegistered || isCheckedIn || hasPaidTicket;
+                    const hasTicketAccess = isRegistered || isCheckedIn || hasPaidTicket || hasMemberRegistration;
                     const canRegister = !hasTicketAccess && !isFull;
                     const primaryActionLabel = isTicketed
                       ? isCancelled
@@ -11893,11 +11914,11 @@ function ChurchLifeScreen({ navigation, route }) {
                       <View style={{ flexDirection: "row", gap: spacing.md }}>
                         <View style={{ flex: 1, gap: 4 }}>
                           <Text style={{ color: "#111111", fontSize: 12, fontWeight: "900", letterSpacing: 0.8 }}>ROW</Text>
-                          <Text style={{ color: "#111111", fontSize: 25 }}>{eventTicketHolderInitials}</Text>
+                          <Text style={{ color: "#111111", fontSize: 25 }}>{eventTicketDisplayRow}</Text>
                         </View>
                         <View style={{ width: 86, gap: 4, alignItems: "flex-end" }}>
                           <Text style={{ color: "#111111", fontSize: 12, fontWeight: "900", letterSpacing: 0.8 }}>SEAT</Text>
-                          <Text style={{ color: "#111111", fontSize: 25 }}>{eventTicketSeatCode || "GA"}</Text>
+                          <Text style={{ color: "#111111", fontSize: 25 }}>{eventTicketDisplaySeat}</Text>
                         </View>
                       </View>
 
@@ -13464,6 +13485,9 @@ function PendingScreen({ navigation, route }) {
   const { spacing, palette, radius, typography } = useTheme();
   const { profile } = useContext(AuthContext);
   const intent = route.params?.intent || {};
+  const pendingIntentKind = String(intent?.receiptKind || intent?.purpose || intent?.source || "").trim().toUpperCase();
+  const isEventTicketIntent = pendingIntentKind === "EVENT_TICKET";
+  const eventId = String(intent?.eventId || "").trim();
   const recipientChurchName = intent?.recipientChurchName || intent?.church?.name || profile?.churchName;
   const paymentIntentId = intent?.paymentIntentId || intent?.id || null;
   const fallbackRef = intent?.mPaymentId || intent?.m_payment_id || null;
@@ -13539,6 +13563,14 @@ function PendingScreen({ navigation, route }) {
   };
 
   const onCancelAndReturn = () => {
+    if (isEventTicketIntent) {
+      navigation.navigate("ChurchLife", {
+        openAction: "events",
+        eventId: eventId || undefined,
+        source: "ticket-payment",
+      });
+      return;
+    }
     navigation.navigate("Give");
   };
 
@@ -13670,6 +13702,18 @@ function SuccessScreen({ navigation, route }) {
   const paymentRef = intent?.mPaymentId || intent?.m_payment_id || intent?.reference || intent?.provider_intent_ref || null;
   const isEventTicket = String(intent?.receiptKind || intent?.purpose || intent?.source || "").trim().toUpperCase() === "EVENT_TICKET";
   const eventTitle = String(intent?.eventTitle || intent?.event?.title || "").trim() || "Event";
+  const eventId = String(intent?.eventId || intent?.event?.id || "").trim();
+  const returnToPaymentContext = () => {
+    if (isEventTicket) {
+      navigation.navigate("ChurchLife", {
+        openAction: "events",
+        eventId: eventId || undefined,
+        source: "ticket-payment-success",
+      });
+      return;
+    }
+    navigation.navigate("Give");
+  };
   const onShareReceipt = async () => {
     const message = [
       isEventTicket ? "Churpay event ticket receipt" : "Churpay receipt",
@@ -13691,7 +13735,7 @@ function SuccessScreen({ navigation, route }) {
       backgroundColor={palette.background}
       footer={
         <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label="Back to giving" onPress={() => navigation.navigate("Give")} />
+          <PrimaryButton label={isEventTicket ? "Back to events" : "Back to giving"} onPress={returnToPaymentContext} />
           <PrimaryButton
             label="View transactions"
             variant="secondary"

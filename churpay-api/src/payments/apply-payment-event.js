@@ -18,6 +18,7 @@ import {
   resolvePublicBaseUrl,
 } from "../event-tickets.js";
 import { buildGrowthSubscriptionConfirmationEmail } from "../subscription-email.js";
+import { dispatchContactMessage, dispatchMessage } from "../messaging-router.js";
 import {
   buildSuperAdminPaymentSuccessNotifications,
   sendPaymentSuccessNotification,
@@ -35,6 +36,106 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 
 function normalize(value) {
   return String(value || "").trim();
+}
+
+function normalizeChurchEventSeatingMode(value) {
+  const key = normalize(value || "GENERAL").toUpperCase();
+  return key === "ASSIGNED" ? "ASSIGNED" : "GENERAL";
+}
+
+function normalizeChurchEventSeatSection(value) {
+  return normalize(value).slice(0, 80) || "General";
+}
+
+function seatRowLabel(index) {
+  let n = Math.max(0, Math.trunc(Number(index) || 0));
+  let label = "";
+  do {
+    label = String.fromCharCode(65 + (n % 26)) + label;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return label || "A";
+}
+
+async function assignChurchEventSeatTx(t, { churchId, eventRow, registrationKind, registrationId }) {
+  if (normalizeChurchEventSeatingMode(eventRow?.seatingMode) !== "ASSIGNED" || eventRow?.seatingAutoAssign === false) return null;
+  const safeChurchId = normalize(churchId || eventRow?.churchId);
+  const eventId = normalize(eventRow?.id);
+  const safeRegistrationId = normalize(registrationId);
+  const kind = normalize(registrationKind).toUpperCase();
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(eventId) || !UUID_REGEX.test(safeRegistrationId)) return null;
+  if (kind !== "MEMBER" && kind !== "EXTERNAL") return null;
+
+  const existing = await t.oneOrNone(
+    `
+    select seat_section as "seatSection", seat_row as "seatRow", seat_number as "seatNumber", seat_label as "seatLabel"
+    from church_event_seat_assignments
+    where ${kind === "MEMBER" ? "member_registration_id" : "external_registration_id"} = $1
+    limit 1
+    `,
+    [safeRegistrationId]
+  );
+  if (existing?.seatLabel) return existing;
+
+  const rows = Math.max(1, Math.min(200, Math.trunc(Number(eventRow?.seatingRows || 0))));
+  const seatsPerRow = Math.max(1, Math.min(500, Math.trunc(Number(eventRow?.seatingSeatsPerRow || 0))));
+  const totalSeats = rows * seatsPerRow;
+  if (!Number.isFinite(totalSeats) || totalSeats <= 0) return null;
+  const seatSection = normalizeChurchEventSeatSection(eventRow?.seatingSectionName);
+
+  await t.none("select pg_advisory_xact_lock(hashtext($1))", [`church-event-seats:${eventId}`]);
+  const occupiedRows = await t.manyOrNone(
+    `
+    select seat_row as "seatRow", seat_number as "seatNumber"
+    from church_event_seat_assignments
+    where event_id=$1 and seat_section=$2 and seat_row is not null and seat_number is not null
+    `,
+    [eventId, seatSection]
+  );
+  const occupied = new Set(occupiedRows.map((row) => `${row.seatRow}:${row.seatNumber}`));
+  let assignment = null;
+  for (let index = 0; index < totalSeats; index += 1) {
+    const rowLabel = seatRowLabel(Math.floor(index / seatsPerRow));
+    const seatNumber = (index % seatsPerRow) + 1;
+    if (occupied.has(`${rowLabel}:${seatNumber}`)) continue;
+    const seatLabel = `${seatSection} ${rowLabel}${seatNumber}`;
+    assignment = await t.oneOrNone(
+      `
+      insert into church_event_seat_assignments (
+        church_id, event_id, registration_kind, member_registration_id, external_registration_id,
+        seat_section, seat_row, seat_number, seat_label
+      )
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      on conflict do nothing
+      returning seat_section as "seatSection", seat_row as "seatRow", seat_number as "seatNumber", seat_label as "seatLabel"
+      `,
+      [
+        safeChurchId,
+        eventId,
+        kind,
+        kind === "MEMBER" ? safeRegistrationId : null,
+        kind === "EXTERNAL" ? safeRegistrationId : null,
+        seatSection,
+        rowLabel,
+        seatNumber,
+        seatLabel,
+      ]
+    );
+    if (assignment?.seatLabel) break;
+  }
+  if (!assignment?.seatLabel) {
+    throw Object.assign(new Error("Assigned seating is full for this event."), { statusCode: 409 });
+  }
+
+  await t.none(
+    `
+    update ${kind === "MEMBER" ? "church_event_registrations" : "church_event_external_registrations"}
+    set seat_section=$2, seat_row=$3, seat_number=$4, seat_label=$5, updated_at=now()
+    where id=$1
+    `,
+    [safeRegistrationId, assignment.seatSection, assignment.seatRow, assignment.seatNumber, assignment.seatLabel]
+  );
+  return assignment;
 }
 
 function escapeHtml(value) {
@@ -189,6 +290,10 @@ function buildEventTicketProof({
   holderName = null,
   holderEmail = null,
   holderPhone = null,
+  seatSection = null,
+  seatRow = null,
+  seatNumber = null,
+  seatLabel = null,
   eventRow = null,
 } = {}) {
   const kind = normalize(registrationKind).toUpperCase();
@@ -224,6 +329,10 @@ function buildEventTicketProof({
     holderName: normalize(holderName) || "Ticket holder",
     holderEmail: normalizeEmail(holderEmail || "") || null,
     holderPhone: normalizePhone(holderPhone || "") || null,
+    seatSection: normalize(seatSection) || null,
+    seatRow: normalize(seatRow) || null,
+    seatNumber: seatNumber == null ? null : Number(seatNumber),
+    seatLabel: normalize(seatLabel) || null,
     event: eventRow
       ? {
           id: eventRow?.id || safeEventId,
@@ -232,6 +341,8 @@ function buildEventTicketProof({
           startsAt: eventRow?.startsAt || null,
           endsAt: eventRow?.endsAt || null,
           venue: eventRow?.venue || null,
+          seatingMode: normalizeChurchEventSeatingMode(eventRow?.seatingMode),
+          seatingSectionName: eventRow?.seatingSectionName || null,
         }
       : null,
   };
@@ -246,6 +357,7 @@ function buildEventTicketReceiptEmail({ recipientName, eventRow, quantity, unitP
   const qty = Number.isFinite(Number(quantity)) && Number(quantity) > 0 ? Math.max(1, Math.trunc(Number(quantity))) : 1;
   const unit = Number.isFinite(Number(unitPrice)) ? toCurrencyNumber(unitPrice) : null;
   const total = Number.isFinite(Number(totalCharged)) ? toCurrencyNumber(totalCharged) : null;
+  const seatLabel = normalize(ticket?.seatLabel);
 
   const lines = [
     `Hi ${safeName},`,
@@ -256,6 +368,7 @@ function buildEventTicketReceiptEmail({ recipientName, eventRow, quantity, unitP
     `Quantity: ${qty}`,
     unit != null ? `Unit price: R ${unit.toFixed(2)}` : null,
     total != null ? `Total paid: R ${total.toFixed(2)}` : null,
+    seatLabel ? `Seat: ${seatLabel}` : null,
     reference ? `Reference: ${reference}` : null,
     ticket?.ticketCode ? `Ticket code: ${ticket.ticketCode}` : null,
     ticket?.webTicketUrl ? `Ticket link: ${ticket.webTicketUrl}` : null,
@@ -300,6 +413,7 @@ function buildEventTicketReceiptEmail({ recipientName, eventRow, quantity, unitP
     details: [
       ["When", whenLabel],
       venue ? ["Venue", venue] : null,
+      seatLabel ? ["Seat", seatLabel] : null,
       ["Tickets", String(qty)],
       unit != null ? ["Ticket price", `R ${unit.toFixed(2)}`] : null,
       total != null ? ["Amount", `R ${total.toFixed(2)}`] : null,
@@ -375,6 +489,10 @@ async function upsertMemberEventRegistrationTx(t, { churchId, eventId, member })
     returning
       id,
       status,
+      seat_section as "seatSection",
+      seat_row as "seatRow",
+      seat_number as "seatNumber",
+      seat_label as "seatLabel",
       created_at as "createdAt",
       updated_at as "updatedAt"
     `,
@@ -395,7 +513,16 @@ async function upsertExternalEventRegistrationTx(
   if (UUID_REGEX.test(normalize(externalRegistrationId))) {
     const current = await t.oneOrNone(
       `
-      select id, status, full_name as "fullName", email, phone
+      select
+        id,
+        status,
+        full_name as "fullName",
+        email,
+        phone,
+        seat_section as "seatSection",
+        seat_row as "seatRow",
+        seat_number as "seatNumber",
+        seat_label as "seatLabel"
       from church_event_external_registrations
       where id=$1 and church_id=$2 and event_id=$3
       limit 1
@@ -424,6 +551,10 @@ async function upsertExternalEventRegistrationTx(
           email,
           phone,
           status,
+          seat_section as "seatSection",
+          seat_row as "seatRow",
+          seat_number as "seatNumber",
+          seat_label as "seatLabel",
           checked_in_at as "checkedInAt"
         `,
         [
@@ -485,11 +616,15 @@ async function upsertExternalEventRegistrationTx(
       metadata = coalesce(church_event_external_registrations.metadata, '{}'::jsonb) || excluded.metadata,
       updated_at = now()
     returning
-      id,
-      full_name as "fullName",
-      email,
-      phone,
-      status,
+     id,
+     full_name as "fullName",
+     email,
+     phone,
+     status,
+      seat_section as "seatSection",
+      seat_row as "seatRow",
+      seat_number as "seatNumber",
+      seat_label as "seatLabel",
       checked_in_at as "checkedInAt"
     `,
     [
@@ -527,16 +662,23 @@ async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, pro
   const eventRow = await t.oneOrNone(
     `
     select
-      id,
-      church_id as "churchId",
-      title,
-      starts_at as "startsAt",
-      ends_at as "endsAt",
-      venue,
-      is_ticketed as "isTicketed",
-      price
-    from church_events
-    where id=$1 and church_id=$2
+      e.id,
+      e.church_id as "churchId",
+      c.name as "churchName",
+      e.title,
+      e.starts_at as "startsAt",
+      e.ends_at as "endsAt",
+      e.venue,
+      e.is_ticketed as "isTicketed",
+      e.price,
+      e.seating_mode as "seatingMode",
+      e.seating_section_name as "seatingSectionName",
+      e.seating_rows as "seatingRows",
+      e.seating_seats_per_row as "seatingSeatsPerRow",
+      e.seating_auto_assign as "seatingAutoAssign"
+    from church_events e
+    join churches c on c.id = e.church_id
+    where e.id=$1 and e.church_id=$2
     limit 1
     `,
     [eventId, churchId]
@@ -549,6 +691,7 @@ async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, pro
   let registrationStatus = "REGISTERED";
   let checkedInAt = null;
   let member = null;
+  let memberRegistration = null;
   let external = null;
 
   const memberPk = UUID_REGEX.test(note.memberPk) ? note.memberPk : UUID_REGEX.test(normalize(metadata?.memberPk)) ? normalize(metadata.memberPk) : "";
@@ -572,7 +715,21 @@ async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, pro
 
   if (member?.id) {
     const upserted = await upsertMemberEventRegistrationTx(t, { churchId, eventId, member });
+    if (upserted?.registration?.id) {
+      try {
+        const seat = await assignChurchEventSeatTx(t, {
+          churchId,
+          eventRow,
+          registrationKind: "MEMBER",
+          registrationId: upserted.registration.id,
+        });
+        if (seat?.seatLabel) Object.assign(upserted.registration, seat);
+      } catch (seatErr) {
+        console.warn("[apply-payment-event] event ticket seat assignment skipped", seatErr?.message || seatErr);
+      }
+    }
     registrationKind = "MEMBER";
+    memberRegistration = upserted?.registration || null;
     registrationId = upserted?.registration?.id || null;
     alreadyRegistered = upserted?.alreadyRegistered === true;
     registrationStatus = normalize(upserted?.registration?.status || "REGISTERED").toUpperCase();
@@ -590,6 +747,17 @@ async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, pro
     });
     if (externalUpsert?.registration?.id) {
       external = externalUpsert.registration;
+      try {
+        const seat = await assignChurchEventSeatTx(t, {
+          churchId,
+          eventRow,
+          registrationKind: "EXTERNAL",
+          registrationId: external.id,
+        });
+        if (seat?.seatLabel) Object.assign(external, seat);
+      } catch (seatErr) {
+        console.warn("[apply-payment-event] external event ticket seat assignment skipped", seatErr?.message || seatErr);
+      }
       registrationKind = "EXTERNAL";
       registrationId = external.id;
       alreadyRegistered = externalUpsert?.alreadyRegistered === true;
@@ -631,6 +799,10 @@ async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, pro
     holderName: recipientName,
     holderEmail: recipientEmail,
     holderPhone: member?.phone || external?.phone || note?.payerPhone || metadata?.payerPhone || intent?.payer_phone || payloadParams?.cell_number || null,
+    seatSection: memberRegistration?.seatSection || external?.seatSection || null,
+    seatRow: memberRegistration?.seatRow || external?.seatRow || null,
+    seatNumber: memberRegistration?.seatNumber ?? external?.seatNumber ?? null,
+    seatLabel: memberRegistration?.seatLabel || external?.seatLabel || null,
     eventRow,
   });
 
@@ -677,6 +849,29 @@ async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, pro
           sendPush: true,
         }
       : null;
+  const holderPhone = normalizePhone(
+    member?.phone || external?.phone || note?.payerPhone || metadata?.payerPhone || intent?.payer_phone || payloadParams?.cell_number || ""
+  );
+  const ticketMessage =
+    ticketProof?.ticketCode && (member?.id || holderPhone)
+      ? {
+          churchId,
+          memberPk: member?.id || null,
+          toPhone: member?.id ? null : holderPhone,
+          templateKey: "event_ticket",
+          preferredChannels: ["WHATSAPP", "SMS"],
+          title: "Event ticket confirmed",
+          body: `${normalize(eventRow?.title) || "Your event"} ticket is ready. Code ${ticketProof.ticketCode}.`,
+          vars: {
+            firstName: normalize(recipientName).split(/\s+/)[0] || "Friend",
+            churchName: normalize(eventRow?.churchName) || "your church",
+            eventName: normalize(eventRow?.title) || "your event",
+            eventDate: eventRow?.startsAt ? new Date(eventRow.startsAt).toLocaleString() : "TBA",
+            ticketCode: ticketProof.ticketCode,
+            ticketUrl: ticketProof.webTicketUrl || "",
+          },
+        }
+      : null;
 
   return {
     registrationKind,
@@ -684,6 +879,7 @@ async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, pro
     alreadyRegistered,
     email: emailPayload,
     buyerNotification,
+    ticketMessage,
     ticket: ticketProof,
   };
 }
@@ -929,6 +1125,33 @@ async function sendPostCommitNotifications(result) {
       });
     } catch (err) {
       console.error("[payment-events] email proof failed", err?.message || err);
+    }
+  }
+
+  const messageQueue = Array.isArray(result?.messages) ? result.messages : [];
+  for (const messagePayload of messageQueue) {
+    try {
+      if (messagePayload?.memberPk) {
+        await dispatchMessage({
+          churchId: messagePayload.churchId,
+          memberPk: messagePayload.memberPk,
+          templateKey: messagePayload.templateKey,
+          vars: messagePayload.vars || {},
+          preferredChannels: messagePayload.preferredChannels || ["WHATSAPP", "SMS"],
+          title: messagePayload.title || null,
+          body: messagePayload.body || null,
+        });
+      } else if (messagePayload?.toPhone) {
+        await dispatchContactMessage({
+          churchId: messagePayload.churchId,
+          toPhone: messagePayload.toPhone,
+          templateKey: messagePayload.templateKey,
+          vars: messagePayload.vars || {},
+          preferredChannels: messagePayload.preferredChannels || ["WHATSAPP", "SMS"],
+        });
+      }
+    } catch (err) {
+      console.error("[payment-events] ticket message failed", err?.message || err);
     }
   }
 }
@@ -1630,6 +1853,9 @@ export async function applyPaymentEvent(event) {
       }
       if (ticketOutcome?.email) {
         result.emails = [ticketOutcome.email];
+      }
+      if (ticketOutcome?.ticketMessage) {
+        result.messages = [ticketOutcome.ticketMessage];
       }
       if (ticketOutcome?.registrationKind) {
         result.ticketRegistration = {

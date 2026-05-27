@@ -4982,6 +4982,11 @@ async function findChurchEventById(churchId, eventId, { tx = db } = {}) {
       e.capacity,
       e.is_ticketed as "isTicketed",
       e.price,
+      e.seating_mode as "seatingMode",
+      e.seating_section_name as "seatingSectionName",
+      e.seating_rows as "seatingRows",
+      e.seating_seats_per_row as "seatingSeatsPerRow",
+      e.seating_auto_assign as "seatingAutoAssign",
       e.status,
       e.notify_on_publish as "notifyOnPublish",
       e.published_at as "publishedAt",
@@ -5017,6 +5022,11 @@ async function findPublishedChurchEventById(eventId, { tx = db } = {}) {
       e.capacity,
       e.is_ticketed as "isTicketed",
       e.price,
+      e.seating_mode as "seatingMode",
+      e.seating_section_name as "seatingSectionName",
+      e.seating_rows as "seatingRows",
+      e.seating_seats_per_row as "seatingSeatsPerRow",
+      e.seating_auto_assign as "seatingAutoAssign",
       e.status,
       e.notify_on_publish as "notifyOnPublish",
       e.published_at as "publishedAt",
@@ -5290,6 +5300,10 @@ function buildChurchEventTicketResponse({
   holderName,
   holderEmail = null,
   holderPhone = null,
+  seatSection = null,
+  seatRow = null,
+  seatNumber = null,
+  seatLabel = null,
   eventRow = null,
 } = {}) {
   const safeKind = String(kind || "").trim().toUpperCase();
@@ -5329,6 +5343,10 @@ function buildChurchEventTicketResponse({
     holderName: normalizeEventTicketHolderName(holderName),
     holderEmail: normalizeExternalEventEmail(holderEmail) || null,
     holderPhone: normalizeExternalEventPhone(holderPhone) || null,
+    seatSection: seatSection || null,
+    seatRow: seatRow || null,
+    seatNumber: seatNumber == null ? null : Number(seatNumber),
+    seatLabel: seatLabel || null,
     event: eventRow
       ? {
           id: eventRow?.id || safeEventId,
@@ -5342,6 +5360,11 @@ function buildChurchEventTicketResponse({
           posterDataTooLarge,
           isTicketed: eventRow?.isTicketed === true,
           price: eventRow?.price == null ? null : Number(eventRow?.price || 0),
+          seatingMode: normalizeChurchEventSeatingMode(eventRow?.seatingMode),
+          seatingSectionName: eventRow?.seatingSectionName || null,
+          seatingRows: eventRow?.seatingRows == null ? null : Number(eventRow.seatingRows),
+          seatingSeatsPerRow: eventRow?.seatingSeatsPerRow == null ? null : Number(eventRow.seatingSeatsPerRow),
+          seatingAutoAssign: eventRow?.seatingAutoAssign !== false,
           status: eventRow?.status ? normalizeChurchLifeEventStatus(eventRow.status) : null,
         }
       : null,
@@ -5366,6 +5389,10 @@ function buildChurchEventMemberTicket({ eventRow, registrationRow, memberRow }) 
       "Member",
     holderEmail: memberRow?.email || registrationRow?.memberEmail || null,
     holderPhone: memberRow?.phone || registrationRow?.memberPhone || null,
+    seatSection: registrationRow?.seatSection || null,
+    seatRow: registrationRow?.seatRow || null,
+    seatNumber: registrationRow?.seatNumber ?? null,
+    seatLabel: registrationRow?.seatLabel || null,
     eventRow,
   });
 }
@@ -5383,6 +5410,10 @@ function buildChurchEventExternalTicket({ eventRow, registrationRow }) {
     holderName: registrationRow?.fullName || "Guest",
     holderEmail: registrationRow?.email || null,
     holderPhone: registrationRow?.phone || null,
+    seatSection: registrationRow?.seatSection || null,
+    seatRow: registrationRow?.seatRow || null,
+    seatNumber: registrationRow?.seatNumber ?? null,
+    seatLabel: registrationRow?.seatLabel || null,
     eventRow,
   });
 }
@@ -5402,6 +5433,10 @@ async function loadChurchEventMemberRegistrationById(churchId, eventId, registra
       r.status,
       r.checked_in_at as "checkedInAt",
       r.canceled_at as "canceledAt",
+      r.seat_section as "seatSection",
+      r.seat_row as "seatRow",
+      r.seat_number as "seatNumber",
+      r.seat_label as "seatLabel",
       r.created_at as "createdAt",
       r.updated_at as "updatedAt"
     from church_event_registrations r
@@ -5429,6 +5464,10 @@ async function loadChurchEventExternalRegistrationById(churchId, eventId, regist
       er.checked_in_at as "checkedInAt",
       er.checked_in_by_member_pk as "checkedInByMemberPk",
       er.checked_in_by_role as "checkedInByRole",
+      er.seat_section as "seatSection",
+      er.seat_row as "seatRow",
+      er.seat_number as "seatNumber",
+      er.seat_label as "seatLabel",
       er.metadata,
       er.created_at as "createdAt",
       er.updated_at as "updatedAt"
@@ -5484,6 +5523,10 @@ async function markChurchEventMemberRegistrationCheckedIn({
       r.status,
       r.checked_in_at as "checkedInAt",
       r.canceled_at as "canceledAt",
+      r.seat_section as "seatSection",
+      r.seat_row as "seatRow",
+      r.seat_number as "seatNumber",
+      r.seat_label as "seatLabel",
       r.created_at as "createdAt",
       r.updated_at as "updatedAt"
     from church_event_registrations r
@@ -5523,6 +5566,10 @@ async function markChurchEventMemberRegistrationCheckedIn({
       status,
       checked_in_at as "checkedInAt",
       canceled_at as "canceledAt",
+      seat_section as "seatSection",
+      seat_row as "seatRow",
+      seat_number as "seatNumber",
+      seat_label as "seatLabel",
       created_at as "createdAt",
       updated_at as "updatedAt"
     `,
@@ -5543,6 +5590,10 @@ async function markChurchEventMemberRegistrationCheckedIn({
       r.status,
       r.checked_in_at as "checkedInAt",
       r.canceled_at as "canceledAt",
+      r.seat_section as "seatSection",
+      r.seat_row as "seatRow",
+      r.seat_number as "seatNumber",
+      r.seat_label as "seatLabel",
       r.created_at as "createdAt",
       r.updated_at as "updatedAt"
     from church_event_registrations r
@@ -5578,6 +5629,10 @@ async function markChurchEventExternalRegistrationCheckedIn({
       er.checked_in_at as "checkedInAt",
       er.checked_in_by_member_pk as "checkedInByMemberPk",
       er.checked_in_by_role as "checkedInByRole",
+      er.seat_section as "seatSection",
+      er.seat_row as "seatRow",
+      er.seat_number as "seatNumber",
+      er.seat_label as "seatLabel",
       er.metadata,
       er.created_at as "createdAt",
       er.updated_at as "updatedAt"
@@ -5622,6 +5677,10 @@ async function markChurchEventExternalRegistrationCheckedIn({
       checked_in_at as "checkedInAt",
       checked_in_by_member_pk as "checkedInByMemberPk",
       checked_in_by_role as "checkedInByRole",
+      seat_section as "seatSection",
+      seat_row as "seatRow",
+      seat_number as "seatNumber",
+      seat_label as "seatLabel",
       metadata,
       created_at as "createdAt",
       updated_at as "updatedAt"
@@ -5749,6 +5808,10 @@ async function upsertChurchEventExternalRegistration({
       checked_in_at as "checkedInAt",
       checked_in_by_member_pk as "checkedInByMemberPk",
       checked_in_by_role as "checkedInByRole",
+      seat_section as "seatSection",
+      seat_row as "seatRow",
+      seat_number as "seatNumber",
+      seat_label as "seatLabel",
       metadata,
       created_at as "createdAt",
       updated_at as "updatedAt"
@@ -6424,6 +6487,14 @@ function normalizeChurchEventRow(row) {
     availableSpots: capacityCount ? Math.max(capacityCount - totalRegistrationsCount, 0) : null,
     isTicketed: row?.isTicketed === true,
     price: row?.price == null ? null : Number(row?.price || 0),
+    seatingMode: normalizeChurchEventSeatingMode(row?.seatingMode),
+    seatingSectionName: String(row?.seatingSectionName || "").trim() || null,
+    seatingRows: Number.isFinite(Number(row?.seatingRows)) && Number(row?.seatingRows) > 0 ? Math.trunc(Number(row.seatingRows)) : null,
+    seatingSeatsPerRow:
+      Number.isFinite(Number(row?.seatingSeatsPerRow)) && Number(row?.seatingSeatsPerRow) > 0
+        ? Math.trunc(Number(row.seatingSeatsPerRow))
+        : null,
+    seatingAutoAssign: row?.seatingAutoAssign !== false,
     myRegistrationId: row?.myRegistrationId || null,
     myRegistrationStatus: row?.myRegistrationStatus
       ? normalizeChurchEventRegistrationStatus(row.myRegistrationStatus, "REGISTERED")
@@ -6439,6 +6510,164 @@ function normalizeChurchEventRow(row) {
   };
 }
 
+function normalizeChurchEventSeatingMode(value) {
+  const key = String(value || "GENERAL").trim().toUpperCase();
+  return key === "ASSIGNED" ? "ASSIGNED" : "GENERAL";
+}
+
+function normalizeChurchEventSeatSection(value) {
+  return String(value || "").trim().slice(0, 80) || "General";
+}
+
+function parseChurchEventSeatingInput(body = {}, current = null) {
+  const source = body && typeof body === "object" ? body : {};
+  const currentMode = current ? normalizeChurchEventSeatingMode(current.seating_mode || current.seatingMode) : "GENERAL";
+  const seatingMode = Object.prototype.hasOwnProperty.call(source, "seatingMode")
+    ? normalizeChurchEventSeatingMode(source.seatingMode)
+    : currentMode;
+  const seatingSectionName =
+    seatingMode === "ASSIGNED"
+      ? normalizeChurchEventSeatSection(
+          Object.prototype.hasOwnProperty.call(source, "seatingSectionName")
+            ? source.seatingSectionName
+            : current?.seating_section_name || current?.seatingSectionName || "General"
+        )
+      : null;
+  const rawRows = Object.prototype.hasOwnProperty.call(source, "seatingRows")
+    ? source.seatingRows
+    : current?.seating_rows ?? current?.seatingRows ?? null;
+  const rawSeats = Object.prototype.hasOwnProperty.call(source, "seatingSeatsPerRow")
+    ? source.seatingSeatsPerRow
+    : current?.seating_seats_per_row ?? current?.seatingSeatsPerRow ?? null;
+  const rows =
+    rawRows === null || typeof rawRows === "undefined" || rawRows === "" ? null : parsePositiveInt(rawRows, null);
+  const seatsPerRow =
+    rawSeats === null || typeof rawSeats === "undefined" || rawSeats === "" ? null : parsePositiveInt(rawSeats, null);
+  const seatingAutoAssign = Object.prototype.hasOwnProperty.call(source, "seatingAutoAssign")
+    ? toBoolean(source.seatingAutoAssign) !== false
+    : current?.seating_auto_assign !== false && current?.seatingAutoAssign !== false;
+
+  if (seatingMode === "ASSIGNED") {
+    if (!rows || rows < 1 || rows > 200) {
+      throw Object.assign(new Error("Assigned seating needs rows between 1 and 200."), { statusCode: 400 });
+    }
+    if (!seatsPerRow || seatsPerRow < 1 || seatsPerRow > 500) {
+      throw Object.assign(new Error("Assigned seating needs seats per row between 1 and 500."), { statusCode: 400 });
+    }
+  }
+
+  return {
+    seatingMode,
+    seatingSectionName,
+    seatingRows: seatingMode === "ASSIGNED" ? rows : null,
+    seatingSeatsPerRow: seatingMode === "ASSIGNED" ? seatsPerRow : null,
+    seatingAutoAssign,
+  };
+}
+
+function seatRowLabel(index) {
+  let n = Math.max(0, Math.trunc(Number(index) || 0));
+  let label = "";
+  do {
+    label = String.fromCharCode(65 + (n % 26)) + label;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return label || "A";
+}
+
+async function assignChurchEventSeatTx(t, { churchId, eventRow, registrationKind, registrationId }) {
+  const mode = normalizeChurchEventSeatingMode(eventRow?.seatingMode);
+  if (mode !== "ASSIGNED" || eventRow?.seatingAutoAssign === false) return null;
+  const safeChurchId = String(churchId || eventRow?.churchId || "").trim();
+  const eventId = String(eventRow?.id || "").trim();
+  const safeRegistrationId = String(registrationId || "").trim();
+  const kind = String(registrationKind || "").trim().toUpperCase();
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(eventId) || !UUID_REGEX.test(safeRegistrationId)) return null;
+  if (kind !== "MEMBER" && kind !== "EXTERNAL") return null;
+
+  const existing = await t.oneOrNone(
+    `
+    select seat_section as "seatSection", seat_row as "seatRow", seat_number as "seatNumber", seat_label as "seatLabel"
+    from church_event_seat_assignments
+    where ${kind === "MEMBER" ? "member_registration_id" : "external_registration_id"} = $1
+    limit 1
+    `,
+    [safeRegistrationId]
+  );
+  if (existing?.seatLabel) return existing;
+
+  const rowCount = Math.max(1, Math.min(200, Math.trunc(Number(eventRow?.seatingRows || 0))));
+  const seatsPerRow = Math.max(1, Math.min(500, Math.trunc(Number(eventRow?.seatingSeatsPerRow || 0))));
+  const totalSeats = rowCount * seatsPerRow;
+  if (!Number.isFinite(totalSeats) || totalSeats <= 0) return null;
+  const seatSection = normalizeChurchEventSeatSection(eventRow?.seatingSectionName);
+
+  await t.none("select pg_advisory_xact_lock(hashtext($1))", [`church-event-seats:${eventId}`]);
+  const occupiedRows = await t.manyOrNone(
+    `
+    select seat_row as "seatRow", seat_number as "seatNumber"
+    from church_event_seat_assignments
+    where event_id=$1 and seat_section=$2 and seat_row is not null and seat_number is not null
+    `,
+    [eventId, seatSection]
+  );
+  const occupied = new Set(occupiedRows.map((row) => `${row.seatRow}:${row.seatNumber}`));
+  let assignment = null;
+  for (let index = 0; index < totalSeats; index += 1) {
+    const rowLabel = seatRowLabel(Math.floor(index / seatsPerRow));
+    const seatNumber = (index % seatsPerRow) + 1;
+    if (occupied.has(`${rowLabel}:${seatNumber}`)) continue;
+    const seatLabel = `${seatSection} ${rowLabel}${seatNumber}`;
+    assignment = await t.oneOrNone(
+      `
+      insert into church_event_seat_assignments (
+        church_id, event_id, registration_kind, member_registration_id, external_registration_id,
+        seat_section, seat_row, seat_number, seat_label
+      )
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      on conflict do nothing
+      returning seat_section as "seatSection", seat_row as "seatRow", seat_number as "seatNumber", seat_label as "seatLabel"
+      `,
+      [
+        safeChurchId,
+        eventId,
+        kind,
+        kind === "MEMBER" ? safeRegistrationId : null,
+        kind === "EXTERNAL" ? safeRegistrationId : null,
+        seatSection,
+        rowLabel,
+        seatNumber,
+        seatLabel,
+      ]
+    );
+    if (assignment?.seatLabel) break;
+  }
+  if (!assignment?.seatLabel) {
+    throw Object.assign(new Error("Assigned seating is full for this event."), { statusCode: 409 });
+  }
+
+  if (kind === "MEMBER") {
+    await t.none(
+      `
+      update church_event_registrations
+      set seat_section=$2, seat_row=$3, seat_number=$4, seat_label=$5, updated_at=now()
+      where id=$1
+      `,
+      [safeRegistrationId, assignment.seatSection, assignment.seatRow, assignment.seatNumber, assignment.seatLabel]
+    );
+  } else {
+    await t.none(
+      `
+      update church_event_external_registrations
+      set seat_section=$2, seat_row=$3, seat_number=$4, seat_label=$5, updated_at=now()
+      where id=$1
+      `,
+      [safeRegistrationId, assignment.seatSection, assignment.seatRow, assignment.seatNumber, assignment.seatLabel]
+    );
+  }
+  return assignment;
+}
+
 function normalizeChurchEventRegistrationRow(row) {
   return {
     id: row?.id || null,
@@ -6452,6 +6681,10 @@ function normalizeChurchEventRegistrationRow(row) {
     status: normalizeChurchEventRegistrationStatus(row?.status),
     checkedInAt: row?.checkedInAt || null,
     canceledAt: row?.canceledAt || null,
+    seatSection: row?.seatSection || null,
+    seatRow: row?.seatRow || null,
+    seatNumber: row?.seatNumber == null ? null : Number(row.seatNumber),
+    seatLabel: row?.seatLabel || null,
     createdAt: row?.createdAt || null,
     updatedAt: row?.updatedAt || null,
   };
@@ -6472,6 +6705,10 @@ function normalizeChurchEventExternalRegistrationRow(row) {
     checkedInAt: row?.checkedInAt || null,
     checkedInByMemberPk: row?.checkedInByMemberPk || null,
     checkedInByRole: row?.checkedInByRole || null,
+    seatSection: row?.seatSection || null,
+    seatRow: row?.seatRow || null,
+    seatNumber: row?.seatNumber == null ? null : Number(row.seatNumber),
+    seatLabel: row?.seatLabel || null,
     createdAt: row?.createdAt || null,
     updatedAt: row?.updatedAt || null,
   };
@@ -7898,7 +8135,12 @@ function buildChurchEventTicketEmailContent(ticket) {
   const eventStarts = event?.startsAt ? formatChurchEventDateTimeLabel(event.startsAt) : "TBA";
   const eventVenue = String(event?.venue || "Venue to be confirmed").trim();
   const posterUrl = String(event?.posterDataUrl || event?.posterUrl || "").trim();
-  const ticketType = event?.isTicketed ? "General admission" : "Registration";
+  const assignedSeatLabel = String(safeTicket.seatLabel || "").trim();
+  const ticketType = assignedSeatLabel
+    ? `Assigned seating - ${String(safeTicket.seatSection || event?.seatingSectionName || "General").trim() || "General"}`
+    : event?.isTicketed
+      ? "General admission"
+      : "Registration";
   const rowCode =
     holderName
       .split(/\s+/)
@@ -7906,7 +8148,11 @@ function buildChurchEventTicketEmailContent(ticket) {
       .slice(0, 2)
       .map((part) => part.charAt(0).toUpperCase())
       .join("") || "GA";
-  const seatCode = ticketCode.replace(/[^A-Z0-9]/gi, "").slice(-3).toUpperCase() || "GA";
+  const seatCode =
+    safeTicket.seatNumber == null || safeTicket.seatNumber === ""
+      ? assignedSeatLabel || ticketCode.replace(/[^A-Z0-9]/gi, "").slice(-3).toUpperCase() || "GA"
+      : String(safeTicket.seatNumber);
+  const displayRow = String(safeTicket.seatRow || "").trim() || (assignedSeatLabel ? "ASSIGNED" : rowCode);
   const checkedInAtRaw = safeTicket.checkedInAt ? new Date(safeTicket.checkedInAt) : null;
   const checkedInAt =
     checkedInAtRaw && !Number.isNaN(checkedInAtRaw.getTime()) ? checkedInAtRaw.toLocaleString() : null;
@@ -7920,6 +8166,7 @@ function buildChurchEventTicketEmailContent(ticket) {
     ticketCode ? `Ticket code: ${ticketCode}` : null,
     `Event starts: ${eventStarts}`,
     eventVenue ? `Location: ${eventVenue}` : null,
+    assignedSeatLabel ? `Seat: ${assignedSeatLabel}` : null,
     webTicketUrl ? `Ticket link: ${webTicketUrl}` : null,
     holderName ? `Ticket holder: ${holderName}` : null,
     checkedInAt ? `Checked in at: ${checkedInAt}` : null,
@@ -7952,7 +8199,7 @@ function buildChurchEventTicketEmailContent(ticket) {
     '<tr><td style="padding:22px 20px 0;">',
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>',
     `<td valign="top" width="50%"><p style="margin:0;color:#111111;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;">Row</p><p style="margin:4px 0 0;color:#111111;font-size:26px;line-height:1;">${escapeHtml(
-      rowCode
+      displayRow
     )}</p></td>`,
     `<td valign="top" align="right" width="50%"><p style="margin:0;color:#111111;font-size:12px;font-weight:900;letter-spacing:1px;text-transform:uppercase;">Seat</p><p style="margin:4px 0 0;color:#111111;font-size:26px;line-height:1;">${escapeHtml(
       seatCode
@@ -18805,6 +19052,11 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           e.capacity,
           e.is_ticketed as "isTicketed",
           e.price,
+          e.seating_mode as "seatingMode",
+          e.seating_section_name as "seatingSectionName",
+          e.seating_rows as "seatingRows",
+          e.seating_seats_per_row as "seatingSeatsPerRow",
+          e.seating_auto_assign as "seatingAutoAssign",
           coalesce(reg.count, 0)::int as "registrationCount",
           coalesce(ext.count, 0)::int as "externalRegistrationCount",
           (coalesce(reg.count, 0) + coalesce(ext.count, 0))::int as "totalRegistrationCount",
@@ -18885,6 +19137,11 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           e.capacity,
           e.is_ticketed as "isTicketed",
           e.price,
+          e.seating_mode as "seatingMode",
+          e.seating_section_name as "seatingSectionName",
+          e.seating_rows as "seatingRows",
+          e.seating_seats_per_row as "seatingSeatsPerRow",
+          e.seating_auto_assign as "seatingAutoAssign",
           coalesce(reg.count, 0)::int as "registrationCount",
           coalesce(ext.count, 0)::int as "externalRegistrationCount",
           (coalesce(reg.count, 0) + coalesce(ext.count, 0))::int as "totalRegistrationCount",
@@ -19026,6 +19283,10 @@ router.get("/church-life/events/:eventId/ticket", requireAuth, requireChurchGrow
           r.status,
           r.checked_in_at as "checkedInAt",
           r.canceled_at as "canceledAt",
+          r.seat_section as "seatSection",
+          r.seat_row as "seatRow",
+          r.seat_number as "seatNumber",
+          r.seat_label as "seatLabel",
           r.created_at as "createdAt",
           r.updated_at as "updatedAt"
         from church_event_registrations r
@@ -19063,6 +19324,17 @@ router.get("/church-life/events/:eventId/ticket", requireAuth, requireChurchGrow
         );
         registration = await loadRegistration();
         autoRecovered = Boolean(registration?.id);
+        if (autoRecovered) {
+          await db.tx(async (t) => {
+            const seat = await assignChurchEventSeatTx(t, {
+              churchId,
+              eventRow: event,
+              registrationKind: "MEMBER",
+              registrationId: registration.id,
+            });
+            if (seat?.seatLabel) Object.assign(registration, seat);
+          });
+        }
 
         if (autoRecovered) {
           const recoveredTicket = buildChurchEventMemberTicket({
@@ -19578,11 +19850,26 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
           status,
           checked_in_at as "checkedInAt",
           canceled_at as "canceledAt",
+          seat_section as "seatSection",
+          seat_row as "seatRow",
+          seat_number as "seatNumber",
+          seat_label as "seatLabel",
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
         [churchId, eventId, memberPk, member?.member_id || null, req.user?.id || null]
       );
+      if (!alreadyActive) {
+        const seat = await assignChurchEventSeatTx(t, {
+          churchId,
+          eventRow: event,
+          registrationKind: "MEMBER",
+          registrationId: saved.id,
+        });
+        if (seat?.seatLabel) {
+          Object.assign(saved, seat);
+        }
+      }
       const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
       return { event, saved, registrationCounts, idempotent: alreadyActive };
     });
@@ -20219,11 +20506,26 @@ router.post("/public/church-life/events/:eventId/register", async (req, res) => 
             status,
             checked_in_at as "checkedInAt",
             canceled_at as "canceledAt",
+            seat_section as "seatSection",
+            seat_row as "seatRow",
+            seat_number as "seatNumber",
+            seat_label as "seatLabel",
             created_at as "createdAt",
             updated_at as "updatedAt"
           `,
           [churchId, eventId, matchedMember.id, matchedMember.memberId || null]
         );
+        if (!alreadyActive) {
+          const seat = await assignChurchEventSeatTx(t, {
+            churchId,
+            eventRow: event,
+            registrationKind: "MEMBER",
+            registrationId: saved.id,
+          });
+          if (seat?.seatLabel) {
+            Object.assign(saved, seat);
+          }
+        }
         const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
         return {
           kind: "MEMBER",
@@ -20285,6 +20587,15 @@ router.post("/public/church-life/events/:eventId/register", async (req, res) => 
         },
         tx: t,
       });
+      const seat = await assignChurchEventSeatTx(t, {
+        churchId,
+        eventRow: event,
+        registrationKind: "EXTERNAL",
+        registrationId: registration.id,
+      });
+      if (seat?.seatLabel) {
+        Object.assign(registration, seat);
+      }
       const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
       return {
         kind: "EXTERNAL",
@@ -24558,6 +24869,11 @@ router.get(
           e.capacity,
           e.is_ticketed as "isTicketed",
           e.price,
+          e.seating_mode as "seatingMode",
+          e.seating_section_name as "seatingSectionName",
+          e.seating_rows as "seatingRows",
+          e.seating_seats_per_row as "seatingSeatsPerRow",
+          e.seating_auto_assign as "seatingAutoAssign",
           coalesce(reg.count, 0)::int as "registrationCount",
           coalesce(ext.count, 0)::int as "externalRegistrationCount",
           (coalesce(reg.count, 0) + coalesce(ext.count, 0))::int as "totalRegistrationCount",
@@ -24678,7 +24994,7 @@ router.post(
       ) {
         return res.status(400).json({ error: "capacity must be a whole number between 1 and 200000." });
       }
-      const capacity = parsedCapacity && parsedCapacity > 0 ? parsedCapacity : null;
+      let capacity = parsedCapacity && parsedCapacity > 0 ? parsedCapacity : null;
       const isTicketed = toBoolean(req.body?.isTicketed) === true;
       let price = null;
       if (Object.prototype.hasOwnProperty.call(req.body || {}, "price")) {
@@ -24698,6 +25014,10 @@ router.post(
       if (!isTicketed) {
         price = null;
       }
+      const seating = parseChurchEventSeatingInput(req.body);
+      if (seating.seatingMode === "ASSIGNED" && !capacity) {
+        capacity = seating.seatingRows * seating.seatingSeatsPerRow;
+      }
       let campusId = null;
       try {
         campusId = await resolveChurchCampusId(churchId, req.body?.campusId, { fieldName: "campusId" });
@@ -24715,11 +25035,12 @@ router.post(
           insert into church_events (
             church_id, campus_id, title, description, starts_at, ends_at, venue,
             poster_url, poster_data_url, capacity, is_ticketed, price,
+            seating_mode, seating_section_name, seating_rows, seating_seats_per_row, seating_auto_assign,
             status, notify_on_publish, published_at, created_by, updated_by
           )
           values (
             $1,$2,$3,$4,$5,$6,$7,
-            $8,$9,$10,$11,$12,$13,$14,case when $13 = 'PUBLISHED' then now() else null end,$15,$15
+            $8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,case when $18 = 'PUBLISHED' then now() else null end,$20,$20
           )
           returning
             id,
@@ -24735,6 +25056,11 @@ router.post(
             capacity,
             is_ticketed,
             price,
+            seating_mode,
+            seating_section_name,
+            seating_rows,
+            seating_seats_per_row,
+            seating_auto_assign,
             status,
             notify_on_publish,
             published_at,
@@ -24757,6 +25083,11 @@ router.post(
           i.capacity,
           i.is_ticketed as "isTicketed",
           i.price,
+          i.seating_mode as "seatingMode",
+          i.seating_section_name as "seatingSectionName",
+          i.seating_rows as "seatingRows",
+          i.seating_seats_per_row as "seatingSeatsPerRow",
+          i.seating_auto_assign as "seatingAutoAssign",
           0::int as "registrationCount",
           0::int as "externalRegistrationCount",
           0::int as "totalRegistrationCount",
@@ -24782,6 +25113,11 @@ router.post(
           capacity,
           isTicketed,
           price,
+          seating.seatingMode,
+          seating.seatingSectionName,
+          seating.seatingRows,
+          seating.seatingSeatsPerRow,
+          seating.seatingAutoAssign,
           status,
           notifyOnPublish,
           req.user.id,
@@ -24872,7 +25208,7 @@ router.patch(
       ) {
         return res.status(400).json({ error: "capacity must be a whole number between 1 and 200000." });
       }
-      const capacity = parsedCapacity && parsedCapacity > 0 ? parsedCapacity : null;
+      let capacity = parsedCapacity && parsedCapacity > 0 ? parsedCapacity : null;
       const isTicketed =
         typeof req.body?.isTicketed === "undefined" ? current.is_ticketed === true : toBoolean(req.body?.isTicketed) === true;
       let price =
@@ -24895,6 +25231,10 @@ router.patch(
       }
       if (!isTicketed) {
         price = null;
+      }
+      const seating = parseChurchEventSeatingInput(req.body, current);
+      if (seating.seatingMode === "ASSIGNED" && !capacity) {
+        capacity = seating.seatingRows * seating.seatingSeatsPerRow;
       }
       let campusId = current?.campus_id || null;
       if (Object.prototype.hasOwnProperty.call(req.body || {}, "campusId")) {
@@ -24927,12 +25267,17 @@ router.patch(
             price = $13,
             status = $14,
             notify_on_publish = $15,
+            seating_mode = $16,
+            seating_section_name = $17,
+            seating_rows = $18,
+            seating_seats_per_row = $19,
+            seating_auto_assign = $20,
             published_at = case
               when status <> 'PUBLISHED' and $14 = 'PUBLISHED' then now()
               when $14 <> 'PUBLISHED' then null
               else published_at
             end,
-            updated_by = $16,
+            updated_by = $21,
             updated_at = now()
           where id=$1 and church_id=$2
           returning
@@ -24949,6 +25294,11 @@ router.patch(
             capacity,
             is_ticketed,
             price,
+            seating_mode,
+            seating_section_name,
+            seating_rows,
+            seating_seats_per_row,
+            seating_auto_assign,
             status,
             notify_on_publish,
             published_at,
@@ -24971,6 +25321,11 @@ router.patch(
           u.capacity,
           u.is_ticketed as "isTicketed",
           u.price,
+          u.seating_mode as "seatingMode",
+          u.seating_section_name as "seatingSectionName",
+          u.seating_rows as "seatingRows",
+          u.seating_seats_per_row as "seatingSeatsPerRow",
+          u.seating_auto_assign as "seatingAutoAssign",
           coalesce(reg.count, 0)::int as "registrationCount",
           coalesce(ext.count, 0)::int as "externalRegistrationCount",
           (coalesce(reg.count, 0) + coalesce(ext.count, 0))::int as "totalRegistrationCount",
@@ -24986,14 +25341,14 @@ router.patch(
           select count(*)::int as count
           from church_event_registrations r
           where r.event_id = u.id
-            and r.status = any($17::text[])
+            and r.status = any($22::text[])
         ) reg on true
         left join lateral (
           select count(*)::int as count
           from church_event_external_registrations er
           where er.event_id = u.id
             and er.church_id = u.church_id
-            and er.status = any($18::text[])
+            and er.status = any($23::text[])
         ) ext on true
         left join lateral (
           select
@@ -25032,6 +25387,11 @@ router.patch(
           price,
           status,
           notifyOnPublish,
+          seating.seatingMode,
+          seating.seatingSectionName,
+          seating.seatingRows,
+          seating.seatingSeatsPerRow,
+          seating.seatingAutoAssign,
           req.user.id,
           CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES,
           CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES,

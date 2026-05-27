@@ -162,6 +162,11 @@
     operationsAttendanceSummary: null,
     operationsServiceRows: [],
     operationsEventRows: [],
+    operationsEventFilters: {
+      search: "",
+      status: "",
+      ticketMode: "",
+    },
     operationsBroadcastRows: [],
     operationsBroadcastAudienceRows: [],
     operationsBroadcastTemplateRows: [],
@@ -945,6 +950,11 @@
     operationsEventStatusSelect: $("operationsEventStatusSelect"),
     operationsEventCapacityInput: $("operationsEventCapacityInput"),
     operationsEventPriceInput: $("operationsEventPriceInput"),
+    operationsEventSeatingModeSelect: $("operationsEventSeatingModeSelect"),
+    operationsEventSeatingSectionInput: $("operationsEventSeatingSectionInput"),
+    operationsEventSeatingRowsInput: $("operationsEventSeatingRowsInput"),
+    operationsEventSeatingSeatsPerRowInput: $("operationsEventSeatingSeatsPerRowInput"),
+    operationsEventSeatingAutoAssignInput: $("operationsEventSeatingAutoAssignInput"),
     operationsEventIsTicketedInput: $("operationsEventIsTicketedInput"),
     operationsEventNotifyOnPublishInput: $("operationsEventNotifyOnPublishInput"),
     operationsEventDescriptionInput: $("operationsEventDescriptionInput"),
@@ -953,6 +963,10 @@
     operationsEventCopyLinkBtn: $("operationsEventCopyLinkBtn"),
     operationsEventOpenPublicLink: $("operationsEventOpenPublicLink"),
     operationsEventSubmitBtn: $("operationsEventSubmitBtn"),
+    operationsEventsSearchInput: $("operationsEventsSearchInput"),
+    operationsEventsStatusFilter: $("operationsEventsStatusFilter"),
+    operationsEventsTicketFilter: $("operationsEventsTicketFilter"),
+    operationsEventsClearFiltersBtn: $("operationsEventsClearFiltersBtn"),
     operationsEventsBody: $("operationsEventsBody"),
     operationsBroadcastsMeta: $("operationsBroadcastsMeta"),
     sendBroadcastBtn: $("sendBroadcastBtn"),
@@ -12731,10 +12745,11 @@
   function workspaceBadgeClass(value) {
     const key = String(value || "").trim().toUpperCase();
     if (!key) return "pending";
-    if (["ACTIVE", "CONFIRMED", "DONE", "SENT", "PAID", "COMPLETED", "SERVED", "LOW"].includes(key)) return "paid";
+    if (["ACTIVE", "CONFIRMED", "DONE", "SENT", "PAID", "COMPLETED", "SERVED", "LOW", "PUBLISHED"].includes(key)) return "paid";
     if (["OPEN", "BOOKED", "TRIALING", "PENDING", "QUEUED", "DRAFT", "IN_PROGRESS", "ASSIGNED", "NEW", "MEDIUM", "HIGH"].includes(key)) {
       return "pending";
     }
+    if (["CANCELLED", "CANCELED", "INACTIVE", "DISABLED", "PAUSED"].includes(key)) return "inactive";
     return "failed";
   }
 
@@ -15203,6 +15218,11 @@
     if (el.operationsEventIdInput) el.operationsEventIdInput.value = "";
     if (el.operationsEventStatusSelect) el.operationsEventStatusSelect.value = "DRAFT";
     if (el.operationsEventNotifyOnPublishInput) el.operationsEventNotifyOnPublishInput.checked = true;
+    if (el.operationsEventSeatingModeSelect) el.operationsEventSeatingModeSelect.value = "GENERAL";
+    if (el.operationsEventSeatingSectionInput) el.operationsEventSeatingSectionInput.value = "";
+    if (el.operationsEventSeatingRowsInput) el.operationsEventSeatingRowsInput.value = "";
+    if (el.operationsEventSeatingSeatsPerRowInput) el.operationsEventSeatingSeatsPerRowInput.value = "";
+    if (el.operationsEventSeatingAutoAssignInput) el.operationsEventSeatingAutoAssignInput.checked = true;
     if (el.operationsEventPosterFileInput) el.operationsEventPosterFileInput.value = "";
     state.operationsEventEditor = createInitialOperationsEventEditorState();
     syncOperationsEventSubmitUi();
@@ -15220,6 +15240,13 @@
     if (el.operationsEventStatusSelect) el.operationsEventStatusSelect.value = normalizeOperationsEventStatus(row?.status);
     if (el.operationsEventCapacityInput) el.operationsEventCapacityInput.value = row?.capacity == null ? "" : String(row.capacity);
     if (el.operationsEventPriceInput) el.operationsEventPriceInput.value = row?.price == null ? "" : String(row.price);
+    if (el.operationsEventSeatingModeSelect) el.operationsEventSeatingModeSelect.value = String(row?.seatingMode || "GENERAL").toUpperCase() === "ASSIGNED" ? "ASSIGNED" : "GENERAL";
+    if (el.operationsEventSeatingSectionInput) el.operationsEventSeatingSectionInput.value = String(row?.seatingSectionName || "").trim();
+    if (el.operationsEventSeatingRowsInput) el.operationsEventSeatingRowsInput.value = row?.seatingRows == null ? "" : String(row.seatingRows);
+    if (el.operationsEventSeatingSeatsPerRowInput) {
+      el.operationsEventSeatingSeatsPerRowInput.value = row?.seatingSeatsPerRow == null ? "" : String(row.seatingSeatsPerRow);
+    }
+    if (el.operationsEventSeatingAutoAssignInput) el.operationsEventSeatingAutoAssignInput.checked = row?.seatingAutoAssign !== false;
     if (el.operationsEventIsTicketedInput) el.operationsEventIsTicketedInput.checked = row?.isTicketed === true;
     if (el.operationsEventNotifyOnPublishInput) el.operationsEventNotifyOnPublishInput.checked = row?.notifyOnPublish !== false;
     if (el.operationsEventDescriptionInput) el.operationsEventDescriptionInput.value = String(row?.description || "").trim();
@@ -15253,6 +15280,11 @@
     const description = String(el.operationsEventDescriptionInput?.value || "").trim();
     const capacityValue = String(el.operationsEventCapacityInput?.value || "").trim();
     const priceValue = String(el.operationsEventPriceInput?.value || "").trim();
+    const seatingMode = String(el.operationsEventSeatingModeSelect?.value || "GENERAL").trim().toUpperCase() === "ASSIGNED" ? "ASSIGNED" : "GENERAL";
+    const seatingSectionName = String(el.operationsEventSeatingSectionInput?.value || "").trim();
+    const seatingRowsValue = String(el.operationsEventSeatingRowsInput?.value || "").trim();
+    const seatingSeatsPerRowValue = String(el.operationsEventSeatingSeatsPerRowInput?.value || "").trim();
+    const seatingAutoAssign = el.operationsEventSeatingAutoAssignInput?.checked !== false;
     const posterDataUrl = String(state.operationsEventEditor?.posterDataUrl || "").trim();
 
     if (!title) throw new Error("Title is required.");
@@ -15288,6 +15320,24 @@
     if (isTicketed && !(Number.isFinite(price) && Number(price) > 0)) {
       throw new Error("Ticketed events need a price greater than zero.");
     }
+    const seatingRows =
+      seatingRowsValue === ""
+        ? null
+        : Number.isInteger(Number(seatingRowsValue)) && Number(seatingRowsValue) > 0
+          ? Number(seatingRowsValue)
+          : NaN;
+    const seatingSeatsPerRow =
+      seatingSeatsPerRowValue === ""
+        ? null
+        : Number.isInteger(Number(seatingSeatsPerRowValue)) && Number(seatingSeatsPerRowValue) > 0
+          ? Number(seatingSeatsPerRowValue)
+          : NaN;
+    if (Number.isNaN(seatingRows) || Number.isNaN(seatingSeatsPerRow)) {
+      throw new Error("Assigned seating rows and seats per row must be whole numbers.");
+    }
+    if (seatingMode === "ASSIGNED" && (!seatingRows || !seatingSeatsPerRow)) {
+      throw new Error("Assigned seating needs rows and seats per row.");
+    }
 
     return {
       id,
@@ -15302,6 +15352,11 @@
         capacity,
         isTicketed,
         price: isTicketed ? price : null,
+        seatingMode,
+        seatingSectionName: seatingMode === "ASSIGNED" ? seatingSectionName || "General" : null,
+        seatingRows: seatingMode === "ASSIGNED" ? seatingRows : null,
+        seatingSeatsPerRow: seatingMode === "ASSIGNED" ? seatingSeatsPerRow : null,
+        seatingAutoAssign,
         status,
         notifyOnPublish,
       },
@@ -15453,9 +15508,44 @@
     window.setTimeout(() => el.operationsEventTitleInput?.focus(), 20);
   }
 
+  function getOperationsEventFilters() {
+    return {
+      search: String(el.operationsEventsSearchInput?.value || state.operationsEventFilters?.search || "").trim(),
+      status: String(el.operationsEventsStatusFilter?.value || state.operationsEventFilters?.status || "").trim().toUpperCase(),
+      ticketMode: String(el.operationsEventsTicketFilter?.value || state.operationsEventFilters?.ticketMode || "").trim().toUpperCase(),
+    };
+  }
+
+  function filterOperationsEventRows(rows = []) {
+    const filters = getOperationsEventFilters();
+    state.operationsEventFilters = filters;
+    return rows.filter((row) => {
+      const status = normalizeOperationsEventStatus(row?.status);
+      const isTicketed = row?.isTicketed === true;
+      if (filters.status && status !== filters.status) return false;
+      if (filters.ticketMode === "TICKETED" && !isTicketed) return false;
+      if (filters.ticketMode === "FREE" && isTicketed) return false;
+      if (filters.search) {
+        const haystack = [
+          row?.title,
+          row?.venue,
+          row?.campusName,
+          row?.campusCode,
+          row?.description,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(filters.search.toLowerCase())) return false;
+      }
+      return true;
+    });
+  }
+
   function renderOperationsEvents(eventsData) {
     const rows = Array.isArray(eventsData?.events) ? eventsData.events : [];
     state.operationsEventRows = rows;
+    const filteredRows = filterOperationsEventRows(rows);
     const publishedRows = rows.filter((row) => normalizeOperationsEventStatus(row?.status) === "PUBLISHED");
     const draftRows = rows.filter((row) => normalizeOperationsEventStatus(row?.status) === "DRAFT");
     const ticketedRows = rows.filter((row) => row?.isTicketed === true);
@@ -15476,6 +15566,8 @@
       } else if (!rows.length) {
         el.operationsEventsMeta.textContent =
           "Create, update, and review church events, posters, and public links from one place.";
+      } else if (filteredRows.length !== rows.length) {
+        el.operationsEventsMeta.textContent = `Showing ${formatCount(filteredRows.length)} of ${formatCount(rows.length)} event(s).`;
       } else {
         el.operationsEventsMeta.textContent = `${formatCount(rows.length)} event(s) loaded. ${formatCount(
           publishedRows.length
@@ -15543,10 +15635,12 @@
           6,
           eventsData?.unavailable ? eventsData?.error || "Church events are unavailable." : "No events created yet."
         );
+      } else if (!filteredRows.length) {
+        renderEmpty(el.operationsEventsBody, 6, "No events match these filters.");
       } else {
         renderRowsWithFragment(
           el.operationsEventsBody,
-          rows.slice(0, 20).map((row) => {
+          filteredRows.slice(0, 50).map((row) => {
             const tr = document.createElement("tr");
             const rowStatus = normalizeOperationsEventStatus(row?.status);
             const deskEligible = rowStatus === "PUBLISHED" && String(row?.endsAt || row?.startsAt || "") >= todayIso;
@@ -15570,6 +15664,14 @@
               row?.externalRegistrationsCount || 0
             )} external | target ${formatOperationsEventTarget(row?.capacity)}`;
             soldTd.appendChild(soldNote);
+            if (String(row?.seatingMode || "GENERAL").toUpperCase() === "ASSIGNED") {
+              const seatingNote = document.createElement("div");
+              seatingNote.className = "table-note";
+              seatingNote.textContent = `Assigned seats · ${String(row?.seatingSectionName || "General").trim() || "General"} · ${formatCount(
+                row?.seatingRows || 0
+              )}x${formatCount(row?.seatingSeatsPerRow || 0)}`;
+              soldTd.appendChild(seatingNote);
+            }
             tr.appendChild(soldTd);
             tr.appendChild(createTableCell(row?.venue || "-"));
             const actionsTd = document.createElement("td");
@@ -21301,6 +21403,24 @@
         } finally {
           setBusy(el.refreshOperationsEventsBtn, false, "Refreshing...", "Reload events");
         }
+      });
+    }
+
+    [el.operationsEventsSearchInput, el.operationsEventsStatusFilter, el.operationsEventsTicketFilter].forEach((node) => {
+      if (!node) return;
+      const eventName = node.tagName === "SELECT" ? "change" : "input";
+      node.addEventListener(eventName, () => {
+        renderOperationsEvents({ events: state.operationsEventRows || [] });
+      });
+    });
+
+    if (el.operationsEventsClearFiltersBtn) {
+      el.operationsEventsClearFiltersBtn.addEventListener("click", () => {
+        if (el.operationsEventsSearchInput) el.operationsEventsSearchInput.value = "";
+        if (el.operationsEventsStatusFilter) el.operationsEventsStatusFilter.value = "";
+        if (el.operationsEventsTicketFilter) el.operationsEventsTicketFilter.value = "";
+        state.operationsEventFilters = { search: "", status: "", ticketMode: "" };
+        renderOperationsEvents({ events: state.operationsEventRows || [] });
       });
     }
 

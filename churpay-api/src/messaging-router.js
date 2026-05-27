@@ -23,7 +23,11 @@ function cleanChannel(value) {
 }
 
 function cleanPhone(value) {
-  const phone = String(value || "").trim().replace(/\s+/g, "");
+  let phone = String(value || "").trim().replace(/\s+/g, "").replace(/[()-]/g, "");
+  if (phone.toLowerCase().startsWith("whatsapp:")) phone = phone.slice("whatsapp:".length);
+  if (phone.startsWith("+")) return phone;
+  if (/^0\d{9}$/.test(phone)) return `+27${phone.slice(1)}`;
+  if (/^27\d{9}$/.test(phone)) return `+${phone}`;
   return phone || null;
 }
 
@@ -375,4 +379,64 @@ export async function dispatchMessage({
   await recordLog({ churchId, broadcastId, memberPk, channel: "IN_APP", templateKey, status: "FAILED", providerError: "NO_CHANNEL", billableUnits: 0, costZar: 0 });
   await recordBroadcastRecipient({ churchId, broadcastId, memberPk, memberId: member.memberId, status: "FAILED", error: "NO_CHANNEL" });
   return { ok: false, reason: "NO_CHANNEL", channel: null };
+}
+
+export async function dispatchContactMessage({
+  churchId,
+  toPhone,
+  templateKey = null,
+  vars = {},
+  preferredChannels = ["WHATSAPP", "SMS"],
+} = {}) {
+  const channels = (Array.isArray(preferredChannels) ? preferredChannels : ["WHATSAPP", "SMS"])
+    .map(cleanChannel)
+    .filter((channel) => channel === "WHATSAPP" || channel === "SMS");
+  const targetPhone = cleanPhone(toPhone);
+  if (!targetPhone) {
+    await recordLog({
+      churchId,
+      channel: "SMS",
+      templateKey,
+      status: "FAILED",
+      providerError: "NO_PHONE",
+      billableUnits: 0,
+      costZar: 0,
+    });
+    return { ok: false, reason: "NO_PHONE", channel: null };
+  }
+
+  let lastAttempt = null;
+  for (const channel of channels) {
+    lastAttempt = channel;
+    const result = await sendExternalMessage({ channel, to: targetPhone, templateKey, vars });
+    if (result.ok) {
+      const cost = providerCostForMessage({ channel, conversationType: result.conversationType });
+      await recordLog({
+        churchId,
+        channel,
+        templateKey,
+        conversationType: result.conversationType,
+        toPhone: targetPhone,
+        status: "SENT",
+        providerMessageId: result.providerMessageId,
+        billableUnits: 1,
+        costZar: cost,
+      });
+      await incrementUsage({ churchId, channel, conversationType: result.conversationType });
+      return { ok: true, channel, providerMessageId: result.providerMessageId, conversationType: result.conversationType };
+    }
+    await recordLog({
+      churchId,
+      channel,
+      templateKey,
+      conversationType: result.conversationType,
+      toPhone: targetPhone,
+      status: "FAILED",
+      providerError: result.error,
+      billableUnits: 0,
+      costZar: 0,
+    });
+  }
+
+  return { ok: false, reason: "DELIVERY_FAILED", channel: lastAttempt };
 }

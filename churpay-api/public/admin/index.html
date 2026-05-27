@@ -280,6 +280,25 @@
                 <span>Ticket price (ZAR)</span>
                 <input id="operationsEventPriceInput" type="number" min="0" step="0.01" placeholder="150.00" />
               </label>
+              <label class="field">
+                <span>Seating</span>
+                <select id="operationsEventSeatingModeSelect">
+                  <option value="GENERAL">General admission</option>
+                  <option value="ASSIGNED">Assigned seating</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Section name</span>
+                <input id="operationsEventSeatingSectionInput" type="text" placeholder="Main floor" />
+              </label>
+              <label class="field">
+                <span>Rows</span>
+                <input id="operationsEventSeatingRowsInput" type="number" min="1" max="200" step="1" placeholder="5" />
+              </label>
+              <label class="field">
+                <span>Seats per row</span>
+                <input id="operationsEventSeatingSeatsPerRowInput" type="number" min="1" max="500" step="1" placeholder="10" />
+              </label>
             </div>
             <div class="filter-grid compact-grid">
               <label class="field checkbox-field">
@@ -289,6 +308,10 @@
               <label class="field checkbox-field">
                 <input id="operationsEventNotifyOnPublishInput" type="checkbox" checked />
                 <span>Notify on publish</span>
+              </label>
+              <label class="field checkbox-field">
+                <input id="operationsEventSeatingAutoAssignInput" type="checkbox" checked />
+                <span>Auto-assign seats</span>
               </label>
             </div>
           </section>
@@ -3463,56 +3486,33 @@
               </div>
             </div>
 
-            <div class="card operations-tab-focus-card">
-              <div class="card-head operations-tab-focus-head">
-                <div>
-                  <p id="operationsEventsFocusKicker" class="meta-line">Event lifecycle</p>
-                  <h2 id="operationsEventsFocusTitle">Create or publish the next event</h2>
-                  <p id="operationsEventsFocusMeta" class="meta-line">Keep posters, public registration, tickets, and the event desk tied to the same event record.</p>
-                </div>
-                <span id="operationsEventsFocusBadge" class="badge pending">Events ready</span>
-              </div>
-              <p id="operationsEventsFocusContext" class="meta-line">No event summary yet.</p>
-            </div>
-
-            <div class="card card-grid">
-              <article class="stat-card"><p>Draft</p><h3 id="operationsEventsDraftTotal">0</h3></article>
-              <article class="stat-card"><p>Published</p><h3 id="operationsEventsPublishedTotal">0</h3></article>
-              <article class="stat-card"><p>Ticketed</p><h3 id="operationsEventsTicketedTotal">0</h3></article>
-              <article class="stat-card"><p>Desk ready</p><h3 id="operationsEventsDeskReadyTotal">0</h3></article>
-            </div>
-
-            <div class="operations-workflow-grid">
-              <section class="card operations-workflow-card">
-                <p class="meta-line">Primary workflow</p>
-                <h3>Create, update, and publish one event record</h3>
-                <p class="meta-line">Manage all event details in one form.</p>
-                <div class="filter-actions operations-workflow-actions">
-                  <button id="openOperationsEventLaunchBtn" class="btn primary" type="button">Open event form</button>
-                </div>
-              </section>
-              <section class="card operations-workflow-card">
-                <p class="meta-line">Live operations</p>
-                <h3>Run the event desk from the same workspace</h3>
-                <p class="meta-line">Use the live desk for published events, then return to the table for the wider event picture.</p>
-                <div class="filter-actions operations-workflow-actions">
-                  <button id="operationsEventsDeskBtn" class="btn ghost" type="button">Open event desk</button>
-                  <button id="operationsEventsTableBtn" class="btn ghost" type="button">View event list</button>
-                </div>
-              </section>
-            </div>
-
-            <div class="card">
-              <div class="operations-event-launch-card">
-                <div>
-                  <p class="meta-line">Public event flow</p>
-                  <h2>Manage the event record, then share from the same place</h2>
-                  <p class="meta-line">Use one event form for posters, ticket settings, public links, and publish state instead of splitting that work across screens.</p>
-                </div>
-              </div>
-            </div>
-
             <div id="operationsEventsTableCard" class="card">
+              <div class="filter-grid">
+                <label class="field">
+                  <span>Search</span>
+                  <input id="operationsEventsSearchInput" type="text" placeholder="Event name or venue" />
+                </label>
+                <label class="field">
+                  <span>Status</span>
+                  <select id="operationsEventsStatusFilter">
+                    <option value="">All statuses</option>
+                    <option value="PUBLISHED">Published</option>
+                    <option value="DRAFT">Draft</option>
+                    <option value="CANCELLED">Cancelled</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Tickets</span>
+                  <select id="operationsEventsTicketFilter">
+                    <option value="">All events</option>
+                    <option value="TICKETED">Ticketed only</option>
+                    <option value="FREE">Free / registration</option>
+                  </select>
+                </label>
+                <div class="filter-actions">
+                  <button id="operationsEventsClearFiltersBtn" class="btn ghost" type="button">Clear filters</button>
+                </div>
+              </div>
               <div class="table-wrap">
                 <table>
                   <thead>

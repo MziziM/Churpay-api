@@ -6930,6 +6930,8 @@ td.member-actions-cell {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  line-height: 1;
 }
 
 .badge.paid,
