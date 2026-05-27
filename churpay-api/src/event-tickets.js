@@ -111,6 +111,12 @@ export function buildEventTicketWebUrl(token, baseUrl = resolvePublicBaseUrl()) 
   return `${String(baseUrl || resolvePublicBaseUrl()).replace(/\/+$/, "")}/event-ticket.html?ticket=${encodeURIComponent(safeToken)}`;
 }
 
+export function buildEventTicketShortUrl(ticketCode, baseUrl = resolvePublicBaseUrl()) {
+  const safeCode = normalize(ticketCode).toUpperCase();
+  if (!safeCode) return "";
+  return `${String(baseUrl || resolvePublicBaseUrl()).replace(/\/+$/, "")}/t/${encodeURIComponent(safeCode)}`;
+}
+
 export function buildEventTicketCode(token) {
   const raw = normalize(token);
   if (!raw) return "";

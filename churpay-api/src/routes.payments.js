@@ -5113,6 +5113,7 @@ async function findLatestPaidChurchEventTicketIntentForMember(
     from payment_intents
     where church_id = $1
       and upper(status) = 'PAID'
+      and not (coalesce(metadata, '{}'::jsonb) ? 'eventTicketRefund')
       and (
         lower((regexp_match(coalesce(notes, ''), '"eventId"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower($2)
         or lower(coalesce(metadata->>'eventId', '')) = lower($2)
@@ -19095,6 +19096,7 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
             and $6::uuid is not null
             and ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}'
             and upper(pi.status) = 'PAID'
+            and not (coalesce(pi.metadata, '{}'::jsonb) ? 'eventTicketRefund')
             and lower((regexp_match(coalesce(pi.notes, ''), '"eventId"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower(e.id::text)
             and lower((regexp_match(coalesce(pi.notes, ''), '"memberPk"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower($6::text)
           order by pi.updated_at desc nulls last, pi.created_at desc

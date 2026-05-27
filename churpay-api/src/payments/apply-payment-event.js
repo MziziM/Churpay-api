@@ -13,6 +13,7 @@ import {
 import {
   buildEventTicketCode,
   buildEventTicketQrImageUrl,
+  buildEventTicketShortUrl,
   buildEventTicketToken,
   buildEventTicketWebUrl,
   resolvePublicBaseUrl,
@@ -433,6 +434,50 @@ function buildEventTicketReceiptEmail({ recipientName, eventRow, quantity, unitP
   };
 }
 
+async function upsertEventTicketShortLinkTx(t, { churchId, eventId, registrationKind, registrationId, ticketProof }) {
+  const safeChurchId = normalize(churchId);
+  const safeEventId = normalize(eventId);
+  const kind = normalize(registrationKind).toUpperCase();
+  const safeRegistrationId = normalize(registrationId);
+  const ticketCode = normalize(ticketProof?.ticketCode).toUpperCase();
+  const ticketToken = normalize(ticketProof?.token);
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(safeEventId) || !UUID_REGEX.test(safeRegistrationId)) return null;
+  if (kind !== "MEMBER" && kind !== "EXTERNAL") return null;
+  if (!ticketCode || !ticketToken) return null;
+
+  return t.oneOrNone(
+    `
+    insert into church_event_ticket_links (
+      church_id,
+      event_id,
+      registration_kind,
+      member_registration_id,
+      external_registration_id,
+      ticket_code,
+      ticket_token,
+      updated_at
+    )
+    values ($1,$2,$3,$4,$5,$6,$7,now())
+    on conflict (${kind === "MEMBER" ? "member_registration_id" : "external_registration_id"})
+    where ${kind === "MEMBER" ? "member_registration_id" : "external_registration_id"} is not null
+    do update set
+      ticket_code = excluded.ticket_code,
+      ticket_token = excluded.ticket_token,
+      updated_at = now()
+    returning ticket_code as "ticketCode"
+    `,
+    [
+      safeChurchId,
+      safeEventId,
+      kind,
+      kind === "MEMBER" ? safeRegistrationId : null,
+      kind === "EXTERNAL" ? safeRegistrationId : null,
+      ticketCode,
+      ticketToken,
+    ]
+  );
+}
+
 async function findMemberByContactTx(t, churchId, { email, phone }) {
   const normalizedEmail = normalizeEmail(email);
   const normalizedPhone = normalizePhone(phone);
@@ -806,6 +851,23 @@ async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, pro
     eventRow,
   });
 
+  if (ticketProof?.ticketCode && ticketProof?.token) {
+    try {
+      const shortLink = await upsertEventTicketShortLinkTx(t, {
+        churchId,
+        eventId,
+        registrationKind,
+        registrationId,
+        ticketProof,
+      });
+      const shortCode = normalize(shortLink?.ticketCode || ticketProof.ticketCode).toUpperCase();
+      ticketProof.shortTicketUrl = buildEventTicketShortUrl(shortCode);
+    } catch (linkErr) {
+      console.warn("[apply-payment-event] event ticket short link skipped", linkErr?.message || linkErr);
+      ticketProof.shortTicketUrl = "";
+    }
+  }
+
   const emailPayload = recipientEmail
     ? (() => {
         const receipt = buildEventTicketReceiptEmail({
@@ -845,6 +907,7 @@ async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, pro
             alreadyRegistered,
             ticketCode: ticketProof?.ticketCode || null,
             ticketUrl: ticketProof?.webTicketUrl || null,
+            ticketShortUrl: ticketProof?.shortTicketUrl || null,
           },
           sendPush: true,
         }
@@ -869,6 +932,7 @@ async function finalizeEventTicketFromPaidIntentTx(t, intent, payloadParams, pro
             eventDate: eventRow?.startsAt ? new Date(eventRow.startsAt).toLocaleString() : "TBA",
             ticketCode: ticketProof.ticketCode,
             ticketUrl: ticketProof.webTicketUrl || "",
+            ticketShortUrl: ticketProof.shortTicketUrl || ticketProof.webTicketUrl || "",
           },
         }
       : null;

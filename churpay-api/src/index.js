@@ -490,6 +490,31 @@ app.get("/public/event-ticket.html", (_req, res) => {
   res.sendFile(path.join(process.cwd(), "public", "event-ticket.html"));
 });
 
+// Short ticket links used by SMS/WhatsApp delivery. They redirect to the
+// signed, full-length web ticket URL without exposing the long token in SMS.
+app.get("/t/:ticketCode", async (req, res) => {
+  try {
+    const ticketCode = String(req.params?.ticketCode || "").trim().toUpperCase();
+    if (!/^EVT-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/.test(ticketCode)) {
+      return res.status(404).send("Ticket not found");
+    }
+    const row = await db.oneOrNone(
+      `
+      select ticket_token as "ticketToken"
+      from church_event_ticket_links
+      where ticket_code = $1
+      limit 1
+      `,
+      [ticketCode]
+    );
+    if (!row?.ticketToken) return res.status(404).send("Ticket not found");
+    return res.redirect(302, `/event-ticket.html?ticket=${encodeURIComponent(row.ticketToken)}`);
+  } catch (err) {
+    console.error("[event-ticket-short-link] redirect failed", err?.message || err);
+    return res.status(500).send("Ticket link unavailable");
+  }
+});
+
 // Backward-compatible alias for service stream check-in links.
 app.get("/public/stream-checkin.html", (_req, res) => {
   res.sendFile(path.join(process.cwd(), "public", "stream-checkin.html"));
