@@ -109,8 +109,8 @@ export async function runSundayMainServiceAutoCreate({ tz } = {}) {
     `
     with local_clock as (
       select
-        (now() at time zone $1)::date as local_date,
-        extract(dow from (now() at time zone $1))::int as local_dow
+        (now() at time zone $1::text)::date as local_date,
+        extract(dow from (now() at time zone $1::text))::int as local_dow
     ),
     lock_guard as (
       select pg_try_advisory_xact_lock(hashtextextended('churpay_sunday_main_service_auto_create', 0)) as locked
@@ -135,8 +135,8 @@ export async function runSundayMainServiceAutoCreate({ tz } = {}) {
         null::uuid,
         $2::text,
         lc.local_date,
-        ((lc.local_date::text || ' ' || $3::text)::timestamp at time zone $1),
-        (((lc.local_date::text || ' ' || $3::text)::timestamp + ($4::int * interval '1 minute')) at time zone $1),
+        ((lc.local_date::text || ' ' || $3::text)::timestamp at time zone $1::text),
+        (((lc.local_date::text || ' ' || $3::text)::timestamp + ($4::int * interval '1 minute')) at time zone $1::text),
         null::text,
         'Auto-created Sunday main service',
         true,
@@ -193,15 +193,15 @@ export async function runBirthdayNotifications({ tz } = {}) {
     from members m
     where
       m.date_of_birth is not null
-      and extract(month from m.date_of_birth) = extract(month from (now() at time zone $1)::date)
-      and extract(day from m.date_of_birth) = extract(day from (now() at time zone $1)::date)
+      and extract(month from m.date_of_birth) = extract(month from (now() at time zone $1::text)::date)
+      and extract(day from m.date_of_birth) = extract(day from (now() at time zone $1::text)::date)
       and not exists (
         select 1
         from notifications n
         where
           n.member_id = m.id
           and n.type = 'BIRTHDAY'
-          and (n.created_at at time zone $1)::date = (now() at time zone $1)::date
+          and (n.created_at at time zone $1::text)::date = (now() at time zone $1::text)::date
       )
     `,
     [timezone]
@@ -233,8 +233,8 @@ export async function runSaturdayCashReminder({ tz } = {}) {
   const local = await db.one(
     `
     select
-      extract(dow from (now() at time zone $1))::int as dow,
-      extract(hour from (now() at time zone $1))::int as hour
+      extract(dow from (now() at time zone $1::text))::int as dow,
+      extract(hour from (now() at time zone $1::text))::int as hour
     `,
     [timezone]
   );
@@ -263,7 +263,7 @@ export async function runSaturdayCashReminder({ tz } = {}) {
         where
           n.member_id = m.id
           and n.type = 'CASH_REMINDER'
-          and (n.created_at at time zone $1)::date = (now() at time zone $1)::date
+          and (n.created_at at time zone $1::text)::date = (now() at time zone $1::text)::date
       )
     `,
     [timezone]
@@ -312,9 +312,9 @@ export async function runSaturdayCheckInApologyReminder({ tz } = {}) {
   const local = await db.one(
     `
     select
-      extract(dow from (now() at time zone $1))::int as dow,
-      extract(hour from (now() at time zone $1))::int as hour,
-      ((now() at time zone $1)::date + interval '1 day')::date as "targetDate"
+      extract(dow from (now() at time zone $1::text))::int as dow,
+      extract(hour from (now() at time zone $1::text))::int as hour,
+      ((now() at time zone $1::text)::date + interval '1 day')::date as "targetDate"
     `,
     [timezone]
   );
@@ -354,7 +354,7 @@ export async function runSaturdayCheckInApologyReminder({ tz } = {}) {
         where
           n.member_id = m.id
           and n.type = 'CHECKIN_APOLOGY_REMINDER'
-          and (n.created_at at time zone $1)::date = (now() at time zone $1)::date
+          and (n.created_at at time zone $1::text)::date = (now() at time zone $1::text)::date
       )
     order by m.id, coalesce(s.starts_at, s.created_at) asc
     `,
@@ -402,9 +402,9 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
   const local = await db.one(
     `
     select
-      extract(dow from (now() at time zone $1))::int as dow,
-      extract(hour from (now() at time zone $1))::int as hour,
-      (now() at time zone $1)::date as "targetDate"
+      extract(dow from (now() at time zone $1::text))::int as dow,
+      extract(hour from (now() at time zone $1::text))::int as hour,
+      (now() at time zone $1::text)::date as "targetDate"
     `,
     [timezone]
   );
@@ -552,7 +552,7 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
     `
     with live_window as (
       select
-        (now() at time zone $1)::date as "localDate",
+        (now() at time zone $1::text)::date as "localDate",
         (now() - ($2::int * interval '1 minute')) as "windowStartUtc",
         (now() + ($4::int * interval '1 minute')) as "leadUntilUtc"
     )
@@ -577,7 +577,7 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
     with live_window as (
       select
         now() as "nowUtc",
-        (now() at time zone $1)::date as "localDate",
+        (now() at time zone $1::text)::date as "localDate",
         (now() - ($2::int * interval '1 minute')) as "windowStartUtc",
         (now() + ($4::int * interval '1 minute')) as "leadUntilUtc"
     )
