@@ -3,15 +3,8 @@ import { Link, useLocation } from "react-router-dom";
 
 const SESSION_STORAGE_KEY = "churpay.member.session.v1";
 const NOTIFICATIONS_ENABLED_STORAGE_KEY = "churpay.member.notifications.enabled.v1";
-const PLATFORM_FEE_TIERS = Object.freeze({
-  STARTER: { fixed: 2.5, pct: 0.015, label: "Starter" },
-  GROWTH: { fixed: 2.5, pct: 0.0125, label: "Growth" },
-  CHURCH_PLUS: { fixed: 2.5, pct: 0.01, label: "Church+" },
-  ENTERPRISE: { fixed: 2.5, pct: 0.0075, label: "Enterprise" },
-});
-const DEFAULT_PLATFORM_FEE_TIER = PLATFORM_FEE_TIERS.STARTER;
-const PLATFORM_FEE_FIXED = DEFAULT_PLATFORM_FEE_TIER.fixed;
-const PLATFORM_FEE_PCT = DEFAULT_PLATFORM_FEE_TIER.pct;
+const PLATFORM_FEE_FIXED = 2.5;
+const PLATFORM_FEE_PCT = 0.015;
 const QUICK_AMOUNTS = [50, 100, 200, 500];
 const DEFAULT_FREQUENCY = "monthly";
 const DEFAULT_CYCLES = "0";
