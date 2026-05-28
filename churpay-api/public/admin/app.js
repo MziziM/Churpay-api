@@ -531,6 +531,8 @@
     budgetRemainingAmount: $("budgetRemainingAmount"),
     budgetRowsBody: $("budgetRowsBody"),
     refreshPayrollBtn: $("refreshPayrollBtn"),
+    payrollLockedCard: $("payrollLockedCard"),
+    payrollWorkspaceContent: $("payrollWorkspaceContent"),
     payrollActiveEmployees: $("payrollActiveEmployees"),
     payrollGrossMonth: $("payrollGrossMonth"),
     payrollNetMonth: $("payrollNetMonth"),
@@ -2249,6 +2251,11 @@
     return state.allowedTabs.includes("operations") || state.allowedTabs.includes("communications");
   }
 
+  function canUsePayrollWorkspace() {
+    if (!state.allowedTabs || !state.allowedTabs.length) return false;
+    return state.allowedTabs.includes("payroll");
+  }
+
   function firstAllowedTab() {
     const preferred = ["dashboard", "finance", "payroll", "members", "operations", "settings"];
     const match = preferred.find((tab) => isTabAllowed(tab));
@@ -2271,7 +2278,8 @@
       btn.classList.toggle("hidden", !visible);
     });
 
-    const desired = isTabAllowed(state.currentTab) ? state.currentTab : firstAllowedTab();
+    const showLockedPayroll = state.portalSettingsLoaded && state.currentTab === "payroll" && !isTabAllowed("payroll");
+    const desired = showLockedPayroll || isTabAllowed(state.currentTab) ? state.currentTab : firstAllowedTab();
     switchTab(desired, false);
   }
 
@@ -4202,6 +4210,10 @@
       return;
     }
     if (tabName === "payroll") {
+      if (!canUsePayrollWorkspace()) {
+        renderPayrollLockedWorkspace();
+        return;
+      }
       await loadPayrollWorkspace();
       return;
     }
@@ -4241,7 +4253,8 @@
 
   function switchTab(tabName, pushHistory = true, options = {}) {
     const requested = String(tabName || "").trim().toLowerCase();
-    const resolved = isTabAllowed(requested) ? requested : firstAllowedTab();
+    const showLockedPayroll = state.portalSettingsLoaded && requested === "payroll" && !isTabAllowed("payroll");
+    const resolved = isTabAllowed(requested) || showLockedPayroll ? requested : firstAllowedTab();
     const activePanelTab = resolved === "communications" ? "operations" : resolved;
     const resetOperationsView = !!options?.resetOperationsView;
 
@@ -6665,6 +6678,11 @@
   }
 
   async function loadPayrollWorkspace() {
+    if (!canUsePayrollWorkspace()) {
+      renderPayrollLockedWorkspace();
+      return;
+    }
+    setPayrollLockedState(false);
     if (el.payrollEmployeesBody) renderSkeletonRows(el.payrollEmployeesBody, 6, 3);
     if (el.payrollRunsBody) renderSkeletonRows(el.payrollRunsBody, 7, 3);
     const [data, memberOptionsData] = await Promise.all([
@@ -6678,6 +6696,27 @@
     renderPayrollWorkspace(data || {});
     renderPayrollMemberOptions();
     ensurePayrollDefaults();
+  }
+
+  function setPayrollLockedState(locked) {
+    el.payrollLockedCard?.classList.toggle("hidden", !locked);
+    el.payrollWorkspaceContent?.classList.toggle("hidden", locked);
+    if (el.refreshPayrollBtn) {
+      el.refreshPayrollBtn.classList.toggle("hidden", locked);
+      el.refreshPayrollBtn.disabled = locked;
+    }
+  }
+
+  function renderPayrollLockedWorkspace() {
+    setPayrollLockedState(true);
+    state.payroll = {
+      employees: [],
+      runs: [],
+      summary: {},
+      selectedRun: null,
+      memberOptions: [],
+      editingEmployeeId: "",
+    };
   }
 
   function renderPayrollMemberOptions() {

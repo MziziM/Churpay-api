@@ -1999,107 +1999,119 @@
         <section id="panel-payroll" class="panel hidden super-workspace-panel admin-payroll-workspace-panel">
           <div class="card super-workspace-shell-card admin-finance-shell-card">
             <div class="super-workspace-shell-intro">
-              <span class="super-workspace-chip">Finance</span>
+              <span class="super-workspace-chip">Payroll</span>
               <div class="card-head super-workspace-header">
                 <div>
                   <h2>Payroll</h2>
-                  <p class="meta-line super-workspace-summary">Create staff payroll runs, approve them, mark them paid, and print payslips.</p>
+                  <p class="meta-line super-workspace-summary">Growth-tier staff payroll, approval, payment tracking, and payslips.</p>
                 </div>
                 <button id="refreshPayrollBtn" class="btn ghost" type="button">Refresh</button>
               </div>
             </div>
           </div>
 
-          <div class="admin-vessel-stat-grid finance-stat-grid payroll-stat-grid">
-            <article class="stat-card"><p>Active employees</p><h3 id="payrollActiveEmployees">0</h3></article>
-            <article class="stat-card"><p>Gross this month</p><h3 id="payrollGrossMonth">R 0.00</h3></article>
-            <article class="stat-card"><p>Net this month</p><h3 id="payrollNetMonth">R 0.00</h3></article>
-            <article class="stat-card"><p>Runs awaiting payment</p><h3 id="payrollApprovedRuns">0</h3></article>
-          </div>
-
-          <div class="two-col-grid payroll-workspace-grid">
-            <section class="card super-workspace-surface-card">
-              <div class="card-head super-workspace-section-head">
-                <div>
-                  <h2>Add payroll employee</h2>
-                  <p class="meta-line super-workspace-summary">Store pay details used to build monthly runs.</p>
-                </div>
-              </div>
-              <form id="payrollEmployeeForm" class="form-grid payroll-form-grid">
-                <label class="field field-wide"><span>Pull from member / volunteer</span><select id="payrollEmployeeMemberSelect"><option value="">Type manually</option></select></label>
-                <label class="field"><span>Name</span><input id="payrollEmployeeNameInput" type="text" placeholder="Full name" required /></label>
-                <label class="field"><span>Role</span><input id="payrollEmployeeRoleInput" type="text" placeholder="Pastor, admin assistant" /></label>
-                <label class="field"><span>Monthly salary / stipend</span><input id="payrollEmployeeSalaryInput" type="number" min="0" step="0.01" placeholder="7500" required /></label>
-                <label class="field"><span>Pay type</span><select id="payrollEmployeePayTypeSelect"><option value="MONTHLY">Monthly</option><option value="STIPEND">Stipend</option><option value="HOURLY">Hourly</option></select></label>
-                <label class="field"><span>ID number</span><input id="payrollEmployeeIdNumberInput" type="text" placeholder="South African ID" /></label>
-                <label class="field"><span>Date of birth</span><input id="payrollEmployeeDobInput" type="date" /></label>
-                <label class="field"><span>Tax number</span><input id="payrollEmployeeTaxNumberInput" type="text" placeholder="SARS tax number" /></label>
-                <label class="field"><span>UIF number</span><input id="payrollEmployeeUifNumberInput" type="text" placeholder="UIF reference" /></label>
-                <label class="field"><span>Medical dependants</span><input id="payrollEmployeeMedicalDependantsInput" type="number" min="0" step="1" value="0" /></label>
-                <label class="field"><span>Retirement deduction</span><input id="payrollEmployeeRetirementInput" type="number" min="0" step="0.01" value="0" /></label>
-                <label class="field"><span>Email</span><input id="payrollEmployeeEmailInput" type="email" placeholder="person@church.org" /></label>
-                <label class="field"><span>Phone</span><input id="payrollEmployeePhoneInput" type="tel" placeholder="0712345678" /></label>
-                <label class="field"><span>Bank</span><input id="payrollEmployeeBankNameInput" type="text" placeholder="Bank name" /></label>
-                <label class="field"><span>Account holder</span><input id="payrollEmployeeBankHolderInput" type="text" placeholder="Account holder" /></label>
-                <label class="field"><span>Account number</span><input id="payrollEmployeeBankAccountInput" type="text" placeholder="Bank account number" /></label>
-                <label class="field"><span>Branch code</span><input id="payrollEmployeeBankBranchInput" type="text" placeholder="Branch code" /></label>
-                <label class="field payroll-check-field"><input id="payrollEmployeePayeExemptInput" type="checkbox" /><span>PAYE exempt</span></label>
-                <label class="field payroll-check-field"><input id="payrollEmployeeUifExemptInput" type="checkbox" /><span>UIF exempt</span></label>
-                <label class="field payroll-check-field"><input id="payrollEmployeeSdlExemptInput" type="checkbox" /><span>SDL exempt</span></label>
-                <button id="savePayrollEmployeeBtn" class="btn primary" type="submit">Save employee</button>
-              </form>
-            </section>
-
-            <section class="card super-workspace-surface-card">
-              <div class="card-head super-workspace-section-head">
-                <div>
-                  <h2>Create pay run</h2>
-                  <p class="meta-line super-workspace-summary">Uses active employees and their salary values. You can edit employees before generating.</p>
-                </div>
-              </div>
-              <form id="payrollRunForm" class="form-grid payroll-form-grid">
-                <label class="field"><span>Title</span><input id="payrollRunTitleInput" type="text" placeholder="May 2026 payroll" /></label>
-                <label class="field"><span>Period start</span><input id="payrollPeriodStartInput" type="date" required /></label>
-                <label class="field"><span>Period end</span><input id="payrollPeriodEndInput" type="date" required /></label>
-                <label class="field"><span>Pay date</span><input id="payrollPayDateInput" type="date" required /></label>
-                <label class="field"><span>Notes</span><textarea id="payrollRunNotesInput" rows="3" placeholder="Optional payroll note"></textarea></label>
-                <label class="field payroll-check-field"><input id="payrollSdlEnabledInput" type="checkbox" /><span>Apply SDL 1%</span></label>
-                <button id="createPayrollRunBtn" class="btn primary" type="submit">Create draft run</button>
-              </form>
-            </section>
-          </div>
-
-          <div class="card super-workspace-surface-card">
+          <div id="payrollLockedCard" class="card super-workspace-surface-card hidden">
             <div class="card-head super-workspace-section-head">
               <div>
-                <h2>Payroll employees</h2>
-                <p id="payrollEmployeesMeta" class="meta-line super-workspace-summary">No employees yet.</p>
+                <p class="meta-label">Growth required</p>
+                <h2>Payroll is locked on Starter</h2>
+                <p class="meta-line super-workspace-summary">Upgrade this church to Growth or Church+ to manage employees, pay runs, payslips, EMP201, and tax certificates.</p>
               </div>
-            </div>
-            <div class="table-wrap super-workspace-table-wrap">
-              <table>
-                <thead><tr><th>Name</th><th>Role</th><th>Salary</th><th>Status</th><th>Contact</th><th>Actions</th></tr></thead>
-                <tbody id="payrollEmployeesBody"></tbody>
-              </table>
             </div>
           </div>
 
-          <div class="card super-workspace-surface-card">
-            <div class="card-head super-workspace-section-head">
-              <div>
-                <h2>Pay runs</h2>
-                <p id="payrollRunsMeta" class="meta-line super-workspace-summary">No pay runs yet.</p>
+          <div id="payrollWorkspaceContent">
+            <div class="admin-vessel-stat-grid finance-stat-grid payroll-stat-grid">
+              <article class="stat-card"><p>Active employees</p><h3 id="payrollActiveEmployees">0</h3></article>
+              <article class="stat-card"><p>Gross this month</p><h3 id="payrollGrossMonth">R 0.00</h3></article>
+              <article class="stat-card"><p>Net this month</p><h3 id="payrollNetMonth">R 0.00</h3></article>
+              <article class="stat-card"><p>Runs awaiting payment</p><h3 id="payrollApprovedRuns">0</h3></article>
+            </div>
+
+            <div class="two-col-grid payroll-workspace-grid">
+              <section class="card super-workspace-surface-card">
+                <div class="card-head super-workspace-section-head">
+                  <div>
+                    <h2>Add payroll employee</h2>
+                    <p class="meta-line super-workspace-summary">Store pay details used to build monthly runs.</p>
+                  </div>
+                </div>
+                <form id="payrollEmployeeForm" class="form-grid payroll-form-grid">
+                  <label class="field field-wide"><span>Pull from member / volunteer</span><select id="payrollEmployeeMemberSelect"><option value="">Type manually</option></select></label>
+                  <label class="field"><span>Name</span><input id="payrollEmployeeNameInput" type="text" placeholder="Full name" required /></label>
+                  <label class="field"><span>Role</span><input id="payrollEmployeeRoleInput" type="text" placeholder="Pastor, admin assistant" /></label>
+                  <label class="field"><span>Monthly salary / stipend</span><input id="payrollEmployeeSalaryInput" type="number" min="0" step="0.01" placeholder="7500" required /></label>
+                  <label class="field"><span>Pay type</span><select id="payrollEmployeePayTypeSelect"><option value="MONTHLY">Monthly</option><option value="STIPEND">Stipend</option><option value="HOURLY">Hourly</option></select></label>
+                  <label class="field"><span>ID number</span><input id="payrollEmployeeIdNumberInput" type="text" placeholder="South African ID" /></label>
+                  <label class="field"><span>Date of birth</span><input id="payrollEmployeeDobInput" type="date" /></label>
+                  <label class="field"><span>Tax number</span><input id="payrollEmployeeTaxNumberInput" type="text" placeholder="SARS tax number" /></label>
+                  <label class="field"><span>UIF number</span><input id="payrollEmployeeUifNumberInput" type="text" placeholder="UIF reference" /></label>
+                  <label class="field"><span>Medical dependants</span><input id="payrollEmployeeMedicalDependantsInput" type="number" min="0" step="1" value="0" /></label>
+                  <label class="field"><span>Retirement deduction</span><input id="payrollEmployeeRetirementInput" type="number" min="0" step="0.01" value="0" /></label>
+                  <label class="field"><span>Email</span><input id="payrollEmployeeEmailInput" type="email" placeholder="person@church.org" /></label>
+                  <label class="field"><span>Phone</span><input id="payrollEmployeePhoneInput" type="tel" placeholder="0712345678" /></label>
+                  <label class="field"><span>Bank</span><input id="payrollEmployeeBankNameInput" type="text" placeholder="Bank name" /></label>
+                  <label class="field"><span>Account holder</span><input id="payrollEmployeeBankHolderInput" type="text" placeholder="Account holder" /></label>
+                  <label class="field"><span>Account number</span><input id="payrollEmployeeBankAccountInput" type="text" placeholder="Bank account number" /></label>
+                  <label class="field"><span>Branch code</span><input id="payrollEmployeeBankBranchInput" type="text" placeholder="Branch code" /></label>
+                  <label class="field payroll-check-field"><input id="payrollEmployeePayeExemptInput" type="checkbox" /><span>PAYE exempt</span></label>
+                  <label class="field payroll-check-field"><input id="payrollEmployeeUifExemptInput" type="checkbox" /><span>UIF exempt</span></label>
+                  <label class="field payroll-check-field"><input id="payrollEmployeeSdlExemptInput" type="checkbox" /><span>SDL exempt</span></label>
+                  <button id="savePayrollEmployeeBtn" class="btn primary" type="submit">Save employee</button>
+                </form>
+              </section>
+
+              <section class="card super-workspace-surface-card">
+                <div class="card-head super-workspace-section-head">
+                  <div>
+                    <h2>Create pay run</h2>
+                    <p class="meta-line super-workspace-summary">Uses active employees and their salary values. You can edit employees before generating.</p>
+                  </div>
+                </div>
+                <form id="payrollRunForm" class="form-grid payroll-form-grid">
+                  <label class="field"><span>Title</span><input id="payrollRunTitleInput" type="text" placeholder="May 2026 payroll" /></label>
+                  <label class="field"><span>Period start</span><input id="payrollPeriodStartInput" type="date" required /></label>
+                  <label class="field"><span>Period end</span><input id="payrollPeriodEndInput" type="date" required /></label>
+                  <label class="field"><span>Pay date</span><input id="payrollPayDateInput" type="date" required /></label>
+                  <label class="field"><span>Notes</span><textarea id="payrollRunNotesInput" rows="3" placeholder="Optional payroll note"></textarea></label>
+                  <label class="field payroll-check-field"><input id="payrollSdlEnabledInput" type="checkbox" /><span>Apply SDL 1%</span></label>
+                  <button id="createPayrollRunBtn" class="btn primary" type="submit">Create draft run</button>
+                </form>
+              </section>
+            </div>
+
+            <div class="card super-workspace-surface-card">
+              <div class="card-head super-workspace-section-head">
+                <div>
+                  <h2>Payroll employees</h2>
+                  <p id="payrollEmployeesMeta" class="meta-line super-workspace-summary">No employees yet.</p>
+                </div>
               </div>
-              <div class="button-row compact">
-                <button id="generateEmp201Btn" class="btn ghost" type="button">Generate EMP201</button>
-                <button id="generateTaxCertificatesBtn" class="btn ghost" type="button">Generate tax certificates</button>
+              <div class="table-wrap super-workspace-table-wrap">
+                <table>
+                  <thead><tr><th>Name</th><th>Role</th><th>Salary</th><th>Status</th><th>Contact</th><th>Actions</th></tr></thead>
+                  <tbody id="payrollEmployeesBody"></tbody>
+                </table>
               </div>
             </div>
-            <div class="table-wrap super-workspace-table-wrap">
-              <table>
-                <thead><tr><th>Run</th><th>Period</th><th>Gross</th><th>Deductions</th><th>Net</th><th>Status</th><th>Actions</th></tr></thead>
-                <tbody id="payrollRunsBody"></tbody>
-              </table>
+
+            <div class="card super-workspace-surface-card">
+              <div class="card-head super-workspace-section-head">
+                <div>
+                  <h2>Pay runs</h2>
+                  <p id="payrollRunsMeta" class="meta-line super-workspace-summary">No pay runs yet.</p>
+                </div>
+                <div class="button-row compact">
+                  <button id="generateEmp201Btn" class="btn ghost" type="button">Generate EMP201</button>
+                  <button id="generateTaxCertificatesBtn" class="btn ghost" type="button">Generate tax certificates</button>
+                </div>
+              </div>
+              <div class="table-wrap super-workspace-table-wrap">
+                <table>
+                  <thead><tr><th>Run</th><th>Period</th><th>Gross</th><th>Deductions</th><th>Net</th><th>Status</th><th>Actions</th></tr></thead>
+                  <tbody id="payrollRunsBody"></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
@@ -4268,6 +4280,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260528tiergates1"></script>
+  <script src="/admin/app.js?v=20260528payrolllock1"></script>
 </body>
 </html>
