@@ -10230,9 +10230,14 @@
     if (el.platformTierFeaturesMeta) {
       const tier = state.portalSettings?.platformTier || {};
       const features = Array.isArray(tier.features) ? tier.features : [];
+      const capacity = state.portalSettings?.memberCapacity || {};
+      const capLimit = capacity?.limit || tier?.memberLimit || {};
+      const capLabel = capLimit?.label || (capLimit?.max ? `up to ${formatCount(capLimit.max)} members` : "");
+      const capCount = Number.isFinite(Number(capacity?.count)) ? `${formatCount(capacity.count)} current member(s)` : "";
+      const capacityText = capLabel ? `Member capacity: ${capLabel}${capCount ? ` (${capCount})` : ""}. ` : "";
       el.platformTierFeaturesMeta.textContent = features.length
-        ? `${tier.label || label} features: ${features.join(", ")}.`
-        : `${label} features are managed by Churpay.`;
+        ? `${capacityText}${tier.label || label} features: ${features.join(", ")}.`
+        : `${capacityText}${label} features are managed by Churpay.`;
     }
   }
 

@@ -29,8 +29,8 @@ const PLATFORM_FEE_TIERS = Object.freeze([
     pct: 0.015,
     fee: "R2.50 + 1.5%",
     example: "R4.00 on R100",
-    features: "Basic giving records, QR links, receipts, member directory, simple finance overview, basic statements, projects, and church jobs.",
-    featureList: ["Basic giving records", "QR links", "Receipts", "Member directory", "Simple finance overview", "Projects", "Church jobs"],
+    features: "For churches with 0-99 members: basic giving records, QR links, receipts, member directory, simple finance overview, basic statements, projects, and church jobs.",
+    featureList: ["0-99 members", "Basic giving records", "QR links", "Receipts", "Member directory", "Simple finance overview", "Projects", "Church jobs"],
   },
   {
     plan: "Growth",
@@ -41,8 +41,8 @@ const PLATFORM_FEE_TIERS = Object.freeze([
     pct: 0.0125,
     fee: "R2.50 + 1.25%",
     example: "R3.75 on R100",
-    features: "Everything in Starter, plus Church Life, communications, payroll, cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts.",
-    featureList: ["Everything in Starter", "Church Life", "Comms", "Payroll", "Cash and expenses", "Recurring giving", "Statements and budgets"],
+    features: "For churches with 100-499 members: everything in Starter, plus Church Life, communications, payroll, cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts.",
+    featureList: ["100-499 members", "Everything in Starter", "Church Life", "Comms", "Payroll", "Cash and expenses", "Recurring giving", "Statements and budgets"],
   },
   {
     plan: "Church+",
@@ -53,8 +53,8 @@ const PLATFORM_FEE_TIERS = Object.freeze([
     pct: 0.01,
     fee: "R2.50 + 1%",
     example: "R3.50 on R100",
-    features: "Everything in Growth, plus governance and compliance controls for growing churches with pledges, Section 18A, audit history, advanced exports, larger limits, priority onboarding, and priority support.",
-    featureList: ["Everything in Growth", "Pledge tracking", "Section 18A", "Audit history", "Advanced exports", "Larger limits", "Priority support"],
+    features: "For churches with 500+ members: everything in Growth, plus governance and compliance controls with pledges, Section 18A, audit history, advanced exports, higher messaging allowance, priority onboarding, and priority support.",
+    featureList: ["500+ members", "Everything in Growth", "Pledge tracking", "Section 18A", "Audit history", "Advanced exports", "Higher messaging", "Priority support"],
   },
 ]);
 const DEFAULT_BOOK_DEMO_TIME_SLOTS = Object.freeze([
@@ -1112,11 +1112,11 @@ const GROWTH_MODULE_SPOTLIGHT = HOME_MODULE_RAIL.filter((module) =>
 const HOME_FAQS = [
   {
     question: "Which ChurPay tier should our church choose?",
-    answer: "Starter is for simple giving, projects, and church jobs. Growth includes Starter and adds the church operating system: Church Life, communications, payroll, cash and expenses, recurring giving, statements, and budgets. Church+ includes Growth and adds governance, compliance, larger limits, priority onboarding, and priority support.",
+    answer: "Starter is for churches with 0-99 members that need simple giving, projects, and church jobs. Growth is for 100-499 members and adds the church operating system: Church Life, communications, payroll, cash and expenses, recurring giving, statements, and budgets. Church+ is for 500+ members and adds governance, compliance, higher messaging allowance, priority onboarding, and priority support.",
   },
   {
     question: "What changes between Starter, Growth, and Church+?",
-    answer: "The tiers build on each other. Starter is R2.50 + 1.5%, Growth includes Starter at R2.50 + 1.25%, and Church+ includes Growth at R2.50 + 1%.",
+    answer: "The tiers build on each other. Starter supports 0-99 members at R2.50 + 1.5%, Growth supports 100-499 members at R2.50 + 1.25%, and Church+ supports 500+ members at R2.50 + 1%.",
   },
   {
     question: "Is our money safe?",
@@ -1124,7 +1124,7 @@ const HOME_FAQS = [
   },
   {
     question: "Can we move to another tier later?",
-    answer: "Yes. A church can start with Starter or Growth and move up when the team, reporting, compliance, support, or onboarding needs grow. Moving up keeps the previous tier features and adds the next tier.",
+    answer: "Yes. A church can start with Starter or Growth and move up when membership, reporting, compliance, support, or onboarding needs grow. Moving up keeps the previous tier features and adds the next tier.",
   },
   {
     question: "Do members need to download an app?",
@@ -1501,7 +1501,7 @@ const VESSEL_GIVING_FEATURES = [
 const VESSEL_FAQS = [
   {
     question: "How do Starter, Growth, and Church+ differ?",
-    answer: "Starter covers basic giving records, QR links, receipts, members, simple finance, basic statements, projects, and church jobs. Growth includes Starter and adds Church Life, communications, payroll, cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts. Church+ includes Growth and adds governance and compliance controls like pledges, Section 18A, audit history, advanced exports, larger limits, priority onboarding, and priority support.",
+    answer: "Starter covers 0-99 members with basic giving records, QR links, receipts, simple finance, basic statements, projects, and church jobs. Growth covers 100-499 members and adds Church Life, communications, payroll, cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts. Church+ covers 500+ members and adds governance and compliance controls like pledges, Section 18A, audit history, advanced exports, higher messaging allowance, priority onboarding, and priority support.",
   },
   {
     question: "Do members use the website?",
@@ -1513,7 +1513,7 @@ const VESSEL_FAQS = [
   },
   {
     question: "Can we start with giving and upgrade later?",
-    answer: "Yes. Churches can start with Starter or Growth and move to Church+ when they need larger limits, governance, compliance, stronger support, or priority onboarding.",
+    answer: "Yes. Churches can start with Starter or Growth and move to Church+ when their member count grows, or when they need governance, compliance, stronger support, or priority onboarding.",
   },
   {
     question: "Is ChurPay built for South African churches?",
@@ -2370,8 +2370,8 @@ function VesselMarketingPage({ initialSection = "" }) {
                 title: "ChurPay Starter",
                 kicker: "Free monthly plan",
                 fee: "R2.50 + 1.5%",
-                copy: "Basic giving for churches that want QR links, receipts, member records, a simple finance overview, projects, and church jobs.",
-                features: ["Giving app", "QR links", "Receipts", "Member directory", "Projects", "Church jobs"],
+                copy: "Basic giving for churches with 0-99 members that want QR links, receipts, member records, a simple finance overview, projects, and church jobs.",
+                features: ["0-99 members", "Giving app", "QR links", "Receipts", "Member directory", "Projects", "Church jobs"],
                 cta: "Open ChurPay",
                 href: ADMIN_PORTAL_URL,
               },
@@ -2379,8 +2379,8 @@ function VesselMarketingPage({ initialSection = "" }) {
                 title: "ChurPay Growth",
                 kicker: "R499/mo after trial",
                 fee: "R2.50 + 1.25%",
-                copy: "Everything in Starter, plus the church operating system for Church Life, comms, payroll, recurring giving, statements, budgets, care, attendance, and broadcasts.",
-                features: ["Everything in Starter", "Church Life", "Comms", "Payroll", "Recurring giving", "Statements and budgets", "Care and attendance"],
+                copy: "Everything in Starter, plus the church operating system for churches with 100-499 members: Church Life, comms, payroll, recurring giving, statements, budgets, care, attendance, and broadcasts.",
+                features: ["100-499 members", "Everything in Starter", "Church Life", "Comms", "Payroll", "Recurring giving", "Statements and budgets", "Care and attendance"],
                 cta: "Start 30-Day Trial",
                 to: "/onboarding",
                 featured: true,
@@ -2389,8 +2389,8 @@ function VesselMarketingPage({ initialSection = "" }) {
                 title: "ChurPay Church+",
                 kicker: "For larger ministry teams",
                 fee: "R2.50 + 1%",
-                copy: "Everything in Growth, plus governance and compliance controls for pledges, Section 18A, audit history, advanced exports, larger limits, priority onboarding, and priority support.",
-                features: ["Everything in Growth", "Pledges", "Section 18A", "Audit history", "Advanced exports", "Priority support", "Larger limits"],
+                copy: "Everything in Growth, plus 500+ member capacity, governance and compliance controls for pledges, Section 18A, audit history, advanced exports, priority onboarding, and priority support.",
+                features: ["500+ members", "Everything in Growth", "Pledges", "Section 18A", "Audit history", "Advanced exports", "Priority support"],
                 cta: "Talk to ChurPay",
                 to: "/contact",
               },

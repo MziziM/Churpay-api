@@ -70,6 +70,11 @@ import {
   platformTierSupportsChurchPlusFinance,
   serializePlatformTierEntitlements,
 } from "./platform-features.js";
+import {
+  assertChurchCanAddMember,
+  isMemberCapacityLimitError,
+  readChurchMemberCapacity,
+} from "./platform-member-limits.js";
 import { addBusinessDays } from "./payouts.js";
 import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage } from "./messaging-router.js";
@@ -86,6 +91,14 @@ const router = express.Router();
 const isProduction = (process.env.NODE_ENV || "").toLowerCase() === "production";
 const isAdminRole = (role) => role === "admin" || role === "super";
 const hostedPaystackGrowthPlanCache = new Map();
+
+function sendMemberCapacityError(res, err) {
+  return res.status(Number(err?.statusCode || 402)).json({
+    error: err?.message || "This church has reached its member limit.",
+    code: "MEMBER_LIMIT_REACHED",
+    memberCapacity: err?.memberCapacity || null,
+  });
+}
 const STATEMENT_IMPORT_READY_TYPES = new Set(["GIVING_INCOME", "OTHER_INCOME", "EXPENSE"]);
 const STATEMENT_IMPORT_MAX_FILE_BYTES = 12 * 1024 * 1024;
 const ADMIN_PORTAL_TABS = [
@@ -3903,6 +3916,11 @@ function normalizeMemberImportExecutionError(err) {
     "row must include",
     "existing member could not be loaded",
     "duplicate match could not be resolved",
+    "member_limit_reached",
+    "supports 0-99 members",
+    "supports 100-499 members",
+    "upgrade to growth",
+    "upgrade to church+",
   ];
   const lowered = message.toLowerCase();
   if (safeClientPatterns.some((item) => lowered.includes(String(item).toLowerCase()))) {
@@ -3924,6 +3942,7 @@ async function createChurchMemberFromImportRow({
   if (!fullName) throw new Error("fullName is required when creating a member.");
 
   return db.tx(async (t) => {
+    await assertChurchCanAddMember(t, churchId);
     const created = await t.one(
       `
       insert into members (
@@ -13945,6 +13964,7 @@ router.get("/admin/portal-settings", requireStaff, async (req, res) => {
     const prayerPolicy = serializePrayerPolicyForResponse(access.settings || {});
     const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
     const platformTier = serializePlatformTierEntitlements(platformFee.tierCode);
+    const memberCapacity = await readChurchMemberCapacity(db, churchId);
 
     return res.json({
       ok: true,
@@ -13960,6 +13980,7 @@ router.get("/admin/portal-settings", requireStaff, async (req, res) => {
         pct: platformFee.pct,
       },
       platformTier,
+      memberCapacity,
     });
   } catch (err) {
     console.error("[admin/portal-settings] GET error", err?.message || err, err?.stack);
@@ -23498,6 +23519,7 @@ router.post(
         resolvedFollowups,
       });
     } catch (err) {
+      if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Church Life check-ins are not available yet. Run migrations and retry." });
       }
@@ -23795,6 +23817,7 @@ router.post(
         },
       });
     } catch (err) {
+      if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
       if (err?.code === "23505") {
         const details = `${String(err?.constraint || "")} ${String(err?.detail || "")}`.toLowerCase();
         if (details.includes("email")) {
@@ -28710,6 +28733,7 @@ router.post(
         },
       });
     } catch (err) {
+      if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
       if (err?.code === "23505") {
         return res.status(409).json({ error: "This child is already linked to the selected parent." });
       }
@@ -29510,6 +29534,7 @@ router.post("/church-life/household/children", requireAuth, requireChurchGrowthA
       },
     });
   } catch (err) {
+    if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
     if (err?.code === "23505") {
       return res.status(409).json({ error: "This child is already linked to your profile." });
     }
@@ -41126,6 +41151,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
       `,
       params
     );
+    const memberCapacity = await readChurchMemberCapacity(db, churchId);
 
     const rows = await db.manyOrNone(
       `
@@ -41151,7 +41177,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
 
     res.json({
       members: rows,
-      meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+      meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length, memberCapacity },
     });
   } catch (err) {
     if (err?.code === "42P01") {

@@ -43,6 +43,7 @@ import {
   serializePlatformTierCatalog,
   serializePlatformTierEntitlements,
 } from "./platform-features.js";
+import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
 
 const router = express.Router();
 
@@ -53,6 +54,14 @@ const CHURCH_OPERATIONS_MANUAL_STATUS_VALUES = new Set(["PAST_DUE", "GRACE", "CA
 const CHURCH_OPERATIONS_PLAN_DEFAULT = "churpay_growth_monthly_499";
 const CHURCH_OPERATIONS_PRICE_CENTS_DEFAULT = 49900;
 const CHURCH_OPERATIONS_CURRENCY_DEFAULT = "ZAR";
+
+function memberCapacityResponse(res, err) {
+  return res.status(Number(err?.statusCode || 402)).json({
+    error: err?.message || "This church has reached its member limit.",
+    code: "MEMBER_LIMIT_REACHED",
+    memberCapacity: err?.memberCapacity || null,
+  });
+}
 const PLATFORM_FEE_TIER_INPUT_ALIASES = new Map([
   ["STARTER", "STARTER"],
   ["GROWTH", "GROWTH"],
@@ -1377,6 +1386,9 @@ async function createOrPromoteAdminMember(
   );
 
   if (existing) {
+    if (String(existing.church_id || "") !== String(churchId || "")) {
+      await assertChurchCanAddMember(t, churchId);
+    }
     const updateSet = [
       `full_name = coalesce(nullif($2, ''), full_name)`,
       `phone = coalesce(nullif($3, ''), phone)`,
@@ -1417,6 +1429,7 @@ async function createOrPromoteAdminMember(
     };
   }
 
+  await assertChurchCanAddMember(t, churchId);
   const temporaryPassword = passwordHash ? null : makeTemporaryPassword();
   const finalPasswordHash = passwordHash || (await bcrypt.hash(temporaryPassword, 10));
   const insertColumns = ["full_name", "phone", "email", "password_hash", "role", "church_id", "created_at", "updated_at"];
@@ -5084,6 +5097,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
 
     return res.json({ ...result, email });
   } catch (err) {
+    if (isMemberCapacityLimitError(err)) return memberCapacityResponse(res, err);
     if (String(err?.code || "") === "PAYFAST_CREDENTIAL_ENCRYPTION_KEY_MISSING") {
       return res.status(500).json({ error: "Server misconfigured: payment credential encryption key missing" });
     }
@@ -5474,6 +5488,7 @@ router.post("/churches/:churchId/admins/invite", requireSuperOwner, async (req, 
       church,
     });
   } catch (err) {
+    if (isMemberCapacityLimitError(err)) return memberCapacityResponse(res, err);
     if (String(err?.message || "").toLowerCase().includes("required")) {
       return res.status(400).json({ error: err.message });
     }

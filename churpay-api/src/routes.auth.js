@@ -29,6 +29,7 @@ import {
   superTwoFactorEnabled,
   verifyLoginTwoFactorChallenge,
 } from "./login-two-factor.js";
+import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
 
 const router = express.Router();
 const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
@@ -40,6 +41,14 @@ const REQUIRED_CHURCH_FUNDS = [
   { code: "general", name: "General Offering" },
   { code: "tithe", name: "Tithe" },
 ];
+
+function sendMemberCapacityError(res, err) {
+  return res.status(Number(err?.statusCode || 402)).json({
+    error: err?.message || "This church has reached its member limit.",
+    code: "MEMBER_LIMIT_REACHED",
+    memberCapacity: err?.memberCapacity || null,
+  });
+}
 
 function normalizeEmail(email) {
   if (!email) return null;
@@ -1245,6 +1254,9 @@ async function createAuthMember({
   cookieConsentVersion = null,
 }) {
   try {
+    if (church_id) {
+      await assertChurchCanAddMember(db, church_id);
+    }
     const columns = await getMembersTableColumns();
     const insertColumns = ["full_name", "phone", "email", "password_hash", "role", "church_id"];
     const values = [full_name, normalizedPhone, normalizedEmail, password_hash, "member", church_id];
@@ -2151,6 +2163,7 @@ router.post("/register", async (req, res) => {
     const token = signUserToken(row);
     return res.status(claimedProfile ? 200 : 201).json({ token, profile, member: profile, claimedProfile });
   } catch (err) {
+    if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
     if (isUniqueViolation(err)) {
       return res.status(409).json({ error: "Phone or email already registered" });
     }
@@ -2414,6 +2427,7 @@ router.post("/google/member", async (req, res) => {
       existingAccount: false,
     });
   } catch (err) {
+    if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
     if (err?.statusCode) {
       const payload = { error: err.message || "Google sign-in failed" };
       if (err?.code) payload.code = err.code;
@@ -3159,6 +3173,10 @@ router.post("/profile/church", requireAuth, async (req, res) => {
     const church = await db.oneOrNone("select id, name, join_code from churches where upper(join_code)=upper($1)", [joinCode]);
     if (!church) return res.status(404).json({ error: "Invalid join code" });
 
+    const currentMember = await fetchMember(req.user.id);
+    if (String(currentMember?.church_id || "") !== String(church.id || "")) {
+      await assertChurchCanAddMember(db, church.id);
+    }
     await db.none("update members set church_id=$1, updated_at=now() where id=$2", [church.id, req.user.id]);
 
     const fresh = await fetchMember(req.user.id);
@@ -3169,6 +3187,7 @@ router.post("/profile/church", requireAuth, async (req, res) => {
     const scope = toOrganizationPayload(church);
     res.json({ ok: true, token, profile, member: profile, ...scope });
   } catch (err) {
+    if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
     console.error("[profile/church]", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
   }

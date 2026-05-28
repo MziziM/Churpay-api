@@ -4,8 +4,9 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
   STARTER: Object.freeze({
     code: "STARTER",
     label: "Starter",
-    summary: "Basic giving records and simple finance for churches starting with Churpay.",
+    summary: "Basic giving records and simple finance for churches with up to 99 members.",
     features: Object.freeze([
+      "0-99 members",
       "Basic giving records",
       "QR giving links",
       "Receipts",
@@ -19,8 +20,9 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
   GROWTH: Object.freeze({
     code: "GROWTH",
     label: "Growth",
-    summary: "Everything in Starter, plus day-to-day church operations, payroll, communications, and working finance controls.",
+    summary: "Everything in Starter, plus day-to-day operations for churches with 100-499 members.",
     features: Object.freeze([
+      "100-499 members",
       "Everything in Starter",
       "Edit and void expenses",
       "Cash giving verification",
@@ -42,15 +44,16 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
   CHURCH_PLUS: Object.freeze({
     code: "CHURCH_PLUS",
     label: "Church+",
-    summary: "Everything in Growth, plus governance, compliance, and scale controls for larger church teams.",
+    summary: "Everything in Growth, plus governance, compliance, and capacity for churches with 500+ members.",
     features: Object.freeze([
+      "500+ members",
       "Everything in Growth",
       "Pledge and commitment tracking",
       "Section 18A certificate workflow",
       "Expense audit history",
       "Governance review tools",
       "Advanced finance exports",
-      "Larger operating limits",
+      "Higher messaging allowance",
       "Priority onboarding",
       "Priority support",
     ]),
@@ -75,6 +78,12 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
 
 const PLATFORM_TIER_ORDER = Object.freeze(["STARTER", "GROWTH", "CHURCH_PLUS", "ENTERPRISE"]);
 const VISIBLE_PLATFORM_TIER_ORDER = Object.freeze(["STARTER", "GROWTH", "CHURCH_PLUS"]);
+export const PLATFORM_TIER_MEMBER_LIMITS = Object.freeze({
+  STARTER: Object.freeze({ min: 0, max: 99, label: "0-99 members", upgradeTo: "Growth" }),
+  GROWTH: Object.freeze({ min: 100, max: 499, label: "100-499 members", upgradeTo: "Church+" }),
+  CHURCH_PLUS: Object.freeze({ min: 500, max: null, label: "500+ members", upgradeTo: null }),
+  ENTERPRISE: Object.freeze({ min: 500, max: null, label: "500+ members", upgradeTo: null }),
+});
 
 export function platformTierRank(value) {
   const tierCode = normalizePlatformFeeTierCode(value);
@@ -102,6 +111,11 @@ export function platformTierSupportsChurchPlusFinance(value) {
   return platformTierAtLeast(value, "CHURCH_PLUS");
 }
 
+export function readPlatformTierMemberLimit(value) {
+  const tierCode = normalizePlatformFeeTierCode(value);
+  return PLATFORM_TIER_MEMBER_LIMITS[tierCode] || PLATFORM_TIER_MEMBER_LIMITS[DEFAULT_PLATFORM_FEE_TIER_CODE];
+}
+
 export function readPlatformTierFeatures(value) {
   const tierCode = normalizePlatformFeeTierCode(value);
   return PLATFORM_TIER_FEATURES[tierCode] || PLATFORM_TIER_FEATURES[DEFAULT_PLATFORM_FEE_TIER_CODE];
@@ -120,6 +134,7 @@ export function serializePlatformTierCatalog(activeTierValue = DEFAULT_PLATFORM_
       label: featureTier.label,
       summary: featureTier.summary,
       feeDisplay: feeTier?.display || "",
+      memberLimit: readPlatformTierMemberLimit(tierCode),
       active: tierCode === activeTierCode,
       features: [...featureTier.features],
     };
@@ -134,6 +149,7 @@ export function serializePlatformTierEntitlements(activeTierValue = DEFAULT_PLAT
     label: tier.label,
     summary: tier.summary,
     feeDisplay: feeTier?.display || "",
+    memberLimit: readPlatformTierMemberLimit(tier.code),
     features: [...tier.features],
     entitlements: {
       churchLife: platformTierSupportsChurchLife(tier.code),
