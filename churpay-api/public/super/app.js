@@ -3316,6 +3316,18 @@
         row.append(strong, document.createTextNode(` ${value || "-"}`));
         container.appendChild(row);
       };
+      const createHistorySection = () => {
+        const details = document.createElement("details");
+        details.className = "onboarding-history";
+        const summary = document.createElement("summary");
+        summary.textContent = "Historical onboarding snapshot";
+        const body = document.createElement("div");
+        body.className = "meta-stack meta-stack-sm";
+        details.append(summary, body);
+        return { details, body };
+      };
+      let churchHistory = null;
+      let churchOriginalTarget = churchFragment;
       if (currentChurch) {
         appendMetaRow(churchFragment, "Current live church", currentChurch.name || "-");
         appendMetaRow(churchFragment, "Current join code", currentChurch.joinCode || "-");
@@ -3373,28 +3385,29 @@
             appendMetaRow(churchFragment, `Current account ${idx + 1}`, `${labelParts.join(" | ")}${suffix}`);
           });
         }
-        appendMetaRow(churchFragment, "Original request", "Historical onboarding snapshot below");
+        churchHistory = createHistorySection();
+        churchOriginalTarget = churchHistory.body;
       }
-      appendMetaRow(churchFragment, "Name", request.churchName || "-");
-      appendMetaRow(churchFragment, "Requested join code", request.requestedJoinCode || "-");
-      appendMetaRow(churchFragment, "Address", [request.churchAddressLine1, request.churchAddressLine2].filter(Boolean).join(", ") || "-");
+      appendMetaRow(churchOriginalTarget, "Name", request.churchName || "-");
+      appendMetaRow(churchOriginalTarget, "Requested join code", request.requestedJoinCode || "-");
+      appendMetaRow(churchOriginalTarget, "Address", [request.churchAddressLine1, request.churchAddressLine2].filter(Boolean).join(", ") || "-");
       appendMetaRow(
-        churchFragment,
+        churchOriginalTarget,
         "City / province",
         [request.churchCity, request.churchProvince, request.churchPostalCode].filter(Boolean).join(", ") || "-"
       );
-      appendMetaRow(churchFragment, "Country", request.churchCountry || "-");
-      appendMetaRow(churchFragment, "Church contact", request.churchContactName || "-");
-      appendMetaRow(churchFragment, "Church contact phone", request.churchContactPhone || "-");
-      appendMetaRow(churchFragment, "Church contact email", request.churchContactEmail || "-");
-      appendMetaRow(churchFragment, "Pastor", request.pastorFullName || "-");
-      appendMetaRow(churchFragment, "Pastor phone", request.pastorPhone || "-");
-      appendMetaRow(churchFragment, "Pastor email", request.pastorEmail || "-");
-      appendMetaRow(churchFragment, "Approved church ID", request.approvedChurchId || "-");
-      appendMetaRow(churchFragment, "Selected plan", subscriptionPlan);
-      appendMetaRow(churchFragment, "Launch funds", launchFunds);
+      appendMetaRow(churchOriginalTarget, "Country", request.churchCountry || "-");
+      appendMetaRow(churchOriginalTarget, "Church contact", request.churchContactName || "-");
+      appendMetaRow(churchOriginalTarget, "Church contact phone", request.churchContactPhone || "-");
+      appendMetaRow(churchOriginalTarget, "Church contact email", request.churchContactEmail || "-");
+      appendMetaRow(churchOriginalTarget, "Pastor", request.pastorFullName || "-");
+      appendMetaRow(churchOriginalTarget, "Pastor phone", request.pastorPhone || "-");
+      appendMetaRow(churchOriginalTarget, "Pastor email", request.pastorEmail || "-");
+      appendMetaRow(churchOriginalTarget, "Approved church ID", request.approvedChurchId || "-");
+      appendMetaRow(churchOriginalTarget, "Selected plan", subscriptionPlan);
+      appendMetaRow(churchOriginalTarget, "Launch funds", launchFunds);
       appendMetaRow(
-        churchFragment,
+        churchOriginalTarget,
         "Payment setup",
         bankAccounts.length
           ? "Direct settlement requested - connect/verify Paystack after approval"
@@ -3412,14 +3425,15 @@
             acct.accountType ? `Type: ${String(acct.accountType)}` : "",
           ].filter(Boolean);
           const suffix = acct.isPrimary ? " (primary)" : "";
-          appendMetaRow(churchFragment, `Account ${idx + 1}`, `${labelParts.join(" | ")}${suffix}`);
+          appendMetaRow(churchOriginalTarget, `Account ${idx + 1}`, `${labelParts.join(" | ")}${suffix}`);
         });
       } else {
-        appendMetaRow(churchFragment, "Bank accounts", "-");
+        appendMetaRow(churchOriginalTarget, "Bank accounts", "-");
       }
-      appendMetaRow(churchFragment, "CIPC document", `${cipcName}${cipcBytes}`);
-      appendMetaRow(churchFragment, "Bank proof", `${bankName}${bankBytes}`);
-      appendMetaRow(churchFragment, "Bank proof freshness", bankProofFreshness);
+      appendMetaRow(churchOriginalTarget, "CIPC document", `${cipcName}${cipcBytes}`);
+      appendMetaRow(churchOriginalTarget, "Bank proof", `${bankName}${bankBytes}`);
+      appendMetaRow(churchOriginalTarget, "Bank proof freshness", bankProofFreshness);
+      if (churchHistory) churchFragment.appendChild(churchHistory.details);
       el.onboardingDetailsChurch.replaceChildren(churchFragment);
     }
 
@@ -3433,6 +3447,18 @@
         row.append(strong, document.createTextNode(` ${value || "-"}`));
         container.appendChild(row);
       };
+      const createHistorySection = () => {
+        const details = document.createElement("details");
+        details.className = "onboarding-history";
+        const summary = document.createElement("summary");
+        summary.textContent = "Historical onboarding snapshot";
+        const body = document.createElement("div");
+        body.className = "meta-stack meta-stack-sm";
+        details.append(summary, body);
+        return { details, body };
+      };
+      let adminHistory = null;
+      let adminOriginalTarget = adminFragment;
       if (currentAdmins.length) {
         currentAdmins.forEach((admin, idx) => {
           appendMetaRow(
@@ -3441,15 +3467,17 @@
             [admin.fullName || "", admin.email || "", admin.phone || ""].filter(Boolean).join(" | ") || "-"
           );
         });
-        appendMetaRow(adminFragment, "Original request", "Historical onboarding snapshot below");
+        adminHistory = createHistorySection();
+        adminOriginalTarget = adminHistory.body;
       }
-      appendMetaRow(adminFragment, "Full name", request.adminFullName || "-");
-      appendMetaRow(adminFragment, "Phone", request.adminPhone || "-");
-      appendMetaRow(adminFragment, "Email", request.adminEmail || "-");
-      appendMetaRow(adminFragment, "Email verified", verifiedEmail);
-      appendMetaRow(adminFragment, "Verified by", request.verifiedBy || "-");
-      appendMetaRow(adminFragment, "Verified at", formatDate(request.verifiedAt));
-      appendMetaRow(adminFragment, "Current review note", currentNote || "-");
+      appendMetaRow(adminOriginalTarget, "Full name", request.adminFullName || "-");
+      appendMetaRow(adminOriginalTarget, "Phone", request.adminPhone || "-");
+      appendMetaRow(adminOriginalTarget, "Email", request.adminEmail || "-");
+      appendMetaRow(adminOriginalTarget, "Email verified", verifiedEmail);
+      appendMetaRow(adminOriginalTarget, "Verified by", request.verifiedBy || "-");
+      appendMetaRow(adminOriginalTarget, "Verified at", formatDate(request.verifiedAt));
+      appendMetaRow(adminOriginalTarget, "Current review note", currentNote || "-");
+      if (adminHistory) adminFragment.appendChild(adminHistory.details);
       el.onboardingDetailsAdmin.replaceChildren(adminFragment);
     }
 

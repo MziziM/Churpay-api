@@ -12796,6 +12796,22 @@ html:not([data-theme="dark"]) #panel-members.super-workspace-panel .super-worksp
 .meta-stack-lg {
   gap: 14px;
 }
+.onboarding-history {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--panel-2) 82%, transparent);
+  padding: 10px 12px;
+}
+.onboarding-history > summary {
+  cursor: pointer;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.onboarding-history[open] > summary {
+  margin-bottom: 10px;
+}
 .dialog-section-head {
   margin: 0 0 10px;
 }
