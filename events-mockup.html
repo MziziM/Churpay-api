@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Churpay — Events (Design Mockup)</title>
+
+<!-- Codec Pro — loaded from local assets (same as the real app) -->
+<style>
+@font-face { font-family:"Codec Pro"; src:url("churpay-web/public/assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("churpay-web/public/assets/fonts/CodecPro-News.ttf") format("truetype"); font-weight:500; font-style:normal; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("churpay-web/public/assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight:700; font-style:normal; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("churpay-web/public/assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight:800; font-style:normal; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("churpay-web/public/assets/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight:900; font-style:normal; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("churpay-web/public/assets/fonts/CodecPro-Ultra.ttf") format("truetype"); font-weight:950; font-style:normal; font-display:swap; }
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --font: "Codec Pro", -apple-system, BlinkMacSystemFont, sans-serif;
+  --teal:   #09a895;
+  --teal-d: #077e6f;
+  --ink:    #000000;
+  --text:   #000000;
+  --muted:  #5f7189;
+  --border: #dbe5f2;
+  --bg:     #f7f9fc;
+  --white:  #ffffff;
+  --shadow: 0 16px 40px rgba(16,35,59,0.08);
+  --r:      14px;
+  --r-lg:   20px;
+}
+
+html { font-family: var(--font); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+
+/* ─── NAV ─── */
+.nav {
+  position: fixed; inset: 0 0 auto; z-index: 100; height: 64px;
+  background: rgba(10,10,10,0.92); backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+}
+.nav-inner {
+  width: min(1280px, calc(100% - 48px)); margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 100%; gap: 24px;
+}
+.nav-logo { height: 28px; width: auto; display: block; }
+.nav-links { display: flex; gap: 28px; list-style: none; }
+.nav-links a {
+  color: rgba(255,255,255,0.6); font-size: 14px; font-weight: 500;
+  text-decoration: none; transition: color 150ms;
+}
+.nav-links a:hover, .nav-links a.active { color: #fff; }
+.nav-cta { display: flex; align-items: center; gap: 10px; }
+.btn-ghost-nav {
+  padding: 9px 18px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.8);
+  font: 600 13px/1 var(--font); text-decoration: none;
+  transition: border-color 150ms, color 150ms;
+}
+.btn-ghost-nav:hover { border-color: rgba(255,255,255,0.5); color: #fff; }
+.btn-primary-nav {
+  padding: 10px 20px; border-radius: 999px;
+  background: var(--teal); color: #fff;
+  font: 700 13px/1 var(--font); text-decoration: none;
+  transition: background 150ms;
+}
+.btn-primary-nav:hover { background: var(--teal-d); }
+
+/* ─── PAGE HERO ─── */
+.page-hero {
+  padding: 130px 0 28px;
+  background: linear-gradient(180deg, rgba(9,168,149,0.06) 0%, transparent 100%);
+  border-bottom: 1px solid var(--border);
+}
+.page-hero-inner { width: min(1280px, calc(100% - 48px)); margin: 0 auto; }
+.page-kicker {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--teal); margin-bottom: 14px;
+}
+.page-kicker::before { content:''; width: 18px; height: 2px; background: var(--teal); border-radius: 2px; }
+.page-hero h1 {
+  font-weight: 900; font-size: clamp(48px, 7vw, 90px);
+  line-height: 0.94; letter-spacing: -0.04em; color: var(--ink);
+  max-width: 680px;
+}
+.page-hero h1 em { font-style: normal; color: var(--teal); }
+.page-hero-sub {
+  margin-top: 16px; font-size: 16px; font-weight: 500; line-height: 1.6;
+  color: var(--muted); max-width: 440px;
+}
+
+/* ─── CAROUSEL ─── */
+.carousel-section { background: var(--ink); }
+
+.carousel-wrap {
+  position: relative;
+  height: clamp(520px, 72vh, 820px);
+  overflow: hidden;
+  background: #050a08;
+}
+
+.carousel-slide {
+  display: none;
+  position: absolute; inset: 0;
+  overflow: hidden;
+}
+.carousel-slide.is-active { display: block; }
+
+.slide-poster {
+  position: absolute; inset: 0; z-index: 0;
+  display: grid; place-items: center;
+}
+.slide-poster img { width:100%; height:100%; object-fit:cover; display:block; }
+.slide-poster-fallback {
+  width:100%; height:100%; display:grid; place-items:center;
+}
+
+/* Slide background gradients */
+.slide-bg-1 {
+  background: radial-gradient(ellipse at 20% 30%, rgba(9,168,149,0.28) 0%, transparent 55%),
+              linear-gradient(145deg, #071a17 0%, #030d0b 100%);
+}
+.slide-bg-2 {
+  background: radial-gradient(ellipse at 70% 20%, rgba(80,40,180,0.22) 0%, transparent 55%),
+              linear-gradient(145deg, #0e0718 0%, #060310 100%);
+}
+.slide-bg-3 {
+  background: radial-gradient(ellipse at 40% 70%, rgba(180,90,20,0.2) 0%, transparent 55%),
+              linear-gradient(145deg, #1a0e06 0%, #0e0804 100%);
+}
+
+.slide-poster-text {
+  font-weight: 950; font-size: clamp(42px, 7vw, 88px);
+  line-height: 0.92; letter-spacing: -0.04em;
+  color: #fff; opacity: 0.11; text-align: center;
+  max-width: 640px; padding: 40px;
+}
+
+.slide-overlay {
+  position: absolute; inset: 0; z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(3,8,6,0) 0%,
+    rgba(3,8,6,0.04) 38%,
+    rgba(3,8,6,0.62) 65%,
+    rgba(3,8,6,0.93) 100%
+  );
+}
+
+.slide-copy {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+  padding: 0 clamp(24px, 6vw, 88px) clamp(48px, 6vw, 72px);
+  display: grid; gap: 10px; max-width: 860px;
+}
+
+.slide-church {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--teal);
+}
+.slide-title {
+  font-weight: 900; font-size: clamp(32px, 5vw, 72px);
+  line-height: 0.95; letter-spacing: -0.035em; color: #fff;
+}
+.slide-meta {
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 2px;
+}
+.slide-meta-item {
+  font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.62);
+  display: flex; align-items: center; gap: 6px;
+}
+.slide-actions { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.btn-primary-slide {
+  display: inline-flex; align-items: center; white-space: nowrap;
+  padding: 13px 26px; border-radius: 999px;
+  background: var(--teal); color: #fff;
+  font: 700 14px/1 var(--font); text-decoration: none;
+  transition: background 150ms;
+}
+.btn-primary-slide:hover { background: var(--teal-d); }
+.btn-ghost-slide {
+  display: inline-flex; align-items: center; white-space: nowrap;
+  padding: 12px 22px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.22); color: rgba(255,255,255,0.8);
+  font: 600 14px/1 var(--font); text-decoration: none;
+  transition: border-color 150ms, color 150ms;
+}
+.btn-ghost-slide:hover { border-color: rgba(255,255,255,0.5); color: #fff; }
+
+/* Nav arrows */
+.carousel-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  z-index: 20; width: 48px; height: 48px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.08); backdrop-filter: blur(10px);
+  color: #fff; font-size: 26px; cursor: pointer;
+  display: grid; place-items: center;
+  transition: background 140ms, transform 140ms;
+}
+.carousel-arrow:hover {
+  background: rgba(255,255,255,0.18);
+  transform: translateY(-50%) scale(1.07);
+}
+.carousel-arrow--prev { left: clamp(14px, 3vw, 36px); }
+.carousel-arrow--next { right: clamp(14px, 3vw, 36px); }
+
+/* Slide counter */
+.carousel-counter {
+  position: absolute; top: 20px; right: clamp(14px, 3vw, 36px);
+  z-index: 20; font-size: 12px; font-weight: 700;
+  color: rgba(255,255,255,0.42); letter-spacing: 0.06em;
+}
+.carousel-counter strong { color: #fff; }
+
+/* Dots */
+.carousel-dots {
+  position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 8px; z-index: 20;
+}
+.carousel-dot {
+  height: 6px; width: 6px; border-radius: 999px;
+  background: rgba(255,255,255,0.28); border: none; padding: 0; cursor: pointer;
+  transition: background 220ms, width 260ms cubic-bezier(0.4,0,0.2,1);
+}
+.carousel-dot.active { background: var(--teal); width: 24px; }
+
+/* Progress bar */
+.carousel-progress {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+  background: rgba(255,255,255,0.08); z-index: 20;
+}
+.carousel-progress-bar { height: 100%; background: var(--teal); }
+
+/* ─── FILTER BAR ─── */
+.filter-section {
+  background: var(--white); border-bottom: 1px solid var(--border);
+  position: sticky; top: 64px; z-index: 50;
+}
+.filter-inner {
+  width: min(1280px, calc(100% - 48px)); margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 12px 0; flex-wrap: wrap;
+}
+.filter-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.filter-pill {
+  padding: 8px 16px; border-radius: 999px;
+  border: 1px solid var(--border); background: transparent;
+  font: 600 13px/1 var(--font); color: var(--text); cursor: pointer;
+  transition: all 140ms;
+}
+.filter-pill.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.filter-pill:hover:not(.active) { border-color: #b0bfcc; }
+.filter-right { display: flex; align-items: center; gap: 12px; }
+.filter-count { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.search-wrap {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border); border-radius: 999px;
+  padding: 9px 16px; background: var(--bg);
+  min-width: min(260px, 100%);
+}
+.search-wrap svg { color: var(--muted); flex-shrink: 0; }
+.search-wrap input {
+  border: none; background: none; font: 500 13px/1 var(--font);
+  color: var(--text); width: 100%; outline: none;
+}
+.search-wrap input::placeholder { color: var(--muted); }
+
+/* ─── EVENTS GRID ─── */
+.events-section { padding: 32px 0 80px; background: var(--bg); }
+.events-inner { width: min(1280px, calc(100% - 48px)); margin: 0 auto; }
+
+.section-label {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--muted);
+  margin-bottom: 18px; display: flex; align-items: center; gap: 12px;
+}
+.section-label::after { content:''; flex:1; height:1px; background: var(--border); }
+
+.events-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* Card */
+.event-card {
+  border-radius: var(--r-lg); overflow: hidden;
+  border: 1px solid var(--border); background: var(--white);
+  text-decoration: none; color: inherit;
+  box-shadow: var(--shadow);
+  display: flex; flex-direction: column;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+.event-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 24px 56px rgba(16,35,59,0.12);
+  border-color: rgba(9,168,149,0.28);
+}
+
+.event-poster {
+  aspect-ratio: 3/4; position: relative; overflow: hidden;
+  background: #050a08; flex-shrink: 0;
+}
+.event-poster img { width:100%; height:100%; object-fit:cover; display:block; }
+.event-poster-fallback {
+  width:100%; height:100%; display:grid; place-items:center;
+  font-weight: 800; font-size: clamp(13px, 2vw, 18px);
+  color: rgba(255,255,255,0.15); text-align:center; padding:16px;
+  line-height: 1.1;
+}
+.event-badge {
+  position: absolute; top: 10px; left: 10px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.badge-free     { background: #dcfce7; color: #166534; }
+.badge-ticketed { background: var(--teal); color: #fff; }
+
+.event-body { padding: 14px 14px 16px; display: grid; gap: 5px; flex: 1; }
+.event-church {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--teal);
+}
+.event-title {
+  font-weight: 800; font-size: 14px; line-height: 1.2;
+  letter-spacing: -0.01em; color: var(--ink); margin-top: 1px;
+}
+.event-meta { font-size: 12px; font-weight: 500; color: var(--muted); }
+.event-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border);
+}
+.event-price { font-size: 15px; font-weight: 800; color: var(--ink); }
+.event-cta-chip {
+  padding: 6px 14px; border-radius: 999px;
+  background: var(--ink); color: #fff;
+  font-size: 11px; font-weight: 700;
+  transition: background 140ms;
+}
+.event-card:hover .event-cta-chip { background: var(--teal); }
+
+/* Featured card — spans 2 cols, landscape */
+.event-card--featured {
+  grid-column: span 2; flex-direction: row;
+}
+.event-card--featured .event-poster {
+  width: 200px; flex-shrink: 0; aspect-ratio: unset; border-radius: 0;
+}
+.event-card--featured .event-body { padding: 22px; justify-content: center; gap: 7px; }
+.event-card--featured .event-title { font-size: 18px; }
+.event-card--featured .event-desc {
+  font-size: 13px; font-weight: 500; color: var(--muted);
+  line-height: 1.55; margin-top: 2px;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .events-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .event-card--featured { grid-column: span 3; }
+  .event-card--featured .event-poster { width: 180px; }
+}
+@media (max-width: 768px) {
+  .nav-links, .btn-ghost-nav { display: none; }
+  .events-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .event-card--featured { grid-column: span 2; flex-direction: column; }
+  .event-card--featured .event-poster { width: 100%; aspect-ratio: 16/9; }
+  .filter-inner { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 500px) {
+  .events-grid { grid-template-columns: 1fr; }
+  .event-card--featured { grid-column: 1; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="#">
+      <img class="nav-logo" src="churpay-web/public/assets/churpay-logo.png?v=20260509finalpng1" alt="Churpay" />
+    </a>
+    <ul class="nav-links">
+      <li><a href="#">Platform</a></li>
+      <li><a href="#">Pricing</a></li>
+      <li><a href="#" class="active">Events</a></li>
+      <li><a href="#">Churches</a></li>
+    </ul>
+    <div class="nav-cta">
+      <a href="#" class="btn-ghost-nav">Log In</a>
+      <a href="#" class="btn-ghost-nav">Book demo</a>
+      <a href="#" class="btn-primary-nav">Get started</a>
+    </div>
+  </div>
+</nav>
+
+<!-- CAROUSEL -->
+<section class="carousel-section">
+  <div class="carousel-wrap" id="carousel">
+
+    <div class="carousel-track" id="carouselTrack">
+
+      <!-- Slide 1 -->
+      <div class="carousel-slide is-active">
+        <div class="slide-poster">
+          <div class="slide-poster-fallback slide-bg-1">
+            <div class="slide-poster-text">Easter Sunrise Service</div>
+          </div>
+        </div>
+        <div class="slide-overlay"></div>
+        <div class="slide-copy">
+          <span class="slide-church">Grace Chapel — Sandton</span>
+          <h2 class="slide-title">Easter Sunrise Service 2026</h2>
+          <div class="slide-meta">
+            <span class="slide-meta-item">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              Sun 5 April 2026 · 5:30 AM
+            </span>
+            <span class="slide-meta-item">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+              Nelson Mandela Square, Sandton
+            </span>
+          </div>
+          <div class="slide-actions">
+            <a href="#" class="btn-primary-slide">Register — Free</a>
+            <a href="#" class="btn-ghost-slide">Learn more</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slide 2 -->
+      <div class="carousel-slide">
+        <div class="slide-poster">
+          <div class="slide-poster-fallback slide-bg-2">
+            <div class="slide-poster-text">Kingdom Worship Night</div>
+          </div>
+        </div>
+        <div class="slide-overlay"></div>
+        <div class="slide-copy">
+          <span class="slide-church">Elevation Church — Cape Town</span>
+          <h2 class="slide-title">Kingdom Worship Night</h2>
+          <div class="slide-meta">
+            <span class="slide-meta-item">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              Sat 18 April 2026 · 7:00 PM
+            </span>
+            <span class="slide-meta-item">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+              Grand Arena, GrandWest Casino
+            </span>
+          </div>
+          <div class="slide-actions">
+            <a href="#" class="btn-primary-slide">Buy ticket · R 250</a>
+            <a href="#" class="btn-ghost-slide">Learn more</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slide 3 -->
+      <div class="carousel-slide">
+        <div class="slide-poster">
+          <div class="slide-poster-fallback slide-bg-3">
+            <div class="slide-poster-text">Men's Retreat Weekend</div>
+          </div>
+        </div>
+        <div class="slide-overlay"></div>
+        <div class="slide-copy">
+          <span class="slide-church">Lighthouse Ministries — Pretoria</span>
+          <h2 class="slide-title">Men's Retreat Weekend 2026</h2>
+          <div class="slide-meta">
+            <span class="slide-meta-item">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              Fri–Sun 1–3 May 2026
+            </span>
+            <span class="slide-meta-item">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+              Drakensberg Mountain Lodge
+            </span>
+          </div>
+          <div class="slide-actions">
+            <a href="#" class="btn-primary-slide">Buy ticket · R 890</a>
+            <a href="#" class="btn-ghost-slide">Learn more</a>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /track -->
+
+    <button class="carousel-arrow carousel-arrow--prev" id="prevBtn" aria-label="Previous">&#8249;</button>
+    <button class="carousel-arrow carousel-arrow--next" id="nextBtn" aria-label="Next">&#8250;</button>
+    <div class="carousel-counter"><strong id="currentSlide">1</strong> / 3</div>
+    <div class="carousel-dots" id="dots">
+      <button class="carousel-dot active"></button>
+      <button class="carousel-dot"></button>
+      <button class="carousel-dot"></button>
+    </div>
+    <div class="carousel-progress">
+      <div class="carousel-progress-bar" id="progressBar" style="width:0%"></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- FILTER BAR -->
+<div class="filter-section">
+  <div class="filter-inner">
+    <div class="filter-pills">
+      <button class="filter-pill active">All events</button>
+      <button class="filter-pill">Ticketed</button>
+      <button class="filter-pill">Free</button>
+      <button class="filter-pill">This week</button>
+      <button class="filter-pill">This month</button>
+    </div>
+    <div class="filter-right">
+      <span class="filter-count">12 events</span>
+      <div class="search-wrap">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input placeholder="Church, event, or venue…" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EVENTS GRID -->
+<section class="events-section">
+  <div class="events-inner">
+    <p class="section-label">Featured &amp; Upcoming</p>
+    <div class="events-grid">
+
+      <!-- Featured -->
+      <a href="#" class="event-card event-card--featured">
+        <div class="event-poster">
+          <div class="event-poster-fallback slide-bg-2">Kingdom Worship Night</div>
+          <span class="event-badge badge-ticketed">Ticketed</span>
+        </div>
+        <div class="event-body">
+          <span class="event-church">Elevation Church</span>
+          <h3 class="event-title">Kingdom Worship Night — Cape Town 2026</h3>
+          <p class="event-meta">Sat 18 Apr · 7:00 PM</p>
+          <p class="event-meta">Grand Arena, GrandWest</p>
+          <p class="event-desc">An unforgettable night of worship and encounter. Believers from across the Western Cape.</p>
+          <div class="event-footer">
+            <span class="event-price">R 250</span>
+            <span class="event-cta-chip">Buy ticket</span>
+          </div>
+        </div>
+      </a>
+
+      <!-- Regular cards -->
+      <a href="#" class="event-card">
+        <div class="event-poster">
+          <div class="event-poster-fallback slide-bg-1">Easter Sunrise</div>
+          <span class="event-badge badge-free">Free</span>
+        </div>
+        <div class="event-body">
+          <span class="event-church">Grace Chapel</span>
+          <h3 class="event-title">Easter Sunrise Service 2026</h3>
+          <p class="event-meta">Sun 5 Apr · 5:30 AM</p>
+          <p class="event-meta">Nelson Mandela Square</p>
+          <div class="event-footer">
+            <span class="event-price">Free</span>
+            <span class="event-cta-chip">Register</span>
+          </div>
+        </div>
+      </a>
+
+      <a href="#" class="event-card">
+        <div class="event-poster">
+          <div class="event-poster-fallback" style="background:linear-gradient(145deg,#071020,#030810);">Youth Camp 2026</div>
+          <span class="event-badge badge-ticketed">Ticketed</span>
+        </div>
+        <div class="event-body">
+          <span class="event-church">River of Life</span>
+          <h3 class="event-title">Youth Camp 2026</h3>
+          <p class="event-meta">Fri–Sun 9–11 May</p>
+          <p class="event-meta">Magaliesberg</p>
+          <div class="event-footer">
+            <span class="event-price">R 650</span>
+            <span class="event-cta-chip">Buy ticket</span>
+          </div>
+        </div>
+      </a>
+
+      <a href="#" class="event-card">
+        <div class="event-poster">
+          <div class="event-poster-fallback slide-bg-3">Men's Retreat</div>
+          <span class="event-badge badge-ticketed">Ticketed</span>
+        </div>
+        <div class="event-body">
+          <span class="event-church">Lighthouse Ministries</span>
+          <h3 class="event-title">Men's Retreat Weekend</h3>
+          <p class="event-meta">Fri–Sun 1–3 May</p>
+          <p class="event-meta">Drakensberg</p>
+          <div class="event-footer">
+            <span class="event-price">R 890</span>
+            <span class="event-cta-chip">Buy ticket</span>
+          </div>
+        </div>
+      </a>
+
+      <a href="#" class="event-card">
+        <div class="event-poster">
+          <div class="event-poster-fallback" style="background:linear-gradient(145deg,#180d1a,#0c060e);">Women's Brunch</div>
+          <span class="event-badge badge-free">Free</span>
+        </div>
+        <div class="event-body">
+          <span class="event-church">Harvest House</span>
+          <h3 class="event-title">Women's Brunch &amp; Worship</h3>
+          <p class="event-meta">Sat 26 Apr · 10:00 AM</p>
+          <p class="event-meta">Johannesburg CBD</p>
+          <div class="event-footer">
+            <span class="event-price">Free</span>
+            <span class="event-cta-chip">Register</span>
+          </div>
+        </div>
+      </a>
+
+      <a href="#" class="event-card">
+        <div class="event-poster">
+          <div class="event-poster-fallback" style="background:linear-gradient(145deg,#0d1a07,#060e04);">Prayer &amp; Fasting</div>
+          <span class="event-badge badge-free">Free</span>
+        </div>
+        <div class="event-body">
+          <span class="event-church">New Dawn Church</span>
+          <h3 class="event-title">21 Days of Prayer &amp; Fasting</h3>
+          <p class="event-meta">Mon 12 May · 6:00 AM</p>
+          <p class="event-meta">Online &amp; Durban</p>
+          <div class="event-footer">
+            <span class="event-price">Free</span>
+            <span class="event-cta-chip">Register</span>
+          </div>
+        </div>
+      </a>
+
+      <a href="#" class="event-card">
+        <div class="event-poster">
+          <div class="event-poster-fallback" style="background:linear-gradient(145deg,#1a170d,#0e0c06);">Leadership Summit</div>
+          <span class="event-badge badge-ticketed">Ticketed</span>
+        </div>
+        <div class="event-body">
+          <span class="event-church">Kingdom Builders</span>
+          <h3 class="event-title">Church Leadership Summit</h3>
+          <p class="event-meta">Sat 31 May · 8:00 AM</p>
+          <p class="event-meta">Gallagher Estate</p>
+          <div class="event-footer">
+            <span class="event-price">R 450</span>
+            <span class="event-cta-chip">Buy ticket</span>
+          </div>
+        </div>
+      </a>
+
+    </div>
+  </div>
+</section>
+
+<script>
+  const carouselSlides = Array.from(document.querySelectorAll('.carousel-slide'));
+  const carouselDots   = Array.from(document.querySelectorAll('.carousel-dot'));
+  const counterEl      = document.getElementById('currentSlide');
+  const progressBar    = document.getElementById('progressBar');
+  const total = carouselSlides.length;
+  let current = 0, timer = null, paused = false;
+
+  function goTo(n) {
+    carouselSlides[current].classList.remove('is-active');
+    current = (n + total) % total;
+    carouselSlides[current].classList.add('is-active');
+    carouselDots.forEach((d, i) => d.classList.toggle('active', i === current));
+    counterEl.textContent = current + 1;
+    resetProgress();
+  }
+
+  function resetProgress() {
+    progressBar.style.transition = 'none';
+    progressBar.style.width = '0%';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      progressBar.style.transition = 'width 4800ms linear';
+      progressBar.style.width = '100%';
+    }));
+  }
+
+  function startAuto() {
+    clearInterval(timer);
+    timer = setInterval(() => { if (!paused) goTo(current + 1); }, 4800);
+  }
+
+  document.getElementById('prevBtn').onclick = () => { goTo(current - 1); startAuto(); };
+  document.getElementById('nextBtn').onclick = () => { goTo(current + 1); startAuto(); };
+  carouselDots.forEach((d, i) => d.onclick = () => { goTo(i); startAuto(); });
+  document.getElementById('carousel').onmouseenter = () => { paused = true; };
+  document.getElementById('carousel').onmouseleave = () => { paused = false; };
+
+  document.querySelectorAll('.filter-pill').forEach(p => {
+    p.onclick = () => {
+      document.querySelectorAll('.filter-pill').forEach(x => x.classList.remove('active'));
+      p.classList.add('active');
+    };
+  });
+
+  goTo(0);
+  startAuto();
+</script>
+</body>
+</html>
