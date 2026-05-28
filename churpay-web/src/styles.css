@@ -6667,7 +6667,7 @@ label.terms-check a:hover {
 .home-v3-pricing-grid {
   margin-top: 22px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -6692,10 +6692,6 @@ label.terms-check a:hover {
 
 .home-v3-pricing-tile:nth-child(3) {
   background: linear-gradient(180deg, #eff9fb 0%, #ffffff 86%);
-}
-
-.home-v3-pricing-tile:nth-child(4) {
-  background: linear-gradient(180deg, #f7f0fb 0%, #ffffff 86%);
 }
 
 .home-v3-pricing-tile h3 {
@@ -10550,7 +10546,7 @@ body {
 }
 
 .vm-product-tier-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .vm-product-tier-card {
@@ -10676,7 +10672,7 @@ body {
 
 .vm-plan-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 28px;
 }
@@ -12816,10 +12812,6 @@ ul.vm-price-detail {
   background: #eff9fb;
 }
 
-.vm-product-tier-card:nth-child(4) {
-  background: #f7f0fb;
-}
-
 .vm-plan-card:nth-child(1),
 .vm-faq-item:nth-child(1) {
   background: #f5f7ff;
@@ -12835,7 +12827,6 @@ ul.vm-price-detail {
   background: #eff9fb;
 }
 
-.vm-plan-card:nth-child(4),
 .vm-faq-item:nth-child(4) {
   background: #f7f0fb;
 }
