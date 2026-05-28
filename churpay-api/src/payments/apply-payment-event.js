@@ -1814,6 +1814,27 @@ export async function applyPaymentEvent(event) {
                   and p.provider = 'paystack'
                   and p.authorization_signature = $5
                 returning p.id
+              ),
+              updated_by_member_auth as (
+                update member_payment_methods p
+                set
+                  authorization_email = nullif($4, ''),
+                  authorization_signature = coalesce(nullif($5, ''), p.authorization_signature),
+                  card_type = nullif($6, ''),
+                  card_brand = nullif($7, ''),
+                  card_last4 = nullif($8, ''),
+                  card_exp_month = nullif($9, ''),
+                  card_exp_year = nullif($10, ''),
+                  is_default = true,
+                  revoked_at = null,
+                  updated_at = now()
+                from target_member tm
+                where not exists (select 1 from updated_by_signature)
+                  and nullif($3, '') is not null
+                  and p.member_id = tm.id
+                  and p.provider = 'paystack'
+                  and p.authorization_code = $3
+                returning p.id
               )
               insert into member_payment_methods (
                 member_id,
@@ -1846,10 +1867,13 @@ export async function applyPaymentEvent(event) {
                 now()
               from target_member tm
               where not exists (select 1 from updated_by_signature)
-              on conflict (member_id, provider, authorization_code)
+                and not exists (select 1 from updated_by_member_auth)
+              on conflict (provider, authorization_signature)
+              where authorization_signature is not null and authorization_signature <> ''
               do update set
+                member_id = excluded.member_id,
+                authorization_code = excluded.authorization_code,
                 authorization_email = excluded.authorization_email,
-                authorization_signature = excluded.authorization_signature,
                 card_type = excluded.card_type,
                 card_brand = excluded.card_brand,
                 card_last4 = excluded.card_last4,

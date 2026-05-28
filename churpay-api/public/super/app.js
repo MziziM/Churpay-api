@@ -3389,7 +3389,7 @@
         churchOriginalTarget = churchHistory.body;
       }
       appendMetaRow(churchOriginalTarget, "Name", request.churchName || "-");
-      appendMetaRow(churchOriginalTarget, "Requested join code", request.requestedJoinCode || "-");
+      appendMetaRow(churchOriginalTarget, "Original requested join code", request.requestedJoinCode || "-");
       appendMetaRow(churchOriginalTarget, "Address", [request.churchAddressLine1, request.churchAddressLine2].filter(Boolean).join(", ") || "-");
       appendMetaRow(
         churchOriginalTarget,
@@ -4983,10 +4983,11 @@
       el.memberEditDialogTitle.textContent = `Edit ${fullName || "member"}`;
     }
     if (el.memberEditDialogMeta) {
+      const handoverNote = role === "admin" ? " Admin email changes update this church-admin login only." : "";
       if (churchName) {
-        el.memberEditDialogMeta.textContent = `Current church: ${churchName}${churchJoinCode ? ` (${churchJoinCode})` : ""}`;
+        el.memberEditDialogMeta.textContent = `Current church: ${churchName}${churchJoinCode ? ` (${churchJoinCode})` : ""}.${handoverNote}`;
       } else {
-        el.memberEditDialogMeta.textContent = "No church currently assigned.";
+        el.memberEditDialogMeta.textContent = `No church currently assigned.${handoverNote}`;
       }
     }
     if (el.memberEditRoleChip) {

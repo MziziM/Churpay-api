@@ -6956,6 +6956,9 @@ router.patch("/members/:memberId", requireSuperOwner, async (req, res) => {
     if (hasEmail) {
       const rawEmail = req.body?.email;
       if (rawEmail === null || normalize(rawEmail) === "") {
+        if (String(current.role || "").toLowerCase() === "admin") {
+          return res.status(400).json({ error: "Admin accounts must keep an email address." });
+        }
         updates.push(`email = null`);
       } else {
         const email = normalizeEmail(rawEmail);

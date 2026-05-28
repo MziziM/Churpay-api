@@ -37598,7 +37598,7 @@ router.get(
           e.created_at as "createdAt",
           e.updated_at as "updatedAt",
           coalesce(receipts.receipt_count, 0)::int as "receiptCount",
-          latest_receipt.id as "latestReceiptId",
+          latest_receipt.receipt_id as "latestReceiptId",
           latest_receipt.filename as "latestReceiptFilename"
         from church_expenses e
         left join lateral (
@@ -37608,7 +37608,7 @@ router.get(
             and r.expense_id = e.id
         ) receipts on true
         left join lateral (
-          select r.id, r.filename
+          select r.id as receipt_id, r.filename
           from church_expense_receipts r
           where r.church_id = e.church_id
             and r.expense_id = e.id
@@ -44084,16 +44084,29 @@ router.post(
     if (updated.memberPhone) {
       try {
         const member = await db.oneOrNone(
-          `select id, full_name as name, email from members where phone=$1 and church_id=$2`,
+          `
+          select
+            id,
+            coalesce(to_jsonb(m)->>'full_name', to_jsonb(m)->>'name', '') as "fullName",
+            email
+          from members m
+          where phone=$1 and church_id=$2
+          `,
           [String(updated.memberPhone || "").trim(), churchId]
         );
         if (member?.id) {
-          const fund = await db.oneOrNone(`select name from funds where id=$1 and church_id=$2`, [updated.fundId, churchId]);
-          const church = await db.oneOrNone(`select name from churches where id=$1`, [churchId]);
+          const fund = await db.oneOrNone(
+            `select coalesce(to_jsonb(f)->>'name', to_jsonb(f)->>'code', '') as name from funds f where id=$1 and church_id=$2`,
+            [updated.fundId, churchId]
+          );
+          const church = await db.oneOrNone(
+            `select coalesce(to_jsonb(c)->>'name', to_jsonb(c)->>'church_name', '') as name from churches c where id=$1`,
+            [churchId]
+          );
           await sendCashReceiptNotification(db, {
             memberId: member.id,
             memberEmail: String(member.email || "").trim(),
-            memberName: String(member.name || "").trim(),
+            memberName: String(member.fullName || "").trim(),
             amount: toCurrencyNumber(updated.amount || 0),
             fundName: String(fund?.name || "").trim(),
             churchName: String(church?.name || "").trim(),
