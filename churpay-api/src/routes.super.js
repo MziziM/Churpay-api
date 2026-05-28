@@ -5865,11 +5865,12 @@ function serializeSuperPayout(row = {}) {
 
 const SUPER_PAYOUT_MONEY_SELECT = `
   coalesce(sum(coalesce(tx.platform_fee_amount,0)), 0)::numeric(14,2) as "platformFeeAmount",
-  (
-    coalesce(
-      nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric,
-      p.amount_zar * 100
-    ) / 100
+  coalesce(
+    nullif(sum(coalesce(tx.amount_gross, tx.amount, 0)), 0),
+    nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric / 100,
+    p.net_to_church_amount,
+    p.amount_zar,
+    0
   )::numeric(14,2) as "grossProcessedAmount",
   coalesce(sum(coalesce(tx.payfast_fee_amount,0)), 0)::numeric(14,2) as "providerFeeAmount"
 `;
