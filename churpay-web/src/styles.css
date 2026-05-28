@@ -14347,3 +14347,132 @@ ul.vm-price-detail {
     grid-column: 1 !important;
   }
 }
+
+/* Events page project-parity polish: use the same public layout system as /projects. */
+.vm-events-page {
+  background: var(--vm-bg);
+}
+
+.vm-events-page main {
+  padding-top: 0;
+  background: var(--vm-bg);
+}
+
+.vm-events-projects-hero {
+  background: linear-gradient(180deg, rgba(11, 168, 150, 0.06), rgba(255, 255, 255, 0));
+}
+
+.vm-events-projects-section > .vm-container {
+  padding-top: 32px;
+  padding-bottom: 72px;
+}
+
+.vm-events-projects-grid {
+  align-items: stretch;
+}
+
+.vm-event-project-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.vm-event-project-media {
+  position: relative;
+  color: var(--vm-teal);
+  text-decoration: none;
+}
+
+.vm-event-project-media:focus-visible {
+  outline: 3px solid rgba(11, 168, 150, 0.35);
+  outline-offset: -3px;
+}
+
+.vm-event-project-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0 10px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.vm-event-project-badge.is-ticketed {
+  background: var(--vm-teal);
+}
+
+.vm-event-project-badge.is-free {
+  background: rgba(13, 88, 73, 0.9);
+}
+
+.vm-event-project-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.vm-event-project-meta {
+  margin-bottom: 12px !important;
+  font-weight: 800;
+}
+
+.vm-event-project-money {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: auto 0 16px;
+  color: var(--vm-text-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.vm-events-projects-section .vm-events-filterbar {
+  margin-bottom: 24px;
+  padding: 0 0 20px;
+}
+
+.vm-events-projects-section .vm-events-search {
+  display: flex;
+  flex: 1;
+  min-width: min(280px, 100%);
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #dbe5f2;
+  border-radius: 999px;
+  background: #fff;
+  padding: 10px 14px;
+}
+
+.vm-events-projects-section .vm-events-search svg {
+  flex: 0 0 auto;
+  color: var(--vm-text-muted);
+}
+
+.vm-events-projects-section .vm-events-search input {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--vm-text);
+  font-size: 13px;
+  font-weight: 600;
+  outline: 0;
+}
+
+@media (max-width: 920px) {
+  .vm-events-projects-section .vm-events-filterbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .vm-events-projects-section .vm-events-filter-right {
+    min-width: 0;
+  }
+}
