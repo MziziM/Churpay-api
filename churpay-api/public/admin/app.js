@@ -303,6 +303,7 @@
   const ADVANCED_FINANCE_VIEWS = new Set(["cash", "expenses", "reports"]);
   const ADVANCED_FINANCE_TABS = new Set(["budget"]);
   const ADVANCED_FINANCE_TIER_CODES = new Set(["GROWTH", "CHURCH_PLUS", "ENTERPRISE"]);
+  const CHURCH_PLUS_FINANCE_TIER_CODES = new Set(["CHURCH_PLUS", "ENTERPRISE"]);
   const CHECKIN_DESK_MODES = ["door", "registration", "event", "kids"];
   const CHECKIN_DOOR_MODES = ["member", "visitor"];
   const CHECKIN_KIDS_ACTIONS = ["checkin", "pickup"];
@@ -2280,6 +2281,11 @@
     return ADVANCED_FINANCE_TIER_CODES.has(currentPlatformTierCode());
   }
 
+  function canUseChurchPlusFinanceWorkspace() {
+    if (!state.portalSettingsLoaded) return true;
+    return CHURCH_PLUS_FINANCE_TIER_CODES.has(currentPlatformTierCode());
+  }
+
   function isAdvancedFinanceView(viewName) {
     return ADVANCED_FINANCE_VIEWS.has(normalizeFinanceView(viewName));
   }
@@ -3222,7 +3228,7 @@
     if (el.financeTitle) el.financeTitle.textContent = titles[currentView] || titles.overview;
     if (el.financeMeta) {
       if (isAdvancedFinanceView(currentView) && !canUseAdvancedFinanceWorkspace()) {
-        el.financeMeta.textContent = "Growth unlocks cash reconciliation, expenses, reports, pledges, and Section 18A tools.";
+        el.financeMeta.textContent = "Growth unlocks cash reconciliation, expenses, budgets, and reports. Church+ adds pledges, Section 18A, and audit history.";
         el.financeMeta.hidden = false;
       } else {
         el.financeMeta.textContent = "";
@@ -3251,13 +3257,13 @@
     if (view === "reports") {
       return {
         title: `Finance reports are locked on ${tier}`,
-        message: "Upgrade this church to Growth to use pledges, Section 18A certificates, annual summaries, and expense audit logs.",
-        features: ["Pledges", "Section 18A", "Annual summary", "Audit logs"],
+        message: "Upgrade this church to Growth for annual summaries. Church+ adds pledges, Section 18A certificates, and expense audit history.",
+        features: ["Annual summary", "Pledges on Church+", "Section 18A on Church+", "Audit logs on Church+"],
       };
     }
     return {
       title: `Advanced finance is locked on ${tier}`,
-      message: "Upgrade this church to Growth to use cash reconciliation, expenses, budgets, pledges, reports, and Section 18A tools.",
+      message: "Upgrade this church to Growth to use cash reconciliation, expenses, budgets, and reports. Church+ adds governance finance.",
       features: ["Cash", "Expenses", "Budgets", "Reports"],
     };
   }
@@ -3265,6 +3271,7 @@
   function setFinanceAdvancedLockedState(locked, viewName = state.financeView) {
     el.financeAdvancedLockedCard?.classList.toggle("hidden", !locked);
     $$(".finance-advanced-only").forEach((node) => node.classList.toggle("hidden", !canUseAdvancedFinanceWorkspace()));
+    $$(".finance-church-plus-only").forEach((node) => node.classList.toggle("hidden", !canUseChurchPlusFinanceWorkspace()));
     $$("[data-finance-advanced='true']").forEach((node) => {
       const lockedControl = !canUseAdvancedFinanceWorkspace();
       node.classList.toggle("is-locked", lockedControl);
@@ -4192,7 +4199,7 @@
       loadAdminPushTokens(),
       loadSettingsDeviceAccounts(),
     ];
-    if (canUseAdvancedFinanceWorkspace()) tasks.push(loadSection18aSettings());
+    if (canUseChurchPlusFinanceWorkspace()) tasks.push(loadSection18aSettings());
     if (isChurchAdminRole(state.profile?.role)) {
       tasks.push(loadPaystackSetupStatus());
     }
@@ -10241,7 +10248,7 @@
     const platformFee = state.portalSettings?.platformFee || null;
     const tierNote = platformFee?.tierLabel && platformFee?.tierDisplay
       ? `${platformFee.tierLabel} ${platformFee.tierDisplay}`
-      : "Starter R2.50 + 1.5%, Growth R2.50 + 1.25%, Church+ R2.50 + 1%, Enterprise R2.50 + 0.75%";
+      : "Starter R2.50 + 1.5%, Growth R2.50 + 1.25%, Church+ R2.50 + 1%";
     const splitNote = ` Churpay platform fees follow your plan tier: ${tierNote}. The church subaccount receives the donation amount.`;
 
     if (el.paystackSetupBadge) {
@@ -10810,6 +10817,7 @@
   async function loadFinanceWorkspace() {
     updateFinanceHeroCopy();
     const advancedFinance = canUseAdvancedFinanceWorkspace();
+    const churchPlusFinance = canUseChurchPlusFinanceWorkspace();
     if (el.financeMonthlyGraph) {
       const loading = document.createElement("div");
       loading.className = "empty-state finance-monthly-empty";
@@ -10825,10 +10833,14 @@
       renderSkeletonRows(el.financeCashBody, 4, 6);
       renderSkeletonRows(el.financeCashDepositsBody, 4, 6);
       renderSkeletonRows(el.financeRecurringBody, 4, 6);
+    }
+    if (churchPlusFinance) {
       renderSkeletonRows(el.financePledgesBody, 4, 7);
       renderSkeletonRows(el.financeSection18aBody, 4, 5);
-      renderSkeletonRows(el.financeAnnualBody, 4, 4);
       renderSkeletonRows(el.financeExpenseAuditBody, 6, 4);
+    }
+    if (advancedFinance) {
+      renderSkeletonRows(el.financeAnnualBody, 4, 4);
     }
 
     const [growthData, recentData, donorsData, expenseData, cashData, cashDepositData, recurringData, pledgeData, section18aData, annualData, auditData, paystackStatus] = await Promise.all([
@@ -10845,10 +10857,10 @@
       advancedFinance ? loadFinanceCashGivings() : Promise.resolve({ cashGivings: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
       advancedFinance ? loadFinanceCashDeposits() : Promise.resolve({ deposits: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
       advancedFinance ? loadFinanceRecurring() : Promise.resolve({ recurringGivings: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
-      advancedFinance ? loadFinancePledges() : Promise.resolve({ pledges: [], summary: { active: 0, pledged: 0, received: 0, remaining: 0 }, meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
-      advancedFinance ? loadFinanceSection18a() : Promise.resolve({ enabled: false, donors: [], summary: { donorCount: 0, totalAmount: 0, issuedCount: 0, unissuedCount: 0 }, meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      churchPlusFinance ? loadFinancePledges() : Promise.resolve({ pledges: [], summary: { active: 0, pledged: 0, received: 0, remaining: 0 }, meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      churchPlusFinance ? loadFinanceSection18a() : Promise.resolve({ enabled: false, donors: [], summary: { donorCount: 0, totalAmount: 0, issuedCount: 0, unissuedCount: 0 }, meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
       advancedFinance ? loadFinanceAnnualSummary() : Promise.resolve({ summary: { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 }, rows: [] }),
-      advancedFinance ? loadFinanceExpenseAudit() : Promise.resolve({ logs: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      churchPlusFinance ? loadFinanceExpenseAudit() : Promise.resolve({ logs: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
       safeWorkspaceRequest(
         () => apiRequest("/api/churches/paystack/status"),
         { connected: false, bankAccountCandidates: [] }
@@ -10862,9 +10874,11 @@
       renderFinanceCashGivings(cashData);
       renderFinanceCashDeposits(cashDepositData);
       renderFinanceRecurring(recurringData);
+      renderFinanceAnnualSummary(annualData);
+    }
+    if (churchPlusFinance) {
       renderFinancePledges(pledgeData);
       renderFinanceSection18a(section18aData);
-      renderFinanceAnnualSummary(annualData);
       renderFinanceExpenseAudit(auditData);
     }
   }

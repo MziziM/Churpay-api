@@ -65,7 +65,11 @@ import {
   readPlatformFeeConfig,
   resolveChurchPlatformFeeConfig,
 } from "./platform-fees.js";
-import { platformTierSupportsAdvancedFinance, serializePlatformTierEntitlements } from "./platform-features.js";
+import {
+  platformTierSupportsAdvancedFinance,
+  platformTierSupportsChurchPlusFinance,
+  serializePlatformTierEntitlements,
+} from "./platform-features.js";
 import { addBusinessDays } from "./payouts.js";
 import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage } from "./messaging-router.js";
@@ -941,7 +945,7 @@ async function requirePayrollFeature(req, res, next) {
     const tier = normalizePlatformFeeTierCode(platformFee?.tierCode);
     if (PAYROLL_ENABLED_TIER_CODES.has(tier)) return next();
     return res.status(403).json({
-      error: "Payroll is available on Growth, Church+, and Enterprise plans.",
+      error: "Payroll is available on Growth and Church+ plans.",
       code: "PAYROLL_TIER_REQUIRED",
     });
   } catch (err) {
@@ -962,11 +966,32 @@ async function requireAdvancedFinanceFeature(req, res, next) {
     const tier = normalizePlatformFeeTierCode(platformFee?.tierCode);
     if (platformTierSupportsAdvancedFinance(tier)) return next();
     return res.status(403).json({
-      error: "Advanced finance is available on Growth, Church+, and Enterprise plans.",
+      error: "Advanced finance is available on Growth and Church+ plans.",
       code: "ADVANCED_FINANCE_TIER_REQUIRED",
     });
   } catch (err) {
     console.error("[finance] advanced tier guard error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+}
+
+async function requireChurchPlusFinanceFeature(req, res, next) {
+  try {
+    const role = normalizeChurchStaffRole(req.user?.role);
+    if (!FINANCE_REPORT_ROLES.has(role)) {
+      return res.status(403).json({ error: "Church+ finance is limited to church finance staff.", code: "CHURCH_PLUS_FINANCE_ROLE_REQUIRED" });
+    }
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
+    const tier = normalizePlatformFeeTierCode(platformFee?.tierCode);
+    if (platformTierSupportsChurchPlusFinance(tier)) return next();
+    return res.status(403).json({
+      error: "This finance tool is available on Church+ plans.",
+      code: "CHURCH_PLUS_FINANCE_TIER_REQUIRED",
+    });
+  } catch (err) {
+    console.error("[finance] church plus tier guard error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 }
@@ -12820,7 +12845,7 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
     const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
     if (!platformTierSupportsAdvancedFinance(platformFee?.tierCode)) {
       return res.status(403).json({
-        error: "Recurring giving is available on Growth, Church+, and Enterprise plans.",
+        error: "Recurring giving is available on Growth and Church+ plans.",
         code: "ADVANCED_FINANCE_TIER_REQUIRED",
       });
     }
@@ -13999,7 +14024,7 @@ router.get(
   "/admin/section18a/settings",
   requireStaff,
   requireAdminPortalTabsAny("settings"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -14039,7 +14064,7 @@ router.patch(
   "/admin/section18a/settings",
   requireAdmin,
   requireAdminPortalTabsAny("settings"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -14122,7 +14147,7 @@ router.get(
   "/admin/section18a/certificates",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -14252,7 +14277,7 @@ router.post(
   "/admin/section18a/certificates",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -14416,7 +14441,7 @@ router.post(
   "/admin/section18a/certificates/:certificateId/void",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -14468,7 +14493,7 @@ router.post(
   "/admin/section18a/certificates/:certificateId/reissue",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -14564,7 +14589,7 @@ router.post(
   "/admin/section18a/certificates/:certificateId/email",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -14654,7 +14679,7 @@ router.get(
   "/admin/section18a/certificates/:certificateId/print",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -38414,7 +38439,7 @@ router.get(
   "/admin/pledges",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38578,7 +38603,7 @@ router.post(
   "/admin/pledges",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38641,7 +38666,7 @@ router.patch(
   "/admin/pledges/:pledgeId",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38802,7 +38827,7 @@ router.get(
   "/admin/expense-audit-logs",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
-  requireAdvancedFinanceFeature,
+  requireChurchPlusFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");

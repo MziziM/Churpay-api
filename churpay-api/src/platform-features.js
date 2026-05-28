@@ -12,12 +12,14 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
       "Member directory",
       "Simple finance overview",
       "Basic statements and exports",
+      "Projects",
+      "Church jobs",
     ]),
   }),
   GROWTH: Object.freeze({
     code: "GROWTH",
     label: "Growth",
-    summary: "Everything in Starter, plus day-to-day church accounting, payroll, recurring giving, projects, and church life tools.",
+    summary: "Everything in Starter, plus day-to-day church operations, payroll, communications, and working finance controls.",
     features: Object.freeze([
       "Everything in Starter",
       "Edit and void expenses",
@@ -31,7 +33,6 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
       "Payroll",
       "Expense receipt attachments",
       "Annual financial summary",
-      "Projects",
       "Care and prayer",
       "Attendance",
       "Volunteer teams",
@@ -41,18 +42,17 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
   CHURCH_PLUS: Object.freeze({
     code: "CHURCH_PLUS",
     label: "Church+",
-    summary: "Everything in Growth, plus governance and advanced finance for larger churches and teams.",
+    summary: "Everything in Growth, plus governance, compliance, and scale controls for larger church teams.",
     features: Object.freeze([
       "Everything in Growth",
-      "Payroll",
-      "Audit log UI",
-      "Bank reconciliation view",
-      "Expense approval workflow",
       "Pledge and commitment tracking",
-      "Audit exports",
-      "Advanced exports",
+      "Section 18A certificate workflow",
+      "Expense audit history",
+      "Governance review tools",
+      "Advanced finance exports",
       "Larger operating limits",
       "Priority onboarding",
+      "Priority support",
     ]),
   }),
   ENTERPRISE: Object.freeze({
@@ -98,6 +98,10 @@ export function platformTierSupportsAdvancedFinance(value) {
   return platformTierAtLeast(value, "GROWTH");
 }
 
+export function platformTierSupportsChurchPlusFinance(value) {
+  return platformTierAtLeast(value, "CHURCH_PLUS");
+}
+
 export function readPlatformTierFeatures(value) {
   const tierCode = normalizePlatformFeeTierCode(value);
   return PLATFORM_TIER_FEATURES[tierCode] || PLATFORM_TIER_FEATURES[DEFAULT_PLATFORM_FEE_TIER_CODE];
@@ -131,6 +135,12 @@ export function serializePlatformTierEntitlements(activeTierValue = DEFAULT_PLAT
     summary: tier.summary,
     feeDisplay: feeTier?.display || "",
     features: [...tier.features],
+    entitlements: {
+      churchLife: platformTierSupportsChurchLife(tier.code),
+      payroll: platformTierSupportsPayroll(tier.code),
+      advancedFinance: platformTierSupportsAdvancedFinance(tier.code),
+      churchPlusFinance: platformTierSupportsChurchPlusFinance(tier.code),
+    },
     tiers: serializePlatformTierCatalog(tier.code),
   };
 }

@@ -29,8 +29,8 @@ const PLATFORM_FEE_TIERS = Object.freeze([
     pct: 0.015,
     fee: "R2.50 + 1.5%",
     example: "R4.00 on R100",
-    features: "Basic giving records, QR links, receipts, member directory, simple finance overview, and basic statements.",
-    featureList: ["Basic giving records", "QR links", "Receipts", "Member directory", "Simple finance overview", "Basic statements"],
+    features: "Basic giving records, QR links, receipts, member directory, simple finance overview, basic statements, projects, and church jobs.",
+    featureList: ["Basic giving records", "QR links", "Receipts", "Member directory", "Simple finance overview", "Projects", "Church jobs"],
   },
   {
     plan: "Growth",
@@ -41,8 +41,8 @@ const PLATFORM_FEE_TIERS = Object.freeze([
     pct: 0.0125,
     fee: "R2.50 + 1.25%",
     example: "R3.75 on R100",
-    features: "Everything in Starter, plus day-to-day accounting with expense correction, cash verification, other income, recurring overview, statement import, budgets, receipts, projects, care, prayer, attendance, and broadcasts.",
-    featureList: ["Everything in Starter", "Expense edit and void", "Cash verification", "Other income", "Recurring overview", "Statement import", "Budgets and receipts"],
+    features: "Everything in Starter, plus Church Life, communications, payroll, cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts.",
+    featureList: ["Everything in Starter", "Church Life", "Comms", "Payroll", "Cash and expenses", "Recurring giving", "Statements and budgets"],
   },
   {
     plan: "Church+",
@@ -53,20 +53,8 @@ const PLATFORM_FEE_TIERS = Object.freeze([
     pct: 0.01,
     fee: "R2.50 + 1%",
     example: "R3.50 on R100",
-    features: "Everything in Growth, plus governance and advanced finance for growing churches with audit logs, reconciliation, approvals, pledges, advanced exports, and larger operating limits.",
-    featureList: ["Everything in Growth", "Audit log UI", "Bank reconciliation", "Expense approvals", "Pledge tracking", "Advanced exports", "Larger limits"],
-  },
-  {
-    plan: "Enterprise",
-    price: "From R3,999/mo",
-    annual: "Custom",
-    bestFor: "Large churches and networks",
-    fixed: 2.5,
-    pct: 0.0075,
-    fee: "R2.50 + 0.75%",
-    example: "R3.25 on R100",
-    features: "Everything in Church+, plus custom reporting, VAT support where needed, migration assistance, custom onboarding, dedicated support, negotiated fees, and future multi-church reporting.",
-    featureList: ["Everything in Church+", "VAT support when needed", "Custom reports", "Migration assistance", "Custom onboarding", "Dedicated support", "Negotiated fees"],
+    features: "Everything in Growth, plus governance and compliance controls for growing churches with pledges, Section 18A, audit history, advanced exports, larger limits, priority onboarding, and priority support.",
+    featureList: ["Everything in Growth", "Pledge tracking", "Section 18A", "Audit history", "Advanced exports", "Larger limits", "Priority support"],
   },
 ]);
 const DEFAULT_BOOK_DEMO_TIME_SLOTS = Object.freeze([
@@ -1124,11 +1112,11 @@ const GROWTH_MODULE_SPOTLIGHT = HOME_MODULE_RAIL.filter((module) =>
 const HOME_FAQS = [
   {
     question: "Which ChurPay tier should our church choose?",
-    answer: "Starter is for simple giving. Growth includes Starter and adds the full church operating system. Church+ includes Growth and adds advanced finance, larger limits, team permissions, and priority onboarding. Enterprise includes Church+ and adds custom onboarding, dedicated support, negotiated fees, migration assistance, and custom reporting.",
+    answer: "Starter is for simple giving, projects, and church jobs. Growth includes Starter and adds the church operating system: Church Life, communications, payroll, cash and expenses, recurring giving, statements, and budgets. Church+ includes Growth and adds governance, compliance, larger limits, priority onboarding, and priority support.",
   },
   {
-    question: "What changes between Starter, Growth, Church+, and Enterprise?",
-    answer: "The tiers build on each other. Starter is R2.50 + 1.5%, Growth includes Starter at R2.50 + 1.25%, Church+ includes Growth at R2.50 + 1%, and Enterprise includes Church+ at R2.50 + 0.75%.",
+    question: "What changes between Starter, Growth, and Church+?",
+    answer: "The tiers build on each other. Starter is R2.50 + 1.5%, Growth includes Starter at R2.50 + 1.25%, and Church+ includes Growth at R2.50 + 1%.",
   },
   {
     question: "Is our money safe?",
@@ -1136,7 +1124,7 @@ const HOME_FAQS = [
   },
   {
     question: "Can we move to another tier later?",
-    answer: "Yes. A church can start with Starter or Growth and move up when the team, reporting, support, onboarding, or migration needs grow. Moving up keeps the previous tier features and adds the next tier.",
+    answer: "Yes. A church can start with Starter or Growth and move up when the team, reporting, compliance, support, or onboarding needs grow. Moving up keeps the previous tier features and adds the next tier.",
   },
   {
     question: "Do members need to download an app?",
@@ -1512,8 +1500,8 @@ const VESSEL_GIVING_FEATURES = [
 
 const VESSEL_FAQS = [
   {
-    question: "How do Starter, Growth, Church+, and Enterprise differ?",
-    answer: "Starter covers basic giving records, QR links, receipts, members, simple finance, and basic statements. Growth includes Starter and adds day-to-day accounting controls like expense correction, cash verification, other income, recurring overview, statement import, budgets, receipts, projects, care, prayer, attendance, and broadcasts. Church+ includes Growth and adds governance workflows like audit logs, bank reconciliation, approvals, pledges, advanced exports, and larger limits. Enterprise includes Church+ and adds VAT support where needed, custom reports, migration assistance, custom onboarding, dedicated support, and negotiated fees.",
+    question: "How do Starter, Growth, and Church+ differ?",
+    answer: "Starter covers basic giving records, QR links, receipts, members, simple finance, basic statements, projects, and church jobs. Growth includes Starter and adds Church Life, communications, payroll, cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts. Church+ includes Growth and adds governance and compliance controls like pledges, Section 18A, audit history, advanced exports, larger limits, priority onboarding, and priority support.",
   },
   {
     question: "Do members use the website?",
@@ -1525,7 +1513,7 @@ const VESSEL_FAQS = [
   },
   {
     question: "Can we start with giving and upgrade later?",
-    answer: "Yes. Churches can start with Starter or Growth and move to Church+ or Enterprise when they need larger limits, advanced finance, stronger support, migration assistance, or dedicated onboarding.",
+    answer: "Yes. Churches can start with Starter or Growth and move to Church+ when they need larger limits, governance, compliance, stronger support, or priority onboarding.",
   },
   {
     question: "Is ChurPay built for South African churches?",
@@ -2373,7 +2361,7 @@ function VesselMarketingPage({ initialSection = "" }) {
         <div className="vm-container">
           <div className="vm-section-head">
             <span className="vm-section-index">01</span>
-            <h2>Four products. One connected platform.</h2>
+            <h2>Three plans. One connected platform.</h2>
             <p>Churches can start simple, then move into deeper operations as their team, reporting, and support needs grow.</p>
           </div>
           <div className="vm-split-grid vm-product-tier-grid" aria-label="Churpay products">
@@ -2382,8 +2370,8 @@ function VesselMarketingPage({ initialSection = "" }) {
                 title: "ChurPay Starter",
                 kicker: "Free monthly plan",
                 fee: "R2.50 + 1.5%",
-                copy: "Basic giving for churches that want QR links, receipts, member records, and a simple finance overview.",
-                features: ["Giving app", "QR links", "Receipts", "Member directory", "Simple finance overview"],
+                copy: "Basic giving for churches that want QR links, receipts, member records, a simple finance overview, projects, and church jobs.",
+                features: ["Giving app", "QR links", "Receipts", "Member directory", "Projects", "Church jobs"],
                 cta: "Open ChurPay",
                 href: ADMIN_PORTAL_URL,
               },
@@ -2391,8 +2379,8 @@ function VesselMarketingPage({ initialSection = "" }) {
                 title: "ChurPay Growth",
                 kicker: "R499/mo after trial",
                 fee: "R2.50 + 1.25%",
-                copy: "Everything in Starter, plus the full church operating system for recurring giving, statements, budgets, projects, care, attendance, and broadcasts.",
-                features: ["Everything in Starter", "Saved cards", "Recurring giving", "Statement import", "Budgets", "Projects", "Care and attendance"],
+                copy: "Everything in Starter, plus the church operating system for Church Life, comms, payroll, recurring giving, statements, budgets, care, attendance, and broadcasts.",
+                features: ["Everything in Starter", "Church Life", "Comms", "Payroll", "Recurring giving", "Statements and budgets", "Care and attendance"],
                 cta: "Start 30-Day Trial",
                 to: "/onboarding",
                 featured: true,
@@ -2401,18 +2389,9 @@ function VesselMarketingPage({ initialSection = "" }) {
                 title: "ChurPay Church+",
                 kicker: "For larger ministry teams",
                 fee: "R2.50 + 1%",
-                copy: "Everything in Growth, plus more support for growing churches with advanced finance, audit exports, team permissions, priority onboarding, and larger limits.",
-                features: ["Everything in Growth", "Advanced finance", "Audit exports", "Team permissions", "Priority onboarding", "Larger limits"],
+                copy: "Everything in Growth, plus governance and compliance controls for pledges, Section 18A, audit history, advanced exports, larger limits, priority onboarding, and priority support.",
+                features: ["Everything in Growth", "Pledges", "Section 18A", "Audit history", "Advanced exports", "Priority support", "Larger limits"],
                 cta: "Talk to ChurPay",
-                to: "/contact",
-              },
-              {
-                title: "ChurPay Enterprise",
-                kicker: "Custom plan",
-                fee: "R2.50 + 0.75%",
-                copy: "Everything in Church+, plus a supported rollout for large churches and networks with custom onboarding, dedicated support, migration assistance, negotiated fees, and custom reporting.",
-                features: ["Everything in Church+", "Custom onboarding", "Dedicated support", "Negotiated fees", "Migration assistance", "Custom reporting", "Rollout support"],
-                cta: "Contact Sales",
                 to: "/contact",
               },
             ].map((product) => (
@@ -2528,7 +2507,7 @@ function VesselMarketingPage({ initialSection = "" }) {
           <div className="vm-section-head">
             <span className="vm-section-index">05</span>
             <h2>Choose the plan. See the fee.</h2>
-            <p>Each plan combines its monthly price with the matching Churpay platform fee, so churches can compare Starter, Growth, Church+, and Enterprise clearly.</p>
+            <p>Each plan combines its monthly price with the matching Churpay platform fee, so churches can compare Starter, Growth, and Church+ clearly.</p>
           </div>
           <div className="vm-plan-grid" aria-label="Churpay pricing tiers">
             {PLATFORM_FEE_TIERS.map((tier) => (
@@ -2796,7 +2775,7 @@ function GrowthLandingPage() {
         <div className="home-v3-section-head home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
           <span className="home-v3-section-index">05</span>
           <h2>Choose the plan. See the fee.</h2>
-          <p>Each plan combines its monthly price and platform fee so churches can compare Starter, Growth, Church+, and Enterprise in one place.</p>
+          <p>Each plan combines its monthly price and platform fee so churches can compare Starter, Growth, and Church+ in one place.</p>
         </div>
         <div className="home-v3-pricing-grid">
           {PLATFORM_FEE_TIERS.map((tier) => (
@@ -4996,7 +4975,7 @@ function PaystackReviewPage() {
     ["Company", "ChurPay (Pty) Ltd"],
     ["Product", "Churpay is a SaaS platform for churches to manage giving, members, services, events, communications, and finance operations."],
     ["Customers", "Churches and registered church administrators. Members use the mobile app or secure giving links to give to their church."],
-    ["Pricing", "Churpay has tiered platform fees: Starter R2.50 + 1.5%, Growth R2.50 + 1.25%, Church+ R2.50 + 1%, and Enterprise R2.50 + 0.75% per successful transaction. Paystack processing fees are shown separately in finance reporting."],
+    ["Pricing", "Churpay has tiered platform fees: Starter R2.50 + 1.5%, Growth R2.50 + 1.25%, and Church+ R2.50 + 1% per successful transaction. Paystack processing fees are shown separately in finance reporting."],
     ["Support", `WhatsApp ${WHATSAPP_NUMBER_DISPLAY} and support@churpay.com`],
   ];
 
