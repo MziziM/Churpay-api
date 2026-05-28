@@ -3613,18 +3613,6 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
       "church_onboarding_requests",
       "church_address_line1"
     ).catch(() => false);
-    const hasChurchPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
-    const hasChurchMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
-    const hasChurchMessagingAllowanceOverride = await hasColumn(
-      "churches",
-      "messaging_allowance_override"
-    ).catch(() => false);
-    const hasChurchPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
-    const hasChurchMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
-    const hasChurchMessagingAllowanceOverride = await hasColumn(
-      "churches",
-      "messaging_allowance_override"
-    ).catch(() => false);
     const hasOnboardingPayfastActivation = await hasColumn(
       "church_onboarding_requests",
       "payfast_connect_requested"
@@ -3784,6 +3772,12 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
     const hasOnboardingProfileDetails = await hasColumn(
       "church_onboarding_requests",
       "church_address_line1"
+    ).catch(() => false);
+    const hasChurchPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
+    const hasChurchMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
+    const hasChurchMessagingAllowanceOverride = await hasColumn(
+      "churches",
+      "messaging_allowance_override"
     ).catch(() => false);
 
     const row = await db.oneOrNone(
