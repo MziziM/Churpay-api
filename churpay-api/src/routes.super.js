@@ -3904,6 +3904,71 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
           [requestId]
         )
       : [];
+    const currentChurch = row.approvedChurchId
+      ? await db.oneOrNone(
+          `
+          select
+            c.id,
+            c.name,
+            c.join_code as "joinCode",
+            c.address_line1 as "addressLine1",
+            c.address_line2 as "addressLine2",
+            c.city,
+            c.province,
+            c.postal_code as "postalCode",
+            c.country,
+            c.contact_name as "contactName",
+            c.contact_phone as "contactPhone",
+            c.contact_email as "contactEmail",
+            c.pastor_full_name as "pastorFullName",
+            c.pastor_phone as "pastorPhone",
+            c.pastor_email as "pastorEmail",
+            coalesce(c.active, true) as active,
+            c.updated_at as "updatedAt"
+          from churches c
+          where c.id = $1
+          limit 1
+          `,
+          [row.approvedChurchId]
+        )
+      : null;
+    const currentAdmins = row.approvedChurchId
+      ? await db.manyOrNone(
+          `
+          select
+            m.id,
+            m.full_name as "fullName",
+            m.phone,
+            m.email,
+            m.role,
+            m.updated_at as "updatedAt"
+          from members m
+          where m.church_id = $1 and lower(coalesce(m.role, 'member')) = 'admin'
+          order by m.created_at asc
+          `,
+          [row.approvedChurchId]
+        )
+      : [];
+    const currentBankAccounts =
+      row.approvedChurchId && (await hasTable("church_bank_accounts").catch(() => false))
+        ? await db.manyOrNone(
+            `
+            select
+              id,
+              bank_name as "bankName",
+              account_name as "accountName",
+              account_number as "accountNumber",
+              branch_code as "branchCode",
+              account_type as "accountType",
+              coalesce(is_primary, false) as "isPrimary",
+              updated_at as "updatedAt"
+            from church_bank_accounts
+            where church_id = $1
+            order by is_primary desc, created_at asc
+            `,
+            [row.approvedChurchId]
+          )
+        : [];
     const request = {
       ...row,
       payfastConnectRequested: !!row.payfastConnectRequested,
@@ -3911,6 +3976,9 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
       hasPayfastMerchantKey: !!normalize(row.payfastMerchantKeyEncrypted),
       hasPayfastPassphrase: !!normalize(row.payfastPassphraseEncrypted),
       bankAccounts,
+      currentChurch,
+      currentAdmins,
+      currentBankAccounts,
     };
     delete request.payfastMerchantKeyEncrypted;
     delete request.payfastPassphraseEncrypted;

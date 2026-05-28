@@ -3293,10 +3293,13 @@
       : "general, tithe";
     const subscriptionPlan = request.subscriptionPlanLabel ||
       (request.subscriptionPlanCode === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly");
+    const currentChurch = request.currentChurch && typeof request.currentChurch === "object" ? request.currentChurch : null;
+    const currentAdmins = Array.isArray(request.currentAdmins) ? request.currentAdmins : [];
+    const currentBankAccounts = Array.isArray(request.currentBankAccounts) ? request.currentBankAccounts : [];
 
     if (el.onboardingDetailsMeta) {
       el.onboardingDetailsMeta.textContent =
-        `${request.churchName || "-"} | ${status} | submitted ${formatDate(request.createdAt)}`;
+        `${currentChurch?.name || request.churchName || "-"} | ${status} | submitted ${formatDate(request.createdAt)}`;
     }
 
     if (el.onboardingDetailsChurch) {
@@ -3309,6 +3312,37 @@
         row.append(strong, document.createTextNode(` ${value || "-"}`));
         container.appendChild(row);
       };
+      if (currentChurch) {
+        appendMetaRow(churchFragment, "Current live church", currentChurch.name || "-");
+        appendMetaRow(churchFragment, "Current join code", currentChurch.joinCode || "-");
+        appendMetaRow(churchFragment, "Current address", [currentChurch.addressLine1, currentChurch.addressLine2].filter(Boolean).join(", ") || "-");
+        appendMetaRow(
+          churchFragment,
+          "Current city / province",
+          [currentChurch.city, currentChurch.province, currentChurch.postalCode].filter(Boolean).join(", ") || "-"
+        );
+        appendMetaRow(churchFragment, "Current contact", currentChurch.contactName || "-");
+        appendMetaRow(churchFragment, "Current contact phone", currentChurch.contactPhone || "-");
+        appendMetaRow(churchFragment, "Current contact email", currentChurch.contactEmail || "-");
+        appendMetaRow(churchFragment, "Current pastor", currentChurch.pastorFullName || "-");
+        appendMetaRow(churchFragment, "Current pastor phone", currentChurch.pastorPhone || "-");
+        appendMetaRow(churchFragment, "Current pastor email", currentChurch.pastorEmail || "-");
+        appendMetaRow(churchFragment, "Current status", currentChurch.active === false ? "Disabled" : "Active");
+        if (currentBankAccounts.length) {
+          currentBankAccounts.forEach((acct, idx) => {
+            const labelParts = [
+              acct.bankName ? String(acct.bankName) : "",
+              acct.accountName ? String(acct.accountName) : "",
+              acct.accountNumber ? `•••• ${String(acct.accountNumber).slice(-4)}` : "",
+              acct.branchCode ? `Branch: ${String(acct.branchCode)}` : "",
+              acct.accountType ? `Type: ${String(acct.accountType)}` : "",
+            ].filter(Boolean);
+            const suffix = acct.isPrimary ? " (primary)" : "";
+            appendMetaRow(churchFragment, `Current account ${idx + 1}`, `${labelParts.join(" | ")}${suffix}`);
+          });
+        }
+        appendMetaRow(churchFragment, "Original request", "Historical onboarding snapshot below");
+      }
       appendMetaRow(churchFragment, "Name", request.churchName || "-");
       appendMetaRow(churchFragment, "Requested join code", request.requestedJoinCode || "-");
       appendMetaRow(churchFragment, "Address", [request.churchAddressLine1, request.churchAddressLine2].filter(Boolean).join(", ") || "-");
@@ -3367,6 +3401,16 @@
         row.append(strong, document.createTextNode(` ${value || "-"}`));
         container.appendChild(row);
       };
+      if (currentAdmins.length) {
+        currentAdmins.forEach((admin, idx) => {
+          appendMetaRow(
+            adminFragment,
+            idx === 0 ? "Current admin login" : `Current admin login ${idx + 1}`,
+            [admin.fullName || "", admin.email || "", admin.phone || ""].filter(Boolean).join(" | ") || "-"
+          );
+        });
+        appendMetaRow(adminFragment, "Original request", "Historical onboarding snapshot below");
+      }
       appendMetaRow(adminFragment, "Full name", request.adminFullName || "-");
       appendMetaRow(adminFragment, "Phone", request.adminPhone || "-");
       appendMetaRow(adminFragment, "Email", request.adminEmail || "-");
