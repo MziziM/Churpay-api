@@ -6898,6 +6898,23 @@ router.patch("/members/:memberId", requireSuperOwner, async (req, res) => {
         return res.status(400).json({ error: "Staff roles must belong to a church" });
       }
       if (nextChurchId) {
+        if (
+          String(current.role || "").toLowerCase() === "admin" &&
+          current.churchId &&
+          String(current.churchId) !== String(nextChurchId)
+        ) {
+          const row = await db.one(
+            `
+            select count(*)::int as count
+            from members
+            where church_id = $1 and lower(role) = 'admin' and id <> $2
+            `,
+            [current.churchId, memberId]
+          );
+          if (Number(row.count || 0) <= 0) {
+            return res.status(409).json({ error: "You cannot move the last admin out of this church." });
+          }
+        }
         updates.push(`church_id = $${idx++}`);
         params.push(nextChurchId);
       } else if (hasChurchId || hasChurchJoinCode) {
@@ -7084,6 +7101,19 @@ router.patch("/members/:memberId/role", requireSuperOwner, async (req, res) => {
     }
     if (["admin", "accountant", "finance", "pastor", "volunteer", "usher", "teacher"].includes(role) && !current.churchId) {
       return res.status(400).json({ error: "Assign member to a church before staff role changes." });
+    }
+    if (String(current.role || "").toLowerCase() === "admin" && role !== "admin") {
+      const row = await db.one(
+        `
+        select count(*)::int as count
+        from members
+        where church_id = $1 and lower(role) = 'admin' and id <> $2
+        `,
+        [current.churchId, memberId]
+      );
+      if (Number(row.count || 0) <= 0) {
+        return res.status(409).json({ error: "You cannot remove the last admin from this church." });
+      }
     }
 
     const updated = await db.one(
