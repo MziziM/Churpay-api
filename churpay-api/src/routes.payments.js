@@ -65,7 +65,7 @@ import {
   readPlatformFeeConfig,
   resolveChurchPlatformFeeConfig,
 } from "./platform-fees.js";
-import { serializePlatformTierEntitlements } from "./platform-features.js";
+import { platformTierSupportsAdvancedFinance, serializePlatformTierEntitlements } from "./platform-features.js";
 import { addBusinessDays } from "./payouts.js";
 import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage } from "./messaging-router.js";
@@ -946,6 +946,27 @@ async function requirePayrollFeature(req, res, next) {
     });
   } catch (err) {
     console.error("[payroll] tier guard error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+}
+
+async function requireAdvancedFinanceFeature(req, res, next) {
+  try {
+    const role = normalizeChurchStaffRole(req.user?.role);
+    if (!["admin", "super", "finance"].includes(role)) {
+      return res.status(403).json({ error: "Advanced finance is limited to church finance staff.", code: "ADVANCED_FINANCE_ROLE_REQUIRED" });
+    }
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
+    const tier = normalizePlatformFeeTierCode(platformFee?.tierCode);
+    if (platformTierSupportsAdvancedFinance(tier)) return next();
+    return res.status(403).json({
+      error: "Advanced finance is available on Growth, Church+, and Enterprise plans.",
+      code: "ADVANCED_FINANCE_TIER_REQUIRED",
+    });
+  } catch (err) {
+    console.error("[finance] advanced tier guard error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 }
@@ -12796,6 +12817,13 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
 
     const churchId = requireChurch(req, res);
     if (!churchId) return;
+    const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
+    if (!platformTierSupportsAdvancedFinance(platformFee?.tierCode)) {
+      return res.status(403).json({
+        error: "Recurring giving is available on Growth, Church+, and Enterprise plans.",
+        code: "ADVANCED_FINANCE_TIER_REQUIRED",
+      });
+    }
 
     const member = await loadMember(req.user.id);
     const fundId = typeof req.body?.fundId === "string" ? req.body.fundId.trim() : "";
@@ -13971,6 +13999,7 @@ router.get(
   "/admin/section18a/settings",
   requireStaff,
   requireAdminPortalTabsAny("settings"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -14010,6 +14039,7 @@ router.patch(
   "/admin/section18a/settings",
   requireAdmin,
   requireAdminPortalTabsAny("settings"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -14092,6 +14122,7 @@ router.get(
   "/admin/section18a/certificates",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -14221,6 +14252,7 @@ router.post(
   "/admin/section18a/certificates",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -14384,6 +14416,7 @@ router.post(
   "/admin/section18a/certificates/:certificateId/void",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -14435,6 +14468,7 @@ router.post(
   "/admin/section18a/certificates/:certificateId/reissue",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -14530,6 +14564,7 @@ router.post(
   "/admin/section18a/certificates/:certificateId/email",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -14619,6 +14654,7 @@ router.get(
   "/admin/section18a/certificates/:certificateId/print",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -35337,6 +35373,7 @@ router.get(
   "/admin/cash-deposits",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -35419,6 +35456,7 @@ router.post(
   "/admin/cash-deposits",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -35557,6 +35595,7 @@ router.get(
   "/admin/cash-deposits/:depositId",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -35584,6 +35623,7 @@ router.post(
   "/admin/cash-deposits/:depositId/allocations",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -35690,6 +35730,7 @@ router.post(
   "/admin/cash-deposits/:depositId/reconcile",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -35725,6 +35766,7 @@ router.post(
   "/admin/statement-imports/parse-file",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -35788,6 +35830,7 @@ router.post(
   "/admin/statement-imports",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -37499,6 +37542,7 @@ router.get(
   "/admin/expenses",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -37601,6 +37645,7 @@ router.post(
   "/admin/expenses",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -37687,6 +37732,7 @@ router.get(
   "/admin/expenses/:expenseId/receipts",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -37734,6 +37780,7 @@ router.post(
   "/admin/expenses/:expenseId/receipts",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -37814,6 +37861,7 @@ router.get(
   "/admin/expenses/:expenseId/receipts/:receiptId/download",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -37855,6 +37903,7 @@ router.delete(
   "/admin/expenses/:expenseId/receipts/:receiptId",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -37906,6 +37955,7 @@ router.patch(
   "/admin/expenses/:expenseId",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38041,6 +38091,7 @@ router.post(
   "/admin/expenses/:expenseId/approve",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38130,6 +38181,7 @@ router.post(
   "/admin/expenses/:expenseId/reject",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38220,6 +38272,7 @@ router.post(
   "/admin/expenses/:expenseId/void",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38307,6 +38360,7 @@ router.post(
   "/admin/other-income",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38360,6 +38414,7 @@ router.get(
   "/admin/pledges",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38523,6 +38578,7 @@ router.post(
   "/admin/pledges",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38585,6 +38641,7 @@ router.patch(
   "/admin/pledges/:pledgeId",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38627,6 +38684,7 @@ router.get(
   "/admin/reports/annual-summary",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38744,6 +38802,7 @@ router.get(
   "/admin/expense-audit-logs",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38802,6 +38861,7 @@ router.get(
   "/admin/budgets",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -38895,6 +38955,7 @@ router.post(
   "/admin/budgets",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -43760,7 +43821,7 @@ router.patch(
 );
 
 // Admin verification for cash records (prepared/recorded).
-router.get("/admin/cash-givings", requireStaff, requireAdminPortalTabsAny("transactions", "statements"), async (req, res) => {
+router.get("/admin/cash-givings", requireStaff, requireAdminPortalTabsAny("transactions", "statements"), requireAdvancedFinanceFeature, async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
@@ -43863,6 +43924,7 @@ router.post(
   "/admin/cash-givings/bulk/confirm",
   requireStaff,
   requireAdminPortalTabsAny("transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -43905,6 +43967,7 @@ router.post(
   "/admin/cash-givings/bulk/reject",
   requireStaff,
   requireAdminPortalTabsAny("transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -43951,6 +44014,7 @@ router.post(
   "/admin/cash-givings/:paymentIntentId/confirm",
   requireStaff,
   requireAdminPortalTabsAny("transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -44054,6 +44118,8 @@ router.post(
 router.post(
   "/admin/cash-givings/:paymentIntentId/reject",
   requireStaff,
+  requireAdminPortalTabsAny("transactions", "statements"),
+  requireAdvancedFinanceFeature,
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");

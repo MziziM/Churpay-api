@@ -1016,13 +1016,13 @@
               <div class="workspace-tab-strip finance-shell-tabs" role="tablist" aria-label="Finance tabs">
                 <button class="btn ghost workspace-tab tab is-active a" type="button" data-finance-view="overview">Overview</button>
                 <button class="btn ghost workspace-tab tab" type="button" data-finance-view="donors">Giving</button>
-                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="cash">Cash</button>
-                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="expenses">Expenses</button>
-                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="reports">Reports</button>
+                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="cash" data-finance-advanced="true">Cash</button>
+                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="expenses" data-finance-advanced="true">Expenses</button>
+                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="reports" data-finance-advanced="true">Reports</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-                <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
+                <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget" data-finance-advanced="true">Budget</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
               </div>
               <div id="financeReconcileStrip" class="finance-reconcile-strip" aria-label="Finance reconciliation coverage">
@@ -1037,6 +1037,17 @@
               <input id="expenseReceiptFileInput" class="hidden" type="file" accept=".pdf,image/png,image/jpeg,image/webp,application/pdf" />
               <span id="financeTrendCount" class="meta-line hidden">Last 12 statement months</span>
             </div>
+          </div>
+
+          <div id="financeAdvancedLockedCard" class="card module-lock-card hidden">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <p id="financeAdvancedLockedEyebrow" class="meta-label">Growth required</p>
+                <h2 id="financeAdvancedLockedTitle">Advanced finance is locked on Starter</h2>
+                <p id="financeAdvancedLockedMessage" class="meta-line super-workspace-summary">Upgrade this church to Growth to use cash reconciliation, expenses, budgets, pledges, reports, and Section 18A tools.</p>
+              </div>
+            </div>
+            <div id="financeAdvancedLockedFeatures" class="module-lock-grid" aria-label="Advanced finance features"></div>
           </div>
 
           <section id="financeViewPayouts" class="finance-view hidden">
@@ -1129,17 +1140,17 @@
               <h3 id="financeThisMonthTransactions">0</h3>
               <div id="financeTransactionChange" class="meta-line">-</div>
             </article>
-            <article class="stat-card">
+            <article class="stat-card finance-advanced-only">
               <p>Expenses this month</p>
               <h3 id="financeThisMonthExpenses">R 0.00</h3>
               <div id="financeExpenseChange" class="meta-line">-</div>
             </article>
-            <article class="stat-card">
+            <article class="stat-card finance-advanced-only">
               <p>Previous month expenses</p>
               <h3 id="financePreviousMonthExpenses">R 0.00</h3>
               <div class="meta-line">Reference period</div>
             </article>
-            <article class="stat-card">
+            <article class="stat-card finance-advanced-only">
               <p>Net this month</p>
               <h3 id="financeThisMonthNet">R 0.00</h3>
               <div id="financeNetChange" class="meta-line">Income minus expenses</div>
@@ -1147,7 +1158,7 @@
           </div>
 
           <div class="finance-two-col-grid">
-            <section class="home-table-card finance-section">
+            <section class="home-table-card finance-section finance-advanced-only">
               <div class="home-table-head">
                 <h2>Accounting overview</h2>
                 <span id="financeGraphTrendCount" class="home-table-count">Last 12 statement months</span>
@@ -1196,7 +1207,7 @@
               <div class="finance-head-actions">
                 <span id="financeDonorsMeta" class="home-table-count">0 active</span>
                 <button id="recordManualDonationBtn" class="btn primary" type="button">Record donation</button>
-                <button id="recordOtherIncomeBtn" class="btn ghost" type="button">Record income</button>
+                <button id="recordOtherIncomeBtn" class="btn ghost finance-advanced-only" type="button">Record income</button>
               </div>
             </div>
             <div class="fb finance-sample-filter-bar">
@@ -1243,7 +1254,7 @@
               <h2>Recent expenses</h2>
               <div class="finance-head-actions">
                 <span id="financeExpensesMeta" class="home-table-count">0 recorded</span>
-                <button id="recordExpenseBtn" class="btn primary" type="button">Record expense</button>
+                <button id="recordExpenseBtn" class="btn primary finance-advanced-only" type="button">Record expense</button>
               </div>
             </div>
             <div class="table-wrap finance-table-wrap">
@@ -1384,7 +1395,7 @@
               </div>
               <div class="finance-head-actions">
                 <span id="financePledgesMeta" class="home-table-count">No pledges yet.</span>
-                <button id="recordPledgeBtn" class="btn ghost" type="button">Record pledge</button>
+                <button id="recordPledgeBtn" class="btn ghost finance-advanced-only" type="button">Record pledge</button>
               </div>
             </div>
             <div class="table-wrap finance-table-wrap">
@@ -1525,7 +1536,7 @@
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget" data-finance-advanced="true">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
           </div>
@@ -1538,7 +1549,7 @@
               </div>
               <div class="admin-finance-header-actions">
                 <button id="txRecordManualDonationBtn" class="btn primary" type="button">Record donation</button>
-                <button id="txRecordExpenseBtn" class="btn ghost" type="button">Record expense</button>
+                <button id="txRecordExpenseBtn" class="btn ghost finance-advanced-only" type="button">Record expense</button>
               </div>
             </div>
 
@@ -1633,7 +1644,7 @@
               <div>
                 <h2>Statements</h2>
               </div>
-              <button id="importStatementBtn" class="btn ghost" type="button">Import statement</button>
+              <button id="importStatementBtn" class="btn ghost finance-advanced-only" type="button">Import statement</button>
             </div>
             </div>
             <div class="admin-vessel-pill-row admin-finance-subnav">
@@ -1641,7 +1652,7 @@
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget" data-finance-advanced="true">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
           </div>
@@ -1856,7 +1867,7 @@
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="budget">Budget</button>
+              <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="budget" data-finance-advanced="true">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
           </div>
@@ -1950,7 +1961,7 @@
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget" data-finance-advanced="true">Budget</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
           </div>
@@ -2373,7 +2384,7 @@
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="funds">Funds</button>
-              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget">Budget</button>
+              <button class="btn ghost workspace-tab" type="button" data-jump-tab="budget" data-finance-advanced="true">Budget</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="qr">QR Codes</button>
             </div>
           </div>
@@ -4199,7 +4210,7 @@
             </div>
           </div>
 
-          <div id="section18aSettingsCard" class="card">
+          <div id="section18aSettingsCard" class="card finance-advanced-only">
             <div class="card-head settings-alerts-head">
               <div>
                 <h2>Section 18A</h2>
@@ -4297,6 +4308,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260528lockedmodules1"></script>
+  <script src="/admin/app.js?v=20260528financetiers1"></script>
 </body>
 </html>

@@ -17693,6 +17693,25 @@ html[data-theme="dark"] .sidebar-wordmark-image,
   text-align: center;
 }
 
+#appView .workspace-tab.is-locked {
+  color: rgba(10, 10, 10, 0.45) !important;
+  border-color: rgba(10, 10, 10, 0.12) !important;
+  background: rgba(10, 10, 10, 0.02) !important;
+}
+
+#appView .workspace-tab.is-locked::after {
+  content: "Growth";
+  margin-left: 8px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(9, 168, 149, 0.10);
+  color: #087d70;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
 @media (max-width: 760px) {
   #appView .module-lock-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

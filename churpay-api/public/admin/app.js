@@ -300,6 +300,9 @@
     expenses: ["financeViewExpenses"],
     reports: ["financeViewReports"],
   };
+  const ADVANCED_FINANCE_VIEWS = new Set(["cash", "expenses", "reports"]);
+  const ADVANCED_FINANCE_TABS = new Set(["budget"]);
+  const ADVANCED_FINANCE_TIER_CODES = new Set(["GROWTH", "CHURCH_PLUS", "ENTERPRISE"]);
   const CHECKIN_DESK_MODES = ["door", "registration", "event", "kids"];
   const CHECKIN_DOOR_MODES = ["member", "visitor"];
   const CHECKIN_KIDS_ACTIONS = ["checkin", "pickup"];
@@ -479,6 +482,11 @@
     financeNetChange: $("financeNetChange"),
     financeRecurringGross: $("financeRecurringGross"),
     financeReconcileStrip: $("financeReconcileStrip"),
+    financeAdvancedLockedCard: $("financeAdvancedLockedCard"),
+    financeAdvancedLockedEyebrow: $("financeAdvancedLockedEyebrow"),
+    financeAdvancedLockedTitle: $("financeAdvancedLockedTitle"),
+    financeAdvancedLockedMessage: $("financeAdvancedLockedMessage"),
+    financeAdvancedLockedFeatures: $("financeAdvancedLockedFeatures"),
     financeMonthlyGraph: $("financeMonthlyGraph"),
     financeProjectionMeta: $("financeProjectionMeta"),
     financeWeeklyTrendBody: $("financeWeeklyTrendBody"),
@@ -2261,10 +2269,26 @@
     return state.allowedTabs.includes("payroll");
   }
 
+  function currentPlatformTierCode() {
+    return String(state.portalSettings?.platformFee?.tierCode || state.portalSettings?.platformTier?.code || "STARTER")
+      .trim()
+      .toUpperCase();
+  }
+
+  function canUseAdvancedFinanceWorkspace() {
+    if (!state.portalSettingsLoaded) return true;
+    return ADVANCED_FINANCE_TIER_CODES.has(currentPlatformTierCode());
+  }
+
+  function isAdvancedFinanceView(viewName) {
+    return ADVANCED_FINANCE_VIEWS.has(normalizeFinanceView(viewName));
+  }
+
   function lockedModuleForTab(tabName) {
     if (!state.portalSettingsLoaded) return null;
     const key = String(tabName || "").trim().toLowerCase();
     if (key === "payroll" && !canUsePayrollWorkspace()) return "payroll";
+    if (ADVANCED_FINANCE_TABS.has(key) && !canUseAdvancedFinanceWorkspace()) return "advanced-finance";
     if ((key === "operations" || key === "communications") && !canUseChurchLifeWorkspace()) return key;
     return null;
   }
@@ -2305,6 +2329,7 @@
       }
     });
 
+    setFinanceAdvancedLockedState(isAdvancedFinanceView(state.financeView) && !canUseAdvancedFinanceWorkspace(), state.financeView);
     const showLockedModule = isLockedModuleTab(state.currentTab);
     const desired = showLockedModule || isTabAllowed(state.currentTab) ? state.currentTab : firstAllowedTab();
     switchTab(desired, false);
@@ -3196,15 +3221,71 @@
     };
     if (el.financeTitle) el.financeTitle.textContent = titles[currentView] || titles.overview;
     if (el.financeMeta) {
-      el.financeMeta.textContent = "";
-      el.financeMeta.hidden = true;
+      if (isAdvancedFinanceView(currentView) && !canUseAdvancedFinanceWorkspace()) {
+        el.financeMeta.textContent = "Growth unlocks cash reconciliation, expenses, reports, pledges, and Section 18A tools.";
+        el.financeMeta.hidden = false;
+      } else {
+        el.financeMeta.textContent = "";
+        el.financeMeta.hidden = true;
+      }
     }
+  }
+
+  function financeLockedCopy(viewName = state.financeView) {
+    const tier = currentPlatformTierLabel();
+    const view = normalizeFinanceView(viewName);
+    if (view === "cash") {
+      return {
+        title: `Cash finance is locked on ${tier}`,
+        message: "Upgrade this church to Growth to verify cash giving, reconcile deposits, and track Sunday cash safely.",
+        features: ["Cash verification", "Deposit matching", "Bulk actions", "Reconciliation"],
+      };
+    }
+    if (view === "expenses") {
+      return {
+        title: `Expenses are locked on ${tier}`,
+        message: "Upgrade this church to Growth to record expenses, attach receipts, approve, reject, and void expense lines.",
+        features: ["Expenses", "Receipts", "Approvals", "Audit trail"],
+      };
+    }
+    if (view === "reports") {
+      return {
+        title: `Finance reports are locked on ${tier}`,
+        message: "Upgrade this church to Growth to use pledges, Section 18A certificates, annual summaries, and expense audit logs.",
+        features: ["Pledges", "Section 18A", "Annual summary", "Audit logs"],
+      };
+    }
+    return {
+      title: `Advanced finance is locked on ${tier}`,
+      message: "Upgrade this church to Growth to use cash reconciliation, expenses, budgets, pledges, reports, and Section 18A tools.",
+      features: ["Cash", "Expenses", "Budgets", "Reports"],
+    };
+  }
+
+  function setFinanceAdvancedLockedState(locked, viewName = state.financeView) {
+    el.financeAdvancedLockedCard?.classList.toggle("hidden", !locked);
+    $$(".finance-advanced-only").forEach((node) => node.classList.toggle("hidden", !canUseAdvancedFinanceWorkspace()));
+    $$("[data-finance-advanced='true']").forEach((node) => {
+      const lockedControl = !canUseAdvancedFinanceWorkspace();
+      node.classList.toggle("is-locked", lockedControl);
+      if (lockedControl) node.setAttribute("title", "Growth required");
+      else node.removeAttribute("title");
+    });
+    if (!locked) return;
+
+    const copy = financeLockedCopy(viewName);
+    if (el.financeAdvancedLockedEyebrow) el.financeAdvancedLockedEyebrow.textContent = "Growth required";
+    if (el.financeAdvancedLockedTitle) el.financeAdvancedLockedTitle.textContent = copy.title;
+    if (el.financeAdvancedLockedMessage) el.financeAdvancedLockedMessage.textContent = copy.message;
+    renderLockFeaturePills(el.financeAdvancedLockedFeatures, copy.features);
   }
 
   function syncFinanceViewUi() {
     const currentView = normalizeFinanceView(state.financeView);
     state.financeView = currentView;
     updateFinanceHeroCopy();
+    const advancedLocked = isAdvancedFinanceView(currentView) && !canUseAdvancedFinanceWorkspace();
+    setFinanceAdvancedLockedState(advancedLocked, currentView);
     $$("[data-finance-view]").forEach((button) => {
       const targetView = normalizeFinanceView(button.getAttribute("data-finance-view"));
       const isActive = state.currentTab === "finance" && targetView === currentView;
@@ -3212,7 +3293,8 @@
       button.classList.toggle("a", isActive);
       button.setAttribute("aria-selected", isActive ? "true" : "false");
     });
-    const visiblePanelIds = new Set(FINANCE_VIEW_PANELS[currentView] || FINANCE_VIEW_PANELS.overview);
+    const visiblePanelIds = new Set(advancedLocked ? [] : FINANCE_VIEW_PANELS[currentView] || FINANCE_VIEW_PANELS.overview);
+    if (!canUseAdvancedFinanceWorkspace()) visiblePanelIds.delete("financeViewPlans");
     $$(".finance-view").forEach((panel) => {
       panel.classList.toggle("hidden", !visiblePanelIds.has(panel.id));
     });
@@ -3238,6 +3320,7 @@
         button.type = "button";
         button.dataset.jumpTab = "finance";
         button.dataset.financeView = view;
+        if (isAdvancedFinanceView(view)) button.dataset.financeAdvanced = "true";
         button.textContent = label;
         insertAfter.insertAdjacentElement("afterend", button);
         insertAfter = button;
@@ -4108,8 +4191,8 @@
       loadAdminWhatsAppConsent(),
       loadAdminPushTokens(),
       loadSettingsDeviceAccounts(),
-      loadSection18aSettings(),
     ];
+    if (canUseAdvancedFinanceWorkspace()) tasks.push(loadSection18aSettings());
     if (isChurchAdminRole(state.profile?.role)) {
       tasks.push(loadPaystackSetupStatus());
     }
@@ -4233,6 +4316,11 @@
       return;
     }
     if (tabName === "budget") {
+      if (!canUseAdvancedFinanceWorkspace()) {
+        state.financeView = "reports";
+        switchTab("finance", true);
+        return;
+      }
       await loadFinanceBudget();
       return;
     }
@@ -10721,6 +10809,7 @@
 
   async function loadFinanceWorkspace() {
     updateFinanceHeroCopy();
+    const advancedFinance = canUseAdvancedFinanceWorkspace();
     if (el.financeMonthlyGraph) {
       const loading = document.createElement("div");
       loading.className = "empty-state finance-monthly-empty";
@@ -10731,14 +10820,16 @@
     renderSkeletonRows(el.financeWeeklyTrendBody, 3, 4);
     renderSkeletonRows(el.financeRecentBody, 4, 6);
     renderSkeletonRows(el.financeDonorsBody, 4, 4);
-    renderSkeletonRows(el.financeExpensesBody, 4, 6);
-    renderSkeletonRows(el.financeCashBody, 4, 6);
-    renderSkeletonRows(el.financeCashDepositsBody, 4, 6);
-    renderSkeletonRows(el.financeRecurringBody, 4, 6);
-    renderSkeletonRows(el.financePledgesBody, 4, 7);
-    renderSkeletonRows(el.financeSection18aBody, 4, 5);
-    renderSkeletonRows(el.financeAnnualBody, 4, 4);
-    renderSkeletonRows(el.financeExpenseAuditBody, 6, 4);
+    if (advancedFinance) {
+      renderSkeletonRows(el.financeExpensesBody, 4, 6);
+      renderSkeletonRows(el.financeCashBody, 4, 6);
+      renderSkeletonRows(el.financeCashDepositsBody, 4, 6);
+      renderSkeletonRows(el.financeRecurringBody, 4, 6);
+      renderSkeletonRows(el.financePledgesBody, 4, 7);
+      renderSkeletonRows(el.financeSection18aBody, 4, 5);
+      renderSkeletonRows(el.financeAnnualBody, 4, 4);
+      renderSkeletonRows(el.financeExpenseAuditBody, 6, 4);
+    }
 
     const [growthData, recentData, donorsData, expenseData, cashData, cashDepositData, recurringData, pledgeData, section18aData, annualData, auditData, paystackStatus] = await Promise.all([
       safeWorkspaceRequest(
@@ -10750,14 +10841,14 @@
         { transactions: [], meta: { count: 0, returned: 0, limit: 8, offset: 0 } }
       ),
       loadFinanceDonors(),
-      loadFinanceExpenses(),
-      loadFinanceCashGivings(),
-      loadFinanceCashDeposits(),
-      loadFinanceRecurring(),
-      loadFinancePledges(),
-      loadFinanceSection18a(),
-      loadFinanceAnnualSummary(),
-      loadFinanceExpenseAudit(),
+      advancedFinance ? loadFinanceExpenses() : Promise.resolve({ expenses: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      advancedFinance ? loadFinanceCashGivings() : Promise.resolve({ cashGivings: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      advancedFinance ? loadFinanceCashDeposits() : Promise.resolve({ deposits: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      advancedFinance ? loadFinanceRecurring() : Promise.resolve({ recurringGivings: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      advancedFinance ? loadFinancePledges() : Promise.resolve({ pledges: [], summary: { active: 0, pledged: 0, received: 0, remaining: 0 }, meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      advancedFinance ? loadFinanceSection18a() : Promise.resolve({ enabled: false, donors: [], summary: { donorCount: 0, totalAmount: 0, issuedCount: 0, unissuedCount: 0 }, meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      advancedFinance ? loadFinanceAnnualSummary() : Promise.resolve({ summary: { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 }, rows: [] }),
+      advancedFinance ? loadFinanceExpenseAudit() : Promise.resolve({ logs: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
       safeWorkspaceRequest(
         () => apiRequest("/api/churches/paystack/status"),
         { connected: false, bankAccountCandidates: [] }
@@ -10766,14 +10857,16 @@
 
     renderFinanceWorkspace(growthData, recentData, paystackStatus);
     renderFinanceDonors(donorsData);
-    renderFinanceExpenses(expenseData);
-    renderFinanceCashGivings(cashData);
-    renderFinanceCashDeposits(cashDepositData);
-    renderFinanceRecurring(recurringData);
-    renderFinancePledges(pledgeData);
-    renderFinanceSection18a(section18aData);
-    renderFinanceAnnualSummary(annualData);
-    renderFinanceExpenseAudit(auditData);
+    if (advancedFinance) {
+      renderFinanceExpenses(expenseData);
+      renderFinanceCashGivings(cashData);
+      renderFinanceCashDeposits(cashDepositData);
+      renderFinanceRecurring(recurringData);
+      renderFinancePledges(pledgeData);
+      renderFinanceSection18a(section18aData);
+      renderFinanceAnnualSummary(annualData);
+      renderFinanceExpenseAudit(auditData);
+    }
   }
 
   async function loadTransactions() {
