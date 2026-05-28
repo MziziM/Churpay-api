@@ -533,6 +533,11 @@
     refreshPayrollBtn: $("refreshPayrollBtn"),
     payrollLockedCard: $("payrollLockedCard"),
     payrollWorkspaceContent: $("payrollWorkspaceContent"),
+    operationsLockedCard: $("operationsLockedCard"),
+    operationsLockedEyebrow: $("operationsLockedEyebrow"),
+    operationsLockedTitle: $("operationsLockedTitle"),
+    operationsLockedMessage: $("operationsLockedMessage"),
+    operationsLockedFeatures: $("operationsLockedFeatures"),
     payrollActiveEmployees: $("payrollActiveEmployees"),
     payrollGrossMonth: $("payrollGrossMonth"),
     payrollNetMonth: $("payrollNetMonth"),
@@ -2256,6 +2261,18 @@
     return state.allowedTabs.includes("payroll");
   }
 
+  function lockedModuleForTab(tabName) {
+    if (!state.portalSettingsLoaded) return null;
+    const key = String(tabName || "").trim().toLowerCase();
+    if (key === "payroll" && !canUsePayrollWorkspace()) return "payroll";
+    if ((key === "operations" || key === "communications") && !canUseChurchLifeWorkspace()) return key;
+    return null;
+  }
+
+  function isLockedModuleTab(tabName) {
+    return !!lockedModuleForTab(tabName);
+  }
+
   function firstAllowedTab() {
     const preferred = ["dashboard", "finance", "payroll", "members", "operations", "settings"];
     const match = preferred.find((tab) => isTabAllowed(tab));
@@ -2274,12 +2291,22 @@
   function applyTabVisibility() {
     $$(".nav-link[data-tab]").forEach((btn) => {
       const tab = String(btn.getAttribute("data-tab") || "").trim().toLowerCase();
-      const visible = !tab || isTabAllowed(tab);
+      const locked = isLockedModuleTab(tab);
+      const visible = !tab || isTabAllowed(tab) || locked;
       btn.classList.toggle("hidden", !visible);
+      btn.classList.toggle("is-locked", locked);
+      if (locked) {
+        const label = TAB_TITLE[tab] || "This module";
+        btn.setAttribute("title", `${label} starts from Growth`);
+        btn.setAttribute("aria-label", `${label} locked on this tier`);
+      } else {
+        btn.removeAttribute("title");
+        btn.removeAttribute("aria-label");
+      }
     });
 
-    const showLockedPayroll = state.portalSettingsLoaded && state.currentTab === "payroll" && !isTabAllowed("payroll");
-    const desired = showLockedPayroll || isTabAllowed(state.currentTab) ? state.currentTab : firstAllowedTab();
+    const showLockedModule = isLockedModuleTab(state.currentTab);
+    const desired = showLockedModule || isTabAllowed(state.currentTab) ? state.currentTab : firstAllowedTab();
     switchTab(desired, false);
   }
 
@@ -4234,10 +4261,18 @@
       return;
     }
     if (tabName === "operations") {
+      if (!canUseChurchLifeWorkspace()) {
+        renderOperationsLockedWorkspace("operations");
+        return;
+      }
       await loadOperationsWorkspace();
       return;
     }
     if (tabName === "communications") {
+      if (!canUseChurchLifeWorkspace()) {
+        renderOperationsLockedWorkspace("communications");
+        return;
+      }
       state.communicationsEntry = state.communicationsEntry || "followups";
       state.operationsView = communicationsEntryView(state.communicationsEntry);
       syncChurchLifeViewUi();
@@ -4253,8 +4288,8 @@
 
   function switchTab(tabName, pushHistory = true, options = {}) {
     const requested = String(tabName || "").trim().toLowerCase();
-    const showLockedPayroll = state.portalSettingsLoaded && requested === "payroll" && !isTabAllowed("payroll");
-    const resolved = isTabAllowed(requested) || showLockedPayroll ? requested : firstAllowedTab();
+    const showLockedModule = isLockedModuleTab(requested);
+    const resolved = isTabAllowed(requested) || showLockedModule ? requested : firstAllowedTab();
     const activePanelTab = resolved === "communications" ? "operations" : resolved;
     const resetOperationsView = !!options?.resetOperationsView;
 
@@ -18055,7 +18090,76 @@
     }
   }
 
+  function currentPlatformTierLabel() {
+    return state.portalSettings?.platformFee?.tierLabel || state.portalSettings?.platformTier?.label || "this tier";
+  }
+
+  function lockedModuleCopy(moduleName) {
+    const tier = currentPlatformTierLabel();
+    if (moduleName === "communications") {
+      return {
+        eyebrow: "Growth required",
+        title: `Comms is locked on ${tier}`,
+        message: "Upgrade this church to Growth to use broadcasts, saved audiences, visitor follow-ups, and message templates.",
+        features: ["Broadcasts", "Audiences", "Templates", "Follow-ups"],
+      };
+    }
+    if (moduleName === "payroll") {
+      return {
+        eyebrow: "Growth required",
+        title: `Payroll is locked on ${tier}`,
+        message: "Upgrade this church to Growth to manage employees, pay runs, payslips, EMP201, and tax certificates.",
+        features: ["Employee records", "Pay runs", "Payslips", "EMP201"],
+      };
+    }
+    return {
+      eyebrow: "Growth required",
+      title: `Church Life is locked on ${tier}`,
+      message: "Upgrade this church to Growth to use services, attendance, care, events, children, and volunteer tools.",
+      features: ["Services", "Attendance", "Events", "Children"],
+    };
+  }
+
+  function renderLockFeaturePills(container, features) {
+    if (!container) return;
+    container.innerHTML = "";
+    (Array.isArray(features) ? features : []).forEach((feature) => {
+      const pill = document.createElement("span");
+      pill.textContent = feature;
+      container.appendChild(pill);
+    });
+  }
+
+  function setOperationsLockedState(locked, moduleName = "operations") {
+    el.operationsLockedCard?.classList.toggle("hidden", !locked);
+    $$("#panel-operations .operations-shell-tabs").forEach((node) => node.classList.toggle("hidden", locked));
+    if (el.refreshOperationsBtn) {
+      el.refreshOperationsBtn.classList.toggle("hidden", locked);
+      el.refreshOperationsBtn.disabled = locked;
+    }
+    if (!locked) return;
+
+    const copy = lockedModuleCopy(moduleName);
+    if (el.operationsLockedEyebrow) el.operationsLockedEyebrow.textContent = copy.eyebrow;
+    if (el.operationsLockedTitle) el.operationsLockedTitle.textContent = copy.title;
+    if (el.operationsLockedMessage) el.operationsLockedMessage.textContent = copy.message;
+    renderLockFeaturePills(el.operationsLockedFeatures, copy.features);
+    $$("#panel-operations .operations-view").forEach((view) => view.classList.add("hidden"));
+    el.communicationsGuideCard?.classList.add("hidden");
+  }
+
+  function renderOperationsLockedWorkspace(moduleName = "operations") {
+    state.operationsServiceRows = [];
+    state.operationsEventRows = [];
+    setOperationsLockedState(true, moduleName);
+  }
+
   async function loadOperationsWorkspace({ view = state.operationsView } = {}) {
+    if (!canUseChurchLifeWorkspace()) {
+      renderOperationsLockedWorkspace(isCommunicationsTab() ? "communications" : "operations");
+      return;
+    }
+    setOperationsLockedState(false);
     const currentView = normalizeChurchLifeView(view);
     state.operationsView = currentView;
     syncCommunicationsEntryForView(currentView);

@@ -2015,8 +2015,14 @@
               <div>
                 <p class="meta-label">Growth required</p>
                 <h2>Payroll is locked on Starter</h2>
-                <p class="meta-line super-workspace-summary">Upgrade this church to Growth or Church+ to manage employees, pay runs, payslips, EMP201, and tax certificates.</p>
+                <p class="meta-line super-workspace-summary">Upgrade this church to Growth to manage employees, pay runs, payslips, EMP201, and tax certificates.</p>
               </div>
+            </div>
+            <div class="module-lock-grid" aria-label="Payroll features included on Growth">
+              <span>Employee records</span>
+              <span>Pay runs</span>
+              <span>Payslips</span>
+              <span>EMP201</span>
             </div>
           </div>
 
@@ -2506,6 +2512,17 @@
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="volunteers">Volunteers</button>
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="children">Children</button>
             </div>
+          </div>
+
+          <div id="operationsLockedCard" class="card module-lock-card hidden">
+            <div class="card-head super-workspace-section-head">
+              <div>
+                <p id="operationsLockedEyebrow" class="meta-label">Growth required</p>
+                <h2 id="operationsLockedTitle">Church Life is locked on Starter</h2>
+                <p id="operationsLockedMessage" class="meta-line super-workspace-summary">Upgrade this church to Growth to use services, attendance, care, events, children, and volunteer tools.</p>
+              </div>
+            </div>
+            <div id="operationsLockedFeatures" class="module-lock-grid" aria-label="Growth features"></div>
           </div>
 
           <div id="communicationsGuideCard" class="card hidden">
@@ -4280,6 +4297,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260528payrolllock1"></script>
+  <script src="/admin/app.js?v=20260528lockedmodules1"></script>
 </body>
 </html>

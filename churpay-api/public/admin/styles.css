@@ -10284,6 +10284,34 @@ tbody tr:hover {
   color: #000000 !important;
 }
 
+#appView .nav-link.is-locked,
+#appView .ni.is-locked {
+  border-color: rgba(255,255,255,0.13) !important;
+  color: rgba(255,255,255,0.32) !important;
+}
+
+#appView .nav-link.is-locked::after,
+#appView .ni.is-locked::after {
+  content: "Locked";
+  margin-left: auto;
+  padding: 3px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.45);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+#appView .nav-link.is-locked.active,
+#appView .nav-link.is-locked.a,
+#appView .ni.is-locked.a {
+  background: transparent !important;
+  border-color: #09A895 !important;
+  color: rgba(255,255,255,0.82) !important;
+}
+
 #appView .sidebar-footer,
 #appView .sb-ft {
   margin-top: auto !important;
@@ -17619,6 +17647,56 @@ html[data-theme="dark"] .sidebar-wordmark-image,
 
 #appView #panel-payroll .payroll-stat-grid .stat-card:first-child h3 {
   color: #09A895 !important;
+}
+
+#appView .module-lock-card,
+#appView #payrollLockedCard {
+  display: grid;
+  gap: 18px;
+  padding: 22px !important;
+  border: 1px solid rgba(10, 10, 10, 0.10) !important;
+  border-radius: 18px !important;
+  background:
+    linear-gradient(135deg, rgba(9, 168, 149, 0.08), rgba(255, 255, 255, 0) 48%),
+    #ffffff !important;
+  box-shadow: none !important;
+}
+
+#appView .module-lock-card.hidden,
+#appView #payrollLockedCard.hidden {
+  display: none !important;
+}
+
+#appView .module-lock-card h2,
+#appView #payrollLockedCard h2 {
+  margin: 2px 0 0 !important;
+}
+
+#appView .module-lock-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#appView .module-lock-grid span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: rgba(10, 10, 10, 0.62);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  #appView .module-lock-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 #appView #panel-budget.admin-finance-workspace-panel {
