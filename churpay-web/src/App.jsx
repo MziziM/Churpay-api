@@ -1667,41 +1667,159 @@ async function shareProject(project) {
   window.prompt("Copy this project link", url);
 }
 
+function getProjectImageUrl(project) {
+  const images = Array.isArray(project?.imageUrls) ? project.imageUrls : [];
+  return project?.coverImageUrl || images[0] || "";
+}
+
+function getProjectProgress(project) {
+  const target = Number(project?.targetAmount || 0);
+  const raised = Number(project?.raisedAmount || 0);
+  const progress = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : null;
+  return { target, raised, progress };
+}
+
 function ProjectGrid({ projects }) {
   return (
-    <div className="vm-projects-grid">
-      {projects.map((project) => {
-        const images = Array.isArray(project.imageUrls) ? project.imageUrls : [];
-        const imageUrl = project.coverImageUrl || images[0] || "";
-        const target = Number(project.targetAmount || 0);
-        const raised = Number(project.raisedAmount || 0);
-        const progress = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : null;
+    <div className="events-grid">
+      {projects.map((project, index) => {
+        const imageUrl = getProjectImageUrl(project);
+        const { target, raised, progress } = getProjectProgress(project);
         return (
-          <article key={project.id || project.slug || project.title} className="vm-project-card">
-            <div className="vm-project-media">
-              {imageUrl ? <img src={imageUrl} alt={project.title} loading="lazy" /> : <span>{project.churchName || "Churpay project"}</span>}
+          <Link key={project.id || project.slug || project.title} className={`event-card${index === 0 ? " event-card--featured" : ""}`} to={buildProjectGivePath(project, false)}>
+            <div className="event-poster">
+              {imageUrl ? (
+                <img src={imageUrl} alt={`${project.title || "Church project"} cover`} loading="lazy" />
+              ) : (
+                <div className={`event-poster-fallback slide-bg-${(index % 3) + 1}`}>{project.title || "Project"}</div>
+              )}
+              <span className={`event-badge ${progress >= 100 ? "badge-free" : "badge-ticketed"}`}>
+                {progress >= 100 ? "Funded" : "Project"}
+              </span>
             </div>
-            <div className="vm-project-body">
-              <span className="vm-project-church">{project.churchName || "Churpay church"}</span>
-              <h3>{project.title}</h3>
-              <p>{project.summary}</p>
-              <div className="vm-project-progress" aria-label="Project funding progress">
+            <div className="event-body">
+              <span className="event-church">{project.churchName || "Churpay church"}</span>
+              <h3 className="event-title">{project.title}</h3>
+              <p className="event-meta">{formatProjectMoney(raised)} raised</p>
+              <p className="event-meta">{target > 0 ? `${formatProjectMoney(target)} target` : "Open target"}</p>
+              {project.summary ? <p className="event-desc">{project.summary.length > 130 ? `${project.summary.slice(0, 127)}...` : project.summary}</p> : null}
+              <div className="project-progress-strip" aria-label="Project funding progress">
                 <div style={{ width: `${progress ?? 0}%` }} />
               </div>
-              <div className="vm-project-money">
-                <span>{formatProjectMoney(raised)} raised</span>
-                <span>{target > 0 ? `${formatProjectMoney(target)} target` : "Open target"}</span>
-              </div>
-              <div className="vm-project-actions">
-                <Link to={buildProjectGivePath(project, false)} className="btn btn-primary">Give with details</Link>
-                <Link to={buildProjectGivePath(project, true)} className="btn btn-ghost">Give anonymous</Link>
-                <button type="button" className="btn btn-ghost" onClick={() => shareProject(project)}>Share project</button>
+              <div className="event-footer">
+                <span className="event-price">{progress != null ? `${progress}%` : "Open"}</span>
+                <span className="event-cta-chip">Give</span>
               </div>
             </div>
-          </article>
+          </Link>
         );
       })}
     </div>
+  );
+}
+
+function ProjectCarousel({ projects = [] }) {
+  const featured = projects.slice(0, 8);
+  const total = featured.length;
+  const [current, setCurrent] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  const prev = () => setCurrent((c) => (c - 1 + total) % total);
+  const next = () => setCurrent((c) => (c + 1) % total);
+
+  useEffect(() => {
+    if (paused || total <= 1) return;
+    const id = setInterval(() => setCurrent((c) => (c + 1) % total), 4800);
+    return () => clearInterval(id);
+  }, [paused, total]);
+
+  if (!total) return null;
+
+  return (
+    <section className="carousel-section">
+      <div
+        className="carousel-wrap"
+        aria-label="Featured church projects"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+      >
+        <div className="carousel-track">
+          {featured.map((project, i) => {
+            const imageUrl = getProjectImageUrl(project);
+            const { target, raised } = getProjectProgress(project);
+            return (
+              <Link
+                key={project.id || project.slug || project.title}
+                className={`carousel-slide${i === current ? " is-active" : ""}`}
+                to={buildProjectGivePath(project, false)}
+                tabIndex={i === current ? 0 : -1}
+              >
+                <div className="slide-poster">
+                  {imageUrl ? (
+                    <img src={imageUrl} alt={`${project.title || "Church project"} cover`} loading="lazy" />
+                  ) : (
+                    <div className={`slide-poster-fallback slide-bg-${(i % 3) + 1}`}>
+                      <div className="slide-poster-text">{project.title || "Project"}</div>
+                    </div>
+                  )}
+                </div>
+                <div className="slide-overlay" />
+                <div className="slide-copy">
+                  <span className="slide-church">{project.churchName || "Churpay church project"}</span>
+                  <h2 className="slide-title">{project.title || "Church project"}</h2>
+                  <div className="slide-meta">
+                    <span className="slide-meta-item">
+                      <svg className="slide-meta-icon" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6" />
+                      </svg>
+                      {formatProjectMoney(raised)} raised
+                    </span>
+                    <span className="slide-meta-item">
+                      <svg className="slide-meta-icon" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 12h18M12 3v18" />
+                      </svg>
+                      {target > 0 ? `${formatProjectMoney(target)} target` : "Open target"}
+                    </span>
+                  </div>
+                  <div className="slide-actions">
+                    <span className="btn-primary-slide">Give now</span>
+                    <span className="btn-ghost-slide">Learn more</span>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+        {total > 1 && (
+          <>
+            <button className="carousel-arrow carousel-arrow--prev" onClick={prev} aria-label="Previous project">
+              &#8249;
+            </button>
+            <button className="carousel-arrow carousel-arrow--next" onClick={next} aria-label="Next project">
+              &#8250;
+            </button>
+            <div className="carousel-counter">
+              <strong>{current + 1}</strong> / {total}
+            </div>
+            <div className="carousel-dots" role="tablist">
+              {featured.map((_, i) => (
+                <button
+                  key={i}
+                  role="tab"
+                  aria-selected={i === current}
+                  className={`carousel-dot${i === current ? " active" : ""}`}
+                  onClick={() => setCurrent(i)}
+                  aria-label={`Project ${i + 1}`}
+                />
+              ))}
+            </div>
+          </>
+        )}
+        <div className="carousel-progress">
+          <div key={current} className="carousel-progress-bar" />
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -1710,6 +1828,8 @@ function ProjectsPage() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [projectFilter, setProjectFilter] = useState("ALL");
+  const [projectSearch, setProjectSearch] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -1733,8 +1853,26 @@ function ProjectsPage() {
     };
   }, []);
 
+  const filteredProjects = useMemo(() => {
+    const search = projectSearch.trim().toLowerCase();
+    return projects.filter((project) => {
+      const { target, raised, progress } = getProjectProgress(project);
+      if (projectFilter === "RAISING" && target > 0 && raised >= target) return false;
+      if (projectFilter === "FUNDED" && progress !== 100) return false;
+      if (projectFilter === "OPEN" && target > 0) return false;
+      if (search) {
+        const haystack = [project?.title, project?.churchName, project?.summary]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(search)) return false;
+      }
+      return true;
+    });
+  }, [projectFilter, projectSearch, projects]);
+
   return (
-    <div className="vm-page vm-projects-page">
+    <div className="vm-page vm-projects-page vm-events-page vm-projects-events-page">
       <MarketingNav
         pageBasePath="/"
         activeSection="projects"
@@ -1742,25 +1880,68 @@ function ProjectsPage() {
         setMobileMenuOpen={setMobileMenuOpen}
       />
       <main>
-        <section className="vm-section vm-projects-hero">
-          <div className="vm-container">
-            <div className="vm-section-head vm-projects-page-head">
-              <span className="vm-section-index">Projects</span>
-              <h1>Support verified church projects.</h1>
-              <p>Browse approved Churpay Projects and give directly to church projects with your details or anonymously.</p>
-            </div>
-          </div>
-        </section>
-        <section className="vm-section vm-projects-section">
-          <div className="vm-container">
+        {(loading || error || (!loading && !error && !projects.length)) ? (
+          <section className="events-section">
+            <div className="events-inner">
             {loading ? <p className="vm-projects-state">Loading approved projects...</p> : null}
             {!loading && error ? <p className="vm-projects-state">{error}</p> : null}
             {!loading && !error && !projects.length ? (
               <p className="vm-projects-state">No approved public projects are live yet.</p>
             ) : null}
-            {projects.length ? <ProjectGrid projects={projects} /> : null}
-          </div>
-        </section>
+            </div>
+          </section>
+        ) : null}
+        {projects.length ? (
+          <>
+            <ProjectCarousel projects={projects} />
+            <div className="filter-section">
+              <div className="filter-inner" aria-label="Project filters">
+                <div className="filter-pills">
+                  {[
+                    ["ALL", "All projects"],
+                    ["RAISING", "Still raising"],
+                    ["FUNDED", "Funded"],
+                    ["OPEN", "Open target"],
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`filter-pill${projectFilter === value ? " active" : ""}`}
+                      onClick={() => setProjectFilter(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="filter-right">
+                  <span className="filter-count">{filteredProjects.length} projects</span>
+                  <label className="search-wrap">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <input
+                      value={projectSearch}
+                      onChange={(event) => setProjectSearch(event.target.value)}
+                      placeholder="Church, project, or purpose..."
+                      aria-label="Search projects"
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+            <section className="events-section">
+              <div className="events-inner">
+                <p className="section-label">Featured &amp; active</p>
+                {filteredProjects.length ? (
+                  <ProjectGrid projects={filteredProjects} />
+                ) : (
+                  <p className="vm-projects-state">No projects match this filter.</p>
+                )}
+              </div>
+            </section>
+          </>
+        ) : null}
       </main>
     </div>
   );
@@ -1768,42 +1949,36 @@ function ProjectsPage() {
 
 function EventPosterGrid({ events = [] }) {
   return (
-    <div className="vm-projects-grid vm-events-projects-grid">
-      {events.map((event) => {
+    <div className="events-grid">
+      {events.map((event, index) => {
         const poster = String(event?.posterDataUrl || event?.posterUrl || "").trim();
         const registerUrl = `${API_BASE}/event-register.html?eventId=${encodeURIComponent(String(event?.id || ""))}`;
         const description = String(event?.description || "").trim();
         const venue = String(event?.venue || event?.churchName || "").trim();
         return (
-          <article key={event?.id} className="vm-project-card vm-event-project-card">
-            <a className="vm-project-media vm-event-project-media" href={registerUrl}>
+          <a key={event?.id} className={`event-card${index === 0 ? " event-card--featured" : ""}`} href={registerUrl}>
+            <div className="event-poster">
               {poster ? (
                 <img src={poster} alt={`${event?.title || "Church event"} poster`} loading="lazy" />
               ) : (
-                <span>{event?.title || "Church event"}</span>
+                <div className={`event-poster-fallback slide-bg-${(index % 3) + 1}`}>{event?.title || "Event"}</div>
               )}
-              <span className={`vm-event-project-badge ${event?.isTicketed ? "is-ticketed" : "is-free"}`}>
+              <span className={`event-badge ${event?.isTicketed ? "badge-ticketed" : "badge-free"}`}>
                 {event?.isTicketed ? "Ticketed" : "Free"}
               </span>
-            </a>
-            <div className="vm-project-body vm-event-project-body">
-              <span className="vm-project-church">{event?.churchName || "Churpay church event"}</span>
-              <h3>{event?.title || "Church event"}</h3>
-              <p className="vm-event-project-meta">
-                {formatEventDate(event?.startsAt)}
-                {venue ? ` · ${venue}` : ""}
-              </p>
-              {description ? <p>{description.length > 130 ? `${description.slice(0, 127)}...` : description}</p> : null}
-              <div className="vm-event-project-money">
-                <span>{event?.isTicketed ? formatRand(event?.price) : "Free"}</span>
-                <span>{event?.isTicketed ? "Ticketed event" : "Registration"}</span>
-              </div>
-              <div className="vm-project-actions">
-                <a href={registerUrl} className="btn btn-primary">{event?.isTicketed ? "Buy ticket" : "Register"}</a>
-                <a href={registerUrl} className="btn btn-ghost">Learn more</a>
+            </div>
+            <div className="event-body">
+              <span className="event-church">{event?.churchName || "Churpay church event"}</span>
+              <h3 className="event-title">{event?.title || "Church event"}</h3>
+              <p className="event-meta">{formatEventDate(event?.startsAt)}</p>
+              {venue ? <p className="event-meta">{venue}</p> : null}
+              {description ? <p className="event-desc">{description.length > 130 ? `${description.slice(0, 127)}...` : description}</p> : null}
+              <div className="event-footer">
+                <span className="event-price">{event?.isTicketed ? formatRand(event?.price) : "Free"}</span>
+                <span className="event-cta-chip">{event?.isTicketed ? "Buy ticket" : "Register"}</span>
               </div>
             </div>
-          </article>
+          </a>
         );
       })}
     </div>
@@ -1977,18 +2152,9 @@ function EventsPage() {
         setMobileMenuOpen={setMobileMenuOpen}
       />
       <main>
-        <section className="vm-section vm-projects-hero vm-events-projects-hero">
-          <div className="vm-container">
-            <div className="vm-section-head vm-projects-page-head">
-              <span className="vm-section-index">Events</span>
-              <h1>Find upcoming church events.</h1>
-              <p>Browse live events from Churpay churches and register or buy tickets securely.</p>
-            </div>
-          </div>
-        </section>
         {(loading || error || (!loading && !error && !events.length)) ? (
-          <section className="vm-section vm-projects-section">
-            <div className="vm-container">
+          <section className="events-section">
+            <div className="events-inner">
               {loading ? <p className="vm-projects-state">Loading upcoming events...</p> : null}
               {!loading && error ? <p className="vm-projects-state">{error}</p> : null}
               {!loading && !error && !events.length ? <p className="vm-projects-state">No public events are live yet.</p> : null}
@@ -1996,10 +2162,11 @@ function EventsPage() {
           </section>
         ) : null}
         {events.length ? (
-          <section className="vm-section vm-projects-section vm-events-projects-section">
-            <div className="vm-container">
-              <div className="vm-events-filterbar" aria-label="Event filters">
-                <div className="vm-events-filter-pills">
+          <>
+            <EventPosterCarousel events={events} />
+            <div className="filter-section">
+              <div className="filter-inner" aria-label="Event filters">
+                <div className="filter-pills">
                   {[
                     ["ALL", "All events"],
                     ["TICKETED", "Ticketed"],
@@ -2010,17 +2177,16 @@ function EventsPage() {
                     <button
                       key={value}
                       type="button"
-                      className={eventFilter === value ? "is-active" : ""}
+                      className={`filter-pill${eventFilter === value ? " active" : ""}`}
                       onClick={() => setEventFilter(value)}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
-                <div className="vm-events-filter-right">
-                  <span className="vm-events-count">{filteredEvents.length} events</span>
-                  <label className="vm-events-search">
-                    <span>Search events</span>
+                <div className="filter-right">
+                  <span className="filter-count">{filteredEvents.length} events</span>
+                  <label className="search-wrap">
                     <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
                       <circle cx="11" cy="11" r="8" />
                       <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -2034,13 +2200,18 @@ function EventsPage() {
                   </label>
                 </div>
               </div>
-              {filteredEvents.length ? (
-                <EventPosterGrid events={filteredEvents} />
-              ) : (
-                <p className="vm-projects-state">No events match this filter.</p>
-              )}
             </div>
-          </section>
+              <section className="events-section">
+                <div className="events-inner">
+                  <p className="section-label">Featured &amp; upcoming</p>
+                  {filteredEvents.length ? (
+                    <EventPosterGrid events={filteredEvents} />
+                  ) : (
+                    <p className="vm-projects-state">No events match this filter.</p>
+                  )}
+                </div>
+              </section>
+            </>
         ) : null}
       </main>
     </div>
