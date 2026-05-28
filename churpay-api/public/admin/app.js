@@ -2236,7 +2236,7 @@
 
   function setAllowedTabs(tabs) {
     const normalized = normalizeAllowedTabs(tabs);
-    state.allowedTabs = normalized.length ? normalized : ADMIN_PORTAL_TABS.slice();
+    state.allowedTabs = normalized.length ? normalized : ["dashboard"];
   }
 
   function canUseFinanceWorkspace() {
@@ -2245,7 +2245,6 @@
   }
 
   function canUseChurchLifeWorkspace() {
-    if (isChurchAdminRole(state.profile?.role)) return true;
     if (!state.allowedTabs || !state.allowedTabs.length) return true;
     return state.allowedTabs.includes("operations") || state.allowedTabs.includes("communications");
   }
@@ -3588,7 +3587,7 @@
     if (navTab === "dashboard") return "Admin Portal";
     if (navTab === "finance") return "Giving & Payments";
     if (navTab === "payouts") return "Giving & Payments";
-    if (navTab === "payroll") return "Giving & Payments";
+    if (navTab === "payroll") return "Payroll";
     if (navTab === "projects") return "Church Projects";
     if (navTab === "jobs") return "Church Jobs";
     if (navTab === "members") return "People & Roles";

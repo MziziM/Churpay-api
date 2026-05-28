@@ -880,13 +880,23 @@
     return ["GROWTH", "CHURCH_PLUS"].includes(String(tier || "STARTER").trim().toUpperCase());
   }
 
+  function platformTierAllowsPayroll(tier) {
+    return ["GROWTH", "CHURCH_PLUS"].includes(String(tier || "STARTER").trim().toUpperCase());
+  }
+
   function syncChurchDialogTierFeatureLocks() {
     const platformFeeTier = String(el.churchDialogPlatformFeeTier?.value || "STARTER").trim().toUpperCase();
     const allowsChurchLife = platformTierAllowsChurchLife(platformFeeTier);
+    const allowsPayroll = platformTierAllowsPayroll(platformFeeTier);
     if (el.churchDialogModuleChurchLife) {
       el.churchDialogModuleChurchLife.disabled = !allowsChurchLife;
       el.churchDialogModuleChurchLife.title = allowsChurchLife ? "" : "Church Life starts from Growth.";
       if (!allowsChurchLife) el.churchDialogModuleChurchLife.checked = false;
+    }
+    if (el.churchDialogModulePayroll) {
+      el.churchDialogModulePayroll.disabled = !allowsPayroll;
+      el.churchDialogModulePayroll.title = allowsPayroll ? "" : "Payroll starts from Growth.";
+      if (!allowsPayroll) el.churchDialogModulePayroll.checked = false;
     }
   }
 
@@ -2544,12 +2554,13 @@
     body.pastorEmail = String(el.churchDialogPastorEmail?.value || "").trim();
     if (state.churchDialogMode === "edit") body.active = active;
     const churchLifeAllowed = platformTierAllowsChurchLife(platformFeeTier);
+    const payrollAllowed = platformTierAllowsPayroll(platformFeeTier);
     const portalSettings = {
       churchLifeEnabled: churchLifeAllowed && !!el.churchDialogModuleChurchLife?.checked,
       communicationsEnabled: !!el.churchDialogModuleComms?.checked,
       volunteersEnabled: !!el.churchDialogModuleVolunteers?.checked,
       projectsEnabled: !!el.churchDialogModuleProjects?.checked,
-      payrollEnabled: !!el.churchDialogModulePayroll?.checked,
+      payrollEnabled: payrollAllowed && !!el.churchDialogModulePayroll?.checked,
     };
 
     let changedChurchId = "";

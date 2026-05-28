@@ -37,7 +37,12 @@ import {
   getPrimaryChurchPaystackBankAccount,
 } from "./paystack-church.js";
 import { readPlatformFeeConfigForTier } from "./platform-fees.js";
-import { platformTierSupportsChurchLife, serializePlatformTierCatalog, serializePlatformTierEntitlements } from "./platform-features.js";
+import {
+  platformTierSupportsChurchLife,
+  platformTierSupportsPayroll,
+  serializePlatformTierCatalog,
+  serializePlatformTierEntitlements,
+} from "./platform-features.js";
 
 const router = express.Router();
 
@@ -165,6 +170,9 @@ function applyPlatformTierPortalRules(settings, platformFeeTier) {
   const nextSettings = settings && typeof settings === "object" && !Array.isArray(settings) ? { ...settings } : {};
   if (!platformTierSupportsChurchLife(platformFeeTier)) {
     nextSettings.churchLifeEnabled = false;
+  }
+  if (!platformTierSupportsPayroll(platformFeeTier)) {
+    nextSettings.payrollEnabled = false;
   }
   return nextSettings;
 }
@@ -2642,21 +2650,27 @@ router.patch("/churches/:churchId", requireSuperOwner, async (req, res) => {
     row.platformFeeTierLabel = platformFee.tierLabel;
     row.platformFeeTierDisplay = platformFee.tierDisplay;
     row.platformTier = serializePlatformTierEntitlements(platformFee.tierCode);
-    if (!platformTierSupportsChurchLife(row.platformFeeTier)) {
+    if (!platformTierSupportsChurchLife(row.platformFeeTier) || !platformTierSupportsPayroll(row.platformFeeTier)) {
       const hasAdminPortalSettings = await hasColumn("churches", "admin_portal_settings").catch(() => false);
       if (hasAdminPortalSettings) {
         await db.none(
           `
           update churches
-          set admin_portal_settings = jsonb_set(
-            coalesce(admin_portal_settings, '{}'::jsonb),
-            '{churchLifeEnabled}',
-            'false'::jsonb,
-            true
-          )
+          set admin_portal_settings =
+            jsonb_set(
+              jsonb_set(
+                coalesce(admin_portal_settings, '{}'::jsonb),
+                '{churchLifeEnabled}',
+                case when $2::boolean then coalesce(coalesce(admin_portal_settings, '{}'::jsonb)->'churchLifeEnabled', 'false'::jsonb) else 'false'::jsonb end,
+                true
+              ),
+              '{payrollEnabled}',
+              case when $3::boolean then coalesce(coalesce(admin_portal_settings, '{}'::jsonb)->'payrollEnabled', 'false'::jsonb) else 'false'::jsonb end,
+              true
+            )
           where id = $1
           `,
-          [row.id]
+          [row.id, platformTierSupportsChurchLife(row.platformFeeTier), platformTierSupportsPayroll(row.platformFeeTier)]
         );
       }
     }

@@ -90,6 +90,10 @@ export function platformTierSupportsChurchLife(value) {
   return platformTierAtLeast(value, "GROWTH");
 }
 
+export function platformTierSupportsPayroll(value) {
+  return platformTierAtLeast(value, "GROWTH");
+}
+
 export function readPlatformTierFeatures(value) {
   const tierCode = normalizePlatformFeeTierCode(value);
   return PLATFORM_TIER_FEATURES[tierCode] || PLATFORM_TIER_FEATURES[DEFAULT_PLATFORM_FEE_TIER_CODE];
