@@ -3613,6 +3613,12 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
       "church_onboarding_requests",
       "church_address_line1"
     ).catch(() => false);
+    const hasChurchPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
+    const hasChurchMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
+    const hasChurchMessagingAllowanceOverride = await hasColumn(
+      "churches",
+      "messaging_allowance_override"
+    ).catch(() => false);
     const hasOnboardingPayfastActivation = await hasColumn(
       "church_onboarding_requests",
       "payfast_connect_requested"
@@ -3923,6 +3929,9 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
             c.pastor_full_name as "pastorFullName",
             c.pastor_phone as "pastorPhone",
             c.pastor_email as "pastorEmail",
+            ${hasChurchPlatformFeeTier ? "coalesce(c.platform_fee_tier, 'STARTER')" : "'STARTER'"} as "platformFeeTier",
+            ${hasChurchMessagingTier ? "coalesce(c.messaging_tier, 'STARTER')" : "'STARTER'"} as "messagingTier",
+            ${hasChurchMessagingAllowanceOverride ? "c.messaging_allowance_override" : "null::int"} as "messagingAllowanceOverride",
             coalesce(c.active, true) as active,
             c.updated_at as "updatedAt"
           from churches c
@@ -3931,6 +3940,22 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
           `,
           [row.approvedChurchId]
         )
+      : null;
+    if (currentChurch) {
+      const platformFee = readPlatformFeeConfigForTier(currentChurch.platformFeeTier, process.env, {
+        allowEnvOverride: false,
+      });
+      currentChurch.platformFeeTier = platformFee.tierCode;
+      currentChurch.platformFeeTierLabel = platformFee.tierLabel;
+      currentChurch.platformFeeTierDisplay = platformFee.tierDisplay;
+      currentChurch.platformTier = serializePlatformTierEntitlements(platformFee.tierCode);
+    }
+    const currentPaystackStatus = row.approvedChurchId
+      ? await getChurchPaystackStatus(row.approvedChurchId).catch((err) => ({
+          storageReady: false,
+          connected: false,
+          error: err?.message || "Could not load Paystack status",
+        }))
       : null;
     const currentAdmins = row.approvedChurchId
       ? await db.manyOrNone(
@@ -3977,6 +4002,7 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
       hasPayfastPassphrase: !!normalize(row.payfastPassphraseEncrypted),
       bankAccounts,
       currentChurch,
+      currentPaystackStatus,
       currentAdmins,
       currentBankAccounts,
     };

@@ -3294,6 +3294,10 @@
     const subscriptionPlan = request.subscriptionPlanLabel ||
       (request.subscriptionPlanCode === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly");
     const currentChurch = request.currentChurch && typeof request.currentChurch === "object" ? request.currentChurch : null;
+    const currentPaystackStatus =
+      request.currentPaystackStatus && typeof request.currentPaystackStatus === "object"
+        ? request.currentPaystackStatus
+        : null;
     const currentAdmins = Array.isArray(request.currentAdmins) ? request.currentAdmins : [];
     const currentBankAccounts = Array.isArray(request.currentBankAccounts) ? request.currentBankAccounts : [];
 
@@ -3327,6 +3331,34 @@
         appendMetaRow(churchFragment, "Current pastor", currentChurch.pastorFullName || "-");
         appendMetaRow(churchFragment, "Current pastor phone", currentChurch.pastorPhone || "-");
         appendMetaRow(churchFragment, "Current pastor email", currentChurch.pastorEmail || "-");
+        appendMetaRow(
+          churchFragment,
+          "Current fee tier",
+          currentChurch.platformFeeTierDisplay ||
+            currentChurch.platformFeeTierLabel ||
+            String(currentChurch.platformFeeTier || "Starter").replace(/_/g, "+")
+        );
+        appendMetaRow(
+          churchFragment,
+          "Current messaging tier",
+          [
+            String(currentChurch.messagingTier || "STARTER").replace(/_/g, "+"),
+            currentChurch.messagingAllowanceOverride == null
+              ? ""
+              : `override ${Number(currentChurch.messagingAllowanceOverride).toLocaleString()} units`,
+          ].filter(Boolean).join(" | ")
+        );
+        if (currentPaystackStatus) {
+          const paystackParts = [
+            currentPaystackStatus.connected ? "Connected" : "Not connected",
+            currentPaystackStatus.subaccountCode ? `Subaccount: ${currentPaystackStatus.subaccountCode}` : "",
+            currentPaystackStatus.settlementBank ? `Bank: ${currentPaystackStatus.settlementBank}` : "",
+            currentPaystackStatus.accountName ? `Account: ${currentPaystackStatus.accountName}` : "",
+            currentPaystackStatus.accountLast4 ? `•••• ${currentPaystackStatus.accountLast4}` : "",
+            currentPaystackStatus.lastAttemptError ? `Error: ${currentPaystackStatus.lastAttemptError}` : "",
+          ].filter(Boolean);
+          appendMetaRow(churchFragment, "Current Paystack", paystackParts.join(" | ") || "-");
+        }
         appendMetaRow(churchFragment, "Current status", currentChurch.active === false ? "Disabled" : "Active");
         if (currentBankAccounts.length) {
           currentBankAccounts.forEach((acct, idx) => {
