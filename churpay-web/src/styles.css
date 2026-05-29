@@ -14353,6 +14353,26 @@ ul.vm-price-detail {
   background: var(--events-teal);
 }
 
+.vm-projects-events-page .event-poster {
+  background:
+    radial-gradient(circle at 35% 28%, rgba(9, 168, 149, 0.14), transparent 34%),
+    #040807 !important;
+}
+
+.vm-projects-events-page .event-poster img {
+  object-fit: contain !important;
+  padding: 0 !important;
+}
+
+.vm-projects-events-page .event-card {
+  min-height: 0 !important;
+}
+
+.vm-projects-events-page .event-body {
+  min-height: 224px !important;
+  align-content: start !important;
+}
+
 @media (max-width: 1024px) {
   .vm-events-page .events-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
