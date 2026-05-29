@@ -4875,7 +4875,7 @@
           const status = String(project.status || "").toLowerCase();
           tr.appendChild(createTableCell(project.title || "-"));
           tr.appendChild(createTableCell(project.fundName || project.fundCode || "-"));
-          tr.appendChild(createTableCell(formatMoney(project.targetAmount || 0)));
+          tr.appendChild(createTableCell(formatProjectTargetAmount(project.targetAmount)));
           tr.appendChild(createTableCell(formatMoney(project.raisedAmount || 0)));
           const statusTd = document.createElement("td");
           const displayStatus = status === "rejected" ? "pending" : status || "approved";
@@ -11578,6 +11578,11 @@
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
     return date.toISOString().slice(0, 10);
+  }
+
+  function formatProjectTargetAmount(value) {
+    const amount = Number(value || 0);
+    return Number.isFinite(amount) && amount > 0 ? formatMoney(amount) : "Open-ended";
   }
 
   function buildProjectPayloadFromForm() {

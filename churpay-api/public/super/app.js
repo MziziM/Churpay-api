@@ -4508,7 +4508,7 @@
         tr.appendChild(createTableCell(project.title || "-"));
         tr.appendChild(createTableCell(project.churchName || "-"));
         tr.appendChild(createTableCell(project.fundName || project.fundCode || "-"));
-        tr.appendChild(createTableCell(formatMoney(project.targetAmount || 0)));
+        tr.appendChild(createTableCell(formatProjectTargetAmount(project.targetAmount)));
         tr.appendChild(createTableCell(formatMoney(project.raisedAmount || 0)));
         tr.appendChild(createTableCellWithBadge(displayStatus.toLowerCase(), displayStatus));
         const actionsTd = document.createElement("td");
@@ -4540,6 +4540,11 @@
     if (el.projectCriteriaTarget) el.projectCriteriaTarget.checked = !!value.target;
     if (el.projectCriteriaFund) el.projectCriteriaFund.checked = !!value.fund;
     if (el.projectCriteriaPublicFit) el.projectCriteriaPublicFit.checked = !!value.publicFit;
+  }
+
+  function formatProjectTargetAmount(value) {
+    const amount = Number(value || 0);
+    return Number.isFinite(amount) && amount > 0 ? formatMoney(amount) : "Open-ended";
   }
 
   function projectImages(project) {
@@ -4638,7 +4643,8 @@
     }
     if (el.projectReviewChurch) el.projectReviewChurch.textContent = project.churchName || "-";
     if (el.projectReviewFund) el.projectReviewFund.textContent = project.fundName || project.fundCode || "-";
-    if (el.projectReviewTarget) el.projectReviewTarget.textContent = formatMoney(project.targetAmount || 0);
+    const hasTargetAmount = Number(project.targetAmount || 0) > 0;
+    if (el.projectReviewTarget) el.projectReviewTarget.textContent = formatProjectTargetAmount(project.targetAmount);
     if (el.projectReviewRaised) el.projectReviewRaised.textContent = formatMoney(project.raisedAmount || 0);
     if (el.projectReviewVisibility) el.projectReviewVisibility.textContent = project.visibility || "PUBLIC";
     if (el.projectReviewStatus) el.projectReviewStatus.textContent = displayStatus;
@@ -4687,6 +4693,16 @@
     ].forEach((field) => {
       if (field) field.disabled = locked;
     });
+    if (el.projectCriteriaTarget) {
+      el.projectCriteriaTarget.disabled = locked || !hasTargetAmount;
+      if (!hasTargetAmount) el.projectCriteriaTarget.checked = false;
+      const label = el.projectCriteriaTarget.closest("label");
+      if (label) {
+        label.classList.toggle("is-muted", !hasTargetAmount);
+        const textNode = Array.from(label.childNodes).find((node) => node.nodeType === Node.TEXT_NODE);
+        if (textNode) textNode.textContent = hasTargetAmount ? " Target amount makes sense" : " No target set - open-ended project";
+      }
+    }
     if (el.projectReviewApproveBtn) el.projectReviewApproveBtn.disabled = locked || status === "APPROVED";
     if (el.projectReviewRejectBtn) el.projectReviewRejectBtn.disabled = locked;
     if (el.projectReviewArchiveBtn) {

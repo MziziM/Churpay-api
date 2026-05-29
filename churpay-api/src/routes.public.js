@@ -1336,7 +1336,7 @@ router.get("/projects", async (req, res) => {
         targetAmount: target,
         raisedAmount: raised,
         progressPercent: progress,
-        progressLabel: progress === null ? "Open project" : `${progress}% funded`,
+        progressLabel: progress === null ? "Open-ended project" : `${progress}% funded`,
       };
     });
 
@@ -2754,7 +2754,7 @@ router.get("/give/context", async (req, res) => {
         selectedProject.raisedAmount = raised;
         selectedProject.progressPercent = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : null;
         selectedProject.progressLabel =
-          selectedProject.progressPercent === null ? "Open project" : `${selectedProject.progressPercent}% funded`;
+          selectedProject.progressPercent === null ? "Open-ended project" : `${selectedProject.progressPercent}% funded`;
       } else {
         return res.status(404).json({ error: "Project not found" });
       }

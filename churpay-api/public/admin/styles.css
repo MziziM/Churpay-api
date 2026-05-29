@@ -17017,6 +17017,10 @@ html[data-theme="dark"] .sidebar-wordmark-image,
   font-size: 14px;
 }
 
+.project-review-checks label.is-muted {
+  color: var(--muted);
+}
+
 .project-review-checks input {
   width: 18px;
   height: 18px;

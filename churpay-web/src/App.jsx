@@ -1664,7 +1664,8 @@ function getProjectProgress(project) {
   const target = Number(project?.targetAmount || 0);
   const raised = Number(project?.raisedAmount || 0);
   const progress = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : null;
-  return { target, raised, progress };
+  const hasTarget = target > 0;
+  return { target, raised, progress, hasTarget };
 }
 
 function ProjectGrid({ projects }) {
@@ -1672,7 +1673,7 @@ function ProjectGrid({ projects }) {
     <div className="events-grid">
       {projects.map((project, index) => {
         const imageUrl = getProjectImageUrl(project);
-        const { target, raised, progress } = getProjectProgress(project);
+        const { target, raised, progress, hasTarget } = getProjectProgress(project);
         return (
           <Link key={project.id || project.slug || project.title} className={`event-card${index === 0 ? " event-card--featured" : ""}`} to={buildProjectGivePath(project, false)}>
             <div className="event-poster">
@@ -1689,13 +1690,15 @@ function ProjectGrid({ projects }) {
               <span className="event-church">{project.churchName || "Churpay church"}</span>
               <h3 className="event-title">{project.title}</h3>
               <p className="event-meta">{formatProjectMoney(raised)} raised</p>
-              <p className="event-meta">{target > 0 ? `${formatProjectMoney(target)} target` : "Open target"}</p>
+              <p className="event-meta">{hasTarget ? `${formatProjectMoney(target)} target` : "Open-ended project"}</p>
               {project.summary ? <p className="event-desc">{project.summary.length > 130 ? `${project.summary.slice(0, 127)}...` : project.summary}</p> : null}
-              <div className="project-progress-strip" aria-label="Project funding progress">
-                <div style={{ width: `${progress ?? 0}%` }} />
-              </div>
+              {hasTarget ? (
+                <div className="project-progress-strip" aria-label="Project funding progress">
+                  <div style={{ width: `${progress}%` }} />
+                </div>
+              ) : null}
               <div className="event-footer">
-                <span className="event-price">{progress != null ? `${progress}%` : "Open"}</span>
+                <span className="event-price">{hasTarget ? `${progress}%` : "Open-ended"}</span>
                 <span className="event-cta-chip">Give</span>
               </div>
             </div>
@@ -1734,7 +1737,7 @@ function ProjectCarousel({ projects = [] }) {
         <div className="carousel-track">
           {featured.map((project, i) => {
             const imageUrl = getProjectImageUrl(project);
-            const { target, raised } = getProjectProgress(project);
+            const { target, raised, hasTarget } = getProjectProgress(project);
             return (
               <Link
                 key={project.id || project.slug || project.title}
@@ -1766,7 +1769,7 @@ function ProjectCarousel({ projects = [] }) {
                       <svg className="slide-meta-icon" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M3 12h18M12 3v18" />
                       </svg>
-                      {target > 0 ? `${formatProjectMoney(target)} target` : "Open target"}
+                      {hasTarget ? `${formatProjectMoney(target)} target` : "Open-ended project"}
                     </span>
                   </div>
                   <div className="slide-actions">
