@@ -48,7 +48,7 @@ const PLATFORM_FEE_TIERS = Object.freeze([
     plan: "Church+",
     price: "R1,499/mo",
     annual: "R14,990/yr",
-    bestFor: "Mid-size churches",
+    bestFor: "500+ member churches",
     fixed: 2.5,
     pct: 0.01,
     fee: "R2.50 + 1%",
