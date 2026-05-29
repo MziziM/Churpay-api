@@ -2090,12 +2090,19 @@
         const bank = [row.bankName, row.bankAccountLast4 ? `•••• ${row.bankAccountLast4}` : ""].filter(Boolean).join(" ");
         tr.appendChild(createTableCell(row.churchName || "-"));
         tr.appendChild(createTableCell(formatDate(payoutDisplayDate(row))));
-        tr.appendChild(createTableCell([
+        const amountLines = [
           `Gross ${formatMoney(row.grossProcessedAmount || row.amountZar)}`,
           `Net ${formatMoney(row.netToChurchAmount || row.amountZar)}`,
           `Paystack ${formatMoney(row.providerFeeAmount || 0)}`,
           `ChurPay ${formatMoney(row.platformFeeAmount || 0)}`,
-        ].join(" · ")));
+        ];
+        const unallocatedFeeAmount = Number(row.unallocatedFeeAmount || 0);
+        if (row.feeBreakdownPending) {
+          amountLines.push(`Fees pending ${formatMoney(unallocatedFeeAmount)}`);
+        } else if (unallocatedFeeAmount > 0.01) {
+          amountLines.push(`Unallocated ${formatMoney(unallocatedFeeAmount)}`);
+        }
+        tr.appendChild(createTableCell(amountLines.join(" · ")));
         const statusMeta = payoutStatusMeta(status);
         tr.appendChild(createTableCellWithBadge(statusMeta.className, statusMeta.label, statusMeta.title));
         tr.appendChild(createTableCell(bank || "-"));
