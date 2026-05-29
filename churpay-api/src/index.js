@@ -305,6 +305,11 @@ app.use((err, req, res, next) => {
   const type = String(err.type || "");
 
   if (status === 413 || type === "entity.too.large") {
+    if (req.originalUrl?.startsWith("/api/admin/projects")) {
+      return res.status(413).json({
+        error: "Project pictures are too large. Upload fewer or smaller pictures, or use public image URLs.",
+      });
+    }
     return res.status(413).json({
       error: "Request is too large. Please upload smaller documents (or contact support to increase upload limits).",
     });

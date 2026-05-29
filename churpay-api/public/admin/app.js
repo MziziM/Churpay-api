@@ -311,6 +311,9 @@
   const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const EVENT_POSTER_SOURCE_MAX_BYTES = 20 * 1024 * 1024;
   const EVENT_POSTER_DATA_URL_MAX_LENGTH = 850000;
+  const PROJECT_IMAGE_SOURCE_MAX_BYTES = 20 * 1024 * 1024;
+  const PROJECT_IMAGE_DATA_URL_MAX_LENGTH = 135000;
+  const PROJECT_IMAGE_TOTAL_DATA_URL_MAX_LENGTH = 820000;
 
   const ADMIN_PORTAL_TABS = Object.keys(TAB_TITLE);
   const DEFAULT_ACCOUNTANT_TABS = ["dashboard", "transactions", "statements"];
@@ -5098,9 +5101,66 @@
     if (el.projectImageHelp) {
       el.projectImageHelp.textContent = limited.length
         ? `${limited.length} picture${limited.length === 1 ? "" : "s"} ready. Choose more to add, click a thumbnail for cover, or remove one.`
-        : "Add up to 6 clear pictures. The first picture becomes the cover.";
+        : "Add up to 6 clear pictures. ChurPay optimizes uploads before publishing.";
     }
     syncProjectImagePreview();
+  }
+
+  function getProjectInlineImagePayloadLength(urls = []) {
+    return (Array.isArray(urls) ? urls : []).reduce((total, url) => {
+      const value = String(url || "").trim();
+      return value.startsWith("data:image/") ? total + value.length : total;
+    }, 0);
+  }
+
+  function assertProjectImagePayloadFits(urls = []) {
+    if (getProjectInlineImagePayloadLength(urls) > PROJECT_IMAGE_TOTAL_DATA_URL_MAX_LENGTH) {
+      throw new Error("Project pictures are too large together. Remove one picture or use public image URLs.");
+    }
+  }
+
+  async function compressProjectImageFile(file) {
+    if (!(file instanceof File)) throw new Error("Choose a project picture first.");
+    if (!/^image\/(png|jpe?g|webp)$/i.test(String(file.type || ""))) {
+      throw new Error("Use a PNG, JPG, or WebP project picture.");
+    }
+    if (file.size > PROJECT_IMAGE_SOURCE_MAX_BYTES) {
+      throw new Error("Project pictures must be 20MB or smaller.");
+    }
+
+    const image = await loadImageElementFromFile(file);
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("This browser cannot prepare the project picture.");
+    }
+
+    const strategies = [
+      { maxWidth: 1280, quality: 0.82 },
+      { maxWidth: 1080, quality: 0.78 },
+      { maxWidth: 900, quality: 0.74 },
+      { maxWidth: 720, quality: 0.7 },
+      { maxWidth: 600, quality: 0.66 },
+      { maxWidth: 480, quality: 0.62 },
+      { maxWidth: 360, quality: 0.58 },
+    ];
+
+    const naturalWidth = Math.max(1, Number(image.naturalWidth || image.width || 1));
+    const naturalHeight = Math.max(1, Number(image.naturalHeight || image.height || 1));
+
+    for (const strategy of strategies) {
+      const scale = Math.min(1, strategy.maxWidth / naturalWidth);
+      canvas.width = Math.max(1, Math.round(naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(naturalHeight * scale));
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", strategy.quality);
+      if (dataUrl.length <= PROJECT_IMAGE_DATA_URL_MAX_LENGTH) {
+        return dataUrl;
+      }
+    }
+
+    throw new Error("This project picture is too large to upload here. Use an image URL or a smaller picture.");
   }
 
   function syncProjectImagePreview() {
@@ -5176,13 +5236,18 @@
     try {
       const dataUrls = [];
       for (const file of files) {
-        dataUrls.push(await readFileAsDataUrl(file, { label: "Project picture", maxBytes: 2 * 1024 * 1024 }));
+        if (el.projectImageHelp) el.projectImageHelp.textContent = `Preparing ${file.name} (${formatFileSize(file.size)})...`;
+        const dataUrl = await compressProjectImageFile(file);
+        const nextUrls = [...existing, ...dataUrls, dataUrl];
+        assertProjectImagePayloadFits(nextUrls);
+        dataUrls.push(dataUrl);
       }
       setProjectImageUrls([...existing, ...dataUrls]);
       if (el.projectCoverFileInput) el.projectCoverFileInput.value = "";
+      toast(`${dataUrls.length} project picture${dataUrls.length === 1 ? "" : "s"} ready.`, "success");
     } catch (err) {
       if (el.projectCoverFileInput) el.projectCoverFileInput.value = "";
-      if (el.projectImageHelp) el.projectImageHelp.textContent = "Choose up to 6 PNG, JPG, or WebP images smaller than 2MB each.";
+      if (el.projectImageHelp) el.projectImageHelp.textContent = "Choose up to 6 PNG, JPG, or WebP images. Very large pictures are optimized automatically.";
       toast(err.message || "Could not upload project picture.", "error");
     }
   }
@@ -11435,6 +11500,7 @@
     if (!title) throw new Error("Project title is required");
     if (!fundId) throw new Error("Select a project fund");
     if (!summary) throw new Error("Project summary is required");
+    assertProjectImagePayloadFits(imageUrls);
     return {
       title,
       fundId,
@@ -11513,7 +11579,7 @@
     if (el.projectPublicInput) el.projectPublicInput.checked = true;
     if (el.projectCoverFileInput) el.projectCoverFileInput.value = "";
     if (el.projectGalleryInput) el.projectGalleryInput.value = "";
-    if (el.projectImageHelp) el.projectImageHelp.textContent = "Add up to 6 clear pictures. The first picture becomes the cover.";
+    if (el.projectImageHelp) el.projectImageHelp.textContent = "Add up to 6 clear pictures. ChurPay optimizes uploads before publishing.";
     if (el.createProjectBtn) el.createProjectBtn.textContent = "Submit project";
     syncProjectImagePreview();
   }
@@ -15558,7 +15624,7 @@
       };
       image.onerror = () => {
         URL.revokeObjectURL(objectUrl);
-        reject(new Error("Could not read the event image."));
+        reject(new Error("Could not read the image."));
       };
       image.src = objectUrl;
     });
