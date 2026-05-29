@@ -1847,18 +1847,14 @@ function ProjectDetailModal({ project, onClose, onGive, onShare }) {
 
 function ProjectGiveModal({ project, onClose }) {
   const [amount, setAmount] = useState("100");
-  const [frequency, setFrequency] = useState("once");
   const [anonymous, setAnonymous] = useState(false);
-  const [coverFee, setCoverFee] = useState(true);
   const presets = [50, 100, 250, 500, 1000];
   const amountValue = Math.max(0, Number(String(amount).replace(/[^\d.]/g, "")) || 0);
 
   const continueToGiving = () => {
     window.location.href = buildProjectGivePath(project, {
       amount: amountValue || 100,
-      frequency,
       anonymous,
-      coverFee,
     });
   };
 
@@ -1888,32 +1884,12 @@ function ProjectGiveModal({ project, onClose }) {
           <span>R</span>
           <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="numeric" aria-label="Custom amount" />
         </label>
-        <p className="pjm-field-label">Frequency</p>
-        <div className="pjm-seg" role="group" aria-label="Giving frequency">
-          {[
-            ["once", "One-off"],
-            ["monthly", "Monthly"],
-          ].map(([value, label]) => (
-            <button key={value} type="button" className={frequency === value ? "active" : ""} onClick={() => setFrequency(value)}>
-              {label}
-            </button>
-          ))}
-        </div>
         <label className="pjm-toggle-row">
           <span>
             <strong>Give anonymously</strong>
             <small>Your name will not appear to the public.</small>
           </span>
           <button type="button" className={`pjm-switch${anonymous ? " on" : ""}`} onClick={() => setAnonymous((value) => !value)} aria-pressed={anonymous}>
-            <i />
-          </button>
-        </label>
-        <label className="pjm-toggle-row">
-          <span>
-            <strong>Cover the transaction fee</strong>
-            <small>Helps the full gift reach the project.</small>
-          </span>
-          <button type="button" className={`pjm-switch${coverFee ? " on" : ""}`} onClick={() => setCoverFee((value) => !value)} aria-pressed={coverFee}>
             <i />
           </button>
         </label>
@@ -2201,6 +2177,12 @@ function ProjectsPage() {
     setActiveModal(modal);
   };
   const closeModal = () => setActiveModal(null);
+  const openGivingPage = (project) => {
+    window.location.href = buildProjectGivePath(project);
+  };
+  const submitProjectSearch = (event) => {
+    event.preventDefault();
+  };
 
   return (
     <div className="vm-page vm-projects-page pj-page">
@@ -2245,7 +2227,7 @@ function ProjectsPage() {
                 </div>
               </div>
             </section>
-            <ProjectCarousel projects={projects} onOpen={(project) => openModal(project, "detail")} onGive={(project) => openModal(project, "give")} />
+            <ProjectCarousel projects={projects} onOpen={(project) => openModal(project, "detail")} onGive={openGivingPage} />
             <div className="pj-filterbar">
               <div className="pj-filter-inner" aria-label="Project filters">
                 <div className="pj-pills">
@@ -2267,18 +2249,25 @@ function ProjectsPage() {
                 </div>
                 <div className="pj-filter-right">
                   <span className="pj-filter-count">{filteredProjects.length} projects</span>
-                  <label className="pj-search">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <form className="pj-search" onSubmit={submitProjectSearch} role="search">
+                    <button type="submit" className="pj-search-icon" aria-label="Search projects">
+                      <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
                       <circle cx="11" cy="11" r="8" />
                       <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                    </svg>
+                      </svg>
+                    </button>
                     <input
                       value={projectSearch}
                       onChange={(event) => setProjectSearch(event.target.value)}
                       placeholder="Church, project, or purpose..."
                       aria-label="Search projects"
                     />
-                  </label>
+                    {projectSearch ? (
+                      <button type="button" className="pj-search-clear" onClick={() => setProjectSearch("")} aria-label="Clear project search">
+                        ×
+                      </button>
+                    ) : null}
+                  </form>
                 </div>
               </div>
             </div>
@@ -2289,7 +2278,7 @@ function ProjectsPage() {
                   <ProjectGrid
                     projects={filteredProjects}
                     onOpen={(project) => openModal(project, "detail")}
-                    onGive={(project) => openModal(project, "give")}
+                    onGive={openGivingPage}
                   />
                 ) : (
                   <p className="vm-projects-state">No projects match this filter.</p>
@@ -2303,11 +2292,10 @@ function ProjectsPage() {
         <ProjectDetailModal
           project={activeProject}
           onClose={closeModal}
-          onGive={(project) => openModal(project, "give")}
+          onGive={openGivingPage}
           onShare={(project) => openModal(project, "share")}
         />
       ) : null}
-      {activeProject && activeModal === "give" ? <ProjectGiveModal project={activeProject} onClose={closeModal} /> : null}
       {activeProject && activeModal === "share" ? <ProjectShareModal project={activeProject} onClose={closeModal} /> : null}
     </div>
   );

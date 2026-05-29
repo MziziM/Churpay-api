@@ -100,6 +100,70 @@
       border-color: var(--cp-primary, #09A895);
       box-shadow: 0 0 0 2px rgba(14,165,183,.2);
     }
+    .amount-selector {
+      margin-top: 16px;
+      padding: 14px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 16px;
+      background: rgba(9,168,149,.035);
+    }
+    .form-label {
+      margin: 0 0 10px;
+      color: var(--cp-text-faint, rgba(10,10,10,.54));
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .amount-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .amount-preset {
+      min-height: 42px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 12px;
+      background: #ffffff;
+      color: var(--cp-text, #0a0a0a);
+      cursor: pointer;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 900;
+    }
+    .amount-preset.is-active {
+      border-color: var(--cp-primary, #09A895);
+      background: rgba(9,168,149,.12);
+      color: #057264;
+      box-shadow: 0 0 0 2px rgba(9,168,149,.12);
+    }
+    .custom-amount {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 12px;
+      background: #ffffff;
+    }
+    .custom-amount span {
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 16px;
+      font-weight: 900;
+    }
+    .custom-amount input {
+      width: 100%;
+      min-height: 34px;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--cp-text, #0a0a0a);
+      font: inherit;
+      font-size: 16px;
+      font-weight: 800;
+    }
     .checkbox-field {
       display: flex;
       align-items: center;
@@ -423,6 +487,22 @@
         </div>
 
         <form id="giveForm">
+          <div class="amount-selector" id="amountSelector">
+            <p class="form-label">Choose an amount</p>
+            <div class="amount-grid" aria-label="Suggested giving amounts">
+              <button class="amount-preset" type="button" data-amount="50">R 50</button>
+              <button class="amount-preset" type="button" data-amount="100">R 100</button>
+              <button class="amount-preset" type="button" data-amount="250">R 250</button>
+              <button class="amount-preset" type="button" data-amount="500">R 500</button>
+              <button class="amount-preset" type="button" data-amount="1000">R 1 000</button>
+              <button class="amount-preset" type="button" data-amount="">Other</button>
+            </div>
+            <label class="custom-amount">
+              <span>R</span>
+              <input id="amount" type="number" step="0.01" min="1" required aria-label="Custom amount" />
+            </label>
+          </div>
+
           <label class="field">
             <span>Payment method</span>
             <select id="methodSelect">
@@ -456,11 +536,6 @@
           <label class="checkbox-field">
             <input id="anonymousInput" type="checkbox" />
             <span>Give anonymously</span>
-          </label>
-
-          <label class="field">
-            <span>Amount (ZAR)</span>
-            <input id="amount" type="number" step="0.01" min="1" required />
           </label>
 
           <ul class="fee-list" aria-label="Fee breakdown">
@@ -513,6 +588,7 @@
       var payerPhoneInput = document.getElementById("payerPhone");
       var payerEmailInput = document.getElementById("payerEmail");
       var anonymousInput = document.getElementById("anonymousInput");
+      var amountPresetButtons = Array.prototype.slice.call(document.querySelectorAll(".amount-preset"));
       var payBtn = document.getElementById("payBtn");
       var openAppBtn = document.getElementById("openAppBtn");
       var amountLabel = document.getElementById("amountLabel");
@@ -716,11 +792,31 @@
         };
       }
 
+      function updateAmountPresetState() {
+        var value = Number(amountInput.value || 0);
+        amountPresetButtons.forEach(function (button) {
+          var preset = Number(button.dataset.amount || 0);
+          button.classList.toggle("is-active", Boolean(button.dataset.amount) && Number.isFinite(value) && Math.abs(value - preset) < 0.01);
+        });
+      }
+
+      function setAmount(value) {
+        var numeric = Number(value || 0);
+        if (!Number.isFinite(numeric) || numeric <= 0) {
+          amountInput.value = "";
+        } else {
+          amountInput.value = numeric.toFixed(2);
+        }
+        updateBreakdown();
+        amountInput.focus();
+      }
+
       function updateBreakdown() {
         var p = feeBreakdown(amountInput.value);
         amountLabel.textContent = money(p.amount);
         feeLabel.textContent = money(p.fee);
         totalLabel.textContent = money(p.total);
+        updateAmountPresetState();
       }
 
       function getJoinCodeFromPath() {
@@ -1019,6 +1115,17 @@
         updateMethodUi();
       }
 
+      amountPresetButtons.forEach(function (button) {
+        button.addEventListener("click", function () {
+          if (button.dataset.amount) {
+            setAmount(button.dataset.amount);
+          } else {
+            amountInput.value = "";
+            updateBreakdown();
+            amountInput.focus();
+          }
+        });
+      });
       amountInput.addEventListener("input", updateBreakdown);
       launcherOpenBtn.addEventListener("click", openJoinCodeRoute);
       launcherJoinCodeInput.addEventListener("keydown", function (event) {
