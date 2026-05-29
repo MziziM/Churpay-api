@@ -1273,7 +1273,6 @@ router.get("/projects", async (req, res) => {
           cp.id as project_id,
           coalesce(sum(coalesce(t.amount, 0))::numeric, 0) as raised_amount,
           count(distinct coalesce(
-            nullif(t.member_id::text, ''),
             nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), ''),
             nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), ''),
             nullif(t.reference, ''),
@@ -2705,7 +2704,6 @@ router.get("/give/context", async (req, res) => {
             cp.id as project_id,
             coalesce(sum(coalesce(t.amount, 0))::numeric, 0) as raised_amount,
             count(distinct coalesce(
-              nullif(t.member_id::text, ''),
               nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), ''),
               nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), ''),
               nullif(t.reference, ''),
