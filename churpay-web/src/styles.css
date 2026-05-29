@@ -14364,15 +14364,6 @@ ul.vm-price-detail {
   padding: 0 !important;
 }
 
-.vm-projects-events-page .event-card {
-  min-height: 0 !important;
-}
-
-.vm-projects-events-page .event-body {
-  min-height: 224px !important;
-  align-content: start !important;
-}
-
 @media (max-width: 1024px) {
   .vm-events-page .events-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;

@@ -1675,7 +1675,7 @@ function ProjectGrid({ projects }) {
         const imageUrl = getProjectImageUrl(project);
         const { target, raised, progress, hasTarget } = getProjectProgress(project);
         return (
-          <Link key={project.id || project.slug || project.title} className="event-card" to={buildProjectGivePath(project, false)}>
+          <Link key={project.id || project.slug || project.title} className={`event-card${index === 0 ? " event-card--featured" : ""}`} to={buildProjectGivePath(project, false)}>
             <div className="event-poster">
               {imageUrl ? (
                 <img src={imageUrl} alt={`${project.title || "Church project"} cover`} loading="lazy" />
