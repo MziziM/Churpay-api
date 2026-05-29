@@ -987,7 +987,11 @@
         }
 
         fillFunds(context.funds || [context.fund], context.fund.id);
-        if (context.suggestedAmount) amountInput.value = Number(context.suggestedAmount).toFixed(2);
+        if (context.suggestedAmount) {
+          amountInput.value = Number(context.suggestedAmount).toFixed(2);
+        } else if (!amountInput.value) {
+          amountInput.value = "100.00";
+        }
         anonymousInput.checked = new URLSearchParams(window.location.search).get("anonymous") === "1";
         updateAnonymousUi();
         updateBreakdown();
