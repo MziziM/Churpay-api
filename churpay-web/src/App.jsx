@@ -1160,7 +1160,7 @@ const HOME_PRODUCT_MODES = {
       { label: "Recurring", value: "24" },
       { label: "Funds", value: "6" },
     ],
-    screenshot: "/images/churpay/churpay-app-02-sign-in.png",
+    screenshot: "/assets/marketing/churpay-app-02-sign-in.png",
     screenshotAlt: "ChurPay sign in screen shown in iPhone mockup",
   },
   growth: {
@@ -1178,7 +1178,7 @@ const HOME_PRODUCT_MODES = {
   },
 };
 
-const CHURPAY_MARKETING_VIDEO_SRC = "/images/churpay/churpay-ad.mp4";
+const CHURPAY_MARKETING_VIDEO_SRC = "/assets/marketing/churpay-ad.mp4";
 
 const CHURPAY_MARKETING_SCREENS = [
   {
@@ -1186,7 +1186,7 @@ const CHURPAY_MARKETING_SCREENS = [
     flowLabel: "Open ChurPay",
     title: "Splash",
     copy: "Members instantly recognize the app and brand before continuing to give.",
-    image: "/images/churpay/churpay-app-01-splash.png",
+    image: "/assets/marketing/churpay-app-01-splash.png",
     alt: "ChurPay splash screen in iPhone mockup showing logo and continue button",
   },
   {
@@ -1194,7 +1194,7 @@ const CHURPAY_MARKETING_SCREENS = [
     flowLabel: "Sign in",
     title: "Sign in",
     copy: "One secure sign in with phone, email, password, and Google.",
-    image: "/images/churpay/churpay-app-02-sign-in.png",
+    image: "/assets/marketing/churpay-app-02-sign-in.png",
     alt: "ChurPay sign in iPhone screen with email or phone and password fields",
   },
   {
@@ -1202,7 +1202,7 @@ const CHURPAY_MARKETING_SCREENS = [
     flowLabel: "Choose a fund",
     title: "Choose fund",
     copy: "Members choose the right fund inside their church profile in seconds.",
-    image: "/images/churpay/churpay-app-03-funds.png",
+    image: "/assets/marketing/churpay-app-03-funds.png",
     alt: "ChurPay giving home iPhone screen with church name and fund selection cards",
   },
   {
@@ -1210,7 +1210,7 @@ const CHURPAY_MARKETING_SCREENS = [
     flowLabel: "Enter an amount",
     title: "Enter amount",
     copy: "Quick amount chips and simple entry keep giving fast and focused.",
-    image: "/images/churpay/churpay-app-04-amount.png",
+    image: "/assets/marketing/churpay-app-04-amount.png",
     alt: "ChurPay amount entry iPhone screen with selected fund and quick amount chips",
   },
   {
@@ -1218,7 +1218,7 @@ const CHURPAY_MARKETING_SCREENS = [
     flowLabel: "Confirm payment",
     title: "Confirm payment",
     copy: "Before checkout, members review totals and choose Paystack, saved card, or recurring options.",
-    image: "/images/churpay/churpay-app-05-confirm.png",
+    image: "/assets/marketing/churpay-app-05-confirm.png",
     alt: "ChurPay confirm payment iPhone screen with fund, donation total, and Paystack actions",
   },
   {
@@ -1226,7 +1226,7 @@ const CHURPAY_MARKETING_SCREENS = [
     flowLabel: "Record cash",
     title: "Record cash",
     copy: "Cash collections still become digital records for finance and receipts.",
-    image: "/images/churpay/churpay-app-06-cash-saved.png",
+    image: "/assets/marketing/churpay-app-06-cash-saved.png",
     alt: "ChurPay cash saved iPhone screen showing recorded cash receipt details",
   },
 ];
@@ -2687,11 +2687,14 @@ function VesselMarketingPage({ initialSection = "" }) {
               </div>
             </div>
             <div className="vm-hero-visual vm-hero-visual--photo" aria-label="A member using ChurPay on a phone">
-              <img
-                src="/assets/marketing/churpay-hero-member.jpg?v=20260509web1"
-                alt="A smiling member using ChurPay on a phone"
-                className="vm-hero-person"
-              />
+              <picture>
+                <source srcSet="/assets/marketing/churpay-hero-member.webp?v=20260529webp1" type="image/webp" />
+                <img
+                  src="/assets/marketing/churpay-hero-member.jpg?v=20260509web1"
+                  alt="A smiling member using ChurPay on a phone"
+                  className="vm-hero-person"
+                />
+              </picture>
               <div className="vm-hero-payment-card vm-card-received">
                 <span>Giving received</span>
                 <strong>R 2,400</strong>

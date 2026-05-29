@@ -3,7 +3,13 @@
 **For:** Codex
 **Visual source of truth:** [`churpay-web/public/projects-redesign-mockup.html`](public/projects-redesign-mockup.html) — open at `localhost:5173/projects-redesign-mockup.html`. Every layout, spacing, color, type size and interaction in this spec already exists, working, in that file. When in doubt, match the mockup pixel-for-pixel.
 
-**Goal:** Replace the generic, `event-*`-borrowed `/projects` UI with a dedicated Vessel-branded design, and add four branded modals (project detail, give, share, thank-you). Keep the carousel and the filter bar.
+**Goal:** Replace the generic, `event-*`-borrowed `/projects` UI with a dedicated Churpay-branded design, and add four branded modals (project detail, give, share, thank-you). Keep the carousel and the filter bar.
+
+**Brand mark:** Use the canonical **stacked-bars mark** (teal `#09a895`). Inline SVG (tight, recolorable) — matches the live nav and `public/assets/brand/churpay-mark.svg`:
+```html
+<svg viewBox="0 0 472 496" fill="#09a895" aria-hidden="true"><rect x="0" y="0" width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect x="0" y="330" width="472" height="166" rx="83"/></svg>
+```
+(The earlier "Vessel open-C" direction is superseded — do **not** use it.)
 
 ---
 
@@ -150,7 +156,7 @@ Card (`<article>`, clickable → `openDetail`):
 - Scrim: `position:fixed; inset:0; z-index:100; background:rgba(8,16,32,.55); backdrop-filter:blur(4px)`; flex-center; `padding:24px`; fade in `opacity .2s`.
 - Modal: white, `border-radius:24px`, `--shadow-modal` (`0 40px 120px -40px rgba(8,24,48,.55)`), `max-height:92vh; overflow:auto`; enter transition `transform: translateY(12px) scale(.985) → none` `.22s`.
 - Close button: top-right 38px circle, hairline border, `×` icon.
-- Small Vessel mark + label in headers where shown (see mockup — inline SVG: stroked open-C arc + upward tick, teal `#09a895`, **never filled**).
+- Small Churpay stacked-bars mark + label in headers where shown (inline SVG above, teal `#09a895`).
 - **Dismissal:** click on scrim backdrop (not modal), close button, and **Esc**. Lock `body` scroll while any modal is open; restore when the last closes.
 - One scrim per modal; only the one matching `modal` state renders/shows.
 
@@ -161,7 +167,7 @@ Two-column `1.05fr / 1fr` (stacks <880px).
 - Buttons → `openGive(activeProject)` / `openShare(activeProject)`.
 
 ### 7b. GiveModal (`max-width:480px`)
-- Header: Vessel mark + "Secure giving".
+- Header: Churpay mark + "Secure giving".
 - Project line: `.pj-eyebrow` churchName + `<h3>` title.
 - **Amount:** 3×2 grid of preset chips `R50 / R100 / R250 / R500 / R1,000 / Other`; selected chip = teal border + teal-wash bg + `--teal-ink` text. Below: custom input row with `R` prefix (`20px/800`). "Other" focuses+selects the custom input. Typing in custom clears chip selection. Default selection: `R100`.
 - **Frequency:** segmented control `One-off / Monthly` (pill thumb, active = white card + shadow).
@@ -170,7 +176,7 @@ Two-column `1.05fr / 1fr` (stacks <880px).
 - State: `amount` (number), `frequency` ('once'|'monthly'), `anonymous` (bool), `coverFee` (bool).
 
 ### 7c. ShareModal (`max-width:440px`, centered text)
-- Vessel mark, `<h3>` "Share this project", sub line.
+- Churpay mark, `<h3>` "Share this project", sub line.
 - **QR** (140px, hairline frame) encoding `buildProjectShareUrl(activeProject)`. Use a small QR lib or an inline SVG generator; the mockup uses a static decorative QR placeholder — replace with a real QR of the share URL.
 - Copy-link field: readonly input with the share URL + "Copy" button → `navigator.clipboard.writeText`, button flips to "Copied ✓" teal for ~1.8s.
 - Target row (4): WhatsApp / X / Facebook / Email with the brand-colored icon tiles from the mockup. Wire to standard share intents:

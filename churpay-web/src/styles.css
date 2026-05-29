@@ -12593,6 +12593,14 @@ ul.vm-price-detail {
   display: none;
 }
 
+.vm-hero-visual--photo picture {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  min-height: inherit;
+}
+
 .vm-hero-person {
   position: relative;
   z-index: 1;
