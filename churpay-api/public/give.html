@@ -261,6 +261,35 @@
       object-fit: cover;
       display: block;
     }
+    .project-media.has-image {
+      cursor: zoom-in;
+    }
+    .project-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+      gap: 8px;
+      margin-top: -4px;
+    }
+    .project-gallery button {
+      appearance: none;
+      aspect-ratio: 1;
+      border: 1px solid var(--cp-line);
+      border-radius: 12px;
+      background: var(--cp-surface);
+      cursor: pointer;
+      overflow: hidden;
+      padding: 0;
+    }
+    .project-gallery button.is-active {
+      border-color: var(--cp-primary);
+      box-shadow: 0 0 0 2px rgba(9, 168, 149, 0.16);
+    }
+    .project-gallery img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
     .project-chip {
       width: max-content;
       border-radius: 999px;
@@ -282,6 +311,21 @@
       margin: 0;
       color: var(--cp-text-muted);
       line-height: 1.5;
+    }
+    .project-details {
+      border-top: 1px solid var(--cp-line);
+      color: var(--cp-text-muted);
+      line-height: 1.55;
+      padding-top: 14px;
+      white-space: pre-line;
+    }
+    .project-details h3 {
+      color: var(--cp-text);
+      font-size: 15px;
+      margin: 0 0 8px;
+    }
+    .project-details p {
+      margin: 0;
     }
     .project-progress {
       height: 10px;
@@ -438,9 +482,14 @@
           <div class="project-media">
             <img id="projectImage" alt="" />
           </div>
+          <div id="projectGallery" class="project-gallery hidden"></div>
           <span class="project-chip">Project</span>
           <h2 class="project-title" id="projectTitle"></h2>
           <p class="project-summary" id="projectSummary"></p>
+          <div id="projectDetails" class="project-details hidden">
+            <h3>Project details</h3>
+            <p id="projectDetailsText"></p>
+          </div>
           <div class="project-progress" aria-hidden="true"><span id="projectProgressBar"></span></div>
           <div class="project-numbers">
             <span><strong id="projectRaised"></strong><br />raised</span>
@@ -482,8 +531,11 @@
       var givingTabBtn = document.getElementById("givingTabBtn");
       var projectPanel = document.getElementById("projectPanel");
       var projectImage = document.getElementById("projectImage");
+      var projectGallery = document.getElementById("projectGallery");
       var projectTitle = document.getElementById("projectTitle");
       var projectSummary = document.getElementById("projectSummary");
+      var projectDetails = document.getElementById("projectDetails");
+      var projectDetailsText = document.getElementById("projectDetailsText");
       var projectProgressBar = document.getElementById("projectProgressBar");
       var projectRaised = document.getElementById("projectRaised");
       var projectTarget = document.getElementById("projectTarget");
@@ -548,20 +600,38 @@
       function resolveAssetUrl(value) {
         var raw = String(value || "").trim();
         if (!raw) return "";
-        if (/^https?:\/\//i.test(raw)) return raw;
+        if (/^(https?:|data:image\/|blob:)/i.test(raw)) return raw;
+        if (/^\/\//.test(raw)) return window.location.protocol + raw;
         if (raw.charAt(0) === "/") return raw;
         return "/" + raw.replace(/^\/+/, "");
       }
 
-      function firstProjectImage(project) {
-        var cover = resolveAssetUrl(project && project.coverImageUrl);
-        if (cover) return cover;
+      function projectImageUrls(project) {
+        var urls = [];
+        var seen = {};
+        function add(value) {
+          var url = resolveAssetUrl(value);
+          if (!url || seen[url]) return;
+          seen[url] = true;
+          urls.push(url);
+        }
+        add(project && project.coverImageUrl);
         var images = project && Array.isArray(project.imageUrls) ? project.imageUrls : [];
         for (var i = 0; i < images.length; i += 1) {
-          var url = resolveAssetUrl(images[i]);
-          if (url) return url;
+          add(images[i]);
         }
-        return "";
+        return urls;
+      }
+
+      function setProjectImage(url, project, index) {
+        if (!url) return;
+        projectImage.src = url;
+        projectImage.alt = project.title || "Church project";
+        projectImage.parentElement.classList.remove("hidden");
+        projectImage.parentElement.classList.add("has-image");
+        Array.prototype.forEach.call(projectGallery.querySelectorAll("button"), function (button) {
+          button.classList.toggle("is-active", Number(button.dataset.index) === index);
+        });
       }
 
       function renderProject(project, church) {
@@ -579,23 +649,53 @@
         projectPanel.classList.remove("hidden");
         summaryTitleNode.style.marginTop = "18px";
 
-        var imageUrl = firstProjectImage(project);
-        if (imageUrl) {
-          projectImage.src = imageUrl;
-          projectImage.alt = project.title || "Church project";
-          projectImage.parentElement.classList.remove("hidden");
+        var imageUrls = projectImageUrls(project);
+        projectGallery.innerHTML = "";
+        if (imageUrls.length) {
+          setProjectImage(imageUrls[0], project, 0);
+          if (imageUrls.length > 1) {
+            imageUrls.forEach(function (url, index) {
+              var button = document.createElement("button");
+              var img = document.createElement("img");
+              button.type = "button";
+              button.dataset.index = String(index);
+              button.setAttribute("aria-label", "View project picture " + (index + 1));
+              img.src = url;
+              img.alt = "";
+              button.appendChild(img);
+              if (index === 0) button.classList.add("is-active");
+              button.addEventListener("click", function () {
+                setProjectImage(url, project, index);
+              });
+              projectGallery.appendChild(button);
+            });
+            projectGallery.classList.remove("hidden");
+          } else {
+            projectGallery.classList.add("hidden");
+          }
         } else {
           projectImage.removeAttribute("src");
           projectImage.alt = "";
           projectImage.parentElement.classList.add("hidden");
+          projectImage.parentElement.classList.remove("has-image");
+          projectGallery.classList.add("hidden");
         }
 
         projectTitle.textContent = project.title || "Church project";
-        projectSummary.textContent = project.summary || project.story || ("Support this project from " + ((church && church.name) || "this church") + ".");
+        var summary = String(project.summary || "").trim();
+        var story = String(project.story || "").trim();
+        projectSummary.textContent = summary || story || ("Support this project from " + ((church && church.name) || "this church") + ".");
+        if (story && story !== summary) {
+          projectDetailsText.textContent = story;
+          projectDetails.classList.remove("hidden");
+        } else {
+          projectDetailsText.textContent = "";
+          projectDetails.classList.add("hidden");
+        }
         var progress = Number(project.progressPercent || 0);
         projectProgressBar.style.width = Math.max(0, Math.min(100, progress)) + "%";
         projectRaised.textContent = money(project.raisedAmount || 0);
-        projectTarget.textContent = Number(project.targetAmount || 0) > 0 ? money(project.targetAmount) : "Open";
+        projectTarget.textContent = Number(project.targetAmount || 0) > 0 ? money(project.targetAmount) : "Open-ended";
       }
 
       function feeBreakdown(amount) {
@@ -627,6 +727,19 @@
         var m = window.location.pathname.match(/^\/g\/([^/?#]+)/i);
         if (m && m[1]) return decodeURIComponent(m[1]);
         return "";
+      }
+
+      function buildWebGiveUrl(joinCode, params) {
+        var target = "/g/" + encodeURIComponent(joinCode);
+        var search = new URLSearchParams();
+        Object.keys(params || {}).forEach(function (key) {
+          var value = params[key];
+          if (value !== undefined && value !== null && String(value).trim()) {
+            search.set(key, String(value).trim());
+          }
+        });
+        var query = search.toString();
+        return query ? target + "?" + query : target;
       }
 
       function isLauncherRoute(joinCode) {
@@ -741,6 +854,8 @@
         }
 
         var context = await loadContext(joinCode);
+        var pageSearch = new URLSearchParams(window.location.search);
+        var returnProject = pageSearch.get("returnProject") || pageSearch.get("projectBack") || "";
         if (!context.church || !context.fund) {
           showError("This church or fund is not available.");
           setStatus("");
@@ -757,6 +872,10 @@
           subtitleNode.textContent = context.church.name + " project";
           churchMetaNode.textContent = context.church.name + " • Project giving";
           fundMetaNode.textContent = "Project fund: " + context.fund.name + " (" + context.fund.code + ")";
+        } else if (returnProject) {
+          modeTabs.classList.remove("hidden");
+          projectTabBtn.classList.remove("is-active");
+          givingTabBtn.classList.add("is-active");
         }
 
         if (context.pricing) {
@@ -795,15 +914,27 @@
         openAppBtn.addEventListener("click", function () {
           attemptDeepLink(joinCode, selectedFundCode(), amountInput.value);
         });
+        projectImage.parentElement.addEventListener("click", function () {
+          if (projectImage.src) window.open(projectImage.src, "_blank", "noopener");
+        });
         projectTabBtn.addEventListener("click", function () {
+          var projectSlug = currentProject && currentProject.slug ? String(currentProject.slug) : returnProject;
+          if (projectSlug) {
+            window.location.assign(buildWebGiveUrl(joinCode, {
+              project: projectSlug,
+              amount: amountInput.value,
+            }));
+            return;
+          }
           projectTabBtn.classList.add("is-active");
           givingTabBtn.classList.remove("is-active");
         });
         givingTabBtn.addEventListener("click", function () {
-          var target = "/g/" + encodeURIComponent(joinCode);
-          var amountValue = String(amountInput.value || "").trim();
-          if (amountValue) target += "?amount=" + encodeURIComponent(amountValue);
-          window.location.assign(target);
+          var projectSlug = currentProject && currentProject.slug ? String(currentProject.slug) : returnProject;
+          window.location.assign(buildWebGiveUrl(joinCode, {
+            amount: amountInput.value,
+            returnProject: projectSlug,
+          }));
         });
 
         var autoOpenApp = new URLSearchParams(window.location.search).get("openApp") === "1";
