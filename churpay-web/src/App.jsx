@@ -1616,14 +1616,26 @@ function formatProjectMoney(value) {
   return `R ${Number.isFinite(n) ? n.toFixed(2) : "0.00"}`;
 }
 
-function buildProjectGivePath(project, anonymous = false) {
+function formatProjectMoneyCompact(value) {
+  const n = Number(value || 0);
+  if (!Number.isFinite(n)) return "R 0";
+  if (Math.abs(n) >= 1_000_000) return `R ${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}m`;
+  if (Math.abs(n) >= 10_000) return `R ${Math.round(n / 1000)}k`;
+  return `R ${n.toLocaleString("en-ZA", { maximumFractionDigits: n % 1 ? 2 : 0 })}`;
+}
+
+function buildProjectGivePath(project, options = false) {
   const joinCode = String(project?.joinCode || "").trim().toUpperCase();
   const fundCode = String(project?.fundCode || "").trim();
   if (!joinCode) return "/g/launch";
+  const settings = typeof options === "boolean" ? { anonymous: options } : options || {};
   const params = new URLSearchParams();
   if (fundCode) params.set("fund", fundCode);
   if (project?.slug) params.set("project", String(project.slug));
-  if (anonymous) params.set("anonymous", "1");
+  if (settings.anonymous) params.set("anonymous", "1");
+  if (settings.amount) params.set("amount", String(settings.amount));
+  if (settings.frequency && settings.frequency !== "once") params.set("frequency", settings.frequency);
+  if (settings.coverFee === false) params.set("coverFee", "0");
   const qs = params.toString();
   return `/g/${encodeURIComponent(joinCode)}${qs ? `?${qs}` : ""}`;
 }
@@ -1660,6 +1672,14 @@ function getProjectImageUrl(project) {
   return project?.coverImageUrl || images[0] || "";
 }
 
+function getProjectGallery(project) {
+  const images = Array.isArray(project?.imageUrls) ? project.imageUrls : [];
+  return [project?.coverImageUrl, ...images]
+    .map((url) => String(url || "").trim())
+    .filter(Boolean)
+    .filter((url, index, list) => list.indexOf(url) === index);
+}
+
 function getProjectProgress(project) {
   const target = Number(project?.targetAmount || 0);
   const raised = Number(project?.raisedAmount || 0);
@@ -1668,48 +1688,332 @@ function getProjectProgress(project) {
   return { target, raised, progress, hasTarget };
 }
 
-function ProjectGrid({ projects }) {
+function getProjectInitial(project) {
+  return String(project?.churchName || project?.title || "C").trim().charAt(0).toUpperCase() || "C";
+}
+
+function getProjectDaysLabel(project) {
+  if (!project?.endsAt) return "Open timeline";
+  const endsAt = new Date(project.endsAt);
+  if (Number.isNaN(endsAt.getTime())) return "Open timeline";
+  const days = Math.ceil((endsAt.getTime() - Date.now()) / 86400000);
+  if (days <= 0) return "Ends today";
+  return `${days} day${days === 1 ? "" : "s"} left`;
+}
+
+function getProjectStatus(project) {
+  const { progress, hasTarget } = getProjectProgress(project);
+  if (hasTarget && progress >= 100) return "funded";
+  if (!hasTarget) return "open";
+  return "raising";
+}
+
+function getProjectStory(project) {
+  return String(project?.story || project?.summary || "This project is open for giving through Churpay. Every gift is tracked to the linked church fund for reconciliation.").trim();
+}
+
+function ProjectModalShell({ children, title, onClose }) {
+  const modalRef = useRef(null);
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeButton = modalRef.current?.querySelector("[data-modal-close]");
+    closeButton?.focus();
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+      if (event.key !== "Tab" || !modalRef.current) return;
+      const focusable = Array.from(
+        modalRef.current.querySelectorAll("a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])")
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onClose]);
+
   return (
-    <div className="events-grid">
+    <div className="pjm-scrim pjm-show" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div ref={modalRef} className="pjm-modal" role="dialog" aria-modal="true" aria-label={title}>
+        <button type="button" className="pjm-close" onClick={onClose} aria-label="Close" data-modal-close>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ProjectDetailModal({ project, onClose, onGive, onShare }) {
+  const gallery = getProjectGallery(project);
+  const [activeImage, setActiveImage] = useState(0);
+  const { target, raised, progress, hasTarget } = getProjectProgress(project);
+  const currentImage = gallery[activeImage] || "";
+  const giverCount = Number(project?.giverCount || 0);
+
+  useEffect(() => {
+    setActiveImage(0);
+  }, [project?.id, project?.slug]);
+
+  return (
+    <ProjectModalShell title={project?.title || "Project details"} onClose={onClose}>
+      <div className="pjm-detail-grid">
+        <div className="pjm-detail-media">
+          {currentImage ? (
+            <img className="pjm-detail-hero" src={currentImage} alt={`${project?.title || "Project"} cover`} />
+          ) : (
+            <div className="pjm-detail-fallback">{project?.title || "Project"}</div>
+          )}
+          {gallery.length > 1 ? (
+            <div className="pjm-detail-thumbs">
+              {gallery.map((image, index) => (
+                <button
+                  key={`${image}-${index}`}
+                  type="button"
+                  className={index === activeImage ? "active" : ""}
+                  onClick={() => setActiveImage(index)}
+                  aria-label={`Show project picture ${index + 1}`}
+                >
+                  <img src={image} alt="" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <div className="pjm-detail-body">
+          <div className="pjm-church">
+            <span className="pjm-avatar">{getProjectInitial(project)}</span>
+            <span>{project?.churchName || "Churpay church"}</span>
+          </div>
+          <h2>{project?.title || "Church project"}</h2>
+          <p className="pjm-story">{getProjectStory(project)}</p>
+          <div className="pjm-stats">
+            <div>
+              <strong>{formatProjectMoneyCompact(raised)}</strong>
+              <span>Raised</span>
+            </div>
+            <div>
+              <strong>{hasTarget ? formatProjectMoneyCompact(target) : "Open"}</strong>
+              <span>Target</span>
+            </div>
+            {giverCount > 0 ? (
+              <div>
+                <strong>{giverCount}</strong>
+                <span>Givers</span>
+              </div>
+            ) : null}
+          </div>
+          <div className="pj-progress">
+            <div className="pj-progress-top">
+              <span>{hasTarget ? `${progress}% funded` : "Open-ended project"}</span>
+              <span>{getProjectDaysLabel(project)}</span>
+            </div>
+            <div className="pj-bar">
+              <i style={{ width: hasTarget ? `${progress}%` : "100%" }} />
+            </div>
+          </div>
+          <div className="pjm-actions">
+            <button type="button" className="pj-btn pj-btn-teal" onClick={() => onGive(project)}>
+              Give to this project
+            </button>
+            <button type="button" className="pj-icon-btn" onClick={() => onShare(project)} aria-label="Share project">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </ProjectModalShell>
+  );
+}
+
+function ProjectGiveModal({ project, onClose }) {
+  const [amount, setAmount] = useState("100");
+  const [frequency, setFrequency] = useState("once");
+  const [anonymous, setAnonymous] = useState(false);
+  const [coverFee, setCoverFee] = useState(true);
+  const presets = [50, 100, 250, 500, 1000];
+  const amountValue = Math.max(0, Number(String(amount).replace(/[^\d.]/g, "")) || 0);
+
+  const continueToGiving = () => {
+    window.location.href = buildProjectGivePath(project, {
+      amount: amountValue || 100,
+      frequency,
+      anonymous,
+      coverFee,
+    });
+  };
+
+  return (
+    <ProjectModalShell title={`Give to ${project?.title || "project"}`} onClose={onClose}>
+      <div className="pjm-give-pad">
+        <div className="pjm-modal-mark">Secure giving</div>
+        <div className="pjm-give-project">
+          <p>{project?.churchName || "Churpay church"}</p>
+          <h3>{project?.title || "Church project"}</h3>
+        </div>
+        <p className="pjm-field-label">Choose an amount</p>
+        <div className="pjm-amounts">
+          {presets.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              className={`pjm-amount${amountValue === preset ? " active" : ""}`}
+              onClick={() => setAmount(String(preset))}
+            >
+              R {preset.toLocaleString("en-ZA")}
+            </button>
+          ))}
+          <button type="button" className="pjm-amount" onClick={() => setAmount("")}>Other</button>
+        </div>
+        <label className="pjm-custom-amount">
+          <span>R</span>
+          <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="numeric" aria-label="Custom amount" />
+        </label>
+        <p className="pjm-field-label">Frequency</p>
+        <div className="pjm-seg" role="group" aria-label="Giving frequency">
+          {[
+            ["once", "One-off"],
+            ["monthly", "Monthly"],
+          ].map(([value, label]) => (
+            <button key={value} type="button" className={frequency === value ? "active" : ""} onClick={() => setFrequency(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="pjm-toggle-row">
+          <span>
+            <strong>Give anonymously</strong>
+            <small>Your name will not appear to the public.</small>
+          </span>
+          <button type="button" className={`pjm-switch${anonymous ? " on" : ""}`} onClick={() => setAnonymous((value) => !value)} aria-pressed={anonymous}>
+            <i />
+          </button>
+        </label>
+        <label className="pjm-toggle-row">
+          <span>
+            <strong>Cover the transaction fee</strong>
+            <small>Helps the full gift reach the project.</small>
+          </span>
+          <button type="button" className={`pjm-switch${coverFee ? " on" : ""}`} onClick={() => setCoverFee((value) => !value)} aria-pressed={coverFee}>
+            <i />
+          </button>
+        </label>
+        <button type="button" className="pj-btn pj-btn-teal pjm-give-cta" onClick={continueToGiving}>
+          Continue to secure giving · {formatProjectMoneyCompact(amountValue || 100)}
+        </button>
+        <div className="pjm-trust">Secured by Churpay · powered by Paystack</div>
+      </div>
+    </ProjectModalShell>
+  );
+}
+
+function ProjectShareModal({ project, onClose }) {
+  const [copied, setCopied] = useState(false);
+  const url = buildProjectShareUrl(project);
+  const encodedUrl = encodeURIComponent(url);
+  const shareText = encodeURIComponent(`Support ${project?.title || "this church project"} with ${project?.churchName || "Churpay"}`);
+  const copy = async () => {
+    try {
+      await navigator.clipboard?.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (_err) {
+      window.prompt("Copy this project link", url);
+    }
+  };
+
+  return (
+    <ProjectModalShell title="Share this project" onClose={onClose}>
+      <div className="pjm-share-pad">
+        <div className="pjm-modal-mark">Churpay</div>
+        <h3>Share this project</h3>
+        <p>Scan in church or send the link. Anyone can give in seconds.</p>
+        <img
+          className="pjm-qr"
+          src={`https://quickchart.io/qr?size=180&margin=1&text=${encodedUrl}`}
+          alt={`QR code for ${project?.title || "project"}`}
+        />
+        <div className="pjm-copy-field">
+          <input value={url} readOnly aria-label="Project share URL" />
+          <button type="button" className={copied ? "done" : ""} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+        </div>
+        <div className="pjm-share-targets">
+          <a href={`https://wa.me/?text=${shareText}%20${encodedUrl}`} target="_blank" rel="noreferrer">WhatsApp</a>
+          <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`} target="_blank" rel="noreferrer">Facebook</a>
+          <a href={`https://twitter.com/intent/tweet?text=${shareText}&url=${encodedUrl}`} target="_blank" rel="noreferrer">X</a>
+          <a href={`mailto:?subject=${encodeURIComponent(project?.title || "Church project")}&body=${shareText}%0A%0A${encodedUrl}`}>Email</a>
+        </div>
+      </div>
+    </ProjectModalShell>
+  );
+}
+
+function ProjectGrid({ projects, onOpen, onGive }) {
+  return (
+    <div className="pj-grid">
       {projects.map((project, index) => {
         const imageUrl = getProjectImageUrl(project);
         const { target, raised, progress, hasTarget } = getProjectProgress(project);
+        const status = getProjectStatus(project);
         return (
-          <Link key={project.id || project.slug || project.title} className={`event-card${index === 0 ? " event-card--featured" : ""}`} to={buildProjectGivePath(project, false)}>
-            <div className="event-poster">
+          <article key={project.id || project.slug || project.title} className={`pj-card${status === "open" ? " pj-card-open" : ""}`}>
+            <button type="button" className="pj-card-open-btn" onClick={() => onOpen(project)} aria-label={`View ${project.title}`}>
+              <div className="pj-card-photo">
               {imageUrl ? (
                 <img src={imageUrl} alt={`${project.title || "Church project"} cover`} loading="lazy" />
               ) : (
-                <div className={`event-poster-fallback slide-bg-${(index % 3) + 1}`}>{project.title || "Project"}</div>
+                <div className={`pj-image-fallback slide-bg-${(index % 3) + 1}`}>{project.title || "Project"}</div>
               )}
-              <span className={`event-badge ${progress >= 100 ? "badge-free" : "badge-ticketed"}`}>
-                {progress >= 100 ? "Funded" : "Project"}
+              <span className={`pj-badge${status === "funded" ? " funded" : ""}`}>
+                {status === "funded" ? "Funded" : status === "open" ? "Open target" : "Project"}
               </span>
             </div>
-            <div className="event-body">
-              <span className="event-church">{project.churchName || "Churpay church"}</span>
-              <h3 className="event-title">{project.title}</h3>
-              <p className="event-meta">{formatProjectMoney(raised)} raised</p>
-              <p className="event-meta">{hasTarget ? `${formatProjectMoney(target)} target` : "Open-ended project"}</p>
-              {project.summary ? <p className="event-desc">{project.summary.length > 130 ? `${project.summary.slice(0, 127)}...` : project.summary}</p> : null}
-              {hasTarget ? (
-                <div className="project-progress-strip" aria-label="Project funding progress">
-                  <div style={{ width: `${progress}%` }} />
+              <div className="pj-card-body">
+                <div className="pj-card-church"><span />{project.churchName || "Churpay church"}</div>
+                <h3>{project.title}</h3>
+                {project.summary ? <p className="pj-card-desc">{project.summary}</p> : null}
+                <div className="pj-card-mini">
+                  <div className="pj-card-mini-top">
+                    <span>{formatProjectMoneyCompact(raised)} <small>raised</small></span>
+                    <strong>{hasTarget ? `${progress}%` : "Open"}</strong>
+                  </div>
+                  <div className="pj-bar">
+                    <i style={{ width: hasTarget ? `${progress}%` : "100%" }} />
+                  </div>
+                  <div className="pj-card-foot">
+                    <span>{hasTarget ? `${formatProjectMoneyCompact(target)} target` : "Open-ended project"}</span>
+                  </div>
                 </div>
-              ) : null}
-              <div className="event-footer">
-                <span className="event-price">{hasTarget ? `${progress}%` : "Open-ended"}</span>
-                <span className="event-cta-chip">Give</span>
               </div>
-            </div>
-          </Link>
+            </button>
+            <button type="button" className="pj-card-give" onClick={() => onGive(project)}>Give</button>
+          </article>
         );
       })}
     </div>
   );
 }
 
-function ProjectCarousel({ projects = [] }) {
+function ProjectCarousel({ projects = [], onOpen, onGive }) {
   const featured = projects.slice(0, 8);
   const total = featured.length;
   const [current, setCurrent] = useState(0);
@@ -1737,15 +2041,26 @@ function ProjectCarousel({ projects = [] }) {
         <div className="carousel-track">
           {featured.map((project, i) => {
             const imageUrl = getProjectImageUrl(project);
-            const { target, raised, hasTarget } = getProjectProgress(project);
+            const { target, raised, progress, hasTarget } = getProjectProgress(project);
             return (
-              <Link
+              <article
                 key={project.id || project.slug || project.title}
                 className={`carousel-slide${i === current ? " is-active" : ""}`}
-                to={buildProjectGivePath(project, false)}
-                tabIndex={i === current ? 0 : -1}
+                aria-hidden={i === current ? "false" : "true"}
               >
-                <div className="slide-poster">
+                <div
+                  className="pj-carousel-open"
+                  role="button"
+                  tabIndex={i === current ? 0 : -1}
+                  onClick={() => onOpen(project)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onOpen(project);
+                    }
+                  }}
+                >
+                  <div className="slide-poster">
                   {imageUrl ? (
                     <>
                       <img className="slide-poster-backdrop" src={imageUrl} alt="" loading="lazy" aria-hidden="true" />
@@ -1775,12 +2090,20 @@ function ProjectCarousel({ projects = [] }) {
                       {hasTarget ? `${formatProjectMoney(target)} target` : "Open-ended project"}
                     </span>
                   </div>
+                  <div className="pj-carousel-progress">
+                    <div className="pj-carousel-progress-top">
+                      <span>{hasTarget ? `${progress}% funded` : "Open-ended"}</span>
+                      <span>{getProjectDaysLabel(project)}</span>
+                    </div>
+                    <div className="pj-bar"><i style={{ width: hasTarget ? `${progress}%` : "100%" }} /></div>
+                  </div>
                   <div className="slide-actions">
-                    <span className="btn-primary-slide">Give now</span>
+                    <button type="button" className="btn-primary-slide" onClick={(event) => { event.stopPropagation(); onGive(project); }}>Give now</button>
                     <span className="btn-ghost-slide">Learn more</span>
                   </div>
                 </div>
-              </Link>
+                </div>
+              </article>
             );
           })}
         </div>
@@ -1824,6 +2147,8 @@ function ProjectsPage() {
   const [error, setError] = useState("");
   const [projectFilter, setProjectFilter] = useState("ALL");
   const [projectSearch, setProjectSearch] = useState("");
+  const [activeProject, setActiveProject] = useState(null);
+  const [activeModal, setActiveModal] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -1865,8 +2190,20 @@ function ProjectsPage() {
     });
   }, [projectFilter, projectSearch, projects]);
 
+  const projectStats = useMemo(() => {
+    const totalRaised = projects.reduce((sum, project) => sum + Number(project?.raisedAmount || 0), 0);
+    const funded = projects.filter((project) => getProjectStatus(project) === "funded").length;
+    return { totalRaised, active: projects.length, funded };
+  }, [projects]);
+
+  const openModal = (project, modal = "detail") => {
+    setActiveProject(project);
+    setActiveModal(modal);
+  };
+  const closeModal = () => setActiveModal(null);
+
   return (
-    <div className="vm-page vm-projects-page vm-events-page vm-projects-events-page">
+    <div className="vm-page vm-projects-page pj-page">
       <MarketingNav
         pageBasePath="/"
         activeSection="projects"
@@ -1875,8 +2212,8 @@ function ProjectsPage() {
       />
       <main>
         {(loading || error || (!loading && !error && !projects.length)) ? (
-          <section className="events-section">
-            <div className="events-inner">
+          <section className="pj-grid-section">
+            <div className="pj-wrap">
             {loading ? <p className="vm-projects-state">Loading approved projects...</p> : null}
             {!loading && error ? <p className="vm-projects-state">{error}</p> : null}
             {!loading && !error && !projects.length ? (
@@ -1887,10 +2224,31 @@ function ProjectsPage() {
         ) : null}
         {projects.length ? (
           <>
-            <ProjectCarousel projects={projects} />
-            <div className="filter-section">
-              <div className="filter-inner" aria-label="Project filters">
-                <div className="filter-pills">
+            <section className="pj-wrap pj-head">
+              <div>
+                <p className="pj-eyebrow">Projects · Live from Churpay churches</p>
+                <h1>Give to what your church is <span>building.</span></h1>
+                <p className="pj-lead">Real projects, real targets, real receipts. Every rand is tracked from your tap to the ministry it funds.</p>
+              </div>
+              <div className="pj-stats" aria-label="Project stats">
+                <div>
+                  <strong>{formatProjectMoneyCompact(projectStats.totalRaised)}</strong>
+                  <span>raised across<br />all projects</span>
+                </div>
+                <div>
+                  <strong>{projectStats.active}</strong>
+                  <span>active projects<br />on Churpay</span>
+                </div>
+                <div>
+                  <strong>{projectStats.funded}</strong>
+                  <span>fully funded<br />projects</span>
+                </div>
+              </div>
+            </section>
+            <ProjectCarousel projects={projects} onOpen={(project) => openModal(project, "detail")} onGive={(project) => openModal(project, "give")} />
+            <div className="pj-filterbar">
+              <div className="pj-filter-inner" aria-label="Project filters">
+                <div className="pj-pills">
                   {[
                     ["ALL", "All projects"],
                     ["RAISING", "Still raising"],
@@ -1900,16 +2258,16 @@ function ProjectsPage() {
                     <button
                       key={value}
                       type="button"
-                      className={`filter-pill${projectFilter === value ? " active" : ""}`}
+                      className={`pj-pill${projectFilter === value ? " active" : ""}`}
                       onClick={() => setProjectFilter(value)}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
-                <div className="filter-right">
-                  <span className="filter-count">{filteredProjects.length} projects</span>
-                  <label className="search-wrap">
+                <div className="pj-filter-right">
+                  <span className="pj-filter-count">{filteredProjects.length} projects</span>
+                  <label className="pj-search">
                     <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
                       <circle cx="11" cy="11" r="8" />
                       <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -1924,11 +2282,15 @@ function ProjectsPage() {
                 </div>
               </div>
             </div>
-            <section className="events-section">
-              <div className="events-inner">
-                <p className="section-label">Featured &amp; active</p>
+            <section className="pj-grid-section">
+              <div className="pj-wrap">
+                <div className="pj-section-label"><span>Featured &amp; active</span><i /></div>
                 {filteredProjects.length ? (
-                  <ProjectGrid projects={filteredProjects} />
+                  <ProjectGrid
+                    projects={filteredProjects}
+                    onOpen={(project) => openModal(project, "detail")}
+                    onGive={(project) => openModal(project, "give")}
+                  />
                 ) : (
                   <p className="vm-projects-state">No projects match this filter.</p>
                 )}
@@ -1937,6 +2299,16 @@ function ProjectsPage() {
           </>
         ) : null}
       </main>
+      {activeProject && activeModal === "detail" ? (
+        <ProjectDetailModal
+          project={activeProject}
+          onClose={closeModal}
+          onGive={(project) => openModal(project, "give")}
+          onShare={(project) => openModal(project, "share")}
+        />
+      ) : null}
+      {activeProject && activeModal === "give" ? <ProjectGiveModal project={activeProject} onClose={closeModal} /> : null}
+      {activeProject && activeModal === "share" ? <ProjectShareModal project={activeProject} onClose={closeModal} /> : null}
     </div>
   );
 }

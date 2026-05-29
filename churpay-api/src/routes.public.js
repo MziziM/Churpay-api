@@ -1271,7 +1271,14 @@ router.get("/projects", async (req, res) => {
       with project_giving as (
         select
           cp.id as project_id,
-          coalesce(sum(coalesce(t.amount, 0))::numeric, 0) as raised_amount
+          coalesce(sum(coalesce(t.amount, 0))::numeric, 0) as raised_amount,
+          count(distinct coalesce(
+            nullif(t.member_id::text, ''),
+            nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), ''),
+            nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), ''),
+            nullif(t.reference, ''),
+            t.id::text
+          ))::int as giver_count
         from church_projects cp
         left join transactions t
           on t.church_id = cp.church_id
@@ -1301,6 +1308,7 @@ router.get("/projects", async (req, res) => {
         coalesce(cp.image_urls, '[]'::jsonb) as "imageUrls",
         coalesce(cp.target_amount, 0)::numeric as "targetAmount",
         coalesce(pg.raised_amount, 0)::numeric as "raisedAmount",
+        coalesce(pg.giver_count, 0)::int as "giverCount",
         coalesce(nullif(cp.currency, ''), 'ZAR') as currency,
         cp.ends_at as "endsAt",
         cp.created_at as "createdAt",
@@ -2695,7 +2703,14 @@ router.get("/give/context", async (req, res) => {
         with project_giving as (
           select
             cp.id as project_id,
-            coalesce(sum(coalesce(t.amount, 0))::numeric, 0) as raised_amount
+            coalesce(sum(coalesce(t.amount, 0))::numeric, 0) as raised_amount,
+            count(distinct coalesce(
+              nullif(t.member_id::text, ''),
+              nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), ''),
+              nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), ''),
+              nullif(t.reference, ''),
+              t.id::text
+            ))::int as giver_count
           from church_projects cp
           left join transactions t
             on t.church_id = cp.church_id
@@ -2726,6 +2741,7 @@ router.get("/give/context", async (req, res) => {
           coalesce(cp.image_urls, '[]'::jsonb) as "imageUrls",
           coalesce(cp.target_amount, 0)::numeric as "targetAmount",
           coalesce(pg.raised_amount, 0)::numeric as "raisedAmount",
+          coalesce(pg.giver_count, 0)::int as "giverCount",
           coalesce(nullif(cp.currency, ''), 'ZAR') as currency,
           cp.ends_at as "endsAt",
           cp.created_at as "createdAt",
