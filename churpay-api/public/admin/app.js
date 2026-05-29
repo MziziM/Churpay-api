@@ -5100,7 +5100,7 @@
     if (el.projectGalleryInput) el.projectGalleryInput.value = limited.slice(1).join("\n");
     if (el.projectImageHelp) {
       el.projectImageHelp.textContent = limited.length
-        ? `${limited.length} picture${limited.length === 1 ? "" : "s"} ready. Choose more to add, click a thumbnail for cover, or remove one.`
+        ? `${limited.length} picture${limited.length === 1 ? "" : "s"} ready. Uploaded order is kept; the first picture is the cover.`
         : "Add up to 6 clear pictures. ChurPay optimizes uploads before publishing.";
     }
     syncProjectImagePreview();
@@ -5191,7 +5191,8 @@
       thumb.type = "button";
       thumb.className = `project-image-thumb${index === 0 ? " is-cover" : ""}`;
       thumb.dataset.projectImageIndex = String(index);
-      thumb.title = index === 0 ? "Cover picture" : "Make this the cover";
+      thumb.title = index === 0 ? "Cover picture" : `Project picture ${index + 1}`;
+      thumb.setAttribute("aria-label", index === 0 ? "Cover picture" : `Project picture ${index + 1}`);
       const thumbImg = document.createElement("img");
       thumbImg.src = item;
       thumbImg.alt = index === 0 ? "Cover picture" : `Project picture ${index + 1}`;
@@ -5254,21 +5255,13 @@
 
   function onProjectImagePreviewClick(event) {
     const removeEl = event.target.closest("[data-project-image-remove]");
-    const thumbEl = event.target.closest("[data-project-image-index]");
-    if (!thumbEl && !removeEl) return;
-    const rawIndex = removeEl ? removeEl.getAttribute("data-project-image-remove") : thumbEl.getAttribute("data-project-image-index");
+    if (!removeEl) return;
+    const rawIndex = removeEl.getAttribute("data-project-image-remove");
     const index = Number(rawIndex);
     if (!Number.isInteger(index)) return;
     const urls = getProjectImageUrls();
-    if (removeEl) {
-      urls.splice(index, 1);
-      setProjectImageUrls(urls);
-      return;
-    }
-    if (index > 0 && urls[index]) {
-      const [selected] = urls.splice(index, 1);
-      setProjectImageUrls([selected, ...urls]);
-    }
+    urls.splice(index, 1);
+    setProjectImageUrls(urls);
   }
 
   async function loadTotals() {
