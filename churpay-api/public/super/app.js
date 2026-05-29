@@ -4513,6 +4513,9 @@
         tr.appendChild(createTableCellWithBadge(displayStatus.toLowerCase(), displayStatus));
         const actionsTd = document.createElement("td");
         actionsTd.className = "actions-cell";
+        if (projectImages(project).length) {
+          actionsTd.appendChild(createDatasetButton("Pictures", { projectAction: "pictures", id: project.id }, "btn ghost"));
+        }
         actionsTd.appendChild(createDatasetButton("Review", { projectAction: "review", id: project.id }, "btn ghost"));
         tr.appendChild(actionsTd);
         return tr;
@@ -4547,6 +4550,78 @@
     return Array.from(new Set(urls)).slice(0, 8);
   }
 
+  function openProjectPicturePreview(title, urls, startIndex = 0) {
+    const pictures = Array.from(new Set((Array.isArray(urls) ? urls : []).map((item) => String(item || "").trim()).filter(Boolean)));
+    if (!pictures.length) {
+      toast("No project pictures to preview.", "info");
+      return;
+    }
+    let index = Math.min(Math.max(Number(startIndex) || 0, 0), pictures.length - 1);
+    const dialog = document.createElement("dialog");
+    dialog.className = "confirm-dialog project-picture-preview-dialog";
+    const card = document.createElement("div");
+    card.className = "confirm-card project-picture-preview-card";
+    const head = document.createElement("div");
+    head.className = "dialog-head project-picture-preview-head";
+    const copy = document.createElement("div");
+    const kicker = document.createElement("p");
+    kicker.className = "page-kicker";
+    kicker.textContent = "Project pictures";
+    const heading = document.createElement("h3");
+    heading.textContent = title || "Project pictures";
+    const meta = document.createElement("p");
+    meta.className = "meta-line";
+    copy.append(kicker, heading, meta);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn ghost";
+    close.textContent = "Close";
+    close.addEventListener("click", () => dialog.close("close"));
+    head.append(copy, close);
+
+    const stage = document.createElement("div");
+    stage.className = "project-picture-preview-stage";
+    const image = document.createElement("img");
+    image.alt = "Project picture preview";
+    stage.appendChild(image);
+    const thumbs = document.createElement("div");
+    thumbs.className = "project-picture-preview-thumbs";
+
+    function render() {
+      image.src = pictures[index];
+      meta.textContent = `${index + 1} of ${pictures.length}${index === 0 ? " - cover picture" : ""}`;
+      thumbs.replaceChildren(
+        ...pictures.map((url, thumbIndex) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = `project-picture-preview-thumb${thumbIndex === index ? " is-active" : ""}`;
+          button.setAttribute("aria-label", thumbIndex === 0 ? "Preview cover picture" : `Preview picture ${thumbIndex + 1}`);
+          button.addEventListener("click", () => {
+            index = thumbIndex;
+            render();
+          });
+          const thumb = document.createElement("img");
+          thumb.src = url;
+          thumb.alt = thumbIndex === 0 ? "Cover picture" : `Project picture ${thumbIndex + 1}`;
+          button.appendChild(thumb);
+          return button;
+        })
+      );
+    }
+
+    card.append(head, stage, thumbs);
+    dialog.appendChild(card);
+    document.body.appendChild(dialog);
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    render();
+    try {
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "open");
+    } catch (_err) {
+      dialog.setAttribute("open", "open");
+    }
+  }
+
   function openProjectReview(projectId) {
     const project = state.projects.find((item) => item.id === projectId);
     if (!project) {
@@ -4578,12 +4653,11 @@
       } else {
         el.projectReviewGallery.replaceChildren(
           ...urls.map((url, index) => {
-            const tile = document.createElement("a");
+            const tile = document.createElement("button");
+            tile.type = "button";
             tile.className = `project-review-image${index === 0 ? " is-cover" : ""}`;
-            tile.href = url;
-            tile.target = "_blank";
-            tile.rel = "noopener";
-            tile.title = index === 0 ? "Cover picture" : "Open picture";
+            tile.title = index === 0 ? "Preview cover picture" : "Preview picture";
+            tile.addEventListener("click", () => openProjectPicturePreview(project.title || "Project pictures", urls, index));
             const img = document.createElement("img");
             img.src = url;
             img.alt = index === 0 ? `${project.title || "Project"} cover picture` : `${project.title || "Project"} picture ${index + 1}`;
@@ -5563,6 +5637,11 @@
       if (!actionEl) return;
       const action = actionEl.getAttribute("data-project-action");
       const id = actionEl.getAttribute("data-id");
+      if (action === "pictures") {
+        const project = state.projects.find((item) => String(item.id || "") === String(id || ""));
+        openProjectPicturePreview(project?.title || "Project pictures", projectImages(project), 0);
+        return;
+      }
       if (action === "review") {
         openProjectReview(id);
         return;
