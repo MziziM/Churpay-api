@@ -14634,10 +14634,12 @@ ul.vm-price-detail {
 
 .pj-page .slide-title {
   margin: 0 0 18px;
+  color: #fff;
   font-size: clamp(32px, 4.2vw, 48px);
   font-weight: 900;
   letter-spacing: -0.035em;
   line-height: 1;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
 }
 
 .pj-page .slide-meta {
