@@ -101,14 +101,11 @@
       box-shadow: 0 0 0 2px rgba(14,165,183,.2);
     }
     .amount-selector {
-      margin-top: 16px;
-      padding: 14px;
-      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
-      border-radius: 16px;
-      background: rgba(9,168,149,.035);
+      margin: 18px 0 20px;
+      padding: 0;
     }
     .form-label {
-      margin: 0 0 10px;
+      margin: 0 0 11px;
       color: var(--cp-text-faint, rgba(10,10,10,.54));
       font-size: 12px;
       font-weight: 900;
@@ -118,12 +115,12 @@
     .amount-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
+      gap: 9px;
     }
     .amount-preset {
-      min-height: 42px;
-      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
-      border-radius: 12px;
+      min-height: 48px;
+      border: 1.5px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 13px;
       background: #ffffff;
       color: var(--cp-text, #0a0a0a);
       cursor: pointer;
@@ -133,7 +130,7 @@
     }
     .amount-preset.is-active {
       border-color: var(--cp-primary, #09A895);
-      background: rgba(9,168,149,.12);
+      background: rgba(9,168,149,.11);
       color: #057264;
       box-shadow: 0 0 0 2px rgba(9,168,149,.12);
     }
@@ -142,27 +139,28 @@
       grid-template-columns: auto 1fr;
       align-items: center;
       gap: 8px;
-      margin-top: 10px;
-      padding: 10px 12px;
-      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
-      border-radius: 12px;
+      margin-top: 14px;
+      padding: 0 16px;
+      border: 1.5px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 13px;
       background: #ffffff;
     }
     .custom-amount span {
       color: var(--cp-text-muted, rgba(10,10,10,.64));
-      font-size: 16px;
+      font-size: 18px;
       font-weight: 900;
     }
     .custom-amount input {
       width: 100%;
-      min-height: 34px;
+      min-height: 0;
+      padding: 14px 0;
       border: 0;
       outline: 0;
       background: transparent;
       color: var(--cp-text, #0a0a0a);
       font: inherit;
-      font-size: 16px;
-      font-weight: 800;
+      font-size: 20px;
+      font-weight: 900;
     }
     .checkbox-field {
       display: flex;
