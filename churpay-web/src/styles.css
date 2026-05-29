@@ -14131,6 +14131,51 @@ ul.vm-price-detail {
   height: clamp(520px, 72vh, 820px) !important;
 }
 
+.vm-projects-events-page .carousel-wrap {
+  background:
+    radial-gradient(circle at 74% 50%, rgba(9, 168, 149, 0.2), transparent 30%),
+    #020807 !important;
+}
+
+.vm-projects-events-page .slide-poster {
+  align-items: center !important;
+  justify-items: end !important;
+  padding: clamp(22px, 4vw, 58px) clamp(36px, 7vw, 104px) clamp(54px, 6vw, 82px) clamp(24px, 6vw, 88px) !important;
+}
+
+.vm-projects-events-page .slide-poster-backdrop {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  opacity: 0.34 !important;
+  filter: blur(22px) saturate(1.08) brightness(0.86) !important;
+  transform: scale(1.08) !important;
+}
+
+.vm-projects-events-page .slide-poster-main {
+  position: relative !important;
+  z-index: 1 !important;
+  width: min(46vw, 560px) !important;
+  max-width: 54% !important;
+  height: min(58vh, 620px) !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  border-radius: 18px !important;
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.34) !important;
+}
+
+.vm-projects-events-page .slide-overlay {
+  background:
+    linear-gradient(90deg, rgba(2, 8, 7, 0.98) 0%, rgba(2, 8, 7, 0.86) 33%, rgba(2, 8, 7, 0.28) 66%, rgba(2, 8, 7, 0.08) 100%),
+    linear-gradient(180deg, rgba(2, 8, 7, 0.04) 0%, rgba(2, 8, 7, 0.16) 54%, rgba(2, 8, 7, 0.78) 100%) !important;
+}
+
+.vm-projects-events-page .slide-copy {
+  max-width: min(52vw, 720px) !important;
+}
+
 .vm-events-page .filter-section {
   position: sticky !important;
   top: 64px !important;
@@ -14319,6 +14364,27 @@ ul.vm-price-detail {
 }
 
 @media (max-width: 768px) {
+  .vm-projects-events-page .slide-poster {
+    justify-items: center !important;
+    padding: 24px 18px 46px !important;
+  }
+
+  .vm-projects-events-page .slide-poster-main {
+    width: min(76vw, 360px) !important;
+    max-width: 82% !important;
+    height: min(40vh, 360px) !important;
+    opacity: 0.9 !important;
+  }
+
+  .vm-projects-events-page .slide-overlay {
+    background:
+      linear-gradient(180deg, rgba(2, 8, 7, 0.16) 0%, rgba(2, 8, 7, 0.58) 48%, rgba(2, 8, 7, 0.95) 100%) !important;
+  }
+
+  .vm-projects-events-page .slide-copy {
+    max-width: none !important;
+  }
+
   .vm-events-page .filter-section {
     top: 58px !important;
   }

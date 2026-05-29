@@ -1747,7 +1747,10 @@ function ProjectCarousel({ projects = [] }) {
               >
                 <div className="slide-poster">
                   {imageUrl ? (
-                    <img src={imageUrl} alt={`${project.title || "Church project"} cover`} loading="lazy" />
+                    <>
+                      <img className="slide-poster-backdrop" src={imageUrl} alt="" loading="lazy" aria-hidden="true" />
+                      <img className="slide-poster-main" src={imageUrl} alt={`${project.title || "Church project"} cover`} loading="lazy" />
+                    </>
                   ) : (
                     <div className={`slide-poster-fallback slide-bg-${(i % 3) + 1}`}>
                       <div className="slide-poster-text">{project.title || "Project"}</div>
