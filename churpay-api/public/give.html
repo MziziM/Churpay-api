@@ -71,6 +71,13 @@
       line-height: 1.12;
       color: var(--cp-text, #0a0a0a);
     }
+    .giving-kicker {
+      display: none;
+      margin: 0;
+      color: var(--cp-text, #0a0a0a);
+      font-size: 12px;
+      font-weight: 900;
+    }
     .muted {
       margin: 0;
       color: var(--cp-text-muted, rgba(10,10,10,.64));
@@ -417,9 +424,81 @@
     .project-mode .fund-field {
       display: none;
     }
+    .project-mode .wrap {
+      max-width: 980px;
+      padding-top: 28px;
+    }
+    .project-mode .header {
+      max-width: 760px;
+      margin: 0 auto 18px;
+    }
+    .project-mode .grid {
+      display: block;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .project-mode .grid > .card:first-child {
+      border-radius: 26px;
+      padding: 24px clamp(22px, 12vw, 200px) 28px;
+      box-shadow: 0 24px 70px rgba(15, 23, 42, 0.16);
+    }
+    .project-mode .giving-heading {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 18px;
+    }
+    .project-mode .giving-kicker {
+      display: block;
+      order: 0;
+      margin-bottom: 16px;
+    }
+    .project-mode #subtitle {
+      order: 1;
+      margin-bottom: 3px;
+    }
+    .project-mode #title {
+      order: 2;
+    }
+    .project-mode .summary-card {
+      display: none;
+    }
+    .project-mode .title {
+      margin-bottom: 6px;
+      font-size: 22px;
+      line-height: 1.08;
+    }
+    .project-mode .muted {
+      color: rgba(15, 23, 42, 0.64);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+    .project-mode .amount-selector {
+      margin-top: 18px;
+    }
+    .project-mode .field span {
+      font-size: 12px;
+      font-weight: 800;
+    }
     @media (max-width: 900px) {
       .grid { grid-template-columns: 1fr; }
       .title { font-size: 28px; }
+    }
+    @media (max-width: 640px) {
+      .project-mode .wrap {
+        padding: 16px 12px 28px;
+      }
+      .project-mode .header {
+        margin-bottom: 14px;
+      }
+      .project-mode .grid > .card:first-child {
+        border-radius: 20px;
+        padding: 20px 16px 24px;
+      }
+      .project-mode .amount-grid {
+        gap: 8px;
+      }
     }
     @media (prefers-color-scheme: light), (prefers-color-scheme: dark) {
       :root {
@@ -465,8 +544,11 @@
 
     <div class="grid">
       <section class="card">
-        <h1 class="title" id="title">Give securely</h1>
-        <p class="muted" id="subtitle">Loading church details...</p>
+        <div class="giving-heading">
+          <p class="giving-kicker">Secure giving</p>
+          <h1 class="title" id="title">Give securely</h1>
+          <p class="muted" id="subtitle">Loading church details...</p>
+        </div>
         <div id="modeTabs" class="mode-tabs hidden" aria-label="Giving mode">
           <button id="projectTabBtn" class="mode-tab is-active" type="button">Project</button>
           <button id="givingTabBtn" class="mode-tab" type="button">Church giving</button>
@@ -550,7 +632,7 @@
         </form>
       </section>
 
-      <aside class="card">
+      <aside class="card summary-card">
         <div id="projectPanel" class="project-panel hidden">
           <div class="project-media">
             <img id="projectImage" alt="" />
@@ -962,8 +1044,8 @@
         fundMetaNode.textContent = "Selected fund: " + context.fund.name + " (" + context.fund.code + ")";
         renderProject(context.project, context.church);
         if (context.project) {
-          titleNode.textContent = "Support " + context.project.title;
-          subtitleNode.textContent = context.church.name + " project";
+          titleNode.textContent = context.project.title;
+          subtitleNode.textContent = context.church.name;
           churchMetaNode.textContent = context.church.name + " • Project giving";
           fundMetaNode.textContent = "Project fund: " + context.fund.name + " (" + context.fund.code + ")";
         } else if (returnProject) {
