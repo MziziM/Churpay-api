@@ -5963,28 +5963,16 @@ function normalizeSuperPayoutStatus(value) {
 }
 
 function serializeSuperPayout(row = {}) {
-  const amountZar = Number(Number(row.amountZar ?? row.amount_zar ?? 0).toFixed(2));
-  const grossProcessedAmount = Number(
-    Number(row.grossProcessedAmount ?? row.gross_processed_amount ?? row.amountZar ?? row.amount_zar ?? 0).toFixed(2)
-  );
-  const providerFeeAmount = Number(Number(row.providerFeeAmount ?? row.provider_fee_amount ?? 0).toFixed(2));
-  const platformFeeAmount = Number(Number(row.platformFeeAmount ?? row.platform_fee_amount ?? 0).toFixed(2));
-  const netToChurchAmount = Number(Number(row.netToChurchAmount ?? row.net_to_church_amount ?? 0).toFixed(2));
-  const unallocatedFeeAmount = Number(
-    Number(Math.max(0, grossProcessedAmount - netToChurchAmount - providerFeeAmount - platformFeeAmount)).toFixed(2)
-  );
   return {
     id: row.id,
     churchId: row.churchId || row.church_id,
     churchName: row.churchName || row.church_name,
     status: row.status || "UNKNOWN",
-    amountZar,
-    grossProcessedAmount,
-    providerFeeAmount,
-    platformFeeAmount,
-    netToChurchAmount,
-    unallocatedFeeAmount,
-    feeBreakdownPending: unallocatedFeeAmount > 0.01 && providerFeeAmount + platformFeeAmount <= 0.01,
+    amountZar: Number(Number(row.amountZar ?? row.amount_zar ?? 0).toFixed(2)),
+    grossProcessedAmount: Number(Number(row.grossProcessedAmount ?? row.gross_processed_amount ?? row.amountZar ?? row.amount_zar ?? 0).toFixed(2)),
+    providerFeeAmount: Number(Number(row.providerFeeAmount ?? row.provider_fee_amount ?? 0).toFixed(2)),
+    platformFeeAmount: Number(Number(row.platformFeeAmount ?? row.platform_fee_amount ?? 0).toFixed(2)),
+    netToChurchAmount: Number(Number(row.netToChurchAmount ?? row.net_to_church_amount ?? 0).toFixed(2)),
     settlementDate: row.settlementDate || row.settlement_date || null,
     initiatedAt: row.initiatedAt || row.initiated_at || null,
     settledAt: row.settledAt || row.settled_at || null,

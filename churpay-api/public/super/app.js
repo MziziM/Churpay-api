@@ -2093,15 +2093,9 @@
         const amountLines = [
           `Gross ${formatMoney(row.grossProcessedAmount || row.amountZar)}`,
           `Net ${formatMoney(row.netToChurchAmount || row.amountZar)}`,
+          `Paystack ${formatMoney(row.providerFeeAmount || 0)}`,
+          `ChurPay ${formatMoney(row.platformFeeAmount || 0)}`,
         ];
-        const unallocatedFeeAmount = Number(row.unallocatedFeeAmount || 0);
-        if (row.feeBreakdownPending) {
-          amountLines.push(`Fee split missing ${formatMoney(unallocatedFeeAmount)}`);
-        } else {
-          amountLines.push(`Paystack ${formatMoney(row.providerFeeAmount || 0)}`);
-          amountLines.push(`ChurPay ${formatMoney(row.platformFeeAmount || 0)}`);
-          if (unallocatedFeeAmount > 0.01) amountLines.push(`Unallocated ${formatMoney(unallocatedFeeAmount)}`);
-        }
         tr.appendChild(createTableCell(amountLines.join(" · ")));
         const statusMeta = payoutStatusMeta(status);
         tr.appendChild(createTableCellWithBadge(statusMeta.className, statusMeta.label, statusMeta.title));
