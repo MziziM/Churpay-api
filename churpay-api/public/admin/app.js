@@ -1676,10 +1676,7 @@
 
   async function requestAdminChildrenHousehold(params = {}, fallback = {}) {
     if (state.operationsChildrenHouseholdRouteMode === "unavailable") {
-      return Object.assign({}, fallback || {}, {
-        unavailable: true,
-        error: operationsChildrenUnavailableMessage(),
-      });
+      state.operationsChildrenHouseholdRouteMode = "unknown";
     }
 
     const query = buildQuery(params || {});
@@ -1699,7 +1696,6 @@
           if (
             legacyStatus === 404 ||
             legacyStatus === 405 ||
-            legacyStatus === 503 ||
             (includeAllRequest && isChildrenHouseholdParentRequiredError(legacyErr))
           ) {
             state.operationsChildrenHouseholdRouteMode = "unavailable";
@@ -1724,7 +1720,6 @@
         if (
           statusCode === 404 ||
           statusCode === 405 ||
-          statusCode === 503 ||
           (includeAllRequest && isChildrenHouseholdParentRequiredError(err))
         ) {
           return tryLegacy(err);
