@@ -1502,7 +1502,7 @@ const CHURCH_LIFE_ACTIONS = [
   { key: "checkin", label: "Check In" },
   { key: "children", label: "Children Pickup" },
   { key: "family", label: "Family Tree" },
-  { key: "household", label: "Household" },
+  { key: "household", label: "My Children" },
   { key: "prayer", label: "Prayer Request" },
   { key: "events", label: "Events" },
   { key: "groups", label: "Groups" },
@@ -8405,6 +8405,9 @@ function ChurchLifeScreen({ navigation, route }) {
   const [householdSearch, setHouseholdSearch] = useState("");
   const [householdRelationship, setHouseholdRelationship] = useState("CHILD");
   const [householdSearching, setHouseholdSearching] = useState(false);
+  const [householdManualChildName, setHouseholdManualChildName] = useState("");
+  const [householdManualChildDateOfBirth, setHouseholdManualChildDateOfBirth] = useState("");
+  const [householdManualChildGrade, setHouseholdManualChildGrade] = useState("");
   const [editingHouseholdChildId, setEditingHouseholdChildId] = useState("");
   const [editingHouseholdChildName, setEditingHouseholdChildName] = useState("");
   const householdCandidatesPrefetchedRef = useRef(false);
@@ -8533,7 +8536,7 @@ function ChurchLifeScreen({ navigation, route }) {
         const key = String(action?.key || "").trim().toLowerCase();
         if (CHURCH_LIFE_MEMBER_ACTIONS.has(key)) return true;
         if (key === "children") return hasChildrenAccess;
-        if (key === "household") return hasHouseholdChildren;
+        if (key === "household") return true;
         return false;
       });
     }
@@ -8663,6 +8666,7 @@ function ChurchLifeScreen({ navigation, route }) {
       { key: "events", label: "Events", meta: "Register or view tickets" },
       { key: "volunteer", label: "Volunteer", meta: "Serving availability" },
       { key: "family", label: "Family", meta: "Household and family" },
+      { key: "household", label: "My children", meta: "Profiles and pickup" },
     ];
     return desired.filter((item) => visibleChurchLifeActionKeys.has(item.key));
   }, [activeChildrenPickupItems.length, visibleChurchLifeActionKeys]);
@@ -8686,7 +8690,9 @@ function ChurchLifeScreen({ navigation, route }) {
                       ? "list-outline"
                       : item.key === "family"
                         ? "people-circle-outline"
-                        : "ellipse-outline",
+                        : item.key === "household"
+                          ? "person-add-outline"
+                          : "ellipse-outline",
         })),
     [churchLifeHomeActions]
   );
@@ -9425,6 +9431,25 @@ function ChurchLifeScreen({ navigation, route }) {
       limit: 30,
     });
     setHouseholdCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
+  };
+
+  const submitHouseholdManualChildAdd = async () => {
+    const childName = String(householdManualChildName || "").trim();
+    if (!childName) throw new Error("Child name is required.");
+    const dateOfBirth = String(householdManualChildDateOfBirth || "").trim();
+    const schoolGrade = String(householdManualChildGrade || "").trim();
+    await createChurchLifeHouseholdChild({
+      childName,
+      dateOfBirth: dateOfBirth || undefined,
+      schoolGrade: schoolGrade || undefined,
+      relationship: "CHILD",
+      shareAddress: true,
+    });
+    setHouseholdManualChildName("");
+    setHouseholdManualChildDateOfBirth("");
+    setHouseholdManualChildGrade("");
+    setFeedback(`${childName} added to My Children.`);
+    await loadChurchLife({ silent: true });
   };
 
   const startHouseholdChildEdit = (child) => {
@@ -10343,9 +10368,9 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "household" ? (
           <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title="Household from CRM" />
+            <SectionTitle title="My children" subtitle="Children added here connect to the portal kids desk, live check-ins, and pickup QR." />
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>Current household members</Text>
+              <Text style={churchLifeCardHeadingStyle}>Saved children</Text>
               {householdChildren.length ? (
                 <View style={{ gap: spacing.sm }}>
                   {householdChildren.map((child) => {
@@ -10401,11 +10426,41 @@ function ChurchLifeScreen({ navigation, route }) {
                   })}
                 </View>
               ) : (
-                <Body muted>No household members added yet.</Body>
+                <Body muted>No children added yet. Add a child below so the church can link children check-in and pickup to you.</Body>
               )}
             </Card>
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>Add from CRM</Text>
+              <Text style={churchLifeCardHeadingStyle}>Add child</Text>
+              <TextField
+                label="Child full name"
+                value={householdManualChildName}
+                onChangeText={setHouseholdManualChildName}
+                placeholder="Child full name"
+                autoCapitalize="words"
+              />
+              <TextField
+                label="Date of birth (optional)"
+                value={householdManualChildDateOfBirth}
+                onChangeText={setHouseholdManualChildDateOfBirth}
+                placeholder="YYYY-MM-DD"
+                autoCapitalize="none"
+              />
+              <TextField
+                label="School grade (optional)"
+                value={householdManualChildGrade}
+                onChangeText={setHouseholdManualChildGrade}
+                placeholder="Grade 4"
+                autoCapitalize="words"
+              />
+              <PrimaryButton
+                label={busy ? "Saving..." : "Add to My Children"}
+                onPress={() => performAction(submitHouseholdManualChildAdd)}
+                disabled={busy || !String(householdManualChildName || "").trim()}
+              />
+            </Card>
+            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
+              <Text style={churchLifeCardHeadingStyle}>Link existing CRM member</Text>
+              <Body muted>Use this when the child already exists as a church member profile.</Body>
               <TextField
                 label="Member search"
                 value={householdSearch}
@@ -10443,7 +10498,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       <Card key={memberPk || memberLabel} style={{ gap: spacing.xs }} padding={spacing.sm}>
                         <Text style={{ color: palette.text, fontWeight: "700" }}>{memberLabel}</Text>
                         <PrimaryButton
-                          label={busy ? "Saving..." : "Add to household"}
+                          label={busy ? "Saving..." : "Link to My Children"}
                           onPress={() => performAction(() => submitHouseholdMemberAdd(member))}
                           disabled={busy || !memberPk || member?.alreadyLinked === true}
                         />

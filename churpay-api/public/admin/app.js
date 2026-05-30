@@ -1071,6 +1071,8 @@
     operationsGroupMeetingsBody: $("operationsGroupMeetingsBody"),
     operationsChildrenMeta: $("operationsChildrenMeta"),
     addChildProfileBtn: $("addChildProfileBtn"),
+    importChildrenCsvBtn: $("importChildrenCsvBtn"),
+    childrenCsvFileInput: $("childrenCsvFileInput"),
     walkInChildCheckinBtn: $("walkInChildCheckinBtn"),
     operationsChildrenProfiles: $("operationsChildrenProfiles"),
     operationsChildrenHousehold: $("operationsChildrenHousehold"),
@@ -20205,6 +20207,145 @@
     await loadOperationsWorkspace({ view: "children" });
   }
 
+  function normalizeChildrenImportHeader(value) {
+    return String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  const CHILDREN_IMPORT_HEADER_ALIASES = {
+    parentRef: [
+      "parent ref",
+      "parent",
+      "parent lookup",
+      "parent phone",
+      "parent email",
+      "parent member id",
+      "guardian",
+      "guardian phone",
+      "guardian email",
+      "caregiver phone",
+      "caregiver email",
+      "phone",
+      "email",
+    ],
+    childName: [
+      "child name",
+      "child full name",
+      "children name",
+      "name of child",
+      "learner name",
+      "kid name",
+      "full name",
+    ],
+    dateOfBirth: [
+      "date of birth",
+      "dob",
+      "birth date",
+      "child date of birth",
+      "birthday",
+    ],
+    schoolGrade: [
+      "school grade",
+      "grade",
+      "class",
+      "child grade",
+      "age group",
+    ],
+  };
+
+  function findChildrenImportColumn(headers, aliases) {
+    const normalizedAliases = aliases.map(normalizeChildrenImportHeader);
+    return headers.findIndex((header) => normalizedAliases.includes(header));
+  }
+
+  function parseChildrenImportCsv(text) {
+    const lines = String(text || "")
+      .replace(/\r\n/g, "\n")
+      .replace(/\r/g, "\n")
+      .split("\n")
+      .filter((line) => String(line || "").trim());
+    if (lines.length < 2) return [];
+    const delimiter = [",", ";", "\t"]
+      .map((candidate) => ({ candidate, count: parseCsvLine(lines[0], candidate).length }))
+      .sort((a, b) => b.count - a.count)[0]?.candidate || ",";
+    const headers = parseCsvLine(lines[0], delimiter).map(normalizeChildrenImportHeader);
+    const columns = {
+      parentRef: findChildrenImportColumn(headers, CHILDREN_IMPORT_HEADER_ALIASES.parentRef),
+      childName: findChildrenImportColumn(headers, CHILDREN_IMPORT_HEADER_ALIASES.childName),
+      dateOfBirth: findChildrenImportColumn(headers, CHILDREN_IMPORT_HEADER_ALIASES.dateOfBirth),
+      schoolGrade: findChildrenImportColumn(headers, CHILDREN_IMPORT_HEADER_ALIASES.schoolGrade),
+    };
+    if (columns.parentRef < 0 || columns.childName < 0) {
+      throw new Error("CSV must include parent_ref or parent phone/email, and child_name.");
+    }
+    return lines.slice(1).map((line, index) => {
+      const cells = parseCsvLine(line, delimiter);
+      return {
+        rowNumber: index + 2,
+        parentRef: String(cells[columns.parentRef] || "").trim(),
+        childName: String(cells[columns.childName] || "").trim(),
+        dateOfBirth: columns.dateOfBirth >= 0 ? String(cells[columns.dateOfBirth] || "").trim() : "",
+        schoolGrade: columns.schoolGrade >= 0 ? String(cells[columns.schoolGrade] || "").trim() : "",
+      };
+    }).filter((row) => row.parentRef || row.childName);
+  }
+
+  async function importChildrenCsvFile(file) {
+    if (!(file instanceof File)) return;
+    const fileName = String(file.name || "children.csv").trim();
+    if (!/\.csv$/i.test(fileName) && !/csv|text\/plain/i.test(String(file.type || ""))) {
+      throw new Error("Upload a CSV exported from Google Forms or Sheets.");
+    }
+    const text = await readFileAsText(file);
+    const rows = parseChildrenImportCsv(text);
+    if (!rows.length) throw new Error("No child rows found in the CSV.");
+    const confirmed = await confirmAction({
+      title: "Import children?",
+      body: `Import ${rows.length} child profile${rows.length === 1 ? "" : "s"} from ${fileName}. Each row must match an existing parent by phone, email, or member ID.`,
+      okLabel: "Import children",
+    });
+    if (!confirmed) return;
+
+    setBusy(el.importChildrenCsvBtn, true, "Importing...", "Import CSV");
+    const errors = [];
+    let imported = 0;
+    try {
+      for (const row of rows) {
+        try {
+          if (!row.parentRef) throw new Error("Parent lookup is missing.");
+          if (!row.childName) throw new Error("Child name is missing.");
+          const parent = await resolveOperationsParentMember(row.parentRef);
+          await apiRequest(`/api/admin/church-life/member-profiles/${encodeURIComponent(parent.memberPk)}/children`, {
+            method: "POST",
+            body: {
+              childName: row.childName,
+              dateOfBirth: row.dateOfBirth || null,
+              schoolGrade: row.schoolGrade || null,
+              relationship: "CHILD",
+              shareAddress: true,
+            },
+          });
+          imported += 1;
+        } catch (err) {
+          errors.push(`Row ${row.rowNumber}: ${err?.message || "Could not import child."}`);
+        }
+      }
+      const skipped = errors.length;
+      if (errors.length) console.warn("[children-import] skipped rows", errors);
+      toast(
+        `${imported} child profile${imported === 1 ? "" : "s"} imported${skipped ? `, ${skipped} skipped` : ""}.`,
+        imported ? "success" : "warning",
+        7000
+      );
+      await loadOperationsWorkspace({ view: "children" });
+    } finally {
+      setBusy(el.importChildrenCsvBtn, false, "Importing...", "Import CSV");
+    }
+  }
+
   async function editChildProfileFromPrompt(rowKey) {
     const row = findOperationsChildRow(rowKey);
     if (!row) throw new Error("Child profile not found.");
@@ -22612,6 +22753,18 @@
         } catch (err) {
           toast(err?.message || "Could not open child profile form.", "error");
         }
+      });
+    }
+
+    if (el.importChildrenCsvBtn && el.childrenCsvFileInput) {
+      el.importChildrenCsvBtn.addEventListener("click", () => {
+        el.childrenCsvFileInput.value = "";
+        el.childrenCsvFileInput.click();
+      });
+      el.childrenCsvFileInput.addEventListener("change", () => {
+        const file = Array.from(el.childrenCsvFileInput.files || [])[0] || null;
+        if (!file) return;
+        importChildrenCsvFile(file).catch((err) => toast(err?.message || "Could not import children.", "error"));
       });
     }
 

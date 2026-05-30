@@ -3891,6 +3891,8 @@
                     <p class="meta-line">Use Add child profile or Edit on a row to keep household child records current without leaving Church Life.</p>
                     <div class="filter-actions operations-workflow-actions">
                       <button id="addChildProfileBtn" class="btn ghost" type="button">Add child profile</button>
+                      <button id="importChildrenCsvBtn" class="btn ghost" type="button">Import CSV</button>
+                      <input id="childrenCsvFileInput" class="hidden" type="file" accept=".csv,text/csv" />
                     </div>
                   </section>
                   <section class="card operations-workflow-card">
@@ -3977,6 +3979,7 @@
                   </div>
                 </div>
                 <p class="meta-line">Use the kids desk for live check-in and pickup, then use Add child profile or Edit on a row to keep saved child records clean.</p>
+                <p class="meta-line">For Google Forms imports, export responses as CSV with columns like parent_ref, child_name, date_of_birth, and school_grade.</p>
                 <button id="operationsChildrenLaunchBtn" class="btn ghost" type="button">View live roster</button>
               </aside>
             </div>
