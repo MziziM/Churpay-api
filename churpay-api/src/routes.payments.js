@@ -166,7 +166,7 @@ const CHURCH_SERVICE_CATEGORIES = new Set(["MAIN", "CONNECT_GROUP"]);
 const CHURCH_SERVICE_MAIN_CATEGORY = "MAIN";
 const CHURCH_SERVICE_CONNECT_GROUP_CATEGORY = "CONNECT_GROUP";
 const CHURCH_LIFE_CHECKIN_METHODS = new Set(["TAP", "QR", "USHER"]);
-const CHURCH_LIFE_CHILD_CHECKIN_METHODS = new Set(["TEACHER", "QR", "USHER", "KIOSK", "MANUAL"]);
+const CHURCH_LIFE_CHILD_CHECKIN_METHODS = new Set(["TEACHER", "QR", "USHER", "KIOSK", "MANUAL", "PARENT"]);
 const CHURCH_LIFE_CHILD_CHECKOUT_METHODS = new Set(["PARENT", "TEACHER", "USHER", "KIOSK", "MANUAL"]);
 const CHURCH_LIFE_PRAYER_CATEGORIES = new Set([
   "GENERAL",
@@ -29101,6 +29101,7 @@ router.get("/church-life/household/member-candidates", requireAuth, requireChurc
     const allowEmpty = toBoolean(req.query?.allowEmpty) === true;
     const includeAll = toBoolean(req.query?.includeAll) === true;
     const preferChildren = toBoolean(req.query?.preferChildren) !== false;
+    const childrenOnly = toBoolean(req.query?.childrenOnly) === true;
     if (!search && !allowEmpty) {
       return res.status(400).json({ error: "search is required." });
     }
@@ -29124,6 +29125,9 @@ router.get("/church-life/household/member-candidates", requireAuth, requireChurc
       filteredRows = rows;
       fallbackApplied = true;
     }
+    if (childrenOnly) {
+      filteredRows = filteredRows.filter((row) => isChurchHouseholdChildCandidate(row));
+    }
     const rankedRows = sortChurchHouseholdMemberCandidates(filteredRows, { preferChildren });
 
     return res.json({
@@ -29136,6 +29140,7 @@ router.get("/church-life/household/member-candidates", requireAuth, requireChurc
         sameAddressOnly: !includeAll,
         includeAll,
         preferChildren,
+        childrenOnly,
         fallbackApplied,
         parentMemberPk,
       },
@@ -30864,6 +30869,144 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
       return res.status(503).json({ error: "Children pickup tokens are not available yet. Run migrations and retry." });
     }
     console.error("[me/children-checkins/active] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post(["/church-life/children-check-ins", "/church-life/children/check-ins"], requireAuth, requireChurchGrowthActive, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+
+    const memberPk = String(req.user?.id || "").trim();
+    if (!UUID_REGEX.test(memberPk)) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    const serviceId = String(req.body?.serviceId || "").trim();
+    const householdChildId = String(req.body?.householdChildId || "").trim();
+    const checkInMethod = normalizeChurchChildCheckinMethod(req.body?.checkInMethod || req.body?.method || "PARENT", "PARENT");
+    const checkInNotes = String(req.body?.checkInNotes || req.body?.notes || "")
+      .trim()
+      .slice(0, 250) || null;
+
+    if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "serviceId is required." });
+    if (!UUID_REGEX.test(householdChildId)) return res.status(400).json({ error: "householdChildId is required." });
+
+    const service = await findChurchServiceById(churchId, serviceId, null);
+    if (!service) return res.status(404).json({ error: "Service not found." });
+    if (isConnectGroupService(service)) {
+      return res.status(409).json(buildConnectGroupCheckinBlockedError(service));
+    }
+    if (!service.published) return res.status(400).json({ error: "This service is not available for children check-in." });
+    if (isChurchServiceClosed(service)) {
+      return res.status(409).json({ error: "This service is closed because its date has passed.", code: "SERVICE_CLOSED" });
+    }
+
+    const child = await findChurchHouseholdChildById(churchId, householdChildId);
+    if (!child || child.active === false) return res.status(404).json({ error: "Child profile not found or inactive." });
+    if (String(child.parentMemberPk || "") !== memberPk) {
+      return res.status(403).json({ error: "This child is not linked to your My Children list." });
+    }
+
+    const existingOpen = await db.oneOrNone(
+      `
+      select id
+      from church_children_checkins
+      where church_id=$1
+        and service_id=$2
+        and household_child_id=$3
+        and checked_out_at is null
+      limit 1
+      `,
+      [churchId, serviceId, householdChildId]
+    );
+    if (existingOpen?.id) {
+      const current = await findChurchChildCheckInRecord(churchId, existingOpen.id, { parentMemberPk: memberPk });
+      return res.status(409).json({
+        error: "This child is already checked in for the selected service.",
+        code: "CHILD_ALREADY_CHECKED_IN",
+        checkIn: current ? normalizeChurchChildCheckInRow(current, { includeParentContact: true }) : null,
+      });
+    }
+
+    const pickupToken = generateChurchChildPickupToken();
+    const pickupTokenQrPayload = buildChurchChildPickupQrPayload(pickupToken);
+    const finalCampusId = service.campusId || null;
+    const childName = child.childName || child.childMemberId || "Child";
+    const insertRow = await db.one(
+      `
+      insert into church_children_checkins (
+        church_id,
+        campus_id,
+        service_id,
+        household_child_id,
+        parent_member_pk,
+        parent_member_id,
+        parent_name,
+        parent_phone,
+        parent_email,
+        child_name,
+        checkin_method,
+        checked_in_at,
+        checked_in_by_member_pk,
+        checked_in_by_role,
+        checkin_notes,
+        pickup_token,
+        pickup_token_qr_payload
+      )
+      values (
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12,$13,$14,$15,$16
+      )
+      returning id
+      `,
+      [
+        churchId,
+        finalCampusId,
+        serviceId,
+        householdChildId,
+        memberPk,
+        child.parentMemberId || null,
+        child.parentName || formatChurchPersonName(req.user?.fullName || req.user?.full_name || req.user?.memberId || "") || null,
+        child.parentPhone || req.user?.phone || null,
+        child.parentEmail || req.user?.email || null,
+        childName,
+        checkInMethod,
+        memberPk,
+        String(req.user?.role || "member").toLowerCase(),
+        checkInNotes,
+        pickupToken,
+        pickupTokenQrPayload,
+      ]
+    );
+
+    const saved = await findChurchChildCheckInRecord(churchId, insertRow.id, { parentMemberPk: memberPk });
+    await trySyncChurchAttendanceFromCheckins({
+      churchId,
+      serviceId,
+      actorId: memberPk,
+    });
+
+    const normalized = normalizeChurchChildCheckInRow(saved, { includeParentContact: true });
+    const token = normalized?.pickup?.token || normalizeChurchChildPickupToken(saved?.pickupToken || pickupToken);
+    return res.status(201).json({
+      ok: true,
+      checkIn: normalized,
+      pickup: {
+        token,
+        qrPayload: token ? buildChurchChildPickupQrPayloadForCollector(token, memberPk) : "",
+        expiresAt: null,
+      },
+      service: normalizeChurchServiceRow(service),
+    });
+  } catch (err) {
+    if (err?.code === "23505") {
+      return res.status(409).json({ error: "This child is already checked in for the selected service." });
+    }
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Children's Church check-ins are not available yet. Run migrations and retry." });
+    }
+    console.error("[church-life/children-check-ins] create error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });

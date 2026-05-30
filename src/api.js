@@ -1079,6 +1079,7 @@ export function listChurchLifeHouseholdMemberCandidates({
   allowEmpty = false,
   includeAll = false,
   preferChildren = false,
+  childrenOnly = false,
   parentMemberPk = "",
 } = {}) {
   const query = String(search || "").trim();
@@ -1088,6 +1089,7 @@ export function listChurchLifeHouseholdMemberCandidates({
   if (allowEmpty) params.append("allowEmpty", "1");
   if (includeAll) params.append("includeAll", "1");
   if (preferChildren) params.append("preferChildren", "1");
+  if (childrenOnly) params.append("childrenOnly", "1");
   if (parentMemberPk) params.append("parentMemberPk", String(parentMemberPk).trim());
   if (limit) params.append("limit", String(limit));
   return request(`/church-life/household/member-candidates?${params.toString()}`, {
@@ -1172,6 +1174,20 @@ export function listChurchLifeChildrenCheckIns({ serviceId, status = "open", lim
   if (limit) params.append("limit", String(limit));
   const qs = params.toString();
   return request(`/church-life/children-check-ins${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+
+export function createChurchLifeChildCheckIn({
+  serviceId,
+  householdChildId,
+  childName,
+  checkInMethod = "PARENT",
+  checkInNotes,
+} = {}) {
+  const body = { serviceId, checkInMethod };
+  if (householdChildId) body.householdChildId = householdChildId;
+  if (childName) body.childName = childName;
+  if (checkInNotes) body.checkInNotes = checkInNotes;
+  return request("/church-life/children-check-ins", { method: "POST", body });
 }
 
 export function getMyActiveChildrenCheckins() {

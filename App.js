@@ -85,6 +85,7 @@ import {
   createChurchLifeHouseholdChild,
   updateChurchLifeHouseholdChild,
   deleteChurchLifeHouseholdChild,
+  createChurchLifeChildCheckIn,
   listChurchLifeChildrenCheckIns,
   pickupChurchLifeChildCheckIn,
   listAdminChurchLifeServices,
@@ -8415,14 +8416,12 @@ function ChurchLifeScreen({ navigation, route }) {
   const [householdChildren, setHouseholdChildren] = useState([]);
   const [householdCandidates, setHouseholdCandidates] = useState([]);
   const [householdSearch, setHouseholdSearch] = useState("");
-  const [householdRelationship, setHouseholdRelationship] = useState("CHILD");
   const [householdSearching, setHouseholdSearching] = useState(false);
   const [householdManualChildName, setHouseholdManualChildName] = useState("");
   const [householdManualChildDateOfBirth, setHouseholdManualChildDateOfBirth] = useState("");
   const [householdManualChildGrade, setHouseholdManualChildGrade] = useState("");
   const [editingHouseholdChildId, setEditingHouseholdChildId] = useState("");
   const [editingHouseholdChildName, setEditingHouseholdChildName] = useState("");
-  const householdCandidatesPrefetchedRef = useRef(false);
   const [familyRelationships, setFamilyRelationships] = useState([]);
   const [familyCandidates, setFamilyCandidates] = useState([]);
   const [familySearch, setFamilySearch] = useState("");
@@ -8968,27 +8967,6 @@ function ChurchLifeScreen({ navigation, route }) {
   }, [prayerUrgency, prayerCategory, prayerVisibility]);
 
   useEffect(() => {
-    if (activeAction !== "household" || !status?.active) return;
-    if (householdCandidatesPrefetchedRef.current) return;
-    householdCandidatesPrefetchedRef.current = true;
-    setHouseholdSearching(true);
-    listChurchLifeHouseholdMemberCandidates({
-      allowEmpty: true,
-      includeAll: true,
-      preferChildren: true,
-      limit: 30,
-    })
-      .then((res) => {
-        const rows = Array.isArray(res?.members) ? res.members : [];
-        setHouseholdCandidates(rows);
-      })
-      .catch(() => { /* best-effort prefetch — user sees empty list, not an error */ })
-      .finally(() => {
-        setHouseholdSearching(false);
-      });
-  }, [activeAction, status?.active]);
-
-  useEffect(() => {
     if (!editingHouseholdChildId) return;
     const stillExists = householdChildren.some((child) => String(child?.id || "").trim() === editingHouseholdChildId);
     if (!stillExists) {
@@ -9028,7 +9006,6 @@ function ChurchLifeScreen({ navigation, route }) {
         setActiveChildrenPickupItems([]);
         setHouseholdChildren([]);
         setHouseholdCandidates([]);
-        householdCandidatesPrefetchedRef.current = false;
         setEditingHouseholdChildId("");
         setEditingHouseholdChildName("");
         setFamilyRelationships([]);
@@ -9409,23 +9386,25 @@ function ChurchLifeScreen({ navigation, route }) {
   const searchHouseholdMembers = async ({ allowEmpty = false, silent = false } = {}) => {
     const query = String(householdSearch || "").trim();
     if (!query && !allowEmpty) throw new Error("Enter a member ID, phone, email, or name.");
+    if (!query) {
+      setHouseholdCandidates([]);
+      if (!silent) setFeedback("");
+      return;
+    }
     setHouseholdSearching(true);
     try {
       const res = await listChurchLifeHouseholdMemberCandidates({
         search: query,
-        allowEmpty: allowEmpty || !query,
+        allowEmpty: false,
         includeAll: true,
         preferChildren: true,
+        childrenOnly: true,
         limit: 30,
       });
       const rows = Array.isArray(res?.members) ? res.members : [];
       setHouseholdCandidates(rows);
       if (!silent) {
-        if (query) {
-          setFeedback(rows.length ? `Found ${rows.length} CRM member(s).` : "No CRM members matched your search.");
-        } else {
-          setFeedback(rows.length ? `Loaded ${rows.length} CRM member(s).` : "No household candidates are available yet.");
-        }
+        setFeedback(rows.length ? `Found ${rows.length} child profile(s).` : "No child profile matched your search.");
       }
     } finally {
       setHouseholdSearching(false);
@@ -9435,10 +9414,9 @@ function ChurchLifeScreen({ navigation, route }) {
   const submitHouseholdMemberAdd = async (memberRow) => {
     const memberPk = String(memberRow?.memberPk || "").trim();
     if (!memberPk) throw new Error("Selected member is missing an ID.");
-    const relationship = String(householdRelationship || "CHILD").trim().toUpperCase() || "CHILD";
     const response = await createChurchLifeHouseholdChild({
       childMemberPk: memberPk,
-      relationship,
+      relationship: "CHILD",
       shareAddress: true,
     });
     const memberName = String(memberRow?.fullName || memberRow?.memberId || "Member").trim() || "Member";
@@ -9449,14 +9427,20 @@ function ChurchLifeScreen({ navigation, route }) {
       : "";
     setFeedback(`${memberName} added to your household.${copiedAddressText}`);
     await loadChurchLife({ silent: true });
-    const refreshed = await listChurchLifeHouseholdMemberCandidates({
-      search: String(householdSearch || "").trim(),
-      allowEmpty: false,
-      includeAll: true,
-      preferChildren: true,
-      limit: 30,
-    });
-    setHouseholdCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
+    const query = String(householdSearch || "").trim();
+    if (query) {
+      const refreshed = await listChurchLifeHouseholdMemberCandidates({
+        search: query,
+        allowEmpty: false,
+        includeAll: true,
+        preferChildren: true,
+        childrenOnly: true,
+        limit: 30,
+      });
+      setHouseholdCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
+    } else {
+      setHouseholdCandidates([]);
+    }
   };
 
   const submitHouseholdManualChildAdd = async () => {
@@ -9517,14 +9501,20 @@ function ChurchLifeScreen({ navigation, route }) {
     }
     setFeedback(`${childLabel} removed from household.`);
     await loadChurchLife({ silent: true });
-    const refreshed = await listChurchLifeHouseholdMemberCandidates({
-      search: String(householdSearch || "").trim(),
-      allowEmpty: false,
-      includeAll: true,
-      preferChildren: true,
-      limit: 30,
-    });
-    setHouseholdCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
+    const query = String(householdSearch || "").trim();
+    if (query) {
+      const refreshed = await listChurchLifeHouseholdMemberCandidates({
+        search: query,
+        allowEmpty: false,
+        includeAll: true,
+        preferChildren: true,
+        childrenOnly: true,
+        limit: 30,
+      });
+      setHouseholdCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
+    } else {
+      setHouseholdCandidates([]);
+    }
   };
 
   const confirmHouseholdChildRemove = (child) => {
@@ -9545,6 +9535,23 @@ function ChurchLifeScreen({ navigation, route }) {
         },
       ]
     );
+  };
+
+  const submitHouseholdChildCheckIn = async (child) => {
+    const childId = String(child?.id || "").trim();
+    if (!childId) throw new Error("Child profile is missing an id.");
+    const serviceId = String(selectedService?.id || selectedServiceId || "").trim();
+    if (!serviceId) throw new Error("No published service is available for check-in yet.");
+    const childLabel =
+      String(child?.childName || child?.childMemberName || child?.childMemberId || "Child").trim() || "Child";
+    const response = await createChurchLifeChildCheckIn({
+      serviceId,
+      householdChildId: childId,
+      checkInMethod: "PARENT",
+    });
+    const serviceName = String(response?.service?.serviceName || selectedService?.serviceName || selectedService?.name || "").trim();
+    setFeedback(`${childLabel} checked in${serviceName ? ` for ${serviceName}` : ""}.`);
+    await loadChurchLife({ silent: true });
   };
 
   const submitChildPickup = async (checkInId, childName) => {
@@ -10399,7 +10406,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "household" ? (
           <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title="My children" subtitle="Children added here connect to the portal kids desk, live check-ins, and pickup QR." />
+            <SectionTitle title="My children" />
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
               <Text style={churchLifeCardHeadingStyle}>Saved children</Text>
               {householdChildren.length ? (
@@ -10408,6 +10415,13 @@ function ChurchLifeScreen({ navigation, route }) {
                     const childId = String(child?.id || "").trim();
                     const isEditingChild = childId && childId === editingHouseholdChildId;
                     const childLabel = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || "Household member";
+                    const activeChildCheckIn = childId
+                      ? childrenCheckIns.find(
+                          (item) =>
+                            String(item?.householdChildId || "") === childId &&
+                            String(item?.status || "").toUpperCase() !== "CHECKED_OUT"
+                        )
+                      : null;
                     return (
                       <Card key={String(child?.id || childLabel)} style={{ gap: spacing.xs }} padding={spacing.sm}>
                         <Text style={{ color: palette.text, fontWeight: "700" }}>{childLabel}</Text>
@@ -10431,7 +10445,13 @@ function ChurchLifeScreen({ navigation, route }) {
                             </View>
                           </View>
                         ) : (
-                          <View style={{ flexDirection: "row", gap: spacing.xs }}>
+                          <View style={{ gap: spacing.xs }}>
+                            <PrimaryButton
+                              label={activeChildCheckIn ? "Checked in" : "Check in"}
+                              onPress={() => performAction(() => submitHouseholdChildCheckIn(child))}
+                              disabled={busy || !childId || !selectedService?.id || !!activeChildCheckIn}
+                            />
+                            <View style={{ flexDirection: "row", gap: spacing.xs }}>
                             <PrimaryButton
                               label="Edit name"
                               variant="secondary"
@@ -10450,6 +10470,7 @@ function ChurchLifeScreen({ navigation, route }) {
                               disabled={busy || !childId}
                               style={{ flex: 1 }}
                             />
+                            </View>
                           </View>
                         )}
                       </Card>
@@ -10457,7 +10478,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   })}
                 </View>
               ) : (
-                <Body muted>No children added yet. Add a child below so the church can link children check-in and pickup to you.</Body>
+                <Body muted>No children added yet.</Body>
               )}
             </Card>
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
@@ -10490,25 +10511,16 @@ function ChurchLifeScreen({ navigation, route }) {
               />
             </Card>
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>Link existing CRM member</Text>
-              <Body muted>Use this when the child already exists as a church member profile.</Body>
+              <Text style={churchLifeCardHeadingStyle}>Find child profile</Text>
               <TextField
-                label="Member search"
+                label="Child search"
                 value={householdSearch}
-                onChangeText={setHouseholdSearch}
-                placeholder="Member ID, phone, email, or name"
+                onChangeText={(next) => {
+                  setHouseholdSearch(next);
+                  if (!String(next || "").trim()) setHouseholdCandidates([]);
+                }}
+                placeholder="Child name, phone, email, or member ID"
                 autoCapitalize="none"
-              />
-              <ChoicePillRow
-                options={[
-                  { value: "CHILD", label: "Child" },
-                  { value: "SPOUSE", label: "Spouse" },
-                  { value: "SIBLING", label: "Sibling" },
-                  { value: "PARENT", label: "Parent" },
-                  { value: "OTHER", label: "Other" },
-                ]}
-                value={householdRelationship}
-                onChange={(next) => setHouseholdRelationship(String(next || "CHILD"))}
               />
               <PrimaryButton
                 label={householdSearching ? "Searching..." : "Search CRM"}
@@ -10529,7 +10541,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       <Card key={memberPk || memberLabel} style={{ gap: spacing.xs }} padding={spacing.sm}>
                         <Text style={{ color: palette.text, fontWeight: "700" }}>{memberLabel}</Text>
                         <PrimaryButton
-                          label={busy ? "Saving..." : "Link to My Children"}
+                          label={busy ? "Saving..." : "Add child"}
                           onPress={() => performAction(() => submitHouseholdMemberAdd(member))}
                           disabled={busy || !memberPk || member?.alreadyLinked === true}
                         />
@@ -11524,10 +11536,10 @@ function ChurchLifeScreen({ navigation, route }) {
 
           {shouldShowChurchLifeDetails && activeAction === "household" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Household from CRM" />
+              <SectionTitle title="My children" />
 
               <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-                <Text style={churchLifeCardHeadingStyle}>Current household members</Text>
+                <Text style={churchLifeCardHeadingStyle}>Saved children</Text>
                 {householdChildren.length ? (
                   <View style={{ gap: spacing.sm }}>
                     {householdChildren.map((child) => {
@@ -11535,20 +11547,21 @@ function ChurchLifeScreen({ navigation, route }) {
                       const isEditingChild = childId && childId === editingHouseholdChildId;
                       const childLabel =
                         String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || "Household member";
-                      const relationshipLabel = formatTokenLabel(child?.relationship || "CHILD");
+                      const activeChildCheckIn = childId
+                        ? childrenCheckIns.find(
+                            (item) =>
+                              String(item?.householdChildId || "") === childId &&
+                              String(item?.status || "").toUpperCase() !== "CHECKED_OUT"
+                          )
+                        : null;
                       return (
                         <Card key={String(child?.id || `${childLabel}-${child?.createdAt || ""}`)} style={{ gap: spacing.xs }} padding={spacing.sm}>
                           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
                             <Text style={{ color: palette.text, fontWeight: "700" }}>{childLabel}</Text>
                             <StatusChip label={child?.active === false ? "INACTIVE" : "ACTIVE"} active={child?.active !== false} />
                           </View>
-                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                            {`${relationshipLabel}${child?.childMemberId ? ` • ${child.childMemberId}` : ""}`}
-                          </Text>
-                          {child?.ageGroup ? (
-                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                              {`Age group: ${formatTokenLabel(child.ageGroup)}`}
-                            </Text>
+                          {child?.childMemberId ? (
+                            <Text style={{ color: palette.muted, fontSize: typography.small }}>{child.childMemberId}</Text>
                           ) : null}
                           {isEditingChild ? (
                             <View style={{ gap: spacing.xs }}>
@@ -11582,7 +11595,13 @@ function ChurchLifeScreen({ navigation, route }) {
                               />
                             </View>
                           ) : (
-                            <View style={{ flexDirection: "row", gap: spacing.xs }}>
+                            <View style={{ gap: spacing.xs }}>
+                              <PrimaryButton
+                                label={activeChildCheckIn ? "Checked in" : "Check in"}
+                                onPress={() => performAction(() => submitHouseholdChildCheckIn(child))}
+                                disabled={busy || !childId || !selectedService?.id || !!activeChildCheckIn}
+                              />
+                              <View style={{ flexDirection: "row", gap: spacing.xs }}>
                               <PrimaryButton
                                 label="Edit name"
                                 variant="secondary"
@@ -11601,6 +11620,7 @@ function ChurchLifeScreen({ navigation, route }) {
                                 disabled={busy || !childId}
                                 style={{ flex: 1 }}
                               />
+                              </View>
                             </View>
                           )}
                         </Card>
@@ -11608,29 +11628,21 @@ function ChurchLifeScreen({ navigation, route }) {
                     })}
                   </View>
                 ) : (
-                  <Body muted>No household members added yet.</Body>
+                  <Body muted>No children added yet.</Body>
                 )}
               </Card>
 
               <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-                <Text style={churchLifeCardHeadingStyle}>Add from CRM</Text>
+                <Text style={churchLifeCardHeadingStyle}>Find child profile</Text>
                 <TextField
-                  label="Member search"
+                  label="Child search"
                   value={householdSearch}
-                  onChangeText={setHouseholdSearch}
-                  placeholder="Member ID, phone, email, or name"
+                  onChangeText={(next) => {
+                    setHouseholdSearch(next);
+                    if (!String(next || "").trim()) setHouseholdCandidates([]);
+                  }}
+                  placeholder="Child name, phone, email, or member ID"
                   autoCapitalize="none"
-                />
-                <ChoicePillRow
-                  options={[
-                    { value: "CHILD", label: "Child" },
-                    { value: "SPOUSE", label: "Spouse" },
-                    { value: "SIBLING", label: "Sibling" },
-                    { value: "PARENT", label: "Parent" },
-                    { value: "OTHER", label: "Other" },
-                  ]}
-                  value={householdRelationship}
-                  onChange={(next) => setHouseholdRelationship(String(next || "CHILD"))}
                 />
                 <PrimaryButton
                   label={householdSearching ? "Searching..." : "Search CRM"}
@@ -11673,7 +11685,7 @@ function ChurchLifeScreen({ navigation, route }) {
                             <Text style={{ color: palette.muted, fontSize: typography.small }}>{addressLabel}</Text>
                           ) : null}
                           <PrimaryButton
-                            label={busy ? "Saving..." : "Add to household"}
+                            label={busy ? "Saving..." : "Add child"}
                             onPress={() => performAction(() => submitHouseholdMemberAdd(member))}
                             disabled={busy || !memberPk || member?.alreadyLinked === true}
                           />
@@ -11681,9 +11693,9 @@ function ChurchLifeScreen({ navigation, route }) {
                       );
                     })}
                   </View>
-                ) : (
+                ) : String(householdSearch || "").trim() ? (
                   <Body muted>No matches yet.</Body>
-                )}
+                ) : null}
               </Card>
             </Card>
           ) : null}
