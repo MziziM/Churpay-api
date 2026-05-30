@@ -3517,7 +3517,7 @@
     }
 
     if (view === "children") {
-      el.operationsMeta.textContent = "Children's Church keeps the roster, check-in, pickup, and child profiles together.";
+      el.operationsMeta.textContent = "Children records, check-in, and pickup.";
       return;
     }
 
@@ -17089,7 +17089,7 @@
     }
     if (el.operationsChildrenFocusTitle) {
       if (service?.serviceName && hasRoster) {
-        el.operationsChildrenFocusTitle.textContent = "Keep the live class roster moving";
+        el.operationsChildrenFocusTitle.textContent = "Live roster";
       } else if (service?.serviceName) {
         el.operationsChildrenFocusTitle.textContent = "Open the kids desk for today's check-in";
       } else {
@@ -17098,14 +17098,11 @@
     }
     if (el.operationsChildrenFocusMeta) {
       if (service?.serviceName && hasRoster) {
-        el.operationsChildrenFocusMeta.textContent =
-          "Use the kids desk for new arrivals and pickup, then use the roster below to track who is still in class.";
+        el.operationsChildrenFocusMeta.textContent = "Roster live.";
       } else if (service?.serviceName) {
-        el.operationsChildrenFocusMeta.textContent =
-          "Use the kids desk for household lookup, walk-ins, and the first child arrivals for the selected service.";
+        el.operationsChildrenFocusMeta.textContent = "Ready for check-in.";
       } else {
-        el.operationsChildrenFocusMeta.textContent =
-          "Use the kids desk for household lookup, walk-ins, and child pickup during the current service.";
+        el.operationsChildrenFocusMeta.textContent = "Search, check in, pick up.";
       }
     }
     if (el.operationsChildrenFocusContext) {
@@ -17442,7 +17439,8 @@
   function renderOperationsDeskKidsRoster() {
     if (!el.operationsDeskKidsChildSelect) return;
     if (el.operationsDeskKidsSourceSelect) {
-      el.operationsDeskKidsSourceSelect.value = String(state.operationsDesk?.kidsRosterSource || "HOUSEHOLD");
+      const sourceKey = String(state.operationsDesk?.kidsRosterSource || "HOUSEHOLD").trim().toUpperCase();
+      el.operationsDeskKidsSourceSelect.value = sourceKey === "WALK_IN" ? "WALK_IN" : "HOUSEHOLD";
     }
     if (el.operationsDeskKidsParentRefInput) {
       el.operationsDeskKidsParentRefInput.value = String(state.operationsDesk?.kidsRosterParentRef || "");
@@ -17458,10 +17456,12 @@
     if (el.operationsDeskKidsRosterMeta) {
       if (state.operationsDesk.kidsRosterUnavailable) {
         el.operationsDeskKidsRosterMeta.textContent = state.operationsDesk.kidsRosterError || "Children roster is unavailable right now.";
+      } else if (!String(state.operationsDesk?.kidsRosterParentRef || "").trim()) {
+        el.operationsDeskKidsRosterMeta.textContent = "Search to link a saved child.";
       } else {
         el.operationsDeskKidsRosterMeta.textContent = rows.length
-          ? `${formatCount(rows.length)} child profile(s) ready for the kids desk.`
-          : "Load a household roster or leave the saved child blank to capture a walk-in child.";
+          ? `${formatCount(rows.length)} match(es).`
+          : "No matches. Use walk-in fields.";
       }
     }
 
@@ -17479,7 +17479,7 @@
 
     const firstOption = document.createElement("option");
     firstOption.value = "";
-    firstOption.textContent = "Use walk-in fields instead";
+    firstOption.textContent = "Walk-in";
     const fragment = document.createDocumentFragment();
     fragment.appendChild(firstOption);
     rows.forEach((row) => {
@@ -17678,10 +17678,7 @@
       kids: {
         kicker: "Current task",
         title: kidsAction === "pickup" ? "Record child pickup safely" : "Check children into class",
-        meta:
-          kidsAction === "pickup"
-            ? "Use open child check-ins to complete pickup and keep the class roster accurate."
-            : "Load the household or capture a walk-in child before they move into class.",
+        meta: kidsAction === "pickup" ? "Complete child pickup." : "Search or add a walk-in.",
         badge: kidsAction === "pickup" ? "Child pickup" : "Child check-in",
         badgeTone: serviceStatus?.tone || "PENDING",
         context: service?.id ? `${operationsDeskServiceLabel(service)}.` : "Select a service to start the kids desk."
@@ -17737,7 +17734,7 @@
         door: "Keep arrival moving by checking members in or capturing first-time visitors from the same desk.",
         registration: "Register a member cleanly before check-in so the rest of Church Life has the right record.",
         event: "Stay on top of arrivals by using one desk for registrations, guest verification, and ticket scans.",
-        kids: "Keep child check-in and pickup together so the class roster stays current through the day.",
+        kids: "Children check-in and pickup.",
       };
       el.operationsDeskMeta.textContent = copy[mode] || copy.door;
     }
@@ -17848,13 +17845,22 @@
   }
 
   async function loadOperationsDeskKidsRoster({ parentRef, includeAll, source, selectedChildKey = "" } = {}) {
-    const resolvedSource = String(source || state.operationsDesk?.kidsRosterSource || "HOUSEHOLD").trim().toUpperCase();
+    const sourceKey = String(source || state.operationsDesk?.kidsRosterSource || "HOUSEHOLD").trim().toUpperCase();
+    const resolvedSource = sourceKey === "WALK_IN" ? "WALK_IN" : "HOUSEHOLD";
     const resolvedParentRef =
       typeof parentRef === "string" ? String(parentRef || "").trim() : String(state.operationsDesk?.kidsRosterParentRef || "").trim();
-    const shouldIncludeAll =
-      typeof includeAll === "boolean" ? includeAll : resolvedSource === "WALK_IN" || !resolvedParentRef || resolvedSource === "ALL";
+    const shouldIncludeAll = typeof includeAll === "boolean" ? includeAll : false;
     state.operationsDesk.kidsRosterSource = resolvedSource;
     state.operationsDesk.kidsRosterParentRef = resolvedParentRef;
+    if (!shouldIncludeAll && !resolvedParentRef) {
+      state.operationsDesk.kidsRosterLoading = false;
+      state.operationsDesk.kidsRosterUnavailable = false;
+      state.operationsDesk.kidsRosterError = "";
+      state.operationsDesk.kidsRosterRows = [];
+      state.operationsDesk.kidsSelectedChildKey = "";
+      renderOperationsDeskKidsRoster();
+      return;
+    }
     state.operationsDesk.kidsRosterLoading = true;
     renderOperationsDeskKidsRoster();
 
@@ -18040,12 +18046,20 @@
         state.operationsDesk.kidsRosterSource = sourceName;
         state.operationsDesk.kidsSelectedChildKey = rowKey;
         state.operationsDesk.kidsRosterParentRef = String(childRow?.parentMemberId || childRow?.parentPhone || childRow?.parentEmail || "").trim();
-        await loadOperationsDeskKidsRoster({
-          parentRef: state.operationsDesk.kidsRosterParentRef,
-          includeAll: sourceName === "WALK_IN" || !state.operationsDesk.kidsRosterParentRef,
-          source: sourceName === "WALK_IN" ? "WALK_IN" : state.operationsDesk.kidsRosterSource,
-          selectedChildKey: rowKey,
-        });
+        if (!state.operationsDesk.kidsRosterParentRef) {
+          state.operationsDesk.kidsRosterLoading = false;
+          state.operationsDesk.kidsRosterUnavailable = false;
+          state.operationsDesk.kidsRosterError = "";
+          state.operationsDesk.kidsRosterRows = [childRow];
+          renderOperationsDeskKidsRoster();
+        } else {
+          await loadOperationsDeskKidsRoster({
+            parentRef: state.operationsDesk.kidsRosterParentRef,
+            includeAll: false,
+            source: sourceName === "WALK_IN" ? "WALK_IN" : state.operationsDesk.kidsRosterSource,
+            selectedChildKey: rowKey,
+          });
+        }
         if (sourceName === "WALK_IN") {
           fillOperationsDeskKidsWalkInFields(childRow);
         }
@@ -19471,7 +19485,7 @@
     const parent = editorState.parent || null;
     if (!parent?.memberPk) {
       el.operationsChildrenParentSummary.className = "operations-children-parent-summary empty-state";
-      el.operationsChildrenParentSummary.textContent = "Look up a parent to attach this child profile to the correct household.";
+      el.operationsChildrenParentSummary.textContent = "Search a parent first.";
       return;
     }
 
@@ -19509,8 +19523,8 @@
       heading.textContent = "Create a saved child profile";
       const body = document.createElement("p");
       body.textContent = parent?.memberPk
-        ? `This child will be saved under ${parent.fullName || "the selected parent"} and available in future children desk flows.`
-        : "Start by finding the parent already saved in ChurPay, then complete the child profile details below.";
+        ? `Linked to ${parent.fullName || "selected parent"}.`
+        : "Search a parent first.";
       card.append(meta, heading, body);
       el.operationsChildrenEditorContext.replaceChildren(card);
       return;
@@ -19525,8 +19539,8 @@
       heading.textContent = row?.childName || row?.childMemberName || "Walk-in child";
       const body = document.createElement("p");
       body.textContent = contactLine
-        ? `Update the walk-in record for ${row?.parentName || row?.parentMemberName || "this family"} so later check-ins stay clean.`
-        : "Tidy the returning walk-in record so future children check-ins use clearer family context.";
+        ? `Parent: ${row?.parentName || row?.parentMemberName || "Family"}`
+        : "Returning walk-in.";
       const metaWrap = document.createElement("div");
       metaWrap.className = "operations-children-context-meta";
       const source = document.createElement("span");
@@ -19547,8 +19561,8 @@
     const body = document.createElement("p");
     body.textContent =
       row?.parentMemberName || row?.parentName
-        ? `Update the saved child profile linked to ${row.parentMemberName || row.parentName}.`
-        : "Update the saved household child profile details below.";
+        ? `Parent: ${row.parentMemberName || row.parentName}.`
+        : "Saved household child.";
     const metaWrap = document.createElement("div");
     metaWrap.className = "operations-children-context-meta";
     const source = document.createElement("span");
@@ -19614,11 +19628,10 @@
     }
     if (el.operationsChildrenEditorMeta) {
       const copy = {
-        idle: "Use this form to manage household child profiles and walk-in records.",
-        "create-household":
-          "Create a saved household child profile using the same fields already used in ChurPay.",
-        "edit-household": "Update the saved child profile without leaving the Children workspace.",
-        "edit-walkin": "Update the walk-in child and parent contact details here.",
+        idle: "Manage child profiles.",
+        "create-household": "Create child profile.",
+        "edit-household": "Update child profile.",
+        "edit-walkin": "Update walk-in details.",
       };
       el.operationsChildrenEditorMeta.textContent = copy[mode] || copy.idle;
     }
@@ -22702,7 +22715,8 @@
 
     if (el.operationsDeskKidsSourceSelect) {
       el.operationsDeskKidsSourceSelect.addEventListener("change", () => {
-        state.operationsDesk.kidsRosterSource = String(el.operationsDeskKidsSourceSelect.value || "HOUSEHOLD").trim().toUpperCase();
+        const sourceKey = String(el.operationsDeskKidsSourceSelect.value || "HOUSEHOLD").trim().toUpperCase();
+        state.operationsDesk.kidsRosterSource = sourceKey === "WALK_IN" ? "WALK_IN" : "HOUSEHOLD";
         if (state.operationsDesk.kidsRosterSource === "WALK_IN") {
           state.operationsDesk.kidsRosterParentRef = "";
         }
@@ -22720,6 +22734,14 @@
           parentRef: state.operationsDesk.kidsRosterParentRef,
           source: state.operationsDesk.kidsRosterSource,
         }).catch((err) => toast(err?.message || "Could not load children roster.", "error"));
+      });
+    }
+
+    if (el.operationsDeskKidsParentRefInput) {
+      el.operationsDeskKidsParentRefInput.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        el.operationsDeskKidsLookupBtn?.click();
       });
     }
 

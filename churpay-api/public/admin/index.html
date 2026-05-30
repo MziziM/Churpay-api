@@ -384,7 +384,7 @@
         <div>
           <p id="operationsChildrenEditorLabel" class="meta-line">Child profile editor</p>
           <h3 id="operationsChildrenEditorTitle">Open a child form</h3>
-          <p id="operationsChildrenEditorMeta" class="meta-line">Use this form to manage household child profiles and walk-in records.</p>
+          <p id="operationsChildrenEditorMeta" class="meta-line">Manage child profiles.</p>
         </div>
         <button id="operationsChildrenEditorCancelBtn" type="button" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
       </div>
@@ -399,7 +399,6 @@
                 <p class="meta-line">Parent context</p>
                 <h4>Find the household</h4>
               </div>
-              <p class="meta-line">Search by phone, email, or name.</p>
             </div>
             <div class="operations-children-lookup-row">
               <label class="field">
@@ -408,7 +407,7 @@
               </label>
               <button id="operationsChildrenParentLookupBtn" class="btn ghost" type="button">Find household</button>
             </div>
-            <div id="operationsChildrenParentSummary" class="operations-children-parent-summary empty-state">Look up a parent to attach this child profile to the correct household.</div>
+            <div id="operationsChildrenParentSummary" class="operations-children-parent-summary empty-state">Search a parent first.</div>
           </section>
 
           <section class="portal-form-section operations-children-editor-section">
@@ -417,7 +416,6 @@
                 <p class="meta-line">Child profile</p>
                 <h4>Profile details</h4>
               </div>
-              <p class="meta-line">These fields match the child profile details already used in Churpay.</p>
             </div>
             <div class="filter-grid operations-children-editor-grid">
               <label class="field">
@@ -451,7 +449,6 @@
                 <p class="meta-line">Walk-in contact</p>
                 <h4>Parent details</h4>
               </div>
-              <p class="meta-line">Enter parent contact details for walk-in children.</p>
             </div>
             <div class="filter-grid operations-children-editor-grid">
               <label class="field">
@@ -3145,24 +3142,23 @@
                         <div id="operationsDeskKidsCheckinPanel" class="operations-desk-subpanel">
                           <div class="operations-desk-panel-copy">
                             <h3>Child check-in</h3>
-                            <p class="meta-line">Load the household, choose the child profile, or register a walk-in child for today’s class.</p>
+                            <p class="meta-line">Search a household or add a walk-in.</p>
                           </div>
                           <div class="operations-desk-toolbar">
                             <label class="field">
                               <span>Roster source</span>
                               <select id="operationsDeskKidsSourceSelect">
                                 <option value="HOUSEHOLD">Household</option>
-                                <option value="ALL">All profiles</option>
                                 <option value="WALK_IN">Walk-ins</option>
                               </select>
                             </label>
                             <label class="field">
-                              <span>Parent lookup</span>
-                              <input id="operationsDeskKidsParentRefInput" type="text" placeholder="Phone, email, or name" />
+                              <span>Search</span>
+                              <input id="operationsDeskKidsParentRefInput" type="text" placeholder="Parent phone, email, or name" />
                             </label>
-                            <button id="operationsDeskKidsLookupBtn" class="btn ghost" type="button">Find household</button>
+                            <button id="operationsDeskKidsLookupBtn" class="btn ghost" type="button">Search</button>
                           </div>
-                          <p id="operationsDeskKidsRosterMeta" class="meta-line">Load a household roster or fall back to a walk-in child entry.</p>
+                          <p id="operationsDeskKidsRosterMeta" class="meta-line">Search to link a saved child.</p>
                           <div class="filter-grid">
                             <label class="field">
                               <span>Saved child profile</span>
@@ -3209,7 +3205,7 @@
                         <div id="operationsDeskKidsPickupPanel" class="operations-desk-subpanel">
                           <div class="operations-desk-panel-copy">
                             <h3>Child pickup</h3>
-                            <p class="meta-line">Use the open check-in record below to complete pickup and keep the class roster current.</p>
+                            <p class="meta-line">Pick from open check-ins.</p>
                           </div>
                           <div class="filter-grid">
                             <label class="field">
@@ -3852,7 +3848,7 @@
               <div class="card-head">
                 <h2>Children&apos;s Church</h2>
               </div>
-              <p id="operationsChildrenMeta" class="meta-line">Run today&apos;s children flow here, then use the list for saved child records and the roster for live movement.</p>
+              <p id="operationsChildrenMeta" class="meta-line">Children records, check-in, and pickup.</p>
             </div>
 
             <div class="operations-children-layout">
@@ -3862,7 +3858,7 @@
                     <div>
                       <p id="operationsChildrenFocusKicker" class="meta-line">Today&apos;s children flow</p>
                       <h2 id="operationsChildrenFocusTitle">Open the kids desk for check-in</h2>
-                      <p id="operationsChildrenFocusMeta" class="meta-line">Use the kids desk for household lookup, walk-ins, and child pickup during the current service.</p>
+                      <p id="operationsChildrenFocusMeta" class="meta-line">Search, check in, pick up.</p>
                 </div>
                 <span id="operationsChildrenFocusBadge" class="badge pending">Desk ready</span>
               </div>
@@ -3879,16 +3875,14 @@
                 <div class="operations-workflow-grid operations-workflow-grid-three">
                   <section class="card operations-workflow-card">
                     <p class="meta-line">Primary workflow</p>
-                    <h3>Open the kids desk for live movement</h3>
-                    <p class="meta-line">Use the live desk for household lookup, walk-ins, and class arrivals during the active service.</p>
+                    <h3>Kids desk</h3>
                     <div class="filter-actions operations-workflow-actions">
                       <button id="walkInChildCheckinBtn" class="btn primary" type="button">Open kids desk</button>
                     </div>
                   </section>
                   <section class="card operations-workflow-card">
                     <p class="meta-line">Saved records</p>
-                    <h3>Keep child profiles clean from the same page</h3>
-                    <p class="meta-line">Use Add child profile or Edit on a row to keep household child records current without leaving Church Life.</p>
+                    <h3>Child profiles</h3>
                     <div class="filter-actions operations-workflow-actions">
                       <button id="addChildProfileBtn" class="btn ghost" type="button">Add child profile</button>
                       <button id="importChildrenCsvBtn" class="btn ghost" type="button">Import CSV</button>
@@ -3897,8 +3891,7 @@
                   </section>
                   <section class="card operations-workflow-card">
                     <p class="meta-line">Roster and pickup</p>
-                    <h3>Track what is live and record pickup safely</h3>
-                    <p class="meta-line">Keep pickup visible and jump to the live roster when you need to see the children still in class.</p>
+                    <h3>Live roster</h3>
                     <div class="filter-actions operations-workflow-actions">
                       <button id="operationsChildrenPickupBtn" class="btn ghost" type="button">Record pickup</button>
                       <button id="operationsChildrenRosterBtn" class="btn ghost" type="button">View live roster</button>
@@ -3911,7 +3904,7 @@
                     <div class="card-head">
                       <div>
                         <h2>Children list</h2>
-                        <p id="operationsChildrenListMeta" class="meta-line">Search household and walk-in child records without leaving Church Life.</p>
+                        <p id="operationsChildrenListMeta" class="meta-line">Search child records.</p>
                       </div>
                     </div>
                     <div class="operations-children-filters">
@@ -3962,11 +3955,9 @@
                 <div class="card-head operations-children-launch-head">
                   <div>
                     <p class="meta-line">How this workspace works</p>
-                    <h2>Use the list for records and the roster for live movement</h2>
+                    <h2>Records and roster</h2>
                   </div>
                 </div>
-                <p class="meta-line">Use the kids desk for live check-in and pickup, then use Add child profile or Edit on a row to keep saved child records clean.</p>
-                <p class="meta-line">For Google Forms imports, export responses as CSV with columns like parent_ref, child_name, date_of_birth, and school_grade.</p>
                 <button id="operationsChildrenLaunchBtn" class="btn ghost" type="button">View live roster</button>
               </aside>
             </div>
