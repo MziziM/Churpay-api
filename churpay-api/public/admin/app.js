@@ -1418,6 +1418,14 @@
       .join(" ");
   }
 
+  function formatPickupCollectorLabel(row) {
+    const name = String(row?.pickedUpParentName || "").trim();
+    const relationship = String(row?.pickedUpParentRelationshipType || "").trim();
+    const relationLabel = relationship ? labelizeToken(relationship, "") : "";
+    if (name && relationLabel) return `${relationLabel}: ${name}`;
+    return name || relationLabel || "";
+  }
+
   function parsePromptDateToIsoDateTime(value) {
     const text = String(value || "").trim();
     if (!text) return null;
@@ -16971,9 +16979,8 @@
             if (status === "CHECKED_OUT") {
               const note = document.createElement("span");
               note.className = "table-note";
-              note.textContent = row?.pickedUpParentName
-                ? `Collected by ${row.pickedUpParentName}`
-                : "Checked out";
+              const collectorLabel = formatPickupCollectorLabel(row);
+              note.textContent = collectorLabel ? `Collected by ${collectorLabel}` : "Checked out";
               actions.appendChild(note);
             } else {
               const button = document.createElement("button");

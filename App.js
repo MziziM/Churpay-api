@@ -1314,6 +1314,18 @@ const formatParentDisplayName = (row, fallback = "No parent linked") => {
   if (parentRef) return parentRef;
   return fallback;
 };
+const formatPickupCollectorDisplayName = (row, fallback = "") => {
+  const name = formatPersonName(row?.pickedUpParentName || "");
+  const relationship = String(row?.pickedUpParentRelationshipType || "")
+    .trim()
+    .toLowerCase()
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
+    .join(" ");
+  if (name && relationship) return `${relationship}: ${name}`;
+  return name || relationship || fallback;
+};
 const KIDS_ROSTER_CHILD_TAG_KEYS = new Set([
   "child",
   "children",
@@ -8731,7 +8743,15 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const shouldIgnoreChurchLifeModuleError = useCallback((err) => {
     const statusCode = Number(err?.status || 0);
-    return statusCode === 403 || statusCode === 404 || statusCode === 429 || statusCode === 503 || statusCode >= 500;
+    return (
+      isLikelyNetworkError(err) ||
+      err?.code === "REQUEST_TIMEOUT" ||
+      statusCode === 403 ||
+      statusCode === 404 ||
+      statusCode === 429 ||
+      statusCode === 503 ||
+      statusCode >= 500
+    );
   }, []);
   const flushChurchLifeOfflineQueue = useCallback(async () => {
     if (churchLifeQueueFlushingRef.current) return { flushed: 0, pending: 0 };
@@ -9120,7 +9140,13 @@ function ChurchLifeScreen({ navigation, route }) {
       setFamilyRelationships(Array.isArray(familyRes?.relationships) ? familyRes.relationships : []);
       setActiveChildrenPickupItems(Array.isArray(activeChildrenPickupRes?.items) ? activeChildrenPickupRes.items : []);
     } catch (err) {
-      setError(err?.message || "Could not load Home.");
+      if (isLikelyNetworkError(err) || err?.code === "REQUEST_TIMEOUT") {
+        if (!silent) {
+          setFeedback("Connection is slow. Showing available Church Life tools.");
+        }
+        return;
+      }
+      setError(err?.message || "Could not load Church Life.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -10251,6 +10277,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   {childrenCheckIns.map((row) => {
                     const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
                     const childLabel = row?.childName || row?.childMemberId || "Child";
+                    const collectorLabel = formatPickupCollectorDisplayName(row);
                     return (
                       <Card key={String(row?.id || `${row?.childMemberId || "child"}-${row?.checkedInAt || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
@@ -10266,6 +10293,10 @@ function ChurchLifeScreen({ navigation, route }) {
                             onPress={() => performAction(() => submitChildPickup(row?.id, childLabel))}
                             disabled={busy || !row?.id}
                           />
+                        ) : collectorLabel ? (
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            Collected by: {collectorLabel}
+                          </Text>
                         ) : null}
                       </Card>
                     );
@@ -21538,9 +21569,9 @@ function AdminCheckInsScreen({ navigation, route }) {
                     <Text style={{ color: palette.muted, fontSize: typography.small }}>
                       {formatDateTimeLabel(pickupResult?.pickedUpAt)}
                     </Text>
-                    {pickupResult?.pickedUpParentName ? (
+                    {formatPickupCollectorDisplayName(pickupResult) ? (
                       <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                        Collected by: {pickupResult.pickedUpParentName}
+                        Collected by: {formatPickupCollectorDisplayName(pickupResult)}
                       </Text>
                     ) : null}
                   </View>
@@ -21661,6 +21692,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       ? "Redacted"
                       : formatParentDisplayName(row);
                     const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
+                    const collectorLabel = formatPickupCollectorDisplayName(row);
                     const ageGroupLabel = String(row?.childAgeGroup || row?.ageGroup || "").trim();
                     const walkInSource = String(row?.source || "").trim().toUpperCase() === "WALK_IN";
                     const serviceLabel = row?.serviceName
@@ -21686,9 +21718,9 @@ function AdminCheckInsScreen({ navigation, route }) {
                             <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
                               Picked up: {formatDateTimeLabel(row?.checkedOutAt)}
                             </Text>
-                            {row?.pickedUpParentName ? (
+                            {collectorLabel ? (
                               <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                                Collected by: {row.pickedUpParentName}
+                                Collected by: {collectorLabel}
                               </Text>
                             ) : null}
                           </View>

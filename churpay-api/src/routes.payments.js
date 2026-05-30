@@ -7199,6 +7199,9 @@ function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = 
     checkoutNotes: row?.checkoutNotes || null,
     pickedUpParentMemberPk: row?.pickedUpParentMemberPk || null,
     pickedUpParentName: formatChurchPersonName(row?.pickedUpParentName) || null,
+    pickedUpParentRelationshipType: row?.pickedUpParentRelationshipType
+      ? normalizeChurchFamilyRelationshipType(row.pickedUpParentRelationshipType, "OTHER")
+      : null,
     pickup: pickupToken
       ? {
           token: pickupToken,
@@ -28234,6 +28237,18 @@ async function listChurchChildCheckIns({
       cc.picked_up_verified_by as "pickedUpVerifiedBy",
       cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
       cc.picked_up_parent_name as "pickedUpParentName",
+      (
+        select fr.relationship_type
+        from church_family_relationships fr
+        where fr.church_id = cc.church_id
+          and fr.member_pk = cc.picked_up_parent_member_pk
+          and fr.related_member_pk = c.child_member_pk
+          and fr.active is not false
+        order by
+          case when fr.relationship_type in ('MOTHER', 'FATHER', 'GUARDIAN', 'PARENT') then 0 else 1 end,
+          fr.updated_at desc
+        limit 1
+      ) as "pickedUpParentRelationshipType",
       cc.created_at as "createdAt",
       cc.updated_at as "updatedAt"
     from church_children_checkins cc
@@ -28324,6 +28339,18 @@ async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberP
       cc.picked_up_verified_by as "pickedUpVerifiedBy",
       cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
       cc.picked_up_parent_name as "pickedUpParentName",
+      (
+        select fr.relationship_type
+        from church_family_relationships fr
+        where fr.church_id = cc.church_id
+          and fr.member_pk = cc.picked_up_parent_member_pk
+          and fr.related_member_pk = c.child_member_pk
+          and fr.active is not false
+        order by
+          case when fr.relationship_type in ('MOTHER', 'FATHER', 'GUARDIAN', 'PARENT') then 0 else 1 end,
+          fr.updated_at desc
+        limit 1
+      ) as "pickedUpParentRelationshipType",
       cc.created_at as "createdAt",
       cc.updated_at as "updatedAt"
     from church_children_checkins cc
@@ -28407,6 +28434,18 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
       cc.picked_up_verified_by as "pickedUpVerifiedBy",
       cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
       cc.picked_up_parent_name as "pickedUpParentName",
+      (
+        select fr.relationship_type
+        from church_family_relationships fr
+        where fr.church_id = cc.church_id
+          and fr.member_pk = cc.picked_up_parent_member_pk
+          and fr.related_member_pk = c.child_member_pk
+          and fr.active is not false
+        order by
+          case when fr.relationship_type in ('MOTHER', 'FATHER', 'GUARDIAN', 'PARENT') then 0 else 1 end,
+          fr.updated_at desc
+        limit 1
+      ) as "pickedUpParentRelationshipType",
       cc.created_at as "createdAt",
       cc.updated_at as "updatedAt"
     from church_children_checkins cc
@@ -30601,6 +30640,9 @@ router.post(
           pickedUpAt: saved?.checkedOutAt || updated?.pickedUpAt || null,
           parentName: formatChurchPersonName(saved?.parentName) || null,
           pickedUpParentName: formatChurchPersonName(saved?.pickedUpParentName) || null,
+          pickedUpParentRelationshipType: saved?.pickedUpParentRelationshipType
+            ? normalizeChurchFamilyRelationshipType(saved.pickedUpParentRelationshipType, "OTHER")
+            : null,
         },
       });
     } catch (err) {
@@ -30733,6 +30775,18 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
         cc.picked_up_verified_by as "pickedUpVerifiedBy",
         cc.picked_up_parent_member_pk as "pickedUpParentMemberPk",
         cc.picked_up_parent_name as "pickedUpParentName",
+        (
+          select fr.relationship_type
+          from church_family_relationships fr
+          where fr.church_id = cc.church_id
+            and fr.member_pk = cc.picked_up_parent_member_pk
+            and fr.related_member_pk = c.child_member_pk
+            and fr.active is not false
+          order by
+            case when fr.relationship_type in ('MOTHER', 'FATHER', 'GUARDIAN', 'PARENT') then 0 else 1 end,
+            fr.updated_at desc
+          limit 1
+        ) as "pickedUpParentRelationshipType",
         cc.created_at as "createdAt",
         cc.updated_at as "updatedAt"
       from church_children_checkins cc

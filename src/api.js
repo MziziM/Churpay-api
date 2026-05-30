@@ -12,6 +12,7 @@ const DEFAULT_TIMEOUT = 8000;
 const DEFAULT_RATE_LIMIT_WAIT_SECONDS = 15;
 
 const DEFAULT_API_BASE = "https://api.churpay.com/api";
+const CHURCH_LIFE_READ_TIMEOUT = 15000;
 const inFlightGetRequests = new Map();
 let rateLimitBlockedUntil = 0;
 const DEMO_MODE =
@@ -458,7 +459,12 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = DE
         timeoutMs
       );
     } catch (e) {
-      if (e?.name === "AbortError") throw new Error("Request timed out");
+      if (e?.name === "AbortError") {
+        const err = new Error("Request timed out");
+        err.code = "REQUEST_TIMEOUT";
+        err.path = path;
+        throw err;
+      }
       throw e;
     }
 
@@ -816,7 +822,7 @@ export function cancelRecurringGiving(recurringGivingId) {
 }
 
 export function getChurchLifeStatus() {
-  return request("/church-life/status");
+  return request("/church-life/status", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function listChurchLifeServices({ limit = 40, from } = {}) {
@@ -824,7 +830,7 @@ export function listChurchLifeServices({ limit = 40, from } = {}) {
   if (limit) params.append("limit", String(limit));
   if (from) params.append("from", String(from));
   const qs = params.toString();
-  return request(`/church-life/services${qs ? `?${qs}` : ""}`);
+  return request(`/church-life/services${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function createChurchLifeCheckIn({
@@ -867,7 +873,7 @@ export function listChurchLifeEvents({ limit = 50, includePastDays = 0 } = {}) {
   if (limit) params.append("limit", String(limit));
   if (includePastDays || includePastDays === 0) params.append("includePastDays", String(includePastDays));
   const qs = params.toString();
-  return request(`/church-life/events${qs ? `?${qs}` : ""}`);
+  return request(`/church-life/events${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function createChurchLifeEventTicketCheckout(eventId, { quantity = 1 } = {}) {
@@ -884,7 +890,7 @@ export function listChurchLifeGroups({ limit = 40, includeInactive = false } = {
   if (limit) params.append("limit", String(limit));
   if (includeInactive) params.append("includeInactive", "1");
   const qs = params.toString();
-  return request(`/church-life/groups${qs ? `?${qs}` : ""}`);
+  return request(`/church-life/groups${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function listChurchLifeGroupMeetings(groupId, { status, limit = 40, includePastDays = 120 } = {}) {
@@ -895,7 +901,9 @@ export function listChurchLifeGroupMeetings(groupId, { status, limit = 40, inclu
   if (limit) params.append("limit", String(limit));
   if (includePastDays || includePastDays === 0) params.append("includePastDays", String(includePastDays));
   const qs = params.toString();
-  return request(`/church-life/groups/${encodeURIComponent(id)}/meetings${qs ? `?${qs}` : ""}`);
+  return request(`/church-life/groups/${encodeURIComponent(id)}/meetings${qs ? `?${qs}` : ""}`, {
+    timeoutMs: CHURCH_LIFE_READ_TIMEOUT,
+  });
 }
 
 export function listChurchLifeVolunteerTerms({
@@ -912,7 +920,7 @@ export function listChurchLifeVolunteerTerms({
   if (dueWithinDays || dueWithinDays === 0) params.append("dueWithinDays", String(dueWithinDays));
   if (campusId) params.append("campusId", String(campusId));
   const qs = params.toString();
-  return request(`/church-life/volunteer-terms${qs ? `?${qs}` : ""}`);
+  return request(`/church-life/volunteer-terms${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function acceptChurchLifeVolunteerTerm(termId, { note } = {}) {
@@ -959,7 +967,7 @@ export function listChurchLifeVolunteerSchedules({
   if (limit) params.append("limit", String(limit));
   if (campusId) params.append("campusId", String(campusId));
   const qs = params.toString();
-  return request(`/church-life/volunteer-schedules${qs ? `?${qs}` : ""}`);
+  return request(`/church-life/volunteer-schedules${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function registerChurchLifeEvent(eventId, { ticketPaymentIntentId } = {}) {
@@ -1012,7 +1020,7 @@ export function listChurchLifePrayerRequests({ limit = 40 } = {}) {
   const params = new URLSearchParams();
   if (limit) params.append("limit", String(limit));
   const qs = params.toString();
-  return request(`/church-life/prayer-requests${qs ? `?${qs}` : ""}`);
+  return request(`/church-life/prayer-requests${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function closePrayerRequest(requestId) {
@@ -1024,7 +1032,7 @@ export function listChurchLifeFamilyRelationships({ includeInactive = false, lim
   if (includeInactive) params.append("includeInactive", "1");
   if (limit) params.append("limit", String(limit));
   const qs = params.toString();
-  return request(`/church-life/family/relationships${qs ? `?${qs}` : ""}`);
+  return request(`/church-life/family/relationships${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function listChurchLifeFamilyCandidates({ search, limit = 30, allowEmpty = false } = {}) {
@@ -1034,7 +1042,7 @@ export function listChurchLifeFamilyCandidates({ search, limit = 30, allowEmpty 
   if (query) params.append("search", query);
   if (allowEmpty) params.append("allowEmpty", "1");
   if (limit) params.append("limit", String(limit));
-  return request(`/church-life/family/candidates?${params.toString()}`);
+  return request(`/church-life/family/candidates?${params.toString()}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function createChurchLifeFamilyRelationship({
@@ -1062,7 +1070,7 @@ export function listChurchLifeHouseholdChildren({ includeInactive = false, limit
   if (includeInactive) params.append("includeInactive", "1");
   if (limit) params.append("limit", String(limit));
   const qs = params.toString();
-  return request(`/church-life/household/children${qs ? `?${qs}` : ""}`);
+  return request(`/church-life/household/children${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function listChurchLifeHouseholdMemberCandidates({
@@ -1082,7 +1090,9 @@ export function listChurchLifeHouseholdMemberCandidates({
   if (preferChildren) params.append("preferChildren", "1");
   if (parentMemberPk) params.append("parentMemberPk", String(parentMemberPk).trim());
   if (limit) params.append("limit", String(limit));
-  return request(`/church-life/household/member-candidates?${params.toString()}`);
+  return request(`/church-life/household/member-candidates?${params.toString()}`, {
+    timeoutMs: CHURCH_LIFE_READ_TIMEOUT,
+  });
 }
 
 export function createChurchLifeHouseholdChild({
@@ -1161,11 +1171,11 @@ export function listChurchLifeChildrenCheckIns({ serviceId, status = "open", lim
   if (status) params.append("status", String(status));
   if (limit) params.append("limit", String(limit));
   const qs = params.toString();
-  return request(`/church-life/children-check-ins${qs ? `?${qs}` : ""}`);
+  return request(`/church-life/children-check-ins${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function getMyActiveChildrenCheckins() {
-  return request("/me/children-checkins/active");
+  return request("/me/children-checkins/active", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
 export function pickupChurchLifeChildCheckIn(checkInId, { checkoutMethod = "PARENT", checkoutNotes } = {}) {
