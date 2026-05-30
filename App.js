@@ -9857,6 +9857,54 @@ function ChurchLifeScreen({ navigation, route }) {
       </Card>
     );
   };
+  const renderHouseholdChildrenCheckInCards = () => (
+    <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+      <SectionTitle title="My children" />
+      {householdChildren.length ? (
+        <View style={{ gap: spacing.sm }}>
+          {householdChildren.map((child) => {
+            const childId = String(child?.id || "").trim();
+            const childLabel =
+              String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || "Child";
+            const activeChildCheckIn = childId
+              ? childrenCheckIns.find(
+                  (item) =>
+                    String(item?.householdChildId || "") === childId &&
+                    String(item?.status || "").toUpperCase() !== "CHECKED_OUT"
+                )
+              : null;
+            return (
+              <Card key={String(child?.id || childLabel)} style={{ gap: spacing.sm }} padding={spacing.md}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{childLabel}</Text>
+                  <StatusChip label={activeChildCheckIn ? "CHECKED IN" : "READY"} active />
+                </View>
+                <PrimaryButton
+                  label={activeChildCheckIn ? "Checked in" : "Check in child"}
+                  onPress={() => performAction(() => submitHouseholdChildCheckIn(child))}
+                  disabled={busy || !childId || !selectedService?.id || !!activeChildCheckIn}
+                />
+              </Card>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={{ gap: spacing.sm }}>
+          <EmptyStateCard icon="child" title="No children added yet" />
+          <PrimaryButton
+            label="Add child"
+            variant="secondary"
+            onPress={() => {
+              setError("");
+              setFeedback("");
+              setActiveAction("household");
+            }}
+            disabled={busy}
+          />
+        </View>
+      )}
+    </Card>
+  );
   if (!loading && status?.active && churchLifeActionOpen) {
     return (
       <Screen
@@ -10277,6 +10325,7 @@ function ChurchLifeScreen({ navigation, route }) {
         {activeAction === "children" ? (
           <>
             {renderActiveChildrenPickupCards()}
+            {renderHouseholdChildrenCheckInCards()}
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
               <SectionTitle title="Children pickup" />
               {childrenCheckIns.length ? (
@@ -11339,48 +11388,52 @@ function ChurchLifeScreen({ navigation, route }) {
           ) : null}
 
           {shouldShowChurchLifeDetails && activeAction === "children" ? (
-            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Children pickup" />
-              {childrenCheckIns.length ? (
-                <View style={{ gap: spacing.sm }}>
-                  {childrenCheckIns.map((row) => {
-                    const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
-                    const childLabel = row?.childName || row?.childMemberId || "Child";
-                    const serviceLabel = row?.serviceName
-                      ? `${row.serviceName} • ${formatDateLabel(row?.serviceDate || row?.serviceStartsAt)}`
-                      : formatDateLabel(row?.serviceDate || row?.serviceStartsAt);
-                    return (
-                      <Card key={String(row?.id || `${row?.childMemberId || "child"}-${row?.checkedInAt || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
-                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{childLabel}</Text>
-                          <StatusChip label={checkedOut ? "CHECKED OUT" : "CHECKED IN"} active={!checkedOut} />
-                        </View>
-                        <Text style={{ color: palette.muted, fontSize: typography.small }}>{serviceLabel || "Service"}</Text>
-                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                          Checked in: {formatDateTimeLabel(row?.checkedInAt)}
-                        </Text>
-                        {checkedOut ? (
-                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                            Collected: {formatDateTimeLabel(row?.checkedOutAt)}
+            <>
+              {renderActiveChildrenPickupCards()}
+              {renderHouseholdChildrenCheckInCards()}
+              <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+                <SectionTitle title="Children pickup" />
+                {childrenCheckIns.length ? (
+                  <View style={{ gap: spacing.sm }}>
+                    {childrenCheckIns.map((row) => {
+                      const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
+                      const childLabel = row?.childName || row?.childMemberId || "Child";
+                      const serviceLabel = row?.serviceName
+                        ? `${row.serviceName} • ${formatDateLabel(row?.serviceDate || row?.serviceStartsAt)}`
+                        : formatDateLabel(row?.serviceDate || row?.serviceStartsAt);
+                      return (
+                        <Card key={String(row?.id || `${row?.childMemberId || "child"}-${row?.checkedInAt || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
+                            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{childLabel}</Text>
+                            <StatusChip label={checkedOut ? "CHECKED OUT" : "CHECKED IN"} active={!checkedOut} />
+                          </View>
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>{serviceLabel || "Service"}</Text>
+                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            Checked in: {formatDateTimeLabel(row?.checkedInAt)}
                           </Text>
-                        ) : (
-                          <PrimaryButton
-                            label={busy ? "Confirming..." : "Confirm pickup"}
-                            onPress={() => performAction(() => submitChildPickup(row?.id, childLabel))}
-                            disabled={busy || !row?.id}
-                          />
-                        )}
-                      </Card>
-                    );
-                  })}
-                </View>
-              ) : (
-                <EmptyStateCard
-                  icon="child"
-                  title="No children to collect"
-                />
-              )}
-            </Card>
+                          {checkedOut ? (
+                            <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                              Collected: {formatDateTimeLabel(row?.checkedOutAt)}
+                            </Text>
+                          ) : (
+                            <PrimaryButton
+                              label={busy ? "Confirming..." : "Confirm pickup"}
+                              onPress={() => performAction(() => submitChildPickup(row?.id, childLabel))}
+                              disabled={busy || !row?.id}
+                            />
+                          )}
+                        </Card>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <EmptyStateCard
+                    icon="child"
+                    title="No children to collect"
+                  />
+                )}
+              </Card>
+            </>
           ) : null}
 
           {shouldShowChurchLifeDetails && activeAction === "family" ? (
