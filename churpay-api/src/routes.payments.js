@@ -10207,11 +10207,19 @@ function isoTodayDate() {
 }
 
 function hostedPaystackPlanEnvKey(planCode) {
+  if (planCode === "CHURCH_PLUS_ANNUAL") return "PAYSTACK_CHURCH_PLUS_ANNUAL_PLAN_CODE";
+  if (planCode === "CHURCH_PLUS_MONTHLY") return "PAYSTACK_CHURCH_PLUS_MONTHLY_PLAN_CODE";
   return planCode === "GROWTH_ANNUAL" ? "PAYSTACK_GROWTH_ANNUAL_PLAN_CODE" : "PAYSTACK_GROWTH_MONTHLY_PLAN_CODE";
 }
 
 function paystackPlanInterval(planConfig) {
-  return planConfig?.code === "GROWTH_ANNUAL" ? "annually" : "monthly";
+  return planConfig?.interval === "year" ? "annually" : "monthly";
+}
+
+function subscriptionPlanLabel(planConfig) {
+  if (planConfig?.code === "CHURCH_PLUS_MONTHLY") return "ChurPay Church+ Monthly";
+  if (planConfig?.code === "CHURCH_PLUS_ANNUAL") return "ChurPay Church+ Annual";
+  return planConfig?.interval === "year" ? "ChurPay Growth Annual" : "ChurPay Growth Monthly";
 }
 
 async function resolveHostedPaystackGrowthPlanCode(planConfig) {
@@ -10225,11 +10233,11 @@ async function resolveHostedPaystackGrowthPlanCode(planConfig) {
 
   try {
     const plan = await createPaystackPlan({
-      name: planConfig?.code === "GROWTH_ANNUAL" ? "ChurPay Growth Annual" : "ChurPay Growth Monthly",
+      name: subscriptionPlanLabel(planConfig),
       amountCents: Number(planConfig?.priceCents || 0),
       interval: paystackPlanInterval(planConfig),
       currency: planConfig?.currency || "ZAR",
-      description: "ChurPay Growth subscription for church operations.",
+      description: `${subscriptionPlanLabel(planConfig)} subscription for church operations.`,
     });
     const planCode = String(plan?.plan_code || plan?.planCode || "").trim() || null;
     if (planCode) hostedPaystackGrowthPlanCache.set(planConfig?.code, planCode);
@@ -10310,14 +10318,14 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
   const planConfig = churchSubscriptionPlanConfig(subscription?.planCode);
   const amount = toCurrencyNumber(Number(subscription?.priceCents || planConfig.priceCents) / 100);
   if (!Number.isFinite(amount) || amount <= 0) {
-    const err = new Error("Invalid ChurPay Growth subscription amount.");
+    const err = new Error("Invalid ChurPay subscription amount.");
     err.code = "INVALID_SUBSCRIPTION_AMOUNT";
     throw err;
   }
 
   const mPaymentId = makeMpaymentId();
   const churchName = String(member?.church_name || "Church").trim() || "Church";
-  const itemNameRaw = `ChurPay Growth - ${churchName} (${planConfig.code === "GROWTH_ANNUAL" ? "Annual" : "Monthly"} Subscription)`;
+  const itemNameRaw = `${subscriptionPlanLabel(planConfig)} - ${churchName} Subscription`;
   const itemName = itemNameRaw
     .normalize("NFKD")
     .replace(/[^\x20-\x7E]/g, "")

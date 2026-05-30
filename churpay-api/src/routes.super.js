@@ -112,6 +112,11 @@ const ONBOARDING_LAUNCH_FUNDS = [
   { code: "missions", name: "Missions" },
   { code: "welfare", name: "Welfare" },
 ];
+const ONBOARDING_CHURCH_SIZE_CATEGORIES = new Map([
+  ["0_99", "0-99 people (including children)"],
+  ["100_499", "100-499 people"],
+  ["500_PLUS", "500+ people"],
+]);
 
 function parsePlatformFeeTierInput(value) {
   const key = String(value || "")
@@ -129,6 +134,49 @@ function parseMessagingTierInput(value) {
     .replace(/[\s-]+/g, "_")
     .replace(/\+/g, "_PLUS");
   return MESSAGING_TIER_INPUT_ALIASES.get(key) || null;
+}
+
+function normalizeOnboardingChurchSizeCategory(value) {
+  const key = String(value || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\+/g, "_PLUS")
+    .replace(/[\s-]+/g, "_");
+  if (key === "0_99" || key === "0_TO_99" || key === "STARTER") return "0_99";
+  if (key === "100_499" || key === "100_TO_499" || key === "GROWTH") return "100_499";
+  if (key === "500_PLUS" || key === "CHURCH_PLUS" || key === "CHURCHPLUS") return "500_PLUS";
+  return "";
+}
+
+function onboardingChurchSizeCategoryLabel(value) {
+  const category = normalizeOnboardingChurchSizeCategory(value);
+  return ONBOARDING_CHURCH_SIZE_CATEGORIES.get(category) || "";
+}
+
+function normalizeOnboardingSubscriptionPlanCode(value) {
+  const key = String(value || "").trim().toUpperCase();
+  if (key === "STARTER" || key === "STARTER_FREE" || key === "FREE") return "STARTER_FREE";
+  if (key === "ANNUAL" || key === "YEARLY" || key === "GROWTH_ANNUAL") return "GROWTH_ANNUAL";
+  if (key === "CHURCH_PLUS_ANNUAL" || key === "CHURCHPLUS_ANNUAL") return "CHURCH_PLUS_ANNUAL";
+  if (key === "CHURCH_PLUS_MONTHLY" || key === "CHURCHPLUS_MONTHLY" || key === "CHURCH_PLUS") return "CHURCH_PLUS_MONTHLY";
+  return "GROWTH_MONTHLY";
+}
+
+function onboardingSubscriptionPlanLabel(value) {
+  const code = normalizeOnboardingSubscriptionPlanCode(value);
+  if (code === "STARTER_FREE") return "Starter Free";
+  if (code === "GROWTH_ANNUAL") return "Growth Annual trial, then R4,990/year";
+  if (code === "CHURCH_PLUS_MONTHLY") return "Church+ trial, then R1,499/month";
+  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ trial, then R14,990/year";
+  return "Growth trial, then R499/month";
+}
+
+function platformTierForOnboardingChurchSizeCategory(value) {
+  const category = normalizeOnboardingChurchSizeCategory(value);
+  if (category === "0_99") return "STARTER";
+  if (category === "100_499") return "GROWTH";
+  if (category === "500_PLUS") return "CHURCH_PLUS";
+  return "";
 }
 
 function parseNullableIntInput(value) {
@@ -1031,6 +1079,7 @@ async function sendOnboardingStatusEmailApproved({
   churchName,
   churchId,
   joinCode,
+  churchSizeCategoryLabel,
   subscriptionPlanCode,
   paymentsActivationRequested,
   paymentSetupLabel,
@@ -1062,6 +1111,7 @@ async function sendOnboardingStatusEmailApproved({
       churchName ? ["Church", churchName] : null,
       churchId ? ["Church ID", churchId] : null,
       joinCode ? ["Join code", joinCode] : null,
+      churchSizeCategoryLabel ? ["Church size", churchSizeCategoryLabel] : null,
       subscriptionPlanCode ? ["Selected plan", onboardingSubscriptionPlanLabel(subscriptionPlanCode)] : null,
       ["Payments setup", paymentSetupLabel || (paymentsActivationRequested ? "Requested" : "Not requested")],
       approvedAt ? ["Approved at", formatTimestamp(approvedAt)] : null,
@@ -1201,12 +1251,17 @@ function mapCanonicalSubscriptionStatusToOperations(status) {
 
 function mapCanonicalPlanCodeToOperationsPlan(planCode) {
   const key = normalize(planCode).toUpperCase();
+  if (key === "CHURCH_PLUS_ANNUAL") return "churpay_church_plus_annual_14990";
+  if (key === "CHURCH_PLUS_MONTHLY") return "churpay_church_plus_monthly_1499";
   if (key === "GROWTH_ANNUAL") return "churpay_growth_annual_4990";
   return CHURCH_OPERATIONS_PLAN_DEFAULT;
 }
 
 function mapLegacyPlanToCanonicalCode(plan) {
   const key = normalize(plan).toLowerCase();
+  if (key.includes("church_plus") || key.includes("church plus") || key.includes("church+")) {
+    return key.includes("annual") ? "CHURCH_PLUS_ANNUAL" : "CHURCH_PLUS_MONTHLY";
+  }
   if (key.includes("annual")) return "GROWTH_ANNUAL";
   return "GROWTH_MONTHLY";
 }
@@ -2004,6 +2059,8 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
           coalesce(
             nullif(s.plan_code, ''),
             case
+              when upper(coalesce(c.operations_subscription_plan, '')) in ('CHURCH_PLUS_ANNUAL', 'CHURPAY_CHURCH_PLUS_ANNUAL_14990') then 'CHURCH_PLUS_ANNUAL'
+              when upper(coalesce(c.operations_subscription_plan, '')) in ('CHURCH_PLUS_MONTHLY', 'CHURPAY_CHURCH_PLUS_MONTHLY_1499') then 'CHURCH_PLUS_MONTHLY'
               when upper(coalesce(c.operations_subscription_plan, '')) in ('GROWTH_ANNUAL', 'CHURPAY_GROWTH_ANNUAL_4990') then 'GROWTH_ANNUAL'
               else 'GROWTH_MONTHLY'
             end
@@ -2048,7 +2105,7 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
 
         const plan = churchSubscriptionPlanConfig(row?.planCode || "GROWTH_MONTHLY");
         if (billableStatuses.has(normalizedStatus)) {
-          if (plan.code === "GROWTH_ANNUAL") {
+          if (plan.interval === "year") {
             subscriptionSummary.annualPlans += 1;
             subscriptionSummary.projectedMrrCents += Math.round(Number(plan.priceCents || 0) / 12);
             subscriptionSummary.projectedArrCents += Number(plan.priceCents || 0);
@@ -3617,6 +3674,7 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
     const hasOnboardingEmailVerification = await hasColumn("church_onboarding_requests", "admin_email_verified");
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts");
     const hasOnboardingSubscriptionPlan = await hasColumn("church_onboarding_requests", "subscription_plan_code").catch(() => false);
+    const hasOnboardingChurchSizeCategory = await hasColumn("church_onboarding_requests", "church_size_category").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
     const hasBankProofFreshnessConfirmed = await hasColumn(
       "church_onboarding_requests",
@@ -3699,6 +3757,11 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
         r.admin_full_name as "adminFullName",
         r.admin_phone as "adminPhone",
         r.admin_email as "adminEmail",
+        ${
+          hasOnboardingChurchSizeCategory
+            ? 'r.church_size_category as "churchSizeCategory",'
+            : 'null::text as "churchSizeCategory",'
+        }
         ${hasOnboardingEmailVerification ? 'coalesce(r.admin_email_verified, false) as "adminEmailVerified",' : 'true as "adminEmailVerified",'}
         ${hasOnboardingEmailVerification ? 'r.admin_email_verified_at as "adminEmailVerifiedAt",' : 'null::timestamptz as "adminEmailVerifiedAt",'}
         r.verification_status as "verificationStatus",
@@ -3747,7 +3810,11 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
     );
 
     return res.json({
-      requests: rows,
+      requests: rows.map((row) => ({
+        ...row,
+        churchSizeCategory: normalizeOnboardingChurchSizeCategory(row.churchSizeCategory),
+        churchSizeCategoryLabel: onboardingChurchSizeCategoryLabel(row.churchSizeCategory),
+      })),
       meta: {
         limit,
         offset,
@@ -3770,6 +3837,10 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
     const hasOnboardingSubscriptionPlan = await hasColumn(
       "church_onboarding_requests",
       "subscription_plan_code"
+    ).catch(() => false);
+    const hasOnboardingChurchSizeCategory = await hasColumn(
+      "church_onboarding_requests",
+      "church_size_category"
     ).catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(
       () => false
@@ -3843,6 +3914,11 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
           hasOnboardingSubscriptionPlan
             ? 'r.subscription_plan_code as "subscriptionPlanCode",'
             : `'GROWTH_MONTHLY'::text as "subscriptionPlanCode",`
+        }
+        ${
+          hasOnboardingChurchSizeCategory
+            ? 'r.church_size_category as "churchSizeCategory",'
+            : 'null::text as "churchSizeCategory",'
         }
         ${
           hasOnboardingLaunchFunds
@@ -4008,6 +4084,8 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
         : [];
     const request = {
       ...row,
+      churchSizeCategory: normalizeOnboardingChurchSizeCategory(row.churchSizeCategory),
+      churchSizeCategoryLabel: onboardingChurchSizeCategoryLabel(row.churchSizeCategory),
       payfastConnectRequested: !!row.payfastConnectRequested,
       payfastMerchantIdMasked: row.payfastMerchantId ? maskSecret(row.payfastMerchantId, { prefix: 3, suffix: 2 }) : "",
       hasPayfastMerchantKey: !!normalize(row.payfastMerchantKeyEncrypted),
@@ -4601,6 +4679,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     const hasOnboardingEmailVerification = await hasColumn("church_onboarding_requests", "admin_email_verified");
     const hasOnboardingTerms = await hasColumn("church_onboarding_requests", "terms_version").catch(() => false);
     const hasOnboardingSubscriptionPlan = await hasColumn("church_onboarding_requests", "subscription_plan_code").catch(() => false);
+    const hasOnboardingChurchSizeCategory = await hasColumn("church_onboarding_requests", "church_size_category").catch(() => false);
     const hasChurchTerms = await hasColumn("churches", "terms_version").catch(() => false);
     const hasOnboardingCookie = await hasColumn("church_onboarding_requests", "cookie_consent_version").catch(
       () => false
@@ -4611,6 +4690,8 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
     const hasChurchLogoUrl = await hasColumn("churches", "logo_url").catch(() => false);
+    const hasChurchPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
+    const hasChurchMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
     const hasOnboardingProfileDetails = await hasColumn(
       "church_onboarding_requests",
       "church_address_line1"
@@ -4641,6 +4722,11 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
             hasOnboardingSubscriptionPlan
               ? "r.subscription_plan_code,"
               : "'GROWTH_MONTHLY'::text as subscription_plan_code,"
+          }
+          ${
+            hasOnboardingChurchSizeCategory
+              ? "r.church_size_category,"
+              : "null::text as church_size_category,"
           }
           ${hasOnboardingTerms ? "r.terms_accepted_at, r.terms_version," : "null::timestamptz as terms_accepted_at, null::int as terms_version,"}
           ${
@@ -4903,6 +4989,31 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
         );
       }
 
+      const selectedPlatformTier = platformTierForOnboardingChurchSizeCategory(request.church_size_category);
+      if (selectedPlatformTier && (hasChurchPlatformFeeTier || hasChurchMessagingTier)) {
+        const updates = [];
+        const updateParams = [churchId];
+        let paramIndex = 2;
+        if (hasChurchPlatformFeeTier) {
+          updates.push(`platform_fee_tier = $${paramIndex++}`);
+          updateParams.push(selectedPlatformTier);
+        }
+        if (hasChurchMessagingTier) {
+          updates.push(`messaging_tier = $${paramIndex++}`);
+          updateParams.push(selectedPlatformTier);
+        }
+        if (updates.length) {
+          await t.none(
+            `
+            update churches
+            set ${updates.join(", ")}, updated_at = now()
+            where id = $1
+            `,
+            updateParams
+          );
+        }
+      }
+
       await ensureLaunchFunds(t, churchId, request.launch_funds);
 
       const adminFullName = overrideAdminFullName || normalize(request.admin_full_name);
@@ -5031,6 +5142,8 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           adminEmail: adminEmail || null,
           adminFullName: adminFullName || null,
           requestedJoinCode: request.requested_join_code || null,
+          churchSizeCategory: normalizeOnboardingChurchSizeCategory(request.church_size_category),
+          churchSizeCategoryLabel: onboardingChurchSizeCategoryLabel(request.church_size_category),
           payfastActivationRequested: false,
           payfastConnected: !!payfastActivation,
           subscriptionPlanCode: request.subscription_plan_code || "GROWTH_MONTHLY",
@@ -5062,6 +5175,26 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       });
     }
 
+    let subscriptionTrial = null;
+    const approvedPlanCode = normalizeOnboardingSubscriptionPlanCode(result?.meta?.subscriptionPlanCode);
+    if (result?.church?.id && approvedPlanCode !== "STARTER_FREE") {
+      try {
+        subscriptionTrial = await startChurchTrialSubscription({
+          churchId: result.church.id,
+          planCode: approvedPlanCode,
+          trialDays: DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
+          actorType: "SUPER",
+          actorId: req.superAdmin?.email || null,
+        });
+      } catch (err) {
+        if (err?.code === "SUBSCRIPTION_NOT_READY" || err?.code === "42P01" || err?.code === "42703") {
+          console.warn("[super/church-onboarding] trial start skipped", err?.message || err);
+        } else {
+          throw err;
+        }
+      }
+    }
+
     let email = null;
     if (result?.meta?.originalStatus && result.meta.originalStatus !== "approved") {
       try {
@@ -5071,6 +5204,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           churchName: result.church?.name,
           churchId: result.church?.id,
           joinCode: result.church?.joinCode,
+          churchSizeCategoryLabel: result.meta.churchSizeCategoryLabel,
           subscriptionPlanCode: result.meta.subscriptionPlanCode,
           paymentsActivationRequested: result.meta.paymentsActivationRequested,
           paymentSetupLabel: result.meta.paymentSetupLabel,
@@ -5095,7 +5229,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       },
     });
 
-    return res.json({ ...result, email });
+    return res.json({ ...result, email, subscriptionTrial });
   } catch (err) {
     if (isMemberCapacityLimitError(err)) return memberCapacityResponse(res, err);
     if (String(err?.code || "") === "PAYFAST_CREDENTIAL_ENCRYPTION_KEY_MISSING") {

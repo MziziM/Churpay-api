@@ -57,6 +57,32 @@ const PLATFORM_FEE_TIERS = Object.freeze([
     featureList: ["500+ members", "Everything in Growth", "Pledge tracking", "Section 18A", "Audit history", "Advanced exports", "Higher messaging", "Priority support"],
   },
 ]);
+const CHURCH_SIZE_CATEGORY_OPTIONS = Object.freeze([
+  {
+    code: "0_99",
+    label: "0-99 people",
+    detail: "Includes children, youth, and regular attendees.",
+    plan: "Starter",
+    price: "Free",
+    fee: "R2.50 + 1.5%",
+  },
+  {
+    code: "100_499",
+    label: "100-499 people",
+    detail: "For growing churches with more teams and admin needs.",
+    plan: "Growth",
+    price: "R499/mo or R4,990/yr",
+    fee: "R2.50 + 1.25%",
+  },
+  {
+    code: "500_PLUS",
+    label: "500+ people",
+    detail: "For large churches that need higher capacity and governance.",
+    plan: "Church+",
+    price: "R1,499/mo or R14,990/yr",
+    fee: "R2.50 + 1%",
+  },
+]);
 const DEFAULT_BOOK_DEMO_TIME_SLOTS = Object.freeze([
   "08:00",
   "08:30",
@@ -81,16 +107,39 @@ const DEFAULT_BOOK_DEMO_TIME_SLOTS = Object.freeze([
 ]);
 const ONBOARDING_GROWTH_PLAN_OPTIONS = Object.freeze([
   {
+    code: "STARTER_FREE",
+    sizeCategory: "0_99",
+    title: "Starter Free",
+    price: "Free",
+    note: "No trial needed. Keep Starter free for churches with 0-99 people.",
+  },
+  {
     code: "GROWTH_MONTHLY",
+    sizeCategory: "100_499",
     title: "Growth Monthly",
-    price: "R499 / month",
-    note: "Flexible monthly billing after your 30-day trial.",
+    price: "30-day Growth trial, then R499 / month",
+    note: "Flexible monthly billing after the trial.",
   },
   {
     code: "GROWTH_ANNUAL",
+    sizeCategory: "100_499",
     title: "Growth Annual",
-    price: "R4,990 / year",
+    price: "30-day Growth trial, then R4,990 / year",
     note: "Save R998 compared to monthly billing.",
+  },
+  {
+    code: "CHURCH_PLUS_MONTHLY",
+    sizeCategory: "500_PLUS",
+    title: "Church+ Monthly",
+    price: "30-day Church+ trial, then R1,499 / month",
+    note: "For 500+ member churches that need higher capacity and governance.",
+  },
+  {
+    code: "CHURCH_PLUS_ANNUAL",
+    sizeCategory: "500_PLUS",
+    title: "Church+ Annual",
+    price: "30-day Church+ trial, then R14,990 / year",
+    note: "Save R2,998 compared to monthly billing.",
   },
 ]);
 const ONBOARDING_LAUNCH_FUNDS = Object.freeze([
@@ -100,6 +149,15 @@ const ONBOARDING_LAUNCH_FUNDS = Object.freeze([
   { code: "missions", label: "Missions" },
   { code: "welfare", label: "Welfare" },
 ]);
+function normalizeOnboardingPlanCode(value) {
+  return ONBOARDING_GROWTH_PLAN_OPTIONS.some((plan) => plan.code === value) ? value : "GROWTH_MONTHLY";
+}
+
+function planCodeForChurchSizeCategory(category) {
+  if (category === "0_99") return "STARTER_FREE";
+  if (category === "500_PLUS") return "CHURCH_PLUS_MONTHLY";
+  return "GROWTH_MONTHLY";
+}
 const LANDING_NAV_SECTIONS = {
   giving: [
     { id: "products", label: "Products" },
@@ -3156,7 +3214,7 @@ function GrowthLandingPage() {
           ))}
         </div>
         <div className="home-v3-pricing-actions">
-          <Link to="/onboarding" className="btn btn-primary">Start 30-Day Growth Trial</Link>
+          <Link to="/onboarding" className="btn btn-primary">Start 30-Day Trial</Link>
           <p>30-day trial first. Paystack processing fees are separate.</p>
         </div>
       </section>
@@ -3180,7 +3238,7 @@ function GrowthLandingPage() {
         <div className="section home-v3-final-inner">
           <h2>Ready to run your church on one operating system?</h2>
           <div className="home-v3-final-actions">
-            <Link to="/onboarding" className="btn btn-primary">Start 30-Day Growth Trial</Link>
+            <Link to="/onboarding" className="btn btn-primary">Start 30-Day Trial</Link>
             <Link to="/book-demo" className="btn btn-ghost">Book a Demo</Link>
           </div>
           <p>One platform. Clear governance. Real growth visibility.</p>
@@ -3296,6 +3354,7 @@ function ChurchOnboardingPage() {
   const [adminEmailConfirm, setAdminEmailConfirm] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [adminPasswordConfirm, setAdminPasswordConfirm] = useState("");
+  const [churchSizeCategory, setChurchSizeCategory] = useState("");
   const [subscriptionPlanCode, setSubscriptionPlanCode] = useState("GROWTH_MONTHLY");
   const [activatePayments, setActivatePayments] = useState(true);
   const [settlementBankName, setSettlementBankName] = useState("");
@@ -3307,6 +3366,16 @@ function ChurchOnboardingPage() {
   const [confirmBankProofFreshness, setConfirmBankProofFreshness] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptCookies, setAcceptCookies] = useState(false);
+
+  useEffect(() => {
+    if (!churchSizeCategory) return;
+    setSubscriptionPlanCode((current) => {
+      const allowed = ONBOARDING_GROWTH_PLAN_OPTIONS.some(
+        (plan) => plan.code === current && plan.sizeCategory === churchSizeCategory
+      );
+      return allowed ? current : planCodeForChurchSizeCategory(churchSizeCategory);
+    });
+  }, [churchSizeCategory]);
 
   useEffect(() => {
     const normalizedChurchName = churchName.trim();
@@ -3371,7 +3440,16 @@ function ChurchOnboardingPage() {
     const normalizedAdminPhone = adminPhone.trim();
     const normalizedAdminEmail = adminEmail.trim().toLowerCase();
     const normalizedAdminEmailConfirm = adminEmailConfirm.trim().toLowerCase();
-    const normalizedSubscriptionPlanCode = subscriptionPlanCode === "GROWTH_ANNUAL" ? "GROWTH_ANNUAL" : "GROWTH_MONTHLY";
+    const normalizedChurchSizeCategory = CHURCH_SIZE_CATEGORY_OPTIONS.some((option) => option.code === churchSizeCategory)
+      ? churchSizeCategory
+      : "";
+    let normalizedSubscriptionPlanCode = normalizeOnboardingPlanCode(subscriptionPlanCode);
+    const planMatchesSize = ONBOARDING_GROWTH_PLAN_OPTIONS.some(
+      (plan) => plan.code === normalizedSubscriptionPlanCode && plan.sizeCategory === normalizedChurchSizeCategory
+    );
+    if (normalizedChurchSizeCategory && !planMatchesSize) {
+      normalizedSubscriptionPlanCode = planCodeForChurchSizeCategory(normalizedChurchSizeCategory);
+    }
     const normalizedSettlementBankName = settlementBankName.trim();
     const normalizedSettlementAccountName = settlementAccountName.trim();
     const normalizedSettlementAccountNumber = settlementAccountNumber.trim().replace(/\s+/g, "");
@@ -3402,6 +3480,10 @@ function ChurchOnboardingPage() {
     }
     if (!normalizedJoinCode) {
       setStatus({ type: "error", message: "Generated join code is required.", requestId: "" });
+      return;
+    }
+    if (!normalizedChurchSizeCategory) {
+      setStatus({ type: "error", message: "Choose the church size category, including children.", requestId: "" });
       return;
     }
     if (normalizedAdminEmail !== normalizedAdminEmailConfirm) {
@@ -3496,6 +3578,7 @@ function ChurchOnboardingPage() {
         adminEmailConfirm: normalizedAdminEmailConfirm,
         adminPassword,
         adminPasswordConfirm,
+        churchSizeCategory: normalizedChurchSizeCategory,
         subscriptionPlanCode: normalizedSubscriptionPlanCode,
         acceptTerms: true,
         acceptCookies: true,
@@ -3572,6 +3655,7 @@ function ChurchOnboardingPage() {
       setAdminEmailConfirm("");
       setAdminPassword("");
       setAdminPasswordConfirm("");
+      setChurchSizeCategory("");
       setSubscriptionPlanCode("GROWTH_MONTHLY");
       setActivatePayments(true);
       setSettlementBankName("");
@@ -3778,6 +3862,10 @@ function ChurchOnboardingPage() {
   const selectedLaunchFundLabels = ONBOARDING_LAUNCH_FUNDS
     .filter((fund) => launchFunds.includes(fund.code))
     .map((fund) => fund.label);
+  const selectedChurchSizeOption = CHURCH_SIZE_CATEGORY_OPTIONS.find((option) => option.code === churchSizeCategory) || null;
+  const availableSubscriptionPlanOptions = ONBOARDING_GROWTH_PLAN_OPTIONS.filter(
+    (plan) => churchSizeCategory && plan.sizeCategory === churchSizeCategory
+  );
   function toggleLaunchFund(code) {
     const normalized = String(code || "").toLowerCase();
     if (normalized === "general" || normalized === "tithe") return;
@@ -3889,6 +3977,38 @@ function ChurchOnboardingPage() {
                     <input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" required />
                     <small>Required. Upload a clean square PNG, JPG, or WEBP so your church can appear correctly in Churpay.</small>
                   </label>
+                </div>
+
+                <div className="vo-form-section">
+                  <div className="vo-section-head">
+                    <h3>Church size and pricing</h3>
+                    <p>Choose the category your church falls into. Count adults, youth, and children who are part of the church.</p>
+                  </div>
+                  <div className="onboarding-plan-grid vo-plan-grid">
+                    {CHURCH_SIZE_CATEGORY_OPTIONS.map((option) => {
+                      const checked = churchSizeCategory === option.code;
+                      return (
+                        <label key={option.code} className={`onboarding-plan-option vo-plan-option${checked ? " active" : ""}`}>
+                          <input
+                            type="radio"
+                            name="churchSizeCategory"
+                            value={option.code}
+                            checked={checked}
+                            required
+                            onChange={() => setChurchSizeCategory(option.code)}
+                          />
+                          <span className="onboarding-plan-title">{option.label}</span>
+                          <strong className="onboarding-plan-price">{option.plan} - {option.price}</strong>
+                          <span className="onboarding-plan-note">{option.detail} Platform fee: {option.fee}.</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {selectedChurchSizeOption ? (
+                    <p className="form-hint">
+                      Selected: {selectedChurchSizeOption.plan} ({selectedChurchSizeOption.price}) with {selectedChurchSizeOption.fee} Churpay platform fee.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="vo-form-section">
@@ -4043,11 +4163,13 @@ function ChurchOnboardingPage() {
 
                 <div className="vo-form-section">
                   <div className="vo-section-head">
-                    <h3>Growth plan after trial</h3>
-                    <p>Choose how the church should continue after the free 30-day trial ends.</p>
+                    <h3>Trial and billing</h3>
+                    <p>
+                      Starter stays free. Growth and Church+ include a 30-day trial before monthly or annual billing starts.
+                    </p>
                   </div>
                   <div className="onboarding-plan-grid vo-plan-grid">
-                    {ONBOARDING_GROWTH_PLAN_OPTIONS.map((plan) => {
+                    {availableSubscriptionPlanOptions.map((plan) => {
                       const checked = subscriptionPlanCode === plan.code;
                       return (
                         <label key={plan.code} className={`onboarding-plan-option vo-plan-option${checked ? " active" : ""}`}>
@@ -4065,6 +4187,9 @@ function ChurchOnboardingPage() {
                       );
                     })}
                   </div>
+                  {!availableSubscriptionPlanOptions.length ? (
+                    <p className="form-hint">Choose a church size above to see the correct trial and billing option.</p>
+                  ) : null}
                 </div>
 
                 <div className="vo-form-section">
@@ -4349,9 +4474,16 @@ function ChurchOnboardingPage() {
                         <p><strong>Church:</strong> {trackedRequest.churchName}</p>
                         <p><strong>Admin:</strong> {trackedRequest.adminFullName}</p>
                         <p>
-                          <strong>Selected Growth plan:</strong>{" "}
+                          <strong>Church size:</strong>{" "}
+                          {trackedRequest.churchSizeCategoryLabel ||
+                            CHURCH_SIZE_CATEGORY_OPTIONS.find((option) => option.code === trackedRequest.churchSizeCategory)?.label ||
+                            "Not captured"}
+                        </p>
+                        <p>
+                          <strong>Trial / billing:</strong>{" "}
                           {trackedRequest.subscriptionPlanLabel ||
-                            (trackedRequest.subscriptionPlanCode === "GROWTH_ANNUAL" ? "Growth Annual (R4,990/year)" : "Growth Monthly (R499/month)")}
+                            ONBOARDING_GROWTH_PLAN_OPTIONS.find((plan) => plan.code === trackedRequest.subscriptionPlanCode)?.price ||
+                            "Growth Monthly (R499/month)"}
                         </p>
                         <p>
                           <strong>Admin email verified:</strong>{" "}

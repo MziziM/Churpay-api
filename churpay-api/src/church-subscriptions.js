@@ -5,7 +5,12 @@ import { buildBrandedInfoEmail } from "./email-branding.js";
 export const CHURCH_SUBSCRIPTION_STATUSES = new Set(["TRIALING", "ACTIVE", "PAST_DUE", "GRACE", "SUSPENDED", "CANCELED"]);
 export const CHURCH_SUBSCRIPTION_ACCESS_LEVELS = new Set(["FULL", "LIMITED", "LOCKED"]);
 export const CHURCH_SUBSCRIPTION_BANNERS = new Set(["trial_ending", "payment_failed", "grace_ending", "locked"]);
-export const CHURCH_SUBSCRIPTION_PLAN_CODES = new Set(["GROWTH_MONTHLY", "GROWTH_ANNUAL"]);
+export const CHURCH_SUBSCRIPTION_PLAN_CODES = new Set([
+  "GROWTH_MONTHLY",
+  "GROWTH_ANNUAL",
+  "CHURCH_PLUS_MONTHLY",
+  "CHURCH_PLUS_ANNUAL",
+]);
 
 export const DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE = "GROWTH_MONTHLY";
 export const DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER = "paystack";
@@ -32,7 +37,35 @@ const PLAN_CONFIG = Object.freeze({
     interval: "year",
     recurringFrequency: 6,
   }),
+  CHURCH_PLUS_MONTHLY: Object.freeze({
+    code: "CHURCH_PLUS_MONTHLY",
+    legacyPlan: "churpay_church_plus_monthly_1499",
+    priceCents: 149900,
+    currency: "ZAR",
+    interval: "month",
+    recurringFrequency: 3,
+  }),
+  CHURCH_PLUS_ANNUAL: Object.freeze({
+    code: "CHURCH_PLUS_ANNUAL",
+    legacyPlan: "churpay_church_plus_annual_14990",
+    priceCents: 1499000,
+    currency: "ZAR",
+    interval: "year",
+    recurringFrequency: 6,
+  }),
 });
+
+function subscriptionPlanLabel(planCode) {
+  const code = normalizeChurchSubscriptionPlanCode(planCode);
+  if (code === "GROWTH_ANNUAL") return "Growth Annual";
+  if (code === "CHURCH_PLUS_MONTHLY") return "Church+ Monthly";
+  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ Annual";
+  return "Growth Monthly";
+}
+
+function subscriptionProductLabel(planCode) {
+  return normalizeChurchSubscriptionPlanCode(planCode).startsWith("CHURCH_PLUS") ? "ChurPay Church+" : "ChurPay Growth";
+}
 
 function isMissingSubscriptionTable(err) {
   return err?.code === "42P01" || err?.code === "42703";
@@ -173,8 +206,9 @@ async function buildGrowthSubscriptionConfirmationPayload({
   if (!to) return null;
 
   const plan = churchSubscriptionPlanConfig(planCode);
-  const planLabel = plan.code === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly";
-  const intervalLabel = plan.code === "GROWTH_ANNUAL" ? "year" : "month";
+  const planLabel = subscriptionPlanLabel(plan.code);
+  const productLabel = subscriptionProductLabel(plan.code);
+  const intervalLabel = plan.interval === "year" ? "year" : "month";
   const billedAmount = formatMoneyFromCents(
     Number.isFinite(Number(amountCents)) ? Number(amountCents) : Number(plan.priceCents || 0),
     currency || plan.currency || "ZAR"
@@ -182,10 +216,10 @@ async function buildGrowthSubscriptionConfirmationPayload({
   const periodEndsLabel = formatEmailDateTime(periodEnd);
   const reference = normalizeText(providerPaymentId, 120);
   const message = buildBrandedInfoEmail({
-    subject: `ChurPay Growth subscription confirmed (${planLabel})`,
+    subject: `${productLabel} subscription confirmed (${planLabel})`,
     recipientName: safeRecipientName || "Church admin",
-    headline: "Growth Subscription Confirmed",
-    intro: `Your ChurPay Growth subscription is active for ${normalizeText(church?.name || "your church", 160)}.`,
+    headline: `${productLabel.replace("ChurPay ", "")} Subscription Confirmed`,
+    intro: `Your ${productLabel} subscription is active for ${normalizeText(church?.name || "your church", 160)}.`,
     statusPill: "SUBSCRIPTION ACTIVE",
     details: [
       ["Plan", planLabel],
@@ -239,18 +273,19 @@ async function buildGrowthSubscriptionTrialEndingPayload({
 
   const plan = churchSubscriptionPlanConfig(planCode);
   const trialEndsLabel = formatEmailDateTime(trialEndsAt);
-  const planLabel = plan.code === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly";
+  const planLabel = subscriptionPlanLabel(plan.code);
+  const productLabel = subscriptionProductLabel(plan.code);
   const message = buildBrandedInfoEmail({
-    subject: "Your ChurPay Growth trial ends in 2 days",
+    subject: `Your ${productLabel} trial ends in 2 days`,
     recipientName: safeRecipientName || "Church admin",
-    headline: "Growth Trial Ending Soon",
-    intro: `${normalizeText(churchName || "Your church", 160)} has 2 days left on its ChurPay Growth trial.`,
+    headline: `${productLabel.replace("ChurPay ", "")} Trial Ending Soon`,
+    intro: `${normalizeText(churchName || "Your church", 160)} has 2 days left on its ${productLabel} trial.`,
     statusPill: "TRIAL ENDING",
     details: [
       ["Church", normalizeText(churchName || "Your church", 160)],
       ["Plan", planLabel],
       trialEndsLabel ? ["Trial ends", trialEndsLabel] : null,
-      ["Next step", "Subscribe before the trial ends to keep Growth tools active."],
+      ["Next step", `Subscribe before the trial ends to keep ${productLabel.replace("ChurPay ", "")} tools active.`],
     ].filter(Boolean),
     notes: ["No money is deducted while the church is still on trial."],
     actionLabel: "Open Admin Portal",
@@ -299,18 +334,19 @@ async function buildGrowthSubscriptionRenewalNoticePayload({
   if (!to) return null;
 
   const plan = churchSubscriptionPlanConfig(planCode);
-  const planLabel = plan.code === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly";
+  const planLabel = subscriptionPlanLabel(plan.code);
+  const productLabel = subscriptionProductLabel(plan.code);
   const renewalLabel = formatEmailDateTime(renewalAt);
   const billedAmount = formatMoneyFromCents(
     Number.isFinite(Number(amountCents)) ? Number(amountCents) : Number(plan.priceCents || 0),
     currency || plan.currency || "ZAR"
   );
-  const intervalLabel = plan.code === "GROWTH_ANNUAL" ? "year" : "month";
+  const intervalLabel = plan.interval === "year" ? "year" : "month";
   const message = buildBrandedInfoEmail({
-    subject: "Your ChurPay Growth renewal is coming up",
+    subject: `Your ${productLabel} renewal is coming up`,
     recipientName: safeRecipientName || "Church admin",
-    headline: "Growth Renewal Coming Up",
-    intro: `Your ChurPay Growth subscription for ${normalizeText(churchName || "your church", 160)} renews soon.`,
+    headline: `${productLabel.replace("ChurPay ", "")} Renewal Coming Up`,
+    intro: `Your ${productLabel} subscription for ${normalizeText(churchName || "your church", 160)} renews soon.`,
     statusPill: "RENEWAL UPCOMING",
     details: [
       ["Church", normalizeText(churchName || "Your church", 160)],
@@ -353,6 +389,8 @@ export function normalizeChurchSubscriptionPlanCode(raw) {
   if (CHURCH_SUBSCRIPTION_PLAN_CODES.has(key)) return key;
   if (key === "CHURPAY_GROWTH_MONTHLY_499" || key === "CHURCH_OPERATIONS_MONTHLY_499") return "GROWTH_MONTHLY";
   if (key === "CHURPAY_GROWTH_ANNUAL_4990") return "GROWTH_ANNUAL";
+  if (key === "CHURPAY_CHURCH_PLUS_MONTHLY_1499") return "CHURCH_PLUS_MONTHLY";
+  if (key === "CHURPAY_CHURCH_PLUS_ANNUAL_14990") return "CHURCH_PLUS_ANNUAL";
   return DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE;
 }
 
@@ -823,7 +861,11 @@ async function syncSubscriptionPlatformFeeTier(client, subscription) {
   const churchId = String(subscription?.churchId || "").trim();
   if (!churchId) return;
   const planCode = normalizeChurchSubscriptionPlanCode(subscription?.planCode);
-  const tierCode = planCode === "GROWTH_MONTHLY" || planCode === "GROWTH_ANNUAL" ? "GROWTH" : null;
+  const tierCode = planCode === "CHURCH_PLUS_MONTHLY" || planCode === "CHURCH_PLUS_ANNUAL"
+    ? "CHURCH_PLUS"
+    : planCode === "GROWTH_MONTHLY" || planCode === "GROWTH_ANNUAL"
+      ? "GROWTH"
+      : null;
   if (!tierCode) return;
   try {
     await client.none(
@@ -1637,7 +1679,12 @@ export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, not
           coalesce(c.operations_subscription_currency, 'ZAR') as "currency",
           coalesce(
             c.operations_subscription_price_cents,
-            case when s.plan_code = 'GROWTH_ANNUAL' then 499000 else 49900 end
+            case
+              when s.plan_code = 'CHURCH_PLUS_ANNUAL' then 1499000
+              when s.plan_code = 'CHURCH_PLUS_MONTHLY' then 149900
+              when s.plan_code = 'GROWTH_ANNUAL' then 499000
+              else 49900
+            end
           )::int as "amountCents",
           a."recipientEmail",
           a."recipientName"
@@ -1658,7 +1705,12 @@ export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, not
           coalesce(c.operations_subscription_currency, 'ZAR') as "currency",
           coalesce(
             c.operations_subscription_price_cents,
-            case when s.plan_code = 'GROWTH_ANNUAL' then 499000 else 49900 end
+            case
+              when s.plan_code = 'CHURCH_PLUS_ANNUAL' then 1499000
+              when s.plan_code = 'CHURCH_PLUS_MONTHLY' then 149900
+              when s.plan_code = 'GROWTH_ANNUAL' then 499000
+              else 49900
+            end
           )::int as "amountCents",
           a."recipientEmail",
           a."recipientName"

@@ -35,7 +35,18 @@ const ONBOARDING_JSON_LIMIT = String(process.env.ONBOARDING_JSON_LIMIT || "50mb"
 const onboardingJsonParser = express.json({ limit: ONBOARDING_JSON_LIMIT });
 const DEFAULT_BOOK_DEMO_NOTIFY_EMAIL = "super@churpay.com";
 const BOOK_DEMO_ACTIVE_STATUSES = new Set(["BOOKED", "CONFIRMED"]);
-const ONBOARDING_SUBSCRIPTION_PLAN_CODES = new Set(["GROWTH_MONTHLY", "GROWTH_ANNUAL"]);
+const ONBOARDING_SUBSCRIPTION_PLAN_CODES = new Set([
+  "STARTER_FREE",
+  "GROWTH_MONTHLY",
+  "GROWTH_ANNUAL",
+  "CHURCH_PLUS_MONTHLY",
+  "CHURCH_PLUS_ANNUAL",
+]);
+const ONBOARDING_CHURCH_SIZE_CATEGORIES = new Map([
+  ["0_99", "0-99 people (including children)"],
+  ["100_499", "100-499 people"],
+  ["500_PLUS", "500+ people"],
+]);
 const BOOK_DEMO_TIME_SLOTS = Object.freeze([
   "08:00",
   "08:30",
@@ -300,14 +311,46 @@ function normalizeBookDemoStatus(value) {
 
 function normalizeOnboardingSubscriptionPlanCode(value) {
   const key = normalize(value).toUpperCase();
+  if (key === "STARTER" || key === "STARTER_FREE" || key === "FREE") return "STARTER_FREE";
   if (key === "ANNUAL" || key === "YEARLY" || key === "GROWTH_ANNUAL") return "GROWTH_ANNUAL";
+  if (key === "CHURCH_PLUS_ANNUAL" || key === "CHURCHPLUS_ANNUAL") return "CHURCH_PLUS_ANNUAL";
+  if (key === "CHURCH_PLUS_MONTHLY" || key === "CHURCHPLUS_MONTHLY" || key === "CHURCH_PLUS") return "CHURCH_PLUS_MONTHLY";
   return "GROWTH_MONTHLY";
 }
 
 function onboardingSubscriptionPlanLabel(planCode) {
-  return normalizeOnboardingSubscriptionPlanCode(planCode) === "GROWTH_ANNUAL"
-    ? "Growth Annual (R4,990/year)"
-    : "Growth Monthly (R499/month)";
+  const code = normalizeOnboardingSubscriptionPlanCode(planCode);
+  if (code === "STARTER_FREE") return "Starter Free";
+  if (code === "GROWTH_ANNUAL") return "Growth Annual trial, then R4,990/year";
+  if (code === "CHURCH_PLUS_MONTHLY") return "Church+ trial, then R1,499/month";
+  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ trial, then R14,990/year";
+  return "Growth trial, then R499/month";
+}
+
+function onboardingSubscriptionPlanForChurchSize(category, planCode) {
+  const sizeCategory = normalizeOnboardingChurchSizeCategory(category);
+  const code = normalizeOnboardingSubscriptionPlanCode(planCode);
+  if (sizeCategory === "0_99") return "STARTER_FREE";
+  if (sizeCategory === "500_PLUS") {
+    return code === "CHURCH_PLUS_ANNUAL" ? "CHURCH_PLUS_ANNUAL" : "CHURCH_PLUS_MONTHLY";
+  }
+  return code === "GROWTH_ANNUAL" ? "GROWTH_ANNUAL" : "GROWTH_MONTHLY";
+}
+
+function normalizeOnboardingChurchSizeCategory(value) {
+  const key = normalize(value)
+    .toUpperCase()
+    .replace(/\+/g, "_PLUS")
+    .replace(/[\s-]+/g, "_");
+  if (key === "0_99" || key === "0_TO_99" || key === "STARTER") return "0_99";
+  if (key === "100_499" || key === "100_TO_499" || key === "GROWTH") return "100_499";
+  if (key === "500_PLUS" || key === "500_" || key === "CHURCH_PLUS" || key === "CHURCHPLUS") return "500_PLUS";
+  return "";
+}
+
+function onboardingChurchSizeCategoryLabel(value) {
+  const category = normalizeOnboardingChurchSizeCategory(value);
+  return ONBOARDING_CHURCH_SIZE_CATEGORIES.get(category) || "";
 }
 
 function resolveBookDemoRecipients() {
@@ -763,6 +806,10 @@ async function sendChurchOnboardingPendingReviewEmail({ requestId }) {
     "church_onboarding_requests",
     "subscription_plan_code"
   ).catch(() => false);
+  const hasOnboardingChurchSizeCategory = await hasColumn(
+    "church_onboarding_requests",
+    "church_size_category"
+  ).catch(() => false);
   const row = await db.oneOrNone(
     `
     select
@@ -775,6 +822,11 @@ async function sendChurchOnboardingPendingReviewEmail({ requestId }) {
         hasOnboardingSubscriptionPlan
           ? "subscription_plan_code as \"subscriptionPlanCode\""
           : `'GROWTH_MONTHLY'::text as "subscriptionPlanCode"`
+      },
+      ${
+        hasOnboardingChurchSizeCategory
+          ? "church_size_category as \"churchSizeCategory\""
+          : `null::text as "churchSizeCategory"`
       }
     from church_onboarding_requests
     where id = $1
@@ -800,6 +852,9 @@ async function sendChurchOnboardingPendingReviewEmail({ requestId }) {
     details: [
       ["Church", churchName || "Your church"],
       requestedJoinCode ? ["Requested join code", requestedJoinCode] : null,
+      onboardingChurchSizeCategoryLabel(row?.churchSizeCategory)
+        ? ["Church size", onboardingChurchSizeCategoryLabel(row?.churchSizeCategory)]
+        : null,
       ["Selected plan", onboardingSubscriptionPlanLabel(row?.subscriptionPlanCode)],
       ["Status", "Pending review"],
     ].filter(Boolean),
@@ -1768,9 +1823,13 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     const adminEmailConfirm = validateEmail(req.body?.adminEmailConfirm || req.body?.adminEmailConfirmation || req.body?.confirmAdminEmail);
     const adminPassword = typeof req.body?.adminPassword === "string" ? req.body.adminPassword : "";
     const adminPasswordConfirm = typeof req.body?.adminPasswordConfirm === "string" ? req.body.adminPasswordConfirm : "";
-    const subscriptionPlanCode = normalizeOnboardingSubscriptionPlanCode(
+    let subscriptionPlanCode = normalizeOnboardingSubscriptionPlanCode(
       req.body?.subscriptionPlanCode || req.body?.planCode || req.body?.growthPlanCode
     );
+    const churchSizeCategory = normalizeOnboardingChurchSizeCategory(
+      req.body?.churchSizeCategory || req.body?.churchMemberCategory || req.body?.memberCountCategory
+    );
+    subscriptionPlanCode = onboardingSubscriptionPlanForChurchSize(churchSizeCategory, subscriptionPlanCode);
     const paymentProvider = normalize(req.body?.paymentProvider).toLowerCase();
     const isPaystackOnboarding = paymentProvider === "paystack";
     // PayFast is retired. Keep legacy DB columns nullable/empty while all new onboarding uses Paystack.
@@ -1844,6 +1903,9 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     if (!adminEmailConfirm) {
       return res.status(400).json({ error: "adminEmailConfirm is required" });
     }
+    if (!churchSizeCategory) {
+      return res.status(400).json({ error: "churchSizeCategory is required" });
+    }
     if (adminEmail !== adminEmailConfirm) {
       return res.status(400).json({ error: "Admin email confirmation does not match" });
     }
@@ -1910,6 +1972,10 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       "church_onboarding_requests",
       "subscription_plan_code"
     ).catch(() => false);
+    const hasOnboardingChurchSizeCategory = await hasColumn(
+      "church_onboarding_requests",
+      "church_size_category"
+    ).catch(() => false);
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts").catch(() => false);
     const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
@@ -1926,6 +1992,9 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     }
     if (!(await supportsOnboardingEmailVerification())) {
       return res.status(503).json({ error: "Onboarding verification upgrade in progress. Please retry shortly." });
+    }
+    if (!hasOnboardingChurchSizeCategory) {
+      return res.status(503).json({ error: "Onboarding church size upgrade in progress. Please retry shortly." });
     }
     if (!hasOnboardingProfileDetails) {
       return res.status(503).json({ error: "Onboarding profile details upgrade in progress. Please retry shortly." });
@@ -2115,6 +2184,19 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         );
       }
 
+      if (hasOnboardingChurchSizeCategory) {
+        await t.none(
+          `
+          update church_onboarding_requests
+          set
+            church_size_category = $2,
+            updated_at = now()
+          where id = $1
+          `,
+          [inserted.id, churchSizeCategory]
+        );
+      }
+
       if (paystackConnectRequested && hasOnboardingBankAccounts) {
         await t.none(
           `
@@ -2210,6 +2292,8 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         pastorEmail,
         adminEmail,
         adminEmailVerified: false,
+        churchSizeCategory,
+        churchSizeCategoryLabel: onboardingChurchSizeCategoryLabel(churchSizeCategory),
         subscriptionPlanCode,
         subscriptionPlanLabel: onboardingSubscriptionPlanLabel(subscriptionPlanCode),
         payfastConnectRequested,
@@ -2503,6 +2587,10 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
       "church_onboarding_requests",
       "subscription_plan_code"
     ).catch(() => false);
+    const hasOnboardingChurchSizeCategory = await hasColumn(
+      "church_onboarding_requests",
+      "church_size_category"
+    ).catch(() => false);
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts").catch(() => false);
     const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_filename").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
@@ -2555,6 +2643,11 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
           hasOnboardingSubscriptionPlan
             ? 'subscription_plan_code as "subscriptionPlanCode",'
             : `'GROWTH_MONTHLY'::text as "subscriptionPlanCode",`
+        }
+        ${
+          hasOnboardingChurchSizeCategory
+            ? 'church_size_category as "churchSizeCategory",'
+            : 'null::text as "churchSizeCategory",'
         }
         coalesce(admin_email_verified, false) as "adminEmailVerified",
         admin_email_verified_at as "adminEmailVerifiedAt",
@@ -2635,6 +2728,8 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
         ...safeRow,
         subscriptionPlanCode: normalizeOnboardingSubscriptionPlanCode(row?.subscriptionPlanCode),
         subscriptionPlanLabel: onboardingSubscriptionPlanLabel(row?.subscriptionPlanCode),
+        churchSizeCategory: normalizeOnboardingChurchSizeCategory(row?.churchSizeCategory),
+        churchSizeCategoryLabel: onboardingChurchSizeCategoryLabel(row?.churchSizeCategory),
         payfastMerchantIdMasked: payfastMerchantId ? maskSecret(payfastMerchantId, { prefix: 3, suffix: 2 }) : "",
         paystackConnectRequested: Number(row?.bankAccountsCount || 0) > 0,
         verificationStatus: normalizeVerificationStatus(row.verificationStatus),

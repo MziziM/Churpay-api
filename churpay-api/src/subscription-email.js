@@ -46,8 +46,12 @@ export function buildGrowthSubscriptionConfirmationEmail({
   const plan = churchSubscriptionPlanConfig(planCode);
   const safeName = normalize(recipientName) || "Church admin";
   const safeChurchName = normalize(churchName) || "Your church";
-  const intervalLabel = plan.code === "GROWTH_ANNUAL" ? "year" : "month";
-  const planLabel = plan.code === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly";
+  const intervalLabel = plan.interval === "year" ? "year" : "month";
+  const isChurchPlus = String(plan.code || "").startsWith("CHURCH_PLUS");
+  const productLabel = isChurchPlus ? "ChurPay Church+" : "ChurPay Growth";
+  const planLabel = isChurchPlus
+    ? plan.interval === "year" ? "Church+ Annual" : "Church+ Monthly"
+    : plan.interval === "year" ? "Growth Annual" : "Growth Monthly";
   const billedAmount = formatMoneyFromCents(
     Number.isFinite(Number(amountCents)) ? Number(amountCents) : Number(plan.priceCents),
     currency || plan.currency
@@ -55,12 +59,12 @@ export function buildGrowthSubscriptionConfirmationEmail({
   const nextBillingDate = formatDateTime(periodEnd);
   const reference = normalize(paymentReference);
   const base = normalizeWebBaseUrl(webBaseUrl);
-  const subject = `ChurPay Growth subscription confirmed (${planLabel})`;
+  const subject = `${productLabel} subscription confirmed (${planLabel})`;
   return buildBrandedInfoEmail({
     subject,
     recipientName: safeName,
-    headline: "Growth Subscription Confirmed",
-    intro: `Your ChurPay Growth subscription is active for ${safeChurchName}.`,
+    headline: `${productLabel.replace("ChurPay ", "")} Subscription Confirmed`,
+    intro: `Your ${productLabel} subscription is active for ${safeChurchName}.`,
     statusPill: "SUBSCRIPTION ACTIVE",
     details: [
       ["Church", safeChurchName],

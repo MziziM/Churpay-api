@@ -3293,7 +3293,23 @@
       ? request.launchFunds.join(", ")
       : "general, tithe";
     const subscriptionPlan = request.subscriptionPlanLabel ||
-      (request.subscriptionPlanCode === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly");
+      (request.subscriptionPlanCode === "STARTER_FREE"
+        ? "Starter Free"
+        : request.subscriptionPlanCode === "GROWTH_ANNUAL"
+          ? "Growth Annual"
+          : request.subscriptionPlanCode === "CHURCH_PLUS_MONTHLY"
+            ? "Church+ Monthly"
+            : request.subscriptionPlanCode === "CHURCH_PLUS_ANNUAL"
+              ? "Church+ Annual"
+              : "Growth Monthly");
+    const churchSize = request.churchSizeCategoryLabel ||
+      (request.churchSizeCategory === "0_99"
+        ? "0-99 people (including children)"
+        : request.churchSizeCategory === "100_499"
+          ? "100-499 people"
+          : request.churchSizeCategory === "500_PLUS"
+            ? "500+ people"
+            : "-");
     const currentChurch = request.currentChurch && typeof request.currentChurch === "object" ? request.currentChurch : null;
     const currentPaystackStatus =
       request.currentPaystackStatus && typeof request.currentPaystackStatus === "object"
@@ -3405,6 +3421,7 @@
       appendMetaRow(churchOriginalTarget, "Pastor phone", request.pastorPhone || "-");
       appendMetaRow(churchOriginalTarget, "Pastor email", request.pastorEmail || "-");
       appendMetaRow(churchOriginalTarget, "Approved church ID", request.approvedChurchId || "-");
+      appendMetaRow(churchOriginalTarget, "Church size", churchSize);
       appendMetaRow(churchOriginalTarget, "Selected plan", subscriptionPlan);
       appendMetaRow(churchOriginalTarget, "Launch funds", launchFunds);
       appendMetaRow(
