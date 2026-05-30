@@ -9425,7 +9425,7 @@ function ChurchLifeScreen({ navigation, route }) {
     await loadChurchLife({ silent: true });
     const refreshed = await listChurchLifeHouseholdMemberCandidates({
       search: String(householdSearch || "").trim(),
-      allowEmpty: !String(householdSearch || "").trim(),
+      allowEmpty: false,
       includeAll: true,
       preferChildren: true,
       limit: 30,
@@ -9493,7 +9493,7 @@ function ChurchLifeScreen({ navigation, route }) {
     await loadChurchLife({ silent: true });
     const refreshed = await listChurchLifeHouseholdMemberCandidates({
       search: String(householdSearch || "").trim(),
-      allowEmpty: !String(householdSearch || "").trim(),
+      allowEmpty: false,
       includeAll: true,
       preferChildren: true,
       limit: 30,
@@ -10480,14 +10480,14 @@ function ChurchLifeScreen({ navigation, route }) {
                 onChange={(next) => setHouseholdRelationship(String(next || "CHILD"))}
               />
               <PrimaryButton
-                label={householdSearching ? "Loading..." : String(householdSearch || "").trim() ? "Search CRM" : "Load CRM list"}
+                label={householdSearching ? "Searching..." : "Search CRM"}
                 variant="secondary"
                 onPress={() => {
                   setError("");
                   setFeedback("");
-                  searchHouseholdMembers({ allowEmpty: true }).catch((err) => setError(err?.message || "Could not load CRM members."));
+                  searchHouseholdMembers({ allowEmpty: false }).catch((err) => setError(err?.message || "Could not search CRM members."));
                 }}
-                disabled={householdSearching || busy}
+                disabled={householdSearching || busy || !String(householdSearch || "").trim()}
               />
               {householdCandidates.length ? (
                 <View style={{ gap: spacing.sm }}>
@@ -11602,16 +11602,16 @@ function ChurchLifeScreen({ navigation, route }) {
                   onChange={(next) => setHouseholdRelationship(String(next || "CHILD"))}
                 />
                 <PrimaryButton
-                  label={householdSearching ? "Loading..." : String(householdSearch || "").trim() ? "Search CRM" : "Load CRM list"}
+                  label={householdSearching ? "Searching..." : "Search CRM"}
                   variant="secondary"
                   onPress={() => {
                     setError("");
                     setFeedback("");
-                    searchHouseholdMembers({ allowEmpty: true }).catch((err) =>
-                      setError(err?.message || "Could not load CRM members.")
+                    searchHouseholdMembers({ allowEmpty: false }).catch((err) =>
+                      setError(err?.message || "Could not search CRM members.")
                     );
                   }}
-                  disabled={householdSearching || busy}
+                  disabled={householdSearching || busy || !String(householdSearch || "").trim()}
                 />
 
                 {householdCandidates.length ? (
@@ -17923,17 +17923,24 @@ function AdminCheckInsScreen({ navigation, route }) {
   );
 
   const loadChildrenHouseholdRoster = useCallback(
-    async ({ parentRef = "", includeAll = true, announce = false, source = "HOUSEHOLD" } = {}) => {
+    async ({ parentRef = "", includeAll = false, announce = false, source = "HOUSEHOLD" } = {}) => {
       const ref = String(parentRef || "").trim();
       const rosterSource = ["WALK_IN", "HOUSEHOLD"].includes(String(source || "").trim().toUpperCase())
         ? String(source || "").trim().toUpperCase()
         : "HOUSEHOLD";
-      const shouldIncludeAll = rosterSource === "WALK_IN" ? true : includeAll || !ref;
+      const shouldIncludeAll = includeAll === true;
+      if (!ref && !shouldIncludeAll) {
+        setChildrenRosterMode(rosterSource);
+        setChildrenHousehold([]);
+        setSelectedHouseholdChildId("");
+        if (announce) setFeedback(rosterSource === "WALK_IN" ? "Enter a child or guardian name first." : "Search parent first.");
+        return { children: [] };
+      }
       setChildrenRosterLoading(true);
       try {
         const res = await getAdminChurchLifeChildrenHousehold({
-          parentRef: rosterSource === "WALK_IN" || shouldIncludeAll ? "" : ref,
-          includeAll: rosterSource === "WALK_IN" ? true : shouldIncludeAll,
+          parentRef: shouldIncludeAll ? "" : ref,
+          includeAll: shouldIncludeAll,
           limit: 500,
           source: rosterSource,
         });
@@ -17943,12 +17950,10 @@ function AdminCheckInsScreen({ navigation, route }) {
         setSelectedHouseholdChildId("");
         if (announce) {
           if (rosterSource === "WALK_IN") {
-            setFeedback(`Loaded ${rows.length} walk-in child record${rows.length === 1 ? "" : "s"}.`);
-          } else if (shouldIncludeAll) {
-            setFeedback(`Loaded ${rows.length} profiled child record${rows.length === 1 ? "" : "s"}.`);
+            setFeedback(rows.length ? `Found ${rows.length} match${rows.length === 1 ? "" : "es"}.` : "No matches.");
           } else {
             const parentLabel = formatPersonName(res?.parent?.fullName || res?.parent?.memberId || ref) || ref;
-            setFeedback(`Loaded ${rows.length} profiled child record${rows.length === 1 ? "" : "s"} for ${parentLabel}.`);
+            setFeedback(rows.length ? `Found ${rows.length} child${rows.length === 1 ? "" : "ren"} for ${parentLabel}.` : "No child profiles matched.");
           }
         }
         return res;
@@ -18044,7 +18049,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           tasks.push(
             loadChildrenHouseholdRoster({
               parentRef: childrenRosterMode === "WALK_IN" ? "" : childrenParentRef,
-              includeAll: childrenRosterMode === "WALK_IN" ? true : !String(childrenParentRef || "").trim(),
+              includeAll: false,
               source: childrenRosterMode,
             }).catch((err) => {
               if (isPermissionDeniedError(err)) {
@@ -18807,9 +18812,16 @@ function AdminCheckInsScreen({ navigation, route }) {
       const rosterSource = String(source || "HOUSEHOLD")
         .trim()
         .toUpperCase();
+      if (!ref) {
+        setChildrenRosterMode(rosterSource);
+        setChildrenHousehold([]);
+        setSelectedHouseholdChildId("");
+        setFeedback(rosterSource === "WALK_IN" ? "Enter a child or guardian name first." : "Search parent first.");
+        return;
+      }
       await loadChildrenHouseholdRoster({
-        parentRef: rosterSource === "WALK_IN" ? "" : ref,
-        includeAll: rosterSource === "WALK_IN" ? true : !ref,
+        parentRef: ref,
+        includeAll: false,
         announce: true,
         source: rosterSource,
       });
@@ -18938,7 +18950,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         tasks.push(
           loadChildrenHouseholdRoster({
             parentRef: childrenRosterMode === "WALK_IN" ? "" : childrenParentRef,
-            includeAll: childrenRosterMode === "WALK_IN" ? true : !String(childrenParentRef || "").trim(),
+            includeAll: false,
             source: childrenRosterMode,
           })
         );
@@ -21310,36 +21322,32 @@ function AdminCheckInsScreen({ navigation, route }) {
             <Card style={{ gap: spacing.md }}>
               <SectionTitle
                 title={childrenProfiledFlowActive ? "Profiled child" : "Walk-in child"}
-                subtitle={
-                  childrenProfiledFlowActive
-                    ? "Find a child profile, then check in."
-                    : "Add a new child or reuse a recent walk-in."
-                }
+                subtitle={childrenProfiledFlowActive ? "Search parent first." : "Add by name."}
               />
               {childrenProfiledFlowActive ? (
                 <>
                   <TextField
-                    label="Parent reference"
+                    label="Search parent"
                     value={childrenParentRef}
                     onChangeText={setChildrenParentRef}
-                    placeholder="Optional: member ID, phone, email, UUID, or parent name/surname"
+                    placeholder="Phone, email, member ID, or name"
                     autoCapitalize="none"
                   />
                   <View style={{ flexDirection: "row", gap: spacing.sm }}>
                     <View style={{ flex: 1 }}>
                       <PrimaryButton
-                        label={childrenRosterLoading && childrenRosterMode === "HOUSEHOLD" ? "Loading..." : "Load profiled children"}
+                        label={childrenRosterLoading && childrenRosterMode === "HOUSEHOLD" ? "Searching..." : "Search"}
                         variant="secondary"
                         onPress={() => {
                           void onFindChildrenHousehold("HOUSEHOLD");
                         }}
-                        disabled={childrenSubmitting || childrenRosterLoading}
+                        disabled={childrenSubmitting || childrenRosterLoading || !String(childrenParentRef || "").trim()}
                       />
                     </View>
                     {String(childrenParentRef || "").trim() ? (
                       <View style={{ flex: 1 }}>
                         <PrimaryButton
-                          label="Clear parent filter"
+                          label="Clear"
                           variant="ghost"
                           onPress={() => {
                             setChildrenParentRef("");
@@ -21356,14 +21364,8 @@ function AdminCheckInsScreen({ navigation, route }) {
                 </>
               ) : (
                 <>
-                  <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.md}>
-                    <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>Quick walk-in</Text>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                      Only the child&apos;s name is required if the adult does not know every detail yet.
-                    </Text>
-                  </Card>
                   <TextField
-                    label="Walk-in child name (no parent profile)"
+                    label="Child name"
                     value={walkInChildName}
                     onChangeText={(value) => {
                       setWalkInChildName(value);
@@ -21372,15 +21374,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     placeholder="e.g. Sipho Dlamini"
                   />
                   <PrimaryButton
-                    label={childrenRosterLoading && childrenRosterMode === "WALK_IN" ? "Loading..." : "Browse recent walk-ins"}
-                    variant="secondary"
-                    onPress={() => {
-                      void onFindChildrenHousehold("WALK_IN");
-                    }}
-                    disabled={childrenSubmitting || childrenRosterLoading}
-                  />
-                  <PrimaryButton
-                    label={walkInGuardianExpanded ? "Hide optional guardian details" : "Add optional guardian details"}
+                    label={walkInGuardianExpanded ? "Hide guardian" : "Add guardian"}
                     variant="ghost"
                     onPress={() => setWalkInGuardianExpanded((prev) => !prev)}
                     disabled={childrenSubmitting}
@@ -21409,28 +21403,20 @@ function AdminCheckInsScreen({ navigation, route }) {
                 </>
               )}
 
-              {(childrenProfiledRosterVisible || childrenWalkInRosterVisible) ? (
+              {childrenProfiledRosterVisible ? (
                 <>
                   <TextField
-                    label={childrenProfiledFlowActive ? "Find profiled child" : "Find recent walk-in"}
+                    label="Filter results"
                     value={childrenRosterSearch}
                     onChangeText={setChildrenRosterSearch}
-                    placeholder={
-                      childrenProfiledFlowActive ? "Find child, parent, or age group" : "Find walk-in child or guardian"
-                    }
+                    placeholder="Child, parent, or age group"
                   />
                   {selectedRosterChild ? (
                     <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                      {childrenProfiledFlowActive
-                        ? `Selected child: ${formatPersonName(selectedRosterChild?.childName || selectedRosterChild?.childMemberName || "Child")}`
-                        : `Selected recent walk-in: ${formatPersonName(selectedRosterChild?.childName || "Child")}`}
+                      {`Selected child: ${formatPersonName(selectedRosterChild?.childName || selectedRosterChild?.childMemberName || "Child")}`}
                     </Text>
                   ) : (
-                    <Body muted>
-                      {childrenProfiledFlowActive
-                        ? "Tap a profiled child card before checking in."
-                        : "Type a new child name or tap a recent walk-in card below."}
-                    </Body>
+                    <Body muted>Select a child.</Body>
                   )}
                   {filteredChildrenHousehold.length ? (
                     <View style={{ gap: spacing.sm }}>
@@ -21487,9 +21473,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 </Text>
               ) : (
                 <Body muted>
-                  {childrenProfiledFlowActive
-                    ? "Tap Load profiled children to browse names."
-                    : "Tap Browse recent walk-ins if you want to reuse a child from history."}
+                  {childrenProfiledFlowActive ? "Search parent to link a saved child." : "Enter the child name to check in."}
                 </Body>
               )}
 
@@ -21744,7 +21728,8 @@ function AdminCheckInsScreen({ navigation, route }) {
                   setWalkInChildName("");
                   setWalkInGuardianName("");
                   setWalkInGuardianPhone("");
-                  void onFindChildrenHousehold("HOUSEHOLD");
+                  setChildrenHousehold([]);
+                  setChildrenRosterMode("");
                 }
               }}
             />
@@ -21753,17 +21738,17 @@ function AdminCheckInsScreen({ navigation, route }) {
                 {
                   key: "PROFILED",
                   label: "Profiled child",
-                  meta: "Check in a child with an existing profile.",
+                  meta: "Search parent first.",
                 },
                 {
                   key: "WALK_IN",
                   label: "Walk-in child",
-                  meta: "Add a child by name only.",
+                  meta: "Add by name.",
                 },
                 {
                   key: "PICKUP",
                   label: "Pickup",
-                  meta: "View and check out children.",
+                  meta: "Open check-outs.",
                 },
               ].map((tile) => {
                 const active = childrenDeskFlow === tile.key;
@@ -21780,10 +21765,12 @@ function AdminCheckInsScreen({ navigation, route }) {
                         setWalkInChildName("");
                         setWalkInGuardianName("");
                         setWalkInGuardianPhone("");
-                        void onFindChildrenHousehold("HOUSEHOLD");
+                        setChildrenHousehold([]);
+                        setChildrenRosterMode("");
                       } else if (tile.key === "WALK_IN") {
                         setSelectedHouseholdChildId("");
-                        void onFindChildrenHousehold("WALK_IN");
+                        setChildrenHousehold([]);
+                        setChildrenRosterMode("");
                       }
                     }}
                     style={({ pressed }) => ({
