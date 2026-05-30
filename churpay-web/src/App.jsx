@@ -6,8 +6,8 @@ const ADMIN_PORTAL_URL = "https://api.churpay.com/admin/";
 const APP_LINK = (import.meta.env.VITE_APP_LINK || "").trim();
 const IOS_APP_LINK = (import.meta.env.VITE_IOS_APP_LINK || "").trim() || APP_LINK;
 const ANDROID_APP_LINK = (import.meta.env.VITE_ANDROID_APP_LINK || "").trim() || APP_LINK;
-const WHATSAPP_NUMBER_DISPLAY = "+27 63 092 8649";
-const WHATSAPP_LINK = "https://wa.me/27630928649?text=Hi%20Churpay%2C%20I%20want%20to%20onboard%20my%20church";
+const WHATSAPP_NUMBER_DISPLAY = "+27 60 870 6840";
+const WHATSAPP_LINK = "https://wa.me/27608706840?text=Hi%20Churpay%2C%20I%20want%20to%20onboard%20my%20church";
 const JOB_EMPLOYMENT_TYPE_LABELS = {
   FULL_TIME: "Full-time",
   PART_TIME: "Part-time",
