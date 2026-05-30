@@ -13529,13 +13529,12 @@ if (!isProduction) {
       if (!Number.isFinite(amt) || amt <= 0) {
         return res.status(400).json({ error: "Invalid amount" });
       }
-      const pricing = await buildFeeBreakdown(amt, churchId);
-
       fundId = typeof fundId === "string" ? fundId.trim() : fundId;
 
       const member = await loadMember(req.user.id);
       if (!member.church_id) return res.status(400).json({ error: "Join a church first" });
       const churchId = member.church_id;
+      const pricing = await buildFeeBreakdown(amt, churchId);
 
       if (!fundId) {
         return res.status(400).json({ error: "Missing fundId" });

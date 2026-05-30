@@ -12,6 +12,9 @@ const DEFAULT_MAX_LINK_HOURS = "48";
 const DEFAULT_MAX_LINK_USES = "1";
 const MEMBER_WORDMARK_SRC = "/assets/churpay-logo.png?v=20260509finalpng1";
 const GOOGLE_GSI_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
+const DEMO_MODE =
+  !import.meta.env.PROD &&
+  ["1", "true", "yes", "on"].includes(String(import.meta.env.VITE_DEMO_MODE || "").trim().toLowerCase());
 const GOOGLE_GSI_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
 const GOOGLE_MEMBER_AUTH_ENDPOINT = "/api/auth/google/member";
 const CHURCH_LIFE_ACCESS_REQUIRED_CODE = "CHURPAY_GROWTH_ACTIVE_REQUIRED";
@@ -1730,6 +1733,25 @@ export default function MemberPortalPage({ apiBase }) {
     setGiveError("");
 
     try {
+      if (DEMO_MODE) {
+        const json = await callAuthedApi("/api/simulate-payment", {
+          method: "POST",
+          body: {
+            fundId: selectedFundId,
+            amount,
+            channel: "web_demo",
+          },
+        });
+        setGiveMessage({
+          type: "success",
+          text: `Demo gift complete. Receipt ${json?.receipt?.reference || json?.paymentIntentId || "created"}.`,
+        });
+        setLatestCheckoutUrl("");
+        setActiveTab("history");
+        await Promise.all([refreshTransactions(), refreshFunds()]);
+        return;
+      }
+
       const json = await callAuthedApi("/api/payment-intents", {
         method: "POST",
         body: {
@@ -2779,6 +2801,7 @@ export default function MemberPortalPage({ apiBase }) {
             )}
           />
           {transactionsLoading ? <p className="form-hint">Loading history…</p> : null}
+          {giveMessage.text && giveMessage.type === "success" ? <p className="form-status success">{giveMessage.text}</p> : null}
           {transactionsError ? <p className="form-status error">{transactionsError}</p> : null}
           {!transactionsLoading && !transactions.length ? <p className="form-hint">No records yet.</p> : null}
 

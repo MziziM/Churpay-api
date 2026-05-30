@@ -14,6 +14,9 @@ const DEFAULT_RATE_LIMIT_WAIT_SECONDS = 15;
 const DEFAULT_API_BASE = "https://api.churpay.com/api";
 const inFlightGetRequests = new Map();
 let rateLimitBlockedUntil = 0;
+const DEMO_MODE =
+  process.env.NODE_ENV !== "production" &&
+  ["1", "true", "yes", "on"].includes(String(process.env.EXPO_PUBLIC_DEMO_MODE || "").trim().toLowerCase());
 
 let biometricModulesPromise = null;
 let authFailureHandler = null;
@@ -751,6 +754,9 @@ export function disconnectChurchPaystack() {
 }
 
 export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId } = {}) {
+  if (DEMO_MODE) {
+    return request("/simulate-payment", { method: "POST", body: { fundId, amount, channel: "mobile_demo" } });
+  }
   const body = { fundId, amount };
   if (saveCard) body.saveCard = true;
   if (useSavedCard) body.useSavedCard = true;
