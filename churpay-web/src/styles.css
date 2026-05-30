@@ -11613,6 +11613,7 @@ ul.vm-price-detail {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  position: relative;
   min-height: 44px;
   padding: 10px 14px;
   border: 1px solid var(--vm-line-strong);
@@ -11628,7 +11629,16 @@ ul.vm-price-detail {
 
 .vo-fund-pill input {
   position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   opacity: 0;
+  inset: auto;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  overflow: hidden;
   pointer-events: none;
 }
 
