@@ -3471,6 +3471,123 @@ html[data-theme="light"] .btn.danger {
   justify-content: flex-end;
 }
 
+#panel-operations.church-life-shell .operations-children-records-shell {
+  grid-template-columns: minmax(360px, 1.12fr) minmax(320px, 0.88fr);
+  align-items: start;
+}
+
+#panel-operations.church-life-shell .operations-children-card-list {
+  display: grid;
+  gap: 12px;
+  max-height: min(680px, 70vh);
+  overflow: auto;
+  padding: 2px 6px 2px 2px;
+  scrollbar-gutter: stable;
+}
+
+#panel-operations.church-life-shell .operations-child-record-card,
+#panel-operations.church-life-shell .operations-children-list-message {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+}
+
+#panel-operations.church-life-shell .operations-child-record-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+#panel-operations.church-life-shell .operations-child-record-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+
+#panel-operations.church-life-shell .operations-child-record-title {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+#panel-operations.church-life-shell .operations-child-record-title strong {
+  color: var(--text);
+  font-size: 0.98rem;
+  line-height: 1.18;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+#panel-operations.church-life-shell .operations-child-source-pill {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 4px 9px;
+  background: rgba(18, 171, 156, 0.12);
+  color: #0c6761;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#panel-operations.church-life-shell .operations-child-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#panel-operations.church-life-shell .operations-child-card-actions .btn {
+  min-height: 36px;
+  padding: 0 13px;
+  white-space: nowrap;
+}
+
+#panel-operations.church-life-shell .operations-child-record-details {
+  display: grid;
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr);
+  gap: 7px 12px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
+#panel-operations.church-life-shell .operations-child-record-details dt {
+  color: var(--text-soft);
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#panel-operations.church-life-shell .operations-child-record-details dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+#panel-operations.church-life-shell .operations-child-record-note {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-soft);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+#panel-operations.church-life-shell .operations-children-list-message {
+  padding: 18px;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+}
+
+html[data-theme="dark"] #panel-operations.church-life-shell .operations-child-source-pill {
+  background: rgba(95, 240, 223, 0.16);
+  color: #5ff0df;
+}
+
 #panel-operations.church-life-shell .operations-children-launch-head {
   margin-bottom: 0;
   align-items: flex-start;

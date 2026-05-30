@@ -16927,9 +16927,7 @@
 
     if (el.operationsChildrenBody) {
       if (!children.length) {
-        renderEmpty(
-          el.operationsChildrenBody,
-          5,
+        renderOperationsChildrenListMessage(
           childrenData?.unavailable && checkIns.length
               ? "Household child profiles are unavailable on this deploy. Use the current service roster on the right."
             : childrenData?.unavailable
@@ -16937,47 +16935,11 @@
               : "No household or walk-in child records yet."
         );
       } else if (!filteredChildren.length) {
-        renderEmpty(el.operationsChildrenBody, 5, "No child records match the current filters.");
+        renderOperationsChildrenListMessage("No child records match the current filters.");
       } else {
         renderRowsWithFragment(
           el.operationsChildrenBody,
-          filteredChildren.map((row) => {
-            const tr = document.createElement("tr");
-            const rowKey = operationsChildRowKey(row);
-            const canEdit = String(row?.source || "").toUpperCase() === "HOUSEHOLD" || isEditableWalkInChildRow(row);
-            tr.appendChild(createTableCell(row.childName || row.childMemberName || "Child"));
-            tr.appendChild(createTableCell(row.parentMemberName || row.parentName || "-"));
-            tr.appendChild(createTableCell(labelizeToken(row.source, "Unknown")));
-            tr.appendChild(createTableCell(formatDate(row.lastSeenAt || row.updatedAt || row.createdAt)));
-            const actionsTd = document.createElement("td");
-            actionsTd.className = "member-actions-cell";
-            const actions = document.createElement("div");
-            actions.className = "actions-cell";
-            const checkinBtn = document.createElement("button");
-            checkinBtn.className = "btn ghost";
-            checkinBtn.type = "button";
-            checkinBtn.dataset.childProfileAction = "checkin";
-            checkinBtn.dataset.id = rowKey;
-            checkinBtn.textContent = "Check in";
-            actions.appendChild(checkinBtn);
-            if (canEdit) {
-              const editBtn = document.createElement("button");
-              editBtn.className = "btn ghost";
-              editBtn.type = "button";
-              editBtn.dataset.childProfileAction = "edit";
-              editBtn.dataset.id = rowKey;
-              editBtn.textContent = "Edit";
-              actions.appendChild(editBtn);
-            } else {
-              const note = document.createElement("span");
-              note.className = "table-note";
-              note.textContent = "Use Add child profile to save this child.";
-              actions.appendChild(note);
-            }
-            actionsTd.appendChild(actions);
-            tr.appendChild(actionsTd);
-            return tr;
-          })
+          filteredChildren.map((row) => createOperationsChildRecordCard(row))
         );
       }
     }
@@ -17036,6 +16998,86 @@
       state.operationsDesk.kidsCheckInsError = String(checkinsData?.error || "").trim();
       renderOperationsDeskKidsPickupOptions();
     }
+  }
+
+  function renderOperationsChildrenListMessage(message) {
+    if (!el.operationsChildrenBody) return;
+    const wrapper = document.createElement("div");
+    wrapper.className = "operations-children-list-message";
+    wrapper.textContent = message || "No child records found.";
+    el.operationsChildrenBody.replaceChildren(wrapper);
+  }
+
+  function createOperationsChildRecordCard(row) {
+    const card = document.createElement("article");
+    card.className = "operations-child-record-card";
+    card.setAttribute("role", "listitem");
+
+    const rowKey = operationsChildRowKey(row);
+    if (rowKey) card.dataset.childKey = rowKey;
+
+    const source = String(row?.source || "").trim().toUpperCase();
+    const canEdit = source === "HOUSEHOLD" || isEditableWalkInChildRow(row);
+    const childName = row?.childName || row?.childMemberName || "Child";
+    const parentName = row?.parentMemberName || row?.parentName || "-";
+    const lastSeen = formatDate(row?.lastSeenAt || row?.updatedAt || row?.createdAt) || "-";
+
+    const head = document.createElement("div");
+    head.className = "operations-child-record-head";
+
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "operations-child-record-title";
+    const sourcePill = document.createElement("span");
+    sourcePill.className = "operations-child-source-pill";
+    sourcePill.textContent = labelizeToken(row.source, "Unknown");
+    const title = document.createElement("strong");
+    title.textContent = childName;
+    titleWrap.append(sourcePill, title);
+
+    const actions = document.createElement("div");
+    actions.className = "operations-child-card-actions";
+    const checkinBtn = document.createElement("button");
+    checkinBtn.className = "btn ghost";
+    checkinBtn.type = "button";
+    checkinBtn.dataset.childProfileAction = "checkin";
+    checkinBtn.dataset.id = rowKey;
+    checkinBtn.disabled = !rowKey;
+    checkinBtn.textContent = "Check in";
+    actions.appendChild(checkinBtn);
+    if (canEdit) {
+      const editBtn = document.createElement("button");
+      editBtn.className = "btn ghost";
+      editBtn.type = "button";
+      editBtn.dataset.childProfileAction = "edit";
+      editBtn.dataset.id = rowKey;
+      editBtn.disabled = !rowKey;
+      editBtn.textContent = "Edit";
+      actions.appendChild(editBtn);
+    }
+    head.append(titleWrap, actions);
+
+    const details = document.createElement("dl");
+    details.className = "operations-child-record-details";
+    const parentTerm = document.createElement("dt");
+    parentTerm.textContent = "Parent";
+    const parentValue = document.createElement("dd");
+    parentValue.textContent = parentName;
+    const lastSeenTerm = document.createElement("dt");
+    lastSeenTerm.textContent = "Last seen";
+    const lastSeenValue = document.createElement("dd");
+    lastSeenValue.textContent = lastSeen;
+    details.append(parentTerm, parentValue, lastSeenTerm, lastSeenValue);
+
+    card.append(head, details);
+
+    if (!canEdit) {
+      const note = document.createElement("p");
+      note.className = "operations-child-record-note";
+      note.textContent = "Save as a child profile when this walk-in becomes regular.";
+      card.appendChild(note);
+    }
+
+    return card;
   }
 
   function renderOperationsChildrenFocus(checkinsData, checkIns, checkedInCount, checkedOutCount) {
@@ -18655,7 +18697,7 @@
     if (currentView === "children") {
       if (el.operationsChildrenMeta) el.operationsChildrenMeta.textContent = "Loading children workspace...";
       if (el.operationsChildrenListMeta) el.operationsChildrenListMeta.textContent = "Loading child records...";
-      renderSkeletonRows(el.operationsChildrenBody, 5, 5);
+      renderOperationsChildrenListMessage("Loading child records...");
       renderSkeletonRows(el.operationsChildrenCheckinsBody, 5, 6);
 
       const [childrenData, checkinsData] = await Promise.all([
