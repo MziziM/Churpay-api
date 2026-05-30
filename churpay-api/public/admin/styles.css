@@ -3408,7 +3408,7 @@ html[data-theme="light"] .btn.danger {
 
 #panel-operations.church-life-shell .operations-children-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.72fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -3472,7 +3472,7 @@ html[data-theme="light"] .btn.danger {
 }
 
 #panel-operations.church-life-shell .operations-children-records-shell {
-  grid-template-columns: minmax(360px, 1.12fr) minmax(320px, 0.88fr);
+  grid-template-columns: minmax(520px, 1.35fr) minmax(360px, 0.85fr);
   align-items: start;
 }
 
