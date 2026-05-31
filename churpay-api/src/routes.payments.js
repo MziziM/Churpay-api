@@ -7257,9 +7257,9 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service }) {
       const whatsappResult = await dispatchMessage({
         churchId,
         memberPk: parentMemberPk,
-        templateKey: "pickup_code",
+        templateKey: "checkin_confirm",
         vars: {
-          churchName: service?.churchName || "your church",
+          churchName: "children desk",
           childName,
           pickupCode: pickupToken,
         },

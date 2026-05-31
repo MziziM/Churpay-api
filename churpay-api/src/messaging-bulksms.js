@@ -1,6 +1,7 @@
 import { MESSAGE_TEMPLATE_BODIES, isKnownMessageTemplateKey } from "./messaging-twilio.js";
 
 const BULKSMS_MESSAGES_URL = "https://api.bulksms.com/v1/messages";
+const BULKSMS_STATUS_SETTLE_MS = 4500;
 
 function normalizePhone(value) {
   const phone = String(value || "").trim().replace(/\s+/g, "");
@@ -21,6 +22,10 @@ function failure(error) {
     error: String(error?.message || error || "BulkSMS send failed"),
     conversationType: null,
   };
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function authHeader() {
@@ -71,9 +76,28 @@ export async function sendViaBulkSms({ to, template, vars = {} } = {}) {
       );
     }
     const first = Array.isArray(data) ? data[0] : data;
+    const messageId = first?.id || first?.message_id || null;
+    if (messageId) {
+      await sleep(BULKSMS_STATUS_SETTLE_MS);
+      const statusResponse = await fetch(`${BULKSMS_MESSAGES_URL}/${encodeURIComponent(messageId)}`, {
+        headers: { Authorization: authHeader() },
+      });
+      const statusText = await statusResponse.text();
+      let statusData = null;
+      try {
+        statusData = statusText ? JSON.parse(statusText) : null;
+      } catch {
+        statusData = statusText;
+      }
+      const statusType = String(statusData?.status?.type || "").trim().toUpperCase();
+      const statusId = String(statusData?.status?.id || "").trim();
+      if (statusResponse.ok && statusType === "FAILED") {
+        return failure(statusId || "BulkSMS failed after submission.");
+      }
+    }
     return {
       ok: true,
-      providerMessageId: first?.id || first?.message_id || null,
+      providerMessageId: messageId,
       error: null,
       conversationType: null,
     };
