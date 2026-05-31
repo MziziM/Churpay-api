@@ -285,6 +285,11 @@ const KIOSK_DEVICE_MODE_ROLE_MAP = Object.freeze({
 const CHURCH_LIFE_AUDIT_ACTIONS = new Set([
   "PROFILE_CREATED",
   "PROFILE_UPDATED",
+  "CHILD_CHECKIN_CREATED",
+  "CHILD_PICKUP_COMPLETED",
+  "CHILD_PICKUP_QR_INVALID",
+  "CHILD_PICKUP_QR_REUSED",
+  "CHILD_PICKUP_ALREADY_COMPLETED",
   "ATTENDANCE_AUTO_MARK",
   "ATTENDANCE_OVERRIDE",
   "CHECKIN_OVERRIDE",
@@ -304,6 +309,8 @@ const CHURCH_LIFE_AUDIT_ACTIONS = new Set([
 ]);
 const CHURCH_LIFE_AUDIT_ENTITY_TYPES = new Set([
   "MEMBER_PROFILE",
+  "CHILD_CHECKIN",
+  "CHILD_PICKUP_TOKEN",
   "ATTENDANCE_RECORD",
   "CHECKIN",
   "IMPORT_BATCH",
@@ -7155,6 +7162,15 @@ function normalizeChurchChildPickupToken(value) {
   return token;
 }
 
+function fingerprintChurchChildPickupToken(value) {
+  const token = normalizeChurchChildPickupToken(value);
+  if (!token) return { tokenLast4: null, tokenHash: null };
+  return {
+    tokenLast4: token.slice(-4),
+    tokenHash: crypto.createHash("sha256").update(token).digest("hex").slice(0, 16),
+  };
+}
+
 function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = {}) {
   const childDateOfBirth = formatDateIsoLike(row?.childDateOfBirth || row?.dateOfBirth);
   const childAge = calculateAgeFromDateOfBirth(childDateOfBirth);
@@ -7297,6 +7313,88 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service }) {
   }
 
   return notification;
+}
+
+async function notifyChurchChildPickupParent({ churchId, checkIn, collector = null, method = null } = {}) {
+  const parentMemberPk = String(checkIn?.parentMemberPk || "").trim();
+  if (!churchId || !UUID_REGEX.test(parentMemberPk)) return null;
+
+  const childName = formatChurchPersonName(checkIn?.childName) || "Your child";
+  const collectorName =
+    formatChurchPersonName(collector?.name || checkIn?.pickedUpParentName || checkIn?.parentName) || "an authorised collector";
+  const methodLabel = normalizeChurchChildCheckoutMethod(method || checkIn?.checkoutMethod || "PARENT", "PARENT");
+  const title = "Child picked up";
+  const body = `${childName} was picked up by ${collectorName}.`;
+
+  try {
+    return await createNotification({
+      churchId,
+      memberId: parentMemberPk,
+      type: "CHILD_PICKUP_COMPLETED",
+      title,
+      body,
+      data: {
+        source: "children_pickup",
+        churchId,
+        checkInId: checkIn?.id || null,
+        serviceId: checkIn?.serviceId || null,
+        serviceName: checkIn?.serviceName || null,
+        serviceDate: checkIn?.serviceDate || null,
+        childName,
+        checkedInAt: checkIn?.checkedInAt || null,
+        pickedUpAt: checkIn?.checkedOutAt || null,
+        pickedUpParentMemberPk: collector?.memberPk || checkIn?.pickedUpParentMemberPk || null,
+        pickedUpParentName: collectorName,
+        pickedUpParentRelationshipType: checkIn?.pickedUpParentRelationshipType || null,
+        pickupMethod: methodLabel,
+      },
+      sendPush: true,
+      sendWhatsApp: false,
+    });
+  } catch (err) {
+    console.error("[church-life/children-check-ins] pickup parent notify failed", err?.message || err);
+    return null;
+  }
+}
+
+async function writeChurchChildSecurityAudit({
+  churchId,
+  actorMemberId = null,
+  actorRole = null,
+  action,
+  checkIn = null,
+  token = null,
+  before = {},
+  after = {},
+  meta = {},
+} = {}) {
+  if (!churchId || !action) return false;
+  const tokenFingerprint = fingerprintChurchChildPickupToken(token || checkIn?.pickup?.token || checkIn?.pickupToken || "");
+  const childName = formatChurchPersonName(checkIn?.childName) || null;
+  const parentName = formatChurchPersonName(checkIn?.parentName) || null;
+  return writeChurchLifeAuditLog({
+    churchId,
+    actorMemberId,
+    actorRole,
+    action,
+    entityType: checkIn?.id ? "CHILD_CHECKIN" : "CHILD_PICKUP_TOKEN",
+    entityId: checkIn?.id || null,
+    entityRef: childName || (tokenFingerprint.tokenLast4 ? `pickup:${tokenFingerprint.tokenLast4}` : null),
+    before,
+    after,
+    meta: {
+      source: "children_security",
+      childName,
+      parentName,
+      serviceId: checkIn?.serviceId || null,
+      serviceName: checkIn?.serviceName || null,
+      checkedInAt: checkIn?.checkedInAt || null,
+      checkedOutAt: checkIn?.checkedOutAt || null,
+      tokenLast4: tokenFingerprint.tokenLast4,
+      tokenHash: tokenFingerprint.tokenHash,
+      ...normalizeAuditJson(meta),
+    },
+  });
 }
 
 function redactChurchMemberProfile(profile, access) {
@@ -30546,6 +30644,15 @@ router.post(
       });
 
       const normalized = normalizeChurchChildCheckInRow(saved, { includeParentContact: true });
+      await writeChurchChildSecurityAudit({
+        churchId,
+        actorMemberId: req.user?.id || null,
+        actorRole: req.user?.role || "teacher",
+        action: "CHILD_CHECKIN_CREATED",
+        checkIn: normalized,
+        after: { checkIn: normalized },
+        meta: { route: "admin/church-life/children-check-ins:create", method: checkInMethod },
+      });
       try {
         await notifyChurchChildCheckInParent({ churchId, checkIn: normalized, service });
       } catch (notifyErr) {
@@ -30675,11 +30782,40 @@ router.post(
       if (!churchId) return;
 
       const pickupToken = normalizeChurchChildPickupToken(req.body?.token || req.body?.qrPayload || req.body?.value);
-      if (!pickupToken) return res.status(400).json({ error: "Valid pickup token is required.", code: "INVALID_TOKEN" });
+      if (!pickupToken) {
+        await writeChurchChildSecurityAudit({
+          churchId,
+          actorMemberId: req.user?.id || null,
+          actorRole: req.user?.role || "teacher",
+          action: "CHILD_PICKUP_QR_INVALID",
+          token: req.body?.token || req.body?.qrPayload || req.body?.value || "",
+          meta: { route: "admin/church-life/children-check-ins:verify-pickup", reason: "INVALID_TOKEN" },
+        });
+        return res.status(400).json({ error: "Valid pickup token is required.", code: "INVALID_TOKEN" });
+      }
 
       const existing = await findChurchChildCheckInByPickupToken(churchId, pickupToken);
-      if (!existing) return res.status(409).json({ error: "Code not recognised.", code: "NOT_FOUND" });
+      if (!existing) {
+        await writeChurchChildSecurityAudit({
+          churchId,
+          actorMemberId: req.user?.id || null,
+          actorRole: req.user?.role || "teacher",
+          action: "CHILD_PICKUP_QR_INVALID",
+          token: pickupToken,
+          meta: { route: "admin/church-life/children-check-ins:verify-pickup", reason: "NOT_FOUND" },
+        });
+        return res.status(409).json({ error: "Code not recognised.", code: "NOT_FOUND" });
+      }
       if (existing.pickedUpTokenUsedAt) {
+        await writeChurchChildSecurityAudit({
+          churchId,
+          actorMemberId: req.user?.id || null,
+          actorRole: req.user?.role || "teacher",
+          action: "CHILD_PICKUP_QR_REUSED",
+          checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
+          token: pickupToken,
+          meta: { route: "admin/church-life/children-check-ins:verify-pickup", reason: "TOKEN_USED" },
+        });
         return res.status(409).json({
           error: "This code has been used — ask parent for new one.",
           code: "TOKEN_USED",
@@ -30687,6 +30823,15 @@ router.post(
         });
       }
       if (existing.checkedOutAt) {
+        await writeChurchChildSecurityAudit({
+          churchId,
+          actorMemberId: req.user?.id || null,
+          actorRole: req.user?.role || "teacher",
+          action: "CHILD_PICKUP_ALREADY_COMPLETED",
+          checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
+          token: pickupToken,
+          meta: { route: "admin/church-life/children-check-ins:verify-pickup", reason: "ALREADY_PICKED_UP" },
+        });
         return res.status(409).json({
           error: "This child has already been picked up.",
           code: "ALREADY_PICKED_UP",
@@ -30727,9 +30872,38 @@ router.post(
           collector?.name || null,
         ]
       );
-      if (!updated) return res.status(409).json({ error: "This code has been used — ask parent for new one.", code: "TOKEN_USED" });
+      if (!updated) {
+        await writeChurchChildSecurityAudit({
+          churchId,
+          actorMemberId: req.user?.id || null,
+          actorRole: req.user?.role || "teacher",
+          action: "CHILD_PICKUP_QR_REUSED",
+          checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
+          token: pickupToken,
+          meta: { route: "admin/church-life/children-check-ins:verify-pickup", reason: "UPDATE_CONFLICT" },
+        });
+        return res.status(409).json({ error: "This code has been used — ask parent for new one.", code: "TOKEN_USED" });
+      }
 
       const saved = await findChurchChildCheckInByPickupToken(churchId, pickupToken);
+      const normalizedSaved = normalizeChurchChildCheckInRow(saved, { includeParentContact: true });
+      await writeChurchChildSecurityAudit({
+        churchId,
+        actorMemberId: req.user?.id || null,
+        actorRole: req.user?.role || "teacher",
+        action: "CHILD_PICKUP_COMPLETED",
+        checkIn: normalizedSaved,
+        token: pickupToken,
+        before: { checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }) },
+        after: { checkIn: normalizedSaved },
+        meta: {
+          route: "admin/church-life/children-check-ins:verify-pickup",
+          method: "KIOSK",
+          collectorMemberPk: collector?.memberPk || null,
+          collectorName: collector?.name || null,
+        },
+      });
+      await notifyChurchChildPickupParent({ churchId, checkIn: normalizedSaved, collector, method: "KIOSK" });
       return res.json({
         ok: true,
         child: {
@@ -30780,6 +30954,14 @@ router.post(
       const existing = await findChurchChildCheckInRecord(churchId, checkInId);
       if (!existing) return res.status(404).json({ error: "Children check-in record not found." });
       if (existing.checkedOutAt) {
+        await writeChurchChildSecurityAudit({
+          churchId,
+          actorMemberId: req.user?.id || null,
+          actorRole: req.user?.role || "teacher",
+          action: "CHILD_PICKUP_ALREADY_COMPLETED",
+          checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
+          meta: { route: "admin/church-life/children-check-ins:pickup", reason: "CHILD_ALREADY_CHECKED_OUT" },
+        });
         return res.status(409).json({
           error: "Child is already checked out.",
           code: "CHILD_ALREADY_CHECKED_OUT",
@@ -30787,6 +30969,11 @@ router.post(
         });
       }
 
+      const collector = await resolveChurchChildPickupCollector(
+        churchId,
+        existing,
+        req.body?.collectorMemberPk || req.body?.collector || req.body?.parentMemberPk || existing.parentMemberPk
+      );
       const updated = await db.oneOrNone(
         `
         update church_children_checkins
@@ -30796,6 +30983,8 @@ router.post(
           checked_out_by_member_pk = $4,
           checked_out_by_role = $5,
           checkout_notes = $6,
+          picked_up_parent_member_pk = $7,
+          picked_up_parent_name = $8,
           updated_at = now()
         where id=$1 and church_id=$2 and checked_out_at is null
         returning id
@@ -30807,14 +30996,44 @@ router.post(
           req.user?.id || null,
           normalizeChurchStaffRole(req.user?.role || "teacher"),
           checkoutNotes,
+          collector?.memberPk || existing.parentMemberPk || null,
+          collector?.name || existing.parentName || null,
         ]
       );
-      if (!updated) return res.status(409).json({ error: "Child is already checked out." });
+      if (!updated) {
+        await writeChurchChildSecurityAudit({
+          churchId,
+          actorMemberId: req.user?.id || null,
+          actorRole: req.user?.role || "teacher",
+          action: "CHILD_PICKUP_ALREADY_COMPLETED",
+          checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
+          meta: { route: "admin/church-life/children-check-ins:pickup", reason: "UPDATE_CONFLICT" },
+        });
+        return res.status(409).json({ error: "Child is already checked out." });
+      }
 
       const saved = await findChurchChildCheckInRecord(churchId, checkInId);
+      const normalizedSaved = normalizeChurchChildCheckInRow(saved, { includeParentContact: true });
+      await writeChurchChildSecurityAudit({
+        churchId,
+        actorMemberId: req.user?.id || null,
+        actorRole: req.user?.role || "teacher",
+        action: "CHILD_PICKUP_COMPLETED",
+        checkIn: normalizedSaved,
+        before: { checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }) },
+        after: { checkIn: normalizedSaved },
+        meta: {
+          route: "admin/church-life/children-check-ins:pickup",
+          method: checkoutMethod,
+          collectorMemberPk: collector?.memberPk || existing.parentMemberPk || null,
+          collectorName: collector?.name || existing.parentName || null,
+          manualOverride: true,
+        },
+      });
+      await notifyChurchChildPickupParent({ churchId, checkIn: normalizedSaved, collector, method: checkoutMethod });
       return res.json({
         ok: true,
-        checkIn: normalizeChurchChildCheckInRow(saved, { includeParentContact: true }),
+        checkIn: normalizedSaved,
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -31085,6 +31304,15 @@ router.post(["/church-life/children-check-ins", "/church-life/children/check-ins
     });
 
     const normalized = normalizeChurchChildCheckInRow(saved, { includeParentContact: true });
+    await writeChurchChildSecurityAudit({
+      churchId,
+      actorMemberId: memberPk,
+      actorRole: req.user?.role || "member",
+      action: "CHILD_CHECKIN_CREATED",
+      checkIn: normalized,
+      after: { checkIn: normalized },
+      meta: { route: "church-life/children-check-ins:create", method: checkInMethod },
+    });
     try {
       await notifyChurchChildCheckInParent({ churchId, checkIn: normalized, service });
     } catch (notifyErr) {
@@ -31194,6 +31422,14 @@ router.post(
     const existing = await findChurchChildCheckInRecord(churchId, checkInId, { parentMemberPk: req.user.id });
     if (!existing) return res.status(404).json({ error: "Children check-in record not found." });
     if (existing.checkedOutAt) {
+      await writeChurchChildSecurityAudit({
+        churchId,
+        actorMemberId: req.user?.id || null,
+        actorRole: req.user?.role || "member",
+        action: "CHILD_PICKUP_ALREADY_COMPLETED",
+        checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
+        meta: { route: "church-life/children-check-ins:pickup", reason: "CHILD_ALREADY_CHECKED_OUT" },
+      });
       return res.status(409).json({
         error: "Child is already checked out.",
         code: "CHILD_ALREADY_CHECKED_OUT",
@@ -31253,12 +31489,43 @@ router.post(
         formatChurchPersonName(req.user?.fullName || req.user?.full_name || req.user?.memberId || "") || null,
       ]
     );
-    if (!updated) return res.status(409).json({ error: "Child is already checked out." });
+    if (!updated) {
+      await writeChurchChildSecurityAudit({
+        churchId,
+        actorMemberId: req.user?.id || null,
+        actorRole: req.user?.role || "member",
+        action: "CHILD_PICKUP_ALREADY_COMPLETED",
+        checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
+        meta: { route: "church-life/children-check-ins:pickup", reason: "UPDATE_CONFLICT" },
+      });
+      return res.status(409).json({ error: "Child is already checked out." });
+    }
 
     const saved = await findChurchChildCheckInRecord(churchId, checkInId, { parentMemberPk: req.user.id });
+    const normalizedSaved = normalizeChurchChildCheckInRow(saved, { includeParentContact: true });
+    const collector = {
+      memberPk: req.user.id,
+      name: formatChurchPersonName(req.user?.fullName || req.user?.full_name || req.user?.memberId || "") || null,
+    };
+    await writeChurchChildSecurityAudit({
+      churchId,
+      actorMemberId: req.user?.id || null,
+      actorRole: req.user?.role || "member",
+      action: "CHILD_PICKUP_COMPLETED",
+      checkIn: normalizedSaved,
+      before: { checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }) },
+      after: { checkIn: normalizedSaved },
+      meta: {
+        route: "church-life/children-check-ins:pickup",
+        method: checkoutMethod,
+        collectorMemberPk: collector.memberPk,
+        collectorName: collector.name,
+      },
+    });
+    await notifyChurchChildPickupParent({ churchId, checkIn: normalizedSaved, collector, method: checkoutMethod });
     return res.json({
       ok: true,
-      checkIn: normalizeChurchChildCheckInRow(saved, { includeParentContact: true }),
+      checkIn: normalizedSaved,
     });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {

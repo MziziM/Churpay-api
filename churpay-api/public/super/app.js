@@ -5455,7 +5455,7 @@
     const rows = Array.isArray(data.logs) ? data.logs : [];
 
     if (!rows.length) {
-      renderEmpty(el.auditBody, 3, "No audit logs available.");
+      renderEmpty(el.auditBody, 5, "No audit logs available.");
       return;
     }
 
@@ -5464,8 +5464,10 @@
       rows.map((row) => {
         const tr = document.createElement("tr");
         tr.appendChild(createTableCell(formatDate(row.createdAt)));
+        tr.appendChild(createTableCell(row.churchName || row.churchId || "-"));
         tr.appendChild(createTableCell(row.actor || "-"));
         tr.appendChild(createTableCell(row.action || "-"));
+        tr.appendChild(createTableCell(row.targetId || row.targetType || "-"));
         return tr;
       })
     );

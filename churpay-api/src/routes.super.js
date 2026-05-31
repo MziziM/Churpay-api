@@ -7649,13 +7649,52 @@ router.get("/audit-logs", requireSuperAdmin, async (req, res) => {
       `,
       [...params, limit, offset]
     );
+    let childSecurityRows = [];
+    try {
+      childSecurityRows = await db.manyOrNone(
+        `
+        select
+          ('church-life:' || l.id::text) as id,
+          coalesce(actor.full_name, actor.member_id, l.actor_role, 'church staff') as actor,
+          coalesce(l.actor_role, 'church') as "actorRole",
+          l.action,
+          l.entity_type as "targetType",
+          coalesce(l.entity_ref, l.entity_id::text) as "targetId",
+          l.church_id as "churchId",
+          ch.name as "churchName",
+          l.meta_json as metadata,
+          l.created_at as "createdAt"
+        from church_life_audit_logs l
+        left join churches ch on ch.id = l.church_id
+        left join members actor on actor.id = l.actor_member_id
+        where l.action in (
+          'CHILD_CHECKIN_CREATED',
+          'CHILD_PICKUP_COMPLETED',
+          'CHILD_PICKUP_QR_INVALID',
+          'CHILD_PICKUP_QR_REUSED',
+          'CHILD_PICKUP_ALREADY_COMPLETED'
+        )
+        order by l.created_at desc
+        limit $1
+        `,
+        [limit]
+      );
+    } catch (childAuditErr) {
+      if (childAuditErr?.code !== "42P01" && childAuditErr?.code !== "42703") {
+        console.error("[super/audit-logs] child security audit merge error", childAuditErr?.message || childAuditErr);
+      }
+    }
+    const mergedRows = [...rows, ...childSecurityRows]
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+      .slice(0, limit);
     return res.json({
-      logs: rows,
+      logs: mergedRows,
       meta: {
-        returned: rows.length,
+        returned: mergedRows.length,
         limit,
         offset,
         scope: isOwner ? "all" : "own",
+        childSecurityReturned: childSecurityRows.length,
       },
     });
   } catch (err) {
