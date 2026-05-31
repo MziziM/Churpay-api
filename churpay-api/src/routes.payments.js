@@ -7446,7 +7446,7 @@ async function notifyChurchChildPickupParent({ churchId, checkIn, collector = nu
       const whatsappResult = await dispatchMessage({
         churchId,
         memberPk: recipient.memberPk,
-        templateKey: "pickup_collected",
+        templateKey: "pickup_collected_notice",
         vars: {
           churchName,
           childName,

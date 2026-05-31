@@ -11,6 +11,7 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   prayer_reply: "UTILITY",
   checkin_confirm: "UTILITY",
   pickup_collected: "UTILITY",
+  pickup_collected_notice: "UTILITY",
   pickup_ready: "UTILITY",
   pickup_code: "UTILITY",
   otp_code: "AUTH",
@@ -30,6 +31,8 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   checkin_confirm: "Hi {{firstName}}, your {{churchName}} check-in is confirmed.",
   pickup_collected:
     "Hi {{firstName}}, ChurPay confirms {{childName}} was picked up from {{churchName}} by {{collectorName}}. Time: {{pickupTime}}.",
+  pickup_collected_notice:
+    "Hi {{firstName}}, this is a ChurPay child safety notice. {{childName}} has been picked up from the kids desk by {{collectorName}} at {{pickupTime}}. If this was not expected, please contact your church immediately.",
   pickup_ready: "Hi {{firstName}}, your child pickup QR is ready in ChurPay. Open the app and show it at the kids desk.",
   pickup_code: "Hi {{firstName}}, your ChurPay pickup code is {{pickupCode}}. Show it at the kids desk.",
   otp_code: "Your ChurPay code is {{code}}.",
