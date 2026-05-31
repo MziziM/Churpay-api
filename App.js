@@ -9554,6 +9554,45 @@ function ChurchLifeScreen({ navigation, route }) {
       checkInMethod: "PARENT",
     });
     const serviceName = String(response?.service?.serviceName || selectedService?.serviceName || selectedService?.name || "").trim();
+    const savedCheckIn = response?.checkIn || {};
+    const pickup = response?.pickup || savedCheckIn?.pickup || {};
+    const savedCheckInId = String(savedCheckIn?.id || savedCheckIn?.checkInId || response?.checkInId || "").trim();
+    if (savedCheckInId || pickup?.token || pickup?.qrPayload) {
+      const activePickupItem = {
+        checkinId: savedCheckInId,
+        householdChildId: childId,
+        childName: savedCheckIn?.childName || childLabel,
+        checkedInAt: savedCheckIn?.checkedInAt || new Date().toISOString(),
+        serviceName: serviceName || "Service",
+        roomName: savedCheckIn?.campusName || savedCheckIn?.campusCode || "",
+        pickup,
+      };
+      setActiveChildrenPickupItems((prev) => {
+        const rows = Array.isArray(prev) ? prev : [];
+        const withoutCurrent = rows.filter((item) => {
+          const itemCheckInId = String(item?.checkinId || item?.id || "").trim();
+          const itemChildId = String(item?.householdChildId || "").trim();
+          if (savedCheckInId && itemCheckInId === savedCheckInId) return false;
+          return itemChildId !== childId;
+        });
+        return [activePickupItem, ...withoutCurrent];
+      });
+      if (savedCheckInId) {
+        setChildrenCheckIns((prev) => {
+          const rows = Array.isArray(prev) ? prev : [];
+          const normalizedCheckIn = {
+            ...savedCheckIn,
+            id: savedCheckInId,
+            householdChildId: childId,
+            childName: savedCheckIn?.childName || childLabel,
+            status: savedCheckIn?.status || "CHECKED_IN",
+            checkedInAt: savedCheckIn?.checkedInAt || activePickupItem.checkedInAt,
+            serviceName: serviceName || savedCheckIn?.serviceName || "Service",
+          };
+          return [normalizedCheckIn, ...rows.filter((item) => String(item?.id || "") !== savedCheckInId)];
+        });
+      }
+    }
     setFeedback(`${childLabel} checked in${serviceName ? ` for ${serviceName}` : ""}.`);
     await loadChurchLife({ silent: true });
   };
@@ -9877,16 +9916,20 @@ function ChurchLifeScreen({ navigation, route }) {
                     String(item?.status || "").toUpperCase() !== "CHECKED_OUT"
                 )
               : null;
+            const activePickupForChild = childId
+              ? activeChildrenPickupItems.find((item) => String(item?.householdChildId || "") === childId)
+              : null;
+            const isCheckedIn = Boolean(activeChildCheckIn || activePickupForChild);
             return (
               <Card key={String(child?.id || childLabel)} style={{ gap: spacing.sm }} padding={spacing.md}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
                   <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{childLabel}</Text>
-                  <StatusChip label={activeChildCheckIn ? "CHECKED IN" : "READY"} active />
+                  <StatusChip label={isCheckedIn ? "CHECKED IN" : "READY"} active />
                 </View>
                 <PrimaryButton
-                  label={activeChildCheckIn ? "Checked in" : "Check in child"}
+                  label={isCheckedIn ? "Checked in" : "Check in child"}
                   onPress={() => performAction(() => submitHouseholdChildCheckIn(child))}
-                  disabled={busy || !childId || !selectedService?.id || !!activeChildCheckIn}
+                  disabled={busy || !childId || !selectedService?.id || isCheckedIn}
                 />
               </Card>
             );
@@ -10475,6 +10518,10 @@ function ChurchLifeScreen({ navigation, route }) {
                             String(item?.status || "").toUpperCase() !== "CHECKED_OUT"
                         )
                       : null;
+                    const activePickupForChild = childId
+                      ? activeChildrenPickupItems.find((item) => String(item?.householdChildId || "") === childId)
+                      : null;
+                    const isCheckedIn = Boolean(activeChildCheckIn || activePickupForChild);
                     return (
                       <Card key={String(child?.id || childLabel)} style={{ gap: spacing.xs }} padding={spacing.sm}>
                         <Text style={{ color: palette.text, fontWeight: "700" }}>{childLabel}</Text>
@@ -10500,9 +10547,9 @@ function ChurchLifeScreen({ navigation, route }) {
                         ) : (
                           <View style={{ gap: spacing.xs }}>
                             <PrimaryButton
-                              label={activeChildCheckIn ? "Checked in" : "Check in"}
+                              label={isCheckedIn ? "Checked in" : "Check in"}
                               onPress={() => performAction(() => submitHouseholdChildCheckIn(child))}
-                              disabled={busy || !childId || !selectedService?.id || !!activeChildCheckIn}
+                              disabled={busy || !childId || !selectedService?.id || isCheckedIn}
                             />
                             <View style={{ flexDirection: "row", gap: spacing.xs }}>
                             <PrimaryButton
@@ -10847,6 +10894,13 @@ function ChurchLifeScreen({ navigation, route }) {
               ) : null}
             </View>
           </View>
+
+          {(activeChildrenPickupItems.length || householdChildren.length) ? (
+            <View style={{ gap: spacing.md }}>
+              {renderActiveChildrenPickupCards()}
+              {renderHouseholdChildrenCheckInCards()}
+            </View>
+          ) : null}
 
           <View style={{ gap: spacing.md }}>
             <Text
@@ -11611,6 +11665,10 @@ function ChurchLifeScreen({ navigation, route }) {
                               String(item?.status || "").toUpperCase() !== "CHECKED_OUT"
                           )
                         : null;
+                      const activePickupForChild = childId
+                        ? activeChildrenPickupItems.find((item) => String(item?.householdChildId || "") === childId)
+                        : null;
+                      const isCheckedIn = Boolean(activeChildCheckIn || activePickupForChild);
                       return (
                         <Card key={String(child?.id || `${childLabel}-${child?.createdAt || ""}`)} style={{ gap: spacing.xs }} padding={spacing.sm}>
                           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
@@ -11654,9 +11712,9 @@ function ChurchLifeScreen({ navigation, route }) {
                           ) : (
                             <View style={{ gap: spacing.xs }}>
                               <PrimaryButton
-                                label={activeChildCheckIn ? "Checked in" : "Check in"}
+                                label={isCheckedIn ? "Checked in" : "Check in"}
                                 onPress={() => performAction(() => submitHouseholdChildCheckIn(child))}
-                                disabled={busy || !childId || !selectedService?.id || !!activeChildCheckIn}
+                                disabled={busy || !childId || !selectedService?.id || isCheckedIn}
                               />
                               <View style={{ flexDirection: "row", gap: spacing.xs }}>
                               <PrimaryButton
