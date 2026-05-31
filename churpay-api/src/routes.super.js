@@ -6120,15 +6120,33 @@ function serializeSuperPayout(row = {}) {
 }
 
 const SUPER_PAYOUT_MONEY_SELECT = `
-  coalesce(sum(coalesce(tx.platform_fee_amount,0)), 0)::numeric(14,2) as "platformFeeAmount",
   coalesce(
-    nullif(sum(coalesce(tx.amount_gross, tx.amount, 0)), 0),
     nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric / 100,
+    nullif(sum(
+      case
+        when coalesce(tx.church_net_amount, tx.amount, 0) > 0 and cpt.amount_share_zar is not null
+          then coalesce(tx.amount_gross, tx.amount, 0) * least(1, greatest(0, cpt.amount_share_zar / coalesce(tx.church_net_amount, tx.amount, 0)))
+        else coalesce(tx.amount_gross, tx.amount, 0)
+      end
+    ), 0),
     p.net_to_church_amount,
     p.amount_zar,
     0
   )::numeric(14,2) as "grossProcessedAmount",
-  coalesce(sum(coalesce(tx.payfast_fee_amount,0)), 0)::numeric(14,2) as "providerFeeAmount"
+  coalesce(sum(
+    case
+      when coalesce(tx.church_net_amount, tx.amount, 0) > 0 and cpt.amount_share_zar is not null
+        then coalesce(tx.platform_fee_amount,0) * least(1, greatest(0, cpt.amount_share_zar / coalesce(tx.church_net_amount, tx.amount, 0)))
+      else coalesce(tx.platform_fee_amount,0)
+    end
+  ), 0)::numeric(14,2) as "platformFeeAmount",
+  coalesce(sum(
+    case
+      when coalesce(tx.church_net_amount, tx.amount, 0) > 0 and cpt.amount_share_zar is not null
+        then coalesce(tx.payfast_fee_amount,0) * least(1, greatest(0, cpt.amount_share_zar / coalesce(tx.church_net_amount, tx.amount, 0)))
+      else coalesce(tx.payfast_fee_amount,0)
+    end
+  ), 0)::numeric(14,2) as "providerFeeAmount"
 `;
 
 router.get("/payouts/anomalies", requireSuperAdmin, async (_req, res) => {
