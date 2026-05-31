@@ -28539,6 +28539,7 @@ router.get(
         includeInactive,
         limit,
       });
+      const children = rows.filter((row) => isChildrenChurchEligibleHouseholdRow(row));
 
       return res.json({
         ok: true,
@@ -28547,8 +28548,8 @@ router.get(
           memberId: parent.memberId || null,
           fullName: parent.fullName || null,
         },
-        children: rows.map(normalizeChurchHouseholdChildRow),
-        meta: { includeInactive, limit, returned: rows.length },
+        children: children.map(normalizeChurchHouseholdChildRow),
+        meta: { includeInactive, limit, returned: children.length },
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -29059,10 +29060,11 @@ router.get("/church-life/household/children", requireAuth, requireChurchGrowthAc
       includeInactive,
       limit,
     });
+    const children = rows.filter((row) => isChildrenChurchEligibleHouseholdRow(row));
     return res.json({
       ok: true,
-      children: rows.map(normalizeChurchHouseholdChildRow),
-      meta: { includeInactive, limit, returned: rows.length },
+      children: children.map(normalizeChurchHouseholdChildRow),
+      meta: { includeInactive, limit, returned: children.length },
     });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {
@@ -30350,6 +30352,9 @@ router.post(
           break;
         }
         if (!child || child.active === false) return res.status(404).json({ error: "Child profile not found or inactive." });
+        if (!isChildrenChurchEligibleHouseholdRow(child)) {
+          return res.status(400).json({ error: "Selected household member is not a child profile.", code: "NOT_CHILD_PROFILE" });
+        }
 
         parentMemberPk = child.parentMemberPk;
         parentMemberId = child.parentMemberId || null;
@@ -30905,6 +30910,9 @@ router.post(["/church-life/children-check-ins", "/church-life/children/check-ins
 
     const child = await findChurchHouseholdChildById(churchId, householdChildId);
     if (!child || child.active === false) return res.status(404).json({ error: "Child profile not found or inactive." });
+    if (!isChildrenChurchEligibleHouseholdRow(child)) {
+      return res.status(400).json({ error: "Selected household member is not a child profile.", code: "NOT_CHILD_PROFILE" });
+    }
     if (String(child.parentMemberPk || "") !== memberPk) {
       return res.status(403).json({ error: "This child is not linked to your My Children list." });
     }

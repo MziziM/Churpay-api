@@ -9113,7 +9113,11 @@ function ChurchLifeScreen({ navigation, route }) {
       setVolunteerSchedules(Array.isArray(volunteerSchedulesRes?.schedules) ? volunteerSchedulesRes.schedules : []);
       setPrayerRequests(Array.isArray(prayersRes?.prayerRequests) ? prayersRes.prayerRequests : []);
       setChildrenCheckIns(Array.isArray(childrenRes?.checkIns) ? childrenRes.checkIns : []);
-      setHouseholdChildren(Array.isArray(householdRes?.children) ? householdRes.children : []);
+      setHouseholdChildren(
+        Array.isArray(householdRes?.children)
+          ? householdRes.children.filter((child) => isChildrenChurchRosterProfile(child))
+          : []
+      );
       setFamilyRelationships(Array.isArray(familyRes?.relationships) ? familyRes.relationships : []);
       setActiveChildrenPickupItems(Array.isArray(activeChildrenPickupRes?.items) ? activeChildrenPickupRes.items : []);
     } catch (err) {
