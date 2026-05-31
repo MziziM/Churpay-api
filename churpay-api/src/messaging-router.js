@@ -56,12 +56,15 @@ async function loadMember(churchId, memberPk) {
       m.phone,
       m.email,
       coalesce(p.whatsapp_number, m.phone) as "whatsappNumber",
-      coalesce(p.whatsapp_consent, false) as "whatsappConsent",
+      coalesce(p.whatsapp_consent, mmc.whatsapp_opt_in, false) as "whatsappConsent",
       exists (
         select 1 from push_tokens pt
         where pt.member_id = m.id and pt.revoked_at is null
       ) as "hasPushToken"
     from members m
+    left join member_message_consent mmc
+      on mmc.member_id = m.id
+     and mmc.church_id = m.church_id
     left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
     where m.id=$1 and m.church_id=$2
     limit 1

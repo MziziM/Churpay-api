@@ -7217,6 +7217,64 @@ function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = 
   };
 }
 
+async function notifyChurchChildCheckInParent({ churchId, checkIn, service }) {
+  const parentMemberPk = String(checkIn?.parentMemberPk || "").trim();
+  if (!churchId || !UUID_REGEX.test(parentMemberPk)) return null;
+
+  const childName = formatChurchPersonName(checkIn?.childName) || "Your child";
+  const serviceName = String(checkIn?.serviceName || service?.serviceName || service?.name || "").trim();
+  const pickupToken = normalizeChurchChildPickupToken(checkIn?.pickup?.token || checkIn?.pickupToken || "");
+  const pickupQrPayload = checkIn?.pickup?.qrPayload || checkIn?.pickupTokenQrPayload || (pickupToken ? buildChurchChildPickupQrPayload(pickupToken) : "");
+  const title = "Child checked in";
+  const body = serviceName
+    ? `${childName} was checked in for ${serviceName}. Show the pickup QR when collecting.`
+    : `${childName} was checked in. Show the pickup QR when collecting.`;
+
+  const notification = await createNotification({
+    churchId,
+    memberId: parentMemberPk,
+    type: "CHILD_CHECKIN_CREATED",
+    title,
+    body,
+    data: {
+      source: "children_checkin",
+      churchId,
+      checkInId: checkIn?.id || null,
+      serviceId: checkIn?.serviceId || service?.id || null,
+      serviceName: serviceName || null,
+      serviceDate: checkIn?.serviceDate || service?.serviceDate || null,
+      childName,
+      checkedInAt: checkIn?.checkedInAt || null,
+      pickupToken: pickupToken || null,
+      pickupQrPayload: pickupQrPayload || null,
+    },
+    sendPush: true,
+    sendWhatsApp: false,
+  });
+
+  if (pickupToken) {
+    try {
+      await dispatchMessage({
+        churchId,
+        memberPk: parentMemberPk,
+        templateKey: "pickup_code",
+        vars: {
+          churchName: service?.churchName || "your church",
+          childName,
+          pickupCode: pickupToken,
+        },
+        preferredChannels: ["WHATSAPP"],
+        title,
+        body,
+      });
+    } catch (messageErr) {
+      console.error("[church-life/children-check-ins] pickup whatsapp failed", messageErr?.message || messageErr);
+    }
+  }
+
+  return notification;
+}
+
 function redactChurchMemberProfile(profile, access) {
   const out = { ...profile };
   if (!hasChurchLifePermission(access, "profiles.consent.read")) {
@@ -30463,9 +30521,16 @@ router.post(
         actorId: req.user?.id || null,
       });
 
+      const normalized = normalizeChurchChildCheckInRow(saved, { includeParentContact: true });
+      try {
+        await notifyChurchChildCheckInParent({ churchId, checkIn: normalized, service });
+      } catch (notifyErr) {
+        console.error("[admin/church-life/children-check-ins] parent notify failed", notifyErr?.message || notifyErr);
+      }
+
       return res.status(201).json({
         ok: true,
-        checkIn: normalizeChurchChildCheckInRow(saved, { includeParentContact: true }),
+        checkIn: normalized,
         pickup: {
           token: normalizeChurchChildPickupToken(saved?.pickupToken || pickupToken),
           qrPayload: saved?.pickupTokenQrPayload || pickupTokenQrPayload,
@@ -30996,6 +31061,12 @@ router.post(["/church-life/children-check-ins", "/church-life/children/check-ins
     });
 
     const normalized = normalizeChurchChildCheckInRow(saved, { includeParentContact: true });
+    try {
+      await notifyChurchChildCheckInParent({ churchId, checkIn: normalized, service });
+    } catch (notifyErr) {
+      console.error("[church-life/children-check-ins] parent notify failed", notifyErr?.message || notifyErr);
+    }
+
     const token = normalized?.pickup?.token || normalizeChurchChildPickupToken(saved?.pickupToken || pickupToken);
     return res.status(201).json({
       ok: true,
