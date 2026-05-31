@@ -7254,7 +7254,7 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service }) {
 
   if (pickupToken) {
     try {
-      await dispatchMessage({
+      const whatsappResult = await dispatchMessage({
         churchId,
         memberPk: parentMemberPk,
         templateKey: "pickup_code",
@@ -7267,8 +7267,32 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service }) {
         title,
         body,
       });
+      if (!whatsappResult?.ok) {
+        console.error("[church-life/children-check-ins] pickup whatsapp not sent", whatsappResult?.reason || "unknown");
+      }
     } catch (messageErr) {
       console.error("[church-life/children-check-ins] pickup whatsapp failed", messageErr?.message || messageErr);
+    }
+
+    try {
+      const smsResult = await dispatchMessage({
+        churchId,
+        memberPk: parentMemberPk,
+        templateKey: "pickup_code",
+        vars: {
+          churchName: service?.churchName || "your church",
+          childName,
+          pickupCode: pickupToken,
+        },
+        preferredChannels: ["SMS"],
+        title,
+        body,
+      });
+      if (!smsResult?.ok) {
+        console.error("[church-life/children-check-ins] pickup sms not sent", smsResult?.reason || "unknown");
+      }
+    } catch (messageErr) {
+      console.error("[church-life/children-check-ins] pickup sms failed", messageErr?.message || messageErr);
     }
   }
 
