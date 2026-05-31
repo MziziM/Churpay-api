@@ -7320,14 +7320,27 @@ async function notifyChurchChildPickupParent({ churchId, checkIn, collector = nu
   if (!churchId || !UUID_REGEX.test(parentMemberPk)) return null;
 
   const childName = formatChurchPersonName(checkIn?.childName) || "Your child";
+  const churchName = String(checkIn?.churchName || checkIn?.serviceName || "children desk").trim() || "children desk";
   const collectorName =
     formatChurchPersonName(collector?.name || checkIn?.pickedUpParentName || checkIn?.parentName) || "an authorised collector";
   const methodLabel = normalizeChurchChildCheckoutMethod(method || checkIn?.checkoutMethod || "PARENT", "PARENT");
   const title = "Child picked up";
   const body = `${childName} was picked up by ${collectorName}.`;
+  const pickedUpAt = checkIn?.checkedOutAt || new Date().toISOString();
+  const pickupTime = pickedUpAt
+    ? new Date(pickedUpAt).toLocaleString("en-ZA", {
+        timeZone: "Africa/Johannesburg",
+        year: "numeric",
+        month: "short",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
 
+  let notification = null;
   try {
-    return await createNotification({
+    notification = await createNotification({
       churchId,
       memberId: parentMemberPk,
       type: "CHILD_PICKUP_COMPLETED",
@@ -7353,8 +7366,31 @@ async function notifyChurchChildPickupParent({ churchId, checkIn, collector = nu
     });
   } catch (err) {
     console.error("[church-life/children-check-ins] pickup parent notify failed", err?.message || err);
-    return null;
   }
+
+  try {
+    const whatsappResult = await dispatchMessage({
+      churchId,
+      memberPk: parentMemberPk,
+      templateKey: "pickup_collected",
+      vars: {
+        churchName,
+        childName,
+        collectorName,
+        pickupTime,
+      },
+      preferredChannels: ["WHATSAPP"],
+      title,
+      body,
+    });
+    if (!whatsappResult?.ok) {
+      console.error("[church-life/children-check-ins] pickup completed whatsapp not sent", whatsappResult?.reason || "unknown");
+    }
+  } catch (messageErr) {
+    console.error("[church-life/children-check-ins] pickup completed whatsapp failed", messageErr?.message || messageErr);
+  }
+
+  return notification;
 }
 
 async function writeChurchChildSecurityAudit({

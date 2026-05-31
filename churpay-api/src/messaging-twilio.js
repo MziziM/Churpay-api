@@ -10,6 +10,7 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   giving_receipt: "UTILITY",
   prayer_reply: "UTILITY",
   checkin_confirm: "UTILITY",
+  pickup_collected: "UTILITY",
   pickup_ready: "UTILITY",
   pickup_code: "UTILITY",
   otp_code: "AUTH",
@@ -27,6 +28,8 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   giving_receipt: "Hi {{firstName}}, {{churchName}} received your gift of {{amount}}. Thank you.",
   prayer_reply: "Hi {{firstName}}, {{churchName}} replied to your prayer request: {{reply}}",
   checkin_confirm: "Hi {{firstName}}, your {{churchName}} check-in is confirmed.",
+  pickup_collected:
+    "Hi {{firstName}}, ChurPay confirms {{childName}} was picked up from {{churchName}} by {{collectorName}}. Time: {{pickupTime}}.",
   pickup_ready: "Hi {{firstName}}, your child pickup QR is ready in ChurPay. Open the app and show it at the kids desk.",
   pickup_code: "Hi {{firstName}}, your ChurPay pickup code is {{pickupCode}}. Show it at the kids desk.",
   otp_code: "Your ChurPay code is {{code}}.",

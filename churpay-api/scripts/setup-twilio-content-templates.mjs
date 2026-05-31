@@ -23,6 +23,9 @@ const VARIABLE_EXAMPLES = Object.freeze({
   eventName: "Family Day",
   amount: "R100.00",
   reply: "We are praying with you.",
+  childName: "Boteng",
+  collectorName: "Mzwakhe Mzizi",
+  pickupTime: "31 May 2026, 10:30",
   pickupCode: "1234",
   code: "123456",
 });
