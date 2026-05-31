@@ -7315,9 +7315,79 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service }) {
   return notification;
 }
 
-async function notifyChurchChildPickupParent({ churchId, checkIn, collector = null, method = null } = {}) {
+async function listChurchChildPickupNotificationRecipients(churchId, checkIn) {
   const parentMemberPk = String(checkIn?.parentMemberPk || "").trim();
-  if (!churchId || !UUID_REGEX.test(parentMemberPk)) return null;
+  const childMemberPk = String(checkIn?.childMemberPk || "").trim();
+  if (!churchId || (!UUID_REGEX.test(parentMemberPk) && !UUID_REGEX.test(childMemberPk))) return [];
+
+  try {
+    const rows = await db.manyOrNone(
+      `
+      with candidate_ids as (
+        select $2::uuid as member_pk
+        where $2::uuid is not null
+        union
+        select fr.related_member_pk
+        from church_family_relationships fr
+        where fr.church_id = $1
+          and $3::uuid is not null
+          and fr.member_pk = $3::uuid
+          and fr.relationship_type in ('PARENT', 'MOTHER', 'FATHER', 'GUARDIAN', 'STEP_PARENT')
+          and fr.active is not false
+        union
+        select fr.related_member_pk
+        from church_family_relationships fr
+        where fr.church_id = $1
+          and $2::uuid is not null
+          and fr.member_pk = $2::uuid
+          and fr.relationship_type in ('SPOUSE', 'PARENT', 'MOTHER', 'FATHER', 'GUARDIAN')
+          and fr.active is not false
+        union
+        select fr.member_pk
+        from church_family_relationships fr
+        where fr.church_id = $1
+          and $2::uuid is not null
+          and fr.related_member_pk = $2::uuid
+          and fr.relationship_type in ('SPOUSE', 'PARENT', 'MOTHER', 'FATHER', 'GUARDIAN')
+          and fr.active is not false
+      )
+      select distinct
+        m.id as "memberPk",
+        m.member_id as "memberId",
+        m.full_name as "fullName",
+        m.phone,
+        m.email
+      from candidate_ids c
+      join members m on m.id = c.member_pk and m.church_id = $1
+      where coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+      order by m.full_name asc nulls last, m.created_at asc
+      limit 8
+      `,
+      [
+        churchId,
+        UUID_REGEX.test(parentMemberPk) ? parentMemberPk : null,
+        UUID_REGEX.test(childMemberPk) ? childMemberPk : null,
+      ]
+    );
+    return rows
+      .map((row) => ({
+        memberPk: row.memberPk || null,
+        memberId: row.memberId || null,
+        name: formatChurchPersonName(row.fullName || row.memberId) || null,
+      }))
+      .filter((row) => UUID_REGEX.test(String(row.memberPk || "")));
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") {
+      console.error("[church-life/children-check-ins] pickup recipient lookup failed", err?.message || err);
+    }
+    return UUID_REGEX.test(parentMemberPk)
+      ? [{ memberPk: parentMemberPk, memberId: checkIn?.parentMemberId || null, name: formatChurchPersonName(checkIn?.parentName) || null }]
+      : [];
+  }
+}
+
+async function notifyChurchChildPickupParent({ churchId, checkIn, collector = null, method = null } = {}) {
+  if (!churchId) return null;
 
   const childName = formatChurchPersonName(checkIn?.childName) || "Your child";
   const churchName = String(checkIn?.churchName || checkIn?.serviceName || "children desk").trim() || "children desk";
@@ -7338,59 +7408,68 @@ async function notifyChurchChildPickupParent({ churchId, checkIn, collector = nu
       })
     : "";
 
-  let notification = null;
-  try {
-    notification = await createNotification({
-      churchId,
-      memberId: parentMemberPk,
-      type: "CHILD_PICKUP_COMPLETED",
-      title,
-      body,
-      data: {
-        source: "children_pickup",
+  const recipients = await listChurchChildPickupNotificationRecipients(churchId, checkIn);
+  const notifications = [];
+  for (const recipient of recipients) {
+    try {
+      const notification = await createNotification({
         churchId,
-        checkInId: checkIn?.id || null,
-        serviceId: checkIn?.serviceId || null,
-        serviceName: checkIn?.serviceName || null,
-        serviceDate: checkIn?.serviceDate || null,
-        childName,
-        checkedInAt: checkIn?.checkedInAt || null,
-        pickedUpAt: checkIn?.checkedOutAt || null,
-        pickedUpParentMemberPk: collector?.memberPk || checkIn?.pickedUpParentMemberPk || null,
-        pickedUpParentName: collectorName,
-        pickedUpParentRelationshipType: checkIn?.pickedUpParentRelationshipType || null,
-        pickupMethod: methodLabel,
-      },
-      sendPush: true,
-      sendWhatsApp: false,
-    });
-  } catch (err) {
-    console.error("[church-life/children-check-ins] pickup parent notify failed", err?.message || err);
-  }
-
-  try {
-    const whatsappResult = await dispatchMessage({
-      churchId,
-      memberPk: parentMemberPk,
-      templateKey: "pickup_collected",
-      vars: {
-        churchName,
-        childName,
-        collectorName,
-        pickupTime,
-      },
-      preferredChannels: ["WHATSAPP"],
-      title,
-      body,
-    });
-    if (!whatsappResult?.ok) {
-      console.error("[church-life/children-check-ins] pickup completed whatsapp not sent", whatsappResult?.reason || "unknown");
+        memberId: recipient.memberPk,
+        type: "CHILD_PICKUP_COMPLETED",
+        title,
+        body,
+        data: {
+          source: "children_pickup",
+          churchId,
+          checkInId: checkIn?.id || null,
+          serviceId: checkIn?.serviceId || null,
+          serviceName: checkIn?.serviceName || null,
+          serviceDate: checkIn?.serviceDate || null,
+          childName,
+          checkedInAt: checkIn?.checkedInAt || null,
+          pickedUpAt: checkIn?.checkedOutAt || null,
+          pickedUpParentMemberPk: collector?.memberPk || checkIn?.pickedUpParentMemberPk || null,
+          pickedUpParentName: collectorName,
+          pickedUpParentRelationshipType: checkIn?.pickedUpParentRelationshipType || null,
+          pickupMethod: methodLabel,
+          notifiedMemberPk: recipient.memberPk,
+        },
+        sendPush: true,
+        sendWhatsApp: false,
+      });
+      notifications.push(notification);
+    } catch (err) {
+      console.error("[church-life/children-check-ins] pickup parent notify failed", err?.message || err);
     }
-  } catch (messageErr) {
-    console.error("[church-life/children-check-ins] pickup completed whatsapp failed", messageErr?.message || messageErr);
+
+    try {
+      const whatsappResult = await dispatchMessage({
+        churchId,
+        memberPk: recipient.memberPk,
+        templateKey: "pickup_collected",
+        vars: {
+          churchName,
+          childName,
+          collectorName,
+          pickupTime,
+        },
+        preferredChannels: ["WHATSAPP"],
+        title,
+        body,
+      });
+      if (!whatsappResult?.ok) {
+        console.error(
+          "[church-life/children-check-ins] pickup completed whatsapp not sent",
+          recipient.memberPk,
+          whatsappResult?.reason || "unknown"
+        );
+      }
+    } catch (messageErr) {
+      console.error("[church-life/children-check-ins] pickup completed whatsapp failed", messageErr?.message || messageErr);
+    }
   }
 
-  return notification;
+  return notifications[0] || null;
 }
 
 async function writeChurchChildSecurityAudit({
