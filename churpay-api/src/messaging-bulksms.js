@@ -1,7 +1,7 @@
 import { MESSAGE_TEMPLATE_BODIES, isKnownMessageTemplateKey } from "./messaging-twilio.js";
 
 const BULKSMS_MESSAGES_URL = "https://api.bulksms.com/v1/messages";
-const BULKSMS_STATUS_SETTLE_MS = 4500;
+const BULKSMS_STATUS_SETTLE_MS = Number(process.env.BULKSMS_STATUS_SETTLE_MS || 10000);
 
 function normalizePhone(value) {
   const phone = String(value || "").trim().replace(/\s+/g, "");
@@ -91,8 +91,9 @@ export async function sendViaBulkSms({ to, template, vars = {} } = {}) {
       }
       const statusType = String(statusData?.status?.type || "").trim().toUpperCase();
       const statusId = String(statusData?.status?.id || "").trim();
+      const statusSubtype = String(statusData?.status?.subtype || "").trim();
       if (statusResponse.ok && statusType === "FAILED") {
-        return failure(statusId || "BulkSMS failed after submission.");
+        return failure(statusId || statusSubtype || "BulkSMS failed after submission.");
       }
     }
     return {
