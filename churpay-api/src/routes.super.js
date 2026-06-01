@@ -3205,8 +3205,28 @@ router.put("/churches/:churchId/bank-accounts", requireSuperOwner, async (req, r
     if (primaryCount === 0) normalized[0].isPrimary = true;
 
     const result = await db.tx(async (t) => {
-      const exists = await t.oneOrNone("select id from churches where id=$1", [churchId]);
+      const exists = await t.oneOrNone("select id, name from churches where id=$1", [churchId]);
       if (!exists) return { notFound: true };
+
+      const mismatch = normalized
+        .map((account) =>
+          validateChurchSettlementAccountName({
+            churchName: exists.name,
+            accountName: account.accountName,
+          })
+        )
+        .find((validation) => !validation.ok);
+      if (mismatch) {
+        return {
+          bankAccountNameMismatch: true,
+          bankAccountNameMismatchReason: mismatch.reason,
+          bankAccountNameMismatchCode: mismatch.code,
+          bankAccountNameMismatchDetails: {
+            churchName: mismatch.churchName || exists.name,
+            accountName: mismatch.accountName || null,
+          },
+        };
+      }
 
       await t.none("delete from church_bank_accounts where church_id=$1", [churchId]);
       for (const acct of normalized) {
@@ -3259,6 +3279,15 @@ router.put("/churches/:churchId/bank-accounts", requireSuperOwner, async (req, r
     });
 
     if (result?.notFound) return res.status(404).json({ error: "Church not found" });
+    if (result?.bankAccountNameMismatch) {
+      return res.status(409).json({
+        error:
+          result.bankAccountNameMismatchReason ||
+          "Settlement account holder must clearly match the church or ministry name before bank details can be saved.",
+        code: result.bankAccountNameMismatchCode || "SETTLEMENT_ACCOUNT_NAME_MISMATCH",
+        details: result.bankAccountNameMismatchDetails || null,
+      });
+    }
     await recordSuperAudit(req, {
       action: "CHURCH_BANK_ACCOUNTS_UPDATED",
       targetType: "church",
@@ -3300,12 +3329,31 @@ router.post("/churches/:churchId/paystack/connect", requireSuperOwner, async (re
     const savedBankAccount = await getPrimaryChurchPaystackBankAccount(churchId);
     const settlementBank = normalize(req.body?.settlementBank || req.body?.bankCode || savedBankAccount?.branchCode || savedBankAccount?.bankName);
     const accountNumber = normalizeAccountNumber(req.body?.accountNumber || savedBankAccount?.accountNumber);
+    const accountHolderName = normalize(
+      req.body?.accountName || req.body?.accountHolderName || req.body?.accountHolder || savedBankAccount?.accountName
+    );
     const businessName = normalize(req.body?.businessName || church.name || savedBankAccount?.accountName);
 
     if (!settlementBank || !accountNumber) {
       return res.status(400).json({
         error: "Settlement bank and account number are required. Add a primary church bank account first.",
         code: "PAYSTACK_BANK_DETAILS_REQUIRED",
+      });
+    }
+    const settlementNameCheck = validateChurchSettlementAccountName({
+      churchName: church.name,
+      accountName: accountHolderName,
+    });
+    if (!settlementNameCheck.ok) {
+      return res.status(409).json({
+        error:
+          settlementNameCheck.reason ||
+          "Settlement account holder must clearly match the church or ministry name before Paystack can be connected.",
+        code: settlementNameCheck.code || "SETTLEMENT_ACCOUNT_NAME_MISMATCH",
+        details: {
+          churchName: settlementNameCheck.churchName || church.name || null,
+          accountName: settlementNameCheck.accountName || accountHolderName || null,
+        },
       });
     }
 
@@ -4571,6 +4619,23 @@ router.patch("/church-onboarding/:requestId", requireSuperOwner, async (req, res
           if (!acct.bankName || !acct.accountName || !acct.accountNumber) {
             throw new Error("Each bank account must include bankName, accountName, and accountNumber");
           }
+          const settlementNameCheck = validateChurchSettlementAccountName({
+            churchName: updatedRow?.churchName || current.church_name,
+            accountName: acct.accountName,
+          });
+          if (!settlementNameCheck.ok) {
+            const err = new Error(
+              settlementNameCheck.reason ||
+                "Settlement account holder must clearly match the church or ministry name before bank details can be saved."
+            );
+            err.statusCode = 409;
+            err.code = settlementNameCheck.code || "SETTLEMENT_ACCOUNT_NAME_MISMATCH";
+            err.details = {
+              churchName: settlementNameCheck.churchName || updatedRow?.churchName || current.church_name || null,
+              accountName: settlementNameCheck.accountName || acct.accountName || null,
+            };
+            throw err;
+          }
         }
 
         const primaryCount = normalized.reduce((acc, row) => acc + (row.isPrimary ? 1 : 0), 0);
@@ -4647,6 +4712,13 @@ router.patch("/church-onboarding/:requestId", requireSuperOwner, async (req, res
     return res.json(result);
   } catch (err) {
     const message = String(err?.message || "");
+    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 500) {
+      return res.status(Number(err.statusCode)).json({
+        error: message || "Could not update onboarding request.",
+        code: err?.code || undefined,
+        details: err?.details || null,
+      });
+    }
     if (message.toLowerCase().includes("required") || message.toLowerCase().includes("must")) {
       return res.status(400).json({ error: message });
     }

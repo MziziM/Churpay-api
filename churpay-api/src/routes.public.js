@@ -21,6 +21,7 @@ import {
   resolveBookDemoDetails,
 } from "./book-demo-email.js";
 import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
+import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 
 const router = express.Router();
 
@@ -1956,6 +1957,24 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     }
     if (paystackConnectRequested && settlementBranchCodeRaw && !settlementBranchCode) {
       return res.status(400).json({ error: "settlementBranchCode must be 4 to 10 digits" });
+    }
+    if (paystackConnectRequested) {
+      const settlementNameCheck = validateChurchSettlementAccountName({
+        churchName,
+        accountName: settlementAccountName,
+      });
+      if (!settlementNameCheck.ok) {
+        return res.status(409).json({
+          error:
+            settlementNameCheck.reason ||
+            "Settlement account holder must clearly match the church or ministry name before payments can be requested.",
+          code: settlementNameCheck.code || "SETTLEMENT_ACCOUNT_NAME_MISMATCH",
+          details: {
+            churchName: settlementNameCheck.churchName || churchName || null,
+            accountName: settlementNameCheck.accountName || settlementAccountName || null,
+          },
+        });
+      }
     }
     if (payfastConnectRequested && !hasSecretEncryptionKey()) {
       return res.status(503).json({
