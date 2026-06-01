@@ -78,6 +78,7 @@ import {
 import { addBusinessDays } from "./payouts.js";
 import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage } from "./messaging-router.js";
+import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { calcOverage, resolveAllowance, unitsFromCounters } from "./messaging-pricing.js";
 import { isKnownMessageTemplateKey } from "./messaging-twilio.js";
 import crypto from "node:crypto";
@@ -14203,6 +14204,13 @@ router.post("/churches/paystack/connect", requireAdmin, async (req, res) => {
     const church = await db.oneOrNone("select name from churches where id = $1 limit 1", [churchId]);
     const settlementBank = req.body?.settlementBank || req.body?.bankCode || savedBankAccount?.bankName;
     const accountNumber = req.body?.accountNumber || savedBankAccount?.accountNumber;
+    const accountHolderName = String(
+      req.body?.accountName ||
+        req.body?.accountHolderName ||
+        req.body?.accountHolder ||
+        savedBankAccount?.accountName ||
+        ""
+    ).trim();
     const businessName = String(
       req.body?.businessName || req.body?.business_name || church?.name || savedBankAccount?.accountName || ""
     ).trim();
@@ -14210,6 +14218,22 @@ router.post("/churches/paystack/connect", requireAdmin, async (req, res) => {
       return res.status(400).json({
         error: "Settlement bank and account number are required. Add church bank details first or submit them in this request.",
         code: "PAYSTACK_BANK_DETAILS_REQUIRED",
+      });
+    }
+    const settlementNameCheck = validateChurchSettlementAccountName({
+      churchName: church?.name,
+      accountName: accountHolderName,
+    });
+    if (!settlementNameCheck.ok) {
+      return res.status(409).json({
+        error:
+          settlementNameCheck.reason ||
+          "Settlement account holder must clearly match the church or ministry name before Paystack can be connected.",
+        code: settlementNameCheck.code || "SETTLEMENT_ACCOUNT_NAME_MISMATCH",
+        details: {
+          churchName: settlementNameCheck.churchName || church?.name || null,
+          accountName: settlementNameCheck.accountName || accountHolderName || null,
+        },
       });
     }
 

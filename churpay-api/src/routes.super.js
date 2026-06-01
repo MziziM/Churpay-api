@@ -44,6 +44,7 @@ import {
   serializePlatformTierEntitlements,
 } from "./platform-features.js";
 import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
+import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 
 const router = express.Router();
 
@@ -5039,6 +5040,25 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
         );
 
         if (accounts.length) {
+          const mismatch = accounts
+            .map((account) =>
+              validateChurchSettlementAccountName({
+                churchName,
+                accountName: account.account_name,
+              })
+            )
+            .find((validation) => !validation.ok);
+          if (mismatch) {
+            return {
+              bankAccountNameMismatch: true,
+              bankAccountNameMismatchReason: mismatch.reason,
+              bankAccountNameMismatchCode: mismatch.code,
+              bankAccountNameMismatchDetails: {
+                churchName: mismatch.churchName || churchName,
+                accountName: mismatch.accountName || null,
+              },
+            };
+          }
           bankAccountsCopied = true;
           // On approval, treat onboarding-provided bank accounts as the source of truth.
           await t.none(`delete from church_bank_accounts where church_id = $1`, [churchId]);
@@ -5172,6 +5192,15 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       return res.status(409).json({
         error: "Bank proof freshness must be confirmed before direct settlement onboarding approval",
         code: "ONBOARDING_BANK_PROOF_FRESHNESS_REQUIRED",
+      });
+    }
+    if (result?.bankAccountNameMismatch) {
+      return res.status(409).json({
+        error:
+          result.bankAccountNameMismatchReason ||
+          "Settlement account holder must clearly match the church or ministry name before payments can be approved.",
+        code: result.bankAccountNameMismatchCode || "SETTLEMENT_ACCOUNT_NAME_MISMATCH",
+        details: result.bankAccountNameMismatchDetails || null,
       });
     }
 
