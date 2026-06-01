@@ -2920,8 +2920,7 @@
               </section>
             </div>
 
-            <details id="operationsServicesAdvancedDetails" class="operations-advanced-details">
-              <summary>Advanced desk tools</summary>
+            <div id="operationsServicesAdvancedDetails" class="operations-advanced-details">
               <div id="operationsCheckinDeskCard" class="card operations-desk-card">
                 <div class="card-head">
                   <div>
@@ -3271,7 +3270,7 @@
                   </aside>
                 </div>
               </div>
-            </details>
+            </div>
           </section>
 
           <section id="operationsViewFollowups" class="operations-view hidden">
@@ -3802,50 +3801,78 @@
               </div>
             </div>
 
-            <details id="operationsGroupsAdvancedDetails" class="operations-advanced-details">
-              <summary>Advanced group tools</summary>
-              <div class="operations-groups-advanced-grid">
-                <section class="card">
-                  <div class="card-head">
-                    <h2>Selected group</h2>
-                    <button id="operationsGroupToggleBtn" class="btn ghost" type="button">Pause group</button>
-                  </div>
-                  <p id="operationsGroupDetailMeta" class="meta-line">Select a group to see members and meetings.</p>
-                  <div class="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Member</th>
-                          <th>Role</th>
-                          <th>Contact</th>
-                          <th>Joined</th>
-                        </tr>
-                      </thead>
-                      <tbody id="operationsGroupMembersBody"></tbody>
-                    </table>
-                  </div>
-                </section>
+            <div class="operations-groups-advanced-grid">
+              <section class="card">
+                <div class="card-head">
+                  <h2>Selected group</h2>
+                  <button id="operationsGroupToggleBtn" class="btn ghost" type="button">Pause group</button>
+                </div>
+                <p id="operationsGroupDetailMeta" class="meta-line">Select a group to see members and meetings.</p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Member</th>
+                        <th>Role</th>
+                        <th>Contact</th>
+                        <th>Joined</th>
+                      </tr>
+                    </thead>
+                    <tbody id="operationsGroupMembersBody"></tbody>
+                  </table>
+                </div>
+              </section>
 
-                <section class="card">
-                  <div class="card-head">
-                    <h2>Recent meetings</h2>
-                  </div>
-                  <div class="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th>Location</th>
-                          <th>Status</th>
-                          <th>Attendance</th>
-                        </tr>
-                      </thead>
-                      <tbody id="operationsGroupMeetingsBody"></tbody>
-                    </table>
-                  </div>
-                </section>
+              <section class="card">
+                <div class="card-head">
+                  <h2>Recent meetings</h2>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Location</th>
+                        <th>Status</th>
+                        <th>Attendance</th>
+                      </tr>
+                    </thead>
+                    <tbody id="operationsGroupMeetingsBody"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+
+            <div class="card operations-groups-attendance-card">
+              <div class="card-head">
+                <div>
+                  <h2>Meeting attendance</h2>
+                  <p id="operationsGroupAttendanceMeta" class="meta-line">Select a group meeting to mark present, late, absent, or apology.</p>
+                </div>
+                <button id="operationsGroupAttendanceSaveBtn" class="btn primary" type="button">Save attendance</button>
               </div>
-            </details>
+              <div class="filter-grid compact-grid">
+                <label class="field">
+                  <span>Meeting</span>
+                  <select id="operationsGroupMeetingSelect">
+                    <option value="">Select meeting</option>
+                  </select>
+                </label>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>Role</th>
+                      <th>Status</th>
+                      <th>Apology</th>
+                    </tr>
+                  </thead>
+                  <tbody id="operationsGroupAttendanceBody"></tbody>
+                </table>
+              </div>
+            </div>
           </section>
 
           <section id="operationsViewChildren" class="operations-view hidden">
@@ -4308,6 +4335,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260601connectgroups1"></script>
+  <script src="/admin/app.js?v=20260601connectgroups2"></script>
 </body>
 </html>

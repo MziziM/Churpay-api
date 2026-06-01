@@ -149,6 +149,9 @@
     communicationsEntry: "followups",
     operationsGroupId: "",
     operationsGroupRows: [],
+    operationsGroupMeetingId: "",
+    operationsGroupMeetingRows: [],
+    operationsGroupAttendanceRows: [],
     operationsFollowupRows: [],
     operationsFollowupSelectedId: "",
     operationsFollowupFilter: "OPEN",
@@ -1069,6 +1072,10 @@
     operationsGroupToggleBtn: $("operationsGroupToggleBtn"),
     operationsGroupMembersBody: $("operationsGroupMembersBody"),
     operationsGroupMeetingsBody: $("operationsGroupMeetingsBody"),
+    operationsGroupAttendanceMeta: $("operationsGroupAttendanceMeta"),
+    operationsGroupMeetingSelect: $("operationsGroupMeetingSelect"),
+    operationsGroupAttendanceBody: $("operationsGroupAttendanceBody"),
+    operationsGroupAttendanceSaveBtn: $("operationsGroupAttendanceSaveBtn"),
     operationsChildrenMeta: $("operationsChildrenMeta"),
     addChildProfileBtn: $("addChildProfileBtn"),
     importChildrenCsvBtn: $("importChildrenCsvBtn"),
@@ -14313,7 +14320,7 @@
       } else {
         parts.push(`${formatCount(upcomingRows.length)} upcoming service(s).`);
         parts.push(`${formatCount(openRows.length)} service(s) open for check-in.`);
-        parts.push("Review the desk at a glance, then open advanced tools only when the team needs them.");
+        parts.push("Review the desk at a glance, then use the visible desk tools when the team needs them.");
       }
       el.operationsServicesMeta.textContent = parts.join(" ");
     }
@@ -16728,12 +16735,16 @@
     await renderOperationsVolunteers();
   }
 
-  function renderOperationsGroups(groupsData, membersData, meetingsData) {
+  function renderOperationsGroups(groupsData, membersData, meetingsData, attendanceData = {}) {
     const groups = Array.isArray(groupsData?.groups) ? groupsData.groups : [];
     state.operationsGroupRows = groups;
     const members = Array.isArray(membersData?.members) ? membersData.members : [];
     const meetings = Array.isArray(meetingsData?.meetings) ? meetingsData.meetings : [];
+    state.operationsGroupMeetingRows = meetings;
+    const attendance = Array.isArray(attendanceData?.attendance) ? attendanceData.attendance : [];
+    state.operationsGroupAttendanceRows = attendance;
     const selectedGroup = groups.find((row) => String(row?.id || "") === String(state.operationsGroupId || "")) || null;
+    const selectedMeeting = meetings.find((row) => String(row?.id || "") === String(state.operationsGroupMeetingId || "")) || null;
     const totalMembers = groups.reduce((sum, row) => sum + Number(row?.memberCount || 0), 0);
     const activeGroups = groups.filter((row) => row?.active !== false);
     const metThisWeek = groups.reduce((sum, row) => sum + Number(row?.metThisWeek || 0), 0);
@@ -16875,6 +16886,96 @@
             statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), String(row.status || "SCHEDULED")));
             tr.appendChild(statusTd);
             tr.appendChild(createTableCell(formatCount(row.attendanceCount || row.presentCount || 0)));
+            return tr;
+          })
+        );
+      }
+    }
+
+    if (el.operationsGroupMeetingSelect) {
+      el.operationsGroupMeetingSelect.innerHTML = "";
+      const defaultOption = document.createElement("option");
+      defaultOption.value = "";
+      defaultOption.textContent = meetings.length ? "Select meeting" : "No meetings yet";
+      el.operationsGroupMeetingSelect.appendChild(defaultOption);
+      meetings.forEach((row) => {
+        const option = document.createElement("option");
+        option.value = String(row.id || "");
+        option.textContent = formatContactLine(
+          formatDateOnly(row.meetingDate),
+          row.serviceName || row.location || "",
+          labelizeToken(row.status, "Scheduled")
+        );
+        el.operationsGroupMeetingSelect.appendChild(option);
+      });
+      el.operationsGroupMeetingSelect.value = selectedMeeting ? String(selectedMeeting.id || "") : "";
+      el.operationsGroupMeetingSelect.disabled = !selectedGroup || !meetings.length;
+    }
+
+    if (el.operationsGroupAttendanceMeta) {
+      if (!selectedGroup) {
+        el.operationsGroupAttendanceMeta.textContent = "Select a group to mark attendance.";
+      } else if (!selectedMeeting) {
+        el.operationsGroupAttendanceMeta.textContent = meetings.length
+          ? "Select a meeting to mark attendance."
+          : "No meetings have been logged for this group yet.";
+      } else {
+        const summary = attendanceData?.summary || {};
+        el.operationsGroupAttendanceMeta.textContent = `${selectedGroup.name || "Group"} | ${formatDateOnly(selectedMeeting.meetingDate)} | ${formatCount(summary.present || 0)} present, ${formatCount(summary.excused || 0)} apologies.`;
+      }
+    }
+
+    if (el.operationsGroupAttendanceSaveBtn) {
+      el.operationsGroupAttendanceSaveBtn.disabled = !selectedGroup || !selectedMeeting || !attendance.length;
+    }
+
+    if (el.operationsGroupAttendanceBody) {
+      if (!selectedGroup) {
+        renderEmpty(el.operationsGroupAttendanceBody, 4, "Select a group first.");
+      } else if (!selectedMeeting) {
+        renderEmpty(el.operationsGroupAttendanceBody, 4, meetings.length ? "Select a meeting first." : "No meetings for this group yet.");
+      } else if (!attendance.length) {
+        renderEmpty(
+          el.operationsGroupAttendanceBody,
+          4,
+          attendanceData?.unavailable ? attendanceData?.error || "Attendance is unavailable." : "No members in this group yet."
+        );
+      } else {
+        renderRowsWithFragment(
+          el.operationsGroupAttendanceBody,
+          attendance.map((row) => {
+            const tr = document.createElement("tr");
+            tr.dataset.memberPk = String(row.memberPk || "");
+            tr.appendChild(createTableCell(row.fullName || row.memberId || "Member"));
+            tr.appendChild(createTableCell(labelizeToken(row.role, "Member")));
+            const statusTd = document.createElement("td");
+            const select = document.createElement("select");
+            select.className = "compact-select operations-group-attendance-status";
+            select.dataset.memberPk = String(row.memberPk || "");
+            [
+              ["", "Unmarked"],
+              ["PRESENT", "Present"],
+              ["LATE", "Late"],
+              ["ABSENT", "Absent"],
+              ["EXCUSED", "Apology"],
+            ].forEach(([value, label]) => {
+              const option = document.createElement("option");
+              option.value = value;
+              option.textContent = label;
+              select.appendChild(option);
+            });
+            select.value = row.status || row.effectiveStatus || "";
+            statusTd.appendChild(select);
+            tr.appendChild(statusTd);
+
+            const apologyText = row.apologyId
+              ? formatContactLine(
+                  labelizeToken(row.apologyStatus, "Submitted"),
+                  row.apologyReason || row.apologyMessage || "",
+                  row.apologyCreatedAt ? formatDate(row.apologyCreatedAt) : ""
+                )
+              : "-";
+            tr.appendChild(createTableCell(apologyText));
             return tr;
           })
         );
@@ -18698,6 +18799,7 @@
       }
       let membersData = { members: [] };
       let meetingsData = { meetings: [] };
+      let attendanceData = { attendance: [], summary: {} };
       if (state.operationsGroupId) {
         [membersData, meetingsData] = await Promise.all([
           safeWorkspaceRequest(
@@ -18710,7 +18812,19 @@
           ),
         ]);
       }
-      renderOperationsGroups(groupsData, membersData, meetingsData);
+      const meetings = Array.isArray(meetingsData?.meetings) ? meetingsData.meetings : [];
+      if (!state.operationsGroupMeetingId || !meetings.some((row) => String(row?.id || "") === String(state.operationsGroupMeetingId || ""))) {
+        state.operationsGroupMeetingId = String(meetings[0]?.id || "").trim();
+      }
+      if (state.operationsGroupId && state.operationsGroupMeetingId) {
+        attendanceData = await safeWorkspaceRequest(
+          () => apiRequest(
+            `/api/admin/church-life/groups/${encodeURIComponent(state.operationsGroupId)}/meetings/${encodeURIComponent(state.operationsGroupMeetingId)}/attendance`
+          ),
+          { attendance: [], summary: {} }
+        );
+      }
+      renderOperationsGroups(groupsData, membersData, meetingsData, attendanceData);
       return;
     }
 
@@ -19462,6 +19576,35 @@
     });
     toast(`Group ${nextActive ? "restored" : "paused"}.`, "success");
     await loadOperationsWorkspace({ view: "groups" });
+  }
+
+  async function saveOperationsGroupAttendance() {
+    if (!state.operationsGroupId || !state.operationsGroupMeetingId) {
+      toast("Select a group meeting first.", "error");
+      return;
+    }
+    const selects = Array.from(el.operationsGroupAttendanceBody?.querySelectorAll("select[data-member-pk]") || []);
+    const attendance = selects
+      .map((select) => ({
+        memberPk: String(select.getAttribute("data-member-pk") || "").trim(),
+        status: String(select.value || "").trim(),
+      }))
+      .filter((row) => row.memberPk && row.status);
+
+    try {
+      setBusy(el.operationsGroupAttendanceSaveBtn, true, "Saving...", "Save attendance");
+      await apiRequest(
+        `/api/admin/church-life/groups/${encodeURIComponent(state.operationsGroupId)}/meetings/${encodeURIComponent(state.operationsGroupMeetingId)}/attendance`,
+        {
+          method: "PUT",
+          body: { attendance },
+        }
+      );
+      toast("Group attendance saved.", "success");
+      await loadOperationsWorkspace({ view: "groups" });
+    } finally {
+      setBusy(el.operationsGroupAttendanceSaveBtn, false, "Saving...", "Save attendance");
+    }
   }
 
   async function pickupChildrenCheckIn(checkInId) {
@@ -22636,6 +22779,19 @@
       el.operationsGroupToggleBtn.addEventListener("click", () => {
         if (!state.operationsGroupId) return;
         void toggleGroupActive(state.operationsGroupId).catch((err) => toast(err?.message || "Could not update group.", "error"));
+      });
+    }
+
+    if (el.operationsGroupMeetingSelect) {
+      el.operationsGroupMeetingSelect.addEventListener("change", () => {
+        state.operationsGroupMeetingId = String(el.operationsGroupMeetingSelect.value || "").trim();
+        void loadOperationsWorkspace({ view: "groups" }).catch((err) => toast(err?.message || "Could not load group attendance.", "error"));
+      });
+    }
+
+    if (el.operationsGroupAttendanceSaveBtn) {
+      el.operationsGroupAttendanceSaveBtn.addEventListener("click", () => {
+        void saveOperationsGroupAttendance().catch((err) => toast(err?.message || "Could not save group attendance.", "error"));
       });
     }
 

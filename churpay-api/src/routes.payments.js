@@ -7620,7 +7620,13 @@ function normalizeChurchGroupAttendanceRow(row) {
     email: row?.email || null,
     role: normalizeChurchGroupMemberRole(row?.role),
     status: row?.status ? normalizeChurchGroupAttendanceStatus(row.status) : null,
+    effectiveStatus: row?.effectiveStatus ? normalizeChurchGroupAttendanceStatus(row.effectiveStatus) : null,
     notes: row?.notes || null,
+    apologyId: row?.apologyId || null,
+    apologyStatus: row?.apologyStatus ? normalizeUpperToken(row.apologyStatus) : null,
+    apologyReason: row?.apologyReason || null,
+    apologyMessage: row?.apologyMessage || null,
+    apologyCreatedAt: row?.apologyCreatedAt || null,
     markedBy: row?.markedBy || null,
     markedByName: row?.markedByName || null,
     createdAt: row?.createdAt || null,
@@ -21723,7 +21729,12 @@ router.get("/church-life/groups/:groupId/meetings", requireAuth, requireChurchGr
         mine.updated_at as "myAttendanceMarkedAt",
         ci.id as "myCheckInId",
         ci.checked_in_at as "myCheckInAt",
-        ci.method as "myCheckInMethod"
+        ci.method as "myCheckInMethod",
+        ap.id as "myApologyId",
+        ap.status as "myApologyStatus",
+        ap.reason as "myApologyReason",
+        ap.message as "myApologyMessage",
+        ap.created_at as "myApologyCreatedAt"
       from church_group_meetings gm
       left join church_services s on s.id = gm.service_id and s.church_id = gm.church_id
       left join lateral (
@@ -21743,6 +21754,11 @@ router.get("/church-life/groups/:groupId/meetings", requireAuth, requireChurchGr
         on ci.church_id = gm.church_id
        and ci.service_id = gm.service_id
        and ci.member_pk = $3
+      left join church_apologies ap
+        on ap.church_id = gm.church_id
+       and ap.service_id = gm.service_id
+       and ap.member_pk = $3
+       and ap.status in ('SUBMITTED', 'ACKNOWLEDGED', 'RESOLVED')
       where gm.church_id = $1
         and gm.group_id = $2
         and gm.meeting_date >= current_date - ($4::int * interval '1 day')
@@ -21770,6 +21786,11 @@ router.get("/church-life/groups/:groupId/meetings", requireAuth, requireChurchGr
         myCheckInId: row?.myCheckInId || null,
         myCheckInAt: row?.myCheckInAt || null,
         myCheckInMethod: row?.myCheckInMethod ? normalizeUpperToken(row.myCheckInMethod) : null,
+        myApologyId: row?.myApologyId || null,
+        myApologyStatus: row?.myApologyStatus ? normalizeUpperToken(row.myApologyStatus) : null,
+        myApologyReason: row?.myApologyReason || null,
+        myApologyMessage: row?.myApologyMessage || null,
+        myApologyCreatedAt: row?.myApologyCreatedAt || null,
       })),
       meta: { limit, includePastDays, status, returned: rows.length },
     });
@@ -32672,7 +32693,17 @@ router.get(
           cga.group_id as "groupId",
           cga.meeting_id as "meetingId",
           cga.status,
+          case
+            when cga.status is not null then cga.status
+            when ap.id is not null and ap.status in ('SUBMITTED', 'ACKNOWLEDGED', 'RESOLVED') then 'EXCUSED'
+            else null
+          end as "effectiveStatus",
           cga.notes,
+          ap.id as "apologyId",
+          ap.status as "apologyStatus",
+          ap.reason as "apologyReason",
+          ap.message as "apologyMessage",
+          ap.created_at as "apologyCreatedAt",
           cga.marked_by as "markedBy",
           marker.full_name as "markedByName",
           cga.created_at as "createdAt",
@@ -32682,16 +32713,21 @@ router.get(
         left join church_group_attendance cga
           on cga.meeting_id = $3
          and cga.member_pk = gmem.member_pk
+        left join church_apologies ap
+          on ap.church_id = gmem.church_id
+         and ap.service_id = $4
+         and ap.member_pk = gmem.member_pk
+         and ap.status in ('SUBMITTED', 'ACKNOWLEDGED', 'RESOLVED')
         left join members marker on marker.id = cga.marked_by
         where gmem.church_id = $1 and gmem.group_id = $2
         order by gmem.active desc, gmem.member_role asc, m.full_name asc
         `,
-        [churchId, groupId, meetingId]
+        [churchId, groupId, meetingId, meeting.serviceId || null]
       );
 
       const summary = rows.reduce(
         (acc, row) => {
-          const status = normalizeChurchGroupAttendanceStatus(row?.status || "", "");
+          const status = normalizeChurchGroupAttendanceStatus(row?.effectiveStatus || row?.status || "", "");
           if (!status) {
             acc.unmarked += 1;
             return acc;

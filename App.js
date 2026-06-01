@@ -9305,6 +9305,39 @@ function ChurchLifeScreen({ navigation, route }) {
     }
   };
 
+  const submitGroupMeetingApology = async (meeting) => {
+    const serviceId = String(meeting?.serviceId || "").trim();
+    if (!serviceId) throw new Error("This group meeting is not linked to a service yet.");
+    try {
+      const response = await createChurchLifeApology({
+        serviceId,
+        reason: "Can't attend",
+        message: "Submitted from Connect Groups.",
+      });
+      setFeedback(`Apology submitted for ${response?.service?.serviceName || "group meeting"}.`);
+      await loadChurchLife({ silent: true });
+      const groupId = String(selectedGroup?.id || "").trim();
+      if (groupId) {
+        const meetingsRes = await listChurchLifeGroupMeetings(groupId, { limit: 40, includePastDays: 180 });
+        setGroupMeetings(Array.isArray(meetingsRes?.meetings) ? meetingsRes.meetings : []);
+      }
+    } catch (err) {
+      if (isLikelyNetworkError(err)) {
+        await enqueueChurchLifeOfflineAction({
+          type: "apology",
+          payload: {
+            serviceId,
+            reason: "Can't attend",
+            message: "Submitted from Connect Groups.",
+          },
+        });
+        setFeedback("No connection. Group apology saved and will sync automatically.");
+        return;
+      }
+      throw err;
+    }
+  };
+
   const submitPrayer = async () => {
     const message = String(prayerMessage || "").trim();
     if (!message) throw new Error("Prayer message is required.");
@@ -10671,6 +10704,18 @@ function ChurchLifeScreen({ navigation, route }) {
                       <Card key={String(meeting?.id || `${meeting?.meetingDate || ""}-${meeting?.status || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
                         <Text style={{ color: palette.text, fontWeight: "700" }}>{formatDateLabel(meeting?.meetingDate || meeting?.startsAt)}</Text>
                         {meeting?.location ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{meeting.location}</Text> : null}
+                        {meeting?.myApologyStatus ? (
+                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                            Apology: {formatTokenLabel(meeting.myApologyStatus)}
+                          </Text>
+                        ) : (
+                          <PrimaryButton
+                            label="I can't make it"
+                            variant="secondary"
+                            onPress={() => performAction(() => submitGroupMeetingApology(meeting))}
+                            disabled={busy || !meeting?.serviceId}
+                          />
+                        )}
                       </Card>
                     ))}
                   </View>
@@ -11225,6 +11270,18 @@ function ChurchLifeScreen({ navigation, route }) {
                               Your status: {formatTokenLabel(meeting.myAttendanceStatus)}
                             </Text>
                           ) : null}
+                          {meeting?.myApologyStatus ? (
+                            <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                              Apology: {formatTokenLabel(meeting.myApologyStatus)}
+                            </Text>
+                          ) : (
+                            <PrimaryButton
+                              label="I can't make it"
+                              variant="secondary"
+                              onPress={() => performAction(() => submitGroupMeetingApology(meeting))}
+                              disabled={busy || !meeting?.serviceId}
+                            />
+                          )}
                         </Card>
                       ))}
                     </View>
