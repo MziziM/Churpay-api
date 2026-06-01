@@ -54,6 +54,13 @@ function parseContentSidMap() {
 
 const TEMPLATE_CONTENT_SIDS = parseContentSidMap();
 
+function statusCallbackUrl() {
+  const explicit = String(process.env.TWILIO_STATUS_CALLBACK_URL || "").trim();
+  if (explicit) return explicit;
+  const base = String(process.env.PUBLIC_BASE_URL || "").trim().replace(/\/+$/, "");
+  return base ? `${base}/webhooks/twilio/messages` : null;
+}
+
 function client() {
   const sid = String(process.env.TWILIO_ACCOUNT_SID || "").trim();
   const token = String(process.env.TWILIO_AUTH_TOKEN || "").trim();
@@ -104,6 +111,7 @@ export async function sendViaTwilio({ channel, to, template, vars = {}, template
         to: target.startsWith("whatsapp:") ? target : `whatsapp:${target}`,
         contentSid,
         contentVariables: JSON.stringify(vars || {}),
+        ...(statusCallbackUrl() ? { statusCallback: statusCallbackUrl() } : {}),
       });
       return { ok: true, providerMessageId: message?.sid || null, error: null, conversationType };
     }
@@ -115,7 +123,12 @@ export async function sendViaTwilio({ channel, to, template, vars = {}, template
       if (body.length > 160) return failure("SMS template is longer than 160 characters.", null);
       const target = normalizePhone(to);
       if (!target) return failure("SMS recipient phone is required.", null);
-      const message = await client().messages.create({ from, to: target, body });
+      const message = await client().messages.create({
+        from,
+        to: target,
+        body,
+        ...(statusCallbackUrl() ? { statusCallback: statusCallbackUrl() } : {}),
+      });
       return { ok: true, providerMessageId: message?.sid || null, error: null, conversationType: null };
     }
 

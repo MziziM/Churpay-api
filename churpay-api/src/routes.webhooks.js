@@ -1,4 +1,6 @@
 import express from "express";
+import twilio from "twilio";
+import { db } from "./db.js";
 import { enqueueWebhookInbox, processWebhookInboxById } from "./payments/webhook-inbox.js";
 
 const router = express.Router();
@@ -48,6 +50,61 @@ router.get("/payfast/subscription", (_req, res) => {
 
 router.get("/paystack", (_req, res) => {
   res.status(200).json({ ok: true, route: "webhooks/paystack", build: BUILD });
+});
+
+function mapTwilioMessageStatus(value) {
+  const status = String(value || "").trim().toLowerCase();
+  if (["delivered", "read"].includes(status)) return "DELIVERED";
+  if (["failed", "undelivered"].includes(status)) return "FAILED";
+  if (["queued", "accepted", "scheduled", "sending", "sent"].includes(status)) return "SENT";
+  return null;
+}
+
+function twilioStatusCallbackUrl(req) {
+  const explicit = String(process.env.TWILIO_STATUS_CALLBACK_URL || "").trim();
+  if (explicit) return explicit;
+  const base = String(process.env.PUBLIC_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (base) return `${base}${req.originalUrl || "/webhooks/twilio/messages"}`;
+  return `${req.protocol}://${req.get("host")}${req.originalUrl || "/webhooks/twilio/messages"}`;
+}
+
+router.post("/twilio/messages", async (req, res) => {
+  try {
+    const authToken = String(process.env.TWILIO_AUTH_TOKEN || "").trim();
+    const signature = String(req.headers?.["x-twilio-signature"] || "").trim();
+    if (authToken) {
+      if (!signature) return res.status(403).send("missing signature");
+      const valid = twilio.validateRequest(authToken, signature, twilioStatusCallbackUrl(req), req.body || {});
+      if (!valid) return res.status(403).send("invalid signature");
+    }
+
+    const body = req.body || {};
+    const messageSid = String(body.MessageSid || body.SmsSid || "").trim();
+    if (!messageSid) return res.status(400).send("missing MessageSid");
+
+    const mappedStatus = mapTwilioMessageStatus(body.MessageStatus || body.SmsStatus || body.Status);
+    if (!mappedStatus) return res.status(200).send("IGNORED");
+
+    const errorCode = String(body.ErrorCode || "").trim();
+    const errorMessage = String(body.ErrorMessage || "").trim();
+    const providerError = errorCode || errorMessage ? [errorCode, errorMessage].filter(Boolean).join(": ") : null;
+
+    await db.none(
+      `
+      update church_message_log
+      set
+        status=$2,
+        provider_error=case when $3::text is null then provider_error else $3 end
+      where provider_message_id=$1
+      `,
+      [messageSid, mappedStatus, providerError]
+    );
+
+    return res.status(200).send("OK");
+  } catch (err) {
+    console.error("[webhooks/twilio/messages] server error", err?.message || err, err?.stack);
+    return res.status(500).send("server error");
+  }
 });
 
 export async function handlePayfastItn(req, res) {
