@@ -22,6 +22,7 @@ import {
 } from "./book-demo-email.js";
 import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
+import { listPaystackBanks } from "./paystack-church.js";
 
 const router = express.Router();
 
@@ -1799,6 +1800,24 @@ router.get("/church-onboarding/join-code-suggestion", async (req, res) => {
   } catch (err) {
     console.error("[public/church-onboarding/suggest]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Failed to generate join code suggestion" });
+  }
+});
+
+router.get("/settlement-banks", async (req, res) => {
+  try {
+    const banks = await listPaystackBanks({
+      country: req.query?.country || "south africa",
+      perPage: req.query?.perPage || 100,
+    });
+    res.set("Cache-Control", "public, max-age=3600");
+    return res.json({ ok: true, banks });
+  } catch (err) {
+    const statusCode = Number(err?.statusCode || 503);
+    if (statusCode >= 400 && statusCode < 500) {
+      return res.status(statusCode).json({ error: err?.message || "Could not load settlement banks." });
+    }
+    console.error("[public/settlement-banks] error", err?.message || err, err?.stack);
+    return res.status(statusCode).json({ error: err?.message || "Settlement banks are not available." });
   }
 });
 

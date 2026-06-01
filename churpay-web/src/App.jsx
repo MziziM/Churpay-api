@@ -3362,6 +3362,9 @@ function ChurchOnboardingPage() {
   const [settlementAccountNumber, setSettlementAccountNumber] = useState("");
   const [settlementBranchCode, setSettlementBranchCode] = useState("");
   const [settlementAccountType, setSettlementAccountType] = useState("Current");
+  const [settlementBanks, setSettlementBanks] = useState([]);
+  const [settlementBanksLoading, setSettlementBanksLoading] = useState(false);
+  const [settlementBanksError, setSettlementBanksError] = useState("");
   const [launchFunds, setLaunchFunds] = useState(["general", "tithe"]);
   const [confirmBankProofFreshness, setConfirmBankProofFreshness] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -3416,6 +3419,36 @@ function ChurchOnboardingPage() {
       window.clearTimeout(timerId);
     };
   }, [churchName]);
+
+  useEffect(() => {
+    if (!activatePayments || settlementBanks.length || settlementBanksLoading) return undefined;
+
+    let active = true;
+    setSettlementBanksLoading(true);
+    setSettlementBanksError("");
+    fetch(`${API_BASE}/api/public/settlement-banks`, { method: "GET", cache: "force-cache" })
+      .then(async (response) => {
+        const raw = await response.text();
+        const json = parseJsonSafe(raw);
+        if (!response.ok) throw new Error(json?.error || "Could not load settlement banks");
+        return Array.isArray(json?.banks) ? json.banks : [];
+      })
+      .then((banks) => {
+        if (!active) return;
+        setSettlementBanks(banks);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setSettlementBanksError(err?.message || "Settlement bank list is not available.");
+      })
+      .finally(() => {
+        if (active) setSettlementBanksLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activatePayments, settlementBanks.length, settlementBanksLoading]);
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -3505,6 +3538,14 @@ function ChurchOnboardingPage() {
       setStatus({
         type: "error",
         message: "Bank name, account holder, and account number are required for direct settlement setup.",
+        requestId: "",
+      });
+      return;
+    }
+    if (activatePayments && settlementBanks.length > 0 && !normalizedSettlementBranchCode) {
+      setStatus({
+        type: "error",
+        message: "Choose the settlement bank from the list so Churpay can verify the account.",
         requestId: "",
       });
       return;
@@ -4238,16 +4279,42 @@ function ChurchOnboardingPage() {
                     </label>
                     {activatePayments ? (
                       <div className="vo-form-grid vo-form-grid--2">
-                        <label>
-                          Bank name
-                          <input
-                            type="text"
-                            required
-                            value={settlementBankName}
-                            onChange={(event) => setSettlementBankName(event.target.value)}
-                            placeholder="e.g. FNB, Standard Bank, Capitec"
-                          />
-                        </label>
+                        {settlementBanks.length ? (
+                          <label>
+                            Bank
+                            <select
+                              required
+                              value={settlementBranchCode}
+                              onChange={(event) => {
+                                const option = event.target.selectedOptions?.[0];
+                                setSettlementBranchCode(event.target.value);
+                                setSettlementBankName(option?.dataset?.bankName || "");
+                              }}
+                            >
+                              <option value="">Select bank</option>
+                              {settlementBanks.map((bank) => (
+                                <option
+                                  key={`${bank.code}-${bank.name}`}
+                                  value={bank.code}
+                                  data-bank-name={bank.name}
+                                >
+                                  {bank.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        ) : (
+                          <label>
+                            Bank name
+                            <input
+                              type="text"
+                              required
+                              value={settlementBankName}
+                              onChange={(event) => setSettlementBankName(event.target.value)}
+                              placeholder={settlementBanksLoading ? "Loading banks..." : "e.g. FNB, Standard Bank, Capitec"}
+                            />
+                          </label>
+                        )}
                         <label>
                           Account holder name
                           <input
@@ -4270,15 +4337,19 @@ function ChurchOnboardingPage() {
                           />
                         </label>
                         <label>
-                          Branch code
+                          Provider bank code
                           <input
                             type="text"
                             inputMode="numeric"
                             value={settlementBranchCode}
                             onChange={(event) => setSettlementBranchCode(event.target.value)}
-                            placeholder="Optional if universal branch applies"
+                            placeholder={settlementBanks.length ? "Auto-filled from bank" : "e.g. universal bank code"}
+                            readOnly={settlementBanks.length > 0}
                           />
                         </label>
+                        {settlementBanksError ? (
+                          <p className="form-hint vo-span-full">{settlementBanksError} You can still submit; Churpay will verify the account before approval.</p>
+                        ) : null}
                         <label className="vo-span-full">
                           Account type
                           <select
