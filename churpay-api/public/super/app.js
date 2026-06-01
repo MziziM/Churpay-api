@@ -84,6 +84,10 @@
     onboardingRows: [],
     selectedOnboardingDetail: null,
     onboardingEditDraft: null,
+    paystackBanks: [],
+    paystackBanksLoaded: false,
+    paystackBanksLoading: false,
+    paystackBanksError: "",
     jobsRows: [],
     companyJobsRows: [],
     projects: [],
@@ -703,6 +707,55 @@
     );
   }
 
+  async function loadPaystackBanksOnce() {
+    if (state.paystackBanksLoaded || state.paystackBanksLoading) return state.paystackBanks;
+    state.paystackBanksLoading = true;
+    state.paystackBanksError = "";
+    try {
+      const data = await apiRequest("/api/super/paystack/banks");
+      state.paystackBanks = Array.isArray(data?.banks) ? data.banks : [];
+      state.paystackBanksLoaded = true;
+    } catch (err) {
+      state.paystackBanks = [];
+      state.paystackBanksError = err?.message || "Paystack banks are not available.";
+    } finally {
+      state.paystackBanksLoading = false;
+    }
+    return state.paystackBanks;
+  }
+
+  function findPaystackBankForAccount(account) {
+    const banks = Array.isArray(state.paystackBanks) ? state.paystackBanks : [];
+    const branchCode = String(account?.branchCode || "").trim();
+    const bankName = String(account?.bankName || "").trim().toLowerCase();
+    return (
+      banks.find((bank) => String(bank?.code || "").trim() === branchCode) ||
+      banks.find((bank) => String(bank?.longCode || "").trim() === branchCode) ||
+      banks.find((bank) => String(bank?.name || "").trim().toLowerCase() === bankName) ||
+      null
+    );
+  }
+
+  function applySelectedBankToAccountList(accounts, select) {
+    if (!Array.isArray(accounts) || !(select instanceof HTMLSelectElement)) return false;
+    const idx = Number(select.getAttribute("data-bank-index"));
+    if (!Number.isFinite(idx) || idx < 0 || !accounts[idx]) return false;
+    const selectedOption = select.selectedOptions?.[0] || null;
+    const bankCode = String(select.value || "").trim();
+    const bankName = String(selectedOption?.dataset?.name || selectedOption?.textContent || "").trim();
+    accounts[idx] = {
+      ...accounts[idx],
+      bankName: bankName || accounts[idx].bankName || "",
+      branchCode: bankCode,
+      verificationStatus: "pending",
+      verifiedAccountName: "",
+      verifiedBankCode: "",
+      verifiedAt: null,
+      verificationError: "",
+    };
+    return true;
+  }
+
   function renderBankAccountsEditor(container, accounts, options = {}) {
     if (!container) return;
     const list = Array.isArray(accounts) ? accounts : [];
@@ -724,6 +777,58 @@
       if (inputMode) input.setAttribute("inputmode", inputMode);
       if (required) input.required = true;
       wrapper.append(labelNode, input);
+      return wrapper;
+    };
+
+    const createBankSelectField = (acct) => {
+      const banks = Array.isArray(state.paystackBanks) ? state.paystackBanks : [];
+      if (!banks.length) {
+        const fallback = createField({
+          label: "Bank name",
+          field: "bankName",
+          value: acct?.bankName || "",
+          placeholder: state.paystackBanksError || "e.g. Capitec",
+          required: true,
+        });
+        return fallback;
+      }
+
+      const selectedBank = findPaystackBankForAccount(acct);
+      const wrapper = document.createElement("label");
+      wrapper.className = "field";
+      const labelNode = document.createElement("span");
+      labelNode.textContent = "Bank";
+      const select = document.createElement("select");
+      select.setAttribute("data-bank-action", "bank-select");
+      select.setAttribute("data-bank-index", String(idxForField));
+      select.required = true;
+
+      const emptyOption = document.createElement("option");
+      emptyOption.value = "";
+      emptyOption.textContent = state.paystackBanksLoading ? "Loading banks..." : "Select bank";
+      select.appendChild(emptyOption);
+
+      banks.forEach((bank) => {
+        const option = document.createElement("option");
+        option.value = String(bank?.code || "");
+        option.textContent = String(bank?.name || bank?.code || "Bank");
+        option.dataset.name = String(bank?.name || "");
+        option.dataset.longCode = String(bank?.longCode || "");
+        if (selectedBank && String(selectedBank.code || "") === option.value) option.selected = true;
+        select.appendChild(option);
+      });
+
+      const existingCode = String(acct?.branchCode || "").trim();
+      if (existingCode && !selectedBank) {
+        const customOption = document.createElement("option");
+        customOption.value = existingCode;
+        customOption.textContent = `${acct?.bankName || "Saved bank"} (${existingCode})`;
+        customOption.dataset.name = String(acct?.bankName || "");
+        customOption.selected = true;
+        select.appendChild(customOption);
+      }
+
+      wrapper.append(labelNode, select);
       return wrapper;
     };
 
@@ -773,13 +878,7 @@
       const formGrid = document.createElement("div");
       formGrid.className = "form-grid";
       formGrid.append(
-        createField({
-          label: "Bank name",
-          field: "bankName",
-          value: acct?.bankName || "",
-          placeholder: "e.g. Capitec",
-          required: true,
-        }),
+        createBankSelectField(acct),
         createField({
           label: "Account name",
           field: "accountName",
@@ -796,10 +895,10 @@
           required: true,
         }),
         createField({
-          label: "Bank code / branch code",
+          label: "Provider bank code",
           field: "branchCode",
           value: acct?.branchCode || "",
-          placeholder: "e.g. 470010",
+          placeholder: "Auto-filled from bank",
           inputMode: "numeric",
         }),
         createField({
@@ -835,6 +934,18 @@
 
       card.append(head, formGrid);
       card.appendChild(verification);
+      if (options.verifySaved && acct?.id) {
+        const verifyWrap = document.createElement("div");
+        verifyWrap.className = "form-actions compact";
+        const verifyBtn = document.createElement("button");
+        verifyBtn.type = "button";
+        verifyBtn.className = "btn ghost";
+        verifyBtn.setAttribute("data-bank-action", "verify-saved-editor");
+        verifyBtn.setAttribute("data-bank-id", String(acct.id || ""));
+        verifyBtn.textContent = acct?.verificationStatus === "verified" ? "Re-verify account" : "Verify account";
+        verifyWrap.appendChild(verifyBtn);
+        card.appendChild(verifyWrap);
+      }
       fragment.appendChild(card);
     });
 
@@ -3636,8 +3747,10 @@
             acct.bankName ? String(acct.bankName) : "",
             acct.accountName ? String(acct.accountName) : "",
             acct.accountNumber ? String(acct.accountNumber) : "",
-            acct.branchCode ? `Branch: ${String(acct.branchCode)}` : "",
+            acct.branchCode ? `Bank code: ${String(acct.branchCode)}` : "",
             acct.accountType ? `Type: ${String(acct.accountType)}` : "",
+            acct.verificationStatus ? `Verification: ${String(acct.verificationStatus).replace(/_/g, " ")}` : "",
+            acct.verifiedAccountName ? `Bank returned: ${String(acct.verifiedAccountName)}` : "",
           ].filter(Boolean);
           const suffix = acct.isPrimary ? " (primary)" : "";
           appendMetaRow(churchOriginalTarget, `Account ${idx + 1}`, `${labelParts.join(" | ")}${suffix}`);
@@ -3938,6 +4051,11 @@
     renderBankAccountsEditor(el.churchBankAccountsList, state.churchBankAccountsDraft, {
       primaryGroup: "churchBankPrimary",
     });
+    void loadPaystackBanksOnce().then(() => {
+      renderBankAccountsEditor(el.churchBankAccountsList, state.churchBankAccountsDraft, {
+        primaryGroup: "churchBankPrimary",
+      });
+    });
 
     if (el.churchBankDialog && typeof el.churchBankDialog.showModal === "function") {
       el.churchBankDialog.showModal();
@@ -4076,6 +4194,47 @@
     }
   }
 
+  async function verifySelectedOnboardingBankAccount(bankAccountId) {
+    const requestId = String(state.onboardingEditDraft?.requestId || state.selectedOnboardingId || "").trim();
+    const accountId = String(bankAccountId || "").trim();
+    if (!requestId || !accountId) {
+      toast("Save the onboarding bank account before verification.", "error");
+      return;
+    }
+    const account = (state.onboardingEditDraft?.bankAccounts || []).find((row) => String(row?.id || "") === accountId);
+    const bankCode = String(account?.branchCode || "").trim();
+    if (!bankCode) {
+      toast("Select the bank before verification.", "error");
+      return;
+    }
+    try {
+      await saveOnboardingEditsFromDialog();
+      const savedAccount = (state.selectedOnboardingDetail?.bankAccounts || []).find((row) => String(row?.id || "") === accountId);
+      const savedBankCode = String(savedAccount?.branchCode || bankCode).trim();
+      const data = await apiRequest(
+        `/api/super/church-onboarding/${encodeURIComponent(requestId)}/bank-accounts/${encodeURIComponent(accountId)}/verify`,
+        {
+          method: "POST",
+          body: { bankCode: savedBankCode },
+        }
+      );
+      toast(data?.bankAccount?.verifiedAccountName ? `Verified: ${data.bankAccount.verifiedAccountName}` : "Onboarding bank account verified", "success");
+      const fresh = await apiRequest(`/api/super/church-onboarding/${encodeURIComponent(requestId)}`);
+      state.selectedOnboardingDetail = fresh.request || fresh.onboarding || fresh;
+      state.onboardingEditDraft = {
+        requestId,
+        bankAccounts: cloneBankAccounts(Array.isArray(state.selectedOnboardingDetail?.bankAccounts) ? state.selectedOnboardingDetail.bankAccounts : []),
+      };
+      renderBankAccountsEditor(el.onboardingBankAccountsList, state.onboardingEditDraft.bankAccounts, {
+        primaryGroup: "onboardingBankPrimary",
+        verifySaved: true,
+      });
+      renderOnboardingDetail(state.selectedOnboardingDetail);
+    } catch (err) {
+      toast(err?.message || "Bank verification failed", "error");
+    }
+  }
+
   function openOnboardingEditDialog() {
     const request = state.selectedOnboardingDetail;
     if (!request?.id) {
@@ -4115,6 +4274,13 @@
 
     renderBankAccountsEditor(el.onboardingBankAccountsList, state.onboardingEditDraft.bankAccounts, {
       primaryGroup: "onboardingBankPrimary",
+      verifySaved: true,
+    });
+    void loadPaystackBanksOnce().then(() => {
+      renderBankAccountsEditor(el.onboardingBankAccountsList, state.onboardingEditDraft.bankAccounts, {
+        primaryGroup: "onboardingBankPrimary",
+        verifySaved: true,
+      });
     });
 
     if (el.onboardingEditDialog && typeof el.onboardingEditDialog.showModal === "function") {
@@ -6267,6 +6433,16 @@
       state.churchBankAccountsDraft[idx] = { ...state.churchBankAccountsDraft[idx], [field]: value };
     });
 
+    el.churchBankAccountsList?.addEventListener("change", (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.getAttribute("data-bank-action") !== "bank-select") return;
+      applySelectedBankToAccountList(state.churchBankAccountsDraft, target);
+      renderBankAccountsEditor(el.churchBankAccountsList, state.churchBankAccountsDraft, {
+        primaryGroup: "churchBankPrimary",
+      });
+    });
+
     el.churchBankAccountsList?.addEventListener("click", (event) => {
       const removeBtn = event.target.closest("button[data-bank-action='remove'][data-bank-index]");
       if (removeBtn) {
@@ -6377,6 +6553,7 @@
       state.onboardingEditDraft.bankAccounts = ensurePrimaryAccount(state.onboardingEditDraft.bankAccounts);
       renderBankAccountsEditor(el.onboardingBankAccountsList, state.onboardingEditDraft.bankAccounts, {
         primaryGroup: "onboardingBankPrimary",
+        verifySaved: true,
       });
     });
 
@@ -6394,7 +6571,25 @@
       state.onboardingEditDraft.bankAccounts[idx] = { ...state.onboardingEditDraft.bankAccounts[idx], [field]: value };
     });
 
+    el.onboardingBankAccountsList?.addEventListener("change", (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.getAttribute("data-bank-action") !== "bank-select") return;
+      if (!state.onboardingEditDraft || !Array.isArray(state.onboardingEditDraft.bankAccounts)) return;
+      applySelectedBankToAccountList(state.onboardingEditDraft.bankAccounts, target);
+      renderBankAccountsEditor(el.onboardingBankAccountsList, state.onboardingEditDraft.bankAccounts, {
+        primaryGroup: "onboardingBankPrimary",
+        verifySaved: true,
+      });
+    });
+
     el.onboardingBankAccountsList?.addEventListener("click", (event) => {
+      const verifyBtn = event.target.closest("button[data-bank-action='verify-saved-editor'][data-bank-id]");
+      if (verifyBtn) {
+        void verifySelectedOnboardingBankAccount(verifyBtn.getAttribute("data-bank-id") || "");
+        return;
+      }
+
       const removeBtn = event.target.closest("button[data-bank-action='remove'][data-bank-index]");
       if (removeBtn) {
         const idx = Number(removeBtn.getAttribute("data-bank-index"));
@@ -6405,6 +6600,7 @@
         state.onboardingEditDraft.bankAccounts = ensurePrimaryAccount(state.onboardingEditDraft.bankAccounts);
         renderBankAccountsEditor(el.onboardingBankAccountsList, state.onboardingEditDraft.bankAccounts, {
           primaryGroup: "onboardingBankPrimary",
+          verifySaved: true,
         });
         return;
       }
@@ -6420,6 +6616,7 @@
         }));
         renderBankAccountsEditor(el.onboardingBankAccountsList, state.onboardingEditDraft.bankAccounts, {
           primaryGroup: "onboardingBankPrimary",
+          verifySaved: true,
         });
       }
     });

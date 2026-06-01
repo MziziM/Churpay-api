@@ -36,6 +36,7 @@ import {
   disconnectChurchPaystackSubaccount,
   getChurchPaystackStatus,
   getPrimaryChurchPaystackBankAccount,
+  listPaystackBanks,
   resolvePaystackBankAccount,
 } from "./paystack-church.js";
 import { readPlatformFeeConfigForTier } from "./platform-fees.js";
@@ -1911,6 +1912,23 @@ router.get("/me", requireSuperAdmin, async (req, res) => {
 
 router.get("/ping", requireSuperAdmin, (req, res) => {
   return res.json({ ok: true, super: req.superAdmin?.email });
+});
+
+router.get("/paystack/banks", requireSuperOwner, async (req, res) => {
+  try {
+    const banks = await listPaystackBanks({
+      country: req.query?.country || "south africa",
+      perPage: req.query?.perPage || 100,
+    });
+    return res.json({ ok: true, banks });
+  } catch (err) {
+    const statusCode = Number(err?.statusCode || 503);
+    if (statusCode >= 400 && statusCode < 500) {
+      return res.status(statusCode).json({ error: err?.message || "Could not load Paystack banks." });
+    }
+    console.error("[super/paystack/banks] error", err?.message || err, err?.stack);
+    return res.status(statusCode).json({ error: err?.message || "Paystack banks are not available." });
+  }
 });
 
 router.get("/analytics/overview", requireSuperOwner, async (req, res) => {
