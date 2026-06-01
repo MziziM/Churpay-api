@@ -9338,6 +9338,49 @@ function ChurchLifeScreen({ navigation, route }) {
     }
   };
 
+  const submitGroupMeetingCheckIn = async (meeting) => {
+    const serviceId = String(meeting?.serviceId || "").trim();
+    if (!serviceId) throw new Error("This group meeting is not linked to a service yet.");
+    const throttleKey = `group:${serviceId}`;
+    const now = Date.now();
+    const previous = Number(recentCheckInSubmissionsRef.current.get(throttleKey) || 0);
+    if (previous && now - previous < CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS) {
+      throw new Error("Check-in already submitted. Please wait a moment before retrying.");
+    }
+    recentCheckInSubmissionsRef.current.set(throttleKey, now);
+    try {
+      const response = await createChurchLifeCheckIn({
+        serviceId,
+        method: "TAP",
+        notes: "Connect Group check-in",
+      });
+      const serviceLabel = response?.service?.serviceName || "group meeting";
+      const actionLabel = response?.idempotent ? "already checked in. Existing record reused" : "checked in";
+      setFeedback(`You are ${actionLabel} for ${serviceLabel}.`);
+      await loadChurchLife({ silent: true });
+      const groupId = String(selectedGroup?.id || "").trim();
+      if (groupId) {
+        const meetingsRes = await listChurchLifeGroupMeetings(groupId, { limit: 40, includePastDays: 180 });
+        setGroupMeetings(Array.isArray(meetingsRes?.meetings) ? meetingsRes.meetings : []);
+      }
+    } catch (err) {
+      recentCheckInSubmissionsRef.current.delete(throttleKey);
+      if (isLikelyNetworkError(err)) {
+        await enqueueChurchLifeOfflineAction({
+          type: "checkin",
+          payload: {
+            serviceId,
+            method: "TAP",
+            notes: "Connect Group check-in",
+          },
+        });
+        setFeedback("No connection. Group check-in saved and will sync automatically.");
+        return;
+      }
+      throw err;
+    }
+  };
+
   const submitPrayer = async () => {
     const message = String(prayerMessage || "").trim();
     if (!message) throw new Error("Prayer message is required.");
@@ -10704,6 +10747,19 @@ function ChurchLifeScreen({ navigation, route }) {
                       <Card key={String(meeting?.id || `${meeting?.meetingDate || ""}-${meeting?.status || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
                         <Text style={{ color: palette.text, fontWeight: "700" }}>{formatDateLabel(meeting?.meetingDate || meeting?.startsAt)}</Text>
                         {meeting?.location ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{meeting.location}</Text> : null}
+                        {(meeting?.myCheckInAt || meeting?.myAttendanceStatus) ? (
+                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                            {meeting?.myCheckInAt
+                              ? `Checked in: ${formatDateTimeLabel(meeting.myCheckInAt)}`
+                              : `Your status: ${formatTokenLabel(meeting.myAttendanceStatus)}`}
+                          </Text>
+                        ) : (
+                          <PrimaryButton
+                            label="Check in to group"
+                            onPress={() => performAction(() => submitGroupMeetingCheckIn(meeting))}
+                            disabled={busy || !meeting?.serviceId || String(meeting?.status || "").toUpperCase() === "CANCELLED"}
+                          />
+                        )}
                         {meeting?.myApologyStatus ? (
                           <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
                             Apology: {formatTokenLabel(meeting.myApologyStatus)}
@@ -11265,11 +11321,19 @@ function ChurchLifeScreen({ navigation, route }) {
                           {meeting?.location ? (
                             <Text style={{ color: palette.muted, fontSize: typography.small }}>{meeting.location}</Text>
                           ) : null}
-                          {meeting?.myAttendanceStatus ? (
+                          {(meeting?.myCheckInAt || meeting?.myAttendanceStatus) ? (
                             <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                              Your status: {formatTokenLabel(meeting.myAttendanceStatus)}
+                              {meeting?.myCheckInAt
+                                ? `Checked in: ${formatDateTimeLabel(meeting.myCheckInAt)}`
+                                : `Your status: ${formatTokenLabel(meeting.myAttendanceStatus)}`}
                             </Text>
-                          ) : null}
+                          ) : (
+                            <PrimaryButton
+                              label="Check in to group"
+                              onPress={() => performAction(() => submitGroupMeetingCheckIn(meeting))}
+                              disabled={busy || !meeting?.serviceId || String(meeting?.status || "").toUpperCase() === "CANCELLED"}
+                            />
+                          )}
                           {meeting?.myApologyStatus ? (
                             <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
                               Apology: {formatTokenLabel(meeting.myApologyStatus)}
