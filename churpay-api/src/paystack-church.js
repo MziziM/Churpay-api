@@ -169,7 +169,14 @@ export async function listChurchPaystackBankAccountCandidates(churchId) {
       account_number as "accountNumber",
       branch_code as "branchCode",
       account_type as "accountType",
-      coalesce(is_primary, false) as "isPrimary"
+      coalesce(is_primary, false) as "isPrimary",
+      verification_status as "verificationStatus",
+      verification_provider as "verificationProvider",
+      verified_account_name as "verifiedAccountName",
+      verified_account_number as "verifiedAccountNumber",
+      verified_bank_code as "verifiedBankCode",
+      verified_at as "verifiedAt",
+      verification_error as "verificationError"
     from church_bank_accounts
     where church_id = $1
     order by coalesce(is_primary, false) desc, created_at asc
@@ -200,7 +207,14 @@ export async function getPrimaryChurchPaystackBankAccount(churchId) {
       account_number as "accountNumber",
       branch_code as "branchCode",
       account_type as "accountType",
-      coalesce(is_primary, false) as "isPrimary"
+      coalesce(is_primary, false) as "isPrimary",
+      verification_status as "verificationStatus",
+      verification_provider as "verificationProvider",
+      verified_account_name as "verifiedAccountName",
+      verified_account_number as "verifiedAccountNumber",
+      verified_bank_code as "verifiedBankCode",
+      verified_at as "verifiedAt",
+      verification_error as "verificationError"
     from church_bank_accounts
     where church_id = $1
     order by coalesce(is_primary, false) desc, created_at asc

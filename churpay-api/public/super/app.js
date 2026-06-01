@@ -692,6 +692,13 @@
         branchCode: String(row?.branchCode || ""),
         accountType: String(row?.accountType || ""),
         isPrimary: !!row?.isPrimary,
+        id: String(row?.id || ""),
+        verificationStatus: String(row?.verificationStatus || "pending"),
+        verificationProvider: String(row?.verificationProvider || ""),
+        verifiedAccountName: String(row?.verifiedAccountName || ""),
+        verifiedBankCode: String(row?.verifiedBankCode || ""),
+        verifiedAt: row?.verifiedAt || null,
+        verificationError: String(row?.verificationError || ""),
       }))
     );
   }
@@ -789,7 +796,7 @@
           required: true,
         }),
         createField({
-          label: "Branch code (optional)",
+          label: "Bank code / branch code",
           field: "branchCode",
           value: acct?.branchCode || "",
           placeholder: "e.g. 470010",
@@ -817,7 +824,17 @@
         })()
       );
 
+      const verification = document.createElement("p");
+      verification.className = "meta-line bank-verification-line";
+      const status = String(acct?.verificationStatus || "pending").replace(/_/g, " ");
+      verification.textContent = acct?.verifiedAccountName
+        ? `Verification: ${status} · bank returned ${acct.verifiedAccountName}`
+        : acct?.verificationError
+          ? `Verification: ${status} · ${acct.verificationError}`
+          : `Verification: ${status}`;
+
       card.append(head, formGrid);
+      card.appendChild(verification);
       fragment.appendChild(card);
     });
 
@@ -2809,7 +2826,9 @@
     const hasSubaccount = !!String(paystackStatus?.subaccountCode || "").trim();
     const hasContact = !!(church.contactEmail || church.contactPhone || church.contactName || church.pastorEmail || church.pastorPhone);
     const hasAdmin = Array.isArray(admins) && admins.length > 0;
-    const bankHolderMatches = !!primaryAccount && settlementNameMatchesChurch(church.name, primaryAccount.accountName);
+    const bankVerified = String(primaryAccount?.verificationStatus || "").toLowerCase() === "verified";
+    const bankHolderMatches =
+      !!primaryAccount && settlementNameMatchesChurch(church.name, primaryAccount.verifiedAccountName || primaryAccount.accountName);
     const providerAccountMatches = !paystackStatus?.accountName || settlementNameMatchesChurch(church.name, paystackStatus.accountName);
     const lastAttemptError = String(paystackStatus?.lastAttemptError || "").trim();
     const isPaused = !paystackConnected && String(paystackStatus?.lastAttemptStatus || "").toLowerCase() === "paused";
@@ -2819,7 +2838,8 @@
       ["Authorised contact on file", hasContact, "Pastor or church contact details must be present."],
       ["Admin owner exists", hasAdmin, hasAdmin ? `${admins.length} staff/admin record${admins.length === 1 ? "" : "s"}` : "Invite an accountable admin."],
       ["Primary bank account saved", !!primaryAccount, primaryAccount ? `${primaryAccount.bankName || "Bank"} ending ${String(primaryAccount.accountNumber || "").slice(-4) || "----"}` : "Add church bank proof first."],
-      ["Bank holder matches church", bankHolderMatches, primaryAccount?.accountName || "No account holder name"],
+      ["Bank account verified", bankVerified, primaryAccount?.verifiedAccountName || primaryAccount?.verificationError || "Verify against provider before activation."],
+      ["Bank holder matches church", bankHolderMatches, primaryAccount?.verifiedAccountName || primaryAccount?.accountName || "No account holder name"],
       ["Direct settlement provider linked", paystackConnected && hasSubaccount, hasSubaccount ? paystackStatus.subaccountCode : "Connect only after KYB is clean."],
     ];
     controls.forEach(([label, ok, detail]) => el.churchComplianceChecklist.appendChild(createComplianceItem(label, ok, detail)));
@@ -2827,7 +2847,8 @@
     const flags = [];
     if (!church.active) flags.push(["Church disabled", "Keep payments paused while workspace is inactive."]);
     if (!primaryAccount) flags.push(["No settlement bank account", "Add a primary church bank account before activation."]);
-    if (primaryAccount && !bankHolderMatches) flags.push(["Bank holder mismatch", `${primaryAccount.accountName || "Account holder"} does not clearly match ${church.name}.`]);
+    if (primaryAccount && !bankVerified) flags.push(["Bank not verified", primaryAccount.verificationError || "Run provider verification before direct settlement."]);
+    if (primaryAccount && !bankHolderMatches) flags.push(["Bank holder mismatch", `${primaryAccount.verifiedAccountName || primaryAccount.accountName || "Account holder"} does not clearly match ${church.name}.`]);
     if (paystackConnected && !providerAccountMatches) flags.push(["Provider account mismatch", `${paystackStatus.accountName || "Provider account"} does not clearly match ${church.name}.`]);
     if (paystackConnected && !hasSubaccount) flags.push(["Provider connected without subaccount", "Direct settlement evidence is incomplete."]);
     if (!hasAdmin) flags.push(["No accountable admin", "Invite an admin before live operations."]);
@@ -2837,7 +2858,7 @@
       el.churchComplianceRiskList.appendChild(createComplianceItem(label, idx === 0 && label === "No active risk flags", detail));
     });
 
-    const ready = !!primaryAccount && bankHolderMatches && hasContact && hasAdmin && church.active && providerAccountMatches;
+    const ready = !!primaryAccount && bankVerified && bankHolderMatches && hasContact && hasAdmin && church.active && providerAccountMatches;
     const live = ready && paystackConnected && hasSubaccount;
     el.churchComplianceStatus.className = `compliance-status-strip ${live ? "is-ok" : ready ? "is-pending" : "is-attention"}`;
     el.churchComplianceStatus.textContent = live
@@ -2872,7 +2893,7 @@
       renderEmpty(el.churchDetailFundsBody, 4, "No church selected.");
       renderEmpty(el.churchDetailAdminsBody, 4, "No church selected.");
       renderEmpty(el.churchDetailTransactionsBody, 5, "No church selected.");
-      renderEmpty(el.churchBankAccountsBody, 6, "No church selected.");
+      renderEmpty(el.churchBankAccountsBody, 7, "No church selected.");
       if (el.churchBankAccountsMeta) el.churchBankAccountsMeta.textContent = "Select a church to view bank accounts.";
       renderChurchPaystackSummary(null);
       renderChurchComplianceReview({
@@ -2894,7 +2915,7 @@
     renderSkeletonRows(el.churchDetailFundsBody, 4, 3);
     renderSkeletonRows(el.churchDetailAdminsBody, 4, 3);
     renderSkeletonRows(el.churchDetailTransactionsBody, 5, 4);
-    renderSkeletonRows(el.churchBankAccountsBody, 6, 2);
+    renderSkeletonRows(el.churchBankAccountsBody, 7, 2);
 
     const fallbackChurch = selectedChurchById(churchId) || state.selectedChurchDetail?.church || null;
     const data = await safeSuperOptionalRead(
@@ -3011,7 +3032,7 @@
       }
     }
     if (!visibleBankAccounts.length) {
-      renderEmpty(el.churchBankAccountsBody, 6, detailUnavailable ? unavailableMessage : "No bank or Paystack settlement details found for this church.");
+      renderEmpty(el.churchBankAccountsBody, 7, detailUnavailable ? unavailableMessage : "No bank or Paystack settlement details found for this church.");
     } else {
       renderRowsWithFragment(
         el.churchBankAccountsBody,
@@ -3022,7 +3043,17 @@
           tr.appendChild(createTableCell(acct.accountNumber || "-"));
           tr.appendChild(createTableCell(acct.branchCode || "-"));
           tr.appendChild(createTableCell(acct.accountType || "-"));
-          tr.appendChild(createTableCellWithBadge(acct.isPrimary ? "active" : "pending", acct.isPrimary ? "Yes" : "No"));
+          const verificationStatus = String(acct.verificationStatus || "").toLowerCase();
+          const verified = verificationStatus === "verified";
+          const mismatch = verificationStatus === "name_mismatch";
+          const verificationLabel = acct.verifiedAccountName
+            ? `${acct.verifiedAccountName} (${String(acct.verificationStatus || "pending").replace(/_/g, " ")})`
+            : acct.verificationError || String(acct.verificationStatus || "pending").replace(/_/g, " ");
+          tr.appendChild(createTableCellWithBadge(verified ? "active" : mismatch ? "inactive" : "pending", verificationLabel));
+          const actionTd = document.createElement("td");
+          const verifyBtn = createDatasetButton("Verify", { bankAction: "verify-saved", id: acct.id || "" }, "btn ghost", !acct.id || !isSuperOwner());
+          actionTd.appendChild(verifyBtn);
+          tr.appendChild(actionTd);
           return tr;
         })
       );
@@ -4013,6 +4044,35 @@
       await loadChurchDetail(churchId).catch(() => null);
     } finally {
       if (btn) btn.disabled = false;
+    }
+  }
+
+  async function verifySelectedChurchBankAccount(bankAccountId) {
+    const churchId = String(state.selectedChurchId || "").trim();
+    const accountId = String(bankAccountId || "").trim();
+    if (!churchId || !accountId) {
+      toast("Select a saved bank account first", "error");
+      return;
+    }
+    const account = (state.selectedChurchDetail?.bankAccounts || []).find((row) => String(row?.id || "") === accountId);
+    const bankCode = String(account?.branchCode || "").trim();
+    if (!bankCode) {
+      toast("Add the bank code/branch code before verification.", "error");
+      return;
+    }
+    try {
+      const data = await apiRequest(
+        `/api/super/churches/${encodeURIComponent(churchId)}/bank-accounts/${encodeURIComponent(accountId)}/verify`,
+        {
+          method: "POST",
+          body: { bankCode },
+        }
+      );
+      toast(data?.bankAccount?.verifiedAccountName ? `Verified: ${data.bankAccount.verifiedAccountName}` : "Bank account verified", "success");
+      await loadChurchDetail(churchId);
+    } catch (err) {
+      toast(err?.message || "Bank verification failed", "error");
+      await loadChurchDetail(churchId).catch(() => null);
     }
   }
 
@@ -6157,6 +6217,11 @@
     });
     el.reviewChurchBankAccountsBtn?.addEventListener("click", () => {
       openChurchBankDialog();
+    });
+    el.churchBankAccountsBody?.addEventListener("click", (event) => {
+      const btn = event.target?.closest?.("[data-bank-action='verify-saved']");
+      if (!btn) return;
+      void verifySelectedChurchBankAccount(btn.dataset.id || "");
     });
 
     el.churchBankDialogForm?.addEventListener("submit", (event) => {

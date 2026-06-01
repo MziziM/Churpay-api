@@ -14220,9 +14220,19 @@ router.post("/churches/paystack/connect", requireAdmin, async (req, res) => {
         code: "PAYSTACK_BANK_DETAILS_REQUIRED",
       });
     }
+    if (savedBankAccount && String(savedBankAccount?.verificationStatus || "").toLowerCase() !== "verified") {
+      return res.status(409).json({
+        error: "Primary bank account must be verified before Paystack settlement can be connected.",
+        code: "BANK_ACCOUNT_VERIFICATION_REQUIRED",
+        details: {
+          verificationStatus: savedBankAccount?.verificationStatus || "pending",
+          verificationError: savedBankAccount?.verificationError || null,
+        },
+      });
+    }
     const settlementNameCheck = validateChurchSettlementAccountName({
       churchName: church?.name,
-      accountName: accountHolderName,
+      accountName: savedBankAccount?.verifiedAccountName || accountHolderName,
     });
     if (!settlementNameCheck.ok) {
       return res.status(409).json({

@@ -36,6 +36,7 @@ import {
   disconnectChurchPaystackSubaccount,
   getChurchPaystackStatus,
   getPrimaryChurchPaystackBankAccount,
+  resolvePaystackBankAccount,
 } from "./paystack-church.js";
 import { readPlatformFeeConfigForTier } from "./platform-fees.js";
 import {
@@ -3148,6 +3149,13 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
             branch_code as "branchCode",
             account_type as "accountType",
             coalesce(is_primary, false) as "isPrimary",
+            verification_status as "verificationStatus",
+            verification_provider as "verificationProvider",
+            verified_account_name as "verifiedAccountName",
+            verified_account_number as "verifiedAccountNumber",
+            verified_bank_code as "verifiedBankCode",
+            verified_at as "verifiedAt",
+            verification_error as "verificationError",
             created_at as "createdAt",
             updated_at as "updatedAt"
           from church_bank_accounts
@@ -3241,9 +3249,10 @@ router.put("/churches/:churchId/bank-accounts", requireSuperOwner, async (req, r
             branch_code,
             account_type,
             is_primary,
+            verification_status,
             created_at,
             updated_at
-          ) values ($1,$2,$3,$4,nullif($5,''),nullif($6,''),$7,now(),now())
+          ) values ($1,$2,$3,$4,nullif($5,''),nullif($6,''),$7,'pending',now(),now())
           `,
           [
             churchId,
@@ -3267,6 +3276,13 @@ router.put("/churches/:churchId/bank-accounts", requireSuperOwner, async (req, r
           branch_code as "branchCode",
           account_type as "accountType",
           coalesce(is_primary, false) as "isPrimary",
+          verification_status as "verificationStatus",
+          verification_provider as "verificationProvider",
+          verified_account_name as "verifiedAccountName",
+          verified_account_number as "verifiedAccountNumber",
+          verified_bank_code as "verifiedBankCode",
+          verified_at as "verifiedAt",
+          verification_error as "verificationError",
           created_at as "createdAt",
           updated_at as "updatedAt"
         from church_bank_accounts
@@ -3299,6 +3315,125 @@ router.put("/churches/:churchId/bank-accounts", requireSuperOwner, async (req, r
     return res.json({ ok: true, churchId, bankAccounts: result.bankAccounts || [] });
   } catch (err) {
     console.error("[super/churches/bank-accounts] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/churches/:churchId/bank-accounts/:bankAccountId/verify", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    const bankAccountId = normalize(req.params.bankAccountId);
+    if (!isUuid(churchId) || !isUuid(bankAccountId)) return res.status(400).json({ error: "Invalid churchId or bankAccountId" });
+
+    const row = await db.oneOrNone(
+      `
+      select
+        ba.id,
+        ba.church_id,
+        ba.bank_name,
+        ba.account_name,
+        ba.account_number,
+        ba.branch_code,
+        c.name as church_name
+      from church_bank_accounts ba
+      join churches c on c.id = ba.church_id
+      where ba.id = $1 and ba.church_id = $2
+      limit 1
+      `,
+      [bankAccountId, churchId]
+    );
+    if (!row) return res.status(404).json({ error: "Bank account not found" });
+
+    const bankCode = normalize(req.body?.bankCode || row.branch_code || row.bank_name);
+    if (!bankCode) {
+      return res.status(400).json({
+        error: "Bank code is required before this account can be verified.",
+        code: "BANK_CODE_REQUIRED",
+      });
+    }
+
+    let resolved = null;
+    let verificationStatus = "verification_failed";
+    let verificationError = null;
+    try {
+      resolved = await resolvePaystackBankAccount({
+        accountNumber: row.account_number,
+        bankCode,
+      });
+      const nameCheck = validateChurchSettlementAccountName({
+        churchName: row.church_name,
+        accountName: resolved?.accountName,
+      });
+      verificationStatus = nameCheck.ok ? "verified" : "name_mismatch";
+      verificationError = nameCheck.ok ? null : nameCheck.reason;
+    } catch (err) {
+      verificationError = err?.message || "Bank account verification failed.";
+    }
+
+    const updated = await db.one(
+      `
+      update church_bank_accounts
+      set
+        verification_status = $3,
+        verification_provider = 'paystack',
+        verified_account_name = nullif($4, ''),
+        verified_account_number = nullif($5, ''),
+        verified_bank_code = nullif($6, ''),
+        verified_at = now(),
+        verification_error = nullif($7, ''),
+        updated_at = now()
+      where id = $1 and church_id = $2
+      returning
+        id,
+        bank_name as "bankName",
+        account_name as "accountName",
+        account_number as "accountNumber",
+        branch_code as "branchCode",
+        account_type as "accountType",
+        coalesce(is_primary, false) as "isPrimary",
+        verification_status as "verificationStatus",
+        verification_provider as "verificationProvider",
+        verified_account_name as "verifiedAccountName",
+        verified_account_number as "verifiedAccountNumber",
+        verified_bank_code as "verifiedBankCode",
+        verified_at as "verifiedAt",
+        verification_error as "verificationError",
+        created_at as "createdAt",
+        updated_at as "updatedAt"
+      `,
+      [
+        bankAccountId,
+        churchId,
+        verificationStatus,
+        resolved?.accountName || "",
+        resolved?.accountNumber || row.account_number,
+        resolved?.bankCode || bankCode,
+        verificationError || "",
+      ]
+    );
+
+    await recordSuperAudit(req, {
+      action: "CHURCH_BANK_ACCOUNT_VERIFIED",
+      targetType: "church_bank_account",
+      targetId: bankAccountId,
+      churchId,
+      metadata: {
+        status: verificationStatus,
+        bankCode,
+        verifiedAccountName: updated.verifiedAccountName || null,
+        error: verificationError || null,
+      },
+    });
+
+    const statusCode = verificationStatus === "verification_failed" ? 422 : verificationStatus === "name_mismatch" ? 409 : 200;
+    return res.status(statusCode).json({
+      ok: verificationStatus === "verified",
+      status: verificationStatus,
+      bankAccount: updated,
+      error: verificationError || null,
+    });
+  } catch (err) {
+    console.error("[super/churches/bank-accounts/verify] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -3341,9 +3476,19 @@ router.post("/churches/:churchId/paystack/connect", requireSuperOwner, async (re
         code: "PAYSTACK_BANK_DETAILS_REQUIRED",
       });
     }
+    if (String(savedBankAccount?.verificationStatus || "").toLowerCase() !== "verified") {
+      return res.status(409).json({
+        error: "Primary bank account must be verified before Paystack settlement can be connected.",
+        code: "BANK_ACCOUNT_VERIFICATION_REQUIRED",
+        details: {
+          verificationStatus: savedBankAccount?.verificationStatus || "pending",
+          verificationError: savedBankAccount?.verificationError || null,
+        },
+      });
+    }
     const settlementNameCheck = validateChurchSettlementAccountName({
       churchName: church.name,
-      accountName: accountHolderName,
+      accountName: savedBankAccount?.verifiedAccountName || accountHolderName,
     });
     if (!settlementNameCheck.ok) {
       return res.status(409).json({
@@ -4084,6 +4229,13 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
             branch_code as "branchCode",
             account_type as "accountType",
             coalesce(is_primary, false) as "isPrimary",
+            verification_status as "verificationStatus",
+            verification_provider as "verificationProvider",
+            verified_account_name as "verifiedAccountName",
+            verified_account_number as "verifiedAccountNumber",
+            verified_bank_code as "verifiedBankCode",
+            verified_at as "verifiedAt",
+            verification_error as "verificationError",
             created_at as "createdAt",
             updated_at as "updatedAt"
           from church_onboarding_bank_accounts
@@ -4699,9 +4851,10 @@ router.patch("/church-onboarding/:requestId", requireSuperOwner, async (req, res
               branch_code,
               account_type,
               is_primary,
+              verification_status,
               created_at,
               updated_at
-            ) values ($1,$2,$3,$4,nullif($5,''),nullif($6,''),$7,now(),now())
+            ) values ($1,$2,$3,$4,nullif($5,''),nullif($6,''),$7,'pending',now(),now())
             `,
             [
               requestId,
@@ -4727,6 +4880,13 @@ router.patch("/church-onboarding/:requestId", requireSuperOwner, async (req, res
               branch_code as "branchCode",
               account_type as "accountType",
               coalesce(is_primary, false) as "isPrimary",
+              verification_status as "verificationStatus",
+              verification_provider as "verificationProvider",
+              verified_account_name as "verifiedAccountName",
+              verified_account_number as "verifiedAccountNumber",
+              verified_bank_code as "verifiedBankCode",
+              verified_at as "verifiedAt",
+              verification_error as "verificationError",
               created_at as "createdAt",
               updated_at as "updatedAt"
             from church_onboarding_bank_accounts
@@ -4777,6 +4937,125 @@ router.patch("/church-onboarding/:requestId", requireSuperOwner, async (req, res
       return res.status(500).json({ error: "Server misconfigured: payment credential encryption key missing" });
     }
     console.error("[super/church-onboarding] patch error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/church-onboarding/:requestId/bank-accounts/:bankAccountId/verify", requireSuperOwner, async (req, res) => {
+  try {
+    const requestId = normalize(req.params.requestId);
+    const bankAccountId = normalize(req.params.bankAccountId);
+    if (!isUuid(requestId) || !isUuid(bankAccountId)) return res.status(400).json({ error: "Invalid requestId or bankAccountId" });
+
+    const row = await db.oneOrNone(
+      `
+      select
+        ba.id,
+        ba.request_id,
+        ba.bank_name,
+        ba.account_name,
+        ba.account_number,
+        ba.branch_code,
+        r.church_name
+      from church_onboarding_bank_accounts ba
+      join church_onboarding_requests r on r.id = ba.request_id
+      where ba.id = $1 and ba.request_id = $2
+      limit 1
+      `,
+      [bankAccountId, requestId]
+    );
+    if (!row) return res.status(404).json({ error: "Onboarding bank account not found" });
+
+    const bankCode = normalize(req.body?.bankCode || row.branch_code || row.bank_name);
+    if (!bankCode) {
+      return res.status(400).json({
+        error: "Bank code is required before this account can be verified.",
+        code: "BANK_CODE_REQUIRED",
+      });
+    }
+
+    let resolved = null;
+    let verificationStatus = "verification_failed";
+    let verificationError = null;
+    try {
+      resolved = await resolvePaystackBankAccount({
+        accountNumber: row.account_number,
+        bankCode,
+      });
+      const nameCheck = validateChurchSettlementAccountName({
+        churchName: row.church_name,
+        accountName: resolved?.accountName,
+      });
+      verificationStatus = nameCheck.ok ? "verified" : "name_mismatch";
+      verificationError = nameCheck.ok ? null : nameCheck.reason;
+    } catch (err) {
+      verificationError = err?.message || "Bank account verification failed.";
+    }
+
+    const updated = await db.one(
+      `
+      update church_onboarding_bank_accounts
+      set
+        verification_status = $3,
+        verification_provider = 'paystack',
+        verified_account_name = nullif($4, ''),
+        verified_account_number = nullif($5, ''),
+        verified_bank_code = nullif($6, ''),
+        verified_at = now(),
+        verification_error = nullif($7, ''),
+        updated_at = now()
+      where id = $1 and request_id = $2
+      returning
+        id,
+        bank_name as "bankName",
+        account_name as "accountName",
+        account_number as "accountNumber",
+        branch_code as "branchCode",
+        account_type as "accountType",
+        coalesce(is_primary, false) as "isPrimary",
+        verification_status as "verificationStatus",
+        verification_provider as "verificationProvider",
+        verified_account_name as "verifiedAccountName",
+        verified_account_number as "verifiedAccountNumber",
+        verified_bank_code as "verifiedBankCode",
+        verified_at as "verifiedAt",
+        verification_error as "verificationError",
+        created_at as "createdAt",
+        updated_at as "updatedAt"
+      `,
+      [
+        bankAccountId,
+        requestId,
+        verificationStatus,
+        resolved?.accountName || "",
+        resolved?.accountNumber || row.account_number,
+        resolved?.bankCode || bankCode,
+        verificationError || "",
+      ]
+    );
+
+    await recordSuperAudit(req, {
+      action: "ONBOARDING_BANK_ACCOUNT_VERIFIED",
+      targetType: "church_onboarding_bank_account",
+      targetId: bankAccountId,
+      metadata: {
+        requestId,
+        status: verificationStatus,
+        bankCode,
+        verifiedAccountName: updated.verifiedAccountName || null,
+        error: verificationError || null,
+      },
+    });
+
+    const statusCode = verificationStatus === "verification_failed" ? 422 : verificationStatus === "name_mismatch" ? 409 : 200;
+    return res.status(statusCode).json({
+      ok: verificationStatus === "verified",
+      status: verificationStatus,
+      bankAccount: updated,
+      error: verificationError || null,
+    });
+  } catch (err) {
+    console.error("[super/church-onboarding/bank-accounts/verify] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -5148,7 +5427,14 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
             account_number as account_number,
             branch_code as branch_code,
             account_type as account_type,
-            coalesce(is_primary, false) as is_primary
+            coalesce(is_primary, false) as is_primary,
+            verification_status as verification_status,
+            verification_provider as verification_provider,
+            verified_account_name as verified_account_name,
+            verified_account_number as verified_account_number,
+            verified_bank_code as verified_bank_code,
+            verified_at as verified_at,
+            verification_error as verification_error
           from church_onboarding_bank_accounts
           where request_id = $1
           order by is_primary desc, created_at asc
@@ -5176,6 +5462,14 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
               },
             };
           }
+          const unverified = accounts.find((account) => String(account.verification_status || "").toLowerCase() !== "verified");
+          if (unverified) {
+            return {
+              bankAccountVerificationRequired: true,
+              bankAccountVerificationStatus: unverified.verification_status || "pending",
+              bankAccountVerificationError: unverified.verification_error || null,
+            };
+          }
           bankAccountsCopied = true;
           // On approval, treat onboarding-provided bank accounts as the source of truth.
           await t.none(`delete from church_bank_accounts where church_id = $1`, [churchId]);
@@ -5190,10 +5484,19 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
                 branch_code,
                 account_type,
                 is_primary,
+                verification_status,
+                verification_provider,
+                verified_account_name,
+                verified_account_number,
+                verified_bank_code,
+                verified_at,
+                verification_error,
                 created_at,
                 updated_at
               ) values (
-                $1, $2, $3, $4, nullif($5, ''), nullif($6, ''), $7, now(), now()
+                $1, $2, $3, $4, nullif($5, ''), nullif($6, ''), $7,
+                $8, nullif($9, ''), nullif($10, ''), nullif($11, ''), nullif($12, ''), $13, nullif($14, ''),
+                now(), now()
               )
               `,
               [
@@ -5204,6 +5507,13 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
                 normalizeBranchCode(account.branch_code),
                 normalize(account.account_type),
                 !!account.is_primary,
+                normalize(account.verification_status) || "pending",
+                normalize(account.verification_provider) || null,
+                normalize(account.verified_account_name) || null,
+                normalizeAccountNumber(account.verified_account_number) || null,
+                normalize(account.verified_bank_code) || null,
+                account.verified_at || null,
+                normalize(account.verification_error) || null,
               ]
             );
           }
@@ -5318,6 +5628,16 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           "Settlement account holder must clearly match the church or ministry name before payments can be approved.",
         code: result.bankAccountNameMismatchCode || "SETTLEMENT_ACCOUNT_NAME_MISMATCH",
         details: result.bankAccountNameMismatchDetails || null,
+      });
+    }
+    if (result?.bankAccountVerificationRequired) {
+      return res.status(409).json({
+        error: "Bank account must be verified before direct settlement onboarding approval.",
+        code: "BANK_ACCOUNT_VERIFICATION_REQUIRED",
+        details: {
+          verificationStatus: result.bankAccountVerificationStatus || "pending",
+          verificationError: result.bankAccountVerificationError || null,
+        },
       });
     }
 
