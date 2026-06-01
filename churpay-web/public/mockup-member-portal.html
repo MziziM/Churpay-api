@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Churpay · Member portal + states (mockup)</title>
+<style>
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.ttf") format("truetype"); font-weight:500; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight:900; font-display:swap; }
+:root{--ink:#0a0a0a;--teal:#09a895;--teal-ink:#057264;--teal-wash:#eafaf7;--muted:#5f7189;--line:#e9eef4;--line-strong:#dbe5f2;--paper:#f6f9fc;--font:"Codec Pro",-apple-system,BlinkMacSystemFont,sans-serif;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:var(--font);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;line-height:1.45;}
+button{font-family:inherit;border:none;background:none;cursor:pointer;color:inherit;}
+.num{font-variant-numeric:tabular-nums;}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+
+.nav{background:rgba(255,255,255,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;}
+.nav-in{max-width:1080px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:26px;}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand .mark{width:24px;height:25px;}.brand .word{font-weight:800;font-size:18px;letter-spacing:-.03em;}
+.nav-links{display:flex;gap:22px;margin-left:8px;}
+.nav-links a{font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;}
+.nav-links a.active{color:var(--ink);}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:14px;}
+.avatar{width:34px;height:34px;border-radius:10px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;}
+
+.wrap{max-width:1080px;margin:0 auto;padding:30px 24px 60px;}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;margin-bottom:18px;}
+.hero-card{background:linear-gradient(135deg,#0a0a0a,#15302b);color:#fff;border-radius:20px;padding:26px;}
+.hero-card .l{font-size:11.5px;color:#9fb4ad;letter-spacing:.08em;text-transform:uppercase;font-weight:700;}
+.hero-card .v{font-size:44px;font-weight:900;letter-spacing:-.04em;margin:8px 0 2px;}
+.hero-card .v small{font-size:22px;color:#7fd8c9;}
+.hero-card .meta{font-size:12.5px;color:#9fb4ad;}
+.hero-card .pills{display:flex;gap:8px;margin-top:18px;}
+.hero-card .pills span{font-size:12px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 12px;}
+.give-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column;}
+.give-card h3{font-size:16px;font-weight:800;margin:0 0 4px;}
+.give-card p{font-size:12.5px;color:var(--muted);margin:0 0 16px;}
+.give-card .chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px;}
+.give-card .chip{border:1.5px solid var(--line-strong);border-radius:999px;padding:8px 14px;font-weight:800;font-size:13px;}
+.give-card .chip.active{border-color:var(--teal);background:var(--teal-wash);color:var(--teal-ink);}
+.btn-teal{background:var(--teal);color:#fff;border-radius:13px;padding:13px;font-weight:800;font-size:14.5px;text-align:center;margin-top:auto;}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;}
+.panel .head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;}
+.panel h3{font-size:15px;font-weight:800;margin:0;}
+.panel .link{font-size:12.5px;font-weight:700;color:var(--teal-ink);}
+.recur{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);}
+.recur .ic{width:38px;height:38px;border-radius:11px;background:var(--teal-wash);color:var(--teal-ink);display:grid;place-items:center;flex:none;}
+.recur b{font-size:13.5px;font-weight:700;display:block;}.recur span{font-size:11.5px;color:var(--muted);}
+.recur .amt{margin-left:auto;text-align:right;}.recur .amt b{font-size:14px;}.recur .amt span{font-size:11px;color:var(--muted);}
+.church{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--line);}
+.church .av{width:36px;height:36px;border-radius:10px;background:var(--teal-wash);color:var(--teal-ink);display:grid;place-items:center;font-weight:800;flex:none;}
+.church b{font-size:13.5px;font-weight:700;}.church span{font-size:11.5px;color:var(--muted);display:block;}
+
+.tbl{width:100%;border-collapse:collapse;}
+.tbl th{text-align:left;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 0 11px;border-bottom:1px solid var(--line);}
+.tbl td{padding:12px 0;border-bottom:1px solid var(--line);font-size:13px;}
+.tbl .amt{font-weight:800;text-align:right;}
+.dl{font-size:12px;font-weight:700;color:var(--teal-ink);}
+
+.section-label{display:flex;align-items:center;gap:12px;margin:42px 0 18px;}
+.section-label .rule{flex:1;height:1px;background:var(--line-strong);}
+
+/* STATES */
+.states{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
+.state{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;min-height:300px;display:flex;flex-direction:column;}
+.state .cap{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+/* skeleton */
+.sk{border-radius:10px;background:linear-gradient(90deg,#eef2f7 25%,#e3eaf2 37%,#eef2f7 63%);background-size:400% 100%;animation:sh 1.4s ease infinite;}
+@keyframes sh{0%{background-position:100% 0;}100%{background-position:0 0;}}
+.sk-img{height:90px;margin-bottom:14px;}
+.sk-line{height:13px;margin-bottom:9px;}
+/* empty/error */
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+.center .mk{width:54px;height:57px;margin-bottom:16px;opacity:.9;}
+.center .ec{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;margin-bottom:16px;}
+.center h4{font-size:16px;font-weight:800;margin:0 0 6px;}
+.center p{font-size:12.5px;color:var(--muted);margin:0 0 18px;max-width:30ch;}
+.center .btn{background:var(--ink);color:#fff;border-radius:11px;padding:11px 18px;font-weight:700;font-size:13px;}
+.center .btn.teal{background:var(--teal);}
+
+@media(max-width:880px){.hero,.grid2,.states{grid-template-columns:1fr;}.nav-links{display:none;}}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-in">
+  <div class="brand"><svg class="mark" viewBox="0 0 472 496" fill="#09a895"><rect x="0" y="0" width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect x="0" y="330" width="472" height="166" rx="83"/></svg><span class="word">churpay</span></div>
+  <div class="nav-links"><a class="active" href="#">Dashboard</a><a href="#">Giving</a><a href="#">Recurring</a><a href="#">Receipts</a><a href="#">My churches</a></div>
+  <div class="nav-right"><span class="avatar">TM</span></div>
+</div></nav>
+
+<div class="wrap">
+  <p class="eyebrow">My giving</p>
+  <div class="hero" style="margin-top:8px;">
+    <div class="hero-card">
+      <div class="l">Given in 2026</div>
+      <div class="v"><small>R</small> 12,400</div>
+      <div class="meta">Across 2 churches · 18 gifts · R8,600 tax-deductible</div>
+      <div class="pills"><span>🔁 2 recurring active</span><span>🧾 18 receipts</span></div>
+    </div>
+    <div class="give-card">
+      <h3>Quick give</h3>
+      <p>To Grace Family Church · Tithe</p>
+      <div class="chips"><span class="chip">R100</span><span class="chip active">R300</span><span class="chip">R500</span><span class="chip">Other</span></div>
+      <div class="btn-teal">Give R 300</div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="head"><h3>Recurring gifts</h3><span class="link">Manage →</span></div>
+      <div class="recur"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span><div><b>Tithe · Grace Family</b><span>Next: 30 Jun</span></div><div class="amt"><b class="num">R 800</b><span>Monthly</span></div></div>
+      <div class="recur"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13"/></svg></span><div><b>Building fund</b><span>Next: 7 Jun</span></div><div class="amt"><b class="num">R 300</b><span>Weekly</span></div></div>
+    </div>
+    <div class="panel">
+      <div class="head"><h3>My churches</h3><span class="link">Find a church →</span></div>
+      <div class="church"><span class="av">G</span><div><b>Grace Family Church</b><span>Sandton · Primary</span></div></div>
+      <div class="church"><span class="av">H</span><div><b>Hillside Community</b><span>Randburg</span></div></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:18px;">
+    <div class="head"><h3>Giving history</h3><span class="link">Download all receipts →</span></div>
+    <table class="tbl">
+      <thead><tr><th>Date</th><th>Church</th><th>Fund</th><th style="text-align:right;">Amount</th><th style="text-align:right;">Receipt</th></tr></thead>
+      <tbody>
+        <tr><td>31 May</td><td>Grace Family</td><td>Tithe</td><td class="amt num">R 800</td><td style="text-align:right;"><span class="dl">PDF ↓</span></td></tr>
+        <tr><td>28 May</td><td>Grace Family</td><td>Building fund</td><td class="amt num">R 500</td><td style="text-align:right;"><span class="dl">PDF ↓</span></td></tr>
+        <tr><td>24 May</td><td>Hillside</td><td>Missions</td><td class="amt num">R 250</td><td style="text-align:right;"><span class="dl">PDF ↓</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- STATES GALLERY -->
+  <div class="section-label"><span class="eyebrow">Reusable states (loading · empty · error)</span><span class="rule"></span></div>
+  <div class="states">
+    <div class="state">
+      <div class="cap">Loading — skeleton</div>
+      <div class="sk sk-img"></div>
+      <div class="sk sk-line" style="width:70%"></div>
+      <div class="sk sk-line" style="width:90%"></div>
+      <div class="sk sk-line" style="width:45%"></div>
+      <div style="margin-top:auto;display:flex;gap:10px;"><div class="sk sk-line" style="height:34px;flex:1;margin:0;"></div></div>
+    </div>
+    <div class="state">
+      <div class="cap">Empty</div>
+      <div class="center">
+        <svg class="mk" viewBox="0 0 472 496" fill="#09a895"><rect x="0" y="0" width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect x="0" y="330" width="472" height="166" rx="83"/></svg>
+        <h4>No gifts yet</h4>
+        <p>When you give to a church, it'll show up here with a receipt.</p>
+        <button class="btn teal">Give for the first time</button>
+      </div>
+    </div>
+    <div class="state">
+      <div class="cap">Error</div>
+      <div class="center">
+        <div class="ec" style="background:#fdecec;color:#d6453f;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></div>
+        <h4>Couldn't load your giving</h4>
+        <p>Something went wrong on our side. Your gifts are safe.</p>
+        <button class="btn">Try again</button>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

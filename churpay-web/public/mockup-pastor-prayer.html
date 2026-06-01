@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pastor app — Prayer inbox (existing skin)</title>
+<style>
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.ttf") format("truetype"); font-weight:500; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight:900; font-display:swap; }
+:root{
+  --bg:#000000; --text:#FFFFFF; --muted:rgba(255,255,255,.58); --faint:rgba(255,255,255,.40);
+  --line:rgba(255,255,255,.14); --line-2:rgba(255,255,255,.08);
+  --teal:#09A895; --teal-soft:rgba(9,168,149,.16); --danger:#E5463A; --amber:#E0902A;
+  --font:"Codec Pro",-apple-system,BlinkMacSystemFont,sans-serif;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:var(--font);background:#0c0c0c;display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:34px 24px;-webkit-font-smoothing:antialiased;color:#fff;}
+.num{font-variant-numeric:tabular-nums;}
+.phone{width:330px;height:720px;background:#000;border-radius:46px;padding:11px;box-shadow:0 0 0 11px #15171a,0 40px 90px -30px rgba(0,0,0,.8);flex:none;}
+.screen{width:100%;height:100%;background:var(--bg);border-radius:36px;overflow:hidden;display:flex;flex-direction:column;color:var(--text);position:relative;}
+.notch{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:26px;background:#000;border-radius:0 0 16px 16px;z-index:20;}
+.sb{display:flex;justify-content:space-between;align-items:center;padding:14px 22px 4px;font-size:12px;font-weight:700;}
+.body{flex:1;overflow:auto;padding:6px 18px 0;}
+.tabs{display:flex;justify-content:space-around;align-items:center;padding:11px 6px 20px;border-top:1px solid var(--line-2);}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--faint);font-size:9.5px;font-weight:700;}
+.tab.on{color:var(--teal);}
+
+.hd{display:flex;align-items:center;justify-content:space-between;padding:8px 0 6px;}
+.hd .back{display:flex;align-items:center;gap:9px;}
+.hd h1{font-size:19px;font-weight:900;letter-spacing:-.02em;margin:0;}
+.hd .ic{width:34px;height:34px;border-radius:11px;border:1px solid var(--line);display:grid;place-items:center;}
+
+.seg{display:flex;gap:7px;margin:12px 0 14px;}
+.seg button{flex:1;border:1px solid var(--line);border-radius:99px;padding:8px;font-size:12px;font-weight:700;color:var(--muted);background:none;}
+.seg button.on{background:var(--teal);border-color:var(--teal);color:#000;}
+.seg .n{font-variant-numeric:tabular-nums;}
+
+.pc{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:11px;}
+.pc.open{border-color:rgba(9,168,149,.5);}
+.pc .meta{display:flex;align-items:center;gap:7px;margin-bottom:9px;}
+.chip{font-size:10px;font-weight:800;border-radius:6px;padding:3px 8px;letter-spacing:.03em;}
+.chip.health{background:rgba(229,70,58,.16);color:#ff8a80;}
+.chip.family{background:var(--teal-soft);color:var(--teal);}
+.chip.fin{background:rgba(224,144,42,.16);color:#f0b96a;}
+.chip.thanks{background:rgba(9,168,149,.16);color:var(--teal);}
+.vis{font-size:10px;color:var(--faint);font-weight:700;display:inline-flex;align-items:center;gap:4px;margin-left:auto;}
+.pc .who{font-size:13px;font-weight:800;}
+.pc .who span{color:var(--muted);font-weight:600;font-size:11px;}
+.pc .txt{font-size:13px;color:rgba(255,255,255,.82);margin:7px 0 12px;line-height:1.45;}
+.praying{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);font-weight:600;margin-bottom:12px;}
+.praying b{color:var(--teal);}
+
+/* action buttons row */
+.acts{display:flex;gap:7px;border-top:1px solid var(--line-2);padding-top:11px;flex-wrap:wrap;}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:11.5px;font-weight:700;color:var(--text);background:none;}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:#000;}
+.btn.icon{padding:8px 10px;}
+.btn svg{flex:none;}
+
+.collapsed .who{font-size:12.5px;}
+.collapsed .txt{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:0;}
+
+/* button legend panel (right of phone) */
+.legend{max-width:300px;color:#cfd6dd;}
+.legend h3{font-size:15px;font-weight:800;margin:6px 0 14px;color:#fff;}
+.legend .lrow{display:flex;gap:11px;align-items:flex-start;margin-bottom:13px;}
+.legend .lb{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 9px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap;}
+.legend .lb.p{background:var(--teal);border-color:var(--teal);color:#000;}
+.legend .ld{font-size:12.5px;color:#aab4bd;line-height:1.4;}
+.legend .ld b{color:#fff;font-weight:700;}
+</style>
+</head>
+<body>
+<div class="phone"><div class="notch"></div><div class="screen">
+  <div class="sb"><span>9:14</span><span>5G ▾ 100%</span></div>
+  <div class="body">
+    <div class="hd">
+      <div class="back"><svg width="9" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg><h1>Prayer requests</h1></div>
+      <button class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 6h18M7 12h10M11 18h2"/></svg></button>
+    </div>
+
+    <div class="seg">
+      <button class="on">New <span class="n">5</span></button>
+      <button>Praying <span class="n">12</span></button>
+      <button>Answered <span class="n">8</span></button>
+    </div>
+
+    <!-- open / expanded request with all buttons -->
+    <div class="pc open">
+      <div class="meta"><span class="chip health">Health</span><span class="vis"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Prayer team only</span></div>
+      <div class="who">Naledi Mokoena <span>· 2h ago</span></div>
+      <div class="txt">"Please pray for my mother's surgery on Thursday — that it goes well and she recovers quickly."</div>
+      <div class="praying"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.7L3 21l1.8-5.5A8.5 8.5 0 1 1 21 11.5Z"/></svg><b>6</b> team members praying</div>
+      <div class="acts">
+        <button class="btn primary"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.7L3 21l1.8-5.5A8.5 8.5 0 1 1 21 11.5Z"/></svg>Pray</button>
+        <button class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Reply</button>
+        <button class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M19 8v6M16 11h6"/></svg>Assign</button>
+        <button class="btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>Answered</button>
+        <button class="btn icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+      </div>
+    </div>
+
+    <div class="pc collapsed">
+      <div class="meta"><span class="chip family">Family</span><span class="vis">Anonymous</span></div>
+      <div class="who">Anonymous <span>· 5h ago</span></div>
+      <div class="txt">"Pray for my marriage, things have been hard lately and we need..."</div>
+    </div>
+    <div class="pc collapsed">
+      <div class="meta"><span class="chip fin">Financial</span><span class="vis">Restricted</span></div>
+      <div class="who">Sipho D. <span>· Yesterday</span></div>
+      <div class="txt">"Lost my job last week, praying for provision and a new door to open."</div>
+    </div>
+    <div class="pc collapsed">
+      <div class="meta"><span class="chip thanks">Thanksgiving</span><span class="vis">Visible to church</span></div>
+      <div class="who">Grace M. <span>· Yesterday</span></div>
+      <div class="txt">"Thank you for praying — my test results came back clear! 🙏"</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Home</div>
+    <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 21c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6"/></svg>People</div>
+    <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg>Giving</div>
+    <div class="tab on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg>Church Life</div>
+    <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Me</div>
+  </div>
+</div></div>
+
+<!-- legend: what every button does -->
+<div class="legend">
+  <h3>What each button does</h3>
+  <div class="lrow"><span class="lb p">🙏 Pray</span><div class="ld"><b>Mark "I'm praying."</b> Adds you to the count and notifies the member that the team is praying — without revealing who.</div></div>
+  <div class="lrow"><span class="lb">Reply</span><div class="ld"><b>Private encouragement.</b> Sends a scripture/message back to the requester (push or SMS) via the messaging system.</div></div>
+  <div class="lrow"><span class="lb">Assign</span><div class="ld"><b>Hand off follow-up.</b> Assign to a prayer-team member or leader; they own the follow-up and a call/visit if needed.</div></div>
+  <div class="lrow"><span class="lb">Answered</span><div class="ld"><b>Close the loop.</b> Marks the request answered, moves it to the Answered tab, optionally thanks the requester.</div></div>
+  <div class="lrow"><span class="lb">⋯ More</span><div class="ld"><b>Everything else:</b> change visibility, flag urgent, add a private team note, call/WhatsApp the member, or archive.</div></div>
+  <div class="lrow"><span class="lb">Filter</span><div class="ld"><b>Top-right.</b> Filter by category (Health, Family, Financial, Grief…) or visibility (team-only vs church-visible).</div></div>
+</div>
+</body>
+</html>

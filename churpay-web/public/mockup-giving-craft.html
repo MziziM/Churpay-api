@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Churpay — Give</title>
+<style>
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.ttf") format("truetype"); font-weight:500; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight:900; font-display:swap; }
+
+/* ── A restrained system. Warm neutrals, one accent, hairlines, tabular numerals. ── */
+:root{
+  --paper:#FBFAF7;        /* warm off-white, not cold #f6f9fc */
+  --ink:#16140F;          /* warm near-black */
+  --ink-2:#4A463E;        /* secondary text */
+  --ink-3:#8C877C;        /* tertiary / labels */
+  --rule:rgba(22,20,15,.14);
+  --rule-soft:rgba(22,20,15,.07);
+  --accent:#0E7C6E;       /* deeper, calmer teal — used sparingly */
+  --field:#F2EFE9;
+  --mono:"SFMono-Regular",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:"Codec Pro",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;
+  font-size:15px;line-height:1.5;}
+button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer;}
+input,select{font-family:inherit;}
+.tnum{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;}
+
+/* letterhead bar */
+.bar{display:flex;align-items:center;justify-content:space-between;
+  padding:20px 40px;border-bottom:1px solid var(--rule);}
+.wm{display:flex;align-items:center;gap:9px;}
+.wm .mk{width:18px;height:19px;}
+.wm b{font-weight:800;font-size:16px;letter-spacing:-.02em;}
+.bar .sec{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);font-weight:700;
+  display:flex;align-items:center;gap:7px;}
+
+/* canvas: deliberate asymmetry — content sits left, air on the right */
+.canvas{max-width:1080px;margin:0 auto;padding:0 40px;}
+.give{display:grid;grid-template-columns:1fr 1px 1.05fr;gap:0;min-height:calc(100vh - 61px);}
+.vrule{background:var(--rule);}
+
+/* LEFT — the ask, set like a letter */
+.ask{padding:64px 56px 64px 4px;}
+.kicker{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-3);font-weight:700;}
+.church{font-size:13.5px;color:var(--ink-2);margin-top:26px;display:flex;align-items:center;gap:10px;}
+.church .mk{width:15px;height:16px;opacity:.9;}
+.ask h1{font-size:40px;line-height:1.02;letter-spacing:-.035em;font-weight:800;margin:14px 0 0;max-width:13ch;}
+.ask .body{color:var(--ink-2);font-size:15px;margin-top:22px;max-width:38ch;}
+.figures{margin-top:40px;border-top:1px solid var(--rule);}
+.fig{display:flex;justify-content:space-between;align-items:baseline;padding:15px 0;border-bottom:1px solid var(--rule-soft);}
+.fig dt{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);font-weight:700;}
+.fig dd{margin:0;font-size:15px;font-weight:700;}
+.fig dd .pct{color:var(--accent);}
+.ledger-note{margin-top:22px;font-size:12.5px;color:var(--ink-3);line-height:1.55;max-width:40ch;}
+
+/* RIGHT — the instrument */
+.pay{padding:64px 4px 64px 56px;}
+.lab{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin:0 0 18px;}
+.set{margin-bottom:38px;}
+
+/* the amount as the hero figure */
+.amount{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid var(--ink);padding-bottom:14px;}
+.amount .r{font-size:26px;font-weight:700;color:var(--ink-3);}
+.amount input{border:none;outline:none;background:none;font-family:var(--sans);font-weight:800;
+  font-size:76px;letter-spacing:-.05em;line-height:1;width:100%;padding:0;color:var(--ink);
+  font-variant-numeric:tabular-nums;}
+.amount .cents{font-size:30px;font-weight:700;color:var(--ink-3);align-self:flex-start;margin-top:6px;}
+.presets{display:flex;gap:26px;margin-top:18px;}
+.presets button{font-size:14px;font-weight:700;color:var(--ink-3);padding:2px 0;border-bottom:2px solid transparent;}
+.presets button:hover{color:var(--ink);}
+.presets button.on{color:var(--ink);border-bottom-color:var(--accent);}
+
+/* inline text segmented — no pills */
+.toggle{display:flex;gap:28px;}
+.toggle button{font-size:15px;font-weight:700;color:var(--ink-3);padding-bottom:5px;border-bottom:2px solid transparent;}
+.toggle button.on{color:var(--ink);border-bottom-color:var(--ink);}
+
+/* select, quiet */
+.qsel{appearance:none;width:100%;background:transparent;border:none;border-bottom:1px solid var(--rule);
+  padding:8px 0;font-size:16px;font-weight:700;color:var(--ink);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238C877C' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 2px center;}
+.qsel:focus{outline:none;border-bottom-color:var(--ink);}
+
+/* ruled inputs, like a form on paper */
+.ruled{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;}
+.ruled .f{padding-top:6px;}
+.ruled .f.full{grid-column:1 / -1;}
+.ruled input{width:100%;border:none;border-bottom:1px solid var(--rule);background:none;padding:9px 0;
+  font-size:16px;outline:none;}
+.ruled input::placeholder{color:var(--ink-3);}
+.ruled input:focus{border-bottom-color:var(--ink);}
+
+/* options as quiet ledger rows */
+.opt{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--rule-soft);}
+.opt:first-child{border-top:1px solid var(--rule-soft);}
+.opt .l b{font-size:14.5px;font-weight:700;}
+.opt .l span{font-size:12px;color:var(--ink-3);display:block;margin-top:1px;}
+.chk{width:44px;height:24px;border:1px solid var(--rule);border-radius:2px;position:relative;background:var(--paper);transition:.15s;}
+.chk i{position:absolute;top:2px;left:2px;width:18px;height:18px;background:var(--ink-3);border-radius:1px;transition:.15s;}
+.chk.on{background:var(--ink);border-color:var(--ink);}
+.chk.on i{transform:translateX(20px);background:var(--paper);}
+
+/* one action; this is the only filled element */
+.action{margin-top:36px;}
+.give-btn{width:100%;background:var(--ink);color:var(--paper);padding:18px 22px;border-radius:3px;
+  display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:700;letter-spacing:-.01em;}
+.give-btn .amt{font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:12px;}
+.give-btn .amt .accent-bar{width:3px;height:18px;background:var(--accent);display:inline-block;}
+.give-btn:hover{background:#000;}
+.terms{margin-top:16px;font-size:11.5px;color:var(--ink-3);line-height:1.55;}
+.terms a{color:var(--ink-2);}
+
+/* SUCCESS — a proof of payment, typeset */
+.proof{display:none;max-width:520px;margin:0 auto;padding:72px 40px;}
+.proof .stamp{display:flex;align-items:center;gap:10px;color:var(--accent);font-size:11px;letter-spacing:.16em;
+  text-transform:uppercase;font-weight:700;}
+.proof h2{font-size:34px;font-weight:800;letter-spacing:-.03em;margin:20px 0 0;}
+.proof .figure{font-size:60px;font-weight:800;letter-spacing:-.04em;margin:28px 0 4px;font-variant-numeric:tabular-nums;}
+.proof .figure .r{font-size:28px;color:var(--ink-3);font-weight:700;}
+.proof .to{color:var(--ink-2);font-size:15px;}
+.proof dl{margin:34px 0 0;border-top:1px solid var(--ink);}
+.proof .row{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--rule-soft);}
+.proof .row dt{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);font-weight:700;}
+.proof .row dd{margin:0;font-weight:700;}
+.proof .acts{display:flex;gap:22px;margin-top:34px;}
+.proof .acts a{font-size:14px;font-weight:700;border-bottom:2px solid var(--accent);padding-bottom:3px;color:var(--ink);}
+.proof .acts a.muted{border-bottom-color:var(--rule);color:var(--ink-2);}
+
+/* a quiet view toggle, top-right; not a black floating pill */
+.toggleview{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:60;font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:700;display:flex;gap:14px;align-items:center;background:var(--paper);
+  border:1px solid var(--rule);border-radius:2px;padding:8px 16px;}
+.toggleview button:hover{color:var(--ink);}
+.toggleview .sep{opacity:.4;}
+
+@media(max-width:860px){
+  .give{grid-template-columns:1fr;}
+  .vrule{display:none;}
+  .ask{padding:40px 0 8px;border-bottom:1px solid var(--rule);}
+  .pay{padding:36px 0 56px;}
+  .bar,.canvas{padding-left:22px;padding-right:22px;}
+  .toggleview{right:22px;}
+  .amount input{font-size:60px;}
+}
+</style>
+</head>
+<body>
+
+<div class="toggleview"><button onclick="view('give')">Give</button><span class="sep">·</span><button onclick="view('proof')">Receipt</button></div>
+
+<header class="bar">
+  <span class="wm"><svg class="mk" viewBox="0 0 472 496" fill="#16140F"><rect x="0" y="0" width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect x="0" y="330" width="472" height="166" rx="83"/></svg><b>churpay</b></span>
+  <span class="sec"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="1"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Encrypted</span>
+</header>
+
+<div class="canvas">
+  <!-- GIVE -->
+  <div class="give" id="give">
+    <!-- the ask -->
+    <section class="ask">
+      <div class="kicker">Giving to</div>
+      <div class="church"><svg class="mk" viewBox="0 0 472 496" fill="#0E7C6E"><rect x="0" y="0" width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect x="0" y="330" width="472" height="166" rx="83"/></svg>Grace Family Church · Sandton</div>
+      <h1>New children's church wing</h1>
+      <p class="body">Three classrooms and a safe check-in area for a ministry that has outgrown its room. Phase one breaks ground in July.</p>
+      <dl class="figures">
+        <div class="fig"><dt>Raised</dt><dd class="tnum">R 612 400</dd></div>
+        <div class="fig"><dt>Target</dt><dd class="tnum">R 900 000 <span class="pct">· 68%</span></dd></div>
+        <div class="fig"><dt>Givers</dt><dd class="tnum">214</dd></div>
+      </dl>
+      <p class="ledger-note">Your gift settles directly to Grace Family Church. Churpay does not hold or deduct from it.</p>
+    </section>
+
+    <div class="vrule"></div>
+
+    <!-- the instrument -->
+    <section class="pay">
+      <p class="lab">Amount</p>
+      <div class="set">
+        <div class="amount"><span class="r">R</span><input id="amt" value="200" inputmode="numeric" aria-label="Amount" /><span class="cents">,00</span></div>
+        <div class="presets" id="presets">
+          <button data-v="100">100</button>
+          <button class="on" data-v="200">200</button>
+          <button data-v="500">500</button>
+          <button data-v="1000">1 000</button>
+          <button data-v="2500">2 500</button>
+        </div>
+      </div>
+
+      <div class="set">
+        <p class="lab">Frequency</p>
+        <div class="toggle" id="freq"><button class="on" data-f="once">Once</button><button data-f="weekly">Weekly</button><button data-f="monthly">Monthly</button></div>
+      </div>
+
+      <div class="set">
+        <p class="lab">Designation</p>
+        <select class="qsel"><option>New children's church wing</option><option>Tithes &amp; offering</option><option>Building fund</option><option>Missions</option></select>
+      </div>
+
+      <div class="set">
+        <p class="lab">Your details</p>
+        <div class="ruled">
+          <div class="f"><input placeholder="First name" /></div>
+          <div class="f"><input placeholder="Last name" /></div>
+          <div class="f full"><input placeholder="Email — for your receipt" type="email" /></div>
+        </div>
+      </div>
+
+      <div class="set" style="margin-bottom:0;">
+        <div class="opt"><div class="l"><b>Give anonymously</b><span>Keep my name off the church wall</span></div><button class="chk" onclick="this.classList.toggle('on')"><i></i></button></div>
+        <div class="opt"><div class="l"><b>Cover the processing fee</b><span>The church receives the full amount</span></div><button class="chk on" onclick="this.classList.toggle('on')"><i></i></button></div>
+      </div>
+
+      <div class="action">
+        <button class="give-btn" onclick="view('proof')"><span>Give now</span><span class="amt"><span class="accent-bar"></span><span id="btnAmt">R 200,00</span></span></button>
+        <p class="terms">Card &amp; Instant EFT, processed by PayFast. By continuing you agree to Churpay's <a href="#">terms</a>. A receipt follows by email.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- RECEIPT -->
+  <div class="proof" id="proof">
+    <div class="stamp"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Gift received</div>
+    <h2>Thank you, Thabo.</h2>
+    <div class="figure"><span class="r">R </span><span id="proofAmt">200,00</span></div>
+    <div class="to">to <b>New children's church wing</b> — Grace Family Church</div>
+    <dl>
+      <div class="row"><dt>Reference</dt><dd class="mono">CHP-8FK2-2026</dd></div>
+      <div class="row"><dt>Date</dt><dd>31 May 2026, 09:41</dd></div>
+      <div class="row"><dt>Frequency</dt><dd>Once-off</dd></div>
+      <div class="row"><dt>Settles to</dt><dd>Grace Family Church</dd></div>
+      <div class="row"><dt>Receipt</dt><dd>Sent to your email</dd></div>
+    </dl>
+    <div class="acts"><a href="#">Download receipt</a><a class="muted" href="#" onclick="view('give');return false;">Give again</a></div>
+  </div>
+</div>
+
+<script>
+const fmt = n => n.toLocaleString('en-ZA').replace(/,/g,' ');
+function amt(){return Number((document.getElementById('amt').value||'').replace(/[^0-9]/g,''))||0;}
+function sync(){const v=amt();document.getElementById('btnAmt').textContent='R '+fmt(v)+',00';}
+document.getElementById('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#presets button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  document.getElementById('amt').value=b.dataset.v;sync();});
+document.getElementById('amt').addEventListener('input',()=>{document.querySelectorAll('#presets button').forEach(x=>x.classList.remove('on'));sync();});
+document.getElementById('freq').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#freq button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+function view(which){
+  if(which==='proof'){document.getElementById('proofAmt').textContent=fmt(amt())+',00';}
+  document.getElementById('give').style.display = which==='give'?'grid':'none';
+  document.getElementById('proof').style.display = which==='proof'?'block':'none';
+  window.scrollTo(0,0);
+}
+sync();
+</script>
+</body>
+</html>

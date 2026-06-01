@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Churpay — App, fintech direction</title>
+<style>
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.ttf") format("truetype"); font-weight:500; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight:900; font-display:swap; }
+:root{
+  --navy:#2E3A47; --navy-2:#27313C; --navy-deep:#1F2731;
+  --mint:#37E0A6; --mint-deep:#13B98A; --teal:#09a895;
+  --paper:#FFFFFF; --paper-2:#F3F7F5;
+  --d-muted:#93A2AD; --l-muted:#8593A0; --l-ink:#1E2730;
+  --line-d:rgba(255,255,255,.10); --line-l:#EBF1EE;
+  --font:"Codec Pro",-apple-system,BlinkMacSystemFont,sans-serif;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:var(--font);background:#2BD79B;
+  background:radial-gradient(120% 80% at 50% 0%,#46E2AE 0%,#27CE95 60%,#16C089 100%);
+  -webkit-font-smoothing:antialiased;line-height:1.4;color:#fff;}
+button{font-family:inherit;border:none;background:none;cursor:pointer;color:inherit;}
+.num{font-variant-numeric:tabular-nums;}
+
+.head{max-width:1300px;margin:0 auto;padding:32px 26px 4px;}
+.head .brand{display:flex;align-items:center;gap:9px;}
+.head .brand .mk{width:22px;height:23px;}
+.head .brand b{font-weight:800;font-size:17px;letter-spacing:-.03em;}
+.head h1{font-size:24px;font-weight:900;letter-spacing:-.03em;margin:10px 0 0;color:#0c3a2c;}
+.head p{margin:5px 0 0;color:#0c5a44;font-size:14px;opacity:.9;}
+
+.rail{display:flex;gap:34px;overflow-x:auto;padding:28px 26px 56px;max-width:1340px;margin:0 auto;scroll-snap-type:x proximity;}
+.col{flex:none;scroll-snap-align:center;}
+.cap{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#0c4634;text-align:center;margin-bottom:14px;opacity:.85;}
+.phone{width:312px;height:646px;border-radius:46px;background:#0d141b;padding:11px;box-shadow:0 40px 80px -28px rgba(8,30,22,.6),0 0 0 1px rgba(0,0,0,.3);}
+.screen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;background:var(--paper);}
+.notch{position:absolute;top:13px;left:50%;transform:translateX(-50%);width:120px;height:27px;background:#0d141b;border-radius:0 0 16px 16px;z-index:30;}
+.sb{display:flex;justify-content:space-between;align-items:center;padding:14px 22px 4px;font-size:12px;font-weight:700;z-index:5;}
+.sb .r{display:flex;gap:5px;align-items:center;opacity:.9;}
+.tabs{display:flex;justify-content:space-around;align-items:center;padding:12px 10px 20px;background:var(--paper);border-top:1px solid var(--line-l);}
+.tabs.dark{background:var(--navy-deep);border-top-color:var(--line-d);}
+.tab{color:#AEB9C2;display:grid;place-items:center;width:40px;height:32px;border-radius:11px;}
+.tab.on{color:var(--navy);background:rgba(55,224,166,.16);}
+.tabs.dark .tab{color:#5C6975;}.tabs.dark .tab.on{color:var(--mint);background:rgba(55,224,166,.12);}
+
+/* navy hero with topographic texture */
+.hero{position:relative;background:var(--navy);color:#fff;padding:6px 22px 26px;overflow:hidden;}
+.hero .topo{position:absolute;inset:0;opacity:.5;pointer-events:none;}
+.hero .row{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2;padding-top:8px;}
+.hero .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;letter-spacing:-.02em;}
+.hero .brand .mk{width:17px;height:18px;}
+.icbtn{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.08);display:grid;place-items:center;color:#cdd6dd;}
+.hero h2{position:relative;z-index:2;font-size:23px;font-weight:900;letter-spacing:-.03em;margin:20px 0 0;}
+.hero h2 + .sub{position:relative;z-index:2;color:#aeb9c2;font-size:15px;font-weight:500;margin-top:2px;}
+.stats{position:relative;z-index:2;display:flex;gap:30px;margin-top:22px;}
+.stat .l{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8c99a3;font-weight:700;}
+.stat .v{font-size:25px;font-weight:900;letter-spacing:-.03em;margin-top:3px;}
+.stat .v sup{font-size:13px;font-weight:700;color:#9fb0bb;top:-.7em;}
+.barline{position:relative;z-index:2;height:5px;border-radius:99px;background:rgba(255,255,255,.14);margin-top:18px;overflow:hidden;}
+.barline i{display:block;height:100%;width:62%;border-radius:99px;background:linear-gradient(90deg,var(--mint),#7af0cd);}
+
+/* light sheet */
+.sheet{flex:1;background:var(--paper);border-radius:26px 26px 0 0;margin-top:-18px;position:relative;z-index:3;padding:22px 20px 8px;overflow:auto;}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-bottom:22px;}
+.qa{background:var(--paper-2);border-radius:16px;padding:15px 8px;text-align:center;color:var(--l-ink);}
+.qa .ic{width:40px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center;margin:0 auto 9px;color:var(--mint-deep);box-shadow:0 4px 12px -6px rgba(20,60,45,.25);}
+.qa b{font-size:12px;font-weight:700;}
+.sec-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.sec-h b{font-size:15px;font-weight:800;color:var(--l-ink);}
+.sec-h span{font-size:12px;color:var(--mint-deep);font-weight:700;}
+.txn{display:flex;align-items:center;gap:12px;padding:11px 0;}
+.txn .ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none;color:#fff;}
+.txn .t{flex:1;}.txn .t b{font-size:13.5px;font-weight:700;color:var(--l-ink);display:block;}
+.txn .t span{font-size:11.5px;color:var(--l-muted);}
+.txn .amt{font-size:14px;font-weight:800;color:var(--mint-deep);}
+
+/* screen 2 — light */
+.lwrap{flex:1;background:var(--paper);padding:8px 20px 6px;overflow:auto;}
+.lhead{display:flex;align-items:center;justify-content:space-between;padding:6px 0 4px;}
+.lhead .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;color:var(--l-ink);}
+.lhead .brand .mk{width:17px;height:18px;}
+.lhead .ic{width:34px;height:34px;border-radius:11px;background:var(--paper-2);display:grid;place-items:center;color:#6b7884;}
+.sectitle{font-size:18px;font-weight:900;letter-spacing:-.02em;color:var(--l-ink);margin:16px 0 12px;}
+.nudge{display:flex;align-items:center;gap:12px;background:#E9FBF3;border:1px solid #CFF3E4;border-radius:18px;padding:14px;margin-bottom:22px;position:relative;}
+.nudge .ill{width:58px;height:58px;border-radius:14px;background:#fff;display:grid;place-items:center;flex:none;}
+.nudge b{font-size:14px;font-weight:800;color:var(--l-ink);}
+.nudge p{margin:2px 0 9px;font-size:11.5px;color:#5b7a6e;}
+.nudge .go{font-size:11px;font-weight:800;letter-spacing:.08em;color:#fff;background:var(--mint-deep);border-radius:8px;padding:6px 12px;display:inline-block;}
+.nudge .x{position:absolute;top:11px;right:11px;width:20px;height:20px;border-radius:50%;background:#fff;display:grid;place-items:center;color:#9fb6ac;font-size:11px;}
+.cards{display:flex;gap:14px;overflow:hidden;}
+.fcard{flex:none;width:215px;height:132px;border-radius:20px;padding:16px;position:relative;overflow:hidden;color:#fff;background:linear-gradient(135deg,#2E3A47,#212a34);}
+.fcard.alt{background:linear-gradient(135deg,#11947A,#0c6f5c);width:160px;}
+.fcard .chip{width:30px;height:22px;border-radius:5px;background:rgba(255,255,255,.22);}
+.fcard .nm{position:absolute;top:16px;right:16px;font-size:10px;letter-spacing:.1em;font-weight:800;opacity:.7;}
+.fcard .amt{position:absolute;left:16px;bottom:34px;font-size:23px;font-weight:900;letter-spacing:-.02em;}
+.fcard .lab{position:absolute;left:16px;bottom:15px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;font-weight:700;}
+.fcard .topo{position:absolute;inset:0;opacity:.4;}
+
+/* screen 3 — dark insights */
+.dwrap{flex:1;background:var(--navy);color:#fff;display:flex;flex-direction:column;overflow:hidden;}
+.dtop{position:relative;padding:6px 22px 18px;overflow:hidden;}
+.dtop .topo{position:absolute;inset:0;opacity:.5;}
+.dtop .row{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2;padding-top:8px;}
+.donut{position:relative;z-index:2;width:150px;height:150px;border-radius:50%;margin:14px auto 4px;
+  background:radial-gradient(circle at 50% 42%,#3FE3AC,#16C28E);display:grid;place-items:center;text-align:center;
+  box-shadow:0 18px 40px -16px rgba(22,194,142,.6);}
+.donut .l{font-size:11px;letter-spacing:.08em;color:rgba(8,40,30,.7);font-weight:800;text-transform:uppercase;}
+.donut .v{font-size:27px;font-weight:900;letter-spacing:-.03em;color:#08281e;margin-top:2px;}
+.seg{display:flex;gap:7px;justify-content:center;margin:16px 0 6px;position:relative;z-index:2;}
+.seg button{font-size:12px;font-weight:700;color:#9fb0bb;padding:7px 14px;border-radius:99px;border:1px solid var(--line-d);}
+.seg button.on{color:#08281e;background:var(--mint);border-color:var(--mint);}
+.chart{background:var(--paper);border-radius:26px 26px 0 0;flex:1;margin-top:14px;padding:20px 18px 0;color:var(--l-ink);}
+.chart .xh{display:flex;justify-content:space-between;font-size:10.5px;color:var(--l-muted);font-weight:600;margin-top:6px;}
+.dnudge{display:flex;align-items:center;gap:12px;background:var(--paper-2);border-radius:16px;padding:13px;margin-top:16px;position:relative;}
+.dnudge .ic{width:42px;height:42px;border-radius:12px;background:#fff;display:grid;place-items:center;color:var(--mint-deep);flex:none;box-shadow:0 4px 12px -6px rgba(20,60,45,.2);}
+.dnudge b{font-size:13px;font-weight:800;color:var(--l-ink);}
+.dnudge p{margin:1px 0 0;font-size:11px;color:var(--l-muted);}
+.dnudge .x{position:absolute;top:10px;right:10px;width:20px;height:20px;border-radius:50%;background:var(--mint);display:grid;place-items:center;color:#08281e;font-size:11px;font-weight:800;}
+
+.legend{max-width:1300px;margin:0 auto;padding:0 26px 46px;color:#0c4634;font-size:13px;text-align:center;opacity:.9;}
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="brand"><svg class="mk" viewBox="0 0 472 496" fill="#0c3a2c"><rect width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect y="330" width="472" height="166" rx="83"/></svg><b style="color:#0c3a2c;">churpay</b></div>
+  <h1>The app, in a fintech skin</h1>
+  <p>Your banking reference, applied to church giving. Scroll sideways.</p>
+</div>
+
+<div class="rail">
+
+  <!-- SCREEN 1 — HOME -->
+  <div class="col"><div class="cap">Home</div>
+  <div class="phone"><div class="notch"></div><div class="screen">
+    <div class="hero">
+      <div class="sb" style="color:#fff;"><span>9:41</span><span class="r">5G ▾ 100%</span></div>
+      <div class="topo">
+        <svg width="100%" height="100%" viewBox="0 0 312 360" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#fff" stroke-width="1">
+          <ellipse cx="250" cy="60" rx="120" ry="90"/><ellipse cx="250" cy="60" rx="90" ry="66"/><ellipse cx="250" cy="60" rx="60" ry="44"/><ellipse cx="250" cy="60" rx="32" ry="24"/>
+          <ellipse cx="40" cy="300" rx="150" ry="110"/><ellipse cx="40" cy="300" rx="110" ry="80"/><ellipse cx="40" cy="300" rx="70" ry="52"/>
+        </svg>
+      </div>
+      <div class="row">
+        <span class="brand"><svg class="mk" viewBox="0 0 472 496" fill="#37E0A6"><rect width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect y="330" width="472" height="166" rx="83"/></svg>churpay</span>
+        <button class="icbtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      </div>
+      <h2>Hi, Thabo!</h2>
+      <div class="sub">Here's your giving.</div>
+      <div class="stats">
+        <div class="stat"><div class="l">Given this year</div><div class="v num"><sup>R</sup>12,400</div></div>
+        <div class="stat"><div class="l">This month</div><div class="v num"><sup>R</sup>1,300</div></div>
+      </div>
+      <div class="barline"><i></i></div>
+    </div>
+    <div class="sheet">
+      <div class="quick">
+        <div class="qa"><div class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></div><b>Give</b></div>
+        <div class="qa"><div class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg></div><b>Funds</b></div>
+        <div class="qa"><div class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div><b>Receipts</b></div>
+      </div>
+      <div class="sec-h"><b>Recent giving</b><span>See all</span></div>
+      <div class="txn"><span class="ic" style="background:#2E3A47;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#37E0A6" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span><div class="t"><b>Tithe · Grace Family</b><span>Monthly · 31 May</span></div><span class="amt num">R 800</span></div>
+      <div class="txn"><span class="ic" style="background:#11947A;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13"/></svg></span><div class="t"><b>Building fund</b><span>Once-off · 28 May</span></div><span class="amt num">R 500</span></div>
+      <div class="txn"><span class="ic" style="background:#2E3A47;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#37E0A6" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M8 10h6"/></svg></span><div class="t"><b>Children's wing</b><span>Project · 24 May</span></div><span class="amt num">R 250</span></div>
+    </div>
+    <div class="tabs">
+      <div class="tab on"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/></svg></div>
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg></div>
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
+    </div>
+  </div></div></div>
+
+  <!-- SCREEN 2 — FUNDS -->
+  <div class="col"><div class="cap">Funds &amp; projects</div>
+  <div class="phone"><div class="notch"></div><div class="screen">
+    <div class="sb" style="color:var(--l-ink);"><span>9:41</span><span class="r" style="color:#6b7884;">5G ▾ 100%</span></div>
+    <div class="lwrap">
+      <div class="lhead">
+        <span class="brand"><svg class="mk" viewBox="0 0 472 496" fill="#09a895"><rect width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect y="330" width="472" height="166" rx="83"/></svg>churpay</span>
+        <span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
+      </div>
+      <div class="sectitle">Featured project</div>
+      <div class="nudge">
+        <div class="x">✕</div>
+        <div class="ill"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#11947A" stroke-width="1.6"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></div>
+        <div><b>New children's wing</b><p>68% funded · R612k of R900k</p><span class="go">GIVE</span></div>
+      </div>
+      <div class="sec-h"><b style="font-size:16px;">Your funds (4)</b><span>Manage</span></div>
+      <div class="cards">
+        <div class="fcard">
+          <div class="topo"><svg width="100%" height="100%" viewBox="0 0 215 132" fill="none" stroke="#fff" stroke-width="1"><ellipse cx="180" cy="20" rx="70" ry="50"/><ellipse cx="180" cy="20" rx="46" ry="32"/><ellipse cx="180" cy="20" rx="24" ry="16"/></svg></div>
+          <div class="chip"></div>
+          <div class="nm">TITHE</div>
+          <div class="amt num">R 9,600</div>
+          <div class="lab">Given this year</div>
+        </div>
+        <div class="fcard alt">
+          <div class="chip"></div>
+          <div class="nm">BUILDING</div>
+          <div class="amt num" style="font-size:20px;">R 1,500</div>
+          <div class="lab">This year</div>
+        </div>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+      <div class="tab on"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/></svg></div>
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg></div>
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
+    </div>
+  </div></div></div>
+
+  <!-- SCREEN 3 — INSIGHTS -->
+  <div class="col"><div class="cap">Giving insights</div>
+  <div class="phone"><div class="notch"></div><div class="screen">
+    <div class="dwrap">
+      <div class="dtop">
+        <div class="sb" style="color:#fff;padding-left:0;padding-right:0;"><span>9:41</span><span class="r">5G ▾ 100%</span></div>
+        <div class="topo"><svg width="100%" height="100%" viewBox="0 0 312 280" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#fff" stroke-width="1"><ellipse cx="156" cy="120" rx="170" ry="130"/><ellipse cx="156" cy="120" rx="130" ry="100"/><ellipse cx="156" cy="120" rx="92" ry="70"/></svg></div>
+        <div class="row"><span style="font-weight:800;font-size:15px;">Your giving</span><button class="icbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="12" r="1.6"/></svg></button></div>
+        <div class="donut"><div><div class="l">Total given</div><div class="v num">R 12,400</div></div></div>
+        <div class="seg"><button class="on">This year</button><button>Monthly</button><button>By fund</button></div>
+      </div>
+      <div class="chart">
+        <svg width="100%" height="150" viewBox="0 0 276 150" fill="none">
+          <text x="64" y="36" font-size="11" font-weight="800" fill="#1E2730">R 800</text>
+          <circle cx="92" cy="52" r="4" fill="#13B98A"/>
+          <text x="208" y="20" font-size="11" font-weight="800" fill="#13B98A">R 1 300</text>
+          <circle cx="236" cy="36" r="4" fill="#13B98A"/>
+          <path d="M8 92 C40 70 64 64 92 52 C128 38 150 86 188 70 C212 60 224 44 236 36" stroke="#13B98A" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M8 118 C44 110 70 120 100 104 C140 84 156 118 196 110 C220 105 244 96 268 100" stroke="#9FB0BB" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>
+        </svg>
+        <div class="xh"><span>J</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span></div>
+        <div class="dnudge">
+          <div class="x">✕</div>
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M12 7v5l3 2"/></svg></div>
+          <div><b>Set up your tithe</b><p>Give monthly, automatically — never miss.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabs dark">
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/></svg></div>
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+      <div class="tab on"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M7 14l4-4 3 3 5-6"/></svg></div>
+      <div class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
+    </div>
+  </div></div></div>
+
+</div>
+<p class="legend">Fintech reference → church giving: dark navy surfaces, topographic texture, mint accent, balance-forward hero, fund "cards", donut + dashed trend. Canonical stacked-bars mark, brand teal brightened for dark. Mockup only.</p>
+</body>
+</html>

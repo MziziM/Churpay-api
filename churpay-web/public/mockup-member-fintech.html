@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Churpay — Member portal (fintech skin, real structure)</title>
+<style>
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.ttf") format("truetype"); font-weight:500; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight:900; font-display:swap; }
+:root{
+  --navy:#2E3A47; --navy-2:#27313C; --navy-deep:#1F2731;
+  --mint:#37E0A6; --mint-deep:#13B98A; --teal:#09a895;
+  --paper:#FFFFFF; --paper-2:#F3F7F5;
+  --d-muted:#93A2AD; --l-muted:#8593A0; --l-ink:#1E2730;
+  --line-d:rgba(255,255,255,.10); --line-l:#EBF1EE;
+  --font:"Codec Pro",-apple-system,BlinkMacSystemFont,sans-serif;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:var(--font);background:radial-gradient(120% 80% at 50% 0%,#46E2AE 0%,#27CE95 60%,#16C089 100%);
+  -webkit-font-smoothing:antialiased;line-height:1.4;color:#fff;}
+button{font-family:inherit;border:none;background:none;cursor:pointer;color:inherit;}
+.num{font-variant-numeric:tabular-nums;}
+
+.head{max-width:1340px;margin:0 auto;padding:32px 26px 4px;}
+.head .brand{display:flex;align-items:center;gap:9px;}
+.head .brand .mk{width:22px;height:23px;}
+.head .brand b{font-weight:800;font-size:17px;letter-spacing:-.03em;color:#0c3a2c;}
+.head h1{font-size:24px;font-weight:900;letter-spacing:-.03em;margin:10px 0 0;color:#0c3a2c;}
+.head p{margin:5px 0 0;color:#0c5a44;font-size:14px;opacity:.92;}
+.head p b{color:#08402f;}
+
+.rail{display:flex;gap:34px;overflow-x:auto;padding:28px 26px 56px;max-width:1400px;margin:0 auto;}
+.col{flex:none;}
+.cap{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#0c4634;text-align:center;margin-bottom:14px;opacity:.85;}
+.phone{width:312px;height:660px;border-radius:46px;background:#0d141b;padding:11px;box-shadow:0 40px 80px -28px rgba(8,30,22,.6),0 0 0 1px rgba(0,0,0,.3);}
+.screen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;background:var(--navy);}
+.notch{position:absolute;top:13px;left:50%;transform:translateX(-50%);width:120px;height:27px;background:#0d141b;border-radius:0 0 16px 16px;z-index:30;}
+.sb{display:flex;justify-content:space-between;align-items:center;padding:14px 22px 4px;font-size:12px;font-weight:700;z-index:5;color:#fff;}
+
+/* real 5-tab bar: Give · Church Life · Alerts · History · Profile */
+.tabs{display:flex;justify-content:space-around;align-items:center;padding:11px 6px 20px;background:var(--navy-deep);border-top:1px solid var(--line-d);}
+.tab{color:#5C6975;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9.5px;font-weight:700;letter-spacing:.02em;}
+.tab.on{color:var(--mint);}
+.tab .ico{width:34px;height:30px;border-radius:10px;display:grid;place-items:center;}
+.tab.on .ico{background:rgba(55,224,166,.13);}
+
+.topo{position:absolute;inset:0;opacity:.5;pointer-events:none;}
+
+/* GIVE tab */
+.hero{position:relative;padding:4px 22px 22px;overflow:hidden;}
+.hero .row{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2;padding-top:6px;}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;letter-spacing:-.02em;}
+.brand .mk{width:17px;height:18px;}
+.icbtn{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.08);display:grid;place-items:center;color:#cdd6dd;}
+.eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#8c99a3;font-weight:700;position:relative;z-index:2;margin-top:18px;}
+.amountbox{position:relative;z-index:2;text-align:center;margin:14px 0 4px;}
+.amountbox .amt{font-size:58px;font-weight:900;letter-spacing:-.05em;display:inline-flex;align-items:flex-start;gap:4px;}
+.amountbox .amt sup{font-size:22px;font-weight:700;color:#9fb0bb;margin-top:10px;}
+.amountbox .for{color:#aeb9c2;font-size:13px;margin-top:2px;}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 0;position:relative;z-index:2;}
+.chip{border:1px solid var(--line-d);border-radius:999px;padding:8px 15px;font-weight:800;font-size:13px;color:#cdd6dd;}
+.chip.on{background:var(--mint);color:#08281e;border-color:var(--mint);}
+
+.sheet{flex:1;background:var(--paper);border-radius:26px 26px 0 0;margin-top:14px;position:relative;z-index:3;padding:20px;overflow:auto;color:var(--l-ink);}
+.field{margin-bottom:16px;}
+.flab{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--l-muted);margin:0 0 9px;}
+.selrow{display:flex;align-items:center;justify-content:space-between;background:var(--paper-2);border-radius:14px;padding:14px 15px;font-size:14px;font-weight:700;}
+.selrow span{color:var(--l-muted);font-weight:600;}
+.seg{display:flex;background:var(--paper-2);border-radius:13px;padding:4px;}
+.seg button{flex:1;padding:10px 4px;border-radius:9px;font-weight:700;font-size:12px;color:var(--l-muted);}
+.seg button.on{background:#fff;color:var(--l-ink);box-shadow:0 2px 6px rgba(20,40,30,.1);}
+.givebtn{width:100%;background:var(--mint-deep);color:#fff;font-weight:800;font-size:15.5px;padding:15px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;}
+.note{font-size:11px;color:var(--l-muted);text-align:center;margin-top:10px;display:flex;align-items:center;gap:6px;justify-content:center;}
+
+/* HISTORY tab */
+.lwrap{flex:1;background:var(--paper);display:flex;flex-direction:column;overflow:hidden;}
+.lhero{background:var(--navy);position:relative;padding:6px 22px 22px;overflow:hidden;}
+.lhero .stat{position:relative;z-index:2;}
+.lhero .stat .l{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8c99a3;font-weight:700;}
+.lhero .stat .v{font-size:30px;font-weight:900;letter-spacing:-.03em;margin-top:4px;color:#fff;}
+.lhero .stat .v sup{font-size:15px;color:#9fb0bb;}
+.lhero .sub{position:relative;z-index:2;color:#aeb9c2;font-size:12px;margin-top:4px;}
+.hlist{flex:1;overflow:auto;padding:8px 20px;color:var(--l-ink);}
+.hgroup{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--l-muted);margin:16px 0 4px;}
+.htx{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line-l);}
+.htx .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;color:#fff;}
+.htx .t{flex:1;}.htx .t b{font-size:13.5px;font-weight:700;display:block;}.htx .t span{font-size:11px;color:var(--l-muted);}
+.htx .r{text-align:right;}.htx .r b{font-size:14px;font-weight:800;}.htx .r span{font-size:10px;font-weight:700;color:var(--mint-deep);}
+.pill-ok{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mint-deep);background:#E9FBF3;border-radius:6px;padding:2px 6px;}
+
+/* CHURCH LIFE tab */
+.clhero{background:var(--navy);position:relative;padding:6px 22px 20px;overflow:hidden;}
+.clhero h2{position:relative;z-index:2;font-size:21px;font-weight:900;letter-spacing:-.03em;margin:14px 0 0;color:#fff;}
+.clhero p{position:relative;z-index:2;color:#aeb9c2;font-size:13px;margin:3px 0 0;}
+.clbody{flex:1;background:var(--paper);border-radius:26px 26px 0 0;margin-top:12px;position:relative;z-index:3;padding:20px;overflow:auto;color:var(--l-ink);}
+.clgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:20px;}
+.clcard{background:var(--paper-2);border-radius:16px;padding:15px 13px;}
+.clcard .ic{width:38px;height:38px;border-radius:11px;background:#fff;display:grid;place-items:center;color:var(--mint-deep);margin-bottom:10px;box-shadow:0 4px 12px -6px rgba(20,60,45,.22);}
+.clcard b{font-size:13.5px;font-weight:800;display:block;}
+.clcard span{font-size:11px;color:var(--l-muted);}
+.checkin{display:flex;align-items:center;gap:12px;background:#11221c;border-radius:16px;padding:15px;color:#fff;}
+.checkin .ring{width:44px;height:44px;border-radius:50%;border:2px solid var(--mint);display:grid;place-items:center;color:var(--mint);flex:none;}
+.checkin b{font-size:14px;font-weight:800;}.checkin span{font-size:11px;color:#9fb0bb;display:block;}
+.checkin .go{margin-left:auto;background:var(--mint);color:#08281e;font-weight:800;font-size:12px;border-radius:9px;padding:9px 14px;}
+
+/* generic mint switch */
+.swm{width:42px;height:25px;border-radius:99px;background:var(--mint);position:relative;display:inline-block;flex:none;}
+.swm i{position:absolute;top:3px;right:3px;width:19px;height:19px;border-radius:50%;background:#fff;}
+
+/* ALERTS */
+.alist{flex:1;background:var(--paper);overflow:auto;padding:4px 18px 8px;color:var(--l-ink);}
+.abanner{display:flex;align-items:center;gap:11px;background:#11221c;color:#fff;border-radius:14px;padding:13px;margin:12px 0;}
+.abanner .ic{width:36px;height:36px;border-radius:10px;background:rgba(55,224,166,.16);color:var(--mint);display:grid;place-items:center;flex:none;}
+.abanner b{font-size:13px;font-weight:800;}.abanner span{font-size:11px;color:#9fb0bb;display:block;}
+.abanner .swm{margin-left:auto;}
+.arow{display:flex;gap:12px;padding:13px 2px;border-bottom:1px solid var(--line-l);position:relative;}
+.arow .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;}
+.arow .t{flex:1;}.arow .t b{font-size:13px;font-weight:700;display:block;}
+.arow .t p{margin:2px 0 0;font-size:11.5px;color:var(--l-muted);line-height:1.4;}
+.arow .tm{font-size:10.5px;color:var(--l-muted);font-weight:600;white-space:nowrap;}
+.arow.unread{background:#F6FCFA;border-radius:10px;margin:0 -6px;padding-left:8px;padding-right:8px;}
+.arow.unread::after{content:"";position:absolute;left:-2px;top:18px;width:7px;height:7px;border-radius:50%;background:var(--mint-deep);}
+
+/* PROFILE */
+.phead{position:relative;padding:4px 22px 22px;text-align:center;overflow:hidden;}
+.phead .av{position:relative;z-index:2;width:76px;height:76px;border-radius:24px;background:var(--mint);color:#08281e;display:grid;place-items:center;font-size:27px;font-weight:900;margin:12px auto 12px;}
+.phead h2{position:relative;z-index:2;font-size:21px;font-weight:900;letter-spacing:-.02em;margin:0;color:#fff;}
+.phead p{position:relative;z-index:2;color:#aeb9c2;font-size:12.5px;margin:4px 0 0;}
+.pbody{flex:1;background:var(--paper);border-radius:26px 26px 0 0;margin-top:8px;position:relative;z-index:3;padding:16px 20px;overflow:auto;color:var(--l-ink);}
+.pgroup{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--l-muted);margin:14px 0 6px;}
+.prow{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--line-l);}
+.prow .k{font-size:12.5px;color:var(--l-muted);}
+.prow .v{font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:7px;}
+.prow .v svg{color:#c2cdd5;}
+.pchurch{display:flex;align-items:center;gap:12px;background:var(--paper-2);border-radius:14px;padding:13px;}
+.pchurch .av2{width:40px;height:40px;border-radius:11px;background:#2E3A47;color:var(--mint);display:grid;place-items:center;font-weight:800;flex:none;}
+.pchurch b{font-size:13.5px;font-weight:800;}.pchurch span{font-size:11px;color:var(--l-muted);display:block;}
+.pchurch .code{margin-left:auto;font-size:11px;font-weight:800;color:var(--mint-deep);background:#E9FBF3;border-radius:7px;padding:5px 9px;letter-spacing:.06em;}
+.paction{display:flex;align-items:center;gap:11px;padding:14px 2px;border-bottom:1px solid var(--line-l);font-size:13.5px;font-weight:700;}
+.paction svg{color:var(--l-muted);}
+.paction.danger{color:#E5463A;}.paction.danger svg{color:#E5463A;}
+
+/* PROJECTS */
+.pjhead{position:relative;padding:4px 22px 16px;overflow:hidden;}
+.pjhead .row{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2;padding-top:6px;}
+.pjhead h2{position:relative;z-index:2;font-size:21px;font-weight:900;letter-spacing:-.03em;margin:14px 0 0;color:#fff;}
+.pjhead p{position:relative;z-index:2;color:#aeb9c2;font-size:12.5px;margin:3px 0 0;}
+.pjwrap{flex:1;background:var(--navy);overflow:auto;padding:4px 18px 10px;}
+.pjlist{display:flex;flex-direction:column;gap:14px;margin-top:6px;}
+.pjcard{background:var(--navy-2);border:1px solid var(--line-d);border-radius:18px;overflow:hidden;}
+.pjcard .img{height:94px;position:relative;background:#1a222c;}
+.pjcard .img img{width:100%;height:100%;object-fit:cover;display:block;}
+.pjcard .badge{position:absolute;top:10px;left:10px;background:rgba(13,20,27,.66);color:#fff;border-radius:999px;padding:4px 10px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;}
+.pjcard .badge.funded{background:var(--mint);color:#08281e;}
+.pjcard .b{padding:13px 14px 14px;color:#fff;}
+.pjcard .ch{font-size:10px;color:#8c99a3;font-weight:700;letter-spacing:.06em;text-transform:uppercase;}
+.pjcard h3{font-size:15px;font-weight:800;letter-spacing:-.01em;margin:5px 0 11px;}
+.pjcard .pbar{height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;}
+.pjcard .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--mint),#7af0cd);border-radius:99px;}
+.pjcard .meta{display:flex;justify-content:space-between;align-items:baseline;margin-top:9px;}
+.pjcard .meta .raised{font-size:13px;font-weight:800;}.pjcard .meta .raised span{font-size:10.5px;color:#8c99a3;font-weight:600;}
+.pjcard .meta .pct{font-size:12px;font-weight:800;color:var(--mint);}
+.pjgive{margin-top:12px;width:100%;background:var(--mint);color:#08281e;font-weight:800;font-size:13.5px;padding:11px;border-radius:11px;text-align:center;}
+
+.legend{max-width:1340px;margin:0 auto;padding:0 26px 46px;color:#0c4634;font-size:12.5px;text-align:center;opacity:.92;}
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="brand"><svg class="mk" viewBox="0 0 472 496" fill="#0c3a2c"><rect width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect y="330" width="472" height="166" rx="83"/></svg><b>churpay</b></div>
+  <h1>Member portal — your real screens, fintech skin</h1>
+  <p>Built from <b>MemberPortalPage</b>: real tabs (Give · Church Life · Alerts · History · Profile), real fields (fund, next-Sunday service, recurring, prayer, check-in). Isolated sample — not wired into the live app.</p>
+</div>
+
+<div class="rail">
+
+  <!-- GIVE -->
+  <div class="col"><div class="cap">Give tab</div>
+  <div class="phone"><div class="notch"></div><div class="screen">
+    <div class="hero">
+      <div class="sb"><span>9:41</span><span>5G ▾ 100%</span></div>
+      <div class="topo"><svg width="100%" height="100%" viewBox="0 0 312 320" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#fff" stroke-width="1"><ellipse cx="250" cy="50" rx="120" ry="90"/><ellipse cx="250" cy="50" rx="88" ry="64"/><ellipse cx="250" cy="50" rx="56" ry="40"/><ellipse cx="40" cy="270" rx="150" ry="110"/><ellipse cx="40" cy="270" rx="108" ry="78"/></svg></div>
+      <div class="row">
+        <span class="brand"><svg class="mk" viewBox="0 0 472 496" fill="#37E0A6"><rect width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect y="330" width="472" height="166" rx="83"/></svg>churpay</span>
+        <button class="icbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg></button>
+      </div>
+      <div class="eyebrow">Giving to Grace Family Church</div>
+      <div class="amountbox">
+        <div class="amt num"><sup>R</sup>500</div>
+        <div class="for">for Sunday, 1 June service</div>
+      </div>
+      <div class="chips"><span class="chip">R100</span><span class="chip">R250</span><span class="chip on">R500</span><span class="chip">R1 000</span></div>
+    </div>
+    <div class="sheet">
+      <div class="field"><p class="flab">Fund</p><div class="selrow">Tithes &amp; offering <span>▾</span></div></div>
+      <div class="field"><p class="flab">Frequency</p><div class="seg"><button class="on">One-off</button><button>Weekly</button><button>Monthly</button></div></div>
+      <button class="givebtn">Give R 500
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <div class="note"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="1"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Settles to your church · receipt emailed</div>
+    </div>
+    <div class="tabs">
+      <div class="tab on"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span>Give</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>Church Life</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10 21h4"/></svg></span>Alerts</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>History</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>Profile</div>
+    </div>
+  </div></div></div>
+
+  <!-- HISTORY -->
+  <div class="col"><div class="cap">History tab</div>
+  <div class="phone"><div class="notch"></div><div class="screen">
+    <div class="lwrap">
+      <div class="lhero">
+        <div class="sb" style="padding-left:0;padding-right:0;"><span>9:41</span><span>5G ▾ 100%</span></div>
+        <div class="topo"><svg width="100%" height="100%" viewBox="0 0 312 180" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#fff" stroke-width="1"><ellipse cx="250" cy="40" rx="120" ry="90"/><ellipse cx="250" cy="40" rx="84" ry="62"/></svg></div>
+        <div class="stat"><div class="l">Given this year</div><div class="v num"><sup>R</sup> 12,400</div></div>
+        <div class="sub">18 gifts · R8,600 tax-deductible · 2 recurring active</div>
+      </div>
+      <div class="hlist">
+        <div class="hgroup">May 2026</div>
+        <div class="htx"><span class="ic" style="background:#2E3A47;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#37E0A6" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span><div class="t"><b>Tithe</b><span>31 May · Monthly</span></div><div class="r"><b class="num">R 800</b><br><span class="pill-ok">Paid</span></div></div>
+        <div class="htx"><span class="ic" style="background:#11947A;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13"/></svg></span><div class="t"><b>Building fund</b><span>28 May · Once-off</span></div><div class="r"><b class="num">R 500</b><br><span class="pill-ok">Paid</span></div></div>
+        <div class="htx"><span class="ic" style="background:#2E3A47;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#37E0A6" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span><div class="t"><b>Children's wing</b><span>24 May · Project</span></div><div class="r"><b class="num">R 250</b><br><span class="pill-ok">Paid</span></div></div>
+        <div class="hgroup">April 2026</div>
+        <div class="htx"><span class="ic" style="background:#2E3A47;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#37E0A6" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span><div class="t"><b>Tithe</b><span>30 Apr · Monthly</span></div><div class="r"><b class="num">R 800</b><br><span class="pill-ok">Paid</span></div></div>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span>Give</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>Church Life</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg></span>Alerts</div>
+      <div class="tab on"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>History</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>Profile</div>
+    </div>
+  </div></div></div>
+
+  <!-- CHURCH LIFE -->
+  <div class="col"><div class="cap">Church Life tab</div>
+  <div class="phone"><div class="notch"></div><div class="screen">
+    <div class="clhero">
+      <div class="sb" style="padding-left:0;padding-right:0;"><span>9:41</span><span>5G ▾ 100%</span></div>
+      <div class="topo"><svg width="100%" height="100%" viewBox="0 0 312 200" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#fff" stroke-width="1"><ellipse cx="60" cy="40" rx="120" ry="90"/><ellipse cx="60" cy="40" rx="84" ry="62"/><ellipse cx="270" cy="170" rx="120" ry="90"/></svg></div>
+      <h2>Church Life</h2>
+      <p>Grace Family Church · Sandton</p>
+    </div>
+    <div class="clbody">
+      <div class="checkin" style="margin-bottom:18px;">
+        <div class="ring"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <div><b>Tap to check in</b><span>Sunday, 1 June · 09:00 service</span></div>
+        <span class="go">Check in</span>
+      </div>
+      <div class="clgrid">
+        <div class="clcard"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.7L3 21l1.8-5.5A8.5 8.5 0 1 1 21 11.5Z"/></svg></div><b>Prayer Request</b><span>Health · Family · Financial…</span></div>
+        <div class="clcard"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div><b>Events</b><span>3 upcoming</span></div>
+        <div class="clcard"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><b>Check In</b><span>Tap on arrival</span></div>
+        <div class="clcard"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><b>Apologies</b><span>Can't make it?</span></div>
+      </div>
+      <p class="flab" style="color:var(--l-muted);">Your recent prayer</p>
+      <div style="background:var(--paper-2);border-radius:14px;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;"><b style="font-size:13px;">Health · Restricted</b><span style="font-size:10px;font-weight:800;color:var(--mint-deep);">Praying ✦ 6</span></div>
+        <p style="margin:6px 0 0;font-size:12px;color:var(--l-muted);">"Please pray for my mother's recovery…"</p>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span>Give</div>
+      <div class="tab on"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>Church Life</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg></span>Alerts</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>History</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>Profile</div>
+    </div>
+  </div></div></div>
+
+  <!-- ALERTS -->
+  <div class="col"><div class="cap">Alerts tab</div>
+  <div class="phone"><div class="notch"></div><div class="screen">
+    <div class="hero" style="padding-bottom:12px;">
+      <div class="sb"><span>9:41</span><span>5G ▾ 100%</span></div>
+      <div class="topo"><svg width="100%" height="100%" viewBox="0 0 312 160" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#fff" stroke-width="1"><ellipse cx="60" cy="40" rx="120" ry="90"/><ellipse cx="60" cy="40" rx="84" ry="62"/><ellipse cx="270" cy="150" rx="120" ry="90"/></svg></div>
+      <div class="row"><span class="brand"><svg class="mk" viewBox="0 0 472 496" fill="#37E0A6"><rect width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect y="330" width="472" height="166" rx="83"/></svg>Alerts</span><button class="icbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></button></div>
+    </div>
+    <div class="alist">
+      <div class="abanner"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg></span><div><b>Notifications on</b><span>Giving · prayer · service reminders</span></div><span class="swm"><i></i></span></div>
+      <div class="arow unread"><span class="ic" style="background:#11947A;color:#fff;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span><div class="t"><b>Tithe received</b><p>Your R800 monthly tithe to Grace Family Church was successful.</p></div><span class="tm">2h</span></div>
+      <div class="arow unread"><span class="ic" style="background:#2E3A47;color:#37E0A6;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 0 1-12 7.7L3 21l1.8-5.5A8.5 8.5 0 1 1 21 11.5Z"/></svg></span><div class="t"><b>Prayer team responded</b><p>Someone on the team is praying for your request.</p></div><span class="tm">5h</span></div>
+      <div class="arow"><span class="ic" style="background:#2E3A47;color:#37E0A6;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div class="t"><b>Service reminder</b><p>Sunday 09:00 — tap to check in when you arrive.</p></div><span class="tm">1d</span></div>
+      <div class="arow"><span class="ic" style="background:#11947A;color:#fff;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span><div class="t"><b>New project</b><p>Grace Family launched "New children's wing".</p></div><span class="tm">2d</span></div>
+      <div class="arow"><span class="ic" style="background:#2E3A47;color:#37E0A6;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span><div class="t"><b>April statement ready</b><p>Your giving statement is available to download.</p></div><span class="tm">3d</span></div>
+    </div>
+    <div class="tabs">
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span>Give</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>Church Life</div>
+      <div class="tab on"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg></span>Alerts</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>History</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>Profile</div>
+    </div>
+  </div></div></div>
+
+  <!-- PROFILE -->
+  <div class="col"><div class="cap">Profile tab</div>
+  <div class="phone"><div class="notch"></div><div class="screen">
+    <div class="phead">
+      <div class="sb"><span>9:41</span><span>5G ▾ 100%</span></div>
+      <div class="topo"><svg width="100%" height="100%" viewBox="0 0 312 220" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#fff" stroke-width="1"><ellipse cx="156" cy="60" rx="160" ry="120"/><ellipse cx="156" cy="60" rx="118" ry="88"/><ellipse cx="156" cy="60" rx="78" ry="58"/></svg></div>
+      <div class="av">TM</div>
+      <h2>Thabo Mokoena</h2>
+      <p>Grace Family Church · Member since 2024</p>
+    </div>
+    <div class="pbody">
+      <div class="pchurch"><span class="av2">G</span><div><b>Grace Family Church</b><span>Sandton</span></div><span class="code">GRACE</span></div>
+      <p class="pgroup">Your details</p>
+      <div class="prow"><span class="k">Full name</span><span class="v">Thabo Mokoena <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span></div>
+      <div class="prow"><span class="k">Phone</span><span class="v">+27 82 555 0148 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span></div>
+      <div class="prow"><span class="k">Email</span><span class="v">thabo@email.com <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span></div>
+      <div class="prow"><span class="k">Date of birth</span><span class="v">14 Mar 1990 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></span></div>
+      <p class="pgroup">Preferences</p>
+      <div class="prow"><span class="k">Push notifications</span><span class="swm"><i></i></span></div>
+      <p class="pgroup">Account</p>
+      <div class="paction"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit profile</div>
+      <div class="paction"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4 1.5c0 1.5-2 2-2 3M12 17h.01"/></svg>Help &amp; support</div>
+      <div class="paction danger"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 17l5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>Sign out</div>
+    </div>
+    <div class="tabs">
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span>Give</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>Church Life</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg></span>Alerts</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>History</div>
+      <div class="tab on"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>Profile</div>
+    </div>
+  </div></div></div>
+
+  <!-- PROJECTS -->
+  <div class="col"><div class="cap">Projects (from Give)</div>
+  <div class="phone"><div class="notch"></div><div class="screen">
+    <div class="pjhead">
+      <div class="sb"><span>9:41</span><span>5G ▾ 100%</span></div>
+      <div class="topo"><svg width="100%" height="100%" viewBox="0 0 312 160" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#fff" stroke-width="1"><ellipse cx="250" cy="40" rx="120" ry="90"/><ellipse cx="250" cy="40" rx="84" ry="62"/><ellipse cx="40" cy="150" rx="120" ry="90"/></svg></div>
+      <div class="row"><span class="brand"><svg class="mk" viewBox="0 0 472 496" fill="#37E0A6"><rect width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect y="330" width="472" height="166" rx="83"/></svg>Projects</span><button class="icbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button></div>
+      <h2>Give to what we're building</h2>
+      <p>Grace Family Church · 3 active</p>
+    </div>
+    <div class="pjwrap"><div class="pjlist">
+      <div class="pjcard">
+        <div class="img"><span class="badge">Project</span><img src="https://images.unsplash.com/photo-1438232992991-995b7058bbb3?w=600&q=80" alt=""/></div>
+        <div class="b">
+          <div class="ch">Grace Family Church</div>
+          <h3>New children's church wing</h3>
+          <div class="pbar"><i style="width:68%"></i></div>
+          <div class="meta"><div class="raised num">R 612 400 <span>of R 900 000</span></div><div class="pct num">68%</div></div>
+          <div class="pjgive">Give to this project</div>
+        </div>
+      </div>
+      <div class="pjcard">
+        <div class="img"><span class="badge funded">Funded</span><img src="https://images.unsplash.com/photo-1429962714451-bb934ecdc4ec?w=600&q=80" alt=""/></div>
+        <div class="b">
+          <div class="ch">Living Word Chapel</div>
+          <h3>Sunday sound &amp; stage upgrade</h3>
+          <div class="pbar"><i style="width:100%"></i></div>
+          <div class="meta"><div class="raised num">R 430 000 <span>of R 430 000</span></div><div class="pct num">100%</div></div>
+        </div>
+      </div>
+    </div></div>
+    <div class="tabs">
+      <div class="tab on"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg></span>Give</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>Church Life</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/></svg></span>Alerts</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>History</div>
+      <div class="tab"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>Profile</div>
+    </div>
+  </div></div></div>
+
+</div>
+<p class="legend">Real structure from <b>churpay-web/src/MemberPortalPage.jsx</b> — tabs, fund, next-Sunday service, recurring cadence, prayer categories + visibility, tap check-in — reskinned in the fintech direction. Sample only; the live app is untouched.</p>
+</body>
+</html>
