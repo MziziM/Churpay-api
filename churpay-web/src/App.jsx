@@ -41,8 +41,8 @@ const PLATFORM_FEE_TIERS = Object.freeze([
     pct: 0.0125,
     fee: "R2.50 + 1.25%",
     example: "R3.75 on R100",
-    features: "For churches with 100-499 members: everything in Starter, plus Church Life, communications, payroll, cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts.",
-    featureList: ["100-499 members", "Everything in Starter", "Church Life", "Comms", "Payroll", "Cash and expenses", "Recurring giving", "Statements and budgets"],
+    features: "For churches with 100-499 members: everything in Starter, plus Church Life, communications, payroll, church-recorded cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts.",
+    featureList: ["100-499 members", "Everything in Starter", "Church Life", "Comms", "Payroll", "Church cash ledger", "Recurring giving", "Statements and budgets"],
   },
   {
     plan: "Church+",
@@ -1170,7 +1170,7 @@ const GROWTH_MODULE_SPOTLIGHT = HOME_MODULE_RAIL.filter((module) =>
 const HOME_FAQS = [
   {
     question: "Which ChurPay tier should our church choose?",
-    answer: "Starter is for churches with 0-99 members that need simple giving, projects, and church jobs. Growth is for 100-499 members and adds the church operating system: Church Life, communications, payroll, cash and expenses, recurring giving, statements, and budgets. Church+ is for 500+ members and adds governance, compliance, higher messaging allowance, priority onboarding, and priority support.",
+    answer: "Starter is for churches with 0-99 members that need simple giving, projects, and church jobs. Growth is for 100-499 members and adds the church operating system: Church Life, communications, payroll, church-recorded cash ledger, expenses, recurring giving, statements, and budgets. Church+ is for 500+ members and adds governance, compliance, higher messaging allowance, priority onboarding, and priority support.",
   },
   {
     question: "What changes between Starter, Growth, and Church+?",
@@ -1551,15 +1551,15 @@ const VESSEL_GIVING_FEATURES = [
   },
   {
     icon: "cash",
-    title: "Cash recording",
-    copy: "Record in-person giving so finance teams get one complete picture instead of split books.",
+    title: "Church cash ledger",
+    copy: "Church staff record in-person cash gifts for internal reconciliation and audit visibility. ChurPay does not collect, hold, or move physical cash.",
   },
 ];
 
 const VESSEL_FAQS = [
   {
     question: "How do Starter, Growth, and Church+ differ?",
-    answer: "Starter covers 0-99 members with basic giving records, QR links, receipts, simple finance, basic statements, projects, and church jobs. Growth covers 100-499 members and adds Church Life, communications, payroll, cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts. Church+ covers 500+ members and adds governance and compliance controls like pledges, Section 18A, audit history, advanced exports, higher messaging allowance, priority onboarding, and priority support.",
+    answer: "Starter covers 0-99 members with basic giving records, QR links, receipts, simple finance, basic statements, projects, and church jobs. Growth covers 100-499 members and adds Church Life, communications, payroll, church-recorded cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts. Church+ covers 500+ members and adds governance and compliance controls like pledges, Section 18A, audit history, advanced exports, higher messaging allowance, priority onboarding, and priority support.",
   },
   {
     question: "Do members use the website?",
@@ -5391,7 +5391,7 @@ Users must provide accurate account information and keep login details secure. C
 
 Payments, giving, and receipts
 
-Members and guests may give to church funds, event tickets, external giving links, recurring gifts, saved-card flows, cash records, or other supported giving flows. Payment providers process payment details. Churpay records payment intents, transactions, provider references, receipts, fund allocations, platform fees, provider-fee metadata where available, settlement status, and reconciliation data.
+Members and guests may give to church funds, event tickets, external giving links, recurring gifts, saved-card flows, church-recorded cash ledger entries, or other supported giving flows. Payment providers process payment details. Churpay records payment intents, transactions, provider references, receipts, fund allocations, platform fees, provider-fee metadata where available, settlement status, and reconciliation data. Cash ledger entries are recorded by the church for internal reconciliation only; Churpay does not collect, receive, hold, transport, or settle physical cash.
 
 Where saved cards or recurring giving are enabled, the payment provider stores the card authorization. Churpay stores limited authorization metadata such as provider authorization code, card brand, card type, last four digits, expiry month/year, and revocation status. Churpay does not store full card numbers or CVV values.
 
@@ -5569,7 +5569,7 @@ function PaystackReviewPage() {
     "If direct settlement is requested, Churpay creates or connects a payment subaccount only after the primary church bank account is verified.",
     "A member selects their church, fund, amount, and payment method in the app or through a secure giving link.",
     "Paystack processes the payment and the approved church subaccount is used for direct settlement. Churpay records the transaction, receipt, fund, provider reference, and settlement ledger.",
-    "Church administrators see transactions, donors, cash records, expenses, statements, and reconciliation in the admin portal.",
+    "Church administrators see transactions, donors, church-recorded cash ledger entries, expenses, statements, and reconciliation in the admin portal. Churpay does not handle physical cash.",
   ];
 
   return (

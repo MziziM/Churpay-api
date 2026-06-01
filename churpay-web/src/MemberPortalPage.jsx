@@ -2669,7 +2669,7 @@ export default function MemberPortalPage({ apiBase }) {
             <div className="member-confirm-row"><span>Cash amount</span><strong>{money(cashPricing.donationAmount)}</strong></div>
             <div className="member-confirm-row"><span>Churpay record fee</span><strong>{money(cashPricing.churpayFee)}</strong></div>
             <div className="member-confirm-row total"><span>Total (cash)</span><strong>{money(cashPricing.totalCharged)}</strong></div>
-            <p className="form-hint">Prepared cash records can be confirmed by your church admin after counting.</p>
+            <p className="form-hint">Prepared cash records are church ledger entries for reconciliation after counting. ChurPay does not handle physical cash.</p>
           </article>
 
           <ErrorCallout message={giveError} />
@@ -2793,7 +2793,7 @@ export default function MemberPortalPage({ apiBase }) {
         <article className="card member-portal__panel">
           <SectionHeader
             title="Your giving history"
-            subtitle="Paystack and cash records for receipts and church records."
+            subtitle="Paystack payments and church-recorded cash ledger entries for receipts and church records."
             action={(
               <button type="button" className="btn btn-ghost" onClick={() => refreshTransactions().catch(() => null)}>
                 Reload
