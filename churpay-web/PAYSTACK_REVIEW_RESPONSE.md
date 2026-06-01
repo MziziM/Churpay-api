@@ -1,24 +1,92 @@
-# Paystack Activation Response Draft
+# Paystack Compliance Response Draft
 
-Subject: Re: Activation Request for ChurPay (Pty) Ltd (1823539)
+Subject: Churpay church onboarding, KYB controls, and settlement flow
 
-Hi Paystack Reviews team,
+Hi Thapelo,
 
-Thank you for the guidance. We have prepared a public review page for Churpay here:
+Thank you for the follow-up and for taking the time to review the use case carefully.
+
+Below is a detailed summary of Churpay's church onboarding, KYB checks, and settlement flow. We have also updated our review packet here:
 
 https://churpay.com/paystack-review
 
-The page includes:
+## 1. Churpay business model
 
-- a summary of our SaaS product and intended services
-- our pricing structure
-- the KYC information collected from churches during onboarding
-- the enhanced due diligence checks we perform before activating a church
-- our payment flow using Paystack
-- our dispute and refund handling process
-- our Acceptable Use Policy
+Churpay is a non-custodial SaaS platform built for churches. Churches use Churpay to manage giving, members, services, events, communications, projects, church operations, finance records, and reconciliation.
 
-For the screen recording/demo request:
+Members and visitors give to a selected church through the Churpay app or secure giving links. Churpay records the transaction, fund allocation, receipt, donor reference, provider reference, and reconciliation data for the church.
+
+Churpay does not operate a wallet, stored-value account, lending product, exchange product, remittance service, or deposit-taking service. Churpay does not hold member balances or church balances.
+
+## 2. Church onboarding process
+
+Each church submits an onboarding application from:
+
+https://churpay.com/onboarding
+
+The onboarding application captures:
+
+- Church name and generated join code
+- Church physical address
+- Church contact person, phone, and email
+- Senior pastor or accountable ministry leader details
+- Church size category and selected Churpay plan
+- Church admin full name, phone, email, and password
+- Admin email verification before approval
+- Church logo for identity display
+- CIPC or church registration document where applicable
+- Proof of bank account in the church name, not older than 3 months
+- Settlement bank, account holder name, account number, provider bank code, and account type
+- Terms, privacy, and cookie consent
+
+The church remains in a pending review state until reviewed by Churpay.
+
+## 3. KYB and settlement checks before activation
+
+Before payment settlement can be activated, Churpay performs the following checks:
+
+- Admin email must be verified.
+- Church identity and contact details must be reviewed.
+- CIPC or church registration document must be uploaded and readable where applicable.
+- Proof of bank account must be uploaded and must be in the church/ministry name.
+- Bank proof must be confirmed as dated within the last 3 months.
+- Settlement bank must be selected from Paystack's supported South African bank list where available.
+- The submitted bank account must be verified through the provider/bank-account resolution flow.
+- The account holder name returned by the provider must match the church/ministry name.
+- If the account holder name appears personal or does not match the church, settlement activation is blocked.
+
+We recently tightened this control after identifying an onboarding mistake where a church bank detail was linked to an individual's Capitec entrepreneurship account rather than the church/ministry account. We have paused that church's settlement activation and now require corrected church/ministry bank proof before reconnecting settlement.
+
+## 4. Settlement flow
+
+Our intended Paystack flow is direct church settlement through approved church subaccounts:
+
+1. Church submits onboarding and settlement details.
+2. Churpay reviews church documents and proof of bank account.
+3. Churpay verifies the bank account and confirms the provider-returned holder name matches the church/ministry.
+4. Only after approval, Churpay creates or connects the church's Paystack subaccount.
+5. A giver selects the church, giving fund, and amount.
+6. Paystack processes the payment.
+7. The payment is linked to the approved church subaccount for direct settlement to the church bank account.
+8. Churpay stores transaction, fund, receipt, provider reference, and reconciliation records.
+9. Church administrators view the payment, donor, fund, receipt, fees, and settlement data in their admin portal.
+
+Churpay's role is software, reconciliation, reporting, and church administration. We do not collect funds into a Churpay operating bank account for later manual distribution to churches.
+
+## 5. Controls now in place
+
+The following controls are implemented in the Churpay system:
+
+- Public onboarding captures the bank from a supported-bank selector where available.
+- Super admin review shows church identity, document status, bank proof status, account holder match status, and payment-provider settlement status.
+- Super admins can verify bank accounts before settlement activation.
+- Settlement cannot be connected unless the primary bank account is verified.
+- Personal or mismatched account-holder names are blocked.
+- Super admins can pause settlement immediately and record the compliance reason.
+- Verification metadata is retained for audit, including provider, verification status, returned holder name, returned account number, bank code, timestamp, and error reason.
+- All onboarding requests can be approved, rejected, amended, or held pending further documents.
+
+## 6. Demo and review links
 
 - Website: https://churpay.com
 - Church onboarding: https://churpay.com/onboarding
@@ -26,39 +94,19 @@ For the screen recording/demo request:
 - Review packet: https://churpay.com/paystack-review
 - Admin portal: https://api.churpay.com/admin/
 
-For security, we do not publish reviewer login credentials publicly. We can share the test login details directly in this email thread or through any secure channel you prefer.
+For security, we do not publish reviewer credentials publicly. We can share a temporary reviewer admin login directly in this email thread or through a secure channel you prefer.
 
-Test login details:
+## 7. Suggested closing
 
-- Admin portal URL: https://api.churpay.com/admin/
-- Email: [add reviewer test admin email]
-- Password: [add reviewer test admin password]
-- OTP / 2FA: [add reviewer OTP instructions if enabled]
+Please let us know if you would like us to provide:
 
-Internal command to create/update a reviewer test admin account before replying:
+- a screen recording of the onboarding and settlement review flow,
+- a temporary reviewer admin login,
+- sample documents with sensitive details redacted, or
+- a technical walkthrough of how Paystack subaccounts are created only after KYB review.
 
-```bash
-cd churpay-api
-npm run seed:admin -- \
-  --church-name "Paystack Review Church" \
-  --join-code "PAYSTACK-REVIEW" \
-  --admin-name "Paystack Reviewer" \
-  --admin-phone "0710000000" \
-  --admin-email "[add reviewer test admin email]" \
-  --admin-password "[add reviewer test admin password]"
-```
+Kind regards,
 
-Use a temporary password and rotate/delete the reviewer account after the Paystack review is complete.
-
-Business clarification:
-
-Churpay is a non-custodial SaaS platform for churches. Members give to their selected church through the Churpay app or secure giving links. Paystack processes the payment, and Churpay records the transaction, fund, receipt, provider reference, and reconciliation data for the church. Churpay does not operate a stored-value wallet and does not hold member balances.
-
-Churches must submit onboarding details, admin contact details, admin email verification, church documents, and bank proof in the church name before direct settlement is approved. Our super-admin review team can approve, reject, request replacement documents, or disable a church where the application is incomplete or high risk.
-
-Please let us know if you need a specific reviewer role, additional walkthrough video, or further documentation.
-
-Warm regards,
-
-Mzwakhe
+Mzwakhe Mzizi  
 ChurPay (Pty) Ltd
+

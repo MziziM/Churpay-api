@@ -5552,19 +5552,23 @@ function PaystackReviewPage() {
   ];
 
   const kycItems = [
-    "Church name, admin full name, admin email, admin phone, requested join code, and login credentials for the church admin account.",
-    "CIPC or church registration document where applicable.",
+    "Church name, physical address, church contact person, pastor details, admin full name, admin email, admin phone, requested join code, and login credentials for the church admin account.",
+    "CIPC or church registration document where applicable, plus a church logo for identity checks in the app and portal.",
     "Proof of bank account in the church name, confirmed as not older than 3 months before direct settlement approval.",
-    "Church logo, selected plan, required launch funds, terms acceptance, privacy/cookie consent, and admin email verification.",
-    "Super admin review before church activation, with the ability to approve, reject, request replacement documents, or disable access.",
+    "Settlement bank is selected from Paystack’s supported South African bank list where available, so the correct provider bank code is captured for review.",
+    "The submitted bank account is verified against the provider-returned account holder name before settlement can be connected.",
+    "If the provider-returned holder name does not match the church/ministry name, settlement activation is blocked until corrected.",
+    "Selected plan, required launch funds, terms acceptance, privacy/cookie consent, and admin email verification.",
+    "Super admin review before church activation, with the ability to approve, reject, request replacement documents, pause settlement, or disable access.",
   ];
 
   const flowItems = [
     "A church submits onboarding from churpay.com/onboarding.",
     "The admin email is verified before approval.",
-    "Churpay reviews church documents and bank proof before enabling payment collection.",
+    "Churpay reviews church documents, bank proof, church identity, and settlement account holder match before enabling payment collection.",
+    "If direct settlement is requested, Churpay creates or connects a payment subaccount only after the primary church bank account is verified.",
     "A member selects their church, fund, amount, and payment method in the app or through a secure giving link.",
-    "Paystack processes the payment. Churpay records the transaction, receipt, fund, provider reference, and settlement ledger.",
+    "Paystack processes the payment and the approved church subaccount is used for direct settlement. Churpay records the transaction, receipt, fund, provider reference, and settlement ledger.",
     "Church administrators see transactions, donors, cash records, expenses, statements, and reconciliation in the admin portal.",
   ];
 
@@ -5617,8 +5621,18 @@ function PaystackReviewPage() {
         </ol>
         <p className="form-hint">
           Churpay is non-custodial. It does not hold a stored member wallet balance. Paystack processes card/payment
-          authorization and settlements are reconciled to the church’s approved bank details.
+          authorization and settlements are reconciled to the church’s approved, verified bank details.
         </p>
+      </article>
+
+      <article className="card">
+        <h2>Recent control improvements</h2>
+        <ul className="feature-list">
+          <li>Personal account-holder names are rejected for church settlement activation.</li>
+          <li>Primary bank accounts must be provider-verified before Paystack settlement can be connected.</li>
+          <li>Super admins can pause settlement immediately with an audit reason if a bank-account issue is found.</li>
+          <li>Bank-account verification metadata is retained for audit: provider, status, returned holder name, returned account number, bank code, timestamp, and error reason.</li>
+        </ul>
       </article>
 
       <div className="grid-2">
