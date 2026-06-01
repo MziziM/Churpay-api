@@ -82,6 +82,16 @@ function renderTemplate(template, vars = {}) {
   return String(template || "").replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_match, key) => String(vars?.[key] ?? ""));
 }
 
+function contentVariablesForTemplate(templateKey, vars = {}) {
+  if (templateKey === "otp_code") {
+    const code = String(vars?.code || "").trim();
+    if (!code) throw new Error("OTP code is required.");
+    if (code.length >= 15) throw new Error("WhatsApp OTP code must be fewer than 15 characters.");
+    return { 1: code };
+  }
+  return vars || {};
+}
+
 function failure(error, conversationType = null) {
   return {
     ok: false,
@@ -116,7 +126,7 @@ export async function sendViaTwilio({ channel, to, template, vars = {}, template
         from,
         to: target.startsWith("whatsapp:") ? target : `whatsapp:${target}`,
         contentSid,
-        contentVariables: JSON.stringify(vars || {}),
+        contentVariables: JSON.stringify(contentVariablesForTemplate(templateKey, vars)),
         ...(statusCallbackUrl() ? { statusCallback: statusCallbackUrl() } : {}),
       });
       return { ok: true, providerMessageId: message?.sid || null, error: null, conversationType };

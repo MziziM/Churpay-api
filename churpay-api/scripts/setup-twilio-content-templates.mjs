@@ -100,18 +100,6 @@ async function main() {
 
   for (const [templateKey, body] of Object.entries(MESSAGE_TEMPLATE_BODIES)) {
     const conversationType = TEMPLATE_CONVERSATION_TYPES[templateKey] || "UTILITY";
-    if (conversationType === "AUTH") {
-      rows.push({
-        templateKey,
-        sid: currentSidMap[templateKey] || null,
-        category: "AUTHENTICATION",
-        created: false,
-        approvalStatus: "skipped",
-        approvalNote: "WhatsApp OTP needs a dedicated authentication template type; SMS fallback stays enabled.",
-      });
-      continue;
-    }
-
     const category = APPROVAL_CATEGORIES[conversationType] || "UTILITY";
     const friendlyName = `churpay_${templateKey}`;
     let content = null;
@@ -122,13 +110,24 @@ async function main() {
     let created = false;
 
     if (!content) {
+      const types =
+        conversationType === "AUTH"
+          ? {
+              "whatsapp/authentication": {
+                body: "{{1}}",
+                add_security_recommendation: true,
+                code_expiration_minutes: 10,
+                actions: [{ type: "COPY_CODE", copy_code_text: "Copy code" }],
+              },
+            }
+          : {
+              "twilio/text": { body },
+            };
       content = await client.content.v1.contents.create({
         friendlyName,
         language: "en",
-        variables: extractVariables(body),
-        types: {
-          "twilio/text": { body },
-        },
+        variables: conversationType === "AUTH" ? {} : extractVariables(body),
+        types,
       });
       created = true;
     }
