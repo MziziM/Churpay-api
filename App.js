@@ -889,7 +889,11 @@ const normalizeStaffRole = (role) => {
   const key = String(role || "")
     .trim()
     .toLowerCase();
-  return key === "accountant" ? "finance" : key;
+  if (key === "accountant") return "finance";
+  if (["kids", "kids_church", "children", "children_team"].includes(key)) return "kids_team";
+  if (["connect_leader", "group_leader"].includes(key)) return "connect_group_leader";
+  if (key === "communications") return "comms";
+  return key;
 };
 const isAdminRole = (role) => {
   const key = normalizeStaffRole(role);
@@ -897,7 +901,7 @@ const isAdminRole = (role) => {
 };
 const hasPrivilegedChurchAccessRole = (role) => {
   const key = normalizeStaffRole(role);
-  return key === "admin" || key === "super" || key === "finance" || key === "pastor";
+  return key === "admin" || key === "super" || key === "finance" || key === "pastor" || key === "comms";
 };
 const shouldPreservePrivilegedSessionProfile = (authProfile, refreshedProfile) =>
   hasPrivilegedChurchAccessRole(authProfile?.role) && !hasPrivilegedChurchAccessRole(refreshedProfile?.role);
@@ -1033,7 +1037,7 @@ const isStaffRole = (role, profile) => {
   const key = normalizeStaffRole(role);
   if (!key) return false;
   if (["volunteer", "usher", "teacher"].includes(key)) return isKioskMode(profile);
-  return ["admin", "super", "finance", "pastor"].includes(key);
+  return ["admin", "super", "finance", "pastor", "kids_team", "connect_group_leader", "comms", "prayer_team_lead"].includes(key);
 };
 const isBiometricEligibleProfile = (profileLike) => {
   if (!profileLike) return true;
@@ -1045,19 +1049,22 @@ const isStaffMemberCheckInRole = (role, profile) => {
   const key = normalizeStaffRole(role);
   if (!key) return false;
   if (["volunteer", "usher"].includes(key)) return isKioskMode(profile);
-  return ["admin", "super", "pastor"].includes(key);
+  return ["admin", "super", "pastor", "connect_group_leader"].includes(key);
 };
 const isStaffChildrenCheckInRole = (role, profile) => {
   const key = normalizeStaffRole(role);
   if (!key) return false;
   if (["usher", "teacher"].includes(key)) return isKioskMode(profile);
-  return ["admin", "super", "pastor"].includes(key);
+  return ["admin", "super", "pastor", "kids_team"].includes(key);
 };
 const CHURCH_LIFE_ROLE_LABELS = {
   admin: "Admin",
   super: "Super Admin",
   pastor: "Pastor",
   finance: "Finance",
+  kids_team: "Kids Team",
+  connect_group_leader: "Connect Group Leader",
+  comms: "Comms",
   volunteer: "Volunteer",
   usher: "Usher",
   teacher: "Teacher",
@@ -3703,7 +3710,7 @@ const isColorDark = (color) => {
 };
 const isPastorAppRole = (profile) => {
   const key = normalizeStaffRole(profile?.role);
-  return ["pastor", "volunteer", "usher", "teacher"].includes(key);
+  return ["pastor", "kids_team", "connect_group_leader", "comms", "volunteer", "usher", "teacher", "prayer_team_lead"].includes(key);
 };
 const getPastorGreeting = () => {
   const hour = new Date().getHours();
@@ -9421,12 +9428,23 @@ function ChurchLifeScreen({ navigation, route }) {
   const searchFamilyMembers = async () => {
     const query = String(familySearch || "").trim();
     if (!query) throw new Error("Enter a member ID, phone, email, or name.");
+    const relationshipType = String(familyRelationshipType || "OTHER").trim().toUpperCase() || "OTHER";
+    const isChildLink = relationshipType === "CHILD" || relationshipType === "STEP_CHILD";
     setFamilySearching(true);
     try {
-      const res = await listChurchLifeFamilyCandidates({ search: query, limit: 30 });
+      const res = isChildLink
+        ? await listChurchLifeHouseholdMemberCandidates({
+            search: query,
+            allowEmpty: false,
+            includeAll: true,
+            preferChildren: true,
+            childrenOnly: true,
+            limit: 30,
+          })
+        : await listChurchLifeFamilyCandidates({ search: query, limit: 30, relationshipType });
       const rows = Array.isArray(res?.members) ? res.members : [];
       setFamilyCandidates(rows);
-      setFeedback(rows.length ? `Found ${rows.length} family match candidate(s).` : "No CRM members matched your search.");
+      setFeedback(rows.length ? `Found ${rows.length} ${isChildLink ? "child" : "family"} match candidate(s).` : `No ${isChildLink ? "child" : "CRM member"} matched your search.`);
     } finally {
       setFamilySearching(false);
     }
@@ -9436,6 +9454,19 @@ function ChurchLifeScreen({ navigation, route }) {
     const memberPk = String(memberRow?.memberPk || "").trim();
     if (!memberPk) throw new Error("Selected member is missing an ID.");
     const relationshipType = String(familyRelationshipType || "OTHER").trim().toUpperCase() || "OTHER";
+    if (relationshipType === "CHILD" || relationshipType === "STEP_CHILD") {
+      await submitHouseholdMemberAdd(memberRow);
+      try {
+        await createChurchLifeFamilyRelationship({
+          relatedMemberPk: memberPk,
+          relationshipType,
+        });
+      } catch (err) {
+        const message = String(err?.message || "").toLowerCase();
+        if (!message.includes("already") && !message.includes("exists")) throw err;
+      }
+      return;
+    }
     const response = await createChurchLifeFamilyRelationship({
       relatedMemberPk: memberPk,
       relationshipType,
@@ -9445,7 +9476,11 @@ function ChurchLifeScreen({ navigation, route }) {
     setFeedback(`${memberName} added as ${relationshipLabel.toLowerCase()} in your family tree.`);
     await loadChurchLife({ silent: true });
     if (String(familySearch || "").trim()) {
-      const refreshed = await listChurchLifeFamilyCandidates({ search: String(familySearch || "").trim(), limit: 30 });
+      const refreshed = await listChurchLifeFamilyCandidates({
+        search: String(familySearch || "").trim(),
+        limit: 30,
+        relationshipType,
+      });
       setFamilyCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
     }
   };
@@ -9458,7 +9493,7 @@ function ChurchLifeScreen({ navigation, route }) {
     setFeedback(`${memberName} removed from your family tree.`);
     await loadChurchLife({ silent: true });
     if (String(familySearch || "").trim()) {
-      const refreshed = await listChurchLifeFamilyCandidates({ search: String(familySearch || "").trim(), limit: 30 });
+      const refreshed = await listChurchLifeFamilyCandidates({ search: String(familySearch || "").trim(), limit: 30, relationshipType: familyRelationshipType });
       setFamilyCandidates(Array.isArray(refreshed?.members) ? refreshed.members : []);
     }
   };
@@ -10559,13 +10594,14 @@ function ChurchLifeScreen({ navigation, route }) {
                   {familyCandidates.map((member) => {
                     const memberPk = String(member?.memberPk || "").trim();
                     const memberLabel = String(member?.fullName || member?.memberId || "").trim() || "Member";
+                    const isChildLink = ["CHILD", "STEP_CHILD"].includes(String(familyRelationshipType || "").trim().toUpperCase());
                     return (
                       <Card key={memberPk || memberLabel} style={{ gap: spacing.xs }} padding={spacing.sm}>
                         <Text style={{ color: palette.text, fontWeight: "700" }}>{memberLabel}</Text>
                         <PrimaryButton
-                          label={busy ? "Saving..." : "Add to family tree"}
+                          label={busy ? "Saving..." : isChildLink ? "Link to My Children" : "Add to family tree"}
                           onPress={() => performAction(() => submitFamilyRelationshipAdd(member))}
-                          disabled={busy || !memberPk || member?.alreadyRelated === true}
+                          disabled={busy || !memberPk || member?.alreadyRelated === true || member?.alreadyLinked === true}
                         />
                       </Card>
                     );
@@ -11724,6 +11760,7 @@ function ChurchLifeScreen({ navigation, route }) {
                     {familyCandidates.map((member) => {
                       const memberPk = String(member?.memberPk || "").trim();
                       const memberLabel = String(member?.fullName || member?.memberId || "").trim() || "Member";
+                      const isChildLink = ["CHILD", "STEP_CHILD"].includes(String(familyRelationshipType || "").trim().toUpperCase());
                       const roleLabel = formatTokenLabel(member?.role || "member");
                       const addressLabel = formatHouseholdAddress(member);
                       const existingTypes = Array.isArray(member?.existingRelationshipTypes)
@@ -11734,8 +11771,8 @@ function ChurchLifeScreen({ navigation, route }) {
                           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
                             <Text style={{ color: palette.text, fontWeight: "700", flex: 1 }}>{memberLabel}</Text>
                             <StatusChip
-                              label={member?.alreadyRelated ? "ALREADY RELATED" : "AVAILABLE"}
-                              active={!member?.alreadyRelated}
+                              label={member?.alreadyRelated || member?.alreadyLinked ? "ALREADY LINKED" : "AVAILABLE"}
+                              active={!member?.alreadyRelated && !member?.alreadyLinked}
                             />
                           </View>
                           <Text style={{ color: palette.muted, fontSize: typography.small }}>
@@ -11751,9 +11788,9 @@ function ChurchLifeScreen({ navigation, route }) {
                           ) : null}
                           {addressLabel ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{addressLabel}</Text> : null}
                           <PrimaryButton
-                            label={busy ? "Saving..." : "Add to family tree"}
+                            label={busy ? "Saving..." : isChildLink ? "Link to My Children" : "Add to family tree"}
                             onPress={() => performAction(() => submitFamilyRelationshipAdd(member))}
-                            disabled={busy || !memberPk || member?.alreadyRelated === true}
+                            disabled={busy || !memberPk || member?.alreadyRelated === true || member?.alreadyLinked === true}
                           />
                         </Card>
                       );
@@ -17773,7 +17810,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     ? "register"
     : "members";
   const operationsHomeEnabled = !kioskMode && (roleKey === "admin" || roleKey === "super");
-  const roleSurface = kioskMode ? "kiosk" : roleKey === "teacher" ? "children" : operationsHomeEnabled ? "admin" : "desk";
+  const roleSurface = kioskMode ? "kiosk" : ["teacher", "kids_team"].includes(roleKey) ? "children" : operationsHomeEnabled ? "admin" : "desk";
   const [services, setServices] = useState([]);
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [activeMode, setActiveMode] = useState(defaultCheckInMode);
@@ -17852,7 +17889,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [walkInGuardianName, setWalkInGuardianName] = useState("");
   const [walkInGuardianPhone, setWalkInGuardianPhone] = useState("");
   const [childrenRosterSearch, setChildrenRosterSearch] = useState("");
-  const [childrenMethod, setChildrenMethod] = useState(roleKey === "teacher" ? "TEACHER" : "USHER");
+  const [childrenMethod, setChildrenMethod] = useState(["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER");
   const [childrenNotes, setChildrenNotes] = useState("");
   const [childrenStatusFilter, setChildrenStatusFilter] = useState("open");
   const [childrenAttendanceSearch, setChildrenAttendanceSearch] = useState("");
@@ -17906,8 +17943,8 @@ function AdminCheckInsScreen({ navigation, route }) {
   const childKioskLabel = useCallback(
     (value, index, fallback = "Child") => {
       const plain = formatPersonName(value) || String(fallback || "");
-      // Teachers on kids desk must see child names to run check-in safely.
-      if (!kioskMode || roleKey === "teacher") return plain;
+      // Kids desk operators must see child names to run check-in safely.
+      if (!kioskMode || ["teacher", "kids_team"].includes(roleKey)) return plain;
       return maskKioskIdentity(plain, index, fallback);
     },
     [kioskMode, roleKey]
@@ -18035,7 +18072,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     if (canProvisionMembers) allowedModes.push("register");
     const nextMode = allowedModes.includes(activeMode) ? activeMode : allowedModes[0] || "members";
     if (nextMode !== activeMode) setActiveMode(nextMode);
-    setChildrenMethod(roleKey === "teacher" ? "TEACHER" : "USHER");
+    setChildrenMethod(["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER");
     if (kioskVisitorOnly && checkInSubject !== "visitor") {
       setCheckInSubject("visitor");
     }
@@ -19271,7 +19308,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       if (!id) throw new Error("Child check-in record is missing.");
       setChildrenSubmitting(true);
       await pickupAdminChurchLifeChildCheckIn(id, {
-        checkoutMethod: roleKey === "teacher" ? "TEACHER" : "USHER",
+        checkoutMethod: ["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER",
       });
       setFeedback(kioskMode ? "Child checked out successfully." : `${childLabel || "Child"} checked out successfully.`);
       await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter);
@@ -19360,7 +19397,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     if (!url) return;
     await Linking.openURL(url);
   };
-  const roleBadge = roleKey === "teacher" ? "Teacher Workspace" : "Staff Workspace";
+  const roleBadge = ["teacher", "kids_team"].includes(roleKey) ? "Kids Team Workspace" : "Staff Workspace";
   const pickupPendingCount = Math.max(effectiveChildrenTotal - Number(childrenSummary.checkedOutCount || 0), 0);
   const operationsSummary = operationsOverview?.summary && typeof operationsOverview.summary === "object" ? operationsOverview.summary : {};
   const operationsAttendance = operationsOverview?.attendance && typeof operationsOverview.attendance === "object" ? operationsOverview.attendance : {};
@@ -24447,6 +24484,71 @@ function RootNavigator() {
   );
 }
 
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: "" };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      message: String(error?.message || "Something went wrong."),
+    };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("[app-error-boundary]", error, info);
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "#050505",
+              justifyContent: "center",
+              padding: 28,
+              gap: 18,
+            }}
+          >
+            <BrandMark size={56} />
+            <RNText style={{ color: "#ffffff", fontSize: 28, fontFamily: Brand.fonts.display, fontWeight: "800" }}>
+              Churpay needs a quick refresh
+            </RNText>
+            <RNText style={{ color: "#a3a3a3", fontSize: 15, lineHeight: 22, fontFamily: Brand.fonts.body }}>
+              We caught the error before the app could white-screen. Your data is safe.
+            </RNText>
+            {this.state.message ? (
+              <RNText style={{ color: "#ef4444", fontSize: 13, lineHeight: 20, fontFamily: Brand.fonts.body }}>
+                {this.state.message}
+              </RNText>
+            ) : null}
+            <Pressable
+              onPress={() => {
+                this.setState({ hasError: false, message: "" });
+              }}
+              style={{
+                minHeight: 54,
+                borderRadius: 999,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: Brand.colors.dark.primary,
+                paddingHorizontal: 22,
+              }}
+            >
+              <RNText style={{ color: "#ffffff", fontWeight: "800", fontFamily: Brand.fonts.body }}>Try again</RNText>
+            </Pressable>
+          </View>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    );
+  }
+}
+
 export default function App() {
   if (__DEV__) console.log("[boot] App render");
 
@@ -24536,14 +24638,16 @@ export default function App() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <View style={{ flex: 1 }}>
-        <SafeAreaProvider>
-          <AuthProvider>
-            <RootNavigator />
-          </AuthProvider>
-        </SafeAreaProvider>
-      </View>
-    </GestureHandlerRootView>
+    <AppErrorBoundary>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <View style={{ flex: 1 }}>
+          <SafeAreaProvider>
+            <AuthProvider>
+              <RootNavigator />
+            </AuthProvider>
+          </SafeAreaProvider>
+        </View>
+      </GestureHandlerRootView>
+    </AppErrorBoundary>
   );
 }

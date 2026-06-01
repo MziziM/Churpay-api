@@ -1035,12 +1035,13 @@ export function listChurchLifeFamilyRelationships({ includeInactive = false, lim
   return request(`/church-life/family/relationships${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
-export function listChurchLifeFamilyCandidates({ search, limit = 30, allowEmpty = false } = {}) {
+export function listChurchLifeFamilyCandidates({ search, limit = 30, allowEmpty = false, relationshipType = "" } = {}) {
   const query = String(search || "").trim();
   if (!query && !allowEmpty) return Promise.reject(new Error("search is required"));
   const params = new URLSearchParams();
   if (query) params.append("search", query);
   if (allowEmpty) params.append("allowEmpty", "1");
+  if (relationshipType) params.append("relationshipType", String(relationshipType).trim().toUpperCase());
   if (limit) params.append("limit", String(limit));
   return request(`/church-life/family/candidates?${params.toString()}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }

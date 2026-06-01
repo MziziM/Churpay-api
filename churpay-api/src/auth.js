@@ -325,6 +325,9 @@ export function requireStaff(req, res, next) {
       role !== "accountant" &&
       role !== "finance" &&
       role !== "pastor" &&
+      role !== "kids_team" &&
+      role !== "connect_group_leader" &&
+      role !== "comms" &&
       role !== "volunteer" &&
       role !== "usher" &&
       role !== "teacher" &&

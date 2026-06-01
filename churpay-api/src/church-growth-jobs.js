@@ -11,7 +11,11 @@ const BROADCAST_SEGMENTS = new Set([
   "YOUTH",
   "ADULTS",
   "SENIORS",
+  "MEN",
   "WOMEN",
+  "PARENTS",
+  "HOUSEHOLDS",
+  "FAMILIES",
   "TAG",
 ]);
 
@@ -175,6 +179,14 @@ function normalizePredictiveAtRiskRow(row) {
 export function normalizeBroadcastSegmentKey(value) {
   const key = normalizeUpperToken(value);
   if (BROADCAST_SEGMENTS.has(key)) return key;
+  const parts = key
+    .split(/[,+]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length > 1) {
+    const unique = Array.from(new Set(parts));
+    if (unique.every((part) => part !== "TAG" && BROADCAST_SEGMENTS.has(part))) return unique.join(",");
+  }
   return "ALL_MEMBERS";
 }
 
@@ -187,7 +199,7 @@ function buildTagAliases(tag) {
 }
 
 function roleClause(alias = "m") {
-  return `lower(coalesce(${alias}.role, 'member')) in ('member','admin','accountant','finance','pastor','volunteer','usher','teacher')`;
+  return `lower(coalesce(${alias}.role, 'member')) in ('member','admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead')`;
 }
 
 function toDateIso(value) {
@@ -264,6 +276,98 @@ async function listAudienceByTag(churchId, tagAliases, limit) {
     limit $3
     `,
     [churchId, tagAliases, limit]
+  );
+}
+
+async function listAudienceByGender(churchId, gender, fallbackTagAliases, limit) {
+  const key = String(gender || "")
+    .trim()
+    .toUpperCase();
+  const tags = Array.isArray(fallbackTagAliases)
+    ? fallbackTagAliases.map((item) => String(item || "").trim().toLowerCase()).filter(Boolean)
+    : [];
+  const hasGender = await hasDbColumn("church_member_profiles", "gender");
+  const genderPredicate = hasGender
+    ? `
+        (
+          upper(coalesce(p.gender, '')) = $2
+        )
+        or (
+          coalesce(p.gender, '') = ''
+          and cardinality($3::text[]) > 0
+          and exists (
+            select 1
+            from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) tag(value)
+            where lower(tag.value) = any($3::text[])
+          )
+        )
+      `
+    : `
+        cardinality($3::text[]) > 0
+        and exists (
+          select 1
+          from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) tag(value)
+          where lower(tag.value) = any($3::text[])
+        )
+      `;
+  return db.manyOrNone(
+    `
+    select
+      m.id as "memberPk",
+      m.member_id as "memberId",
+      m.full_name as "fullName",
+      m.phone,
+      m.email,
+      coalesce(p.join_date, m.created_at::date) as "joinDate"
+    from members m
+    left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+    where m.church_id = $1
+      and ${roleClause("m")}
+      and (${genderPredicate})
+    order by m.created_at desc
+    limit $4
+    `,
+    [churchId, key, tags, limit]
+  );
+}
+
+async function listAudienceParentsAndHouseholds(churchId, limit) {
+  return db.manyOrNone(
+    `
+    with household_people as (
+      select distinct c.parent_member_pk as member_pk
+      from church_household_children c
+      where c.church_id = $1
+        and c.active = true
+      union
+      select distinct fr.member_pk
+      from church_family_relationships fr
+      where fr.church_id = $1
+        and fr.active = true
+        and fr.relationship_type in ('PARENT','MOTHER','FATHER','GUARDIAN','STEP_PARENT','SPOUSE')
+      union
+      select distinct fr.related_member_pk
+      from church_family_relationships fr
+      where fr.church_id = $1
+        and fr.active = true
+        and fr.relationship_type in ('CHILD','STEP_CHILD','SPOUSE')
+    )
+    select
+      m.id as "memberPk",
+      m.member_id as "memberId",
+      m.full_name as "fullName",
+      m.phone,
+      m.email,
+      coalesce(p.join_date, m.created_at::date) as "joinDate"
+    from household_people hp
+    join members m on m.id = hp.member_pk and m.church_id = $1
+    left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+    where coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+      and ${roleClause("m")}
+    order by m.full_name asc nulls last, m.created_at desc
+    limit $2
+    `,
+    [churchId, limit]
   );
 }
 
@@ -630,6 +734,31 @@ export async function listPredictedAtRiskMembers({
 export async function listChurchBroadcastAudience({ churchId, segmentKey, segmentTag = "", limit = 500 }) {
   const key = normalizeBroadcastSegmentKey(segmentKey);
   const maxLimit = Math.min(Math.max(Number(limit) || 500, 1), 5000);
+  const segmentKeys = key
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (segmentKeys.length > 1) {
+    const combined = [];
+    const seen = new Set();
+    for (const itemKey of segmentKeys) {
+      const result = await listChurchBroadcastAudience({ churchId, segmentKey: itemKey, segmentTag, limit: maxLimit });
+      for (const row of result.audience || []) {
+        const id = String(row?.memberPk || row?.memberId || "").trim();
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        combined.push(row);
+        if (combined.length >= maxLimit) break;
+      }
+      if (combined.length >= maxLimit) break;
+    }
+    return {
+      segmentKey: key,
+      segmentTag: null,
+      count: combined.length,
+      audience: combined,
+    };
+  }
   const childMax = CHURCH_LIFE_AGE_BOUNDARIES.childMax;
   const youthMax = CHURCH_LIFE_AGE_BOUNDARIES.youthMax;
   const seniorMin = CHURCH_LIFE_AGE_BOUNDARIES.seniorMin;
@@ -655,7 +784,10 @@ export async function listChurchBroadcastAudience({ churchId, segmentKey, segmen
   else if (key === "ADULTS")
     rows = await listAudienceByAgeRange(churchId, { minAge: youthMax + 1, maxAge: seniorMin - 1 }, maxLimit);
   else if (key === "SENIORS") rows = await listAudienceByAgeRange(churchId, { minAge: seniorMin, maxAge: null }, maxLimit);
-  else if (key === "WOMEN") rows = await listAudienceByTag(churchId, buildTagAliases("women"), maxLimit);
+  else if (key === "MEN") rows = await listAudienceByGender(churchId, "MALE", ["men", "mens", "brothers"], maxLimit);
+  else if (key === "WOMEN") rows = await listAudienceByGender(churchId, "FEMALE", buildTagAliases("women"), maxLimit);
+  else if (key === "PARENTS" || key === "HOUSEHOLDS" || key === "FAMILIES")
+    rows = await listAudienceParentsAndHouseholds(churchId, maxLimit);
   else if (key === "TAG") rows = await listAudienceByTag(churchId, buildTagAliases(segmentTag), maxLimit);
   else rows = await listAudienceAllMembers(churchId, maxLimit);
 
@@ -1801,7 +1933,10 @@ export function churchGrowthSegmentsCatalog() {
     { key: "YOUTH", label: "Youth (by age)", requiresTag: false },
     { key: "ADULTS", label: "Adults (by age)", requiresTag: false },
     { key: "SENIORS", label: "Seniors (by age)", requiresTag: false },
-    { key: "WOMEN", label: "Women segment", requiresTag: false },
+    { key: "MEN", label: "Men", requiresTag: false },
+    { key: "WOMEN", label: "Women", requiresTag: false },
+    { key: "PARENTS", label: "Parents and guardians", requiresTag: false },
+    { key: "HOUSEHOLDS", label: "Households", requiresTag: false },
     { key: "TAG", label: "Custom ministry tag", requiresTag: true },
   ];
 }

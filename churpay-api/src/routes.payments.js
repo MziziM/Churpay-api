@@ -142,7 +142,19 @@ const PAYROLL_TAX_RULES = Object.freeze({
 });
 const PAYROLL_DEFAULT_TAX_YEAR = 2027;
 const ACCOUNTANT_DEFAULT_TABS = ["dashboard", "transactions", "statements"];
-const PRAYER_POLICY_EDITABLE_ROLES = ["super", "admin", "pastor", "prayer_team_lead", "volunteer", "usher", "teacher", "finance"];
+const PRAYER_POLICY_EDITABLE_ROLES = [
+  "super",
+  "admin",
+  "pastor",
+  "prayer_team_lead",
+  "kids_team",
+  "connect_group_leader",
+  "comms",
+  "volunteer",
+  "usher",
+  "teacher",
+  "finance",
+];
 const DEFAULT_PRAYER_STAFF_POLICY = Object.freeze({
   blockedRoles: ["finance"],
   assignRoles: ["super", "admin", "pastor", "prayer_team_lead"],
@@ -329,6 +341,9 @@ const CHURCH_STAFF_ROLES = new Set([
   "accountant",
   "finance",
   "pastor",
+  "kids_team",
+  "connect_group_leader",
+  "comms",
   "volunteer",
   "usher",
   "teacher",
@@ -336,10 +351,20 @@ const CHURCH_STAFF_ROLES = new Set([
 ]);
 const CHURCH_ROLE_ALIASES = Object.freeze({
   accountant: "finance",
+  kids: "kids_team",
+  kids_church: "kids_team",
+  children: "kids_team",
+  children_team: "kids_team",
+  connect_leader: "connect_group_leader",
+  group_leader: "connect_group_leader",
+  communications: "comms",
 });
 const CHURCH_LIFE_ROLE_TAB_DEFAULTS = Object.freeze({
   finance: ["dashboard", "transactions", "statements", "funds", "operations"],
   pastor: ["dashboard", "growth", "operations", "members"],
+  kids_team: ["dashboard", "operations"],
+  connect_group_leader: ["dashboard", "operations"],
+  comms: ["dashboard", "communications", "operations"],
   prayer_team_lead: ["dashboard", "operations"],
   volunteer: ["dashboard", "operations"],
   usher: ["dashboard", "operations"],
@@ -410,6 +435,34 @@ const CHURCH_LIFE_PERMISSIONS = Object.freeze({
     "autofollowups.preview",
     "schedules.read",
   ],
+  kids_team: [
+    "ops.overview.read",
+    "services.read",
+    "checkins.live.read",
+    "children.household.read",
+    "children.checkins.read",
+    "children.checkins.write",
+    "children.pickups.write",
+    "children.contact.read",
+    "schedules.read",
+  ],
+  connect_group_leader: [
+    "ops.overview.read",
+    "services.read",
+    "groups.read",
+    "groups.attendance.write",
+    "apologies.read",
+    "schedules.read",
+  ],
+  comms: [
+    "ops.overview.read",
+    "followups.read",
+    "followups.write",
+    "followups.tasks.read",
+    "broadcasts.read",
+    "broadcasts.write",
+    "autofollowups.preview",
+  ],
   prayer_team_lead: [
     "ops.overview.read",
     "services.read",
@@ -425,11 +478,6 @@ const CHURCH_LIFE_PERMISSIONS = Object.freeze({
     "services.read",
     "checkins.live.read",
     "checkins.usher.write",
-    "children.household.read",
-    "children.checkins.read",
-    "children.checkins.write",
-    "children.pickups.write",
-    "children.contact.read",
     "apologies.read",
     "events.read",
     "followups.read",
@@ -445,11 +493,6 @@ const CHURCH_LIFE_PERMISSIONS = Object.freeze({
     "services.read",
     "checkins.live.read",
     "checkins.usher.write",
-    "children.household.read",
-    "children.checkins.read",
-    "children.checkins.write",
-    "children.pickups.write",
-    "children.contact.read",
     "followups.read",
     "followups.write",
     "followups.tasks.read",
@@ -6834,6 +6877,7 @@ function normalizeChurchMemberProfileRow(row) {
     ageGroup: CHURCH_MEMBER_AGE_GROUPS.has(ageGroup) ? ageGroup : "UNKNOWN",
     householdName: row?.householdName || null,
     householdRole: row?.householdRole || null,
+    profileType: normalizeChurchMemberProfileType(row?.profileType, null),
     addressLine1: row?.addressLine1 || null,
     addressLine2: row?.addressLine2 || null,
     suburb: row?.suburb || null,
@@ -6984,33 +7028,30 @@ function isChurchHouseholdChildCandidate(row) {
   const relationship = String(row?.householdRole || row?.relationship || "")
     .trim()
     .toUpperCase();
-  if (relationship === "CHILD" || relationship === "STEP_CHILD") return true;
-
   const profileType = String(row?.profileType || "")
     .trim()
     .toUpperCase();
-  if (profileType === "CHILD") return true;
-
-  const ministryTags = Array.isArray(row?.ministryTags)
-    ? row.ministryTags
-    : normalizeStringArray(row?.ministryTags || [], { maxItems: 30, maxLen: 60 });
-  if (
-    ministryTags.some((tag) =>
-      HOUSEHOLD_CHILD_PROFILE_TAG_KEYS.has(
-        String(tag || "")
-          .trim()
-          .toLowerCase()
-      )
-    )
-  ) {
-    return true;
-  }
-
   const ageGroup = String(
     row?.ageGroup || resolveChurchMemberAgeGroup(formatDateIsoLike(row?.dateOfBirth) || null) || "UNKNOWN"
   )
     .trim()
     .toUpperCase();
+  const ministryTags = Array.isArray(row?.ministryTags)
+    ? row.ministryTags
+    : normalizeStringArray(row?.ministryTags || [], { maxItems: 30, maxLen: 60 });
+  const hasChildTag = ministryTags.some((tag) =>
+    HOUSEHOLD_CHILD_PROFILE_TAG_KEYS.has(
+      String(tag || "")
+        .trim()
+        .toLowerCase()
+    )
+  );
+
+  if (profileType === "CHILD") return true;
+  if ((relationship === "CHILD" || relationship === "STEP_CHILD") && ageGroup !== "ADULT" && ageGroup !== "SENIOR") {
+    return true;
+  }
+  if (hasChildTag && ageGroup !== "ADULT" && ageGroup !== "SENIOR") return true;
   return ageGroup === "CHILD" || ageGroup === "YOUTH";
 }
 
@@ -8488,7 +8529,7 @@ async function notifyEventPublished({ churchId, eventRow }) {
     `
     select id
     from members
-    where church_id=$1 and lower(coalesce(role, 'member')) in ('member', 'admin', 'accountant', 'finance', 'pastor', 'volunteer', 'usher', 'teacher')
+    where church_id=$1 and lower(coalesce(role, 'member')) in ('member', 'admin', 'accountant', 'finance', 'pastor', 'kids_team', 'connect_group_leader', 'comms', 'volunteer', 'usher', 'teacher', 'prayer_team_lead')
     order by created_at asc
     `,
     [churchId]
@@ -13118,7 +13159,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
         `
         select id
         from members
-        where church_id=$1 and lower(role) in ('admin','accountant','finance','pastor','volunteer','usher','teacher')
+        where church_id=$1 and lower(role) in ('admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead')
         `,
         [recipientChurch.id]
       );
@@ -28212,11 +28253,14 @@ async function listChurchFamilyCandidates({
   memberPk,
   search = "",
   limit = 30,
+  relationshipType = "OTHER",
 } = {}) {
   const safeLimit = parseChurchLifeLimit(limit, 30, 200);
   const normalizedSearch = String(search || "").trim();
   const likeSearch = normalizedSearch ? `%${normalizedSearch.replace(/[%_\\]/g, "\\$&")}%` : null;
-  return db.manyOrNone(
+  const relationship = normalizeChurchFamilyRelationshipType(relationshipType, "OTHER");
+  const childrenOnly = relationship === "CHILD" || relationship === "STEP_CHILD";
+  const rows = await db.manyOrNone(
     `
     select
       m.id as "memberPk",
@@ -28228,6 +28272,7 @@ async function listChurchFamilyCandidates({
       m.date_of_birth as "dateOfBirth",
       p.household_name as "householdName",
       p.household_role as "householdRole",
+      ${await hasDbColumn("church_member_profiles", "profile_type") ? `p.profile_type as "profileType",` : `null::text as "profileType",`}
       p.address_line1 as "addressLine1",
       p.address_line2 as "addressLine2",
       p.suburb,
@@ -28273,6 +28318,7 @@ async function listChurchFamilyCandidates({
     `,
     [churchId, memberPk, normalizedSearch || null, likeSearch, safeLimit]
   );
+  return childrenOnly ? rows.filter((row) => isChurchHouseholdChildCandidate(row)) : rows;
 }
 
 async function findChurchFamilyRelationshipById({
@@ -29584,18 +29630,20 @@ router.get("/church-life/family/candidates", requireAuth, requireChurchGrowthAct
       return res.status(400).json({ error: "search is required." });
     }
     const limit = parseChurchLifeLimit(req.query?.limit, 30, 200);
+    const relationshipType = normalizeChurchFamilyRelationshipType(req.query?.relationshipType || req.query?.relationship || "OTHER", "OTHER");
     const rows = await listChurchFamilyCandidates({
       churchId,
       memberPk,
       search,
       limit,
+      relationshipType,
     });
 
     return res.json({
       ok: true,
       members: rows.map(normalizeChurchFamilyCandidateRow),
       relationshipTypes: Array.from(CHURCH_FAMILY_RELATIONSHIP_TYPES.values()),
-      meta: { search: search || null, limit, returned: rows.length },
+      meta: { search: search || null, limit, returned: rows.length, relationshipType },
     });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {
@@ -31942,7 +31990,7 @@ router.post(
   requireChurchLifeStaff,
   requireAdminPortalTabsAny("operations"),
   requireChurchGrowthActive,
-  requireChurchLifePermission("groups.write"),
+  requireChurchLifeAnyPermission(["groups.write", "groups.attendance.write"]),
   async (req, res) => {
     try {
       const churchId = requireChurch(req, res);
@@ -37558,7 +37606,7 @@ router.get(
         order by
           case
             when ${hasVolunteerTerms ? "coalesce(volunteer.active_count, 0) > 0" : "false"} then 0
-            when lower(coalesce(m.role, 'member')) in ('admin','super','accountant','finance','pastor','volunteer','usher','teacher') then 1
+            when lower(coalesce(m.role, 'member')) in ('admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead') then 1
             else 2
           end,
           m.full_name asc nulls last,
@@ -41453,7 +41501,22 @@ router.patch("/admin/members/:memberId/role", requireAdmin, async (req, res) => 
     }
 
     const role = String(req.body?.role || "").trim().toLowerCase();
-    if (!["member", "admin", "accountant", "finance", "pastor", "volunteer", "usher", "teacher"].includes(role)) {
+    if (
+      ![
+        "member",
+        "admin",
+        "accountant",
+        "finance",
+        "pastor",
+        "kids_team",
+        "connect_group_leader",
+        "comms",
+        "volunteer",
+        "usher",
+        "teacher",
+        "prayer_team_lead",
+      ].includes(role)
+    ) {
       return res.status(400).json({ error: "Invalid role" });
     }
 
@@ -42117,7 +42180,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
       from members m
       ${profileJoinSql}
       where ${where.join(" and ")}
-      order by case when lower(m.role) in ('admin','super','accountant','finance','pastor','volunteer','usher','teacher') then 0 else 1 end, m.created_at desc
+      order by case when lower(m.role) in ('admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead') then 0 else 1 end, m.created_at desc
       limit $${idx} offset $${idx + 1}
       `,
       [...params, limit, offset]
@@ -42260,7 +42323,7 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
         `
         select id
         from members
-        where church_id=$1 and lower(role) in ('admin','accountant','finance','pastor','volunteer','usher','teacher')
+        where church_id=$1 and lower(role) in ('admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead')
         `,
         [churchId]
       );

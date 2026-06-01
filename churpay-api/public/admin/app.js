@@ -37,6 +37,13 @@
   const ADMIN_MEMBER_ROLE_OPTIONS = [
     ["admin", "Admin"],
     ["pastor", "Pastor"],
+    ["kids_team", "Kids Team"],
+    ["connect_group_leader", "Connect Group Leader"],
+    ["comms", "Comms"],
+    ["finance", "Finance"],
+    ["prayer_team_lead", "Prayer Team Lead"],
+    ["teacher", "Teacher"],
+    ["usher", "Usher"],
     ["member", "Member"],
     ["accountant", "Account"],
   ];
@@ -2233,6 +2240,9 @@
       "accountant",
       "finance",
       "pastor",
+      "kids_team",
+      "connect_group_leader",
+      "comms",
       "volunteer",
       "usher",
       "teacher",
@@ -13402,7 +13412,20 @@
     return ["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"].includes(key);
   }
 
-  const STAFF_FOLLOWUP_SUBJECT_ROLES = new Set(["admin", "accountant", "finance", "pastor", "volunteer", "usher", "teacher", "prayer_team_lead", "super"]);
+  const STAFF_FOLLOWUP_SUBJECT_ROLES = new Set([
+    "admin",
+    "accountant",
+    "finance",
+    "pastor",
+    "kids_team",
+    "connect_group_leader",
+    "comms",
+    "volunteer",
+    "usher",
+    "teacher",
+    "prayer_team_lead",
+    "super",
+  ]);
 
   function isCareFollowupSubjectVisible(row) {
     const role = String(row?.memberRole || row?.role || "")
@@ -17075,7 +17098,7 @@
       } else if (operationsChildrenFiltersActive()) {
         el.operationsChildrenListMeta.textContent = `Showing ${formatCount(filteredChildren.length)} of ${formatCount(children.length)} child record(s).`;
       } else {
-        el.operationsChildrenListMeta.textContent = `${formatCount(children.length)} child record(s) across household profiles and walk-ins.`;
+        el.operationsChildrenListMeta.textContent = `${formatCount(children.length)} child record(s). Search to open a profile.`;
       }
     }
 
@@ -17098,6 +17121,8 @@
               ? childrenData?.error || "Children list is unavailable."
               : "No household or walk-in child records yet."
         );
+      } else if (!operationsChildrenFiltersActive()) {
+        renderOperationsChildrenListMessage("Search a child or parent to open child profiles.");
       } else if (!filteredChildren.length) {
         renderOperationsChildrenListMessage("No child records match the current filters.");
       } else {
@@ -19345,7 +19370,7 @@
       title: title || "Audience segment",
       body:
         body ||
-        "Use ALL_MEMBERS, FIRST_TIME_VISITORS, MISSED_3_WEEKS, AT_RISK_PREDICTED_HIGH, NEW_MEMBERS_30D, CHILDREN, YOUTH, ADULTS, SENIORS, WOMEN, or TAG.",
+        "Use ALL_MEMBERS, FIRST_TIME_VISITORS, MISSED_3_WEEKS, AT_RISK_PREDICTED_HIGH, NEW_MEMBERS_30D, CHILDREN, YOUTH, ADULTS, SENIORS, MEN, WOMEN, PARENTS, HOUSEHOLDS, or TAG. You can combine keys with commas, for example MEN,WOMEN.",
       label: "Segment key",
       placeholder: "ALL_MEMBERS",
       value: defaultValue,

@@ -1318,13 +1318,38 @@ async function safeCount(sql, params = []) {
 
 const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "qr", "members"];
 const ACCOUNTANT_DEFAULT_TABS = ["dashboard", "transactions", "statements"];
-const PRAYER_POLICY_EDITABLE_ROLES = ["super", "admin", "pastor", "prayer_team_lead", "volunteer", "usher", "teacher", "finance"];
+const PRAYER_POLICY_EDITABLE_ROLES = [
+  "super",
+  "admin",
+  "pastor",
+  "prayer_team_lead",
+  "volunteer",
+  "usher",
+  "teacher",
+  "kids_team",
+  "connect_group_leader",
+  "comms",
+  "finance",
+];
 const DEFAULT_PRAYER_STAFF_POLICY = Object.freeze({
   blockedRoles: ["finance"],
   assignRoles: ["super", "admin", "pastor", "prayer_team_lead"],
   readAllRoles: ["super", "admin", "pastor", "prayer_team_lead"],
 });
-const CHURCH_STAFF_ROLES = new Set(["super", "admin", "accountant", "finance", "pastor", "volunteer", "usher", "teacher", "prayer_team_lead"]);
+const CHURCH_STAFF_ROLES = new Set([
+  "super",
+  "admin",
+  "accountant",
+  "finance",
+  "pastor",
+  "kids_team",
+  "connect_group_leader",
+  "comms",
+  "volunteer",
+  "usher",
+  "teacher",
+  "prayer_team_lead",
+]);
 
 function normalizeAccountantTabs(value) {
   const list = Array.isArray(value) ? value : [];
@@ -3150,7 +3175,7 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         m.role,
         m.created_at as "createdAt"
       from members m
-      where m.church_id = $1 and lower(m.role) in ('admin', 'accountant', 'finance', 'pastor', 'volunteer', 'usher', 'teacher')
+      where m.church_id = $1 and lower(m.role) in ('admin', 'accountant', 'finance', 'pastor', 'kids_team', 'connect_group_leader', 'comms', 'volunteer', 'usher', 'teacher', 'prayer_team_lead')
       order by m.created_at desc
       `,
       [churchId]
@@ -7640,7 +7665,7 @@ router.patch("/members/:memberId", requireSuperOwner, async (req, res) => {
 
       if (
         !nextChurchId &&
-        ["admin", "accountant", "finance", "pastor", "volunteer", "usher", "teacher"].includes(String(current.role || "").toLowerCase())
+        ["admin", "accountant", "finance", "pastor", "kids_team", "connect_group_leader", "comms", "volunteer", "usher", "teacher", "prayer_team_lead"].includes(String(current.role || "").toLowerCase())
       ) {
         return res.status(400).json({ error: "Staff roles must belong to a church" });
       }
@@ -7826,11 +7851,24 @@ router.patch("/members/:memberId/role", requireSuperOwner, async (req, res) => {
     const role = String(req.body?.role || "")
       .trim()
       .toLowerCase();
-    const allowedRoles = new Set(["member", "admin", "accountant", "finance", "pastor", "volunteer", "usher", "teacher"]);
+    const allowedRoles = new Set([
+      "member",
+      "admin",
+      "accountant",
+      "finance",
+      "pastor",
+      "kids_team",
+      "connect_group_leader",
+      "comms",
+      "volunteer",
+      "usher",
+      "teacher",
+      "prayer_team_lead",
+    ]);
     if (!allowedRoles.has(role)) {
       return res
         .status(400)
-        .json({ error: "Role must be one of: member, admin, accountant, finance, pastor, volunteer, usher, teacher" });
+        .json({ error: "Role must be one of: member, admin, accountant, finance, pastor, kids_team, connect_group_leader, comms, volunteer, usher, teacher, prayer_team_lead" });
     }
 
     const current = await db.oneOrNone(
@@ -7846,7 +7884,10 @@ router.patch("/members/:memberId/role", requireSuperOwner, async (req, res) => {
     if (String(current.role || "").toLowerCase() === "super") {
       return res.status(403).json({ error: "Super accounts cannot be changed here." });
     }
-    if (["admin", "accountant", "finance", "pastor", "volunteer", "usher", "teacher"].includes(role) && !current.churchId) {
+    if (
+      ["admin", "accountant", "finance", "pastor", "kids_team", "connect_group_leader", "comms", "volunteer", "usher", "teacher", "prayer_team_lead"].includes(role) &&
+      !current.churchId
+    ) {
       return res.status(400).json({ error: "Assign member to a church before staff role changes." });
     }
     if (String(current.role || "").toLowerCase() === "admin" && role !== "admin") {
