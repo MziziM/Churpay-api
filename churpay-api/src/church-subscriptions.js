@@ -816,6 +816,13 @@ function shouldReactivate(beforeStatus) {
   return status === "SUSPENDED" || status === "CANCELED";
 }
 
+function platformFeeTierForSubscriptionPlan(planCode) {
+  const normalized = normalizeChurchSubscriptionPlanCode(planCode);
+  if (normalized === "CHURCH_PLUS_MONTHLY" || normalized === "CHURCH_PLUS_ANNUAL") return "CHURCH_PLUS";
+  if (normalized === "GROWTH_MONTHLY" || normalized === "GROWTH_ANNUAL") return "GROWTH";
+  return null;
+}
+
 async function syncLegacyChurchSubscriptionColumns(client, subscription) {
   const churchId = String(subscription?.churchId || "").trim();
   if (!churchId) return;
@@ -860,12 +867,7 @@ async function syncLegacyChurchSubscriptionColumns(client, subscription) {
 async function syncSubscriptionPlatformFeeTier(client, subscription) {
   const churchId = String(subscription?.churchId || "").trim();
   if (!churchId) return;
-  const planCode = normalizeChurchSubscriptionPlanCode(subscription?.planCode);
-  const tierCode = planCode === "CHURCH_PLUS_MONTHLY" || planCode === "CHURCH_PLUS_ANNUAL"
-    ? "CHURCH_PLUS"
-    : planCode === "GROWTH_MONTHLY" || planCode === "GROWTH_ANNUAL"
-      ? "GROWTH"
-      : null;
+  const tierCode = platformFeeTierForSubscriptionPlan(subscription?.planCode);
   if (!tierCode) return;
   try {
     await client.none(
@@ -873,7 +875,12 @@ async function syncSubscriptionPlatformFeeTier(client, subscription) {
       update churches
       set platform_fee_tier = $2
       where id = $1
-        and (platform_fee_tier is null or platform_fee_tier = 'ENTERPRISE')
+        and (
+          platform_fee_tier is null
+          or platform_fee_tier = $2
+          or platform_fee_tier = 'STARTER'
+          or ($2 = 'CHURCH_PLUS' and platform_fee_tier = 'GROWTH')
+        )
       `,
       [churchId, tierCode]
     );
@@ -1015,6 +1022,7 @@ export async function startChurchTrialSubscription({
       after,
     });
     await syncLegacyChurchSubscriptionColumns(t, after);
+    await syncSubscriptionPlatformFeeTier(t, after);
     return after;
   });
 }
@@ -1120,6 +1128,7 @@ export async function ensureChurchTrialSubscription({
         after,
       });
       await syncLegacyChurchSubscriptionColumns(t, after);
+      await syncSubscriptionPlatformFeeTier(t, after);
       return after;
     }
 
