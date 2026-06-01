@@ -237,7 +237,7 @@
     settings: "Setup",
   };
   const ENABLE_VOLUNTEERS_TIER = true;
-  const ENABLE_GROUPS_TIER = false;
+  const ENABLE_GROUPS_TIER = true;
 
   const CHURCH_LIFE_VIEWS = [
     "overview",
@@ -264,7 +264,7 @@
     insights: "Insights",
     services: "Services",
     followups: "Care",
-    ...(ENABLE_GROUPS_TIER ? { groups: "Groups" } : {}),
+    ...(ENABLE_GROUPS_TIER ? { groups: "Connect Groups" } : {}),
     prayer: "Prayer",
     events: "Events",
     ...(ENABLE_VOLUNTEERS_TIER ? { volunteers: "Volunteers" } : {}),
@@ -16736,12 +16736,18 @@
     const selectedGroup = groups.find((row) => String(row?.id || "") === String(state.operationsGroupId || "")) || null;
     const totalMembers = groups.reduce((sum, row) => sum + Number(row?.memberCount || 0), 0);
     const activeGroups = groups.filter((row) => row?.active !== false);
+    const metThisWeek = groups.reduce((sum, row) => sum + Number(row?.metThisWeek || 0), 0);
+    const attendanceGroups = groups.filter((row) => Number(row?.meetingCount || 0) > 0);
+    const averageAttendance = attendanceGroups.length
+      ? attendanceGroups.reduce((sum, row) => sum + Number(row?.averageAttendance || 0), 0) / attendanceGroups.length
+      : 0;
 
     const formatOperationsGroupMeetLabel = (row) => {
       const rawValue =
         row?.meetingDay ||
         row?.meetingSchedule ||
         row?.scheduleLabel ||
+        (row?.lastMeetingDate ? `Last met ${formatDateOnly(row.lastMeetingDate)}` : "") ||
         row?.defaultLocation ||
         "";
       const value = String(rawValue || "").trim();
@@ -16750,10 +16756,14 @@
       return value;
     };
 
-    if (el.operationsGroupsTotal) el.operationsGroupsTotal.textContent = formatCount(groups.length);
-    if (el.operationsGroupsActive) el.operationsGroupsActive.textContent = formatCount(activeGroups.length);
-    if (el.operationsGroupsMembers) el.operationsGroupsMembers.textContent = formatCount(totalMembers);
-    if (el.operationsGroupsMeetings) el.operationsGroupsMeetings.textContent = formatCount(meetings.length);
+    if (el.operationsGroupsTotal) el.operationsGroupsTotal.textContent = formatCount(activeGroups.length);
+    if (el.operationsGroupsActive) el.operationsGroupsActive.textContent = formatCount(totalMembers);
+    if (el.operationsGroupsMembers) el.operationsGroupsMembers.textContent = formatCount(metThisWeek);
+    if (el.operationsGroupsMeetings) {
+      el.operationsGroupsMeetings.textContent = averageAttendance % 1 === 0
+        ? formatCount(averageAttendance)
+        : averageAttendance.toFixed(1);
+    }
     if (el.operationsGroupsCount) {
       el.operationsGroupsCount.textContent = `${formatCount(groups.length)} group${groups.length === 1 ? "" : "s"}`;
     }
@@ -16761,14 +16771,14 @@
     if (el.operationsGroupsMeta) {
       el.operationsGroupsMeta.textContent = groupsData?.unavailable
         ? groupsData?.error || "Groups are unavailable right now."
-        : "Keep groups, leaders, members, and meetings together without mixing them into care follow-ups.";
+        : "Groups, leaders, members, meetings, and attendance in one workspace.";
     }
 
     if (el.operationsGroupsBody) {
       if (!groups.length) {
         renderEmpty(
           el.operationsGroupsBody,
-          5,
+          9,
           groupsData?.unavailable ? groupsData?.error || "Groups are unavailable." : "No groups created yet."
         );
       } else {
@@ -16782,12 +16792,20 @@
             tr.setAttribute("role", "button");
             tr.setAttribute("aria-label", `Open ${row.name || "group"}`);
             tr.appendChild(createTableCell(row.name || "Group"));
+            tr.appendChild(createTableCell(labelizeToken(row.groupType, "Group")));
             tr.appendChild(createTableCell(row.leaderName || "Unassigned"));
             tr.appendChild(createTableCell(formatCount(row.memberCount || 0)));
             tr.appendChild(createTableCell(formatOperationsGroupMeetLabel(row)));
-            const statusTd = document.createElement("td");
-            statusTd.appendChild(createBadgeNode(row.active === false ? "inactive" : "active", row.active === false ? "Paused" : "Active"));
-            tr.appendChild(statusTd);
+            tr.appendChild(createTableCell(formatCount(row.lastAttendanceCount || 0)));
+            tr.appendChild(createTableCell(formatCount(row.lastExcusedCount || 0)));
+            tr.appendChild(createTableCell(Number(row.averageAttendance || 0) ? `${Number(row.averageAttendance).toFixed(1)} avg` : "-"));
+            const actionTd = document.createElement("td");
+            const actionBtn = document.createElement("button");
+            actionBtn.type = "button";
+            actionBtn.className = "btn ghost btn-sm";
+            actionBtn.textContent = row.active === false ? "Open paused" : "Open";
+            actionTd.appendChild(actionBtn);
+            tr.appendChild(actionTd);
             return tr;
           })
         );
@@ -18667,7 +18685,7 @@
       if (el.operationsGroupsMeta) {
         el.operationsGroupsMeta.textContent = "Loading groups...";
       }
-      renderSkeletonRows(el.operationsGroupsBody, 5, 5);
+      renderSkeletonRows(el.operationsGroupsBody, 5, 9);
       renderSkeletonRows(el.operationsGroupMembersBody, 4, 4);
       renderSkeletonRows(el.operationsGroupMeetingsBody, 4, 4);
 

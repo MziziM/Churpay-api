@@ -7549,6 +7549,12 @@ function normalizeChurchGroupRow(row) {
     leaderName: row?.leaderName || null,
     active: row?.active !== false,
     memberCount: Number(row?.memberCount || 0),
+    meetingCount: Number(row?.meetingCount || 0),
+    metThisWeek: Number(row?.metThisWeek || 0),
+    lastMeetingDate: formatDateIsoLike(row?.lastMeetingDate),
+    lastAttendanceCount: Number(row?.lastAttendanceCount || 0),
+    lastExcusedCount: Number(row?.lastExcusedCount || 0),
+    averageAttendance: Number(row?.averageAttendance || 0),
     createdAt: row?.createdAt || null,
     updatedAt: row?.updatedAt || null,
   };
@@ -31845,7 +31851,13 @@ router.get(
           g.active,
           g.created_at as "createdAt",
           g.updated_at as "updatedAt",
-          coalesce(members.count, 0)::int as "memberCount"
+          coalesce(members.count, 0)::int as "memberCount",
+          coalesce(meeting_stats.count, 0)::int as "meetingCount",
+          coalesce(meeting_stats.met_this_week, 0)::int as "metThisWeek",
+          meeting_stats.last_meeting_date as "lastMeetingDate",
+          coalesce(meeting_stats.last_attendance_count, 0)::int as "lastAttendanceCount",
+          coalesce(meeting_stats.last_excused_count, 0)::int as "lastExcusedCount",
+          coalesce(meeting_stats.average_attendance, 0)::numeric as "averageAttendance"
         from church_groups g
         left join members leader on leader.id = g.leader_member_pk
         left join lateral (
@@ -31853,6 +31865,34 @@ router.get(
           from church_group_members gm
           where gm.group_id = g.id and gm.active = true
         ) members on true
+        left join lateral (
+          select
+            count(*)::int as count,
+            count(*) filter (
+              where cgmt.meeting_date >= (current_date - interval '6 days')::date
+                and cgmt.status <> 'CANCELLED'
+            )::int as met_this_week,
+            max(cgmt.meeting_date) as last_meeting_date,
+            coalesce(round(avg(att.present_count)::numeric, 1), 0) as average_attendance,
+            coalesce((
+              array_agg(att.present_count order by cgmt.meeting_date desc, coalesce(cgmt.starts_at, cgmt.created_at) desc)
+            )[1], 0)::int as last_attendance_count,
+            coalesce((
+              array_agg(att.excused_count order by cgmt.meeting_date desc, coalesce(cgmt.starts_at, cgmt.created_at) desc)
+            )[1], 0)::int as last_excused_count
+          from church_group_meetings cgmt
+          left join lateral (
+            select
+              count(*) filter (where cga.status in ('PRESENT', 'LATE'))::int as present_count,
+              count(*) filter (where cga.status = 'EXCUSED')::int as excused_count
+            from church_group_attendance cga
+            where cga.church_id = cgmt.church_id
+              and cga.group_id = cgmt.group_id
+              and cga.meeting_id = cgmt.id
+          ) att on true
+          where cgmt.church_id = g.church_id
+            and cgmt.group_id = g.id
+        ) meeting_stats on true
         where g.church_id=$1
           and ($2::boolean = true or g.active = true)
         order by g.active desc, g.name asc

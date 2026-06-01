@@ -2515,6 +2515,7 @@
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="insights">Insights</button>
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="services">Services</button>
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="followups">Care</button>
+              <button class="btn ghost workspace-tab tab" type="button" data-operations-view="groups">Connect Groups</button>
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="prayer">Prayer</button>
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="events">Events</button>
               <button class="btn ghost workspace-tab tab" type="button" data-operations-view="volunteers">Volunteers</button>
@@ -3762,18 +3763,18 @@
             <div class="card operations-groups-intro-card">
               <div class="card-head">
                 <div>
-                  <h2>Groups</h2>
-                  <p id="operationsGroupsMeta" class="meta-line">Keep groups, leaders, members, and meetings together without mixing them into care follow-ups.</p>
+                  <h2>Connect Groups</h2>
+                  <p id="operationsGroupsMeta" class="meta-line">Groups, leaders, members, meetings, and attendance in one workspace.</p>
                 </div>
                 <button id="createGroupBtn" class="btn ghost" type="button">New group</button>
               </div>
             </div>
 
             <div class="card card-grid operations-groups-stat-grid">
-              <article class="stat-card"><p>Total groups</p><h3 id="operationsGroupsTotal">0</h3></article>
-              <article class="stat-card"><p>Active</p><h3 id="operationsGroupsActive">0</h3></article>
-              <article class="stat-card"><p>Total members</p><h3 id="operationsGroupsMembers">0</h3></article>
-              <article class="stat-card"><p>Meetings loaded</p><h3 id="operationsGroupsMeetings">0</h3></article>
+              <article class="stat-card"><p>Active groups</p><h3 id="operationsGroupsTotal">0</h3></article>
+              <article class="stat-card"><p>Members in groups</p><h3 id="operationsGroupsActive">0</h3></article>
+              <article class="stat-card"><p>Met this week</p><h3 id="operationsGroupsMembers">0</h3></article>
+              <article class="stat-card"><p>Avg attendance</p><h3 id="operationsGroupsMeetings">0</h3></article>
             </div>
 
             <div class="card operations-groups-table-card">
@@ -3786,10 +3787,14 @@
                   <thead>
                     <tr>
                       <th>Group</th>
+                      <th>Type</th>
                       <th>Leader</th>
                       <th>Members</th>
                       <th>Meets</th>
-                      <th>Status</th>
+                      <th>Check-ins</th>
+                      <th>Apologies</th>
+                      <th>Attendance</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody id="operationsGroupsBody"></tbody>
@@ -4303,6 +4308,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260601childdelivery1"></script>
+  <script src="/admin/app.js?v=20260601connectgroups1"></script>
 </body>
 </html>
