@@ -1091,6 +1091,8 @@
     operationsChildrenRosterMeta: $("operationsChildrenRosterMeta"),
     operationsChildrenBody: $("operationsChildrenBody"),
     operationsChildrenCheckinsBody: $("operationsChildrenCheckinsBody"),
+    operationsChildrenDeliveryMeta: $("operationsChildrenDeliveryMeta"),
+    operationsChildrenDeliveryBody: $("operationsChildrenDeliveryBody"),
     operationsChildrenDialog: $("operationsChildrenDialog"),
     operationsChildrenLaunchBtn: $("operationsChildrenLaunchBtn"),
     operationsChildrenRosterBtn: $("operationsChildrenRosterBtn"),
@@ -16862,7 +16864,46 @@
     }
   }
 
-  function renderOperationsChildren(childrenData, checkinsData) {
+  function renderOperationsChildrenDelivery(deliveryData) {
+    const rows = Array.isArray(deliveryData?.rows) ? deliveryData.rows : [];
+    const summary = deliveryData?.summary || {};
+    if (el.operationsChildrenDeliveryMeta) {
+      if (deliveryData?.unavailable) {
+        el.operationsChildrenDeliveryMeta.textContent = deliveryData?.error || "Message delivery logs unavailable.";
+      } else {
+        const failed = Number(summary.failed || 0);
+        const sent = Number(summary.sent || 0) + Number(summary.delivered || 0);
+        el.operationsChildrenDeliveryMeta.textContent = `${formatCount(sent)} sent, ${formatCount(failed)} failed in the last 14 days.`;
+      }
+    }
+    if (!el.operationsChildrenDeliveryBody) return;
+    if (!rows.length) {
+      renderEmpty(
+        el.operationsChildrenDeliveryBody,
+        6,
+        deliveryData?.unavailable ? deliveryData?.error || "Message delivery logs unavailable." : "No parent message attempts yet."
+      );
+      return;
+    }
+    renderRowsWithFragment(
+      el.operationsChildrenDeliveryBody,
+      rows.map((row) => {
+        const tr = document.createElement("tr");
+        const status = String(row?.status || "").trim().toUpperCase() || "UNKNOWN";
+        tr.appendChild(createTableCell(formatDate(row?.sentAt)));
+        tr.appendChild(createTableCell(row?.memberName || row?.memberId || row?.toPhone || "-"));
+        tr.appendChild(createTableCell(row?.channel || "-"));
+        const statusTd = document.createElement("td");
+        statusTd.appendChild(createBadgeNode(workspaceBadgeClass(status), labelizeToken(status, "Status")));
+        tr.appendChild(statusTd);
+        tr.appendChild(createTableCell(labelizeToken(row?.templateKey, "Message")));
+        tr.appendChild(createTableCell(row?.providerError || row?.providerMessageId || "-"));
+        return tr;
+      })
+    );
+  }
+
+  function renderOperationsChildren(childrenData, checkinsData, deliveryData = null) {
     const children = Array.isArray(childrenData?.children) ? childrenData.children : [];
     const checkIns = Array.isArray(checkinsData?.checkIns) ? checkinsData.checkIns : [];
     const filteredChildren = filterOperationsChildrenRows(children);
@@ -16880,6 +16921,7 @@
     writeOperationsChildrenFilters();
     renderOperationsChildrenEditor();
     renderOperationsChildrenFocus(checkinsData, checkIns, checkedInCount, checkedOutCount);
+    renderOperationsChildrenDelivery(deliveryData || { rows: [], summary: {} });
 
     if (el.operationsChildrenProfiles) el.operationsChildrenProfiles.textContent = formatCount(children.length);
     if (el.operationsChildrenHousehold) el.operationsChildrenHousehold.textContent = formatCount(householdCount);
@@ -18716,15 +18758,19 @@
       renderOperationsChildrenListMessage("Loading child records...");
       renderSkeletonRows(el.operationsChildrenCheckinsBody, 5, 6);
 
-      const [childrenData, checkinsData] = await Promise.all([
+      const [childrenData, checkinsData, deliveryData] = await Promise.all([
         loadAdminChildrenHouseholdData({ includeAll: true, limit: 120 }),
         safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/children-check-ins" + buildQuery({ status: "all", limit: 80 })), {
           checkIns: [],
           summary: {},
           service: null,
         }),
+        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/children-message-delivery" + buildQuery({ limit: 30 })), {
+          rows: [],
+          summary: {},
+        }),
       ]);
-      renderOperationsChildren(childrenData, checkinsData);
+      renderOperationsChildren(childrenData, checkinsData, deliveryData);
       return;
     }
   }

@@ -7684,7 +7684,54 @@ router.get("/audit-logs", requireSuperAdmin, async (req, res) => {
         console.error("[super/audit-logs] child security audit merge error", childAuditErr?.message || childAuditErr);
       }
     }
-    const mergedRows = [...rows, ...childSecurityRows]
+    let childMessageRows = [];
+    try {
+      childMessageRows = await db.manyOrNone(
+        `
+        select
+          ('child-message:' || l.id::text) as id,
+          coalesce(m.full_name, m.member_id, 'parent') as actor,
+          'parent' as "actorRole",
+          ('CHILD_MESSAGE_' || l.status) as action,
+          l.channel as "targetType",
+          coalesce(l.template_key, l.provider_message_id, l.channel) as "targetId",
+          l.church_id as "churchId",
+          ch.name as "churchName",
+          jsonb_build_object(
+            'channel', l.channel,
+            'templateKey', l.template_key,
+            'status', l.status,
+            'providerMessageId', l.provider_message_id,
+            'providerError', l.provider_error,
+            'memberPk', l.member_pk,
+            'toPhoneMasked',
+              case
+                when l.to_phone is null then null
+                else left(regexp_replace(l.to_phone, '[^0-9]+', '', 'g'), 3) || '***' || right(regexp_replace(l.to_phone, '[^0-9]+', '', 'g'), 4)
+              end
+          ) as metadata,
+          l.sent_at as "createdAt"
+        from church_message_log l
+        left join churches ch on ch.id = l.church_id
+        left join members m on m.id = l.member_pk and m.church_id = l.church_id
+        where l.template_key in (
+          'pickup_collected_notice',
+          'pickup_collected',
+          'pickup_ready',
+          'pickup_code',
+          'checkin_confirm'
+        )
+        order by l.sent_at desc
+        limit $1
+        `,
+        [limit]
+      );
+    } catch (childMessageErr) {
+      if (childMessageErr?.code !== "42P01" && childMessageErr?.code !== "42703") {
+        console.error("[super/audit-logs] child message audit merge error", childMessageErr?.message || childMessageErr);
+      }
+    }
+    const mergedRows = [...rows, ...childSecurityRows, ...childMessageRows]
       .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
       .slice(0, limit);
     return res.json({
@@ -7695,6 +7742,7 @@ router.get("/audit-logs", requireSuperAdmin, async (req, res) => {
         offset,
         scope: isOwner ? "all" : "own",
         childSecurityReturned: childSecurityRows.length,
+        childMessagesReturned: childMessageRows.length,
       },
     });
   } catch (err) {

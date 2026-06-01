@@ -7171,6 +7171,15 @@ function fingerprintChurchChildPickupToken(value) {
   };
 }
 
+function maskChurchMessagePhone(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const cleaned = raw.replace(/^whatsapp:/i, "");
+  const digits = cleaned.replace(/\D/g, "");
+  if (digits.length < 4) return "***";
+  return `${cleaned.startsWith("+") ? "+" : ""}${digits.slice(0, 3)}***${digits.slice(-4)}`;
+}
+
 function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = {}) {
   const childDateOfBirth = formatDateIsoLike(row?.childDateOfBirth || row?.dateOfBirth);
   const childAge = calculateAgeFromDateOfBirth(childDateOfBirth);
@@ -30880,6 +30889,128 @@ router.get(
         return res.status(503).json({ error: "Children's Church check-ins are not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/children-check-ins] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/church-life/children-message-delivery",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("children.checkins.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      const limit = parseChurchLifeLimit(req.query?.limit, 40, 200);
+      const templateKeys = [
+        "pickup_collected_notice",
+        "pickup_collected",
+        "pickup_ready",
+        "pickup_code",
+        "checkin_confirm",
+      ];
+
+      const [summaryRows, rows] = await Promise.all([
+        db.manyOrNone(
+          `
+          select
+            channel,
+            status,
+            count(*)::int as count
+          from church_message_log
+          where church_id = $1
+            and template_key = any($2::text[])
+            and sent_at >= now() - interval '14 days'
+          group by channel, status
+          order by channel asc, status asc
+          `,
+          [churchId, templateKeys]
+        ),
+        db.manyOrNone(
+          `
+          select
+            l.id,
+            l.church_id as "churchId",
+            l.member_pk as "memberPk",
+            m.member_id as "memberId",
+            m.full_name as "memberName",
+            l.channel,
+            l.template_key as "templateKey",
+            l.conversation_type as "conversationType",
+            l.to_phone as "toPhone",
+            l.status,
+            l.provider_message_id as "providerMessageId",
+            l.provider_error as "providerError",
+            l.cost_zar as "costZar",
+            l.sent_at as "sentAt"
+          from church_message_log l
+          left join members m on m.id = l.member_pk and m.church_id = l.church_id
+          where l.church_id = $1
+            and l.template_key = any($2::text[])
+          order by l.sent_at desc
+          limit $3
+          `,
+          [churchId, templateKeys, limit]
+        ),
+      ]);
+
+      const summary = {
+        total: 0,
+        sent: 0,
+        delivered: 0,
+        failed: 0,
+        optedOut: 0,
+        byChannel: {},
+      };
+      for (const row of summaryRows) {
+        const channel = String(row?.channel || "UNKNOWN").toUpperCase();
+        const status = String(row?.status || "UNKNOWN").toUpperCase();
+        const count = Number(row?.count || 0);
+        summary.total += count;
+        if (!summary.byChannel[channel]) summary.byChannel[channel] = {};
+        summary.byChannel[channel][status] = count;
+        if (status === "SENT") summary.sent += count;
+        if (status === "DELIVERED") summary.delivered += count;
+        if (status === "FAILED") summary.failed += count;
+        if (status === "OPTED_OUT") summary.optedOut += count;
+      }
+
+      return res.json({
+        ok: true,
+        summary,
+        rows: rows.map((row) => ({
+          id: row?.id || null,
+          churchId: row?.churchId || null,
+          memberPk: row?.memberPk || null,
+          memberId: row?.memberId || null,
+          memberName: formatChurchPersonName(row?.memberName || row?.memberId) || null,
+          channel: String(row?.channel || "").toUpperCase() || null,
+          templateKey: row?.templateKey || null,
+          conversationType: row?.conversationType || null,
+          toPhone: maskChurchMessagePhone(row?.toPhone),
+          status: String(row?.status || "").toUpperCase() || null,
+          providerMessageId: row?.providerMessageId || null,
+          providerError: row?.providerError || null,
+          costZar: row?.costZar || null,
+          sentAt: row?.sentAt || null,
+        })),
+        meta: {
+          limit,
+          returned: rows.length,
+          windowDays: 14,
+          templateKeys,
+          generatedAt: new Date().toISOString(),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Children message delivery logs are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/children-message-delivery] list error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
