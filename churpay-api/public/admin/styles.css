@@ -5607,6 +5607,123 @@ html[data-theme="dark"] #panel-operations.church-life-shell .operations-child-so
   margin-top: 10px;
 }
 
+.compliance-review-section {
+  display: grid;
+  gap: 14px;
+}
+
+.compliance-status-strip {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid #d8dee8;
+  background: #f8fafc;
+  color: #223044;
+  font-weight: 800;
+}
+
+.compliance-status-strip.is-ok {
+  border-color: rgba(9, 168, 149, 0.35);
+  background: rgba(9, 168, 149, 0.1);
+  color: #057264;
+}
+
+.compliance-status-strip.is-pending {
+  border-color: rgba(180, 112, 0, 0.24);
+  background: rgba(255, 245, 230, 0.88);
+  color: #8a5200;
+}
+
+.compliance-status-strip.is-attention {
+  border-color: rgba(219, 62, 62, 0.24);
+  background: rgba(255, 242, 242, 0.88);
+  color: #a82323;
+}
+
+.compliance-review-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.compliance-review-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #e4e7ec;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.compliance-review-card h4 {
+  margin: 0;
+  color: #000000;
+  font-size: 0.98rem;
+}
+
+.compliance-checklist,
+.compliance-risk-list {
+  display: grid;
+  gap: 8px;
+}
+
+.compliance-item {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #e4e7ec;
+  background: #f9fafb;
+}
+
+.compliance-item-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.compliance-item.is-ok .compliance-item-mark {
+  background: rgba(9, 168, 149, 0.14);
+  color: #057264;
+}
+
+.compliance-item.is-attention .compliance-item-mark {
+  background: rgba(219, 62, 62, 0.11);
+  color: #a82323;
+}
+
+.compliance-item strong,
+.compliance-item span {
+  display: block;
+}
+
+.compliance-item strong {
+  color: #000000;
+  font-size: 0.92rem;
+}
+
+.compliance-item span {
+  margin-top: 2px;
+  color: #667085;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
+@media (max-width: 860px) {
+  .compliance-review-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 #panel-analytics.super-revenue-panel {
   gap: var(--space-5);
   padding: var(--space-5);

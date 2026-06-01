@@ -259,6 +259,30 @@
           <button id="cancelChurchGrowthBtn" class="btn danger ghost" type="button">Cancel growth</button>
         </div>
         <div id="churchGrowthActionMeta" class="meta-line super-churches-action-meta">Select a church to manage Growth access and admin setup.</div>
+        <section class="super-churches-subsection compliance-review-section" aria-labelledby="churchComplianceReviewTitle">
+          <div class="card-head super-churches-bank-head">
+            <div>
+              <p class="form-kicker">Compliance</p>
+              <h3 id="churchComplianceReviewTitle" class="super-churches-subtitle">KYB and settlement review</h3>
+            </div>
+            <div class="inline-actions">
+              <button id="pauseChurchSettlementBtn" class="btn danger ghost" type="button">Pause settlement</button>
+              <button id="reviewChurchBankAccountsBtn" class="btn ghost" type="button">Review bank accounts</button>
+            </div>
+          </div>
+          <div id="churchComplianceStatus" class="compliance-status-strip">Select a church to review compliance.</div>
+          <div class="compliance-review-grid">
+            <div class="compliance-review-card">
+              <h4>Required controls</h4>
+              <div id="churchComplianceChecklist" class="compliance-checklist" aria-live="polite"></div>
+            </div>
+            <div class="compliance-review-card">
+              <h4>Risk flags</h4>
+              <div id="churchComplianceRiskList" class="compliance-risk-list" aria-live="polite"></div>
+            </div>
+          </div>
+          <div id="churchComplianceMeta" class="meta-line">Direct settlement must remain paused until KYB and bank proof are clean.</div>
+        </section>
         <div class="two-col-grid super-churches-two-col">
           <section class="super-churches-subsection">
             <h3 class="super-churches-subtitle">Funds</h3>

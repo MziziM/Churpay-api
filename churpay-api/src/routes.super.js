@@ -33,6 +33,7 @@ import { churchSubscriptionPlanConfig, DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS, l
 import {
   connectChurchPaystackSubaccount,
   disablePaystackSubscriptionByCode,
+  disconnectChurchPaystackSubaccount,
   getChurchPaystackStatus,
   getPrimaryChurchPaystackBankAccount,
 } from "./paystack-church.js";
@@ -3397,6 +3398,50 @@ router.post("/churches/:churchId/paystack/connect", requireSuperOwner, async (re
       return res.status(Number(err?.statusCode || 503)).json({ error: err?.message || "Paystack is not ready." });
     }
     console.error("[super/churches/paystack/connect] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/churches/:churchId/paystack/disconnect", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+
+    const church = await db.oneOrNone("select id, name from churches where id = $1 limit 1", [churchId]);
+    if (!church) return res.status(404).json({ error: "Church not found" });
+
+    const reason =
+      normalize(req.body?.reason) ||
+      "Paused from super admin compliance review pending KYB/bank settlement correction.";
+    await disconnectChurchPaystackSubaccount(churchId);
+    await db.none(
+      `
+      update churches
+      set
+        paystack_last_connect_status = 'paused',
+        paystack_last_connect_error = $2,
+        paystack_last_connect_attempt_at = now()
+      where id = $1
+      `,
+      [churchId, reason]
+    );
+    const paystackStatus = await getChurchPaystackStatus(churchId);
+
+    await recordSuperAudit(req, {
+      action: "CHURCH_PAYSTACK_PAUSED",
+      targetType: "church",
+      targetId: churchId,
+      churchId,
+      metadata: {
+        reason,
+        churchName: church.name || null,
+        subaccountCode: paystackStatus?.subaccountCode || null,
+      },
+    });
+
+    return res.json({ ok: true, churchId, paystackStatus });
+  } catch (err) {
+    console.error("[super/churches/paystack/disconnect] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });

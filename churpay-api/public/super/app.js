@@ -286,6 +286,12 @@
     markChurchGrowthPastDueBtn: $("markChurchGrowthPastDueBtn"),
     cancelChurchGrowthBtn: $("cancelChurchGrowthBtn"),
     churchGrowthActionMeta: $("churchGrowthActionMeta"),
+    churchComplianceStatus: $("churchComplianceStatus"),
+    churchComplianceChecklist: $("churchComplianceChecklist"),
+    churchComplianceRiskList: $("churchComplianceRiskList"),
+    churchComplianceMeta: $("churchComplianceMeta"),
+    pauseChurchSettlementBtn: $("pauseChurchSettlementBtn"),
+    reviewChurchBankAccountsBtn: $("reviewChurchBankAccountsBtn"),
     churchDetailFundsBody: $("churchDetailFundsBody"),
     churchDetailAdminsBody: $("churchDetailAdminsBody"),
     churchDetailTransactionsBody: $("churchDetailTransactionsBody"),
@@ -2706,6 +2712,150 @@
     el.churchPaystackSummary.classList.remove("hidden");
   }
 
+  const GENERIC_SETTLEMENT_NAME_TOKENS = new Set([
+    "the",
+    "of",
+    "and",
+    "church",
+    "ministry",
+    "ministries",
+    "assembly",
+    "assemblies",
+    "congregation",
+    "community",
+    "international",
+    "sa",
+    "south",
+    "africa",
+    "npo",
+    "npc",
+    "pty",
+    "ltd",
+    "limited",
+    "trust",
+    "account",
+    "business",
+    "enterprise",
+    "enterprises",
+    "entrepreneurship",
+    "trading",
+    "ta",
+  ]);
+
+  function normalizeSettlementName(value) {
+    return String(value || "")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/&/g, " and ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  function settlementNameMatchesChurch(churchName, accountName) {
+    const church = normalizeSettlementName(churchName);
+    const account = normalizeSettlementName(accountName);
+    if (!church || !account) return false;
+    const churchCompact = church.replace(/\s+/g, "");
+    const accountCompact = account.replace(/\s+/g, "");
+    if (accountCompact.includes(churchCompact) || churchCompact.includes(accountCompact)) return true;
+    const churchTokens = new Set(church.split(/\s+/).filter((token) => token && !GENERIC_SETTLEMENT_NAME_TOKENS.has(token)));
+    const accountTokens = new Set(account.split(/\s+/).filter((token) => token && !GENERIC_SETTLEMENT_NAME_TOKENS.has(token)));
+    const requiredOverlap = Math.min(2, churchTokens.size, accountTokens.size);
+    if (!requiredOverlap) return false;
+    const overlap = [...churchTokens].filter((token) => accountTokens.has(token));
+    return overlap.length >= requiredOverlap;
+  }
+
+  function createComplianceItem(label, ok, detail = "") {
+    const item = document.createElement("div");
+    item.className = `compliance-item ${ok ? "is-ok" : "is-attention"}`;
+    const mark = document.createElement("span");
+    mark.className = "compliance-item-mark";
+    mark.textContent = ok ? "✓" : "!";
+    const copy = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = label;
+    copy.appendChild(title);
+    if (detail) {
+      const detailEl = document.createElement("span");
+      detailEl.textContent = detail;
+      copy.appendChild(detailEl);
+    }
+    item.append(mark, copy);
+    return item;
+  }
+
+  function renderChurchComplianceReview({ church, bankAccounts, paystackStatus, admins, detailUnavailable, unavailableMessage }) {
+    if (!el.churchComplianceStatus || !el.churchComplianceChecklist || !el.churchComplianceRiskList) return;
+
+    el.churchComplianceChecklist.replaceChildren();
+    el.churchComplianceRiskList.replaceChildren();
+
+    if (!church || detailUnavailable) {
+      el.churchComplianceStatus.textContent = detailUnavailable ? unavailableMessage : "Select a church to review compliance.";
+      el.churchComplianceStatus.className = "compliance-status-strip is-attention";
+      el.churchComplianceChecklist.appendChild(createComplianceItem("Church selected", false, "Open a church record first."));
+      el.churchComplianceRiskList.appendChild(createComplianceItem("Review unavailable", false, "Compliance checks need the church detail payload."));
+      if (el.pauseChurchSettlementBtn) el.pauseChurchSettlementBtn.disabled = true;
+      if (el.reviewChurchBankAccountsBtn) el.reviewChurchBankAccountsBtn.disabled = true;
+      if (el.churchComplianceMeta) el.churchComplianceMeta.textContent = "Direct settlement must remain paused until KYB and bank proof are clean.";
+      return;
+    }
+
+    const savedAccounts = Array.isArray(bankAccounts) ? bankAccounts : [];
+    const primaryAccount = savedAccounts.find((acct) => acct?.isPrimary) || savedAccounts[0] || null;
+    const paystackConnected = !!paystackStatus?.connected;
+    const hasSubaccount = !!String(paystackStatus?.subaccountCode || "").trim();
+    const hasContact = !!(church.contactEmail || church.contactPhone || church.contactName || church.pastorEmail || church.pastorPhone);
+    const hasAdmin = Array.isArray(admins) && admins.length > 0;
+    const bankHolderMatches = !!primaryAccount && settlementNameMatchesChurch(church.name, primaryAccount.accountName);
+    const providerAccountMatches = !paystackStatus?.accountName || settlementNameMatchesChurch(church.name, paystackStatus.accountName);
+    const lastAttemptError = String(paystackStatus?.lastAttemptError || "").trim();
+    const isPaused = !paystackConnected && String(paystackStatus?.lastAttemptStatus || "").toLowerCase() === "paused";
+
+    const controls = [
+      ["Church identity captured", !!church.name, church.joinCode ? `Join code ${church.joinCode}` : ""],
+      ["Authorised contact on file", hasContact, "Pastor or church contact details must be present."],
+      ["Admin owner exists", hasAdmin, hasAdmin ? `${admins.length} staff/admin record${admins.length === 1 ? "" : "s"}` : "Invite an accountable admin."],
+      ["Primary bank account saved", !!primaryAccount, primaryAccount ? `${primaryAccount.bankName || "Bank"} ending ${String(primaryAccount.accountNumber || "").slice(-4) || "----"}` : "Add church bank proof first."],
+      ["Bank holder matches church", bankHolderMatches, primaryAccount?.accountName || "No account holder name"],
+      ["Direct settlement provider linked", paystackConnected && hasSubaccount, hasSubaccount ? paystackStatus.subaccountCode : "Connect only after KYB is clean."],
+    ];
+    controls.forEach(([label, ok, detail]) => el.churchComplianceChecklist.appendChild(createComplianceItem(label, ok, detail)));
+
+    const flags = [];
+    if (!church.active) flags.push(["Church disabled", "Keep payments paused while workspace is inactive."]);
+    if (!primaryAccount) flags.push(["No settlement bank account", "Add a primary church bank account before activation."]);
+    if (primaryAccount && !bankHolderMatches) flags.push(["Bank holder mismatch", `${primaryAccount.accountName || "Account holder"} does not clearly match ${church.name}.`]);
+    if (paystackConnected && !providerAccountMatches) flags.push(["Provider account mismatch", `${paystackStatus.accountName || "Provider account"} does not clearly match ${church.name}.`]);
+    if (paystackConnected && !hasSubaccount) flags.push(["Provider connected without subaccount", "Direct settlement evidence is incomplete."]);
+    if (!hasAdmin) flags.push(["No accountable admin", "Invite an admin before live operations."]);
+    if (lastAttemptError) flags.push([isPaused ? "Settlement paused" : "Provider warning", lastAttemptError]);
+    if (!flags.length) flags.push(["No active risk flags", "Current data passes the visible compliance checks."]);
+    flags.forEach(([label, detail], idx) => {
+      el.churchComplianceRiskList.appendChild(createComplianceItem(label, idx === 0 && label === "No active risk flags", detail));
+    });
+
+    const ready = !!primaryAccount && bankHolderMatches && hasContact && hasAdmin && church.active && providerAccountMatches;
+    const live = ready && paystackConnected && hasSubaccount;
+    el.churchComplianceStatus.className = `compliance-status-strip ${live ? "is-ok" : ready ? "is-pending" : "is-attention"}`;
+    el.churchComplianceStatus.textContent = live
+      ? "Approved for direct settlement"
+      : ready
+      ? "KYB clean. Provider connection still needs final review."
+      : "Settlement must stay paused until the highlighted items are resolved.";
+    if (el.pauseChurchSettlementBtn) {
+      el.pauseChurchSettlementBtn.disabled = !isSuperOwner() || (!paystackConnected && !hasSubaccount && !paystackStatus?.lastAttemptStatus);
+      el.pauseChurchSettlementBtn.textContent = isPaused ? "Settlement paused" : "Pause settlement";
+    }
+    if (el.reviewChurchBankAccountsBtn) el.reviewChurchBankAccountsBtn.disabled = !isSuperOwner();
+    if (el.churchComplianceMeta) {
+      const providerLabel = paystackConnected ? "Paystack connected" : isPaused ? "Settlement paused" : "Provider not connected";
+      el.churchComplianceMeta.textContent = `${providerLabel}. Bank account changes require account-name match and reviewer audit.`;
+    }
+  }
+
   function openChurchDetailDialog() {
     const church = state.selectedChurchDetail?.church || selectedChurchById(state.selectedChurchId);
     if (el.churchDetailDialogTitle) {
@@ -2725,6 +2875,14 @@
       renderEmpty(el.churchBankAccountsBody, 6, "No church selected.");
       if (el.churchBankAccountsMeta) el.churchBankAccountsMeta.textContent = "Select a church to view bank accounts.";
       renderChurchPaystackSummary(null);
+      renderChurchComplianceReview({
+        church: null,
+        bankAccounts: [],
+        paystackStatus: null,
+        admins: [],
+        detailUnavailable: false,
+        unavailableMessage: "No church selected.",
+      });
       if (el.editChurchDetailsBtn) el.editChurchDetailsBtn.disabled = true;
       if (el.editChurchBankAccountsBtn) el.editChurchBankAccountsBtn.disabled = true;
       if (el.connectChurchPaystackBtn) el.connectChurchPaystackBtn.disabled = true;
@@ -2871,6 +3029,14 @@
     }
 
     const admins = Array.isArray(data.admins) ? data.admins : [];
+    renderChurchComplianceReview({
+      church,
+      bankAccounts,
+      paystackStatus,
+      admins,
+      detailUnavailable,
+      unavailableMessage,
+    });
     if (!admins.length) {
       renderEmpty(el.churchDetailAdminsBody, 4, detailUnavailable ? unavailableMessage : "No church admins found.");
     } else {
@@ -3800,6 +3966,50 @@
       await loadChurchDetail(churchId);
     } catch (err) {
       toast(err?.message || "Could not connect Paystack", "error");
+      await loadChurchDetail(churchId).catch(() => null);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function pauseSelectedChurchSettlement() {
+    const churchId = String(state.selectedChurchId || "").trim();
+    if (!churchId) {
+      toast("Select a church first", "error");
+      return;
+    }
+    if (!isSuperOwner()) {
+      toast("Only Super Owner can pause settlement.", "error");
+      return;
+    }
+    const churchName = state.selectedChurchDetail?.church?.name || selectedChurchById(churchId)?.name || "this church";
+    const reason = await promptAction({
+      title: "Pause direct settlement",
+      body: `Record why settlement is being paused for ${churchName}.`,
+      label: "Compliance reason",
+      placeholder: "Example: bank proof/account holder mismatch pending correction",
+      value: "Paused pending KYB/bank proof correction.",
+      okLabel: "Pause settlement",
+      okVariant: "danger",
+      multiline: true,
+    });
+    if (reason === null) return;
+    const cleanReason = String(reason || "").trim();
+    if (!cleanReason) {
+      toast("Add a compliance reason before pausing settlement.", "error");
+      return;
+    }
+    const btn = el.pauseChurchSettlementBtn;
+    if (btn) btn.disabled = true;
+    try {
+      await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/paystack/disconnect`, {
+        method: "POST",
+        body: { reason: cleanReason },
+      });
+      toast("Settlement paused", "success");
+      await loadChurchDetail(churchId);
+    } catch (err) {
+      toast(err?.message || "Could not pause settlement", "error");
       await loadChurchDetail(churchId).catch(() => null);
     } finally {
       if (btn) btn.disabled = false;
@@ -5941,6 +6151,12 @@
     });
     el.connectChurchPaystackBtn?.addEventListener("click", () => {
       void connectSelectedChurchPaystack();
+    });
+    el.pauseChurchSettlementBtn?.addEventListener("click", () => {
+      void pauseSelectedChurchSettlement();
+    });
+    el.reviewChurchBankAccountsBtn?.addEventListener("click", () => {
+      openChurchBankDialog();
     });
 
     el.churchBankDialogForm?.addEventListener("submit", (event) => {
