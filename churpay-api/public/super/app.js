@@ -2559,7 +2559,7 @@
         const sublineDiv = document.createElement("div");
         sublineDiv.className = "super-church-subline";
         const tierDisplay = church.platformFeeTierDisplay || church.platformFeeTierLabel || "Starter";
-        sublineDiv.textContent = `${active ? "Live church workspace" : "Disabled church workspace"} · ${tierDisplay}`;
+        sublineDiv.textContent = `${active ? "Live church workspace" : "Paused church workspace"} · ${tierDisplay}`;
         nameTd.append(nameDiv, sublineDiv);
         tr.appendChild(nameTd);
 
@@ -2570,7 +2570,7 @@
         codeTd.appendChild(codePill);
         tr.appendChild(codeTd);
 
-        tr.appendChild(createTableCellWithBadge(active ? "active" : "inactive", active ? "Active" : "Disabled"));
+        tr.appendChild(createTableCellWithBadge(active ? "active" : "inactive", active ? "Active" : "Paused"));
         tr.appendChild(createTableCellWithBadge(growthBadgeClass, growthStatus || "Setup"));
 
         const dateTd = createTableCell(createdLabel);
@@ -2584,9 +2584,9 @@
           actionsTd.appendChild(createSuperRowActionButton("Activate Growth", "activate-growth", church.id));
         }
         actionsTd.appendChild(
-          createSuperRowActionButton("Disable", "toggle", church.id, "btn ghost", { active: active ? "1" : "0" })
+          createSuperRowActionButton("Pause", "toggle", church.id, "btn ghost", { active: active ? "1" : "0" })
         );
-        actionsTd.lastChild.textContent = active ? "Disable" : "Enable";
+        actionsTd.lastChild.textContent = active ? "Pause" : "Enable";
         actionsTd.appendChild(
           createSuperRowActionButton(
             "Delete",
@@ -2595,7 +2595,7 @@
             "btn danger",
             {},
             active,
-            active ? "Disable this church before deleting" : ""
+            active ? "Pause this church before deleting" : ""
           )
         );
         tr.appendChild(actionsTd);
@@ -3047,7 +3047,7 @@
       const metaParts = [
         church.name || "Church",
         `Join code: ${church.joinCode || "-"}`,
-        `Status: ${church.active ? "Active" : "Disabled"}`,
+        `Status: ${church.active ? "Active" : "Paused"}`,
       ];
       if (growthStatus) {
         metaParts.push(`Growth: ${growthStatus}`);
@@ -3292,9 +3292,9 @@
     const row = selectedChurchById(churchId);
     const willActivate = !currentlyActive;
     const confirmed = await confirmAction({
-      title: willActivate ? "Enable church" : "Disable church",
-      body: `${willActivate ? "Enable" : "Disable"} church${row?.name ? ` "${row.name}"` : ""}?`,
-      okLabel: willActivate ? "Enable church" : "Disable church",
+      title: willActivate ? "Enable church" : "Pause church",
+      body: `${willActivate ? "Enable" : "Pause"} church${row?.name ? ` "${row.name}"` : ""}?`,
+      okLabel: willActivate ? "Enable church" : "Pause church",
       okVariant: "primary",
     });
     if (!confirmed) return;
@@ -3303,7 +3303,7 @@
       method: "PATCH",
       body: { active: willActivate },
     });
-    toast(`Church ${willActivate ? "enabled" : "disabled"}`, "success");
+    toast(`Church ${willActivate ? "enabled" : "paused"}`, "success");
     await loadChurches();
     if (state.selectedChurchId === churchId) {
       await loadChurchDetail(churchId);
@@ -3696,7 +3696,7 @@
           ].filter(Boolean);
           appendMetaRow(churchFragment, "Current Paystack", paystackParts.join(" | ") || "-");
         }
-        appendMetaRow(churchFragment, "Current status", currentChurch.active === false ? "Disabled" : "Active");
+        appendMetaRow(churchFragment, "Current status", currentChurch.active === false ? "Paused" : "Active");
         if (currentBankAccounts.length) {
           currentBankAccounts.forEach((acct, idx) => {
             const labelParts = [
