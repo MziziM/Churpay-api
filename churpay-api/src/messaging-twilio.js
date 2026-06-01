@@ -20,14 +20,20 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
 export const KNOWN_MESSAGE_TEMPLATE_KEYS = Object.freeze(Object.keys(TEMPLATE_CONVERSATION_TYPES));
 
 export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
-  service_reminder: "Hi {{firstName}}, reminder from {{churchName}}: {{serviceName}}.",
-  cash_record_reminder: "Hi {{firstName}}, if you give cash tomorrow at {{churchName}}, remember to record it in ChurPay.",
-  sunday_checkin_reminder: "Hi {{firstName}}, {{serviceName}} is today. Please check in on ChurPay when you arrive.",
-  event_invite: "Hi {{firstName}}, {{churchName}} invites you to {{eventName}}.",
-  event_ticket: "ChurPay ticket {{ticketCode}}: {{ticketShortUrl}}",
+  service_reminder:
+    "Hi {{firstName}}, this is a reminder from {{churchName}}. {{serviceName}} is coming up soon. Please open ChurPay for the latest service details.",
+  cash_record_reminder:
+    "Hi {{firstName}}, if you give cash tomorrow at {{churchName}}, remember to record it in ChurPay so your church can reconcile it safely.",
+  sunday_checkin_reminder:
+    "Hi {{firstName}}, {{serviceName}} is today at {{churchName}}. Please check in on ChurPay when you arrive, or send an apology if you cannot attend.",
+  event_invite:
+    "Hi {{firstName}}, {{churchName}} invites you to {{eventName}}. Please open ChurPay to view the event details and register if you can attend.",
+  event_ticket:
+    "Hi {{firstName}}, your registration for {{eventName}} at {{churchName}} is confirmed. Your ticket code is {{ticketCode}}. Please show this code at the door.",
   visitor_welcome: "Hi {{firstName}}, thank you for visiting {{churchName}}. We are glad you joined us.",
   giving_receipt: "Hi {{firstName}}, {{churchName}} received your gift of {{amount}}. Thank you.",
-  prayer_reply: "Hi {{firstName}}, {{churchName}} replied to your prayer request: {{reply}}",
+  prayer_reply:
+    "Hi {{firstName}}, {{churchName}} has replied to your prayer request in ChurPay. Please open the app to read the reply and continue the conversation.",
   checkin_confirm: "Hi {{firstName}}, your {{churchName}} check-in is confirmed.",
   pickup_collected:
     "Hi {{firstName}}, ChurPay confirms {{childName}} was picked up from {{churchName}} by {{collectorName}}. Time: {{pickupTime}}.",
