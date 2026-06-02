@@ -160,6 +160,8 @@
     operationsGroupMeetingRows: [],
     operationsGroupAttendanceRows: [],
     operationsGroupMemberRows: [],
+    operationsGroupDialogMode: "create",
+    operationsGroupEditingId: "",
     operationsGroupPeopleOptions: [],
     operationsGroupSelectedMemberPks: [],
     operationsFollowupRows: [],
@@ -19548,11 +19550,12 @@
     const groupType = String(el.operationsGroupTypeSelect?.value || "SMALL_GROUP")
       .trim()
       .toUpperCase();
+    const isEdit = state.operationsGroupDialogMode === "edit";
     if (el.operationsGroupSubmitBtn) {
-      el.operationsGroupSubmitBtn.textContent = "Create group";
+      el.operationsGroupSubmitBtn.textContent = isEdit ? "Save group" : "Create group";
     }
     if (el.operationsGroupDialogLabel) {
-      el.operationsGroupDialogLabel.textContent = "Create group";
+      el.operationsGroupDialogLabel.textContent = isEdit ? "Edit group" : "Create group";
     }
     if (el.operationsGroupDialogTitle) {
       el.operationsGroupDialogTitle.textContent = groupName || "New group";
@@ -19571,6 +19574,8 @@
 
   function resetOperationsGroupForm() {
     if (el.operationsGroupForm) el.operationsGroupForm.reset();
+    state.operationsGroupDialogMode = "create";
+    state.operationsGroupEditingId = "";
     state.operationsGroupSelectedMemberPks = [];
     if (el.operationsGroupTypeSelect) el.operationsGroupTypeSelect.value = "SMALL_GROUP";
     if (el.operationsGroupDurationInput) el.operationsGroupDurationInput.value = "90";
@@ -19806,6 +19811,46 @@
     }
   }
 
+  async function openOperationsGroupEditDialog(groupId) {
+    const nextGroupId = String(groupId || "").trim();
+    if (!nextGroupId) return;
+    const group = (state.operationsGroupRows || []).find((row) => String(row?.id || "") === nextGroupId);
+    if (!group) {
+      toast("Could not find that group. Refresh and try again.", "error");
+      return;
+    }
+    state.operationsGroupId = nextGroupId;
+    state.operationsGroupDialogMode = "edit";
+    state.operationsGroupEditingId = nextGroupId;
+    if (!state.operationsGroupPeopleOptions?.length) {
+      await loadOperationsGroupPeopleOptions();
+    }
+    const membersData = await safeWorkspaceRequest(
+      () => apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(nextGroupId)}/members`),
+      { members: [] }
+    );
+    const members = Array.isArray(membersData?.members) ? membersData.members : [];
+    state.operationsGroupSelectedMemberPks = members.map((row) => String(row?.memberPk || "").trim()).filter(Boolean);
+
+    if (el.operationsGroupNameInput) el.operationsGroupNameInput.value = group.name || "";
+    if (el.operationsGroupTypeSelect) el.operationsGroupTypeSelect.value = group.groupType || "SMALL_GROUP";
+    if (el.operationsGroupLocationInput) el.operationsGroupLocationInput.value = group.defaultLocation || "";
+    if (el.operationsGroupLeaderSelect) el.operationsGroupLeaderSelect.value = group.leaderMemberPk || "";
+    if (el.operationsGroupMeetingDaySelect) {
+      el.operationsGroupMeetingDaySelect.value =
+        group.meetingDayOfWeek === 0 || group.meetingDayOfWeek ? String(group.meetingDayOfWeek) : "";
+    }
+    if (el.operationsGroupMeetingTimeInput) el.operationsGroupMeetingTimeInput.value = group.meetingStartTime || "";
+    if (el.operationsGroupDurationInput) el.operationsGroupDurationInput.value = String(group.meetingDurationMinutes || 90);
+    if (el.operationsGroupWeeksAheadSelect) el.operationsGroupWeeksAheadSelect.value = String(group.autoCreateWeeksAhead || 8);
+    if (el.operationsGroupDescriptionInput) el.operationsGroupDescriptionInput.value = group.description || "";
+    renderOperationsGroupMemberPicker();
+    syncOperationsGroupSubmitUi();
+    if (openOperationsGroupDialog()) {
+      window.setTimeout(() => el.operationsGroupNameInput?.focus(), 20);
+    }
+  }
+
   function openOperationsGroupRow(groupId, { scroll = true } = {}) {
     const nextGroupId = String(groupId || "").trim();
     if (!nextGroupId) return;
@@ -19823,19 +19868,41 @@
     event?.preventDefault?.();
     const submitter = el.operationsGroupSubmitBtn;
     const payload = readOperationsGroupFormValues();
+    const isEdit = state.operationsGroupDialogMode === "edit";
+    const editingId = String(state.operationsGroupEditingId || "").trim();
     try {
-      setBusy(submitter, true, "Saving...", "Create group");
-      const data = await apiRequest("/api/admin/church-life/groups", {
-        method: "POST",
-        body: payload,
-      });
-      state.operationsGroupId = String(data?.group?.id || "").trim();
+      setBusy(submitter, true, "Saving...", isEdit ? "Save group" : "Create group");
+      let data = null;
+      if (isEdit) {
+        if (!editingId) throw new Error("Select a group to edit.");
+        data = await apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(editingId)}`, {
+          method: "PATCH",
+          body: payload,
+        });
+        await apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(editingId)}/members`, {
+          method: "PUT",
+          body: { members: payload.members },
+        });
+      } else {
+        data = await apiRequest("/api/admin/church-life/groups", {
+          method: "POST",
+          body: payload,
+        });
+      }
+      state.operationsGroupId = String(data?.group?.id || editingId || "").trim();
       closeOperationsGroupDialog();
       const meetingCount = Array.isArray(data?.meetings) ? data.meetings.length : 0;
-      toast(meetingCount ? `Group created with ${formatCount(meetingCount)} weekly service(s).` : "Group created.", "success");
+      toast(
+        isEdit
+          ? "Group updated."
+          : meetingCount
+            ? `Group created with ${formatCount(meetingCount)} weekly service(s).`
+            : "Group created.",
+        "success"
+      );
       await loadOperationsWorkspace({ view: "groups" });
     } finally {
-      setBusy(submitter, false, "Saving...", "Create group");
+      setBusy(submitter, false, "Saving...", isEdit ? "Save group" : "Create group");
     }
   }
 
@@ -23468,7 +23535,8 @@
         if (!rowEl) return;
         const groupId = rowEl.getAttribute("data-group-id");
         if (!groupId) return;
-        openOperationsGroupRow(groupId);
+        openOperationsGroupRow(groupId, { scroll: false });
+        void openOperationsGroupEditDialog(groupId).catch((err) => toast(err?.message || "Could not open group.", "error"));
       });
       el.operationsGroupsBody.addEventListener("keydown", (event) => {
         const origin = event.target;
@@ -23479,7 +23547,8 @@
         const groupId = rowEl.getAttribute("data-group-id");
         if (!groupId) return;
         event.preventDefault();
-        openOperationsGroupRow(groupId);
+        openOperationsGroupRow(groupId, { scroll: false });
+        void openOperationsGroupEditDialog(groupId).catch((err) => toast(err?.message || "Could not open group.", "error"));
       });
     }
 
