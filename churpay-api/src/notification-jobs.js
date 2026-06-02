@@ -276,7 +276,7 @@ export async function runConnectGroupMeetingAutoCreate({ tz } = {}) {
       created_by as "createdBy",
       updated_by as "updatedBy"
     `,
-      [timezone, CHURCH_SERVICE_CONNECT_GROUP_CATEGORY]
+      [timezone]
     );
     for (const row of insertedRows) {
       const group = await tx.oneOrNone("select name from church_groups where id=$1 and church_id=$2", [row.groupId, row.churchId]);
