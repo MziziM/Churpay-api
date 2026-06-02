@@ -2996,19 +2996,27 @@
   }
 
   function openOperationsGroupDialog() {
-    const blockingDialogOpen =
-      !!el.operationsGroupDialog &&
-      !el.operationsGroupDialog.open &&
-      !!Array.from(document.querySelectorAll("dialog[open]")).find((node) => node !== el.operationsGroupDialog);
-    if (!el.operationsGroupDialog || blockingDialogOpen) {
+    if (!el.operationsGroupDialog) {
       return false;
     }
+    Array.from(document.querySelectorAll("dialog[open]")).forEach((node) => {
+      if (node === el.operationsGroupDialog) return;
+      if (typeof node.close === "function") {
+        node.close();
+      } else {
+        node.removeAttribute("open");
+      }
+    });
     if (typeof el.operationsGroupDialog.showModal !== "function") {
       el.operationsGroupDialog.setAttribute("open", "open");
       return true;
     }
     if (!el.operationsGroupDialog.open) {
-      el.operationsGroupDialog.showModal();
+      try {
+        el.operationsGroupDialog.showModal();
+      } catch (err) {
+        el.operationsGroupDialog.setAttribute("open", "open");
+      }
     }
     return true;
   }
@@ -19713,6 +19721,19 @@
     }
   }
 
+  function selectOperationsGroup(groupId, { scroll = true } = {}) {
+    const nextGroupId = String(groupId || "").trim();
+    if (!nextGroupId) return;
+    state.operationsGroupId = nextGroupId;
+    if (scroll) {
+      window.setTimeout(() => {
+        const target = el.operationsGroupDetailMeta || el.operationsGroupAttendanceMeta || el.operationsGroupsBody;
+        target?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      }, 80);
+    }
+    void loadOperationsWorkspace({ view: "groups" }).catch((err) => toast(err?.message || "Could not open group.", "error"));
+  }
+
   async function submitOperationsGroup(event) {
     event?.preventDefault?.();
     const submitter = el.operationsGroupSubmitBtn;
@@ -23350,11 +23371,7 @@
         if (!rowEl) return;
         const groupId = rowEl.getAttribute("data-group-id");
         if (!groupId) return;
-        state.operationsGroupId = groupId;
-        if (el.operationsGroupsAdvancedDetails) {
-          el.operationsGroupsAdvancedDetails.open = true;
-        }
-        void loadOperationsWorkspace({ view: "groups" });
+        selectOperationsGroup(groupId);
       });
       el.operationsGroupsBody.addEventListener("keydown", (event) => {
         const origin = event.target;
@@ -23365,11 +23382,7 @@
         const groupId = rowEl.getAttribute("data-group-id");
         if (!groupId) return;
         event.preventDefault();
-        state.operationsGroupId = groupId;
-        if (el.operationsGroupsAdvancedDetails) {
-          el.operationsGroupsAdvancedDetails.open = true;
-        }
-        void loadOperationsWorkspace({ view: "groups" });
+        selectOperationsGroup(groupId);
       });
     }
 
