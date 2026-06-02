@@ -35,7 +35,7 @@ const PLATFORM_FEE_TIERS = Object.freeze([
   {
     plan: "Growth",
     price: "R499/mo",
-    annual: "R4,990/yr",
+    annual: "R4,999/yr",
     bestFor: "Growing churches",
     fixed: 2.5,
     pct: 0.0125,
@@ -47,7 +47,7 @@ const PLATFORM_FEE_TIERS = Object.freeze([
   {
     plan: "Church+",
     price: "R1,499/mo",
-    annual: "R14,990/yr",
+    annual: "R14,999/yr",
     bestFor: "500+ member churches",
     fixed: 2.5,
     pct: 0.01,
@@ -71,7 +71,7 @@ const CHURCH_SIZE_CATEGORY_OPTIONS = Object.freeze([
     label: "100-499 people",
     detail: "For growing churches with more teams and admin needs.",
     plan: "Growth",
-    price: "R499/mo or R4,990/yr",
+    price: "R499/mo or R4,999/yr",
     fee: "R2.50 + 1.25%",
   },
   {
@@ -79,7 +79,7 @@ const CHURCH_SIZE_CATEGORY_OPTIONS = Object.freeze([
     label: "500+ people",
     detail: "For large churches that need higher capacity and governance.",
     plan: "Church+",
-    price: "R1,499/mo or R14,990/yr",
+    price: "R1,499/mo or R14,999/yr",
     fee: "R2.50 + 1%",
   },
 ]);
@@ -124,8 +124,8 @@ const ONBOARDING_GROWTH_PLAN_OPTIONS = Object.freeze([
     code: "GROWTH_ANNUAL",
     sizeCategory: "100_499",
     title: "Growth Annual",
-    price: "30-day Growth trial, then R4,990 / year",
-    note: "Save R998 compared to monthly billing.",
+    price: "30-day Growth trial, then R4,999 / year",
+    note: "Save R989 compared to monthly billing.",
   },
   {
     code: "CHURCH_PLUS_MONTHLY",
@@ -138,8 +138,8 @@ const ONBOARDING_GROWTH_PLAN_OPTIONS = Object.freeze([
     code: "CHURCH_PLUS_ANNUAL",
     sizeCategory: "500_PLUS",
     title: "Church+ Annual",
-    price: "30-day Church+ trial, then R14,990 / year",
-    note: "Save R2,998 compared to monthly billing.",
+    price: "30-day Church+ trial, then R14,999 / year",
+    note: "Save R2,989 compared to monthly billing.",
   },
 ]);
 const ONBOARDING_LAUNCH_FUNDS = Object.freeze([

@@ -323,9 +323,9 @@ function normalizeOnboardingSubscriptionPlanCode(value) {
 function onboardingSubscriptionPlanLabel(planCode) {
   const code = normalizeOnboardingSubscriptionPlanCode(planCode);
   if (code === "STARTER_FREE") return "Starter Free";
-  if (code === "GROWTH_ANNUAL") return "Growth Annual trial, then R4,990/year";
+  if (code === "GROWTH_ANNUAL") return "Growth Annual trial, then R4,999/year";
   if (code === "CHURCH_PLUS_MONTHLY") return "Church+ trial, then R1,499/month";
-  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ trial, then R14,990/year";
+  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ trial, then R14,999/year";
   return "Growth trial, then R499/month";
 }
 

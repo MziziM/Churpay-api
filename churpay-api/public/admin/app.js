@@ -13127,18 +13127,26 @@
   }
 
   function growthPlanLabel(planCode) {
-    return normalizeGrowthPlanCode(planCode) === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly";
+    const code = normalizeGrowthPlanCode(planCode);
+    if (code === "CHURCH_PLUS_MONTHLY") return "Church+ Monthly";
+    if (code === "CHURCH_PLUS_ANNUAL") return "Church+ Annual";
+    return code === "GROWTH_ANNUAL" ? "Growth Annual" : "Growth Monthly";
   }
 
   function growthPlanHint(planCode) {
-    return normalizeGrowthPlanCode(planCode) === "GROWTH_ANNUAL"
-      ? "Annual billing selected: R 4,990 per year."
+    const code = normalizeGrowthPlanCode(planCode);
+    if (code === "CHURCH_PLUS_MONTHLY") return "Monthly billing selected: R 1,499 per month.";
+    if (code === "CHURCH_PLUS_ANNUAL") return "Annual billing selected: R 14,999 per year.";
+    return code === "GROWTH_ANNUAL"
+      ? "Annual billing selected: R 4,999 per year."
       : "Monthly billing selected: R 499 per month.";
   }
 
   function normalizeGrowthPlanCode(value) {
     const key = String(value || "").trim().toUpperCase();
-    if (key === "GROWTH_ANNUAL" || key === "CHURPAY_GROWTH_ANNUAL_4990") return "GROWTH_ANNUAL";
+    if (key === "CHURCH_PLUS_MONTHLY" || key === "CHURPAY_CHURCH_PLUS_MONTHLY_1499") return "CHURCH_PLUS_MONTHLY";
+    if (key === "CHURCH_PLUS_ANNUAL" || key === "CHURPAY_CHURCH_PLUS_ANNUAL_14990" || key === "CHURPAY_CHURCH_PLUS_ANNUAL_14999") return "CHURCH_PLUS_ANNUAL";
+    if (key === "GROWTH_ANNUAL" || key === "CHURPAY_GROWTH_ANNUAL_4990" || key === "CHURPAY_GROWTH_ANNUAL_4999") return "GROWTH_ANNUAL";
     return "GROWTH_MONTHLY";
   }
 

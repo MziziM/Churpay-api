@@ -169,9 +169,9 @@ function normalizeOnboardingSubscriptionPlanCode(value) {
 function onboardingSubscriptionPlanLabel(value) {
   const code = normalizeOnboardingSubscriptionPlanCode(value);
   if (code === "STARTER_FREE") return "Starter Free";
-  if (code === "GROWTH_ANNUAL") return "Growth Annual trial, then R4,990/year";
+  if (code === "GROWTH_ANNUAL") return "Growth Annual trial, then R4,999/year";
   if (code === "CHURCH_PLUS_MONTHLY") return "Church+ trial, then R1,499/month";
-  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ trial, then R14,990/year";
+  if (code === "CHURCH_PLUS_ANNUAL") return "Church+ trial, then R14,999/year";
   return "Growth trial, then R499/month";
 }
 
@@ -1255,9 +1255,9 @@ function mapCanonicalSubscriptionStatusToOperations(status) {
 
 function mapCanonicalPlanCodeToOperationsPlan(planCode) {
   const key = normalize(planCode).toUpperCase();
-  if (key === "CHURCH_PLUS_ANNUAL") return "churpay_church_plus_annual_14990";
+  if (key === "CHURCH_PLUS_ANNUAL") return "churpay_church_plus_annual_14999";
   if (key === "CHURCH_PLUS_MONTHLY") return "churpay_church_plus_monthly_1499";
-  if (key === "GROWTH_ANNUAL") return "churpay_growth_annual_4990";
+  if (key === "GROWTH_ANNUAL") return "churpay_growth_annual_4999";
   return CHURCH_OPERATIONS_PLAN_DEFAULT;
 }
 
@@ -2105,9 +2105,9 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
           coalesce(
             nullif(s.plan_code, ''),
             case
-              when upper(coalesce(c.operations_subscription_plan, '')) in ('CHURCH_PLUS_ANNUAL', 'CHURPAY_CHURCH_PLUS_ANNUAL_14990') then 'CHURCH_PLUS_ANNUAL'
+              when upper(coalesce(c.operations_subscription_plan, '')) in ('CHURCH_PLUS_ANNUAL', 'CHURPAY_CHURCH_PLUS_ANNUAL_14990', 'CHURPAY_CHURCH_PLUS_ANNUAL_14999') then 'CHURCH_PLUS_ANNUAL'
               when upper(coalesce(c.operations_subscription_plan, '')) in ('CHURCH_PLUS_MONTHLY', 'CHURPAY_CHURCH_PLUS_MONTHLY_1499') then 'CHURCH_PLUS_MONTHLY'
-              when upper(coalesce(c.operations_subscription_plan, '')) in ('GROWTH_ANNUAL', 'CHURPAY_GROWTH_ANNUAL_4990') then 'GROWTH_ANNUAL'
+              when upper(coalesce(c.operations_subscription_plan, '')) in ('GROWTH_ANNUAL', 'CHURPAY_GROWTH_ANNUAL_4990', 'CHURPAY_GROWTH_ANNUAL_4999') then 'GROWTH_ANNUAL'
               else 'GROWTH_MONTHLY'
             end
           ) as "planCode",

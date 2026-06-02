@@ -31,8 +31,8 @@ const PLAN_CONFIG = Object.freeze({
   }),
   GROWTH_ANNUAL: Object.freeze({
     code: "GROWTH_ANNUAL",
-    legacyPlan: "churpay_growth_annual_4990",
-    priceCents: 499000,
+    legacyPlan: "churpay_growth_annual_4999",
+    priceCents: 499900,
     currency: "ZAR",
     interval: "year",
     recurringFrequency: 6,
@@ -47,8 +47,8 @@ const PLAN_CONFIG = Object.freeze({
   }),
   CHURCH_PLUS_ANNUAL: Object.freeze({
     code: "CHURCH_PLUS_ANNUAL",
-    legacyPlan: "churpay_church_plus_annual_14990",
-    priceCents: 1499000,
+    legacyPlan: "churpay_church_plus_annual_14999",
+    priceCents: 1499900,
     currency: "ZAR",
     interval: "year",
     recurringFrequency: 6,
@@ -388,9 +388,9 @@ export function normalizeChurchSubscriptionPlanCode(raw) {
     .toUpperCase();
   if (CHURCH_SUBSCRIPTION_PLAN_CODES.has(key)) return key;
   if (key === "CHURPAY_GROWTH_MONTHLY_499" || key === "CHURCH_OPERATIONS_MONTHLY_499") return "GROWTH_MONTHLY";
-  if (key === "CHURPAY_GROWTH_ANNUAL_4990") return "GROWTH_ANNUAL";
+  if (key === "CHURPAY_GROWTH_ANNUAL_4990" || key === "CHURPAY_GROWTH_ANNUAL_4999") return "GROWTH_ANNUAL";
   if (key === "CHURPAY_CHURCH_PLUS_MONTHLY_1499") return "CHURCH_PLUS_MONTHLY";
-  if (key === "CHURPAY_CHURCH_PLUS_ANNUAL_14990") return "CHURCH_PLUS_ANNUAL";
+  if (key === "CHURPAY_CHURCH_PLUS_ANNUAL_14990" || key === "CHURPAY_CHURCH_PLUS_ANNUAL_14999") return "CHURCH_PLUS_ANNUAL";
   return DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE;
 }
 
@@ -1689,9 +1689,9 @@ export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, not
           coalesce(
             c.operations_subscription_price_cents,
             case
-              when s.plan_code = 'CHURCH_PLUS_ANNUAL' then 1499000
+              when s.plan_code = 'CHURCH_PLUS_ANNUAL' then 1499900
               when s.plan_code = 'CHURCH_PLUS_MONTHLY' then 149900
-              when s.plan_code = 'GROWTH_ANNUAL' then 499000
+              when s.plan_code = 'GROWTH_ANNUAL' then 499900
               else 49900
             end
           )::int as "amountCents",
@@ -1715,9 +1715,9 @@ export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, not
           coalesce(
             c.operations_subscription_price_cents,
             case
-              when s.plan_code = 'CHURCH_PLUS_ANNUAL' then 1499000
+              when s.plan_code = 'CHURCH_PLUS_ANNUAL' then 1499900
               when s.plan_code = 'CHURCH_PLUS_MONTHLY' then 149900
-              when s.plan_code = 'GROWTH_ANNUAL' then 499000
+              when s.plan_code = 'GROWTH_ANNUAL' then 499900
               else 49900
             end
           )::int as "amountCents",
