@@ -518,6 +518,48 @@ img {
   flex-wrap: wrap;
 }
 
+.operations-group-selected-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px;
+  border: 1px solid var(--admin-color-border-soft);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.operations-group-selected-members .meta-line {
+  margin: 0;
+  align-self: center;
+}
+
+.operations-group-member-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(9, 168, 149, 0.2);
+  border-radius: 999px;
+  background: rgba(9, 168, 149, 0.1);
+  color: var(--admin-color-text);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.operations-group-member-chip button {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--admin-color-text);
+  cursor: pointer;
+  font: inherit;
+  line-height: 1;
+}
+
 .people-record-dialog .people-member-detail-body {
   padding-right: 4px;
 }

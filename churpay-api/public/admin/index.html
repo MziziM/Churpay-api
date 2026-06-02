@@ -542,12 +542,13 @@
                 <input id="operationsGroupDurationInput" type="number" min="15" max="360" step="15" value="90" />
               </label>
               <label class="field">
-                <span>Create ahead</span>
+                <span>Prepare weekly services</span>
                 <select id="operationsGroupWeeksAheadSelect">
-                  <option value="4">Next 4 weeks</option>
-                  <option value="8" selected>Next 8 weeks</option>
-                  <option value="12">Next 12 weeks</option>
+                  <option value="4">Create next 4 weeks</option>
+                  <option value="8" selected>Create next 8 weeks</option>
+                  <option value="12">Create next 12 weeks</option>
                 </select>
+                <span class="meta-line">Creates upcoming Connect Group services for check-in, apologies, and reminders.</span>
               </label>
             </div>
           </section>
@@ -565,9 +566,15 @@
               <textarea id="operationsGroupDescriptionInput" rows="4" placeholder="Optional description for the team"></textarea>
             </label>
             <label class="field">
-              <span>Group members</span>
-              <select id="operationsGroupMembersSelect" multiple size="8"></select>
+              <span>Add group member</span>
+              <select id="operationsGroupMembersSelect">
+                <option value="">Load members first</option>
+              </select>
+              <span class="meta-line">Choose a member from the dropdown, then add the next one.</span>
             </label>
+            <div id="operationsGroupSelectedMembers" class="operations-group-selected-members" aria-live="polite">
+              <p class="meta-line">No members selected yet.</p>
+            </div>
           </section>
 
           <menu class="dialog-foot portal-form-foot operations-group-foot">

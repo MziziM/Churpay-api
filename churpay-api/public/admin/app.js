@@ -159,6 +159,8 @@
     operationsGroupMeetingId: "",
     operationsGroupMeetingRows: [],
     operationsGroupAttendanceRows: [],
+    operationsGroupPeopleOptions: [],
+    operationsGroupSelectedMemberPks: [],
     operationsFollowupRows: [],
     operationsFollowupSelectedId: "",
     operationsFollowupFilter: "OPEN",
@@ -1126,6 +1128,7 @@
     operationsGroupWeeksAheadSelect: $("operationsGroupWeeksAheadSelect"),
     operationsGroupDescriptionInput: $("operationsGroupDescriptionInput"),
     operationsGroupMembersSelect: $("operationsGroupMembersSelect"),
+    operationsGroupSelectedMembers: $("operationsGroupSelectedMembers"),
     operationsGroupResetBtn: $("operationsGroupResetBtn"),
     operationsGroupSubmitBtn: $("operationsGroupSubmitBtn"),
     operationsChildrenEditorCard: $("operationsChildrenEditorCard"),
@@ -19549,10 +19552,76 @@
 
   function resetOperationsGroupForm() {
     if (el.operationsGroupForm) el.operationsGroupForm.reset();
+    state.operationsGroupSelectedMemberPks = [];
     if (el.operationsGroupTypeSelect) el.operationsGroupTypeSelect.value = "SMALL_GROUP";
     if (el.operationsGroupDurationInput) el.operationsGroupDurationInput.value = "90";
     if (el.operationsGroupWeeksAheadSelect) el.operationsGroupWeeksAheadSelect.value = "8";
+    renderOperationsGroupMemberPicker();
     syncOperationsGroupSubmitUi();
+  }
+
+  function renderOperationsGroupMemberPicker() {
+    const select = el.operationsGroupMembersSelect;
+    const selectedWrap = el.operationsGroupSelectedMembers;
+    const selectedSet = new Set((state.operationsGroupSelectedMemberPks || []).map((value) => String(value || "")));
+
+    if (select) {
+      const fragment = document.createDocumentFragment();
+      const emptyOption = document.createElement("option");
+      emptyOption.value = "";
+      emptyOption.textContent = state.operationsGroupPeopleOptions?.length ? "Add member" : "Load members first";
+      fragment.appendChild(emptyOption);
+      (state.operationsGroupPeopleOptions || []).forEach((row) => {
+        const option = document.createElement("option");
+        option.value = row.memberPk;
+        option.textContent = row.label;
+        option.disabled = selectedSet.has(String(row.memberPk || ""));
+        fragment.appendChild(option);
+      });
+      select.replaceChildren(fragment);
+      select.value = "";
+    }
+
+    if (!selectedWrap) return;
+    selectedWrap.replaceChildren();
+    if (!selectedSet.size) {
+      const empty = document.createElement("p");
+      empty.className = "meta-line";
+      empty.textContent = "No members selected yet.";
+      selectedWrap.appendChild(empty);
+      return;
+    }
+
+    (state.operationsGroupSelectedMemberPks || []).forEach((memberPk) => {
+      const row = (state.operationsGroupPeopleOptions || []).find((option) => String(option.memberPk || "") === String(memberPk || ""));
+      const chip = document.createElement("span");
+      chip.className = "operations-group-member-chip";
+      chip.textContent = row?.label || "Selected member";
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Remove ${row?.label || "member"}`);
+      remove.textContent = "x";
+      remove.addEventListener("click", () => {
+        state.operationsGroupSelectedMemberPks = (state.operationsGroupSelectedMemberPks || []).filter(
+          (value) => String(value || "") !== String(memberPk || "")
+        );
+        renderOperationsGroupMemberPicker();
+      });
+
+      chip.appendChild(remove);
+      selectedWrap.appendChild(chip);
+    });
+  }
+
+  function addOperationsGroupSelectedMember(memberPk) {
+    const value = String(memberPk || "").trim();
+    if (!value) return;
+    const exists = (state.operationsGroupSelectedMemberPks || []).some((current) => String(current || "") === value);
+    if (!exists) {
+      state.operationsGroupSelectedMemberPks = [...(state.operationsGroupSelectedMemberPks || []), value];
+    }
+    renderOperationsGroupMemberPicker();
   }
 
   async function loadOperationsGroupPeopleOptions() {
@@ -19571,28 +19640,27 @@
     try {
       const data = await apiRequest("/api/admin/members" + buildQuery({ limit: 500, offset: 0 }));
       const rows = Array.isArray(data?.members) ? data.members : [];
+      state.operationsGroupPeopleOptions = [];
       const leaderFragment = document.createDocumentFragment();
       const emptyLeader = document.createElement("option");
       emptyLeader.value = "";
       emptyLeader.textContent = "Select leader";
       leaderFragment.appendChild(emptyLeader);
-      const membersFragment = document.createDocumentFragment();
       rows.forEach((row) => {
         const memberPk = String(row?.id || row?.memberPk || row?.member_pk || "").trim();
         if (!memberPk) return;
         const label = formatContactLine(row?.fullName || row?.name || "Member", row?.phone || row?.email || row?.memberId || "");
+        state.operationsGroupPeopleOptions.push({ memberPk, label });
         const leaderOption = document.createElement("option");
         leaderOption.value = memberPk;
         leaderOption.textContent = label;
         leaderFragment.appendChild(leaderOption);
-        const memberOption = document.createElement("option");
-        memberOption.value = memberPk;
-        memberOption.textContent = label;
-        membersFragment.appendChild(memberOption);
       });
       if (leaderSelect) leaderSelect.replaceChildren(leaderFragment);
-      if (membersSelect) membersSelect.replaceChildren(membersFragment);
+      renderOperationsGroupMemberPicker();
     } catch (err) {
+      state.operationsGroupPeopleOptions = [];
+      renderOperationsGroupMemberPicker();
       setLoading(leaderSelect, "Could not load members");
       setLoading(membersSelect, "Could not load members");
       toast(err?.message || "Could not load members for group setup.", "error");
@@ -19611,9 +19679,7 @@
     const meetingStartTime = String(el.operationsGroupMeetingTimeInput?.value || "").trim();
     const meetingDurationMinutes = Math.max(15, Math.min(360, Number(el.operationsGroupDurationInput?.value || 90)));
     const autoCreateWeeksAhead = Math.max(1, Math.min(26, Number(el.operationsGroupWeeksAheadSelect?.value || 8)));
-    const selectedMembers = Array.from(el.operationsGroupMembersSelect?.selectedOptions || [])
-      .map((option) => String(option.value || "").trim())
-      .filter(Boolean);
+    const selectedMembers = (state.operationsGroupSelectedMemberPks || []).map((value) => String(value || "").trim()).filter(Boolean);
 
     if (!name) throw new Error("Group name is required.");
     if ((meetingDayValue || meetingStartTime) && (!meetingDayValue || !meetingStartTime)) {
@@ -22864,6 +22930,12 @@
     if (el.operationsGroupForm) {
       el.operationsGroupForm.addEventListener("submit", (event) => {
         submitOperationsGroup(event).catch((err) => toast(err?.message || "Could not save group.", "error"));
+      });
+    }
+
+    if (el.operationsGroupMembersSelect) {
+      el.operationsGroupMembersSelect.addEventListener("change", () => {
+        addOperationsGroupSelectedMember(el.operationsGroupMembersSelect.value);
       });
     }
 
