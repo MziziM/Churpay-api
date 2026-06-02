@@ -32479,6 +32479,58 @@ router.patch(
 );
 
 router.get(
+  "/admin/church-life/groups/member-options",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("groups.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const limit = parseChurchLifeLimit(req.query?.limit, 200, 500);
+      const rows = await db.manyOrNone(
+        `
+        select
+          m.id,
+          m.member_id as "memberId",
+          m.full_name as "fullName",
+          m.phone,
+          m.email,
+          m.role
+        from members m
+        where m.church_id=$1
+          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(m.active, true) = true
+        order by m.full_name asc nulls last, m.created_at desc
+        limit $2
+        `,
+        [churchId, limit]
+      );
+      return res.json({
+        ok: true,
+        members: rows.map((row) => ({
+          id: row.id,
+          memberPk: row.id,
+          memberId: row.memberId || null,
+          fullName: row.fullName || null,
+          phone: row.phone || null,
+          email: row.email || null,
+          role: row.role || null,
+        })),
+        meta: { limit, returned: rows.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church CRM member options are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/groups] member options error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
   "/admin/church-life/groups/:groupId/members",
   requireChurchLifeStaff,
   requireAdminPortalTabsAny("operations"),

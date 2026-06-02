@@ -159,6 +159,7 @@
     operationsGroupMeetingId: "",
     operationsGroupMeetingRows: [],
     operationsGroupAttendanceRows: [],
+    operationsGroupMemberRows: [],
     operationsGroupPeopleOptions: [],
     operationsGroupSelectedMemberPks: [],
     operationsFollowupRows: [],
@@ -1085,6 +1086,8 @@
     operationsGroupMeetingSelect: $("operationsGroupMeetingSelect"),
     operationsGroupAttendanceBody: $("operationsGroupAttendanceBody"),
     operationsGroupAttendanceSaveBtn: $("operationsGroupAttendanceSaveBtn"),
+    operationsGroupExistingMemberSelect: $("operationsGroupExistingMemberSelect"),
+    operationsGroupSaveMembersBtn: $("operationsGroupSaveMembersBtn"),
     operationsChildrenMeta: $("operationsChildrenMeta"),
     addChildProfileBtn: $("addChildProfileBtn"),
     importChildrenCsvBtn: $("importChildrenCsvBtn"),
@@ -16787,6 +16790,7 @@
     const groups = Array.isArray(groupsData?.groups) ? groupsData.groups : [];
     state.operationsGroupRows = groups;
     const members = Array.isArray(membersData?.members) ? membersData.members : [];
+    state.operationsGroupMemberRows = members;
     const meetings = Array.isArray(meetingsData?.meetings) ? meetingsData.meetings : [];
     state.operationsGroupMeetingRows = meetings;
     const attendance = Array.isArray(attendanceData?.attendance) ? attendanceData.attendance : [];
@@ -16889,6 +16893,10 @@
       el.operationsGroupToggleBtn.disabled = !selectedGroup;
       el.operationsGroupToggleBtn.textContent = selectedGroup?.active === false ? "Restore group" : "Pause group";
     }
+    if (el.operationsGroupSaveMembersBtn) {
+      el.operationsGroupSaveMembersBtn.disabled = !selectedGroup;
+    }
+    renderOperationsGroupExistingMemberPicker();
 
     if (el.operationsGroupMembersBody) {
       if (!selectedGroup) {
@@ -18836,6 +18844,9 @@
       if (el.operationsGroupsMeta) {
         el.operationsGroupsMeta.textContent = "Loading groups...";
       }
+      if (!state.operationsGroupPeopleOptions?.length) {
+        void loadOperationsGroupPeopleOptions();
+      }
       renderSkeletonRows(el.operationsGroupsBody, 5, 9);
       renderSkeletonRows(el.operationsGroupMembersBody, 4, 4);
       renderSkeletonRows(el.operationsGroupMeetingsBody, 4, 4);
@@ -19632,6 +19643,78 @@
     renderOperationsGroupMemberPicker();
   }
 
+  function renderOperationsGroupExistingMemberPicker() {
+    const select = el.operationsGroupExistingMemberSelect;
+    if (!select) return;
+    const selectedGroupId = String(state.operationsGroupId || "").trim();
+    const existingSet = new Set((state.operationsGroupMemberRows || []).map((row) => String(row?.memberPk || "")));
+    const fragment = document.createDocumentFragment();
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = selectedGroupId
+      ? state.operationsGroupPeopleOptions?.length
+        ? "Add member"
+        : "Load members first"
+      : "Select a group first";
+    fragment.appendChild(emptyOption);
+    (state.operationsGroupPeopleOptions || []).forEach((row) => {
+      const option = document.createElement("option");
+      option.value = row.memberPk;
+      option.textContent = row.label;
+      option.disabled = existingSet.has(String(row.memberPk || ""));
+      fragment.appendChild(option);
+    });
+    select.replaceChildren(fragment);
+    select.value = "";
+    select.disabled = !selectedGroupId || !state.operationsGroupPeopleOptions?.length;
+  }
+
+  function addOperationsGroupExistingMember(memberPk) {
+    const value = String(memberPk || "").trim();
+    if (!value) return;
+    const person = (state.operationsGroupPeopleOptions || []).find((row) => String(row.memberPk || "") === value);
+    if (!person) return;
+    const exists = (state.operationsGroupMemberRows || []).some((row) => String(row?.memberPk || "") === value);
+    if (!exists) {
+      state.operationsGroupMemberRows = [
+        ...(state.operationsGroupMemberRows || []),
+        {
+          memberPk: value,
+          fullName: person.label,
+          role: "MEMBER",
+          active: true,
+          joinedOn: isoTodayLocal(),
+        },
+      ];
+    }
+    renderOperationsGroups(
+      { groups: state.operationsGroupRows || [] },
+      { members: state.operationsGroupMemberRows || [] },
+      { meetings: state.operationsGroupMeetingRows || [] },
+      { attendance: state.operationsGroupAttendanceRows || [], summary: {} }
+    );
+  }
+
+  async function saveOperationsGroupMembers() {
+    const groupId = String(state.operationsGroupId || "").trim();
+    if (!groupId) throw new Error("Select a group first.");
+    const members = (state.operationsGroupMemberRows || [])
+      .map((row) => ({
+        memberPk: String(row?.memberPk || "").trim(),
+        memberRole: String(row?.role || row?.memberRole || "MEMBER").trim().toUpperCase(),
+        joinedOn: row?.joinedOn || null,
+        active: row?.active !== false,
+        notes: row?.notes || null,
+      }))
+      .filter((row) => row.memberPk);
+    await apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(groupId)}/members`, {
+      method: "PUT",
+      body: { members },
+    });
+    toast("Group members saved.", "success");
+    await loadOperationsWorkspace({ view: "groups", force: true });
+  }
+
   async function loadOperationsGroupPeopleOptions() {
     const leaderSelect = el.operationsGroupLeaderSelect;
     const membersSelect = el.operationsGroupMembersSelect;
@@ -19646,7 +19729,7 @@
     setLoading(leaderSelect, "Loading members...");
     setLoading(membersSelect, "Loading members...");
     try {
-      const data = await apiRequest("/api/admin/members" + buildQuery({ limit: 500, offset: 0 }));
+      const data = await apiRequest("/api/admin/church-life/groups/member-options" + buildQuery({ limit: 500 }));
       const rows = Array.isArray(data?.members) ? data.members : [];
       state.operationsGroupPeopleOptions = [];
       const leaderFragment = document.createDocumentFragment();
@@ -19666,9 +19749,11 @@
       });
       if (leaderSelect) leaderSelect.replaceChildren(leaderFragment);
       renderOperationsGroupMemberPicker();
+      renderOperationsGroupExistingMemberPicker();
     } catch (err) {
       state.operationsGroupPeopleOptions = [];
       renderOperationsGroupMemberPicker();
+      renderOperationsGroupExistingMemberPicker();
       setLoading(leaderSelect, "Could not load members");
       setLoading(membersSelect, "Could not load members");
       toast(err?.message || "Could not load members for group setup.", "error");
@@ -22957,6 +23042,18 @@
     if (el.operationsGroupMembersSelect) {
       el.operationsGroupMembersSelect.addEventListener("change", () => {
         addOperationsGroupSelectedMember(el.operationsGroupMembersSelect.value);
+      });
+    }
+
+    if (el.operationsGroupExistingMemberSelect) {
+      el.operationsGroupExistingMemberSelect.addEventListener("change", () => {
+        addOperationsGroupExistingMember(el.operationsGroupExistingMemberSelect.value);
+      });
+    }
+
+    if (el.operationsGroupSaveMembersBtn) {
+      el.operationsGroupSaveMembersBtn.addEventListener("click", () => {
+        void saveOperationsGroupMembers().catch((err) => toast(err?.message || "Could not save group members.", "error"));
       });
     }
 

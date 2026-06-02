@@ -50,7 +50,7 @@
     @font-face { font-family: "Codec Pro Fat"; src: url("/admin/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260512nativeportal24" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260529opentarget1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260602connectgroups2" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -3867,9 +3867,20 @@
               <section class="card">
                 <div class="card-head">
                   <h2>Selected group</h2>
-                  <button id="operationsGroupToggleBtn" class="btn ghost" type="button">Pause group</button>
+                  <div class="inline-actions">
+                    <button id="operationsGroupSaveMembersBtn" class="btn primary" type="button">Save members</button>
+                    <button id="operationsGroupToggleBtn" class="btn ghost" type="button">Pause group</button>
+                  </div>
                 </div>
                 <p id="operationsGroupDetailMeta" class="meta-line">Select a group to see members and meetings.</p>
+                <div class="filter-grid compact-grid">
+                  <label class="field">
+                    <span>Add member to selected group</span>
+                    <select id="operationsGroupExistingMemberSelect">
+                      <option value="">Select a group first</option>
+                    </select>
+                  </label>
+                </div>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -4399,6 +4410,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260601safeguarding2"></script>
+  <script src="/admin/app.js?v=20260602connectgroups2"></script>
 </body>
 </html>
