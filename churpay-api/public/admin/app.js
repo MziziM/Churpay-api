@@ -19721,7 +19721,7 @@
     }
   }
 
-  function selectOperationsGroup(groupId, { scroll = true } = {}) {
+  function openOperationsGroupRow(groupId, { scroll = true } = {}) {
     const nextGroupId = String(groupId || "").trim();
     if (!nextGroupId) return;
     state.operationsGroupId = nextGroupId;
@@ -23371,7 +23371,7 @@
         if (!rowEl) return;
         const groupId = rowEl.getAttribute("data-group-id");
         if (!groupId) return;
-        selectOperationsGroup(groupId);
+        openOperationsGroupRow(groupId);
       });
       el.operationsGroupsBody.addEventListener("keydown", (event) => {
         const origin = event.target;
@@ -23382,7 +23382,7 @@
         const groupId = rowEl.getAttribute("data-group-id");
         if (!groupId) return;
         event.preventDefault();
-        selectOperationsGroup(groupId);
+        openOperationsGroupRow(groupId);
       });
     }
 
