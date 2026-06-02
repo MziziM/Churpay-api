@@ -19879,10 +19879,6 @@
           method: "PATCH",
           body: payload,
         });
-        await apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(editingId)}/members`, {
-          method: "PUT",
-          body: { members: payload.members },
-        });
       } else {
         data = await apiRequest("/api/admin/church-life/groups", {
           method: "POST",

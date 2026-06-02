@@ -32397,61 +32397,111 @@ router.patch(
         }
       }
 
-      const row = await db.one(
-        `
-        update church_groups
-        set
-          name = $3,
-          code = $4,
-          group_type = $5,
-          description = $6,
-          default_location = $7,
-          leader_member_pk = $8,
-          meeting_day_of_week = $9,
-          meeting_start_time = $10,
-          meeting_duration_minutes = $11,
-          auto_create_meetings = $12,
-          auto_create_weeks_ahead = $13,
-          active = $14,
-          updated_by = $15,
-          updated_at = now()
-        where id = $1 and church_id = $2
-        returning
-          id,
-          church_id as "churchId",
-          name,
-          code,
-          group_type as "groupType",
-          description,
-          default_location as "defaultLocation",
-          leader_member_pk as "leaderMemberPk",
-          meeting_day_of_week as "meetingDayOfWeek",
-          meeting_start_time as "meetingStartTime",
-          meeting_duration_minutes as "meetingDurationMinutes",
-          auto_create_meetings as "autoCreateMeetings",
-          auto_create_weeks_ahead as "autoCreateWeeksAhead",
-          active,
-          created_at as "createdAt",
-          updated_at as "updatedAt"
-        `,
-        [
-          groupId,
-          churchId,
-          name,
-          code,
-          groupType,
-          description,
-          defaultLocation,
-          leaderMemberPk,
-          meetingDayOfWeek,
-          meetingStartTime,
-          meetingDurationMinutes,
-          autoCreateMeetings,
-          autoCreateWeeksAhead,
-          active,
-          req.user?.id || null,
-        ]
-      );
+      const hasMembersPayload = Array.isArray(req.body?.members);
+      let normalizedMembers = [];
+      if (hasMembersPayload) {
+        const memberRows = req.body.members
+          .map((row) => ({
+            memberPk: String(row?.memberPk || row?.id || "").trim(),
+            memberRole: normalizeChurchGroupMemberRole(row?.memberRole || row?.role || "MEMBER"),
+            active: toBoolean(row?.active) !== false,
+            notes: String(row?.notes || "").trim().slice(0, 500) || null,
+          }))
+          .filter((row) => UUID_REGEX.test(row.memberPk));
+        const leaderMemberRow =
+          leaderMemberPk && !memberRows.some((row) => String(row.memberPk) === String(leaderMemberPk))
+            ? { memberPk: leaderMemberPk, memberRole: "LEADER", active: true, notes: null }
+            : null;
+        normalizedMembers = Array.from(
+          new Map([...(leaderMemberRow ? [leaderMemberRow] : []), ...memberRows].map((row) => [row.memberPk, row])).values()
+        );
+        if (normalizedMembers.length > 2000) return res.status(400).json({ error: "Too many group members (max 2000)." });
+        if (normalizedMembers.length) {
+          const validRows = await db.manyOrNone("select id::text as id from members where church_id=$1 and id = any($2::uuid[])", [
+            churchId,
+            normalizedMembers.map((row) => row.memberPk),
+          ]);
+          const validSet = new Set(validRows.map((row) => String(row.id)));
+          const invalid = normalizedMembers.map((row) => row.memberPk).filter((id) => !validSet.has(id));
+          if (invalid.length) {
+            return res.status(400).json({ error: "Some selected members are not in this church.", invalidMemberPks: invalid.slice(0, 20) });
+          }
+        }
+      }
+
+      const row = await db.tx(async (t) => {
+        const updatedGroup = await t.one(
+          `
+          update church_groups
+          set
+            name = $3,
+            code = $4,
+            group_type = $5,
+            description = $6,
+            default_location = $7,
+            leader_member_pk = $8,
+            meeting_day_of_week = $9,
+            meeting_start_time = $10,
+            meeting_duration_minutes = $11,
+            auto_create_meetings = $12,
+            auto_create_weeks_ahead = $13,
+            active = $14,
+            updated_by = $15,
+            updated_at = now()
+          where id = $1 and church_id = $2
+          returning
+            id,
+            church_id as "churchId",
+            name,
+            code,
+            group_type as "groupType",
+            description,
+            default_location as "defaultLocation",
+            leader_member_pk as "leaderMemberPk",
+            meeting_day_of_week as "meetingDayOfWeek",
+            meeting_start_time as "meetingStartTime",
+            meeting_duration_minutes as "meetingDurationMinutes",
+            auto_create_meetings as "autoCreateMeetings",
+            auto_create_weeks_ahead as "autoCreateWeeksAhead",
+            active,
+            created_at as "createdAt",
+            updated_at as "updatedAt"
+          `,
+          [
+            groupId,
+            churchId,
+            name,
+            code,
+            groupType,
+            description,
+            defaultLocation,
+            leaderMemberPk,
+            meetingDayOfWeek,
+            meetingStartTime,
+            meetingDurationMinutes,
+            autoCreateMeetings,
+            autoCreateWeeksAhead,
+            active,
+            req.user?.id || null,
+          ]
+        );
+        if (hasMembersPayload) {
+          await t.none("delete from church_group_members where church_id=$1 and group_id=$2", [churchId, groupId]);
+          for (const memberRow of normalizedMembers) {
+            const member = await t.one("select member_id from members where church_id=$1 and id=$2", [churchId, memberRow.memberPk]);
+            await t.none(
+              `
+              insert into church_group_members (
+                church_id, group_id, member_pk, member_id, member_role, active, notes, created_by, updated_by
+              )
+              values ($1,$2,$3,$4,$5,$6,$7,$8,$8)
+              `,
+              [churchId, groupId, memberRow.memberPk, member?.member_id || null, memberRow.memberRole, memberRow.active, memberRow.notes, req.user?.id || null]
+            );
+          }
+        }
+        return updatedGroup;
+      });
 
       const leaderNameRow = leaderMemberPk
         ? await db.oneOrNone("select member_id as \"leaderMemberId\", full_name as \"leaderName\" from members where id=$1", [leaderMemberPk])
