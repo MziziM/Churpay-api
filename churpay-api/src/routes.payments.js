@@ -32501,7 +32501,6 @@ router.get(
         from members m
         where m.church_id=$1
           and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
-          and coalesce(m.active, true) = true
         order by m.full_name asc nulls last, m.created_at desc
         limit $2
         `,
