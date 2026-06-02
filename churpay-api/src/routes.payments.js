@@ -31990,7 +31990,7 @@ router.post(
   requireChurchLifeStaff,
   requireAdminPortalTabsAny("operations"),
   requireChurchGrowthActive,
-  requireChurchLifeAnyPermission(["groups.write", "groups.attendance.write"]),
+  requireChurchLifePermission("groups.write"),
   async (req, res) => {
     try {
       const churchId = requireChurch(req, res);
@@ -32819,7 +32819,7 @@ router.put(
   requireChurchLifeStaff,
   requireAdminPortalTabsAny("operations"),
   requireChurchGrowthActive,
-  requireChurchLifePermission("groups.write"),
+  requireChurchLifeAnyPermission(["groups.write", "groups.attendance.write"]),
   async (req, res) => {
     try {
       const churchId = requireChurch(req, res);
