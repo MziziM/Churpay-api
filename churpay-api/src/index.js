@@ -704,6 +704,9 @@ function startNotificationJobsLoop() {
       const checkInApologyReminderSent = Number(result?.jobs?.checkInApologyReminder?.sent || 0);
       const liveServiceCheckInSent = Number(result?.jobs?.liveServiceCheckIn?.sent || 0);
       const sundayMainServicesCreated = Number(result?.jobs?.sundayMainServiceAutoCreate?.created || 0);
+      const connectGroupMeetingsCreated = Number(result?.jobs?.connectGroupMeetingAutoCreate?.created || 0);
+      const connectGroupServicesLinked = Number(result?.jobs?.connectGroupMeetingAutoCreate?.linked || 0);
+      const connectGroupReminderSent = Number(result?.jobs?.connectGroupServiceReminder?.sent || 0);
       const sundayMorningServiceReminderSent = Number(result?.jobs?.sundayMorningServiceReminder?.sent || 0);
       const sundayMorningServiceReminderSkipped = result?.jobs?.sundayMorningServiceReminder?.reason || null;
       const sundayMorningServiceCount = Number(result?.jobs?.sundayMorningServiceReminder?.serviceCount || 0);
@@ -713,7 +716,10 @@ function startNotificationJobsLoop() {
       console.log("[jobs] notifications ran", {
         tz,
         sundayMainServicesCreated,
+        connectGroupMeetingsCreated,
+        connectGroupServicesLinked,
         sundayMorningServiceReminderSent,
+        connectGroupReminderSent,
         sundayMorningServiceReminderSkipped,
         sundayMorningServiceCount,
         sundayMorningEligibleRecipients,

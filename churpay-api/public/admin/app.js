@@ -1119,7 +1119,13 @@
     operationsGroupNameInput: $("operationsGroupNameInput"),
     operationsGroupTypeSelect: $("operationsGroupTypeSelect"),
     operationsGroupLocationInput: $("operationsGroupLocationInput"),
+    operationsGroupLeaderSelect: $("operationsGroupLeaderSelect"),
+    operationsGroupMeetingDaySelect: $("operationsGroupMeetingDaySelect"),
+    operationsGroupMeetingTimeInput: $("operationsGroupMeetingTimeInput"),
+    operationsGroupDurationInput: $("operationsGroupDurationInput"),
+    operationsGroupWeeksAheadSelect: $("operationsGroupWeeksAheadSelect"),
     operationsGroupDescriptionInput: $("operationsGroupDescriptionInput"),
+    operationsGroupMembersSelect: $("operationsGroupMembersSelect"),
     operationsGroupResetBtn: $("operationsGroupResetBtn"),
     operationsGroupSubmitBtn: $("operationsGroupSubmitBtn"),
     operationsChildrenEditorCard: $("operationsChildrenEditorCard"),
@@ -19544,7 +19550,53 @@
   function resetOperationsGroupForm() {
     if (el.operationsGroupForm) el.operationsGroupForm.reset();
     if (el.operationsGroupTypeSelect) el.operationsGroupTypeSelect.value = "SMALL_GROUP";
+    if (el.operationsGroupDurationInput) el.operationsGroupDurationInput.value = "90";
+    if (el.operationsGroupWeeksAheadSelect) el.operationsGroupWeeksAheadSelect.value = "8";
     syncOperationsGroupSubmitUi();
+  }
+
+  async function loadOperationsGroupPeopleOptions() {
+    const leaderSelect = el.operationsGroupLeaderSelect;
+    const membersSelect = el.operationsGroupMembersSelect;
+    if (!leaderSelect && !membersSelect) return;
+    const setLoading = (node, label) => {
+      if (!node) return;
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = label;
+      node.replaceChildren(option);
+    };
+    setLoading(leaderSelect, "Loading members...");
+    setLoading(membersSelect, "Loading members...");
+    try {
+      const data = await apiRequest("/api/admin/members" + buildQuery({ limit: 500, offset: 0 }));
+      const rows = Array.isArray(data?.members) ? data.members : [];
+      const leaderFragment = document.createDocumentFragment();
+      const emptyLeader = document.createElement("option");
+      emptyLeader.value = "";
+      emptyLeader.textContent = "Select leader";
+      leaderFragment.appendChild(emptyLeader);
+      const membersFragment = document.createDocumentFragment();
+      rows.forEach((row) => {
+        const memberPk = String(row?.id || row?.memberPk || row?.member_pk || "").trim();
+        if (!memberPk) return;
+        const label = formatContactLine(row?.fullName || row?.name || "Member", row?.phone || row?.email || row?.memberId || "");
+        const leaderOption = document.createElement("option");
+        leaderOption.value = memberPk;
+        leaderOption.textContent = label;
+        leaderFragment.appendChild(leaderOption);
+        const memberOption = document.createElement("option");
+        memberOption.value = memberPk;
+        memberOption.textContent = label;
+        membersFragment.appendChild(memberOption);
+      });
+      if (leaderSelect) leaderSelect.replaceChildren(leaderFragment);
+      if (membersSelect) membersSelect.replaceChildren(membersFragment);
+    } catch (err) {
+      setLoading(leaderSelect, "Could not load members");
+      setLoading(membersSelect, "Could not load members");
+      toast(err?.message || "Could not load members for group setup.", "error");
+    }
   }
 
   function readOperationsGroupFormValues() {
@@ -19554,14 +19606,35 @@
       .toUpperCase();
     const defaultLocation = String(el.operationsGroupLocationInput?.value || "").trim();
     const description = String(el.operationsGroupDescriptionInput?.value || "").trim();
+    const leaderMemberPk = String(el.operationsGroupLeaderSelect?.value || "").trim();
+    const meetingDayValue = String(el.operationsGroupMeetingDaySelect?.value || "").trim();
+    const meetingStartTime = String(el.operationsGroupMeetingTimeInput?.value || "").trim();
+    const meetingDurationMinutes = Math.max(15, Math.min(360, Number(el.operationsGroupDurationInput?.value || 90)));
+    const autoCreateWeeksAhead = Math.max(1, Math.min(26, Number(el.operationsGroupWeeksAheadSelect?.value || 8)));
+    const selectedMembers = Array.from(el.operationsGroupMembersSelect?.selectedOptions || [])
+      .map((option) => String(option.value || "").trim())
+      .filter(Boolean);
 
     if (!name) throw new Error("Group name is required.");
+    if ((meetingDayValue || meetingStartTime) && (!meetingDayValue || !meetingStartTime)) {
+      throw new Error("Choose both weekly day and start time.");
+    }
 
     return {
       name,
       groupType: groupType || "SMALL_GROUP",
       defaultLocation: defaultLocation || null,
       description: description || null,
+      leaderMemberPk: leaderMemberPk || null,
+      meetingDayOfWeek: meetingDayValue === "" ? null : Number(meetingDayValue),
+      meetingStartTime: meetingStartTime || null,
+      meetingDurationMinutes,
+      autoCreateMeetings: !!meetingDayValue && !!meetingStartTime,
+      autoCreateWeeksAhead,
+      members: selectedMembers.map((memberPk) => ({
+        memberPk,
+        memberRole: leaderMemberPk && memberPk === leaderMemberPk ? "LEADER" : "MEMBER",
+      })),
       active: true,
     };
   }
@@ -19569,6 +19642,7 @@
   function openOperationsGroupCreateDialog() {
     resetOperationsGroupForm();
     if (openOperationsGroupDialog()) {
+      void loadOperationsGroupPeopleOptions();
       window.setTimeout(() => el.operationsGroupNameInput?.focus(), 20);
     }
   }
@@ -19585,7 +19659,8 @@
       });
       state.operationsGroupId = String(data?.group?.id || "").trim();
       closeOperationsGroupDialog();
-      toast("Group created.", "success");
+      const meetingCount = Array.isArray(data?.meetings) ? data.meetings.length : 0;
+      toast(meetingCount ? `Group created with ${formatCount(meetingCount)} weekly service(s).` : "Group created.", "success");
       await loadOperationsWorkspace({ view: "groups" });
     } finally {
       setBusy(submitter, false, "Saving...", "Create group");
@@ -22792,7 +22867,14 @@
       });
     }
 
-    [el.operationsGroupNameInput, el.operationsGroupTypeSelect].forEach((node) => {
+    [
+      el.operationsGroupNameInput,
+      el.operationsGroupTypeSelect,
+      el.operationsGroupLocationInput,
+      el.operationsGroupLeaderSelect,
+      el.operationsGroupMeetingDaySelect,
+      el.operationsGroupMeetingTimeInput,
+    ].forEach((node) => {
       if (!node) return;
       node.addEventListener("input", () => {
         syncOperationsGroupSubmitUi();

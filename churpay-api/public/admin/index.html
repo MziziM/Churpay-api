@@ -514,6 +514,41 @@
                 <span>Default location</span>
                 <input id="operationsGroupLocationInput" type="text" placeholder="Main hall" />
               </label>
+              <label class="field">
+                <span>Group leader</span>
+                <select id="operationsGroupLeaderSelect">
+                  <option value="">Select leader</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Weekly day</span>
+                <select id="operationsGroupMeetingDaySelect">
+                  <option value="">No weekly service</option>
+                  <option value="1">Monday</option>
+                  <option value="2">Tuesday</option>
+                  <option value="3">Wednesday</option>
+                  <option value="4">Thursday</option>
+                  <option value="5">Friday</option>
+                  <option value="6">Saturday</option>
+                  <option value="0">Sunday</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Start time</span>
+                <input id="operationsGroupMeetingTimeInput" type="time" />
+              </label>
+              <label class="field">
+                <span>Duration</span>
+                <input id="operationsGroupDurationInput" type="number" min="15" max="360" step="15" value="90" />
+              </label>
+              <label class="field">
+                <span>Create ahead</span>
+                <select id="operationsGroupWeeksAheadSelect">
+                  <option value="4">Next 4 weeks</option>
+                  <option value="8" selected>Next 8 weeks</option>
+                  <option value="12">Next 12 weeks</option>
+                </select>
+              </label>
             </div>
           </section>
 
@@ -528,6 +563,10 @@
             <label class="field">
               <span>Description</span>
               <textarea id="operationsGroupDescriptionInput" rows="4" placeholder="Optional description for the team"></textarea>
+            </label>
+            <label class="field">
+              <span>Group members</span>
+              <select id="operationsGroupMembersSelect" multiple size="8"></select>
             </label>
           </section>
 

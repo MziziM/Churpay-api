@@ -1408,6 +1408,46 @@ function parseChurchLifeDateTimeOrNull(value) {
   return parsed.toISOString();
 }
 
+function normalizeConnectGroupMeetingDay(value) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > 6) return null;
+  return n;
+}
+
+function normalizeConnectGroupMeetingTime(value) {
+  const raw = String(value || "").trim();
+  const match = raw.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return null;
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+}
+
+function connectGroupLocalDateFromOffset(offsetDays = 0) {
+  const now = new Date();
+  const zaNow = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+  zaNow.setUTCDate(zaNow.getUTCDate() + Number(offsetDays || 0));
+  return zaNow.toISOString().slice(0, 10);
+}
+
+function connectGroupLocalDowNow() {
+  const now = new Date();
+  const zaNow = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+  return zaNow.getUTCDay();
+}
+
+function connectGroupLocalDateTimeIso(date, time) {
+  const safeDate = parseChurchLifeDate(date);
+  const safeTime = normalizeConnectGroupMeetingTime(time);
+  if (!safeDate || !safeTime) return null;
+  const parsed = new Date(`${safeDate}T${safeTime}:00+02:00`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function addMinutesIso(value, minutes) {
+  const parsed = new Date(String(value || ""));
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Date(parsed.getTime() + Math.max(1, Number(minutes) || 90) * 60 * 1000).toISOString();
+}
+
 function toChurchLifeIsoDate(value) {
   const direct = parseChurchLifeDate(value);
   if (direct) return direct;
@@ -7588,6 +7628,11 @@ function normalizeChurchGroupRow(row) {
     leaderMemberPk: row?.leaderMemberPk || null,
     leaderMemberId: row?.leaderMemberId || null,
     leaderName: row?.leaderName || null,
+    meetingDayOfWeek: row?.meetingDayOfWeek == null && row?.meeting_day_of_week == null ? null : Number(row?.meetingDayOfWeek ?? row?.meeting_day_of_week),
+    meetingStartTime: row?.meetingStartTime || row?.meeting_start_time || null,
+    meetingDurationMinutes: Number(row?.meetingDurationMinutes ?? row?.meeting_duration_minutes ?? 90),
+    autoCreateMeetings: row?.autoCreateMeetings ?? row?.auto_create_meetings ?? false,
+    autoCreateWeeksAhead: Number(row?.autoCreateWeeksAhead ?? row?.auto_create_weeks_ahead ?? 8),
     active: row?.active !== false,
     memberCount: Number(row?.memberCount || 0),
     meetingCount: Number(row?.meetingCount || 0),
@@ -7985,6 +8030,11 @@ async function findChurchGroupById(churchId, groupId, { tx = db } = {}) {
       g.description,
       g.default_location as "defaultLocation",
       g.leader_member_pk as "leaderMemberPk",
+      g.meeting_day_of_week as "meetingDayOfWeek",
+      g.meeting_start_time as "meetingStartTime",
+      g.meeting_duration_minutes as "meetingDurationMinutes",
+      g.auto_create_meetings as "autoCreateMeetings",
+      g.auto_create_weeks_ahead as "autoCreateWeeksAhead",
       leader.member_id as "leaderMemberId",
       leader.full_name as "leaderName",
       g.active,
@@ -7997,6 +8047,113 @@ async function findChurchGroupById(churchId, groupId, { tx = db } = {}) {
     `,
     [churchId, groupId]
   );
+}
+
+async function createUpcomingConnectGroupMeetings({
+  churchId,
+  group,
+  meetingDayOfWeek,
+  meetingStartTime,
+  durationMinutes = 90,
+  weeksAhead = 8,
+  location = null,
+  notes = null,
+  actorId = null,
+  tx = db,
+} = {}) {
+  if (!churchId || !group?.id) return [];
+  if (normalizeChurchGroupType(group?.groupType) !== "SMALL_GROUP") return [];
+  const day = normalizeConnectGroupMeetingDay(meetingDayOfWeek);
+  const time = normalizeConnectGroupMeetingTime(meetingStartTime);
+  if (day == null || !time) return [];
+
+  const safeDuration = Math.max(15, Math.min(360, Math.trunc(Number(durationMinutes) || 90)));
+  const safeWeeksAhead = Math.max(1, Math.min(26, Math.trunc(Number(weeksAhead) || 8)));
+  const currentDow = connectGroupLocalDowNow();
+  let firstOffset = (day - currentDow + 7) % 7;
+  let firstDate = connectGroupLocalDateFromOffset(firstOffset);
+  let firstStartIso = connectGroupLocalDateTimeIso(firstDate, time);
+  if (firstStartIso && Date.parse(firstStartIso) <= Date.now()) {
+    firstOffset += 7;
+  }
+
+  const created = [];
+  for (let i = 0; i < safeWeeksAhead; i += 1) {
+    const meetingDate = connectGroupLocalDateFromOffset(firstOffset + i * 7);
+    const startsAt = connectGroupLocalDateTimeIso(meetingDate, time);
+    const endsAt = addMinutesIso(startsAt, safeDuration);
+    if (!meetingDate || !startsAt || !endsAt) continue;
+    const existing = await tx.oneOrNone(
+      `
+      select
+        id,
+        church_id as "churchId",
+        group_id as "groupId",
+        service_id as "serviceId",
+        meeting_date as "meetingDate",
+        starts_at as "startsAt",
+        ends_at as "endsAt",
+        location,
+        notes,
+        status,
+        created_at as "createdAt",
+        updated_at as "updatedAt"
+      from church_group_meetings
+      where church_id = $1
+        and group_id = $2
+        and meeting_date = $3::date
+      limit 1
+      `,
+      [churchId, group.id, meetingDate]
+    );
+    const meetingRow =
+      existing ||
+      (await tx.one(
+        `
+        insert into church_group_meetings (
+          church_id, group_id, meeting_date, starts_at, ends_at, location, notes, status, created_by, updated_by
+        )
+        values ($1,$2,$3,$4,$5,$6,$7,'SCHEDULED',$8,$8)
+        returning
+          id,
+          church_id as "churchId",
+          group_id as "groupId",
+          service_id as "serviceId",
+          meeting_date as "meetingDate",
+          starts_at as "startsAt",
+          ends_at as "endsAt",
+          location,
+          notes,
+          status,
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [
+          churchId,
+          group.id,
+          meetingDate,
+          startsAt,
+          endsAt,
+          String(location || group?.defaultLocation || "").trim().slice(0, 250) || null,
+          String(notes || "").trim().slice(0, 2000) || null,
+          actorId,
+        ]
+      ));
+    const linkedService = await syncConnectGroupMeetingServiceLink({
+      churchId,
+      group,
+      meeting: meetingRow,
+      actorId,
+      tx,
+    });
+    created.push({
+      ...meetingRow,
+      serviceId: linkedService?.id || meetingRow.serviceId || null,
+      serviceName: linkedService?.serviceName || null,
+      servicePublished: linkedService?.published === true,
+    });
+  }
+  return created;
 }
 
 async function findGroupMembership(churchId, groupId, memberPk, { tx = db, requireActive = true } = {}) {
@@ -31915,6 +32072,11 @@ router.get(
           g.description,
           g.default_location as "defaultLocation",
           g.leader_member_pk as "leaderMemberPk",
+          g.meeting_day_of_week as "meetingDayOfWeek",
+          g.meeting_start_time as "meetingStartTime",
+          g.meeting_duration_minutes as "meetingDurationMinutes",
+          g.auto_create_meetings as "autoCreateMeetings",
+          g.auto_create_weeks_ahead as "autoCreateWeeksAhead",
           leader.member_id as "leaderMemberId",
           leader.full_name as "leaderName",
           g.active,
@@ -32003,33 +32165,127 @@ router.post(
       const defaultLocation = String(req.body?.defaultLocation || "").trim().slice(0, 250) || null;
       const active = toBoolean(req.body?.active) !== false;
       const leaderMemberPk = String(req.body?.leaderMemberPk || "").trim();
+      const meetingDayOfWeek = normalizeConnectGroupMeetingDay(req.body?.meetingDayOfWeek);
+      const meetingStartTime = normalizeConnectGroupMeetingTime(req.body?.meetingStartTime);
+      const meetingDurationMinutes = Math.max(15, Math.min(360, Math.trunc(Number(req.body?.meetingDurationMinutes || 90))));
+      const autoCreateMeetings = toBoolean(req.body?.autoCreateMeetings) === true || (!!meetingStartTime && meetingDayOfWeek != null);
+      const autoCreateWeeksAhead = Math.max(1, Math.min(26, Math.trunc(Number(req.body?.autoCreateWeeksAhead || 8))));
+      if (autoCreateMeetings && (meetingDayOfWeek == null || !meetingStartTime)) {
+        return res.status(400).json({ error: "Meeting day and start time are required for weekly connect-group services." });
+      }
       let leader = null;
       if (leaderMemberPk) {
         leader = await findMemberInChurchByUuid(churchId, leaderMemberPk);
         if (!leader) return res.status(400).json({ error: "leaderMemberPk is not in this church." });
       }
 
-      const row = await db.one(
-        `
-        insert into church_groups (
-          church_id, name, code, group_type, description, default_location, leader_member_pk, active, created_by, updated_by
-        )
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)
-        returning
-          id,
-          church_id as "churchId",
-          name,
-          code,
-          group_type as "groupType",
-          description,
-          default_location as "defaultLocation",
-          leader_member_pk as "leaderMemberPk",
-          active,
-          created_at as "createdAt",
-          updated_at as "updatedAt"
-        `,
-        [churchId, name, code, groupType, description, defaultLocation, leader?.id || null, active, req.user?.id || null]
+      const membersInput = Array.isArray(req.body?.members) ? req.body.members : [];
+      const memberRows = membersInput
+        .map((row) => ({
+          memberPk: String(row?.memberPk || row?.id || "").trim(),
+          memberRole: normalizeChurchGroupMemberRole(row?.memberRole || row?.role || "MEMBER"),
+          active: toBoolean(row?.active) !== false,
+          notes: String(row?.notes || "").trim().slice(0, 500) || null,
+        }))
+        .filter((row) => UUID_REGEX.test(row.memberPk));
+      if (memberRows.length > 2000) return res.status(400).json({ error: "Too many group members (max 2000)." });
+      const leaderMemberRow =
+        leader && !memberRows.some((row) => String(row.memberPk) === String(leader.id))
+          ? { memberPk: leader.id, memberRole: "LEADER", active: true, notes: null }
+          : null;
+      const normalizedMembers = Array.from(
+        new Map([...(leaderMemberRow ? [leaderMemberRow] : []), ...memberRows].map((row) => [row.memberPk, row])).values()
       );
+      if (normalizedMembers.length) {
+        const validRows = await db.manyOrNone("select id::text as id from members where church_id=$1 and id = any($2::uuid[])", [
+          churchId,
+          normalizedMembers.map((row) => row.memberPk),
+        ]);
+        const validSet = new Set(validRows.map((row) => String(row.id)));
+        const invalid = normalizedMembers.map((row) => row.memberPk).filter((id) => !validSet.has(id));
+        if (invalid.length) {
+          return res.status(400).json({ error: "Some selected members are not in this church.", invalidMemberPks: invalid.slice(0, 20) });
+        }
+      }
+
+      const actorId = req.user?.id || null;
+      const { row, meetings } = await db.tx(async (t) => {
+        const insertedGroup = await t.one(
+          `
+          insert into church_groups (
+            church_id, name, code, group_type, description, default_location, leader_member_pk,
+            meeting_day_of_week, meeting_start_time, meeting_duration_minutes, auto_create_meetings, auto_create_weeks_ahead,
+            active, created_by, updated_by
+          )
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$14)
+          returning
+            id,
+            church_id as "churchId",
+            name,
+            code,
+            group_type as "groupType",
+            description,
+            default_location as "defaultLocation",
+            leader_member_pk as "leaderMemberPk",
+            meeting_day_of_week as "meetingDayOfWeek",
+            meeting_start_time as "meetingStartTime",
+            meeting_duration_minutes as "meetingDurationMinutes",
+            auto_create_meetings as "autoCreateMeetings",
+            auto_create_weeks_ahead as "autoCreateWeeksAhead",
+            active,
+            created_at as "createdAt",
+            updated_at as "updatedAt"
+          `,
+          [
+            churchId,
+            name,
+            code,
+            groupType,
+            description,
+            defaultLocation,
+            leader?.id || null,
+            meetingDayOfWeek,
+            meetingStartTime,
+            meetingDurationMinutes,
+            autoCreateMeetings,
+            autoCreateWeeksAhead,
+            active,
+            actorId,
+          ]
+        );
+        for (const memberRow of normalizedMembers) {
+          const member = await t.one("select member_id from members where church_id=$1 and id=$2", [churchId, memberRow.memberPk]);
+          await t.none(
+            `
+            insert into church_group_members (
+              church_id, group_id, member_pk, member_id, member_role, active, notes, created_by, updated_by
+            )
+            values ($1,$2,$3,$4,$5,$6,$7,$8,$8)
+            `,
+            [churchId, insertedGroup.id, memberRow.memberPk, member?.member_id || null, memberRow.memberRole, memberRow.active, memberRow.notes, actorId]
+          );
+        }
+        const groupForMeetings = {
+          ...insertedGroup,
+          leaderMemberId: leader?.memberId || null,
+          leaderName: leader?.fullName || null,
+        };
+        const meetings = autoCreateMeetings
+          ? await createUpcomingConnectGroupMeetings({
+              churchId,
+              group: groupForMeetings,
+              meetingDayOfWeek,
+              meetingStartTime,
+              durationMinutes: meetingDurationMinutes,
+              weeksAhead: autoCreateWeeksAhead,
+              location: defaultLocation,
+              notes: "Auto-created weekly Connect Group service",
+              actorId,
+              tx: t,
+            })
+          : [];
+        return { row: insertedGroup, meetings };
+      });
 
       return res.status(201).json({
         ok: true,
@@ -32038,6 +32294,7 @@ router.post(
           leaderMemberId: leader?.memberId || null,
           leaderName: leader?.fullName || null,
         }),
+        meetings: meetings.map(normalizeChurchGroupMeetingRow),
       });
     } catch (err) {
       if (err?.code === "23505") {
@@ -32075,6 +32332,11 @@ router.patch(
           description,
           default_location as "defaultLocation",
           leader_member_pk as "leaderMemberPk",
+          meeting_day_of_week as "meetingDayOfWeek",
+          meeting_start_time as "meetingStartTime",
+          meeting_duration_minutes as "meetingDurationMinutes",
+          auto_create_meetings as "autoCreateMeetings",
+          auto_create_weeks_ahead as "autoCreateWeeksAhead",
           active
         from church_groups
         where id=$1 and church_id=$2
@@ -32101,6 +32363,27 @@ router.patch(
           .trim()
           .slice(0, 250) || null;
       const active = typeof req.body?.active === "undefined" ? current.active !== false : toBoolean(req.body?.active) !== false;
+      const meetingDayOfWeek =
+        typeof req.body?.meetingDayOfWeek === "undefined"
+          ? normalizeConnectGroupMeetingDay(current.meetingDayOfWeek)
+          : normalizeConnectGroupMeetingDay(req.body?.meetingDayOfWeek);
+      const meetingStartTime =
+        typeof req.body?.meetingStartTime === "undefined"
+          ? normalizeConnectGroupMeetingTime(current.meetingStartTime)
+          : normalizeConnectGroupMeetingTime(req.body?.meetingStartTime);
+      const meetingDurationMinutes = Math.max(
+        15,
+        Math.min(360, Math.trunc(Number(req.body?.meetingDurationMinutes || current.meetingDurationMinutes || 90)))
+      );
+      const autoCreateMeetings =
+        typeof req.body?.autoCreateMeetings === "undefined" ? current.autoCreateMeetings === true : toBoolean(req.body?.autoCreateMeetings) === true;
+      const autoCreateWeeksAhead = Math.max(
+        1,
+        Math.min(26, Math.trunc(Number(req.body?.autoCreateWeeksAhead || current.autoCreateWeeksAhead || 8)))
+      );
+      if (autoCreateMeetings && (meetingDayOfWeek == null || !meetingStartTime)) {
+        return res.status(400).json({ error: "Meeting day and start time are required for weekly connect-group services." });
+      }
 
       let leaderMemberPk = current.leaderMemberPk || null;
       if (typeof req.body?.leaderMemberPk !== "undefined") {
@@ -32124,8 +32407,13 @@ router.patch(
           description = $6,
           default_location = $7,
           leader_member_pk = $8,
-          active = $9,
-          updated_by = $10,
+          meeting_day_of_week = $9,
+          meeting_start_time = $10,
+          meeting_duration_minutes = $11,
+          auto_create_meetings = $12,
+          auto_create_weeks_ahead = $13,
+          active = $14,
+          updated_by = $15,
           updated_at = now()
         where id = $1 and church_id = $2
         returning
@@ -32137,11 +32425,32 @@ router.patch(
           description,
           default_location as "defaultLocation",
           leader_member_pk as "leaderMemberPk",
+          meeting_day_of_week as "meetingDayOfWeek",
+          meeting_start_time as "meetingStartTime",
+          meeting_duration_minutes as "meetingDurationMinutes",
+          auto_create_meetings as "autoCreateMeetings",
+          auto_create_weeks_ahead as "autoCreateWeeksAhead",
           active,
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
-        [groupId, churchId, name, code, groupType, description, defaultLocation, leaderMemberPk, active, req.user?.id || null]
+        [
+          groupId,
+          churchId,
+          name,
+          code,
+          groupType,
+          description,
+          defaultLocation,
+          leaderMemberPk,
+          meetingDayOfWeek,
+          meetingStartTime,
+          meetingDurationMinutes,
+          autoCreateMeetings,
+          autoCreateWeeksAhead,
+          active,
+          req.user?.id || null,
+        ]
       );
 
       const leaderNameRow = leaderMemberPk
