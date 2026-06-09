@@ -21421,9 +21421,14 @@
 
   async function bootstrapPortal() {
     state.currentTab = tabFromLocation();
-    await Promise.all([loadProfile(), loadChurch()]);
-    await loadPortalSettings();
-    await verifyGrowthCheckoutFromLocation();
+    const churchPromise = loadChurch();
+    await loadProfile();
+    await Promise.all([churchPromise, loadPortalSettings()]);
+    window.setTimeout(() => {
+      verifyGrowthCheckoutFromLocation().catch((err) => {
+        console.warn("[admin/growth] deferred checkout verification failed", err?.message || err);
+      });
+    }, 0);
   }
 
   async function onLoginSubmit(event) {
