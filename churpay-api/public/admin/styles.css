@@ -19468,15 +19468,16 @@ html[data-theme="dark"] #appView {
   }
 
   #appView.sidebar-collapsed .sidebar-collapse-btn {
-    top: 26px !important;
-    right: 10px !important;
+    top: 88px !important;
+    right: 31px !important;
+    transform: translateX(50%) !important;
   }
 
   #appView.sidebar-collapsed .sidebar-logo {
     justify-content: center !important;
     width: 100% !important;
-    min-height: 58px !important;
-    padding: 8px 0 12px !important;
+    min-height: 72px !important;
+    padding: 8px 0 18px !important;
   }
 
   #appView.sidebar-collapsed .sidebar-brand-lockup {
@@ -19496,7 +19497,7 @@ html[data-theme="dark"] #appView {
   }
 
   #appView.sidebar-collapsed .sidebar-divider {
-    margin: 8px 6px !important;
+    margin: 18px 6px 8px !important;
   }
 
   #appView.sidebar-collapsed .sb-label {
