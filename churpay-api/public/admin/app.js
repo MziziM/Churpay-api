@@ -390,6 +390,7 @@
     sidebar: $("sidebar"),
     sidebarOverlay: $("sidebarOverlay"),
     sidebarToggleBtn: $("sidebarToggleBtn"),
+    sidebarCollapseBtn: $("sidebarCollapseBtn"),
     pageKicker: $("pageKicker"),
     pageTitle: $("pageTitle"),
     churchName: $("churchName"),
@@ -2172,6 +2173,8 @@
     return "light";
   }
 
+  const SIDEBAR_COLLAPSED_KEY = "churpay.admin.sidebarCollapsed";
+
   function setSidebarOpen(open) {
     state.sidebarOpen = !!open;
     if (state.sidebarOpen) {
@@ -2181,6 +2184,30 @@
     }
     if (el.sidebarToggleBtn) {
       el.sidebarToggleBtn.setAttribute("aria-expanded", state.sidebarOpen ? "true" : "false");
+    }
+  }
+
+  function setSidebarCollapsed(collapsed) {
+    if (!el.appView) return;
+    const next = !!collapsed;
+    el.appView.classList.toggle("sidebar-collapsed", next);
+    if (el.sidebarCollapseBtn) {
+      el.sidebarCollapseBtn.setAttribute("aria-pressed", next ? "true" : "false");
+      el.sidebarCollapseBtn.setAttribute("aria-label", next ? "Expand sidebar" : "Collapse sidebar");
+      el.sidebarCollapseBtn.title = next ? "Expand sidebar" : "Collapse sidebar";
+    }
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+    } catch (err) {
+      // Preference persistence is optional; the layout still works without storage.
+    }
+  }
+
+  function restoreSidebarCollapsed() {
+    try {
+      setSidebarCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
+    } catch (err) {
+      setSidebarCollapsed(false);
     }
   }
 
@@ -21499,6 +21526,12 @@
       });
     }
 
+    if (el.sidebarCollapseBtn) {
+      el.sidebarCollapseBtn.addEventListener("click", () => {
+        setSidebarCollapsed(!el.appView.classList.contains("sidebar-collapsed"));
+      });
+    }
+
     if (el.sidebarOverlay) {
       el.sidebarOverlay.addEventListener("click", () => setSidebarOpen(false));
     }
@@ -23854,6 +23887,7 @@
     bindEvents();
     syncChurchLifeViewUi();
     setSidebarOpen(false);
+    restoreSidebarCollapsed();
 
     applyTheme("light");
 

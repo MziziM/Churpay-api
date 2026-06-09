@@ -19421,3 +19421,150 @@ html[data-theme="dark"] #appView {
   grid-column: 1 / -1 !important;
 }
 /* codex-payout-fee-grid-fix:end */
+
+/* codex-portal-sidebar-collapse:start */
+#appView .sidebar-collapse-btn {
+  position: absolute !important;
+  top: 112px !important;
+  right: 12px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: rgba(255, 255, 255, 0.86) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease !important;
+}
+
+#appView .sidebar-collapse-btn:hover {
+  border-color: rgba(20, 184, 166, 0.5) !important;
+  background: rgba(20, 184, 166, 0.16) !important;
+}
+
+#appView .sidebar-collapse-btn span {
+  width: 10px !important;
+  height: 10px !important;
+  border-top: 2px solid currentColor !important;
+  border-left: 2px solid currentColor !important;
+  transform: rotate(-45deg) translate(1px, 1px) !important;
+}
+
+#appView.sidebar-collapsed .sidebar-collapse-btn span {
+  transform: rotate(135deg) translate(1px, 1px) !important;
+}
+
+@media (min-width: 961px) {
+  #appView.app-shell.sidebar-collapsed {
+    grid-template-columns: 94px minmax(0, 1fr) !important;
+  }
+
+  #appView.sidebar-collapsed .sidebar {
+    width: 94px !important;
+    padding: 28px 10px !important;
+  }
+
+  #appView.sidebar-collapsed .sidebar-collapse-btn {
+    top: 26px !important;
+    right: 10px !important;
+  }
+
+  #appView.sidebar-collapsed .sidebar-logo {
+    justify-content: center !important;
+    min-height: 54px !important;
+    padding: 4px 0 12px !important;
+  }
+
+  #appView.sidebar-collapsed .sidebar-brand-lockup {
+    justify-content: center !important;
+  }
+
+  #appView.sidebar-collapsed .sidebar-wordmark-image {
+    width: 42px !important;
+    max-width: 42px !important;
+    height: 42px !important;
+    object-fit: cover !important;
+    object-position: left center !important;
+  }
+
+  #appView.sidebar-collapsed .sidebar-divider {
+    margin: 8px 6px !important;
+  }
+
+  #appView.sidebar-collapsed .sb-label {
+    padding: 8px 2px 4px !important;
+    color: rgba(255, 255, 255, 0.38) !important;
+    font-size: 8px !important;
+    line-height: 1.1 !important;
+    text-align: center !important;
+  }
+
+  #appView.sidebar-collapsed .sidebar-nav {
+    gap: 7px !important;
+  }
+
+  #appView.sidebar-collapsed .nav-link {
+    position: relative !important;
+    min-height: 62px !important;
+    padding: 8px 5px !important;
+    border-radius: 16px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    text-align: center !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    line-height: 1.1 !important;
+    letter-spacing: 0 !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  #appView.sidebar-collapsed .nav-link .portal-icon {
+    width: 22px !important;
+    height: 22px !important;
+    min-width: 22px !important;
+  }
+
+  #appView.sidebar-collapsed .nav-link .portal-icon svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+
+  #appView.sidebar-collapsed .nav-link > span:not(.portal-icon):not(.nav-count-badge) {
+    display: block !important;
+    max-width: 70px !important;
+  }
+
+  #appView.sidebar-collapsed .nav-link .nav-count-badge {
+    position: absolute !important;
+    top: 5px !important;
+    right: 5px !important;
+    min-width: 18px !important;
+    height: 18px !important;
+    margin-left: 0 !important;
+    font-size: 10px !important;
+  }
+
+  #appView.sidebar-collapsed .sidebar-footer {
+    padding: 12px 0 0 !important;
+    text-align: center !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+  }
+}
+
+@media (max-width: 960px) {
+  #appView .sidebar-collapse-btn {
+    display: none !important;
+  }
+
+  #appView.app-shell.sidebar-collapsed {
+    grid-template-columns: 1fr !important;
+  }
+}
+/* codex-portal-sidebar-collapse:end */

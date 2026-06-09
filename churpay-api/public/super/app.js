@@ -187,6 +187,7 @@
     sidebar: $("sidebar"),
     sidebarOverlay: $("sidebarOverlay"),
     sidebarToggleBtn: $("sidebarToggleBtn"),
+    sidebarCollapseBtn: $("sidebarCollapseBtn"),
 
     dashChurchSelect: $("dashChurchSelect"),
     dashFromInput: $("dashFromInput"),
@@ -1436,11 +1437,37 @@
     }, timeout);
   }
 
+  const SIDEBAR_COLLAPSED_KEY = "churpay.super.sidebarCollapsed";
+
   function setSidebarOpen(open) {
     if (!el.appView) return;
     el.appView.classList.toggle("sidebar-open", !!open);
     if (el.sidebarToggleBtn) {
       el.sidebarToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+  }
+
+  function setSidebarCollapsed(collapsed) {
+    if (!el.appView) return;
+    const next = !!collapsed;
+    el.appView.classList.toggle("sidebar-collapsed", next);
+    if (el.sidebarCollapseBtn) {
+      el.sidebarCollapseBtn.setAttribute("aria-pressed", next ? "true" : "false");
+      el.sidebarCollapseBtn.setAttribute("aria-label", next ? "Expand sidebar" : "Collapse sidebar");
+      el.sidebarCollapseBtn.title = next ? "Expand sidebar" : "Collapse sidebar";
+    }
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+    } catch (err) {
+      // Preference persistence is optional; the layout still works without storage.
+    }
+  }
+
+  function restoreSidebarCollapsed() {
+    try {
+      setSidebarCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1");
+    } catch (err) {
+      setSidebarCollapsed(false);
     }
   }
 
@@ -6024,6 +6051,10 @@
       setSidebarOpen(open);
     });
 
+    el.sidebarCollapseBtn?.addEventListener("click", () => {
+      setSidebarCollapsed(!el.appView.classList.contains("sidebar-collapsed"));
+    });
+
     el.sidebarOverlay?.addEventListener("click", () => setSidebarOpen(false));
 
     el.navTabs?.addEventListener("click", (event) => {
@@ -7060,6 +7091,7 @@
     if (!authed) return;
 
     el.appView.classList.remove("hidden");
+    restoreSidebarCollapsed();
 
     try {
       const parsed = pathToTab(window.location.pathname);
