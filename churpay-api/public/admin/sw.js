@@ -1,4 +1,4 @@
-const CACHE_NAME = "churpay-admin-v20260519projectpreview1";
+const CACHE_NAME = "churpay-admin-v20260609splashguard1";
 const ADMIN_SHELL_URL = "/admin/";
 
 self.addEventListener("install", (event) => {

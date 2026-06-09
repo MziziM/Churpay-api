@@ -54,7 +54,7 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
-        navigator.serviceWorker.register("/admin/sw.js?v=20260519projectpreview1", { scope: "/admin/" }).catch(function () {
+        navigator.serviceWorker.register("/admin/sw.js?v=20260609splashguard1", { scope: "/admin/" }).catch(function () {
           // Ignore service worker errors so admin login flow stays unaffected.
         });
       });
@@ -4413,6 +4413,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260609adminboot1"></script>
+  <script src="/admin/app.js?v=20260609splashguard1"></script>
 </body>
 </html>

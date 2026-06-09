@@ -6,6 +6,7 @@
   const LAST_ACTIVITY_KEY = "churpay.admin.lastActivityAt";
   const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
   const INACTIVITY_WARNING_BEFORE_MS = 60 * 1000;
+  const API_REQUEST_TIMEOUT_MS = 20000;
   const ACTIVITY_EVENTS = ["pointerdown", "click", "keydown", "touchstart", "input", "wheel"];
   const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";
   const STATEMENT_IMPORT_RULES_KEY = "churpay.admin.statementImportRules.v1";
@@ -2447,11 +2448,29 @@
       body = JSON.stringify(options.body);
     }
 
-    const res = await fetch(path, {
-      method: options.method || "GET",
-      headers,
-      body,
-    });
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller
+      ? window.setTimeout(() => controller.abort(), Number(options.timeoutMs || API_REQUEST_TIMEOUT_MS))
+      : null;
+
+    let res;
+    try {
+      res = await fetch(path, {
+        method: options.method || "GET",
+        headers,
+        body,
+        signal: controller?.signal,
+      });
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        const timeoutError = new Error("Request timed out. Please check your connection and try again.");
+        timeoutError.status = 408;
+        throw timeoutError;
+      }
+      throw err;
+    } finally {
+      if (timeoutId) window.clearTimeout(timeoutId);
+    }
 
     const text = await res.text();
     if (options.raw) {
