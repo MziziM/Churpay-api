@@ -38171,7 +38171,7 @@ router.post(
       const fullName = normalizePayrollText(req.body?.fullName, 180);
       const baseSalary = toCurrencyNumber(req.body?.baseSalary);
       const payTypeRaw = String(req.body?.payType || "MONTHLY").trim().toUpperCase();
-      const payType = ["MONTHLY", "HOURLY", "STIPEND"].includes(payTypeRaw) ? payTypeRaw : "MONTHLY";
+      const payType = ["MONTHLY", "HOURLY", "STIPEND", "HONORARIUM"].includes(payTypeRaw) ? payTypeRaw : "MONTHLY";
       if (!fullName) return res.status(400).json({ error: "Employee name is required." });
       if (!Number.isFinite(baseSalary) || baseSalary < 0) return res.status(400).json({ error: "Base salary must be zero or more." });
       const memberId = UUID_REGEX.test(String(req.body?.memberId || "").trim()) ? String(req.body.memberId).trim() : null;
@@ -38258,7 +38258,7 @@ router.patch(
       const statusRaw = String(req.body?.status || "ACTIVE").trim().toUpperCase();
       const status = statusRaw === "INACTIVE" ? "INACTIVE" : "ACTIVE";
       const payTypeRaw = String(req.body?.payType || "MONTHLY").trim().toUpperCase();
-      const payType = ["MONTHLY", "HOURLY", "STIPEND"].includes(payTypeRaw) ? payTypeRaw : "MONTHLY";
+      const payType = ["MONTHLY", "HOURLY", "STIPEND", "HONORARIUM"].includes(payTypeRaw) ? payTypeRaw : "MONTHLY";
       if (!fullName) return res.status(400).json({ error: "Employee name is required." });
       if (!Number.isFinite(baseSalary) || baseSalary < 0) return res.status(400).json({ error: "Base salary must be zero or more." });
       const before = await db.oneOrNone(`select * from church_payroll_employees where id=$1 and church_id=$2`, [employeeId, churchId]);

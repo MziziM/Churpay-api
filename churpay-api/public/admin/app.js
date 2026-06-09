@@ -6962,7 +6962,7 @@
           employees.map((row) => {
             const tr = document.createElement("tr");
             tr.appendChild(createTableCell(row.fullName || "Employee"));
-            tr.appendChild(createTableCell(row.roleTitle || row.payType || "-"));
+            tr.appendChild(createTableCell(row.roleTitle || labelizeToken(row.payType || "") || "-"));
             tr.appendChild(createTableCell(formatMoney(row.baseSalary || 0)));
             tr.appendChild(createTableCell(createPayrollStatusNode(row.status || "ACTIVE")));
             tr.appendChild(createTableCell([row.email, row.phone].filter(Boolean).join(" · ") || "-"));
