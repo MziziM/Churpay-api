@@ -19474,20 +19474,25 @@ html[data-theme="dark"] #appView {
 
   #appView.sidebar-collapsed .sidebar-logo {
     justify-content: center !important;
-    min-height: 54px !important;
-    padding: 4px 0 12px !important;
+    width: 100% !important;
+    min-height: 58px !important;
+    padding: 8px 0 12px !important;
   }
 
   #appView.sidebar-collapsed .sidebar-brand-lockup {
     justify-content: center !important;
+    width: 100% !important;
   }
 
   #appView.sidebar-collapsed .sidebar-wordmark-image {
-    width: 42px !important;
-    max-width: 42px !important;
-    height: 42px !important;
-    object-fit: cover !important;
-    object-position: left center !important;
+    content: url("/assets/brand/churpay-mark.png?v=20260609sidebarlogo1") !important;
+    width: 34px !important;
+    max-width: 34px !important;
+    height: 34px !important;
+    max-height: 34px !important;
+    object-fit: contain !important;
+    object-position: center center !important;
+    margin: 0 auto !important;
   }
 
   #appView.sidebar-collapsed .sidebar-divider {
