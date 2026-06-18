@@ -41,6 +41,7 @@ function isUniqueViolation(err) {
 export function shouldTrackExternalDonorIntent(intent) {
   const source = normalizeSource(intent?.source);
   const payerType = String(intent?.payer_type || "").trim().toLowerCase();
+  if (payerType === "anonymous" || payerType === "unattributed") return false;
   return EXTERNAL_DONOR_SOURCES.has(source) || EXTERNAL_DONOR_PAYER_TYPES.has(payerType);
 }
 
@@ -209,4 +210,3 @@ export async function upsertChurchDonor(
     throw err;
   }
 }
-

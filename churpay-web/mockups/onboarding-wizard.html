@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Churpay Onboarding Wizard Mockup</title>
+  <style>
+    :root {
+      --bg: #f4f4f3;
+      --paper: #ffffff;
+      --ink: #111111;
+      --soft: #9b9b9b;
+      --muted: #858585;
+      --line: rgba(17, 17, 17, 0.11);
+      --line-soft: rgba(17, 17, 17, 0.07);
+      --teal: #09A895;
+      --teal-dark: #087f73;
+      --teal-soft: #e3f6f3;
+      --teal-wash: #f0fbf9;
+      --radius: 24px;
+      --radius-sm: 14px;
+      --font: "Codec Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      letter-spacing: 0;
+    }
+
+    button, input, select { font: inherit; }
+
+    .page {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .stepper,
+    .card {
+      background: var(--paper);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 0 rgba(17, 17, 17, 0.025);
+    }
+
+    .stepper {
+      padding: 22px 27px 24px;
+    }
+
+    .stepper-title {
+      margin: 0 0 12px;
+      color: #a6a6a6;
+      font-size: 13px;
+      font-weight: 850;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      align-items: center;
+      color: #8f8f8f;
+      font-size: 14px;
+      font-weight: 750;
+    }
+
+    .step {
+      position: relative;
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+    }
+
+    .step:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      left: 74px;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: rgba(17, 17, 17, 0.11);
+    }
+
+    .step span {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      border-radius: 999px;
+      padding: 0 16px;
+      background: var(--paper);
+      white-space: nowrap;
+    }
+
+    .step.active span {
+      background: var(--teal);
+      color: #ffffff;
+      font-weight: 900;
+    }
+
+    .card {
+      padding: 26px 27px 22px;
+    }
+
+    .eyebrow {
+      margin: 0 0 5px;
+      color: #ababab;
+      font-size: 13px;
+      font-weight: 850;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, p { margin-top: 0; }
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.08;
+      font-weight: 950;
+    }
+
+    .lead {
+      margin: 4px 0 23px;
+      color: #8e8e8e;
+      font-size: 16px;
+      line-height: 1.25;
+      font-weight: 650;
+    }
+
+    .grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .grid.two { grid-template-columns: 1fr 1fr; }
+    .grid.three { grid-template-columns: 1fr 1fr 1fr; }
+
+    label {
+      display: block;
+      margin: 0 0 7px;
+      color: #7f7f7f;
+      font-size: 15px;
+      font-weight: 750;
+    }
+
+    .required { color: var(--teal); }
+
+    input, select {
+      width: 100%;
+      min-height: 54px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      color: var(--ink);
+      padding: 0 16px;
+      font-size: 16px;
+      font-weight: 750;
+      outline: none;
+      box-shadow: inset 0 0 0 1px rgba(17, 17, 17, 0.02);
+    }
+
+    input::placeholder { color: #b6b6b6; }
+    select { color: #b1b1b1; appearance: none; }
+
+    .join {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 11px 0 18px;
+      color: var(--teal-dark);
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .sq {
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--teal);
+      display: inline-block;
+      border-radius: 1px;
+      flex: none;
+    }
+
+    .faint-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-top: 24px;
+      min-height: 44px;
+    }
+
+    .faint-note {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #a2a2a2;
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    .faint-note .sq {
+      width: 10px;
+      height: 10px;
+      border-color: #b8b8b8;
+      border-width: 1.5px;
+    }
+
+    .ghost {
+      min-width: 145px;
+      min-height: 44px;
+      border: 1px solid rgba(17, 17, 17, 0.045);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.6);
+      color: rgba(17, 17, 17, 0.055);
+      font-size: 16px;
+      font-weight: 850;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      min-height: 29px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      padding: 0 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .chip.neutral {
+      background: #eeeeed;
+      color: #7b7b7b;
+    }
+
+    .uploads {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .upload,
+    .choice {
+      min-height: 74px;
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      align-items: center;
+      gap: 12px;
+      border: 1px dashed rgba(17, 17, 17, 0.18);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      padding: 14px 18px;
+    }
+
+    .upload.done,
+    .choice.active {
+      border-style: solid;
+      border-color: rgba(9, 168, 149, 0.55);
+      background: var(--teal-wash);
+    }
+
+    .upload strong,
+    .choice strong {
+      display: block;
+      font-size: 15px;
+      line-height: 1.15;
+      font-weight: 950;
+    }
+
+    .upload span,
+    .choice span {
+      display: block;
+      margin-top: 2px;
+      color: #9b9b9b;
+      font-size: 14px;
+      line-height: 1.2;
+      font-weight: 650;
+    }
+
+    .authority {
+      margin: 4px 0 8px;
+      color: #7f7f7f;
+      font-size: 15px;
+      font-weight: 750;
+    }
+
+    .choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .radio {
+      width: 21px;
+      height: 21px;
+      border-radius: 999px;
+      border: 1px solid rgba(17, 17, 17, 0.2);
+      display: inline-block;
+    }
+
+    .choice.active .radio {
+      border: 2px solid var(--teal);
+      box-shadow: inset 0 0 0 4px var(--teal-wash), inset 0 0 0 8px var(--teal);
+    }
+
+    .checks {
+      display: grid;
+      gap: 9px;
+      margin-top: 13px;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #777777;
+      font-size: 15px;
+      font-weight: 650;
+    }
+
+    .check .box {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: var(--teal);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+
+    .check .box::after {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border: 2px solid #ffffff;
+      border-top: 0;
+      border-left: 0;
+      transform: rotate(45deg) translate(-1px, -1px);
+    }
+
+    @media (max-width: 780px) {
+      .page { padding: 12px; }
+      .steps, .grid.two, .grid.three, .uploads, .choices { grid-template-columns: 1fr; }
+      .step:not(:last-child)::after { display: none; }
+      .faint-row { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="stepper">
+      <p class="stepper-title">Join Churpay - Step 1 of 5</p>
+      <div class="steps" aria-label="Onboarding progress">
+        <div class="step active"><span>1 Church</span></div>
+        <div class="step"><span>2 You</span></div>
+        <div class="step"><span>3 Get paid</span></div>
+        <div class="step"><span>4 Verify</span></div>
+        <div class="step"><span>5 Review</span></div>
+      </div>
+    </header>
+
+    <section class="card">
+      <p class="eyebrow">Step 1</p>
+      <h1>Tell us about your church</h1>
+      <p class="lead">Just the basics - we'll create your join code automatically.</p>
+
+      <div class="grid">
+        <div>
+          <label>Church name <span class="required">*</span></label>
+          <input value="Grace City Church" />
+        </div>
+      </div>
+
+      <div class="join"><span class="sq"></span><span>Your join code will be</span><strong>GRACECITY</strong></div>
+
+      <div class="grid">
+        <div>
+          <label>Street address <span class="required">*</span></label>
+          <input placeholder="123 Main Road" />
+        </div>
+      </div>
+
+      <div class="grid three" style="margin-top:14px;">
+        <div>
+          <label>City <span class="required">*</span></label>
+          <input placeholder="Johannesburg" />
+        </div>
+        <div>
+          <label>Province <span class="required">*</span></label>
+          <select><option>Gauteng</option></select>
+        </div>
+        <div>
+          <label>Postal code</label>
+          <input placeholder="2000" />
+        </div>
+      </div>
+
+      <div class="grid two" style="margin-top:14px;">
+        <div>
+          <label>Country</label>
+          <input value="South Africa" />
+        </div>
+        <div>
+          <label>Church size <span class="required">*</span></label>
+          <select><option>Select size</option></select>
+        </div>
+      </div>
+
+      <div class="faint-row">
+        <div class="faint-note"><span class="sq"></span><span>Secure &amp; FICA-compliant</span></div>
+        <button class="ghost">Continue</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <p class="eyebrow">Step 3</p>
+      <h1>Get paid</h1>
+      <p class="lead">Where Churpay settles the giving you collect. This is the heart of it.</p>
+
+      <div class="grid two">
+        <div>
+          <label>Bank <span class="required">*</span></label>
+          <select><option>Select bank</option></select>
+        </div>
+        <div>
+          <label>Account type</label>
+          <input value="Current" />
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:14px;">
+        <div>
+          <label>Account holder name <span class="required">*</span></label>
+          <input placeholder="As it appears on the bank account" />
+        </div>
+      </div>
+
+      <div class="grid two" style="margin-top:14px;">
+        <div>
+          <label>Account number <span class="required">*</span></label>
+          <input placeholder="000 000 0000" />
+        </div>
+        <div>
+          <label>Branch code <span class="required">*</span></label>
+          <input placeholder="250655" />
+        </div>
+      </div>
+
+      <label style="margin-top:16px;">Funds you'll launch with</label>
+      <div class="chips">
+        <span class="chip">General fund <span class="sq"></span></span>
+        <span class="chip">Tithe <span class="sq"></span></span>
+        <span class="chip neutral"><span class="sq" style="border-color:#888;"></span>Add fund</span>
+      </div>
+
+      <div class="faint-row">
+        <button class="ghost">Back</button>
+        <button class="ghost">Continue</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <p class="eyebrow">Step 4</p>
+      <h1>Verify your church</h1>
+      <p class="lead">South African law (FICA) requires these. Upload now or save and finish later.</p>
+
+      <div class="uploads">
+        <div class="upload done">
+          <span class="sq"></span>
+          <div><strong>CIPC registration</strong><span>grace-cipc.pdf - uploaded</span></div>
+        </div>
+        <div class="upload">
+          <span class="sq"></span>
+          <div><strong>Proof of bank account</strong><span>PDF or photo - &lt;3 months old</span></div>
+        </div>
+        <div class="upload">
+          <span class="sq"></span>
+          <div><strong>Representative ID</strong><span>ID / passport of signer</span></div>
+        </div>
+        <div class="upload">
+          <span class="sq"></span>
+          <div><strong>Proof of address</strong><span>Utility bill or lease</span></div>
+        </div>
+      </div>
+
+      <div class="authority">Your authority to act for the church <span class="required">*</span></div>
+      <div class="choices">
+        <div class="choice active">
+          <span class="radio"></span>
+          <div><strong>I'm listed on the registration</strong><span>CIPC names me as a director/officer</span></div>
+        </div>
+        <div class="choice">
+          <span class="radio"></span>
+          <div><strong>Authorized by resolution</strong><span>I'll upload a signed authorization letter</span></div>
+        </div>
+      </div>
+
+      <div class="checks">
+        <div class="check"><span class="box"></span><span>I confirm the bank proof is dated within the last 3 months.</span></div>
+        <div class="check"><span class="box"></span><span>I confirm I'm authorized to open this account on behalf of the church.</span></div>
+      </div>
+
+      <div class="faint-row">
+        <button class="ghost">Back</button>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="ghost">Save &amp; finish later</button>
+          <button class="ghost">Continue</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

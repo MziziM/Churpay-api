@@ -1520,6 +1520,17 @@ export async function applyPaymentEvent(event) {
         throw makeApplyError("No active fund configured for this church.", 409);
       }
 
+      const intentMetadata = parseJsonObject(intent.metadata);
+      const intentPayerType = normalize(intent.payer_type || "member").toLowerCase() || "member";
+      const metadataAnonymous = ["1", "true", "yes", "on"].includes(String(intentMetadata?.anonymous || "").trim().toLowerCase());
+      const isAnonymousIntent = intentPayerType === "anonymous" || metadataAnonymous;
+      const transactionPayerType = isAnonymousIntent ? "anonymous" : intent.payer_type || "member";
+      const transactionPayerName = isAnonymousIntent
+        ? normalize(intent.payer_name) || "Anonymous donor"
+        : intent.payer_name || intent.member_name || null;
+      const transactionPayerPhone = isAnonymousIntent ? null : intent.payer_phone || intent.member_phone || null;
+      const transactionPayerEmail = isAnonymousIntent ? null : intent.payer_email || null;
+
       let createdTransactionId = null;
       await t.none(
         `
@@ -1603,10 +1614,10 @@ export async function applyPaymentEvent(event) {
             amountGross,
             superadminCutAmount,
             superadminCutPct,
-            intent.payer_name || intent.member_name || null,
-            intent.payer_phone || intent.member_phone || null,
-            intent.payer_email || null,
-            intent.payer_type || "member",
+            transactionPayerName,
+            transactionPayerPhone,
+            transactionPayerEmail,
+            transactionPayerType,
             intent.m_payment_id,
             intent.channel || "app",
             provider,
@@ -1668,6 +1679,20 @@ export async function applyPaymentEvent(event) {
         );
       }
 
+      let privateMemberForIntent = null;
+      const privateMemberId = normalize(intentMetadata?.memberId);
+      if (UUID_REGEX.test(privateMemberId)) {
+        privateMemberForIntent = await t.oneOrNone(
+          `
+          select id, email, phone, full_name as "fullName"
+          from members
+          where id=$1
+          limit 1
+          `,
+          [privateMemberId]
+        );
+      }
+
       if (intent.recurring_giving_id) {
         const cycleNo = Math.max(1, Number(intent.recurring_cycle_no || 1));
         await t.none(
@@ -1715,8 +1740,8 @@ export async function applyPaymentEvent(event) {
       }
 
       if (intent.save_card_requested && payfastToken) {
-        const email = normalize(intent.payer_email);
-        const phone = normalize(intent.payer_phone || intent.member_phone);
+        const email = normalize(intent.payer_email || privateMemberForIntent?.email);
+        const phone = normalize(intent.payer_phone || privateMemberForIntent?.phone || intent.member_phone);
         if (email || phone) {
           await t.none(
             `
@@ -1745,8 +1770,8 @@ export async function applyPaymentEvent(event) {
         paystackAuthorization?.reusable &&
         paystackAuthorization?.authorizationCode
       ) {
-        const email = normalize(intent.payer_email || paystackAuthorization.email);
-        const phone = normalize(intent.payer_phone || intent.member_phone);
+        const email = normalize(intent.payer_email || privateMemberForIntent?.email || paystackAuthorization.email);
+        const phone = normalize(intent.payer_phone || privateMemberForIntent?.phone || intent.member_phone);
         if (email || phone) {
           await t.none(
             `
@@ -1913,7 +1938,12 @@ export async function applyPaymentEvent(event) {
               [email, phone, paystackAuthorization.authorizationCode]
             );
           } catch (methodErr) {
-            if (methodErr?.code !== "42P01" && methodErr?.code !== "42703") {
+            if (methodErr?.code === "23505") {
+              console.warn("[payment-events] saved Paystack card upsert skipped after unique conflict", {
+                intentId: intent.id,
+                constraint: methodErr?.constraint || null,
+              });
+            } else if (methodErr?.code !== "42P01" && methodErr?.code !== "42703") {
               throw methodErr;
             }
           }
@@ -1959,10 +1989,12 @@ export async function applyPaymentEvent(event) {
       const isEventTicketPayment =
         normalize(intent.source || parseEventTicketNote(intent.notes).source).toUpperCase() === CHURCH_EVENT_TICKET_SOURCE;
       if (createdTransactionId && !isGrowthSubscription && !isEventTicketPayment) {
-        const member = await findMemberByContactTx(t, intent.church_id, {
-          email: intent.payer_email,
-          phone: intent.payer_phone || intent.member_phone,
-        });
+        const member =
+          privateMemberForIntent ||
+          (await findMemberByContactTx(t, intent.church_id, {
+            email: intent.payer_email,
+            phone: intent.payer_phone || intent.member_phone,
+          }));
         if (member?.id) {
           const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
           const amountValue = toCurrencyNumber(intent.amount || 0);
@@ -1996,7 +2028,7 @@ export async function applyPaymentEvent(event) {
       if (createdTransactionId && intent.on_behalf_of_member_id) {
         const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
         const amountValue = toCurrencyNumber(intent.amount || 0);
-        const payerName = normalize(intent.payer_name) || "Someone";
+        const payerName = normalize(transactionPayerName) || "Someone";
         const fundName = isEventTicketPayment ? "Tickets" : normalize(fund?.name) || "a fund";
         result.requesterNotification = {
           memberId: intent.on_behalf_of_member_id,
@@ -2022,9 +2054,9 @@ export async function applyPaymentEvent(event) {
         if (staff.length) {
           const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
           const amountValue = toCurrencyNumber(intent.amount || 0);
-          const payerName = normalize(intent.payer_name || intent.member_name) || "Someone";
+          const payerName = normalize(transactionPayerName) || "Someone";
           const fundName = isEventTicketPayment ? "Tickets" : normalize(fund?.name) || "a fund";
-          const payerType = normalize(intent.payer_type || "member").toLowerCase();
+          const payerType = normalize(transactionPayerType || "member").toLowerCase();
 
           result.staffNotifications = staff.map((staffMember) => ({
             memberId: staffMember.id,
@@ -2051,8 +2083,8 @@ export async function applyPaymentEvent(event) {
       // ── Payment success notification email ──
       if (createdTransactionId && !isGrowthSubscription && !isEventTicketPayment) {
         try {
-          const memberEmail = normalize(intent.payer_email);
-          const memberName = normalize(intent.payer_name || intent.member_name);
+          const memberEmail = normalize(intent.payer_email || privateMemberForIntent?.email);
+          const memberName = normalize(privateMemberForIntent?.fullName || intent.payer_name || intent.member_name);
           const memberId = intent.on_behalf_of_member_id || null;
           const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
           const church = await t.oneOrNone("select name from churches where id=$1", [intent.church_id]);

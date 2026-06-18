@@ -28,8 +28,8 @@ function normalizeMode(value) {
 }
 
 const BRAND = {
-  navy: "#0f172a",
-  teal: "#0ea5b7",
+  ink: "#111111",
+  teal: "#09a895",
   amber: "#b45309",
 };
 
@@ -142,7 +142,7 @@ export function buildBookDemoCustomerEmail({
     notes: [...notesList, "We’ll email you once confirmed."],
     actionLabel: "Visit ChurPay",
     actionUrl: `${base}/`,
-    accent: BRAND.navy,
+    accent: BRAND.teal,
     webBaseUrl: base,
   });
 }
@@ -179,7 +179,7 @@ export function buildBookDemoAdminEmail({
     notes: normalize(notes) ? [normalize(notes)] : [],
     actionLabel: "Open ChurPay",
     actionUrl: `${normalizeWebBaseUrl(webBaseUrl)}/`,
-    accent: BRAND.navy,
+    accent: BRAND.teal,
     webBaseUrl,
   });
 }

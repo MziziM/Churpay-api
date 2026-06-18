@@ -8,7 +8,7 @@ These are the locked production brand assets for the admin and super portals.
 - `churpay-logo-light.png` (white wordmark fallback on dark surfaces)
 - `churpay-mark.png` (compact mark/favicon fallback)
 
-Do not reintroduce retired preview/logo sets such as `brand-final`, `brand-id`, or `vessel-*` source assets.
+Do not reintroduce retired preview/logo sets or experimental source assets.
 
 If you replace the PNG logo or mark assets, also regenerate these files in `public/`:
 

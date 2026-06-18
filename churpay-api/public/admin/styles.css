@@ -122,12 +122,12 @@
   --admin-table-cell-color: var(--text);
   --admin-table-cell-border: var(--border);
   --admin-table-row-alt: color-mix(in srgb, var(--panel-2) 84%, transparent);
-  --admin-table-row-hover: rgba(14, 165, 183, 0.1);
-  --admin-dark-page-bg: #08111e;
-  --admin-dark-surface: #101a2b;
-  --admin-dark-surface-elevated: #142033;
-  --admin-dark-surface-soft: #0d1626;
-  --admin-dark-surface-tint: #11232d;
+  --admin-table-row-hover: rgba(9, 168, 149, 0.1);
+  --admin-dark-page-bg: #000000;
+  --admin-dark-surface: #0E0F11;
+  --admin-dark-surface-elevated: #141518;
+  --admin-dark-surface-soft: #0E0F11;
+  --admin-dark-surface-tint: #111111;
   --admin-dark-text: #eef4fb;
   --admin-dark-text-muted: #a6b5c8;
   --admin-dark-text-soft: #8695aa;
@@ -317,7 +317,7 @@ img {
 }
 
 .toast.info {
-  border-color: rgba(14, 165, 183, 0.36);
+  border-color: rgba(9, 168, 149, 0.36);
 }
 
 .toast.success {
@@ -692,7 +692,7 @@ img {
 }
 
 .member-edit-dialog::backdrop {
-  background: radial-gradient(120% 120% at 50% 0%, rgba(14, 165, 183, 0.26), rgba(6, 10, 18, 0.72));
+  background: radial-gradient(120% 120% at 50% 0%, rgba(9, 168, 149, 0.26), rgba(6, 10, 18, 0.72));
   backdrop-filter: blur(6px);
 }
 
@@ -791,7 +791,7 @@ html[data-theme="light"] .member-edit-role-chip[data-role="accountant"] {
 }
 
 .super-form-dialog::backdrop {
-  background: radial-gradient(120% 120% at 50% 0%, rgba(14, 165, 183, 0.22), rgba(6, 10, 18, 0.74));
+  background: radial-gradient(120% 120% at 50% 0%, rgba(9, 168, 149, 0.22), rgba(6, 10, 18, 0.74));
   backdrop-filter: blur(6px);
 }
 
@@ -952,8 +952,8 @@ html[data-theme="light"] .member-edit-role-chip[data-role="accountant"] {
     radial-gradient(130% 95% at 0% 0%, color-mix(in srgb, var(--cp-teal, var(--primary)) 22%, transparent), transparent 62%),
     linear-gradient(
       160deg,
-      color-mix(in srgb, var(--cp-navy, #000000) 74%, #081628 26%) 0%,
-      color-mix(in srgb, var(--cp-navy, #000000) 52%, #071224 48%) 100%
+      color-mix(in srgb, var(--cp-ink, #000000) 74%, #111111 26%) 0%,
+      color-mix(in srgb, var(--cp-ink, #000000) 52%, #000000 48%) 100%
     );
   box-shadow: 0 22px 52px rgba(4, 14, 32, 0.54);
 }
@@ -990,13 +990,13 @@ html[data-theme="light"] .member-edit-role-chip[data-role="accountant"] {
   white-space: nowrap;
   width: 100%;
   border-color: color-mix(in srgb, var(--cp-teal, var(--primary)) 34%, var(--border));
-  background: color-mix(in srgb, var(--cp-navy, #000000) 52%, #071224 48%);
+  background: color-mix(in srgb, var(--cp-ink, #000000) 52%, #000000 48%);
   color: color-mix(in srgb, var(--text) 90%, var(--cp-teal, var(--primary)));
 }
 
 .member-actions-grid .btn:hover {
   border-color: color-mix(in srgb, var(--cp-teal, var(--primary)) 62%, white);
-  background: color-mix(in srgb, var(--cp-teal, var(--primary)) 16%, var(--cp-navy, #000000));
+  background: color-mix(in srgb, var(--cp-teal, var(--primary)) 16%, var(--cp-ink, #000000));
 }
 
 .member-actions-grid .btn.danger {
@@ -1015,22 +1015,22 @@ html[data-theme="light"] .member-edit-role-chip[data-role="accountant"] {
     radial-gradient(130% 95% at 0% 0%, color-mix(in srgb, var(--cp-teal, var(--primary)) 18%, transparent), transparent 62%),
     linear-gradient(
       160deg,
-      color-mix(in srgb, var(--cp-navy, #000000) 74%, #081628 26%) 0%,
-      color-mix(in srgb, var(--cp-navy, #000000) 52%, #071224 48%) 100%
+      color-mix(in srgb, var(--cp-ink, #000000) 74%, #111111 26%) 0%,
+      color-mix(in srgb, var(--cp-ink, #000000) 52%, #000000 48%) 100%
     );
 }
 
 .member-input-card input,
 .member-input-card select {
   border-color: color-mix(in srgb, var(--cp-teal, var(--primary)) 36%, var(--border));
-  background: color-mix(in srgb, var(--cp-navy, #000000) 46%, #071224 54%);
+  background: color-mix(in srgb, var(--cp-ink, #000000) 46%, #000000 54%);
 }
 
 html[data-theme="light"] .member-actions-card,
 html[data-theme="light"] .member-input-card {
-  border-color: rgba(14, 165, 183, 0.26);
+  border-color: rgba(9, 168, 149, 0.26);
   background:
-    radial-gradient(130% 100% at 0% 0%, rgba(14, 165, 183, 0.08), transparent 62%),
+    radial-gradient(130% 100% at 0% 0%, rgba(9, 168, 149, 0.08), transparent 62%),
     linear-gradient(180deg, #ffffff 0%, #FAFAF9 100%);
 }
 
@@ -1792,12 +1792,48 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   padding: 10px 12px;
   font-size: 13px;
   color: var(--text-soft);
-  background: rgba(14, 165, 183, 0.1);
+  background: rgba(9, 168, 149, 0.1);
 }
 
 .status-inline.error {
   border-color: rgba(248, 113, 113, 0.5);
   background: rgba(248, 113, 113, 0.1);
+}
+
+.church-paused-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px var(--space-5);
+  border-bottom: 1px solid rgba(185, 28, 28, 0.18);
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.church-paused-banner.hidden {
+  display: none !important;
+}
+
+.church-paused-banner-icon {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #dc2626;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.12);
+  flex: 0 0 auto;
+}
+
+.church-paused-banner strong {
+  display: inline-block;
+  margin-right: 8px;
+  color: #7f1d1d;
+}
+
+.church-paused-banner span {
+  color: #991b1b;
 }
 
 .content {
@@ -1831,8 +1867,8 @@ html[data-theme="light"] .nav-link.active .nav-count-badge {
   --admin-table-cell-border: var(--admin-color-border-row);
   --admin-table-row-alt: var(--admin-color-row-alt);
   --admin-table-row-hover: var(--admin-color-row-hover);
-  --home-accent: var(--cp-navy, #000000);
-  --home-accent-ink: color-mix(in srgb, var(--home-accent) 84%, #081628);
+  --home-accent: var(--cp-ink, #000000);
+  --home-accent-ink: color-mix(in srgb, var(--home-accent) 84%, #111111);
   --home-accent-soft: color-mix(in srgb, var(--home-accent) 7%, white);
   --home-accent-soft-strong: color-mix(in srgb, var(--home-accent) 12%, white);
   --home-accent-border: color-mix(in srgb, var(--home-accent) 16%, transparent);
@@ -5755,7 +5791,7 @@ html[data-theme="dark"] #panel-operations.church-life-shell .operations-child-so
 
 .compliance-item span {
   margin-top: 2px;
-  color: #667085;
+  color: #5f7189;
   font-size: 0.84rem;
   line-height: 1.35;
 }
@@ -6994,7 +7030,7 @@ html[data-theme="dark"] #panel-operations.church-life-shell .operations-child-so
 }
 
 :is(tbody tr:hover, .table tbody tr:hover) {
-  background: var(--admin-table-row-hover, rgba(14, 165, 183, 0.1));
+  background: var(--admin-table-row-hover, rgba(9, 168, 149, 0.1));
 }
 
 .actions-cell {
@@ -8681,7 +8717,7 @@ html[data-theme="dark"] :is(
 }
 
 html[data-theme="dark"] #panel-dashboard.home-panel {
-  --home-accent: color-mix(in srgb, var(--cp-navy, #000000) 82%, #000000);
+  --home-accent: color-mix(in srgb, var(--cp-ink, #000000) 82%, #000000);
   --home-accent-ink: #d9e6f5;
   --home-accent-soft: color-mix(in srgb, var(--home-accent) 28%, rgba(9, 17, 30, 0.9));
   --home-accent-soft-strong: color-mix(in srgb, var(--home-accent) 36%, rgba(9, 17, 30, 0.92));
@@ -9682,7 +9718,7 @@ html[data-theme="dark"] #panel-dashboard.home-panel .home-mini-stat {
 }
 
 
-/* codex-admin-vessel-lock:start — CORRECTED to Vessel identity */
+/* codex-admin-churpay-lock:start — CORRECTED to Churpay identity */
 :root,
 html[data-theme="light"],
 html[data-theme="dark"] {
@@ -10300,8 +10336,8 @@ tbody tr:hover {
   }
 }
 
-/* codex-admin-vessel-structure-refresh:start */
-.admin-vessel-section-kicker {
+/* codex-admin-churpay-structure-refresh:start */
+.admin-churpay-section-kicker {
   margin: 0 0 8px;
   color: var(--admin-color-text-label);
   font-size: 11px;
@@ -10310,8 +10346,8 @@ tbody tr:hover {
   text-transform: uppercase;
 }
 
-.admin-vessel-home-hero,
-.admin-vessel-shell-card {
+.admin-churpay-home-hero,
+.admin-churpay-shell-card {
   display: grid;
   gap: 22px;
   border: 1px solid var(--admin-surface-shell-border);
@@ -10321,8 +10357,8 @@ tbody tr:hover {
   padding: 28px;
 }
 
-.admin-vessel-home-copy h2,
-.admin-vessel-shell-card h2 {
+.admin-churpay-home-copy h2,
+.admin-churpay-shell-card h2 {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(30px, 3.6vw, 40px);
@@ -10330,7 +10366,7 @@ tbody tr:hover {
   letter-spacing: -0.04em;
 }
 
-.admin-vessel-home-summary {
+.admin-churpay-home-summary {
   max-width: 760px;
   margin: 0;
   color: var(--admin-color-text-muted);
@@ -10338,38 +10374,38 @@ tbody tr:hover {
   line-height: 1.6;
 }
 
-.admin-vessel-pill-row {
+.admin-churpay-pill-row {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
 }
 
-.admin-vessel-pill-row .workspace-tab,
+.admin-churpay-pill-row .workspace-tab,
 .finance-tool-grid .workspace-tab {
   min-width: 0;
   padding-inline: 18px;
 }
 
-.admin-vessel-stat-grid {
+.admin-churpay-stat-grid {
   margin-top: 20px;
 }
 
-.admin-vessel-stat-grid .stat-card p {
+.admin-churpay-stat-grid .stat-card p {
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-.admin-vessel-action-card {
+.admin-churpay-action-card {
   margin-top: 20px;
 }
 
-.admin-vessel-action-grid {
+.admin-churpay-action-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 
-.admin-vessel-action-grid .home-action-card {
+.admin-churpay-action-grid .home-action-card {
   min-height: 144px;
   justify-content: flex-start;
   text-align: left;
@@ -10377,7 +10413,7 @@ tbody tr:hover {
   padding: 22px;
 }
 
-.admin-vessel-action-grid .home-action-copy strong {
+.admin-churpay-action-grid .home-action-copy strong {
   display: block;
   margin-bottom: 8px;
   font-family: var(--font-display);
@@ -10385,19 +10421,19 @@ tbody tr:hover {
   letter-spacing: -0.03em;
 }
 
-.admin-vessel-action-grid .home-action-copy p {
+.admin-churpay-action-grid .home-action-copy p {
   margin: 0;
   color: var(--admin-color-text-muted);
   line-height: 1.55;
 }
 
-.admin-vessel-home-tables,
+.admin-churpay-home-tables,
 .finance-detail-grid,
 .finance-ops-grid {
   margin-top: 20px;
 }
 
-.admin-vessel-inline-select {
+.admin-churpay-inline-select {
   max-width: 220px;
 }
 
@@ -10468,22 +10504,22 @@ tbody tr:hover {
 }
 
 @media (max-width: 900px) {
-  .admin-vessel-action-grid,
+  .admin-churpay-action-grid,
   #operationsViewOverview .operations-overview-action-grid {
     grid-template-columns: 1fr;
   }
 
-  .admin-vessel-home-hero,
-  .admin-vessel-shell-card {
+  .admin-churpay-home-hero,
+  .admin-churpay-shell-card {
     padding: 22px;
   }
 }
-/* codex-admin-vessel-structure-refresh:end */
+/* codex-admin-churpay-structure-refresh:end */
 
-/* codex-admin-vessel-lock:end */
+/* codex-admin-churpay-lock:end */
 
 
-/* codex-admin-vessel-sample-lock:start */
+/* codex-admin-churpay-sample-lock:start */
 #appView .sidebar,
 #appView .sb {
   background: #000000 !important;
@@ -10650,7 +10686,7 @@ tbody tr:hover {
   color: #FAFAF9 !important;
   border-color: transparent !important;
 }
-/* codex-admin-vessel-sample-lock:end */
+/* codex-admin-churpay-sample-lock:end */
 
 /* codex-admin-home-sample-lock:start */
 #panel-dashboard.home-panel {
@@ -10659,7 +10695,7 @@ tbody tr:hover {
   gap: 18px;
 }
 
-#panel-dashboard.home-panel .admin-vessel-home-hero {
+#panel-dashboard.home-panel .admin-churpay-home-hero {
   position: relative;
   overflow: hidden;
   display: block;
@@ -10670,7 +10706,7 @@ tbody tr:hover {
   box-shadow: none;
 }
 
-#panel-dashboard.home-panel .admin-vessel-home-hero::after {
+#panel-dashboard.home-panel .admin-churpay-home-hero::after {
   content: "";
   position: absolute;
   right: -40px;
@@ -10681,7 +10717,7 @@ tbody tr:hover {
   pointer-events: none;
 }
 
-#panel-dashboard.home-panel .admin-vessel-section-kicker {
+#panel-dashboard.home-panel .admin-churpay-section-kicker {
   margin: 0 0 6px;
   font-size: 10px;
   font-weight: 600;
@@ -10689,7 +10725,7 @@ tbody tr:hover {
   color: rgba(10, 10, 10, 0.28);
 }
 
-#panel-dashboard.home-panel .admin-vessel-home-copy h2 {
+#panel-dashboard.home-panel .admin-churpay-home-copy h2 {
   margin: 0 0 6px;
   max-width: 640px;
   font-family: var(--font-display);
@@ -10700,7 +10736,7 @@ tbody tr:hover {
   color: #000000;
 }
 
-#panel-dashboard.home-panel .admin-vessel-home-summary {
+#panel-dashboard.home-panel .admin-churpay-home-summary {
   max-width: 400px;
   margin: 0;
   font-size: 13px;
@@ -10708,12 +10744,12 @@ tbody tr:hover {
   color: rgba(10, 10, 10, 0.45);
 }
 
-#panel-dashboard.home-panel .admin-vessel-pill-row {
+#panel-dashboard.home-panel .admin-churpay-pill-row {
   margin-top: 12px;
   gap: 8px;
 }
 
-#panel-dashboard.home-panel .admin-vessel-pill-row .workspace-tab {
+#panel-dashboard.home-panel .admin-churpay-pill-row .workspace-tab {
   min-height: auto;
   padding: 6px 14px;
   border-radius: 999px;
@@ -10725,19 +10761,19 @@ tbody tr:hover {
   box-shadow: none;
 }
 
-#panel-dashboard.home-panel .admin-vessel-pill-row .workspace-tab:hover {
+#panel-dashboard.home-panel .admin-churpay-pill-row .workspace-tab:hover {
   background: rgba(9, 168, 149, 0.07);
   color: #09A895;
 }
 
-#panel-dashboard.home-panel .admin-vessel-stat-grid {
+#panel-dashboard.home-panel .admin-churpay-stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin: 0;
 }
 
-#panel-dashboard.home-panel .admin-vessel-stat-grid .stat-card {
+#panel-dashboard.home-panel .admin-churpay-stat-grid .stat-card {
   border: 1px solid rgba(10, 10, 10, 0.06);
   border-radius: 16px;
   background: #FFFFFF;
@@ -10745,7 +10781,7 @@ tbody tr:hover {
   box-shadow: none;
 }
 
-#panel-dashboard.home-panel .admin-vessel-stat-grid .stat-card p {
+#panel-dashboard.home-panel .admin-churpay-stat-grid .stat-card p {
   margin: 0;
   font-size: 10px;
   font-weight: 600;
@@ -10754,7 +10790,7 @@ tbody tr:hover {
   color: rgba(10, 10, 10, 0.35);
 }
 
-#panel-dashboard.home-panel .admin-vessel-stat-grid .stat-card h3 {
+#panel-dashboard.home-panel .admin-churpay-stat-grid .stat-card h3 {
   margin: 3px 0 0;
   font-family: var(--font-display);
   font-size: 22px;
@@ -10763,18 +10799,18 @@ tbody tr:hover {
   color: #000000;
 }
 
-#panel-dashboard.home-panel .admin-vessel-stat-grid .stat-card:first-child h3 {
+#panel-dashboard.home-panel .admin-churpay-stat-grid .stat-card:first-child h3 {
   color: #09A895;
 }
 
-#panel-dashboard.home-panel .admin-vessel-action-grid {
+#panel-dashboard.home-panel .admin-churpay-action-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 0;
 }
 
-#panel-dashboard.home-panel .admin-vessel-action-grid .home-action-card {
+#panel-dashboard.home-panel .admin-churpay-action-grid .home-action-card {
   min-height: 0;
   padding: 18px;
   border-radius: 16px;
@@ -10784,15 +10820,15 @@ tbody tr:hover {
   transform: none;
 }
 
-#panel-dashboard.home-panel .admin-vessel-action-grid .home-action-card:hover,
-#panel-dashboard.home-panel .admin-vessel-action-grid .home-action-card:active {
+#panel-dashboard.home-panel .admin-churpay-action-grid .home-action-card:hover,
+#panel-dashboard.home-panel .admin-churpay-action-grid .home-action-card:active {
   transform: none;
   background: #FFFFFF;
   box-shadow: none;
   border-color: rgba(10, 10, 10, 0.06);
 }
 
-#panel-dashboard.home-panel .admin-vessel-action-grid .home-action-copy strong {
+#panel-dashboard.home-panel .admin-churpay-action-grid .home-action-copy strong {
   display: block;
   margin-bottom: 3px;
   font-family: var(--font-display);
@@ -10802,14 +10838,14 @@ tbody tr:hover {
   color: #000000;
 }
 
-#panel-dashboard.home-panel .admin-vessel-action-grid .home-action-copy p {
+#panel-dashboard.home-panel .admin-churpay-action-grid .home-action-copy p {
   margin: 0;
   font-size: 11px;
   line-height: 1.4;
   color: rgba(10, 10, 10, 0.38);
 }
 
-#panel-dashboard.home-panel .admin-vessel-home-table-grid {
+#panel-dashboard.home-panel .admin-churpay-home-table-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
@@ -10890,7 +10926,7 @@ tbody tr:hover {
   gap: 16px;
 }
 
-#panel-dashboard.home-panel .admin-vessel-section-kicker {
+#panel-dashboard.home-panel .admin-churpay-section-kicker {
   display: none;
 }
 
@@ -10952,7 +10988,7 @@ tbody tr:hover {
   color: rgba(10, 10, 10, 0.45);
 }
 
-#panel-finance.finance-panel .finance-hero-copy .admin-vessel-pill-row {
+#panel-finance.finance-panel .finance-hero-copy .admin-churpay-pill-row {
   margin-top: 12px;
   gap: 8px;
 }
@@ -11720,7 +11756,7 @@ td.is-negative {
   border-bottom: 0;
 }
 
-#panel-operations .operations-shell-header .admin-vessel-section-kicker {
+#panel-operations .operations-shell-header .admin-churpay-section-kicker {
   margin: 0 0 2px;
   font-size: 10px;
   font-weight: 600;
@@ -13106,6 +13142,186 @@ html[data-theme="dark"] .document-preview-frame {
   background: rgba(255,255,255,0.02);
 }
 
+#panel-onboarding .super-workspace-table-wrap {
+  overflow-x: auto !important;
+}
+
+#panel-onboarding .super-workspace-table-wrap table {
+  min-width: 1120px;
+}
+
+#panel-onboarding .super-workspace-table-wrap th:last-child,
+#panel-onboarding .super-workspace-table-wrap td:last-child {
+  min-width: 132px;
+}
+
+#panel-onboarding .actions-cell {
+  align-items: flex-start;
+  gap: 6px;
+}
+
+#panel-onboarding .actions-cell .btn {
+  min-width: 58px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+#panel-onboarding .onboarding-detail-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.42fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.06);
+  margin: 0 !important;
+}
+
+#panel-onboarding .onboarding-detail-label {
+  color: rgba(10, 10, 10, 0.5);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+#panel-onboarding .onboarding-detail-value {
+  color: #000000;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#documentPreviewDialog.confirm-dialog-wide .confirm-card {
+  width: min(1100px, calc(100vw - 32px)) !important;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+#documentPreviewDialog .document-preview-frame {
+  min-height: min(70vh, 760px);
+}
+
+#onboardingDetailDialog.onboarding-detail-dialog .onboarding-detail-dialog-card {
+  width: min(1120px, calc(100vw - 32px)) !important;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+#onboardingDetailDialog .dialog-head {
+  align-items: flex-start;
+}
+
+#onboardingDetailDialog .dialog-head h3 {
+  margin: 0 0 6px;
+}
+
+#onboardingDetailDialog .onboarding-detail-dialog-grid {
+  gap: 14px;
+  margin-top: 14px;
+}
+
+#onboardingDetailDialog .super-workspace-section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--admin-surface-card-border, rgba(10, 10, 10, 0.08));
+  border-radius: 18px;
+  background: var(--admin-surface-card-bg, rgba(10, 10, 10, 0.02));
+}
+
+#onboardingDetailDialog .super-workspace-subtitle {
+  margin: 0 0 12px;
+  color: var(--admin-color-text-strong, #000000);
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+#onboardingDetailDialog .onboarding-detail-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.42fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.06);
+  margin: 0 !important;
+}
+
+#onboardingDetailDialog .onboarding-detail-label {
+  color: rgba(10, 10, 10, 0.5);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+#onboardingDetailDialog .onboarding-detail-value {
+  color: #000000;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#onboardingDetailDialog .onboarding-detail-dialog-actions {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(10, 10, 10, 0.06);
+}
+
+#onboardingDetailDialog .super-workspace-action-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+html[data-theme="dark"] #onboardingDetailDialog .super-workspace-section {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+html[data-theme="dark"] #onboardingDetailDialog .super-workspace-subtitle,
+html[data-theme="dark"] #onboardingDetailDialog .onboarding-detail-value {
+  color: #ffffff;
+}
+
+html[data-theme="dark"] #onboardingDetailDialog .onboarding-detail-row,
+html[data-theme="dark"] #onboardingDetailDialog .onboarding-detail-dialog-actions {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] #onboardingDetailDialog .onboarding-detail-label {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+html[data-theme="dark"] #panel-onboarding .onboarding-detail-row {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] #panel-onboarding .onboarding-detail-label {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+html[data-theme="dark"] #panel-onboarding .onboarding-detail-value {
+  color: #ffffff;
+}
+
+@media (max-width: 720px) {
+  #panel-onboarding .super-workspace-table-wrap table {
+    min-width: 980px;
+  }
+
+  #panel-onboarding .onboarding-detail-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  #onboardingDetailDialog.onboarding-detail-dialog .onboarding-detail-dialog-card {
+    width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 20px);
+  }
+
+  #onboardingDetailDialog .onboarding-detail-dialog-grid,
+  #onboardingDetailDialog .onboarding-detail-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 .super-invite-result {
   display: none;
   padding: 14px 16px;
@@ -13805,20 +14021,20 @@ html[data-theme="light"] .sidebar-wordmark-image,
 }
 
 .workspace-tab-strip,
-.admin-vessel-pill-row,
+.admin-churpay-pill-row,
 #panel-finance.finance-panel .finance-tool-grid,
 #panel-operations .operations-shell-tabs,
 #panel-operations.church-life-shell .operations-shell-tabs,
-#panel-dashboard.home-panel .admin-vessel-pill-row,
-#panel-finance.finance-panel .finance-hero-copy .admin-vessel-pill-row {
+#panel-dashboard.home-panel .admin-churpay-pill-row,
+#panel-finance.finance-panel .finance-hero-copy .admin-churpay-pill-row {
   background: var(--admin-color-surface-muted) !important;
   border: 1px solid var(--admin-color-border-soft) !important;
   border-radius: 20px !important;
   box-shadow: none !important;
 }
 
-#panel-dashboard.home-panel .admin-vessel-pill-row,
-#panel-finance.finance-panel .finance-hero-copy .admin-vessel-pill-row {
+#panel-dashboard.home-panel .admin-churpay-pill-row,
+#panel-finance.finance-panel .finance-hero-copy .admin-churpay-pill-row {
   width: fit-content !important;
   max-width: 100% !important;
   padding: 0 !important;
@@ -13828,7 +14044,7 @@ html[data-theme="light"] .sidebar-wordmark-image,
 }
 
 .workspace-tab-strip .workspace-tab,
-.admin-vessel-pill-row .workspace-tab,
+.admin-churpay-pill-row .workspace-tab,
 .finance-tool-grid .workspace-tab,
 #panel-operations .operations-shell-tabs .workspace-tab {
   min-height: 44px !important;
@@ -13842,8 +14058,8 @@ html[data-theme="light"] .sidebar-wordmark-image,
 
 .workspace-tab-strip .workspace-tab:hover,
 .workspace-tab-strip .workspace-tab.is-active,
-.admin-vessel-pill-row .workspace-tab:hover,
-.admin-vessel-pill-row .workspace-tab.is-active,
+.admin-churpay-pill-row .workspace-tab:hover,
+.admin-churpay-pill-row .workspace-tab.is-active,
 .finance-tool-grid .workspace-tab:hover,
 .finance-tool-grid .workspace-tab.is-active,
 #panel-operations .operations-shell-tabs .workspace-tab:hover,
@@ -13882,7 +14098,7 @@ html[data-theme="light"] .sidebar-wordmark-image,
 }
 
 html[data-theme="dark"] .workspace-tab-strip .workspace-tab,
-html[data-theme="dark"] .admin-vessel-pill-row .workspace-tab,
+html[data-theme="dark"] .admin-churpay-pill-row .workspace-tab,
 html[data-theme="dark"] .finance-tool-grid .workspace-tab,
 html[data-theme="dark"] #panel-operations .operations-shell-tabs .workspace-tab {
   background: #0d0d0d !important;
@@ -14885,7 +15101,7 @@ html[data-theme="dark"] .super-workspace-panel button.ghost {
 
 /* codex-button-language-unify:start */
 .workspace-tab-strip .workspace-tab,
-.admin-vessel-pill-row .workspace-tab,
+.admin-churpay-pill-row .workspace-tab,
 .finance-tool-grid .workspace-tab,
 .admin-finance-subnav .workspace-tab,
 #appView #panel-operations .operations-shell-tabs .workspace-tab,
@@ -14909,8 +15125,8 @@ html[data-theme="dark"] .super-workspace-panel button.ghost {
 
 .workspace-tab-strip .workspace-tab:hover,
 .workspace-tab-strip .workspace-tab:focus-visible,
-.admin-vessel-pill-row .workspace-tab:hover,
-.admin-vessel-pill-row .workspace-tab:focus-visible,
+.admin-churpay-pill-row .workspace-tab:hover,
+.admin-churpay-pill-row .workspace-tab:focus-visible,
 .finance-tool-grid .workspace-tab:hover,
 .finance-tool-grid .workspace-tab:focus-visible,
 .admin-finance-subnav .workspace-tab:hover,
@@ -14929,8 +15145,8 @@ html[data-theme="dark"] .super-workspace-panel button.ghost {
 
 .workspace-tab-strip .workspace-tab.is-active,
 .workspace-tab-strip .workspace-tab.a,
-.admin-vessel-pill-row .workspace-tab.is-active,
-.admin-vessel-pill-row .workspace-tab.a,
+.admin-churpay-pill-row .workspace-tab.is-active,
+.admin-churpay-pill-row .workspace-tab.a,
 .finance-tool-grid .workspace-tab.is-active,
 .finance-tool-grid .workspace-tab.a,
 .admin-finance-subnav .workspace-tab.is-active,
@@ -14965,7 +15181,7 @@ html[data-theme="dark"] .super-workspace-panel button.ghost {
 }
 
 html[data-theme="dark"] .workspace-tab-strip .workspace-tab,
-html[data-theme="dark"] .admin-vessel-pill-row .workspace-tab,
+html[data-theme="dark"] .admin-churpay-pill-row .workspace-tab,
 html[data-theme="dark"] .finance-tool-grid .workspace-tab,
 html[data-theme="dark"] .admin-finance-subnav .workspace-tab,
 html[data-theme="dark"] #appView #panel-operations .operations-shell-tabs .workspace-tab,
@@ -14978,8 +15194,8 @@ html[data-theme="dark"] .btn-ghost {
 
 html[data-theme="dark"] .workspace-tab-strip .workspace-tab.is-active,
 html[data-theme="dark"] .workspace-tab-strip .workspace-tab.a,
-html[data-theme="dark"] .admin-vessel-pill-row .workspace-tab.is-active,
-html[data-theme="dark"] .admin-vessel-pill-row .workspace-tab.a,
+html[data-theme="dark"] .admin-churpay-pill-row .workspace-tab.is-active,
+html[data-theme="dark"] .admin-churpay-pill-row .workspace-tab.a,
 html[data-theme="dark"] .finance-tool-grid .workspace-tab.is-active,
 html[data-theme="dark"] .finance-tool-grid .workspace-tab.a,
 html[data-theme="dark"] .admin-finance-subnav .workspace-tab.is-active,
@@ -15534,7 +15750,7 @@ html[data-theme="dark"] #appView :is(
   #panel-members.people-panel .people-intro-card.admin-tab-hero-card,
   #panel-operations .operations-shell-card,
   #panel-settings .settings-hero-card.admin-tab-hero-card
-) .admin-vessel-section-kicker {
+) .admin-churpay-section-kicker {
   display: block !important;
   margin: 0 0 6px !important;
   padding: 0 !important;
@@ -15699,7 +15915,7 @@ html[data-theme="dark"] #appView :is(
   #panel-members.people-panel .people-intro-card.admin-tab-hero-card,
   #panel-operations .operations-shell-card,
   #panel-settings .settings-hero-card.admin-tab-hero-card
-) .admin-vessel-section-kicker,
+) .admin-churpay-section-kicker,
 html[data-theme="dark"] #appView :is(
   #panel-finance.finance-panel .finance-hero-copy h2,
   #panel-transactions.admin-finance-workspace-panel .super-workspace-header h2,
@@ -18558,7 +18774,7 @@ html[data-theme="dark"] .sidebar-wordmark-image,
   #panel-funds,
   #panel-budget,
   #panel-qr
-).admin-finance-workspace-panel :is(.super-workspace-chip, .admin-vessel-section-kicker) {
+).admin-finance-workspace-panel :is(.super-workspace-chip, .admin-churpay-section-kicker) {
   display: block !important;
   width: auto !important;
   margin: 0 0 6px !important;
@@ -18837,7 +19053,7 @@ html[data-theme="dark"] .sidebar-wordmark-image,
   .home-table-card,
   .stat-card,
   .admin-tab-hero-card,
-  .admin-vessel-shell-card,
+  .admin-churpay-shell-card,
   .super-workspace-shell-card,
   .super-workspace-surface-card,
   .operations-shell-card,
@@ -18962,7 +19178,7 @@ html[data-theme="dark"] .sidebar-wordmark-image,
 }
 
 #appView :is(
-  .admin-vessel-shell-card h2,
+  .admin-churpay-shell-card h2,
   .super-workspace-header h2,
   .operations-shell-header h2,
   .operations-overview-focus-card h2,
@@ -18993,7 +19209,7 @@ html[data-theme="dark"] .sidebar-wordmark-image,
   letter-spacing: 0 !important;
 }
 
-#appView :is(.admin-vessel-section-kicker, .super-workspace-chip, .field > span, label.field > span) {
+#appView :is(.admin-churpay-section-kicker, .super-workspace-chip, .field > span, label.field > span) {
   color: var(--admin-block-label) !important;
   font-family: var(--font-body) !important;
   font-size: 10px !important;

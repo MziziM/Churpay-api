@@ -51,6 +51,8 @@ Environment:
 Optional overrides:
   ONBOARDING_ENABLED      Override mode default (0|1)
   REQUIRE_MEMBER_LOGIN    Override mode default (0|1)
+  SKIP_PUBLIC_GIVING      1 to skip only provider-backed public giving intent
+  SKIP_PROVIDER_CHECKOUTS 1 to skip provider-backed checkout creation checks
 EOF
 }
 
@@ -305,6 +307,8 @@ echo "[gate] base_url=${BASE_URL}"
 echo "[gate] mode=${MODE}"
 echo "[gate] onboarding_enabled=${ONBOARDING_ENABLED}"
 echo "[gate] require_member_login=${REQUIRE_MEMBER_LOGIN}"
+echo "[gate] skip_public_giving=${SKIP_PUBLIC_GIVING:-0}"
+echo "[gate] skip_provider_checkouts=${SKIP_PROVIDER_CHECKOUTS:-${SKIP_PUBLIC_GIVING:-0}}"
 echo "[gate] run_ticket_e2e=${RUN_TICKET_E2E}"
 echo "[gate] admin_token_file=${ADMIN_TOKEN_FILE}"
 echo "[gate] member_token_file=${MEMBER_TOKEN_FILE}"
@@ -331,6 +335,8 @@ echo "== 2) Core platform smoke =="
 BASE_URL="${BASE_URL}" \
 ONBOARDING_ENABLED="${ONBOARDING_ENABLED}" \
 REQUIRE_MEMBER_LOGIN="${REQUIRE_MEMBER_LOGIN}" \
+SKIP_PUBLIC_GIVING="${SKIP_PUBLIC_GIVING:-0}" \
+SKIP_PROVIDER_CHECKOUTS="${SKIP_PROVIDER_CHECKOUTS:-${SKIP_PUBLIC_GIVING:-0}}" \
 ADMIN_IDENTIFIER="${ADMIN_IDENTIFIER:-}" \
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-}" \
 ADMIN_OTP="${ADMIN_OTP:-}" \

@@ -36,6 +36,7 @@ const MAX_JOB_CV_BYTES = 8 * 1024 * 1024;
 const ONBOARDING_JSON_LIMIT = String(process.env.ONBOARDING_JSON_LIMIT || "50mb");
 const onboardingJsonParser = express.json({ limit: ONBOARDING_JSON_LIMIT });
 const DEFAULT_BOOK_DEMO_NOTIFY_EMAIL = "super@churpay.com";
+const DEFAULT_ONBOARDING_NOTIFY_EMAILS = ["super@churpay.com", "support@churpay.com"];
 const BOOK_DEMO_ACTIVE_STATUSES = new Set(["BOOKED", "CONFIRMED"]);
 const ONBOARDING_SUBSCRIPTION_PLAN_CODES = new Set([
   "STARTER_FREE",
@@ -366,6 +367,88 @@ function resolveBookDemoRecipients() {
   return [...recipients];
 }
 
+function parseNotificationEmailList(value) {
+  const seen = new Set();
+  return String(value || "")
+    .split(/[,\s;]+/g)
+    .map((item) => validateEmail(item))
+    .filter(Boolean)
+    .filter((item) => {
+      if (seen.has(item)) return false;
+      seen.add(item);
+      return true;
+    });
+}
+
+function resolveOnboardingNotificationRecipients() {
+  return parseNotificationEmailList(
+    [
+      process.env.ONBOARDING_NOTIFICATION_EMAILS,
+      process.env.CHURPAY_ONBOARDING_NOTIFICATION_EMAILS,
+      process.env.SUPER_ADMIN_EMAIL,
+      process.env.SUPPORT_EMAIL,
+      ...DEFAULT_ONBOARDING_NOTIFY_EMAILS,
+    ]
+      .filter(Boolean)
+      .join(",")
+  );
+}
+
+async function sendChurchOnboardingInternalNotification({
+  requestId,
+  churchName,
+  requestedJoinCode,
+  adminFullName,
+  adminEmail,
+  adminPhone,
+  churchSizeCategory,
+  subscriptionPlanCode,
+  paystackConnectRequested,
+  settlementBankName,
+  settlementAccountNumber,
+} = {}) {
+  const recipients = resolveOnboardingNotificationRecipients();
+  if (!recipients.length) return { ok: false, skipped: true, reason: "no_recipients" };
+
+  const actionUrl = `${normalizeApiBaseUrl()}/super/onboarding`;
+  const mail = buildBrandedInfoEmail({
+    subject: `New Churpay onboarding: ${churchName || "Church"}`,
+    recipientName: "Churpay team",
+    headline: "New Church Onboarding",
+    intro: `${churchName || "A church"} submitted onboarding and is waiting for admin email verification.`,
+    statusPill: "NEW ONBOARDING",
+    details: [
+      ["Church", churchName || "Church"],
+      requestedJoinCode ? ["Requested join code", requestedJoinCode] : null,
+      ["Request ID", String(requestId || "").trim()],
+      adminFullName ? ["Admin", adminFullName] : null,
+      adminEmail ? ["Admin email", adminEmail] : null,
+      adminPhone ? ["Admin phone", adminPhone] : null,
+      onboardingChurchSizeCategoryLabel(churchSizeCategory)
+        ? ["Church size", onboardingChurchSizeCategoryLabel(churchSizeCategory)]
+        : null,
+      ["Selected plan", onboardingSubscriptionPlanLabel(subscriptionPlanCode)],
+      ["Payment setup", paystackConnectRequested ? "Direct settlement requested" : "Not requested"],
+      paystackConnectRequested && settlementBankName ? ["Settlement bank", settlementBankName] : null,
+      paystackConnectRequested && settlementAccountNumber ? ["Account last 4", String(settlementAccountNumber).slice(-4)] : null,
+      ["Admin email status", "Verification pending"],
+    ].filter(Boolean),
+    notes: ["Open Super Onboarding to monitor verification, FICA documents, bank proof, and approval readiness."],
+    actionLabel: "Open Super Onboarding",
+    actionUrl,
+    webBaseUrl: normalizeWebBaseUrl(),
+  });
+
+  const deliveries = await Promise.allSettled(recipients.map((to) => sendEmail({ to, ...mail })));
+  const failed = deliveries.filter((result) => result.status === "rejected");
+  if (failed.length) {
+    failed.forEach((result) => {
+      console.error("[public/church-onboarding] internal notification failed", result.reason?.message || result.reason);
+    });
+  }
+  return { ok: failed.length === 0, recipients, failed: failed.length };
+}
+
 function normalizeAccountNumber(value) {
   const raw = normalize(value).replace(/\s+/g, "");
   const digits = raw.replace(/[^0-9]/g, "");
@@ -406,6 +489,25 @@ function parseBool(value, fallback = false) {
   return ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
 }
 
+function decodeBase64Strict(value, errorMessage) {
+  const base64 = normalize(value).replace(/\s+/g, "");
+  if (!base64) return { buffer: null };
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length % 4 === 1) {
+    return { error: errorMessage };
+  }
+  const firstPad = base64.indexOf("=");
+  if (firstPad !== -1 && !/^=+$/.test(base64.slice(firstPad))) {
+    return { error: errorMessage };
+  }
+
+  const buffer = Buffer.from(base64, "base64");
+  if (!buffer?.length) return { buffer: null };
+  if (buffer.toString("base64").replace(/=+$/, "") !== base64.replace(/=+$/, "")) {
+    return { error: errorMessage };
+  }
+  return { buffer };
+}
+
 function parseUploadedDocument(raw, fallbackName) {
   if (!raw) return null;
 
@@ -430,23 +532,21 @@ function parseUploadedDocument(raw, fallbackName) {
 
   if (!base64) return null;
 
-  try {
-    const buffer = Buffer.from(base64, "base64");
-    if (!buffer?.length) return null;
-    if (buffer.length > MAX_ONBOARDING_DOC_BYTES) {
-      return { error: `Each document must be ${Math.round(MAX_ONBOARDING_DOC_BYTES / (1024 * 1024))}MB or smaller` };
-    }
-    if (!allowedOnboardingMimeTypes.has(mime)) {
-      return { error: "Document must be PDF, JPEG, PNG, or WEBP" };
-    }
-    return {
-      buffer,
-      mime,
-      filename: sanitizeFilename(filename || fallbackName) || fallbackName,
-    };
-  } catch (_err) {
-    return { error: "Invalid document encoding" };
+  const decoded = decodeBase64Strict(base64, "Invalid document encoding");
+  if (decoded.error) return { error: decoded.error };
+  const buffer = decoded.buffer;
+  if (!buffer?.length) return null;
+  if (buffer.length > MAX_ONBOARDING_DOC_BYTES) {
+    return { error: `Each document must be ${Math.round(MAX_ONBOARDING_DOC_BYTES / (1024 * 1024))}MB or smaller` };
   }
+  if (!allowedOnboardingMimeTypes.has(mime)) {
+    return { error: "Document must be PDF, JPEG, PNG, or WEBP" };
+  }
+  return {
+    buffer,
+    mime,
+    filename: sanitizeFilename(filename || fallbackName) || fallbackName,
+  };
 }
 
 function parseJobCvDocument(raw, fallbackName) {
@@ -473,23 +573,21 @@ function parseJobCvDocument(raw, fallbackName) {
 
   if (!base64) return null;
 
-  try {
-    const buffer = Buffer.from(base64, "base64");
-    if (!buffer?.length) return null;
-    if (buffer.length > MAX_JOB_CV_BYTES) {
-      return { error: `CV must be ${Math.round(MAX_JOB_CV_BYTES / (1024 * 1024))}MB or smaller` };
-    }
-    if (!allowedJobCvMimeTypes.has(mime)) {
-      return { error: "CV must be PDF or DOCX" };
-    }
-    return {
-      buffer,
-      mime,
-      filename: sanitizeFilename(filename || fallbackName) || fallbackName,
-    };
-  } catch (_err) {
-    return { error: "Invalid CV encoding" };
+  const decoded = decodeBase64Strict(base64, "Invalid CV encoding");
+  if (decoded.error) return { error: decoded.error };
+  const buffer = decoded.buffer;
+  if (!buffer?.length) return null;
+  if (buffer.length > MAX_JOB_CV_BYTES) {
+    return { error: `CV must be ${Math.round(MAX_JOB_CV_BYTES / (1024 * 1024))}MB or smaller` };
   }
+  if (!allowedJobCvMimeTypes.has(mime)) {
+    return { error: "CV must be PDF or DOCX" };
+  }
+  return {
+    buffer,
+    mime,
+    filename: sanitizeFilename(filename || fallbackName) || fallbackName,
+  };
 }
 
 function normalizeVerificationStatus(value) {
@@ -764,6 +862,16 @@ function nextSundayIsoDate() {
   return next.toISOString().slice(0, 10);
 }
 
+function currentOrNextSundayIsoDate() {
+  // For service/cash records, Sunday should mean today's service, not next week's.
+  const now = new Date();
+  const day = now.getUTCDay(); // 0=Sun..6=Sat
+  const daysUntilSunday = (7 - day) % 7;
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  next.setUTCDate(next.getUTCDate() + daysUntilSunday);
+  return next.toISOString().slice(0, 10);
+}
+
 function sanitizeItemName(value) {
   return String(value || "")
     .normalize("NFKD")
@@ -786,15 +894,19 @@ async function sendChurchOnboardingVerificationEmail({
     token: challenge.token,
   });
   const mail = buildBrandedCodeEmail({
-    subject: "Verify your Churpay church onboarding email",
+    subject: "Verify your Churpay onboarding admin email",
     recipientName: adminFullName || "there",
-    headline: "Verify Onboarding Email",
+    headline: "Verify Admin Email",
     intro: `You started onboarding for ${churchName || "your church"}.`,
     code: challenge.code,
+    codeLabel: "Email verification code",
     expiresAt: challenge.expiresAt.toISOString(),
-    statusPill: "ONBOARDING VERIFY",
+    statusPill: "EMAIL VERIFICATION",
     details: [["Church", churchName || "Your church"], ["Request ID", String(requestId || "").trim()]],
-    notes: ["Use this code once. If you did not request onboarding, ignore this email."],
+    notes: [
+      "This verifies the admin email for the onboarding request. It is not a sign-in 2FA code.",
+      "Use this code once. If you did not request onboarding, ignore this email.",
+    ],
     actionLabel: "Verify Email",
     actionUrl: verifyLink,
     webBaseUrl: normalizeWebBaseUrl(),
@@ -1895,6 +2007,33 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       req.body?.bankProofDocument ?? req.body?.bankConfirmationDocument,
       "bank-proof-document"
     );
+    const representativeIdDocument = parseUploadedDocument(
+      req.body?.representativeIdDocument ?? req.body?.adminIdDocument ?? req.body?.idDocument,
+      "representative-id-document"
+    );
+    const proofOfAddressDocument = parseUploadedDocument(
+      req.body?.proofOfAddressDocument ?? req.body?.addressProofDocument ?? req.body?.proofOfResidenceDocument,
+      "proof-of-address-document"
+    );
+    const representativeAuthorityRaw = normalize(
+      req.body?.representativeAuthorityType ?? req.body?.representativeAuthority
+    ).toLowerCase();
+    const representativeAuthorityType =
+      representativeAuthorityRaw === "authorized_by_resolution"
+        ? "authorized_by_resolution"
+        : representativeAuthorityRaw === "listed_on_registration"
+          ? "listed_on_registration"
+          : "";
+    const representativeAuthorityConfirmed = parseBool(
+      req.body?.representativeAuthorityConfirmed ?? req.body?.representativeAuthorityAccepted,
+      false
+    );
+    const representativeAuthorizationDocument = parseUploadedDocument(
+      req.body?.representativeAuthorizationDocument ??
+        req.body?.authorizationDocument ??
+        req.body?.churchResolutionDocument,
+      "representative-authorization-document"
+    );
     const churchLogoDocument = parseUploadedDocument(
       req.body?.churchLogoDocument ?? req.body?.churchLogo,
       "church-logo"
@@ -1941,17 +2080,127 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     if (!cookiesAccepted) {
       return res.status(400).json({ error: "You must accept cookie consent to submit onboarding." });
     }
+
+    const hasOnboardingPasswordHash = await hasColumn("church_onboarding_requests", "admin_password_hash");
+    const hasOnboardingPayfastActivation = await hasColumn(
+      "church_onboarding_requests",
+      "payfast_connect_requested"
+    ).catch(() => false);
+    const hasOnboardingSubscriptionPlan = await hasColumn(
+      "church_onboarding_requests",
+      "subscription_plan_code"
+    ).catch(() => false);
+    const hasOnboardingChurchSizeCategory = await hasColumn(
+      "church_onboarding_requests",
+      "church_size_category"
+    ).catch(() => false);
+    const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts").catch(() => false);
+    const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
+    const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
+    const hasOnboardingProfileDetails = await hasColumn(
+      "church_onboarding_requests",
+      "church_address_line1"
+    ).catch(() => false);
+    const hasBankProofFreshnessConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "bank_proof_freshness_confirmed_at"
+    ).catch(() => false);
+    const hasOnboardingRepresentativeId = await hasColumn(
+      "church_onboarding_requests",
+      "representative_id_document"
+    ).catch(() => false);
+    const hasOnboardingProofOfAddress = await hasColumn(
+      "church_onboarding_requests",
+      "proof_of_address_document"
+    ).catch(() => false);
+    const hasOnboardingComplianceDocuments = hasOnboardingRepresentativeId && hasOnboardingProofOfAddress;
+    const hasRepresentativeAuthorityType = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_type"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_confirmed_at"
+    ).catch(() => false);
+    const hasRepresentativeAuthorizationDocument = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authorization_document"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityFields =
+      hasRepresentativeAuthorityType &&
+      hasRepresentativeAuthorityConfirmed &&
+      hasRepresentativeAuthorizationDocument;
+    if (!hasOnboardingPasswordHash) {
+      return res.status(503).json({ error: "Onboarding upgrade in progress. Please retry in a minute." });
+    }
+    if (!(await supportsOnboardingEmailVerification())) {
+      return res.status(503).json({ error: "Onboarding verification upgrade in progress. Please retry shortly." });
+    }
+    if (!hasOnboardingChurchSizeCategory) {
+      return res.status(503).json({ error: "Onboarding church size upgrade in progress. Please retry shortly." });
+    }
+    if (!hasOnboardingProfileDetails) {
+      return res.status(503).json({ error: "Onboarding profile details upgrade in progress. Please retry shortly." });
+    }
+    if (!hasOnboardingComplianceDocuments) {
+      return res.status(503).json({ error: "Onboarding compliance document upgrade in progress. Please retry shortly." });
+    }
+    if (!hasRepresentativeAuthorityFields) {
+      return res.status(503).json({ error: "Onboarding representative authority upgrade in progress. Please retry shortly." });
+    }
+    if (!(await hasTable("legal_documents"))) {
+      return res.status(503).json({ error: "Terms upgrade in progress. Please retry shortly." });
+    }
+    if (payfastConnectRequested && !hasOnboardingPayfastActivation) {
+      return res.status(503).json({ error: "Payments activation upgrade in progress. Please retry shortly." });
+    }
+    if (paystackConnectRequested && !hasOnboardingBankAccounts) {
+      return res.status(503).json({ error: "Settlement bank account upgrade in progress. Please retry shortly." });
+    }
+
     if (!cipcDocument) {
       return res.status(400).json({ error: "CIPC document is required" });
     }
     if (!churchLogoDocument) {
       return res.status(400).json({ error: "Church logo is required" });
     }
+    if (!representativeIdDocument) {
+      return res.status(400).json({ error: "Primary representative ID document is required" });
+    }
+    if (!proofOfAddressDocument) {
+      return res.status(400).json({ error: "Proof of address is required" });
+    }
+    if (!representativeAuthorityType) {
+      return res.status(400).json({
+        error: "Representative authority must be listed_on_registration or authorized_by_resolution",
+      });
+    }
+    if (!representativeAuthorityConfirmed) {
+      return res.status(400).json({
+        error: "Confirm the representative is listed on official documents or authorized by church resolution.",
+      });
+    }
+    if (representativeAuthorityType === "authorized_by_resolution" && !representativeAuthorizationDocument) {
+      return res.status(400).json({
+        error: "Representative authorization letter or church resolution is required",
+      });
+    }
     if (cipcDocument?.error) {
       return res.status(400).json({ error: `CIPC document error: ${cipcDocument.error}` });
     }
     if (bankProofDocument?.error) {
       return res.status(400).json({ error: `Proof of bank account error: ${bankProofDocument.error}` });
+    }
+    if (representativeIdDocument?.error) {
+      return res.status(400).json({ error: `Primary representative ID document error: ${representativeIdDocument.error}` });
+    }
+    if (proofOfAddressDocument?.error) {
+      return res.status(400).json({ error: `Proof of address error: ${proofOfAddressDocument.error}` });
+    }
+    if (representativeAuthorizationDocument?.error) {
+      return res.status(400).json({
+        error: `Representative authorization document error: ${representativeAuthorizationDocument.error}`,
+      });
     }
     if (churchLogoDocument?.error) {
       return res.status(400).json({ error: `Church logo error: ${churchLogoDocument.error}` });
@@ -1999,52 +2248,6 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       return res.status(503).json({
         error: "Payments activation is temporarily unavailable. Please contact support.",
       });
-    }
-
-    const hasOnboardingPasswordHash = await hasColumn("church_onboarding_requests", "admin_password_hash");
-    const hasOnboardingPayfastActivation = await hasColumn(
-      "church_onboarding_requests",
-      "payfast_connect_requested"
-    ).catch(() => false);
-    const hasOnboardingSubscriptionPlan = await hasColumn(
-      "church_onboarding_requests",
-      "subscription_plan_code"
-    ).catch(() => false);
-    const hasOnboardingChurchSizeCategory = await hasColumn(
-      "church_onboarding_requests",
-      "church_size_category"
-    ).catch(() => false);
-    const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts").catch(() => false);
-    const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
-    const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
-    const hasOnboardingProfileDetails = await hasColumn(
-      "church_onboarding_requests",
-      "church_address_line1"
-    ).catch(() => false);
-    const hasBankProofFreshnessConfirmed = await hasColumn(
-      "church_onboarding_requests",
-      "bank_proof_freshness_confirmed_at"
-    ).catch(() => false);
-    if (!hasOnboardingPasswordHash) {
-      return res.status(503).json({ error: "Onboarding upgrade in progress. Please retry in a minute." });
-    }
-    if (!(await supportsOnboardingEmailVerification())) {
-      return res.status(503).json({ error: "Onboarding verification upgrade in progress. Please retry shortly." });
-    }
-    if (!hasOnboardingChurchSizeCategory) {
-      return res.status(503).json({ error: "Onboarding church size upgrade in progress. Please retry shortly." });
-    }
-    if (!hasOnboardingProfileDetails) {
-      return res.status(503).json({ error: "Onboarding profile details upgrade in progress. Please retry shortly." });
-    }
-    if (!(await hasTable("legal_documents"))) {
-      return res.status(503).json({ error: "Terms upgrade in progress. Please retry shortly." });
-    }
-    if (payfastConnectRequested && !hasOnboardingPayfastActivation) {
-      return res.status(503).json({ error: "Payments activation upgrade in progress. Please retry shortly." });
-    }
-    if (paystackConnectRequested && !hasOnboardingBankAccounts) {
-      return res.status(503).json({ error: "Settlement bank account upgrade in progress. Please retry shortly." });
     }
 
     const termsVersion = (await getLegalDocumentVersion("terms")) || 1;
@@ -2278,6 +2481,55 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         );
       }
 
+      if (hasOnboardingComplianceDocuments) {
+        await t.none(
+          `
+          update church_onboarding_requests
+          set
+            representative_id_document = $2,
+            representative_id_filename = $3,
+            representative_id_mime = $4,
+            proof_of_address_document = $5,
+            proof_of_address_filename = $6,
+            proof_of_address_mime = $7,
+            updated_at = now()
+          where id = $1
+          `,
+          [
+            inserted.id,
+            representativeIdDocument.buffer,
+            representativeIdDocument.filename,
+            representativeIdDocument.mime,
+            proofOfAddressDocument.buffer,
+            proofOfAddressDocument.filename,
+            proofOfAddressDocument.mime,
+          ]
+        );
+      }
+
+      if (hasRepresentativeAuthorityFields) {
+        await t.none(
+          `
+          update church_onboarding_requests
+          set
+            representative_authority_type = $2,
+            representative_authority_confirmed_at = now(),
+            representative_authorization_document = $3,
+            representative_authorization_filename = $4,
+            representative_authorization_mime = $5,
+            updated_at = now()
+          where id = $1
+          `,
+          [
+            inserted.id,
+            representativeAuthorityType,
+            representativeAuthorizationDocument?.buffer || null,
+            representativeAuthorizationDocument?.filename || null,
+            representativeAuthorizationDocument?.mime || null,
+          ]
+        );
+      }
+
       if (hasOnboardingLaunchFunds) {
         await t.none(
           `
@@ -2311,6 +2563,24 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       challenge,
     });
 
+    try {
+      await sendChurchOnboardingInternalNotification({
+        requestId: row.id,
+        churchName,
+        requestedJoinCode,
+        adminFullName,
+        adminEmail,
+        adminPhone,
+        churchSizeCategory,
+        subscriptionPlanCode,
+        paystackConnectRequested,
+        settlementBankName,
+        settlementAccountNumber,
+      });
+    } catch (err) {
+      console.error("[public/church-onboarding] internal notification failed", err?.message || err, err?.stack);
+    }
+
     return res.status(201).json({
       data: {
         id: row.id,
@@ -2343,6 +2613,11 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         primaryBankName: paystackConnectRequested ? settlementBankName : "",
         bankAccountLast4: paystackConnectRequested ? settlementAccountNumber.slice(-4) : "",
         bankConfirmationFilename: persistedBankConfirmationDocument.filename,
+        representativeIdFilename: representativeIdDocument.filename,
+        proofOfAddressFilename: proofOfAddressDocument.filename,
+        representativeAuthorityType,
+        representativeAuthorityConfirmedAt: new Date().toISOString(),
+        representativeAuthorizationFilename: representativeAuthorizationDocument?.filename || "",
         churchLogoFilename: churchLogoDocument?.filename || "",
         launchFunds,
       },
@@ -2640,6 +2915,31 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
       "church_onboarding_requests",
       "bank_proof_freshness_confirmed_at"
     ).catch(() => false);
+    const hasOnboardingRepresentativeId = await hasColumn(
+      "church_onboarding_requests",
+      "representative_id_document"
+    ).catch(() => false);
+    const hasOnboardingProofOfAddress = await hasColumn(
+      "church_onboarding_requests",
+      "proof_of_address_document"
+    ).catch(() => false);
+    const hasOnboardingComplianceDocuments = hasOnboardingRepresentativeId && hasOnboardingProofOfAddress;
+    const hasRepresentativeAuthorityType = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_type"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_confirmed_at"
+    ).catch(() => false);
+    const hasRepresentativeAuthorizationDocument = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authorization_document"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityFields =
+      hasRepresentativeAuthorityType &&
+      hasRepresentativeAuthorityConfirmed &&
+      hasRepresentativeAuthorizationDocument;
 
     const row = await db.oneOrNone(
       `
@@ -2697,9 +2997,37 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
         cipc_filename as "cipcFilename",
         cipc_mime as "cipcMime",
         octet_length(cipc_document) as "cipcBytes",
+        ${
+          hasOnboardingComplianceDocuments
+            ? `representative_id_filename as "representativeIdFilename",
+        representative_id_mime as "representativeIdMime",
+        octet_length(representative_id_document) as "representativeIdBytes",
+        proof_of_address_filename as "proofOfAddressFilename",
+        proof_of_address_mime as "proofOfAddressMime",
+        octet_length(proof_of_address_document) as "proofOfAddressBytes",`
+            : `null::text as "representativeIdFilename",
+        null::text as "representativeIdMime",
+        null::int as "representativeIdBytes",
+        null::text as "proofOfAddressFilename",
+        null::text as "proofOfAddressMime",
+        null::int as "proofOfAddressBytes",`
+        }
         bank_confirmation_filename as "bankConfirmationFilename",
         bank_confirmation_mime as "bankConfirmationMime",
         octet_length(bank_confirmation_document) as "bankConfirmationBytes",
+        ${
+          hasRepresentativeAuthorityFields
+            ? `representative_authority_type as "representativeAuthorityType",
+        representative_authority_confirmed_at as "representativeAuthorityConfirmedAt",
+        representative_authorization_filename as "representativeAuthorizationFilename",
+        representative_authorization_mime as "representativeAuthorizationMime",
+        octet_length(representative_authorization_document) as "representativeAuthorizationBytes",`
+            : `null::text as "representativeAuthorityType",
+        null::timestamptz as "representativeAuthorityConfirmedAt",
+        null::text as "representativeAuthorizationFilename",
+        null::text as "representativeAuthorizationMime",
+        null::int as "representativeAuthorizationBytes",`
+        }
         ${
           hasOnboardingLogo
             ? 'church_logo_filename as "churchLogoFilename", church_logo_mime as "churchLogoMime", octet_length(church_logo_document) as "churchLogoBytes",'
@@ -3222,6 +3550,9 @@ router.post("/give/payment-intents", async (req, res) => {
     if (!joinCode || !amount || (!anonymous && (!payerName || !payerPhone))) {
       return res.status(400).json({ error: "joinCode, payerName, payerPhone and amount are required" });
     }
+    if (fundId && !isUuid(fundId)) {
+      return res.status(400).json({ error: "Invalid fundId" });
+    }
 
     const church = await db.oneOrNone(
       `select id, name, join_code as "joinCode"
@@ -3436,10 +3767,13 @@ router.post("/give/cash-givings", async (req, res) => {
     const notes = normalize(req.body?.notes).slice(0, 500);
     const channel = "web";
     const amount = parseAmount(req.body?.amount);
-    const serviceDate = parseIsoDate(req.body?.serviceDate) || nextSundayIsoDate();
+    const serviceDate = parseIsoDate(req.body?.serviceDate) || currentOrNextSundayIsoDate();
 
     if (!joinCode || !payerName || !payerPhone || !amount) {
       return res.status(400).json({ error: "joinCode, payerName, payerPhone and amount are required" });
+    }
+    if (fundId && !isUuid(fundId)) {
+      return res.status(400).json({ error: "Invalid fundId" });
     }
 
     const church = await db.oneOrNone(

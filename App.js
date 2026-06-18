@@ -1858,10 +1858,10 @@ function describePushRegistrationError(err) {
   return message;
 }
 
-function nextSundayIso() {
+function currentOrNextSundayIso() {
   const now = new Date();
   const day = now.getUTCDay(); // 0=Sun..6=Sat
-  const daysUntilSunday = (7 - day) % 7 || 7;
+  const daysUntilSunday = (7 - day) % 7;
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   next.setUTCDate(next.getUTCDate() + daysUntilSunday);
   return next.toISOString().slice(0, 10);
@@ -6515,6 +6515,7 @@ function GiveScreen({ navigation, route }) {
   const [titheIncome, setTitheIncome] = useState("");
   const [showTitheCalculator, setShowTitheCalculator] = useState(false);
   const [givingFrequency, setGivingFrequency] = useState("once");
+  const [anonymousGiving, setAnonymousGiving] = useState(false);
   const [givingComposerOpen, setGivingComposerOpen] = useState(false);
   const [fundPickerOpen, setFundPickerOpen] = useState(false);
   const [givingProfile, setGivingProfile] = useState({
@@ -6718,6 +6719,7 @@ function GiveScreen({ navigation, route }) {
       fund: selected,
       amount: amt,
       givingFrequency,
+      anonymousGiving,
     });
   };
 
@@ -6746,6 +6748,38 @@ function GiveScreen({ navigation, route }) {
     { key: "monthly", label: "Monthly" },
   ];
   const numpadKeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete"];
+  const anonymousGivingToggle = (
+    <View
+      style={{
+        minHeight: 58,
+        borderRadius: radius.md,
+        backgroundColor: memberPalette.card,
+        borderWidth: 1,
+        borderColor: anonymousGiving ? memberPalette.primary : memberPalette.border,
+        paddingHorizontal: spacing.lg,
+        paddingVertical: spacing.md,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: spacing.md,
+      }}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+          Give anonymously
+        </Text>
+        <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: 11, lineHeight: 15 }}>
+          Church reports show Anonymous donor
+        </Text>
+      </View>
+      <Switch
+        value={!!anonymousGiving}
+        onValueChange={(value) => setAnonymousGiving(!!value)}
+        trackColor={{ false: memberPalette.border, true: memberPalette.primary }}
+        thumbColor={anonymousGiving ? memberPalette.card : memberPalette.muted}
+      />
+    </View>
+  );
   const giveOverlay = (
     <BottomSheet
       ref={fundSheetRef}
@@ -7038,6 +7072,8 @@ function GiveScreen({ navigation, route }) {
                 />
               </Card>
             ) : null}
+
+            {anonymousGivingToggle}
 
             <Pressable
               onPress={onContinue}
@@ -7390,6 +7426,8 @@ function GiveScreen({ navigation, route }) {
           </Card>
         ) : null}
 
+        {anonymousGivingToggle}
+
         <Pressable
           onPress={onContinue}
           disabled={!canConfirmGift}
@@ -7662,6 +7700,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   const [titheIncome, setTitheIncome] = useState("");
   const [showTitheCalculator, setShowTitheCalculator] = useState(false);
   const [givingFrequency, setGivingFrequency] = useState("once");
+  const [anonymousGiving, setAnonymousGiving] = useState(false);
   const [givingComposerOpen, setGivingComposerOpen] = useState(false);
   const [fundPickerOpen, setFundPickerOpen] = useState(false);
   const [error, setError] = useState("");
@@ -7855,7 +7894,9 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
         joinCode: String(externalContext?.church?.joinCode || "").trim().toUpperCase(),
         churchId: externalContext?.church?.id || null,
         churchName: externalContext?.church?.name || null,
+        anonymous: anonymousGiving,
       },
+      anonymousGiving,
     });
   };
 
@@ -7891,6 +7932,38 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
     { key: "monthly", label: "Monthly" },
   ];
   const numpadKeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete"];
+  const anonymousGivingToggle = (
+    <View
+      style={{
+        minHeight: 58,
+        borderRadius: radius.md,
+        backgroundColor: memberPalette.card,
+        borderWidth: 1,
+        borderColor: anonymousGiving ? memberPalette.primary : memberPalette.border,
+        paddingHorizontal: spacing.lg,
+        paddingVertical: spacing.md,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: spacing.md,
+      }}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+          Give anonymously
+        </Text>
+        <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: 11, lineHeight: 15 }}>
+          Recipient reports show Anonymous donor
+        </Text>
+      </View>
+      <Switch
+        value={!!anonymousGiving}
+        onValueChange={(value) => setAnonymousGiving(!!value)}
+        trackColor={{ false: memberPalette.border, true: memberPalette.primary }}
+        thumbColor={anonymousGiving ? memberPalette.card : memberPalette.muted}
+      />
+    </View>
+  );
 
   if (givingComposerOpen) {
     return (
@@ -8158,6 +8231,8 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
             <PrimaryButton label={`Use ${money(titheAmount)}`} variant="secondary" onPress={applyTitheAmount} disabled={!titheAmount} />
           </Card>
         ) : null}
+
+        {anonymousGivingToggle}
 
         <Pressable
           onPress={onContinue}
@@ -12531,6 +12606,9 @@ function ConfirmScreen({ navigation, route }) {
   const fund = route.params?.fund;
   const amount = route.params?.amount;
   const externalGiving = route.params?.externalGiving || null;
+  const anonymousGiving = [route.params?.anonymousGiving, externalGiving?.anonymous].some(
+    (value) => value === true || ["1", "true", "yes", "on"].includes(String(value || "").trim().toLowerCase())
+  );
   const isExternalGiving = Boolean(
     externalGiving?.joinCode &&
     (externalGiving?.organizationId || externalGiving?.churchId) &&
@@ -12542,7 +12620,7 @@ function ConfirmScreen({ navigation, route }) {
   const recipientChurchName = isExternalGiving ? externalGiving?.churchName || "Recipient church" : profile?.churchName;
   const pricing = useMemo(() => estimateCheckoutPricing(Number(amount || 0)), [amount]);
   const cashPricing = useMemo(() => estimateCashPricing(Number(amount || 0)), [amount]);
-  const [serviceDate, setServiceDate] = useState(nextSundayIso());
+  const [serviceDate, setServiceDate] = useState(currentOrNextSundayIso());
   const [notes, setNotes] = useState("");
   const [saveCard, setSaveCard] = useState(false);
   const [selectedSavedMethodId, setSelectedSavedMethodId] = useState("");
@@ -12644,6 +12722,7 @@ function ConfirmScreen({ navigation, route }) {
             fundId: fund?.id,
             amount: Number(amount),
             channel: "member_app",
+            anonymous: anonymousGiving,
           })
         : await createPaymentIntent({
             fundId: fund.id,
@@ -12651,6 +12730,7 @@ function ConfirmScreen({ navigation, route }) {
             saveCard: !useSavedCard && saveCard,
             useSavedCard,
             savedPaymentMethodId,
+            anonymous: anonymousGiving,
           });
       const payload = res?.data || res || {};
       const checkoutUrl = payload?.checkoutUrl || payload?.paymentUrl;
@@ -12764,6 +12844,7 @@ function ConfirmScreen({ navigation, route }) {
             serviceDate,
             notes: notes?.trim() ? notes.trim() : undefined,
             channel: "member_app",
+            anonymous: anonymousGiving,
           })
         : await createCashGiving({
             fundId: fund.id,
@@ -12771,6 +12852,7 @@ function ConfirmScreen({ navigation, route }) {
             flow,
             serviceDate,
             notes: notes?.trim() ? notes.trim() : undefined,
+            anonymous: anonymousGiving,
           });
       setOtherOptionsOpen(false);
       navigation.replace("CashReceipt", { cash: res });
@@ -12945,7 +13027,7 @@ function ConfirmScreen({ navigation, route }) {
             <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
               Cash giving
             </Text>
-            <TextField label="Service date" value={serviceDate} onChangeText={setServiceDate} placeholder={nextSundayIso()} autoCapitalize="none" />
+            <TextField label="Service date" value={serviceDate} onChangeText={setServiceDate} placeholder={currentOrNextSundayIso()} autoCapitalize="none" />
             <TextField label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Notes" />
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
               <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Amount</Text>
@@ -13073,6 +13155,17 @@ function ConfirmScreen({ navigation, route }) {
           <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Total charged</Text>
           <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{money(pricing.totalCharged)}</Text>
         </View>
+        {anonymousGiving ? (
+          <>
+            <View style={{ height: 1, backgroundColor: palette.border, marginTop: 4 }} />
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md }}>
+              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 18, flex: 1 }}>Giving visibility</Text>
+              <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "right" }}>
+                Anonymous donor
+              </Text>
+            </View>
+          </>
+        ) : null}
       </Card>
 
       <Card style={{ gap: spacing.xs, backgroundColor: palette.elevated || palette.card }} padding={16}>
@@ -13437,7 +13530,7 @@ function ConfirmScreen({ navigation, route }) {
                     label="Service date"
                     value={serviceDate}
                     onChangeText={setServiceDate}
-                    placeholder={nextSundayIso()}
+                    placeholder={currentOrNextSundayIso()}
                     autoCapitalize="none"
                   />
                   <TextField

@@ -1,39 +1,36 @@
-// churpay-api/brand/brand.js - Unified design tokens for ChurPay
+// churpay-api/brand/brand.js - Unified Churpay design tokens
 export const Brand = {
   colors: {
     light: {
-      background: "#F7F9FC",
+      background: "#FFFFFF",
       card: "#FFFFFF",
-      text: "#0B1324",
-      muted: "#667085",
-      border: "#E4E8F0",
-
-      primary: "#0EA5A3",
-      accent: "#1F2B4F",
-      focus: "#E6F7FA",
+      elevated: "#FFFFFF",
+      text: "#000000",
+      muted: "rgba(0,0,0,0.56)",
+      border: "rgba(0,0,0,0.08)",
+      primary: "#09A895",
+      accent: "#000000",
+      focus: "rgba(9,168,149,0.12)",
       onPrimary: "#FFFFFF",
-      success: "#16A34A",
-      danger: "#DC2626",
+      success: "#09A895",
+      danger: "#E5463A",
     },
     dark: {
-      background: "#061A3A",
-      card: "#0B244A",
-      text: "#EAF2FF",
-      muted: "#9AA8C0",
-      border: "#17335D",
-
-      primary: "#0EA5A3",
-      accent: "#37C6D3",
-      focus: "#0E3B6F",
-      onPrimary: "#03121F",
-      success: "#22C55E",
-      danger: "#EF4444",
+      background: "#000000",
+      card: "#000000",
+      elevated: "#000000",
+      text: "#FFFFFF",
+      muted: "rgba(255,255,255,0.58)",
+      border: "rgba(255,255,255,0.14)",
+      primary: "#09A895",
+      accent: "#FFFFFF",
+      focus: "rgba(9,168,149,0.16)",
+      onPrimary: "#FFFFFF",
+      success: "#09A895",
+      danger: "#E5463A",
     },
   },
-
   spacing: { xs: 4, sm: 8, md: 12, lg: 20, xl: 28, xxl: 36 },
-
   radius: { sm: 12, md: 16, lg: 20, pill: 999 },
-
   typography: { h1: 28, h2: 22, body: 16, small: 14 },
 };

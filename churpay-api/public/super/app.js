@@ -2,7 +2,7 @@
   "use strict";
 
   const TOKEN_KEY = "churpay.super.token";
-  const THEME_KEY = "churpay.admin.theme.vessel";
+  const THEME_KEY = "churpay.admin.theme";
   const LAST_ACTIVITY_KEY = "churpay.super.lastActivityAt";
   const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
   const INACTIVITY_WARNING_BEFORE_MS = 60 * 1000;
@@ -356,16 +356,25 @@
     onboardingDetailsChurch: $("onboardingDetailsChurch"),
     onboardingDetailsAdmin: $("onboardingDetailsAdmin"),
     onboardingDownloadCipcBtn: $("onboardingDownloadCipcBtn"),
+    onboardingDownloadRepresentativeIdBtn: $("onboardingDownloadRepresentativeIdBtn"),
+    onboardingDownloadProofOfAddressBtn: $("onboardingDownloadProofOfAddressBtn"),
+    onboardingDownloadRepresentativeAuthorizationBtn: $("onboardingDownloadRepresentativeAuthorizationBtn"),
     onboardingDownloadBankBtn: $("onboardingDownloadBankBtn"),
     onboardingEditBtn: $("onboardingEditBtn"),
     onboardingReplaceCipcBtn: $("onboardingReplaceCipcBtn"),
+    onboardingReplaceRepresentativeIdBtn: $("onboardingReplaceRepresentativeIdBtn"),
+    onboardingReplaceProofOfAddressBtn: $("onboardingReplaceProofOfAddressBtn"),
+    onboardingReplaceRepresentativeAuthorizationBtn: $("onboardingReplaceRepresentativeAuthorizationBtn"),
     onboardingReplaceBankBtn: $("onboardingReplaceBankBtn"),
     onboardingConfirmBankProofBtn: $("onboardingConfirmBankProofBtn"),
     onboardingApproveBtn: $("onboardingApproveBtn"),
     onboardingRejectBtn: $("onboardingRejectBtn"),
+    onboardingPauseChurchBtn: $("onboardingPauseChurchBtn"),
     onboardingDeleteBtn: $("onboardingDeleteBtn"),
     onboardingActionMeta: $("onboardingActionMeta"),
     onboardingReviewNoteInput: $("onboardingReviewNoteInput"),
+    onboardingDetailDialog: $("onboardingDetailDialog"),
+    onboardingDetailDialogTitle: $("onboardingDetailDialogTitle"),
     documentPreviewDialog: $("documentPreviewDialog"),
     documentPreviewTitle: $("documentPreviewTitle"),
     documentPreviewMeta: $("documentPreviewMeta"),
@@ -473,6 +482,8 @@
     onboardingEditAdminName: $("onboardingEditAdminName"),
     onboardingEditAdminPhone: $("onboardingEditAdminPhone"),
     onboardingEditAdminEmail: $("onboardingEditAdminEmail"),
+    onboardingEditRepresentativeAuthorityType: $("onboardingEditRepresentativeAuthorityType"),
+    onboardingEditRepresentativeAuthorityConfirmed: $("onboardingEditRepresentativeAuthorityConfirmed"),
     onboardingBankAccountsList: $("onboardingBankAccountsList"),
     onboardingAddBankAccountBtn: $("onboardingAddBankAccountBtn"),
     onboardingEditSaveBtn: $("onboardingEditSaveBtn"),
@@ -1908,8 +1919,12 @@
       el.saveChurchAccountantAccessBtn,
       el.onboardingEditBtn,
       el.onboardingReplaceCipcBtn,
+      el.onboardingReplaceRepresentativeIdBtn,
+      el.onboardingReplaceProofOfAddressBtn,
+      el.onboardingReplaceRepresentativeAuthorizationBtn,
       el.onboardingReplaceBankBtn,
       el.onboardingConfirmBankProofBtn,
+      el.onboardingPauseChurchBtn,
       el.onboardingDeleteBtn,
       el.openCreateJobBtn,
     ].forEach((node) => {
@@ -2349,7 +2364,7 @@
       [
         { key: "demoBookings", label: "Bookings", color: "var(--primary)" },
         { key: "contactMessages", label: "Messages", color: "var(--cp-teal, #09A895)" },
-        { key: "trialStarts", label: "Trials", color: "var(--cp-navy, #000000)" },
+        { key: "trialStarts", label: "Trials", color: "var(--cp-ink, #000000)" },
         { key: "newMembers", label: "New members", color: "var(--admin-color-text-muted)" },
       ],
       "No growth trend available."
@@ -3595,14 +3610,46 @@
       el.onboardingReviewNoteInput.value = "";
     }
     if (el.onboardingDownloadCipcBtn) el.onboardingDownloadCipcBtn.disabled = true;
+    if (el.onboardingDownloadRepresentativeIdBtn) el.onboardingDownloadRepresentativeIdBtn.disabled = true;
+    if (el.onboardingDownloadProofOfAddressBtn) el.onboardingDownloadProofOfAddressBtn.disabled = true;
+    if (el.onboardingDownloadRepresentativeAuthorizationBtn) el.onboardingDownloadRepresentativeAuthorizationBtn.disabled = true;
     if (el.onboardingDownloadBankBtn) el.onboardingDownloadBankBtn.disabled = true;
     if (el.onboardingEditBtn) el.onboardingEditBtn.disabled = true;
     if (el.onboardingReplaceCipcBtn) el.onboardingReplaceCipcBtn.disabled = true;
+    if (el.onboardingReplaceRepresentativeIdBtn) el.onboardingReplaceRepresentativeIdBtn.disabled = true;
+    if (el.onboardingReplaceProofOfAddressBtn) el.onboardingReplaceProofOfAddressBtn.disabled = true;
+    if (el.onboardingReplaceRepresentativeAuthorizationBtn) el.onboardingReplaceRepresentativeAuthorizationBtn.disabled = true;
     if (el.onboardingReplaceBankBtn) el.onboardingReplaceBankBtn.disabled = true;
     if (el.onboardingConfirmBankProofBtn) el.onboardingConfirmBankProofBtn.disabled = true;
     if (el.onboardingApproveBtn) el.onboardingApproveBtn.disabled = true;
     if (el.onboardingRejectBtn) el.onboardingRejectBtn.disabled = true;
+    if (el.onboardingPauseChurchBtn) {
+      el.onboardingPauseChurchBtn.disabled = true;
+      el.onboardingPauseChurchBtn.textContent = "Pause church";
+    }
     if (el.onboardingDeleteBtn) el.onboardingDeleteBtn.disabled = true;
+    syncOnboardingDetailDialog();
+  }
+
+  function syncOnboardingDetailDialog() {
+    if (!el.onboardingDetailDialog) return;
+    const request = state.selectedOnboardingDetail;
+    const churchName = request?.currentChurch?.name || request?.churchName || "Request detail";
+    if (el.onboardingDetailDialogTitle) el.onboardingDetailDialogTitle.textContent = churchName;
+  }
+
+  function openOnboardingDetailDialog() {
+    syncOnboardingDetailDialog();
+    if (el.onboardingDetailDialog && typeof el.onboardingDetailDialog.showModal === "function") {
+      el.onboardingDetailDialog.showModal();
+      return;
+    }
+    toast("Request details loaded.", "success");
+  }
+
+  async function loadAndOpenOnboardingDetail(requestId) {
+    await loadOnboardingDetail(requestId);
+    openOnboardingDetailDialog();
   }
 
   function renderOnboardingDetail(request) {
@@ -3614,9 +3661,23 @@
     const status = onboardingStatusText(request.verificationStatus);
     const verifiedEmail = request.adminEmailVerified ? "Yes - ready for approval" : "No - ask church admin to verify first";
     const cipcName = request.cipcFilename || "-";
+    const representativeIdName = request.representativeIdFilename || "-";
+    const proofOfAddressName = request.proofOfAddressFilename || "-";
+    const representativeAuthorizationName = request.representativeAuthorizationFilename || "-";
     const bankName = request.bankConfirmationFilename || "-";
     const cipcBytes = request.cipcBytes ? ` (${formatBytes(request.cipcBytes)})` : "";
+    const representativeIdBytes = request.representativeIdBytes ? ` (${formatBytes(request.representativeIdBytes)})` : "";
+    const proofOfAddressBytes = request.proofOfAddressBytes ? ` (${formatBytes(request.proofOfAddressBytes)})` : "";
+    const representativeAuthorizationBytes = request.representativeAuthorizationBytes
+      ? ` (${formatBytes(request.representativeAuthorizationBytes)})`
+      : "";
     const bankBytes = request.bankConfirmationBytes ? ` (${formatBytes(request.bankConfirmationBytes)})` : "";
+    const representativeAuthorityLabel =
+      request.representativeAuthorityType === "listed_on_registration"
+        ? "Listed on registration documents"
+        : request.representativeAuthorityType === "authorized_by_resolution"
+          ? "Authorized by church resolution"
+          : "-";
     const bankProofFreshness = request.bankProofFreshnessConfirmedAt
       ? `Confirmed ${formatDate(request.bankProofFreshnessConfirmedAt)}`
       : "Not confirmed";
@@ -3624,6 +3685,15 @@
     const bankAccounts = Array.isArray(request.bankAccounts) ? request.bankAccounts : [];
     const directSettlementRequested = bankAccounts.length > 0;
     const bankProofFreshnessReady = !!request.bankProofFreshnessConfirmedAt;
+    const hasRepresentativeId = !!request.representativeIdFilename || Number(request.representativeIdBytes || 0) > 0;
+    const hasProofOfAddress = !!request.proofOfAddressFilename || Number(request.proofOfAddressBytes || 0) > 0;
+    const hasRepresentativeAuthorization =
+      !!request.representativeAuthorizationFilename || Number(request.representativeAuthorizationBytes || 0) > 0;
+    const representativeAuthorityReady =
+      !!request.representativeAuthorityType &&
+      !!request.representativeAuthorityConfirmedAt &&
+      (request.representativeAuthorityType !== "authorized_by_resolution" || hasRepresentativeAuthorization);
+    const complianceDocumentsReady = hasRepresentativeId && hasProofOfAddress;
     const launchFunds = Array.isArray(request.launchFunds) && request.launchFunds.length
       ? request.launchFunds.join(", ")
       : "general, tithe";
@@ -3662,10 +3732,14 @@
       const churchFragment = document.createDocumentFragment();
       const appendMetaRow = (container, label, value) => {
         const row = document.createElement("p");
-        row.className = "meta-line";
-        const strong = document.createElement("strong");
-        strong.textContent = `${label}:`;
-        row.append(strong, document.createTextNode(` ${value || "-"}`));
+        row.className = "meta-line onboarding-detail-row";
+        const labelNode = document.createElement("span");
+        labelNode.className = "onboarding-detail-label";
+        labelNode.textContent = label;
+        const valueNode = document.createElement("span");
+        valueNode.className = "onboarding-detail-value";
+        valueNode.textContent = value || "-";
+        row.append(labelNode, valueNode);
         container.appendChild(row);
       };
       const createHistorySection = () => {
@@ -3786,6 +3860,21 @@
         appendMetaRow(churchOriginalTarget, "Bank accounts", "-");
       }
       appendMetaRow(churchOriginalTarget, "CIPC document", `${cipcName}${cipcBytes}`);
+      appendMetaRow(churchOriginalTarget, "Representative ID", `${representativeIdName}${representativeIdBytes}`);
+      appendMetaRow(churchOriginalTarget, "Proof of address", `${proofOfAddressName}${proofOfAddressBytes}`);
+      appendMetaRow(churchOriginalTarget, "Representative authority", representativeAuthorityLabel);
+      appendMetaRow(
+        churchOriginalTarget,
+        "Authority confirmed",
+        request.representativeAuthorityConfirmedAt ? formatDate(request.representativeAuthorityConfirmedAt) : "-"
+      );
+      if (request.representativeAuthorityType === "authorized_by_resolution" || hasRepresentativeAuthorization) {
+        appendMetaRow(
+          churchOriginalTarget,
+          "Authorization letter",
+          `${representativeAuthorizationName}${representativeAuthorizationBytes}`
+        );
+      }
       appendMetaRow(churchOriginalTarget, "Bank proof", `${bankName}${bankBytes}`);
       appendMetaRow(churchOriginalTarget, "Bank proof freshness", bankProofFreshness);
       if (churchHistory) churchFragment.appendChild(churchHistory.details);
@@ -3796,10 +3885,14 @@
       const adminFragment = document.createDocumentFragment();
       const appendMetaRow = (container, label, value) => {
         const row = document.createElement("p");
-        row.className = "meta-line";
-        const strong = document.createElement("strong");
-        strong.textContent = `${label}:`;
-        row.append(strong, document.createTextNode(` ${value || "-"}`));
+        row.className = "meta-line onboarding-detail-row";
+        const labelNode = document.createElement("span");
+        labelNode.className = "onboarding-detail-label";
+        labelNode.textContent = label;
+        const valueNode = document.createElement("span");
+        valueNode.className = "onboarding-detail-value";
+        valueNode.textContent = value || "-";
+        row.append(labelNode, valueNode);
         container.appendChild(row);
       };
       const createHistorySection = () => {
@@ -3840,6 +3933,14 @@
       if (!request.adminEmailVerified) {
         el.onboardingActionMeta.textContent =
           "Admin email is not verified yet. Approval is disabled until the church admin verifies their onboarding email.";
+      } else if (!complianceDocumentsReady) {
+        el.onboardingActionMeta.textContent =
+          "Representative ID and proof of address are required before this onboarding request can be approved.";
+      } else if (!representativeAuthorityReady) {
+        el.onboardingActionMeta.textContent =
+          request.representativeAuthorityType === "authorized_by_resolution"
+            ? "Representative authorization letter or church resolution is required before approval."
+            : "Representative authority confirmation is required before approval.";
       } else if (directSettlementRequested && !bankProofFreshnessReady) {
         el.onboardingActionMeta.textContent =
           "Direct settlement was requested. Approval is disabled until bank proof freshness is confirmed.";
@@ -3853,12 +3954,21 @@
     }
     const isPending = String(request.verificationStatus || "").toLowerCase() === "pending";
     const isRejected = String(request.verificationStatus || "").toLowerCase() === "rejected";
+    const isApproved = String(request.verificationStatus || "").toLowerCase() === "approved";
     const hasCipc = !!request.cipcFilename || Number(request.cipcBytes || 0) > 0;
     const hasBank = !!request.bankConfirmationFilename || Number(request.bankConfirmationBytes || 0) > 0;
     if (el.onboardingDownloadCipcBtn) el.onboardingDownloadCipcBtn.disabled = !hasCipc;
+    if (el.onboardingDownloadRepresentativeIdBtn) el.onboardingDownloadRepresentativeIdBtn.disabled = !hasRepresentativeId;
+    if (el.onboardingDownloadProofOfAddressBtn) el.onboardingDownloadProofOfAddressBtn.disabled = !hasProofOfAddress;
+    if (el.onboardingDownloadRepresentativeAuthorizationBtn) {
+      el.onboardingDownloadRepresentativeAuthorizationBtn.disabled = !hasRepresentativeAuthorization;
+    }
     if (el.onboardingDownloadBankBtn) el.onboardingDownloadBankBtn.disabled = !hasBank;
     if (el.onboardingEditBtn) el.onboardingEditBtn.disabled = false;
     if (el.onboardingReplaceCipcBtn) el.onboardingReplaceCipcBtn.disabled = false;
+    if (el.onboardingReplaceRepresentativeIdBtn) el.onboardingReplaceRepresentativeIdBtn.disabled = false;
+    if (el.onboardingReplaceProofOfAddressBtn) el.onboardingReplaceProofOfAddressBtn.disabled = false;
+    if (el.onboardingReplaceRepresentativeAuthorizationBtn) el.onboardingReplaceRepresentativeAuthorizationBtn.disabled = false;
     if (el.onboardingReplaceBankBtn) el.onboardingReplaceBankBtn.disabled = false;
     if (el.onboardingConfirmBankProofBtn) {
       el.onboardingConfirmBankProofBtn.disabled = !(isPending && hasBank && directSettlementRequested && !bankProofFreshnessReady);
@@ -3868,11 +3978,23 @@
       el.onboardingApproveBtn.disabled = !(
         isPending &&
         request.adminEmailVerified &&
+        complianceDocumentsReady &&
+        representativeAuthorityReady &&
         (!directSettlementRequested || bankProofFreshnessReady)
       );
     }
     if (el.onboardingRejectBtn) el.onboardingRejectBtn.disabled = !isPending;
+    if (el.onboardingPauseChurchBtn) {
+      const canPauseChurch =
+        isApproved &&
+        !!(request.approvedChurchId || currentChurch?.id) &&
+        currentChurch?.active !== false;
+      el.onboardingPauseChurchBtn.disabled = !canPauseChurch;
+      el.onboardingPauseChurchBtn.textContent =
+        isApproved && currentChurch?.active === false ? "Church paused" : "Pause church";
+    }
     if (el.onboardingDeleteBtn) el.onboardingDeleteBtn.disabled = !isRejected;
+    syncOnboardingDetailDialog();
   }
 
   async function loadOnboardingRequests() {
@@ -3908,6 +4030,14 @@
         const statusClass = onboardingBadgeClass(request.verificationStatus);
         const rejected = String(request.verificationStatus || "").toLowerCase() === "rejected";
         const cipcReady = !!request.cipcFilename || Number(request.cipcBytes || 0) > 0;
+        const representativeIdReady = !!request.representativeIdFilename || Number(request.representativeIdBytes || 0) > 0;
+        const proofOfAddressReady = !!request.proofOfAddressFilename || Number(request.proofOfAddressBytes || 0) > 0;
+        const representativeAuthorizationReady =
+          !!request.representativeAuthorizationFilename || Number(request.representativeAuthorizationBytes || 0) > 0;
+        const representativeAuthorityReady =
+          !!request.representativeAuthorityType &&
+          !!request.representativeAuthorityConfirmedAt &&
+          (request.representativeAuthorityType !== "authorized_by_resolution" || representativeAuthorizationReady);
         const bankReady = !!request.bankConfirmationFilename || Number(request.bankConfirmationBytes || 0) > 0;
         const bankFreshnessReady = !!request.bankProofFreshnessConfirmedAt;
         const notePreview = String(request.verificationNote || "").trim();
@@ -3921,6 +4051,12 @@
         const docsTd = document.createElement("td");
         docsTd.append(
           createBadge(cipcReady ? "active" : "pending", `CIPC ${cipcReady ? "Yes" : "No"}`),
+          document.createTextNode(" "),
+          createBadge(representativeIdReady ? "active" : "pending", `ID ${representativeIdReady ? "Yes" : "No"}`),
+          document.createTextNode(" "),
+          createBadge(proofOfAddressReady ? "active" : "pending", `Address ${proofOfAddressReady ? "Yes" : "No"}`),
+          document.createTextNode(" "),
+          createBadge(representativeAuthorityReady ? "active" : "pending", `Authority ${representativeAuthorityReady ? "Yes" : "No"}`),
           document.createTextNode(" "),
           createBadge(bankReady ? "active" : "pending", `Bank ${bankReady ? "Yes" : "No"}`),
           document.createTextNode(" "),
@@ -3941,6 +4077,9 @@
         actionsTd.append(
           createActionButton("View", "view", request.id),
           createActionButton("CIPC", "cipc", request.id),
+          createActionButton("ID", "representative-id", request.id),
+          createActionButton("Address", "proof-of-address", request.id),
+          createActionButton("Auth", "representative-authorization", request.id),
           createActionButton("Bank", "bank", request.id)
         );
         if (rejected) {
@@ -3985,7 +4124,21 @@
       { raw: true }
     );
     const blob = await response.blob();
-    const fallbackName = documentType === "cipc" ? "cipc-document" : "bank-confirmation";
+    const documentLabels = {
+      cipc: "CIPC document",
+      bank: "Proof of bank account",
+      "representative-id": "Primary representative ID",
+      "proof-of-address": "Proof of address",
+      "representative-authorization": "Representative authorization letter",
+    };
+    const fallbackNames = {
+      cipc: "cipc-document",
+      bank: "bank-confirmation",
+      "representative-id": "representative-id-document",
+      "proof-of-address": "proof-of-address-document",
+      "representative-authorization": "representative-authorization-document",
+    };
+    const fallbackName = fallbackNames[documentType] || "onboarding-document";
     const filename = parseContentDispositionFilename(response.headers.get("content-disposition")) || `${fallbackName}.bin`;
     const mime = String(response.headers.get("content-type") || blob.type || "").toLowerCase();
 
@@ -3993,7 +4146,7 @@
     state.previewObjectUrl = URL.createObjectURL(blob);
 
     if (el.documentPreviewTitle) {
-      const label = documentType === "cipc" ? "CIPC document" : "Proof of bank account";
+      const label = documentLabels[documentType] || "Onboarding document";
       el.documentPreviewTitle.textContent = `Preview: ${label}`;
     }
     if (el.documentPreviewMeta) {
@@ -4039,6 +4192,8 @@
 
     if (el.documentPreviewDialog && typeof el.documentPreviewDialog.showModal === "function") {
       el.documentPreviewDialog.showModal();
+    } else if (state.previewObjectUrl) {
+      window.open(state.previewObjectUrl, "_blank", "noopener,noreferrer");
     }
   }
 
@@ -4298,6 +4453,15 @@
     if (el.onboardingEditAdminName) el.onboardingEditAdminName.value = request.adminFullName || "";
     if (el.onboardingEditAdminPhone) el.onboardingEditAdminPhone.value = request.adminPhone || "";
     if (el.onboardingEditAdminEmail) el.onboardingEditAdminEmail.value = request.adminEmail || "";
+    if (el.onboardingEditRepresentativeAuthorityType) {
+      el.onboardingEditRepresentativeAuthorityType.value =
+        request.representativeAuthorityType === "authorized_by_resolution"
+          ? "authorized_by_resolution"
+          : "listed_on_registration";
+    }
+    if (el.onboardingEditRepresentativeAuthorityConfirmed) {
+      el.onboardingEditRepresentativeAuthorityConfirmed.checked = !!request.representativeAuthorityConfirmedAt;
+    }
 
     renderBankAccountsEditor(el.onboardingBankAccountsList, state.onboardingEditDraft.bankAccounts, {
       primaryGroup: "onboardingBankPrimary",
@@ -4337,6 +4501,11 @@
     const adminFullName = String(el.onboardingEditAdminName?.value || "").trim();
     const adminPhone = String(el.onboardingEditAdminPhone?.value || "").trim();
     const adminEmail = String(el.onboardingEditAdminEmail?.value || "").trim();
+    const representativeAuthorityType =
+      String(el.onboardingEditRepresentativeAuthorityType?.value || "").trim() === "authorized_by_resolution"
+        ? "authorized_by_resolution"
+        : "listed_on_registration";
+    const representativeAuthorityConfirmed = !!el.onboardingEditRepresentativeAuthorityConfirmed?.checked;
 
     const body = {
       churchName,
@@ -4356,6 +4525,8 @@
       adminFullName,
       adminPhone,
       adminEmail,
+      representativeAuthorityType,
+      representativeAuthorityConfirmed,
       bankAccounts: ensurePrimaryAccount(draft?.bankAccounts || []),
     };
 
@@ -4375,7 +4546,14 @@
       return;
     }
     const normalizedType = String(documentType || "").toLowerCase();
-    if (!["cipc", "bank"].includes(normalizedType)) return;
+    const labels = {
+      cipc: "CIPC document",
+      bank: "Proof of bank account",
+      "representative-id": "Primary representative ID",
+      "proof-of-address": "Proof of address",
+      "representative-authorization": "Representative authorization letter",
+    };
+    if (!labels[normalizedType]) return;
 
     const input = document.createElement("input");
     input.type = "file";
@@ -4386,7 +4564,7 @@
 
       void (async () => {
         try {
-          const label = normalizedType === "cipc" ? "CIPC document" : "Proof of bank account";
+          const label = labels[normalizedType];
           const payload = await fileToPayload(file, { label, maxBytes: 10 * 1024 * 1024 });
           await apiRequest(
             `/api/super/church-onboarding/${encodeURIComponent(requestId)}/documents/${encodeURIComponent(normalizedType)}`,
@@ -4460,6 +4638,29 @@
         await loadOnboardingDetail(requestId);
         return;
       }
+      if (err?.payload?.code === "ONBOARDING_COMPLIANCE_DOCUMENTS_REQUIRED") {
+        toast("Upload the representative ID and proof of address before approval.", "error");
+        await loadOnboardingDetail(requestId);
+        return;
+      }
+      if (
+        err?.payload?.code === "ONBOARDING_COMPLIANCE_DOCUMENTS_UPGRADE_REQUIRED" ||
+        err?.payload?.code === "ONBOARDING_REPRESENTATIVE_AUTHORITY_UPGRADE_REQUIRED"
+      ) {
+        toast("Onboarding compliance migrations are not fully applied yet. Run migrations and retry.", "error");
+        await loadOnboardingDetail(requestId);
+        return;
+      }
+      if (err?.payload?.code === "ONBOARDING_REPRESENTATIVE_AUTHORITY_REQUIRED") {
+        toast("Confirm the representative is listed on official documents or authorized by church resolution before approval.", "error");
+        await loadOnboardingDetail(requestId);
+        return;
+      }
+      if (err?.payload?.code === "ONBOARDING_REPRESENTATIVE_AUTHORIZATION_REQUIRED") {
+        toast("Upload the representative authorization letter or church resolution before approval.", "error");
+        await loadOnboardingDetail(requestId);
+        return;
+      }
       throw err;
     }
 
@@ -4501,6 +4702,63 @@
     toast("Onboarding request rejected", "success");
     await loadOnboardingRequests();
     await loadOnboardingDetail(requestId);
+  }
+
+  async function pauseApprovedOnboardingChurch(requestId) {
+    if (!requestId) {
+      toast("Select an onboarding request first", "error");
+      return;
+    }
+    const request = state.selectedOnboardingDetail || null;
+    const churchId = String(request?.approvedChurchId || request?.currentChurch?.id || "").trim();
+    if (!churchId) {
+      toast("This onboarding request is not linked to an approved church yet.", "error");
+      return;
+    }
+    if (request?.currentChurch?.active === false) {
+      toast("Church is already paused.", "info");
+      return;
+    }
+
+    const churchName = request?.currentChurch?.name || request?.churchName || "this church";
+    const paystackConnected = !!request?.currentPaystackStatus?.connected;
+    const confirmed = await confirmAction({
+      title: "Pause approved church",
+      body: `Pause ${churchName}? The church remains approved for audit, but the live church is disabled while documents, bank proof, or Paystack setup are fixed.${
+        paystackConnected ? "\n\nPaystack settlement is connected and will also be paused." : ""
+      }`,
+      okLabel: "Pause church",
+      okVariant: "danger",
+    });
+    if (!confirmed) return;
+
+    let shouldRefresh = false;
+    try {
+      setBusy(el.onboardingPauseChurchBtn, true, "Pausing...", "Pause church");
+      await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}`, {
+        method: "PATCH",
+        body: { active: false },
+      });
+      if (paystackConnected) {
+        await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/paystack/disconnect`, {
+          method: "POST",
+          body: {
+            reason: "Paused from onboarding review until documents, bank proof, or Paystack setup are fixed.",
+          },
+        });
+      }
+      toast(paystackConnected ? "Church and Paystack settlement paused." : "Church paused.", "success");
+      shouldRefresh = true;
+    } catch (err) {
+      toast(err?.message || "Could not pause church", "error");
+      shouldRefresh = true;
+    } finally {
+      setBusy(el.onboardingPauseChurchBtn, false, "Pausing...", "Pause church");
+      if (shouldRefresh) {
+        await loadOnboardingRequests();
+        await loadOnboardingDetail(requestId);
+      }
+    }
   }
 
   function formatDateTimeLocalInput(value) {
@@ -6516,15 +6774,27 @@
       if (!requestId || !action) return;
 
       if (action === "view") {
-        void loadOnboardingDetail(requestId);
+        void loadAndOpenOnboardingDetail(requestId).catch((err) => toast(err?.message || "Could not load onboarding request", "error"));
         return;
       }
       if (action === "cipc") {
-        void previewOnboardingDocument(requestId, "cipc");
+        void previewOnboardingDocument(requestId, "cipc").catch((err) => toast(err?.message || "Could not preview CIPC document", "error"));
+        return;
+      }
+      if (action === "representative-id") {
+        void previewOnboardingDocument(requestId, "representative-id").catch((err) => toast(err?.message || "Could not preview representative ID", "error"));
+        return;
+      }
+      if (action === "proof-of-address") {
+        void previewOnboardingDocument(requestId, "proof-of-address").catch((err) => toast(err?.message || "Could not preview proof of address", "error"));
+        return;
+      }
+      if (action === "representative-authorization") {
+        void previewOnboardingDocument(requestId, "representative-authorization").catch((err) => toast(err?.message || "Could not preview authorization document", "error"));
         return;
       }
       if (action === "bank") {
-        void previewOnboardingDocument(requestId, "bank");
+        void previewOnboardingDocument(requestId, "bank").catch((err) => toast(err?.message || "Could not preview bank document", "error"));
         return;
       }
       if (action === "delete") {
@@ -6533,19 +6803,44 @@
     });
 
     el.onboardingDownloadCipcBtn?.addEventListener("click", () => {
-      void previewOnboardingDocument(state.selectedOnboardingId, "cipc");
+      void previewOnboardingDocument(state.selectedOnboardingId, "cipc").catch((err) => toast(err?.message || "Could not preview CIPC document", "error"));
+    });
+
+    el.onboardingDownloadRepresentativeIdBtn?.addEventListener("click", () => {
+      void previewOnboardingDocument(state.selectedOnboardingId, "representative-id").catch((err) => toast(err?.message || "Could not preview representative ID", "error"));
+    });
+
+    el.onboardingDownloadProofOfAddressBtn?.addEventListener("click", () => {
+      void previewOnboardingDocument(state.selectedOnboardingId, "proof-of-address").catch((err) => toast(err?.message || "Could not preview proof of address", "error"));
+    });
+
+    el.onboardingDownloadRepresentativeAuthorizationBtn?.addEventListener("click", () => {
+      void previewOnboardingDocument(state.selectedOnboardingId, "representative-authorization").catch((err) => toast(err?.message || "Could not preview authorization document", "error"));
     });
 
     el.onboardingDownloadBankBtn?.addEventListener("click", () => {
-      void previewOnboardingDocument(state.selectedOnboardingId, "bank");
+      void previewOnboardingDocument(state.selectedOnboardingId, "bank").catch((err) => toast(err?.message || "Could not preview bank document", "error"));
     });
 
     el.onboardingEditBtn?.addEventListener("click", () => {
+      if (el.onboardingDetailDialog?.open) el.onboardingDetailDialog.close("edit");
       openOnboardingEditDialog();
     });
 
     el.onboardingReplaceCipcBtn?.addEventListener("click", () => {
       void replaceOnboardingDocumentFromPicker("cipc");
+    });
+
+    el.onboardingReplaceRepresentativeIdBtn?.addEventListener("click", () => {
+      void replaceOnboardingDocumentFromPicker("representative-id");
+    });
+
+    el.onboardingReplaceProofOfAddressBtn?.addEventListener("click", () => {
+      void replaceOnboardingDocumentFromPicker("proof-of-address");
+    });
+
+    el.onboardingReplaceRepresentativeAuthorizationBtn?.addEventListener("click", () => {
+      void replaceOnboardingDocumentFromPicker("representative-authorization");
     });
 
     el.onboardingReplaceBankBtn?.addEventListener("click", () => {
@@ -6658,6 +6953,10 @@
 
     el.onboardingRejectBtn?.addEventListener("click", () => {
       void rejectOnboardingRequest(state.selectedOnboardingId);
+    });
+
+    el.onboardingPauseChurchBtn?.addEventListener("click", () => {
+      void pauseApprovedOnboardingChurch(state.selectedOnboardingId);
     });
 
     el.onboardingDeleteBtn?.addEventListener("click", () => {

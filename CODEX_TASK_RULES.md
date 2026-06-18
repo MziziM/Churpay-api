@@ -101,7 +101,7 @@ ChurPay design language is locked.
 
 When building or modifying UI, preserve:
 
-- dark navy sidebar
+- black Churpay sidebar
 - white workspace
 - soft rounded cards
 - pale teal hero surfaces

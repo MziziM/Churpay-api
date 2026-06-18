@@ -1,4 +1,4 @@
-// brand/brand.js - Unified Vessel design tokens for ChurPay web + app
+// brand/brand.js - Unified Churpay design tokens for web + app
 export const Brand = {
   colors: {
     light: {

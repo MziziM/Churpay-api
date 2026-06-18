@@ -15,7 +15,7 @@ Create a high-attention 3-minute promo that shows:
 - Visual style: clean, modern SaaS, church-friendly, no clutter
 - Font: Red Hat Display
 - Core colors:
-  - Navy `#0B2E4A`
+  - Ink `#000000`
   - Cyan `#1BB4C9`
   - White `#FFFFFF`
   - Soft slate background `#F3F6FB`

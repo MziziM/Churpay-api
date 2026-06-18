@@ -21,6 +21,7 @@ const LOGIN_2FA_COLUMNS = [
   "consumed_at",
   "updated_at",
 ];
+const UUID_REGEX = /^[0-9a-fA-F-]{36}$/;
 
 let loginTwoFactorSupportPromise = null;
 
@@ -172,6 +173,9 @@ export async function resendLoginTwoFactorChallenge({ challengeId, role }) {
   if (!normalizedChallengeId) {
     return { ok: false, status: 400, code: "TWO_FACTOR_CHALLENGE_REQUIRED", error: "Two-factor challenge is required." };
   }
+  if (!UUID_REGEX.test(normalizedChallengeId)) {
+    return { ok: false, status: 400, code: "TWO_FACTOR_INVALID", error: "Invalid two-factor challenge. Please sign in again." };
+  }
 
   if (!(await supportsLoginTwoFactor())) {
     return { ok: false, status: 503, code: "TWO_FACTOR_UPGRADE", error: "Two-factor sign-in upgrade in progress. Please retry shortly." };
@@ -219,6 +223,9 @@ export async function verifyLoginTwoFactorChallenge({ challengeId, role, code, t
   }
   if (!normalizedCode && !normalizedToken) {
     return { ok: false, status: 400, code: "TWO_FACTOR_CODE_REQUIRED", error: "Two-factor code is required." };
+  }
+  if (!UUID_REGEX.test(normalizedChallengeId)) {
+    return { ok: false, status: 400, code: "TWO_FACTOR_INVALID", error: "Invalid two-factor challenge." };
   }
 
   if (!(await supportsLoginTwoFactor())) {

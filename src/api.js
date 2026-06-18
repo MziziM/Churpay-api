@@ -759,22 +759,24 @@ export function disconnectChurchPaystack() {
   return request("/churches/paystack/disconnect", { method: "POST", body: {} });
 }
 
-export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId } = {}) {
+export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId, anonymous } = {}) {
   if (DEMO_MODE) {
-    return request("/simulate-payment", { method: "POST", body: { fundId, amount, channel: "mobile_demo" } });
+    return request("/simulate-payment", { method: "POST", body: { fundId, amount, channel: "mobile_demo", anonymous: !!anonymous } });
   }
   const body = { fundId, amount };
   if (saveCard) body.saveCard = true;
   if (useSavedCard) body.useSavedCard = true;
   if (savedPaymentMethodId) body.savedPaymentMethodId = savedPaymentMethodId;
+  if (anonymous) body.anonymous = true;
   return request("/payment-intents", { method: "POST", body });
 }
 
-export function createExternalGivingPaymentIntent({ joinCode, fundId, fundCode, amount, channel } = {}) {
+export function createExternalGivingPaymentIntent({ joinCode, fundId, fundCode, amount, channel, anonymous } = {}) {
   const body = { joinCode, amount };
   if (fundId) body.fundId = fundId;
   if (fundCode) body.fundCode = fundCode;
   if (channel) body.channel = channel;
+  if (anonymous) body.anonymous = true;
   return request("/external-giving/payment-intents", { method: "POST", body });
 }
 
@@ -787,6 +789,7 @@ export function createExternalCashGiving({
   serviceDate,
   notes,
   channel,
+  anonymous,
 } = {}) {
   const body = { joinCode, amount };
   if (fundId) body.fundId = fundId;
@@ -795,6 +798,7 @@ export function createExternalCashGiving({
   if (serviceDate) body.serviceDate = serviceDate;
   if (notes) body.notes = notes;
   if (channel) body.channel = channel;
+  if (anonymous) body.anonymous = true;
   return request("/external-giving/cash-givings", { method: "POST", body });
 }
 
@@ -1627,11 +1631,12 @@ export function createGivingLink({
   return request("/giving-links", { method: "POST", body });
 }
 
-export function createCashGiving({ fundId, amount, flow, serviceDate, notes } = {}) {
+export function createCashGiving({ fundId, amount, flow, serviceDate, notes, anonymous } = {}) {
   const body = { fundId, amount };
   if (flow) body.flow = flow; // "prepared" | "recorded"
   if (serviceDate) body.serviceDate = serviceDate; // YYYY-MM-DD
   if (notes) body.notes = notes;
+  if (anonymous) body.anonymous = true;
   return request("/cash-givings", { method: "POST", body });
 }
 

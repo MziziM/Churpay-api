@@ -2,7 +2,7 @@
   "use strict";
 
   const TOKEN_KEY = "churpay.admin.token";
-  const THEME_KEY = "churpay.admin.theme.vessel";
+  const THEME_KEY = "churpay.admin.theme";
   const LAST_ACTIVITY_KEY = "churpay.admin.lastActivityAt";
   const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
   const INACTIVITY_WARNING_BEFORE_MS = 60 * 1000;
@@ -102,6 +102,7 @@
     financeCashDepositRows: [],
     financeCashDepositMeta: { count: 0, returned: 0, limit: 12, offset: 0 },
     financeAnnualRows: [],
+    financeAnnualYear: new Date().getFullYear(),
     financeAnnualSummary: { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 },
     financeExpenseAuditRows: [],
     financeExpenseAuditMeta: { count: 0, returned: 0, limit: 20, offset: 0 },
@@ -219,7 +220,7 @@
   const TAB_PATHS = {
     dashboard: "/admin/home",
     finance: "/admin/finance/giving-analytics",
-    transactions: "/admin/finance",
+    transactions: "/admin/finance/transactions",
     statements: "/admin/finance/statements",
     funds: "/admin/finance/funds",
     payouts: "/admin/finance/payouts",
@@ -345,6 +346,11 @@
     members: "People",
   };
 
+  function normalizePortalTabKey(tabName) {
+    const key = String(tabName || "").trim().toLowerCase();
+    return key === "growth" ? "finance" : key;
+  }
+
   const $ = (id) => document.getElementById(id);
   const $$ = (selector) => Array.from(document.querySelectorAll(selector));
 
@@ -398,6 +404,8 @@
     adminIdentity: $("adminIdentity"),
     refreshBtn: $("refreshBtn"),
     logoutBtn: $("logoutBtn"),
+    churchPausedBanner: $("churchPausedBanner"),
+    churchPausedBannerText: $("churchPausedBannerText"),
     statusInline: $("statusInline"),
     workspaceDock: $("workspaceDock"),
     workspaceDockLabel: $("workspaceDockLabel"),
@@ -573,6 +581,7 @@
     payrollApprovedRuns: $("payrollApprovedRuns"),
     payrollEmployeeForm: $("payrollEmployeeForm"),
     payrollEmployeeMemberSelect: $("payrollEmployeeMemberSelect"),
+    payrollEmployeeNumberInput: $("payrollEmployeeNumberInput"),
     payrollEmployeeNameInput: $("payrollEmployeeNameInput"),
     payrollEmployeeRoleInput: $("payrollEmployeeRoleInput"),
     payrollEmployeeSalaryInput: $("payrollEmployeeSalaryInput"),
@@ -1084,6 +1093,7 @@
     operationsGroupsAdvancedDetails: $("operationsGroupsAdvancedDetails"),
     operationsGroupDetailMeta: $("operationsGroupDetailMeta"),
     operationsGroupToggleBtn: $("operationsGroupToggleBtn"),
+    operationsGroupDeleteBtn: $("operationsGroupDeleteBtn"),
     operationsGroupMembersBody: $("operationsGroupMembersBody"),
     operationsGroupMeetingsBody: $("operationsGroupMeetingsBody"),
     operationsGroupAttendanceMeta: $("operationsGroupAttendanceMeta"),
@@ -1136,6 +1146,7 @@
     operationsGroupDescriptionInput: $("operationsGroupDescriptionInput"),
     operationsGroupMembersSelect: $("operationsGroupMembersSelect"),
     operationsGroupSelectedMembers: $("operationsGroupSelectedMembers"),
+    operationsGroupDialogDeleteBtn: $("operationsGroupDialogDeleteBtn"),
     operationsGroupResetBtn: $("operationsGroupResetBtn"),
     operationsGroupSubmitBtn: $("operationsGroupSubmitBtn"),
     operationsChildrenEditorCard: $("operationsChildrenEditorCard"),
@@ -1208,6 +1219,18 @@
     churchLogoPreviewImg: $("churchLogoPreviewImg"),
     churchLogoPreviewFallback: $("churchLogoPreviewFallback"),
     churchGivingLinkInput: $("churchGivingLinkInput"),
+    churchAddressLine1Input: $("churchAddressLine1Input"),
+    churchAddressLine2Input: $("churchAddressLine2Input"),
+    churchCityInput: $("churchCityInput"),
+    churchProvinceInput: $("churchProvinceInput"),
+    churchPostalCodeInput: $("churchPostalCodeInput"),
+    churchCountryInput: $("churchCountryInput"),
+    churchContactNameInput: $("churchContactNameInput"),
+    churchContactPhoneInput: $("churchContactPhoneInput"),
+    churchContactEmailInput: $("churchContactEmailInput"),
+    churchPastorFullNameInput: $("churchPastorFullNameInput"),
+    churchPastorPhoneInput: $("churchPastorPhoneInput"),
+    churchPastorEmailInput: $("churchPastorEmailInput"),
     copyChurchGivingLinkBtn: $("copyChurchGivingLinkBtn"),
     openChurchGivingLinkBtn: $("openChurchGivingLinkBtn"),
     saveChurchBtn: $("saveChurchBtn"),
@@ -2309,7 +2332,7 @@
     const seen = new Set();
     const out = [];
     list.forEach((raw) => {
-      const key = String(raw || "").trim().toLowerCase();
+      const key = normalizePortalTabKey(raw);
       if (!key) return;
       if (!ADMIN_PORTAL_TABS.includes(key)) return;
       if (seen.has(key)) return;
@@ -2326,7 +2349,7 @@
 
   function canUseFinanceWorkspace() {
     if (!state.allowedTabs || !state.allowedTabs.length) return true;
-    return ["growth", "transactions", "statements", "funds", "qr"].some((tab) => state.allowedTabs.includes(tab));
+    return ["finance", "growth", "transactions", "statements", "funds", "qr", "budget", "payouts"].some((tab) => state.allowedTabs.includes(tab));
   }
 
   function canUseChurchLifeWorkspace() {
@@ -2361,7 +2384,7 @@
 
   function lockedModuleForTab(tabName) {
     if (!state.portalSettingsLoaded) return null;
-    const key = String(tabName || "").trim().toLowerCase();
+    const key = normalizePortalTabKey(tabName);
     if (key === "payroll" && !canUsePayrollWorkspace()) return "payroll";
     if (ADVANCED_FINANCE_TABS.has(key) && !canUseAdvancedFinanceWorkspace()) return "advanced-finance";
     if ((key === "operations" || key === "communications") && !canUseChurchLifeWorkspace()) return key;
@@ -2379,10 +2402,10 @@
   }
 
   function isTabAllowed(tabName) {
-    const key = String(tabName || "").trim().toLowerCase();
+    const key = normalizePortalTabKey(tabName);
     if (!key) return false;
     if (!state.allowedTabs || !state.allowedTabs.length) return true;
-    if (key === "finance" || key === "budget" || key === "payouts") return canUseFinanceWorkspace();
+    if (["finance", "transactions", "statements", "funds", "qr", "budget", "payouts"].includes(key)) return canUseFinanceWorkspace();
     if (key === "operations" || key === "communications") return canUseChurchLifeWorkspace();
     return state.allowedTabs.includes(key);
   }
@@ -2405,8 +2428,12 @@
     });
 
     setFinanceAdvancedLockedState(isAdvancedFinanceView(state.financeView) && !canUseAdvancedFinanceWorkspace(), state.financeView);
-    const showLockedModule = isLockedModuleTab(state.currentTab);
-    const desired = showLockedModule || isTabAllowed(state.currentTab) ? state.currentTab : firstAllowedTab();
+    const routeTab = pathToTab(window.location.pathname);
+    const routeLockedModule = isLockedModuleTab(routeTab);
+    const routeAllowed = isTabAllowed(routeTab);
+    const candidate = routeLockedModule || routeAllowed ? routeTab : state.currentTab;
+    const showLockedModule = isLockedModuleTab(candidate);
+    const desired = showLockedModule || isTabAllowed(candidate) ? candidate : firstAllowedTab();
     switchTab(desired, false);
   }
 
@@ -2414,7 +2441,7 @@
     const path = String(pathname || "/admin/").replace(/\/+$/, "") || "/admin";
     if (path === "/admin" || path === "/admin/home") return "dashboard";
     if (path === "/admin/finance/giving-analytics") return "finance";
-    if (path === "/admin/finance") return "transactions";
+    if (path === "/admin/finance" || path === "/admin/finance/transactions") return "transactions";
     if (path === "/admin/finance/statements") return "statements";
     if (path === "/admin/finance/funds") return "funds";
     if (path === "/admin/finance/payouts") return "payouts";
@@ -2432,7 +2459,7 @@
 
   function tabFromLocation() {
     const params = new URLSearchParams(window.location.search || "");
-    const queryTab = String(params.get("tab") || "").trim().toLowerCase();
+    const queryTab = normalizePortalTabKey(params.get("tab"));
     if (queryTab && isTabAllowed(queryTab)) return queryTab;
     return pathToTab(window.location.pathname);
   }
@@ -2496,6 +2523,124 @@
     }
 
     return json;
+  }
+
+  function filenameFromContentDisposition(disposition, fallback) {
+    const text = String(disposition || "");
+    const utf8Match = text.match(/filename\*=UTF-8''([^;]+)/i);
+    if (utf8Match?.[1]) {
+      try {
+        return decodeURIComponent(utf8Match[1].replace(/^"|"$/g, ""));
+      } catch (_err) {
+        return utf8Match[1].replace(/^"|"$/g, "") || fallback;
+      }
+    }
+    const quotedMatch = text.match(/filename="([^"]+)"/i);
+    if (quotedMatch?.[1]) return quotedMatch[1];
+    const plainMatch = text.match(/filename=([^;]+)/i);
+    return plainMatch?.[1]?.trim()?.replace(/^"|"$/g, "") || fallback;
+  }
+
+  async function fetchAuthenticatedText(path, { accept = "text/plain" } = {}) {
+    const headers = { Accept: accept };
+    if (state.token) headers.Authorization = `Bearer ${state.token}`;
+    const wasAuthenticated = !!state.token;
+    const res = await fetch(path, { headers });
+    const text = await res.text();
+    if (!res.ok) {
+      const json = parseJsonSafe(text);
+      const err = new Error((json && (json.error || json.message)) || text || `HTTP ${res.status}`);
+      err.status = res.status;
+      if (res.status === 401 && wasAuthenticated) {
+        void onLogout({ silent: true, reason: "Session expired. Please sign in again." });
+      }
+      throw err;
+    }
+    return { res, text };
+  }
+
+  async function fetchAuthenticatedBlob(path, { accept = "application/octet-stream" } = {}) {
+    const headers = { Accept: accept };
+    if (state.token) headers.Authorization = `Bearer ${state.token}`;
+    const wasAuthenticated = !!state.token;
+    const res = await fetch(path, { headers });
+    const blob = await res.blob();
+    if (!res.ok) {
+      const text = await blob.text().catch(() => "");
+      const json = parseJsonSafe(text);
+      const err = new Error((json && (json.error || json.message)) || text || `HTTP ${res.status}`);
+      err.status = res.status;
+      if (res.status === 401 && wasAuthenticated) {
+        void onLogout({ silent: true, reason: "Session expired. Please sign in again." });
+      }
+      throw err;
+    }
+    return { res, blob };
+  }
+
+  async function openAuthenticatedPrintView(path, { loadingTitle = "Opening print view", errorMessage = "Could not open printable view." } = {}) {
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) throw new Error("Popup blocked. Allow popups to open the printable view.");
+    try {
+      popup.document.write(`<!doctype html><html><head><title>${escapeHtml(loadingTitle)}</title></head><body style="font-family:Inter,Arial,sans-serif;padding:24px">Preparing printable view...</body></html>`);
+      popup.document.close();
+      popup.opener = null;
+    } catch (_err) {
+      // Some browsers restrict access quickly; the popup can still be navigated.
+    }
+    try {
+      const { text } = await fetchAuthenticatedText(path, { accept: "text/html" });
+      const blob = new Blob([text], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      popup.location.href = url;
+      window.setTimeout(() => URL.revokeObjectURL(url), 60 * 1000);
+    } catch (err) {
+      try {
+        popup.document.body.textContent = err?.message || errorMessage;
+      } catch (_writeErr) {
+        popup.close();
+      }
+      throw err;
+    }
+  }
+
+  async function openAuthenticatedPdfView(path, { loadingTitle = "Opening PDF", errorMessage = "Could not open PDF." } = {}) {
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) throw new Error("Popup blocked. Allow popups to open the PDF.");
+    try {
+      popup.document.write(`<!doctype html><html><head><title>${escapeHtml(loadingTitle)}</title></head><body style="font-family:Inter,Arial,sans-serif;padding:24px">Preparing PDF...</body></html>`);
+      popup.document.close();
+      popup.opener = null;
+    } catch (_err) {
+      // Some browsers restrict access quickly; the popup can still be navigated.
+    }
+    try {
+      const { blob } = await fetchAuthenticatedBlob(path, { accept: "application/pdf" });
+      const pdfBlob = blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" });
+      const url = URL.createObjectURL(pdfBlob);
+      popup.location.href = url;
+      window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+    } catch (err) {
+      try {
+        popup.document.body.textContent = err?.message || errorMessage;
+      } catch (_writeErr) {
+        popup.close();
+      }
+      throw err;
+    }
+  }
+
+  async function downloadAuthenticatedTextFile(path, { accept = "text/csv", fallbackFilename = "download.csv", type = "text/csv;charset=utf-8" } = {}) {
+    const { res, text } = await fetchAuthenticatedText(path, { accept });
+    const blob = new Blob([text], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filenameFromContentDisposition(res.headers.get("content-disposition"), fallbackFilename);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 
   async function confirmAction({ title, body, okLabel = "Confirm" }) {
@@ -4477,7 +4622,7 @@
   }
 
   function switchTab(tabName, pushHistory = true, options = {}) {
-    const requested = String(tabName || "").trim().toLowerCase();
+    const requested = normalizePortalTabKey(tabName);
     const showLockedModule = isLockedModuleTab(requested);
     const resolved = isTabAllowed(requested) || showLockedModule ? requested : firstAllowedTab();
     const activePanelTab = resolved === "communications" ? "operations" : resolved;
@@ -4627,6 +4772,31 @@
     if (el.createJobForm) el.createJobForm.classList.toggle("hidden", !canManageFunds);
   }
 
+  function renderChurchPausedBanner() {
+    if (!el.churchPausedBanner) return;
+    const church = state.church || null;
+    const isPaused = !!church && church.active === false;
+    el.churchPausedBanner.classList.toggle("hidden", !isPaused);
+    document.body.classList.toggle("church-is-paused", isPaused);
+    if (el.churchPausedBannerText) {
+      const churchName = String(church?.name || state.profile?.churchName || "This church").trim() || "This church";
+      el.churchPausedBannerText.textContent = `${churchName} is paused. Payments, public giving, Paystack settlement, and checkout links are disabled while Churpay completes review.`;
+    }
+    if (el.recordManualDonationBtn) {
+      el.recordManualDonationBtn.disabled = isPaused;
+      el.recordManualDonationBtn.title = isPaused ? "Paused churches cannot record donations." : "";
+    }
+  }
+
+  function isChurchPausedForGiving() {
+    return !!state.church && state.church.active === false;
+  }
+
+  function pausedChurchGivingMessage() {
+    const churchName = String(state.church?.name || state.profile?.churchName || "This church").trim() || "This church";
+    return `${churchName} is paused. Payments and giving records are disabled while Churpay completes review.`;
+  }
+
   function accountantCheckboxMap() {
     return {
       dashboard: el.accTabDashboard,
@@ -4742,28 +4912,54 @@
 
     if (state.church) {
       const joinCode = String(state.church.joinCode || "").trim().toUpperCase();
+      const churchPaused = state.church.active === false;
       const publicGivingUrl = joinCode ? `https://churpay.com/g/${encodeURIComponent(joinCode)}` : "";
       el.churchSummary.textContent = `Current: ${state.church.name} | Join code: ${state.church.joinCode || "-"}`;
       el.churchNameInput.value = state.church.name || "";
       el.joinCodeInput.value = state.church.joinCode || "";
       if (el.churchLogoUrlInput) el.churchLogoUrlInput.value = state.church.logoUrl || "";
+      if (el.churchAddressLine1Input) el.churchAddressLine1Input.value = state.church.addressLine1 || "";
+      if (el.churchAddressLine2Input) el.churchAddressLine2Input.value = state.church.addressLine2 || "";
+      if (el.churchCityInput) el.churchCityInput.value = state.church.city || "";
+      if (el.churchProvinceInput) el.churchProvinceInput.value = state.church.province || "";
+      if (el.churchPostalCodeInput) el.churchPostalCodeInput.value = state.church.postalCode || "";
+      if (el.churchCountryInput) el.churchCountryInput.value = state.church.country || "";
+      if (el.churchContactNameInput) el.churchContactNameInput.value = state.church.contactName || "";
+      if (el.churchContactPhoneInput) el.churchContactPhoneInput.value = state.church.contactPhone || "";
+      if (el.churchContactEmailInput) el.churchContactEmailInput.value = state.church.contactEmail || "";
+      if (el.churchPastorFullNameInput) el.churchPastorFullNameInput.value = state.church.pastorFullName || "";
+      if (el.churchPastorPhoneInput) el.churchPastorPhoneInput.value = state.church.pastorPhone || "";
+      if (el.churchPastorEmailInput) el.churchPastorEmailInput.value = state.church.pastorEmail || "";
       renderChurchLogoSetupPreview(state.church.logoUrl || "");
       el.saveChurchBtn.textContent = "Update church";
       el.churchName.textContent = state.church.name || el.churchName.textContent;
       if (el.churchGivingLinkInput) el.churchGivingLinkInput.value = publicGivingUrl;
-      if (el.copyChurchGivingLinkBtn) el.copyChurchGivingLinkBtn.disabled = !publicGivingUrl;
-      if (el.openChurchGivingLinkBtn) el.openChurchGivingLinkBtn.disabled = !publicGivingUrl;
+      if (el.copyChurchGivingLinkBtn) el.copyChurchGivingLinkBtn.disabled = !publicGivingUrl || churchPaused;
+      if (el.openChurchGivingLinkBtn) el.openChurchGivingLinkBtn.disabled = !publicGivingUrl || churchPaused;
     } else {
       el.churchSummary.textContent = "No church linked yet. Create one below.";
       el.churchNameInput.value = "";
       el.joinCodeInput.value = "";
       if (el.churchLogoUrlInput) el.churchLogoUrlInput.value = "";
+      if (el.churchAddressLine1Input) el.churchAddressLine1Input.value = "";
+      if (el.churchAddressLine2Input) el.churchAddressLine2Input.value = "";
+      if (el.churchCityInput) el.churchCityInput.value = "";
+      if (el.churchProvinceInput) el.churchProvinceInput.value = "";
+      if (el.churchPostalCodeInput) el.churchPostalCodeInput.value = "";
+      if (el.churchCountryInput) el.churchCountryInput.value = "";
+      if (el.churchContactNameInput) el.churchContactNameInput.value = "";
+      if (el.churchContactPhoneInput) el.churchContactPhoneInput.value = "";
+      if (el.churchContactEmailInput) el.churchContactEmailInput.value = "";
+      if (el.churchPastorFullNameInput) el.churchPastorFullNameInput.value = "";
+      if (el.churchPastorPhoneInput) el.churchPastorPhoneInput.value = "";
+      if (el.churchPastorEmailInput) el.churchPastorEmailInput.value = "";
       renderChurchLogoSetupPreview("");
       el.saveChurchBtn.textContent = "Create church";
       if (el.churchGivingLinkInput) el.churchGivingLinkInput.value = "";
       if (el.copyChurchGivingLinkBtn) el.copyChurchGivingLinkBtn.disabled = true;
       if (el.openChurchGivingLinkBtn) el.openChurchGivingLinkBtn.disabled = true;
     }
+    renderChurchPausedBanner();
   }
 
   function renderChurchLogoSetupPreview(logoUrl) {
@@ -6673,7 +6869,7 @@
       "#06B6D4",
       "#84CC16",
       "#D946EF",
-      "#0F172A",
+      "#111111",
       "#B45309",
     ];
     const total = data.reduce((sum, row) => sum + row.amount, 0);
@@ -6955,14 +7151,15 @@
     }
     if (el.payrollEmployeesBody) {
       if (!employees.length) {
-        renderEmpty(el.payrollEmployeesBody, 6, "No payroll employees yet.");
+        renderEmpty(el.payrollEmployeesBody, 7, "No payroll employees yet.");
       } else {
         renderRowsWithFragment(
           el.payrollEmployeesBody,
           employees.map((row) => {
             const tr = document.createElement("tr");
             tr.appendChild(createTableCell(row.fullName || "Employee"));
-            tr.appendChild(createTableCell(row.roleTitle || labelizeToken(row.payType || "") || "-"));
+            tr.appendChild(createTableCell(row.employeeNumber || "-"));
+            tr.appendChild(createTableCell(displayPayrollRoleTitle(row)));
             tr.appendChild(createTableCell(formatMoney(row.baseSalary || 0)));
             tr.appendChild(createTableCell(createPayrollStatusNode(row.status || "ACTIVE")));
             tr.appendChild(createTableCell([row.email, row.phone].filter(Boolean).join(" · ") || "-"));
@@ -7080,7 +7277,37 @@
 
   function setPayrollLockedState(locked) {
     el.payrollLockedCard?.classList.toggle("hidden", !locked);
-    el.payrollWorkspaceContent?.classList.toggle("hidden", locked);
+    if (el.payrollWorkspaceContent) {
+      el.payrollWorkspaceContent.classList.toggle("hidden", locked);
+      el.payrollWorkspaceContent.setAttribute("aria-hidden", locked ? "true" : "false");
+      el.payrollWorkspaceContent.querySelectorAll("button,input,select,textarea,a").forEach((node) => {
+        if (node instanceof HTMLAnchorElement) {
+          if (locked) {
+            if (!node.dataset.payrollLockedTabindex) {
+              node.dataset.payrollLockedTabindex = node.getAttribute("tabindex") || "";
+            }
+            node.setAttribute("aria-disabled", "true");
+            node.tabIndex = -1;
+          } else if (node.dataset.payrollLockedTabindex !== undefined) {
+            node.setAttribute("tabindex", node.dataset.payrollLockedTabindex);
+            if (!node.dataset.payrollLockedTabindex) node.removeAttribute("tabindex");
+            node.removeAttribute("aria-disabled");
+            delete node.dataset.payrollLockedTabindex;
+          }
+          return;
+        }
+        if (!(node instanceof HTMLButtonElement || node instanceof HTMLInputElement || node instanceof HTMLSelectElement || node instanceof HTMLTextAreaElement)) {
+          return;
+        }
+        if (locked) {
+          if (!node.disabled) node.dataset.payrollLockedDisabled = "true";
+          node.disabled = true;
+        } else if (node.dataset.payrollLockedDisabled === "true") {
+          node.disabled = false;
+          delete node.dataset.payrollLockedDisabled;
+        }
+      });
+    }
     if (el.refreshPayrollBtn) {
       el.refreshPayrollBtn.classList.toggle("hidden", locked);
       el.refreshPayrollBtn.disabled = locked;
@@ -7111,7 +7338,7 @@
       const option = document.createElement("option");
       const memberPk = String(member.id || member.memberPk || "").trim();
       if (!memberPk) return;
-      const roleLabel = member.volunteerRoles || labelizeToken(member.role || "member", "Member");
+      const roleLabel = labelizeToken(member.role || "member", "Member") || member.volunteerRoles;
       option.value = memberPk;
       option.textContent = `${member.fullName || "Unnamed member"}${roleLabel ? ` - ${roleLabel}` : ""}`;
       el.payrollEmployeeMemberSelect.appendChild(option);
@@ -7133,6 +7360,42 @@
     return (state.payroll.employees || []).find((employee) => String(employee.memberId || "") === id) || null;
   }
 
+  function normalizePayrollRoleTitleToken(value) {
+    return String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+  }
+
+  const PAYROLL_APP_ROLE_TITLE_TOKENS = new Set(
+    ADMIN_MEMBER_ROLE_OPTIONS
+      .flatMap(([value, label]) => [value, label])
+      .map(normalizePayrollRoleTitleToken)
+      .filter(Boolean)
+  );
+
+  function payrollMemberOptionForEmployee(employee) {
+    const memberId = String(employee?.memberId || "").trim();
+    if (!memberId) return null;
+    return (state.payroll.memberOptions || []).find((member) => String(member.id || member.memberPk || "") === memberId) || null;
+  }
+
+  function payrollMemberRoleLabel(employee) {
+    const member = payrollMemberOptionForEmployee(employee);
+    const role = member?.role || employee?.memberRole || "";
+    return labelizeToken(role, "");
+  }
+
+  function displayPayrollRoleTitle(employee) {
+    const savedTitle = String(employee?.roleTitle || "").trim();
+    const linkedMemberRoleLabel = payrollMemberRoleLabel(employee);
+    if (linkedMemberRoleLabel && (!savedTitle || PAYROLL_APP_ROLE_TITLE_TOKENS.has(normalizePayrollRoleTitleToken(savedTitle)))) {
+      return linkedMemberRoleLabel;
+    }
+    return savedTitle || labelizeToken(employee?.payType || "", "") || "-";
+  }
+
   function setPayrollEmployeeEditing(employeeId) {
     state.payroll.editingEmployeeId = String(employeeId || "").trim();
     if (el.savePayrollEmployeeBtn) {
@@ -7142,8 +7405,9 @@
 
   function fillPayrollEmployeeFormFromEmployee(employee) {
     if (!employee) return;
+    if (el.payrollEmployeeNumberInput) el.payrollEmployeeNumberInput.value = employee.employeeNumber || "";
     if (el.payrollEmployeeNameInput) el.payrollEmployeeNameInput.value = employee.fullName || "";
-    if (el.payrollEmployeeRoleInput) el.payrollEmployeeRoleInput.value = employee.roleTitle || "";
+    if (el.payrollEmployeeRoleInput) el.payrollEmployeeRoleInput.value = displayPayrollRoleTitle(employee);
     if (el.payrollEmployeeSalaryInput) el.payrollEmployeeSalaryInput.value = Number(employee.baseSalary || 0) || "";
     if (el.payrollEmployeePayTypeSelect) el.payrollEmployeePayTypeSelect.value = employee.payType || "MONTHLY";
     if (el.payrollEmployeeIdNumberInput) el.payrollEmployeeIdNumberInput.value = employee.idNumber || "";
@@ -7176,9 +7440,10 @@
       return;
     }
     setPayrollEmployeeEditing("");
+    if (el.payrollEmployeeNumberInput) el.payrollEmployeeNumberInput.value = member.memberId || "";
     if (el.payrollEmployeeNameInput) el.payrollEmployeeNameInput.value = member.fullName || "";
     if (el.payrollEmployeeRoleInput) {
-      el.payrollEmployeeRoleInput.value = member.volunteerRoles || labelizeToken(member.role || "", "");
+      el.payrollEmployeeRoleInput.value = labelizeToken(member.role || "", "") || member.volunteerRoles || "";
     }
     if (el.payrollEmployeeEmailInput) el.payrollEmployeeEmailInput.value = member.email || "";
     if (el.payrollEmployeePhoneInput) el.payrollEmployeePhoneInput.value = member.phone || "";
@@ -7194,6 +7459,7 @@
     return {
       fullName,
       memberId: el.payrollEmployeeMemberSelect?.value || "",
+      employeeNumber: el.payrollEmployeeNumberInput?.value || "",
       roleTitle: el.payrollEmployeeRoleInput?.value || "",
       baseSalary,
       payType: el.payrollEmployeePayTypeSelect?.value || "MONTHLY",
@@ -7306,7 +7572,7 @@
     if (!row) return;
     const fullName = await promptAction({ title: "Edit employee", body: "Update the employee name.", label: "Name", value: row.fullName || "", okLabel: "Next" });
     if (fullName === null) return;
-    const roleTitle = await promptAction({ title: "Role", body: "Update their role or leave blank.", label: "Role", value: row.roleTitle || "", okLabel: "Next" });
+    const roleTitle = await promptAction({ title: "Payroll role / title", body: "Update their payroll title or leave blank.", label: "Payroll title", value: displayPayrollRoleTitle(row), okLabel: "Next" });
     if (roleTitle === null) return;
     const salaryRaw = await promptAction({ title: "Salary", body: "Update the salary or stipend amount.", label: "Amount", value: String(Number(row.baseSalary || 0)), inputType: "number", okLabel: "Next" });
     if (salaryRaw === null) return;
@@ -7361,7 +7627,13 @@
       return;
     }
     if (action === "bank") {
-      window.open(`/api/admin/payroll/runs/${encodeURIComponent(runId)}/bank-batch.csv`, "_blank", "noopener");
+      try {
+        await downloadAuthenticatedTextFile(`/api/admin/payroll/runs/${encodeURIComponent(runId)}/bank-batch.csv`, {
+          fallbackFilename: `payroll-bank-batch-${isoTodayLocal()}.csv`,
+        });
+      } catch (err) {
+        toast(err.message || "Could not download payroll bank batch.", "error");
+      }
       return;
     }
     if (action === "approve") {
@@ -7404,8 +7676,17 @@
     if (choice === null) return;
     const idx = Math.max(0, Number(choice || 1) - 1);
     const item = run.items[idx] || run.items[0];
-    const url = `/api/admin/payroll/runs/${encodeURIComponent(run.id)}/payslips/${encodeURIComponent(item.id)}/print`;
-    window.open(url, "_blank", "noopener");
+    try {
+      await openAuthenticatedPdfView(
+        `/api/admin/payroll/runs/${encodeURIComponent(run.id)}/payslips/${encodeURIComponent(item.id)}/pdf`,
+        {
+          loadingTitle: "Opening payslip PDF",
+          errorMessage: "Could not open payslip PDF.",
+        }
+      );
+    } catch (err) {
+      toast(err.message || "Could not open payslip.", "error");
+    }
   }
 
   async function generatePayrollEmp201() {
@@ -7424,7 +7705,15 @@
     });
     const emp201 = data?.emp201 || {};
     toast(`EMP201 ready: ${formatMoney(emp201.total_due || emp201.totalDue || 0)} due.`, "success");
-    if (emp201.id) window.open(`/api/admin/payroll/emp201/${encodeURIComponent(emp201.id)}/export.csv`, "_blank", "noopener");
+    if (emp201.id) {
+      try {
+        await downloadAuthenticatedTextFile(`/api/admin/payroll/emp201/${encodeURIComponent(emp201.id)}/export.csv`, {
+          fallbackFilename: `emp201-${String(month).slice(0, 7)}.csv`,
+        });
+      } catch (err) {
+        toast(err.message || "Could not download EMP201 export.", "error");
+      }
+    }
   }
 
   async function generatePayrollTaxCertificates() {
@@ -7444,8 +7733,23 @@
     });
     const certificates = Array.isArray(data?.certificates) ? data.certificates : [];
     toast(`${formatCount(data?.count || certificates.length)} certificate(s) generated.`, "success");
-    window.open(`/api/admin/payroll/tax-certificates/export.csv?taxYear=${encodeURIComponent(Number(year || 2027))}`, "_blank", "noopener");
-    if (certificates[0]?.id) window.open(`/api/admin/payroll/tax-certificates/${encodeURIComponent(certificates[0].id)}/print`, "_blank", "noopener");
+    try {
+      await downloadAuthenticatedTextFile(`/api/admin/payroll/tax-certificates/export.csv?taxYear=${encodeURIComponent(Number(year || 2027))}`, {
+        fallbackFilename: `payroll-tax-certificates-${Number(year || 2027)}.csv`,
+      });
+    } catch (err) {
+      toast(err.message || "Could not download tax certificates export.", "error");
+    }
+    if (certificates[0]?.id) {
+      try {
+        await openAuthenticatedPdfView(`/api/admin/payroll/tax-certificates/${encodeURIComponent(certificates[0].id)}/pdf`, {
+          loadingTitle: "Opening tax certificate PDF",
+          errorMessage: "Could not open tax certificate PDF.",
+        });
+      } catch (err) {
+        toast(err.message || "Could not open tax certificate.", "error");
+      }
+    }
   }
 
   function createExpenseStatusNode(row) {
@@ -7528,6 +7832,7 @@
 
   function renderFinanceCashGivings(cashData) {
     const rows = Array.isArray(cashData?.cashGivings) ? cashData.cashGivings : [];
+    const pausedForGiving = isChurchPausedForGiving();
     state.financeCashRows = rows;
     state.financeCashMeta = cashData?.meta || { count: rows.length, returned: rows.length, limit: 20, offset: 0 };
 
@@ -7541,7 +7846,8 @@
     }
     const pendingCount = cashData?.unavailable ? 0 : Number(state.financeCashMeta.count || rows.length || 0);
     if (el.confirmAllCashGivingsBtn) {
-      el.confirmAllCashGivingsBtn.disabled = pendingCount <= 0;
+      el.confirmAllCashGivingsBtn.disabled = pausedForGiving || pendingCount <= 0;
+      el.confirmAllCashGivingsBtn.title = pausedForGiving ? "Paused churches cannot confirm donations." : "";
     }
     if (el.rejectAllCashGivingsBtn) {
       el.rejectAllCashGivingsBtn.disabled = pendingCount <= 0;
@@ -7590,6 +7896,8 @@
             confirmBtn.dataset.action = "cash-confirm";
             confirmBtn.dataset.id = String(row?.paymentIntentId || "");
             confirmBtn.textContent = "Confirm";
+            confirmBtn.disabled = pausedForGiving;
+            confirmBtn.title = pausedForGiving ? "Paused churches cannot confirm donations." : "";
             const rejectBtn = document.createElement("button");
             rejectBtn.className = "btn danger";
             rejectBtn.type = "button";
@@ -7608,6 +7916,7 @@
 
   function renderFinanceCashDeposits(depositData) {
     const rows = Array.isArray(depositData?.deposits) ? depositData.deposits : [];
+    const pausedForGiving = isChurchPausedForGiving();
     state.financeCashDepositRows = rows;
     state.financeCashDepositMeta = depositData?.meta || { count: rows.length, returned: rows.length, limit: 12, offset: 0 };
 
@@ -7674,7 +7983,8 @@
         addBtn.dataset.cashDepositAction = "allocate";
         addBtn.dataset.id = String(row?.id || "");
         addBtn.textContent = "Add split";
-        addBtn.disabled = status === "RECONCILED" || status === "VOID";
+        addBtn.disabled = pausedForGiving || status === "RECONCILED" || status === "VOID";
+        addBtn.title = pausedForGiving ? "Paused churches cannot add donation splits." : "";
         const reconcileBtn = document.createElement("button");
         reconcileBtn.className = "btn primary";
         reconcileBtn.type = "button";
@@ -7979,6 +8289,7 @@
     const rows = Array.isArray(summaryData?.months) ? summaryData.months : [];
     const summary = summaryData?.summary || { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 };
     state.financeAnnualRows = rows;
+    state.financeAnnualYear = summaryData?.year || new Date().getFullYear();
     state.financeAnnualSummary = summary;
 
     if (el.financeAnnualMeta) {
@@ -8031,74 +8342,21 @@
     }
   }
 
-  function printAnnualFinanceReport() {
+  async function printAnnualFinanceReport() {
     const rows = Array.isArray(state.financeAnnualRows) ? state.financeAnnualRows : [];
-    const summary = state.financeAnnualSummary || {};
     if (!rows.length) {
       toast("Annual report is still loading or has no rows to print.", "error");
       return;
     }
-
-    const year = rows[0]?.monthStart ? String(rows[0].monthStart).slice(0, 4) : String(new Date().getFullYear());
-    const churchName = state.church?.name || state.profile?.churchName || "Church";
-    const rowHtml = rows.map((row) => `
-      <tr>
-        <td>${escapeHtml(row?.label || formatDateOnly(row?.monthStart))}</td>
-        <td>${escapeHtml(formatMoney(row?.income || 0))}</td>
-        <td>${escapeHtml(formatMoney(row?.expenses || 0))}</td>
-        <td class="${Number(row?.net || 0) < 0 ? "negative" : ""}">${escapeHtml(formatMoney(row?.net || 0))}</td>
-      </tr>
-    `).join("");
-    const html = `<!doctype html>
-      <html>
-        <head>
-          <meta charset="utf-8" />
-          <title>${escapeHtml(churchName)} Annual Finance Report ${escapeHtml(year)}</title>
-          <style>
-            @page { margin: 22mm; }
-            body { font-family: Arial, sans-serif; color: #0a0a0a; margin: 0; }
-            .brand { color: #0ba896; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
-            h1 { margin: 8px 0 4px; font-size: 28px; }
-            .meta { color: #666; margin: 0 0 24px; }
-            .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px 0; }
-            .box { border: 1px solid #e5e5e5; border-radius: 12px; padding: 14px; }
-            .box span { display: block; color: #777; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-            .box strong { display: block; margin-top: 6px; font-size: 20px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 18px; }
-            th, td { border-bottom: 1px solid #e8e8e8; padding: 10px; text-align: left; font-size: 13px; }
-            th { background: #f7f7f7; color: #555; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
-            td:not(:first-child), th:not(:first-child) { text-align: right; }
-            .negative { color: #b91c1c; }
-            .note { margin-top: 18px; color: #666; font-size: 12px; line-height: 1.45; }
-          </style>
-        </head>
-        <body>
-          <div class="brand">ChurPay finance</div>
-          <h1>Annual Finance Report</h1>
-          <p class="meta">${escapeHtml(churchName)} · ${escapeHtml(year)} financial year · Generated ${escapeHtml(formatDate(new Date().toISOString()))}</p>
-          <div class="summary">
-            <div class="box"><span>Income</span><strong>${escapeHtml(formatMoney(summary.income || 0))}</strong></div>
-            <div class="box"><span>Expenses</span><strong>${escapeHtml(formatMoney(summary.expenses || 0))}</strong></div>
-            <div class="box"><span>Surplus / deficit</span><strong class="${Number(summary.net || 0) < 0 ? "negative" : ""}">${escapeHtml(formatMoney(summary.net || 0))}</strong></div>
-          </div>
-          <table>
-            <thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Net</th></tr></thead>
-            <tbody>${rowHtml}</tbody>
-          </table>
-          <p class="note">This report includes finalized giving, other income, and approved expenses only. Pending, rejected, duplicate, and protected statement rows are excluded until reviewed.</p>
-        </body>
-      </html>`;
-
-    const reportWindow = window.open("", "_blank", "noopener,noreferrer");
-    if (!reportWindow) {
-      toast("Allow pop-ups to print the annual report.", "error");
-      return;
+    try {
+      await openAuthenticatedPdfView("/api/admin/reports/annual-summary/pdf" + buildQuery({ year: state.financeAnnualYear || new Date().getFullYear() }), {
+        loadingTitle: "Opening annual finance PDF",
+        errorMessage: "Could not open annual finance PDF.",
+      });
+      toast("Annual finance PDF opened.", "success", 4200);
+    } catch (err) {
+      toast(err.message || "Could not open annual finance PDF.", "error");
     }
-    reportWindow.document.open();
-    reportWindow.document.write(html);
-    reportWindow.document.close();
-    reportWindow.focus();
-    setTimeout(() => reportWindow.print(), 350);
   }
 
   function auditExpenseLabel(row) {
@@ -9189,6 +9447,10 @@
   }
 
   async function recordManualDonation() {
+    if (isChurchPausedForGiving()) {
+      toast(pausedChurchGivingMessage(), "error", 6000);
+      return;
+    }
     await loadFunds();
     if (!state.funds.length) {
       toast("Create a fund first before recording a donation.", "error");
@@ -9334,6 +9596,10 @@
   }
 
   async function addFinanceCashDepositAllocation(depositId) {
+    if (isChurchPausedForGiving()) {
+      toast(pausedChurchGivingMessage(), "error", 6000);
+      return;
+    }
     await loadFunds();
     if (!state.funds.length) {
       toast("Create a fund first before splitting a deposit into giving lines.", "error");
@@ -10308,7 +10574,14 @@
     if (action === "view") {
       const certificateId = String(button.getAttribute("data-certificate-id") || "").trim();
       if (!certificateId) return;
-      window.open(`/api/admin/section18a/certificates/${encodeURIComponent(certificateId)}/print`, "_blank", "noopener");
+      try {
+        await openAuthenticatedPdfView(`/api/admin/section18a/certificates/${encodeURIComponent(certificateId)}/pdf`, {
+          loadingTitle: "Opening Section 18A certificate PDF",
+          errorMessage: "Could not open Section 18A certificate PDF.",
+        });
+      } catch (err) {
+        toast(err.message || "Could not open Section 18A certificate.", "error");
+      }
       return;
     }
     if (action === "email") {
@@ -11583,25 +11856,10 @@
   async function openStatementPrintView() {
     readStatementFiltersFromInputs();
     const query = statementQueryFromFilters(state.statementFilters);
-    query.autoprint = 1;
-
-    const res = await fetch("/api/admin/statements/print" + buildQuery(query), {
-      headers: { Authorization: `Bearer ${state.token}`, Accept: "text/html" },
+    await openAuthenticatedPdfView("/api/admin/statements/pdf" + buildQuery(query), {
+      loadingTitle: "Opening statement PDF",
+      errorMessage: "Could not open statement PDF.",
     });
-    const html = await res.text();
-    if (!res.ok) {
-      const json = parseJsonSafe(html);
-      throw new Error((json && json.error) || "Could not open printable statement");
-    }
-
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const popup = window.open(url, "_blank", "noopener,noreferrer");
-    if (!popup) {
-      URL.revokeObjectURL(url);
-      throw new Error("Popup blocked. Allow popups to open the printable statement.");
-    }
-    window.setTimeout(() => URL.revokeObjectURL(url), 60 * 1000);
   }
 
   async function exportTransactions() {
@@ -11973,6 +12231,10 @@
   }
 
   async function confirmCashGiving(paymentIntentId) {
+    if (isChurchPausedForGiving()) {
+      toast(pausedChurchGivingMessage(), "error", 6000);
+      return;
+    }
     const id = String(paymentIntentId || "").trim();
     if (!id) return;
 
@@ -12023,6 +12285,11 @@
   }
 
   async function confirmAllCashGivings() {
+    if (isChurchPausedForGiving()) {
+      toast(pausedChurchGivingMessage(), "error", 6000);
+      renderFinanceCashGivings({ cashGivings: state.financeCashRows || [], meta: state.financeCashMeta || {} });
+      return;
+    }
     const pendingCount = Number(state.financeCashMeta?.count || state.financeCashRows?.length || 0);
     if (pendingCount <= 0) {
       toast("There are no pending cash records to confirm.", "info");
@@ -12044,6 +12311,10 @@
       await Promise.all([loadTotals(), loadDashboardTransactions(), loadTransactions(), loadFinanceCashGivings()]);
     } finally {
       setBusy(el.confirmAllCashGivingsBtn, false, "Accepting...", "Accept all");
+      if (isChurchPausedForGiving()) {
+        el.confirmAllCashGivingsBtn.disabled = true;
+        el.confirmAllCashGivingsBtn.title = "Paused churches cannot confirm donations.";
+      }
     }
   }
 
@@ -13619,7 +13890,7 @@
     const darkTheme = currentTheme() === "dark";
     const axisColor = darkTheme ? "#314256" : "#d7e2eb";
     const pointFill = darkTheme ? "#132334" : "#ffffff";
-    const labelColor = darkTheme ? "#9fb0c4" : "#667085";
+    const labelColor = darkTheme ? "#9fb0c4" : "#5f7189";
     const points = chartRows.map((row, index) => {
       const value = Number(row?.totalAttendance || 0);
       const x = chartRows.length === 1 ? width / 2 : padX + index * xStep;
@@ -14400,7 +14671,9 @@
   }
 
   function renderOperationsServices(servicesData) {
-    const services = Array.isArray(servicesData?.services) ? servicesData.services : [];
+    const services = Array.isArray(servicesData?.services)
+      ? servicesData.services.filter((row) => !isConnectGroupServiceRow(row))
+      : [];
     const todayIso = isoTodayLocal();
     const upcomingRows = services
       .filter((row) => String(row?.serviceDate || "") >= todayIso)
@@ -16301,7 +16574,7 @@
             const titleLine = document.createElement("div");
             titleLine.textContent = row.title || "Broadcast";
             titleLine.style.fontWeight = "700";
-            titleLine.style.color = "var(--admin-ink, #0f172a)";
+            titleLine.style.color = "var(--admin-ink, #111111)";
             titleWrap.appendChild(titleLine);
 
             const metaLine = document.createElement("div");
@@ -16387,7 +16660,7 @@
             const nameLine = document.createElement("div");
             nameLine.textContent = row.name || row.title || "Template";
             nameLine.style.fontWeight = "700";
-            nameLine.style.color = "var(--admin-ink, #0f172a)";
+            nameLine.style.color = "var(--admin-ink, #111111)";
             nameWrap.appendChild(nameLine);
 
             const titleLine = document.createElement("div");
@@ -16940,6 +17213,9 @@
     if (el.operationsGroupToggleBtn) {
       el.operationsGroupToggleBtn.disabled = !selectedGroup;
       el.operationsGroupToggleBtn.textContent = selectedGroup?.active === false ? "Restore group" : "Pause group";
+    }
+    if (el.operationsGroupDeleteBtn) {
+      el.operationsGroupDeleteBtn.disabled = !selectedGroup;
     }
     if (el.operationsGroupSaveMembersBtn) {
       el.operationsGroupSaveMembersBtn.disabled = !selectedGroup;
@@ -19600,6 +19876,11 @@
     if (el.operationsGroupSubmitBtn) {
       el.operationsGroupSubmitBtn.textContent = isEdit ? "Save group" : "Create group";
     }
+    if (el.operationsGroupDialogDeleteBtn) {
+      const canDelete = isEdit && !!state.operationsGroupEditingId;
+      el.operationsGroupDialogDeleteBtn.classList.toggle("hidden", !canDelete);
+      el.operationsGroupDialogDeleteBtn.disabled = !canDelete;
+    }
     if (el.operationsGroupDialogLabel) {
       el.operationsGroupDialogLabel.textContent = isEdit ? "Edit group" : "Create group";
     }
@@ -19965,6 +20246,28 @@
     });
     toast(`Group ${nextActive ? "restored" : "paused"}.`, "success");
     await loadOperationsWorkspace({ view: "groups" });
+  }
+
+  async function deleteOperationsGroup(groupId, options = {}) {
+    const current = state.operationsGroupRows.find((row) => String(row?.id || "") === String(groupId || "")) || null;
+    if (!current) return;
+    if (options.closeEditor && el.operationsGroupDialog?.open) {
+      closeOperationsGroupDialog();
+    }
+    const confirmed = await confirmAction({
+      title: "Delete group",
+      body: `Delete ${current.name || "this group"}? This removes its member list, meetings, attendance, and linked cell-group service rows.`,
+      okLabel: "Delete",
+    });
+    if (!confirmed) return;
+
+    await apiRequest(`/api/admin/church-life/groups/${encodeURIComponent(groupId)}?force=1`, {
+      method: "DELETE",
+    });
+    state.operationsGroupId = "";
+    state.operationsGroupMeetingId = "";
+    toast("Group deleted.", "success");
+    await loadOperationsWorkspace({ view: "groups", force: true });
   }
 
   async function saveOperationsGroupAttendance() {
@@ -21232,7 +21535,22 @@
       if (!name) throw new Error("Church name is required");
       if (!logoUrl) throw new Error("Church logo is required. Upload a logo or paste a logo URL.");
 
-      const body = { name, logoUrl };
+      const body = {
+        name,
+        logoUrl,
+        addressLine1: String(el.churchAddressLine1Input?.value || "").trim(),
+        addressLine2: String(el.churchAddressLine2Input?.value || "").trim(),
+        city: String(el.churchCityInput?.value || "").trim(),
+        province: String(el.churchProvinceInput?.value || "").trim(),
+        postalCode: String(el.churchPostalCodeInput?.value || "").trim(),
+        country: String(el.churchCountryInput?.value || "").trim(),
+        contactName: String(el.churchContactNameInput?.value || "").trim(),
+        contactPhone: String(el.churchContactPhoneInput?.value || "").trim(),
+        contactEmail: String(el.churchContactEmailInput?.value || "").trim(),
+        pastorFullName: String(el.churchPastorFullNameInput?.value || "").trim(),
+        pastorPhone: String(el.churchPastorPhoneInput?.value || "").trim(),
+        pastorEmail: String(el.churchPastorEmailInput?.value || "").trim(),
+      };
       if (joinCode) body.joinCode = joinCode;
 
       if (state.church) {
@@ -21902,6 +22220,7 @@
           toast(err.message || "Could not record donation", "error");
         } finally {
           setBusy(el.recordManualDonationBtn, false, "Recording...", "Record donation");
+          renderChurchPausedBanner();
         }
       });
     }
@@ -22335,13 +22654,13 @@
     if (el.openStatementPrintBtn) {
       el.openStatementPrintBtn.addEventListener("click", async () => {
         try {
-          setBusy(el.openStatementPrintBtn, true, "Opening...", "Open printable");
+          setBusy(el.openStatementPrintBtn, true, "Opening...", "Open PDF");
           await openStatementPrintView();
-          toast("Printable statement opened. Use Print to save as PDF.", "success", 4200);
+          toast("Statement PDF opened.", "success", 4200);
         } catch (err) {
-          toast(err.message || "Could not open printable statement", "error");
+          toast(err.message || "Could not open statement PDF", "error");
         } finally {
-          setBusy(el.openStatementPrintBtn, false, "Opening...", "Open printable");
+          setBusy(el.openStatementPrintBtn, false, "Opening...", "Open PDF");
         }
       });
     }
@@ -23153,6 +23472,14 @@
       });
     }
 
+    if (el.operationsGroupDialogDeleteBtn) {
+      el.operationsGroupDialogDeleteBtn.addEventListener("click", () => {
+        const groupId = String(state.operationsGroupEditingId || state.operationsGroupId || "").trim();
+        if (!groupId) return;
+        void deleteOperationsGroup(groupId, { closeEditor: true }).catch((err) => toast(err?.message || "Could not delete group.", "error"));
+      });
+    }
+
     if (el.operationsGroupForm) {
       el.operationsGroupForm.addEventListener("submit", (event) => {
         submitOperationsGroup(event).catch((err) => toast(err?.message || "Could not save group.", "error"));
@@ -23204,6 +23531,13 @@
       el.operationsGroupToggleBtn.addEventListener("click", () => {
         if (!state.operationsGroupId) return;
         void toggleGroupActive(state.operationsGroupId).catch((err) => toast(err?.message || "Could not update group.", "error"));
+      });
+    }
+
+    if (el.operationsGroupDeleteBtn) {
+      el.operationsGroupDeleteBtn.addEventListener("click", () => {
+        if (!state.operationsGroupId) return;
+        void deleteOperationsGroup(state.operationsGroupId, { closeEditor: true }).catch((err) => toast(err?.message || "Could not delete group.", "error"));
       });
     }
 

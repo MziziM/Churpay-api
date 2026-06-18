@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const THEME_KEY = "churpay.admin.theme.vessel";
+  const THEME_KEY = "churpay.admin.theme";
   const TOKEN_KEY = "churpay.super.token";
 
   function applyTheme() {
