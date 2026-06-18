@@ -22,6 +22,8 @@ ONBOARDING_ENABLED="${ONBOARDING_ENABLED:-1}"
 ONBOARDING_CHURCH_NAME="${ONBOARDING_CHURCH_NAME:-Churpay Smoke Church}"
 CONTACT_EMAIL_DOMAIN="${CONTACT_EMAIL_DOMAIN:-example.com}"
 GIVE_AMOUNT="${GIVE_AMOUNT:-10.00}"
+SKIP_PUBLIC_GIVING="${SKIP_PUBLIC_GIVING:-0}"
+SKIP_PROVIDER_CHECKOUTS="${SKIP_PROVIDER_CHECKOUTS:-${SKIP_PUBLIC_GIVING}}"
 
 EXPECTED_ADMIN_APP_VERSION="${EXPECTED_ADMIN_APP_VERSION:-}"
 EXPECTED_ADMIN_STYLE_VERSION="${EXPECTED_ADMIN_STYLE_VERSION:-}"
@@ -101,6 +103,11 @@ assert_json_expr() {
   local expr="$1"
   assert_response_is_json "json assertion"
   echo "${HTTP_BODY}" | jq -e "${expr}" >/dev/null 2>&1 || fail "json assertion failed: ${expr}" "$(snippet "${HTTP_BODY}")"
+}
+
+assert_body_contains() {
+  local pattern="$1"
+  echo "${HTTP_BODY}" | grep -Eiq "${pattern}" || fail "body assertion failed: ${pattern}" "$(snippet "${HTTP_BODY}")"
 }
 
 assert_response_is_json() {
@@ -293,8 +300,22 @@ if [[ "${ONBOARDING_ENABLED}" == "1" ]]; then
     --arg adminEmail "${ONBOARD_EMAIL}" \
     --arg adminPassword "${ONBOARD_PASSWORD}" \
     --arg cipcDocument "${CIPC_DATA_URI}" \
+    --arg churchLogoDocument "${CIPC_DATA_URI}" \
+    --arg representativeIdDocument "${CIPC_DATA_URI}" \
+    --arg proofOfAddressDocument "${CIPC_DATA_URI}" \
     '{
       churchName:$churchName,
+      churchAddressLine1:"12 Smoke Test Road",
+      churchCity:"Johannesburg",
+      churchProvince:"Gauteng",
+      churchPostalCode:"2001",
+      churchCountry:"South Africa",
+      churchContactName:"Smoke Church Office",
+      churchContactPhone:$adminPhone,
+      churchContactEmail:$adminEmail,
+      pastorFullName:"Smoke Pastor",
+      pastorPhone:$adminPhone,
+      pastorEmail:$adminEmail,
       requestedJoinCode:$requestedJoinCode,
       adminFullName:$adminFullName,
       adminPhone:$adminPhone,
@@ -302,7 +323,13 @@ if [[ "${ONBOARDING_ENABLED}" == "1" ]]; then
       adminEmailConfirm:$adminEmail,
       adminPassword:$adminPassword,
       adminPasswordConfirm:$adminPassword,
+      churchSizeCategory:"0_99",
       cipcDocument:$cipcDocument,
+      churchLogoDocument:$churchLogoDocument,
+      representativeIdDocument:$representativeIdDocument,
+      proofOfAddressDocument:$proofOfAddressDocument,
+      representativeAuthorityType:"listed_on_registration",
+      representativeAuthorityConfirmed:true,
       activatePayments:false,
       acceptTerms:true,
       acceptCookies:true
@@ -369,33 +396,41 @@ assert_code "200"
 assert_json_expr '.data.fund.code | length > 0'
 GIVE_FUND_CODE="$(json_get '.data.fund.code')"
 
-GIVE_PHONE="07$(date -u +%S%M%H)$(printf '%02d' $((RANDOM % 90 + 10)))"
-GIVE_EMAIL="smoke-give+$(date -u +%s)@${CONTACT_EMAIL_DOMAIN}"
-GIVE_PAYLOAD="$(jq -nc \
-  --arg joinCode "${GIVE_JOIN_CODE}" \
-  --arg fundCode "${GIVE_FUND_CODE}" \
-  --arg payerName "Smoke Giver" \
-  --arg payerPhone "${GIVE_PHONE}" \
-  --arg payerEmail "${GIVE_EMAIL}" \
-  --arg amount "${GIVE_AMOUNT}" \
-  '{
-    joinCode:$joinCode,
-    fundCode:$fundCode,
-    payerName:$payerName,
-    payerPhone:$payerPhone,
-    payerEmail:$payerEmail,
-    amount:($amount|tonumber)
-  }')"
+if [[ "${SKIP_PUBLIC_GIVING}" == "1" || "${SKIP_PROVIDER_CHECKOUTS}" == "1" ]]; then
+  note "skipping provider-backed public giving payment intent"
+else
+  GIVE_PHONE="07$(date -u +%S%M%H)$(printf '%02d' $((RANDOM % 90 + 10)))"
+  GIVE_EMAIL="smoke-give+$(date -u +%s)@${CONTACT_EMAIL_DOMAIN}"
+  GIVE_PAYLOAD="$(jq -nc \
+    --arg joinCode "${GIVE_JOIN_CODE}" \
+    --arg fundCode "${GIVE_FUND_CODE}" \
+    --arg payerName "Smoke Giver" \
+    --arg payerPhone "${GIVE_PHONE}" \
+    --arg payerEmail "${GIVE_EMAIL}" \
+    --arg amount "${GIVE_AMOUNT}" \
+    '{
+      joinCode:$joinCode,
+      fundCode:$fundCode,
+      payerName:$payerName,
+      payerPhone:$payerPhone,
+      payerEmail:$payerEmail,
+      amount:($amount|tonumber)
+    }')"
 
-http_json "POST" "/api/public/give/payment-intents" "${GIVE_PAYLOAD}"
-assert_code "201"
-assert_json_expr '.data.paymentIntentId | length > 10'
-assert_json_expr '.data.checkoutUrl | startswith("http")'
+  http_json "POST" "/api/public/give/payment-intents" "${GIVE_PAYLOAD}"
+  assert_code "201"
+  assert_json_expr '.data.paymentIntentId | length > 10'
+  assert_json_expr '.data.checkoutUrl | startswith("http")'
+fi
 
 http_json "GET" "/api/churches/me/transactions?limit=3" "" "${ADMIN_TOKEN}"
 assert_code "200"
 assert_json_expr '.transactions | type == "array"'
-pass "public giving intent + church transactions visibility"
+if [[ "${SKIP_PUBLIC_GIVING}" == "1" ]]; then
+  pass "public giving context + church transactions visibility"
+else
+  pass "public giving intent + church transactions visibility"
+fi
 
 section "External Cash Giving (optional)"
 if [[ -n "${EXTERNAL_TARGET_JOIN_CODE}" ]]; then
@@ -430,24 +465,45 @@ fi
 
 section "ITN"
 http_json "GET" "/webhooks/payfast/itn"
-assert_code "200"
-assert_json_expr '.ok == true'
+if [[ "${HTTP_CODE}" == "410" ]]; then
+  assert_body_contains "retired"
 
-http_json "GET" "/webhooks/payfast/subscription"
-assert_code "200"
-assert_json_expr '.ok == true'
+  http_json "GET" "/webhooks/payfast/subscription"
+  assert_code "410"
+  assert_body_contains "retired"
 
-http_form "POST" "/webhooks/payfast/itn" "m_payment_id=SMOKE-$(date -u +%s)&payment_status=COMPLETE"
-assert_code_one_of "400" "401" "403"
+  http_form "POST" "/webhooks/payfast/itn" "m_payment_id=SMOKE-$(date -u +%s)&payment_status=COMPLETE"
+  assert_code "410"
+  assert_body_contains "retired"
 
-http_form "POST" "/webhooks/payfast/subscription" "m_payment_id=SMOKE-$(date -u +%s)&payment_status=COMPLETE"
-assert_code_one_of "400" "401" "403"
-pass "ITN routes reachable and validating payloads"
+  http_form "POST" "/webhooks/payfast/subscription" "m_payment_id=SMOKE-$(date -u +%s)&payment_status=COMPLETE"
+  assert_code "410"
+  assert_body_contains "retired"
+  pass "retired PayFast ITN routes reject traffic"
+else
+  assert_code "200"
+  assert_json_expr '.ok == true'
+
+  http_json "GET" "/webhooks/payfast/subscription"
+  assert_code "200"
+  assert_json_expr '.ok == true'
+
+  http_form "POST" "/webhooks/payfast/itn" "m_payment_id=SMOKE-$(date -u +%s)&payment_status=COMPLETE"
+  assert_code_one_of "400" "401" "403"
+
+  http_form "POST" "/webhooks/payfast/subscription" "m_payment_id=SMOKE-$(date -u +%s)&payment_status=COMPLETE"
+  assert_code_one_of "400" "401" "403"
+  pass "ITN routes reachable and validating payloads"
+fi
 
 section "Growth Gating (hasAccess)"
-http_json "POST" "/api/admin/church-operations/subscription/request" "{}" "${ADMIN_TOKEN}"
-assert_code "200"
-assert_json_expr '.subscription.hasAccess == true'
+if [[ "${SKIP_PROVIDER_CHECKOUTS}" == "1" ]]; then
+  note "SKIP_PROVIDER_CHECKOUTS=1, skipping provider-backed subscription checkout request"
+else
+  http_json "POST" "/api/admin/church-operations/subscription/request" "{}" "${ADMIN_TOKEN}"
+  assert_code "200"
+  assert_json_expr '.subscription.hasAccess == true'
+fi
 
 http_json "GET" "/api/admin/church-operations/subscription" "" "${ADMIN_TOKEN}"
 assert_code "200"
@@ -457,7 +513,11 @@ http_json "GET" "/api/church-life/status" "" "${STATUS_TOKEN}"
 assert_code "200"
 assert_json_expr '.active == true'
 assert_json_expr '.subscription.hasAccess == true'
-pass "subscription request + status gating is active"
+if [[ "${SKIP_PROVIDER_CHECKOUTS}" == "1" ]]; then
+  pass "subscription status gating is active"
+else
+  pass "subscription request + status gating is active"
+fi
 
 section "Church Life Endpoints"
 for path in \

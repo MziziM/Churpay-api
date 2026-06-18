@@ -103,7 +103,7 @@ export async function runSundayMainServiceAutoCreate({ tz } = {}) {
     String(process.env.SUNDAY_MAIN_SERVICE_NAME || DEFAULT_SUNDAY_SERVICE_NAME).trim() || DEFAULT_SUNDAY_SERVICE_NAME,
     120
   );
-  const startTime = parseLocalTime(process.env.SUNDAY_MAIN_SERVICE_START_TIME || "11:00", "11:00");
+  const startTime = parseLocalTime(process.env.SUNDAY_MAIN_SERVICE_START_TIME || "09:00", "09:00");
   const durationMinutes = Math.max(15, Math.min(360, parseIntEnv("SUNDAY_MAIN_SERVICE_DURATION_MINUTES", 120)));
 
   const result = await db.one(

@@ -14,7 +14,7 @@
   <script>
     (function () {
       try {
-        window.localStorage.setItem("churpay.admin.theme.vessel", "light");
+        window.localStorage.setItem("churpay.admin.theme", "light");
       } catch (_err) {
       }
       document.documentElement.setAttribute("data-theme", "light");
@@ -49,7 +49,7 @@
     @font-face { font-family: "Codec Pro Fat"; src: url("/super/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260513analytics1" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260609sidebartoggle1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260617superonboardingmodal2" />
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -485,6 +485,17 @@
               <span>Admin email</span>
               <input id="onboardingEditAdminEmail" type="email" required />
             </label>
+            <label class="field field-full-span">
+              <span>Representative authority</span>
+              <select id="onboardingEditRepresentativeAuthorityType" required>
+                <option value="listed_on_registration">Listed on registration documents</option>
+                <option value="authorized_by_resolution">Authorized by church resolution</option>
+              </select>
+            </label>
+            <label class="field field-full-span checkbox-row">
+              <input id="onboardingEditRepresentativeAuthorityConfirmed" type="checkbox" />
+              <span>Representative authority checked and confirmed</span>
+            </label>
           </div>
         </section>
         <section class="super-form-section church-review-section meta-stack meta-stack-sm dialog-section-head">
@@ -549,6 +560,58 @@
       <menu>
         <a id="documentPreviewOpenNewTab" class="btn ghost" href="#" target="_blank" rel="noopener noreferrer">Open in new tab</a>
         <a id="documentPreviewDownloadLink" class="btn ghost" href="#" download>Download</a>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="onboardingDetailDialog" class="confirm-dialog confirm-dialog-wide onboarding-detail-dialog">
+    <form method="dialog" class="confirm-card onboarding-detail-dialog-card">
+      <div class="dialog-head">
+        <div>
+          <h3 id="onboardingDetailDialogTitle">Request detail</h3>
+          <p id="onboardingDetailsMeta" class="meta-line super-workspace-summary">Select a request to view details.</p>
+        </div>
+        <button type="submit" value="cancel" class="btn icon dialog-close-btn" aria-label="Close">&#x2715;</button>
+      </div>
+      <div class="two-col-grid super-workspace-detail-grid onboarding-detail-dialog-grid">
+        <section class="super-workspace-section">
+          <h4 class="super-workspace-subtitle">Church details</h4>
+          <div id="onboardingDetailsChurch" class="meta-stack"></div>
+        </section>
+        <section class="super-workspace-section">
+          <h4 class="super-workspace-subtitle">Admin details</h4>
+          <div id="onboardingDetailsAdmin" class="meta-stack"></div>
+        </section>
+      </div>
+      <div class="super-workspace-action-area onboarding-detail-dialog-actions">
+        <label class="field super-workspace-full">
+          <span>Review comment</span>
+          <textarea id="onboardingReviewNoteInput" rows="2" placeholder="Required when rejecting. Optional when approving."></textarea>
+        </label>
+        <div class="filter-grid compact-grid super-workspace-action-grid">
+          <button id="onboardingDownloadCipcBtn" class="btn ghost" type="button">Preview CIPC</button>
+          <button id="onboardingDownloadRepresentativeIdBtn" class="btn ghost" type="button">Preview ID</button>
+          <button id="onboardingDownloadProofOfAddressBtn" class="btn ghost" type="button">Preview address proof</button>
+          <button id="onboardingDownloadRepresentativeAuthorizationBtn" class="btn ghost" type="button">Preview authorization</button>
+          <button id="onboardingDownloadBankBtn" class="btn ghost" type="button">Preview bank letter</button>
+          <button id="onboardingEditBtn" class="btn ghost" type="button">Edit details</button>
+          <button id="onboardingReplaceCipcBtn" class="btn ghost" type="button">Replace CIPC</button>
+          <button id="onboardingReplaceRepresentativeIdBtn" class="btn ghost" type="button">Replace ID</button>
+          <button id="onboardingReplaceProofOfAddressBtn" class="btn ghost" type="button">Replace address proof</button>
+          <button id="onboardingReplaceRepresentativeAuthorizationBtn" class="btn ghost" type="button">Replace authorization</button>
+          <button id="onboardingReplaceBankBtn" class="btn ghost" type="button">Replace bank letter</button>
+          <button id="onboardingConfirmBankProofBtn" class="btn ghost" type="button">Confirm bank proof</button>
+        </div>
+        <div class="filter-grid compact-grid super-workspace-action-grid super-workspace-action-grid--decision">
+          <button id="onboardingApproveBtn" class="btn primary" type="button">Approve</button>
+          <button id="onboardingRejectBtn" class="btn danger" type="button">Reject</button>
+          <button id="onboardingPauseChurchBtn" class="btn danger ghost" type="button">Pause church</button>
+          <button id="onboardingDeleteBtn" class="btn danger ghost" type="button">Delete (rejected)</button>
+        </div>
+        <p id="onboardingActionMeta" class="meta-line super-workspace-summary">Approval creates/promotes the church admin account.</p>
+      </div>
+      <menu>
+        <button type="submit" value="close" class="btn primary">Close</button>
       </menu>
     </form>
   </dialog>
@@ -820,7 +883,7 @@
                 </div>
               </div>
             </div>
-            <div class="admin-vessel-pill-row super-overview-quick-links">
+            <div class="admin-churpay-pill-row super-overview-quick-links">
               <button class="btn ghost workspace-tab" type="button" data-dashboard-target="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-dashboard-target="churches">Churches</button>
               <button class="btn ghost workspace-tab" type="button" data-dashboard-target="analytics">Analytics</button>
@@ -876,7 +939,7 @@
                 </div>
               </div>
             </div>
-            <div class="admin-vessel-pill-row super-overview-quick-links">
+            <div class="admin-churpay-pill-row super-overview-quick-links">
               <button class="btn ghost workspace-tab" type="button" data-dashboard-target="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-dashboard-target="funds">Funds</button>
               <button class="btn ghost workspace-tab" type="button" data-dashboard-target="churches">Churches</button>
@@ -1216,40 +1279,6 @@
             </div>
           </div>
 
-          <div class="card super-workspace-surface-card super-workspace-detail-card">
-            <div class="card-head super-workspace-section-head"><h2>Request detail</h2></div>
-            <div id="onboardingDetailsMeta" class="meta-line super-workspace-summary">Select a request to view details.</div>
-            <div class="two-col-grid super-workspace-detail-grid">
-              <section class="super-workspace-section">
-                <h3 class="super-workspace-subtitle">Church details</h3>
-                <div id="onboardingDetailsChurch" class="meta-stack"></div>
-              </section>
-              <section class="super-workspace-section">
-                <h3 class="super-workspace-subtitle">Admin details</h3>
-                <div id="onboardingDetailsAdmin" class="meta-stack"></div>
-              </section>
-            </div>
-            <div class="super-workspace-action-area">
-              <label class="field super-workspace-full">
-                <span>Review comment</span>
-                <textarea id="onboardingReviewNoteInput" rows="2" placeholder="Required when rejecting. Optional when approving."></textarea>
-              </label>
-              <div class="filter-grid compact-grid super-workspace-action-grid">
-                <button id="onboardingDownloadCipcBtn" class="btn ghost" type="button">Preview CIPC</button>
-                <button id="onboardingDownloadBankBtn" class="btn ghost" type="button">Preview bank letter</button>
-                <button id="onboardingEditBtn" class="btn ghost" type="button">Edit details</button>
-                <button id="onboardingReplaceCipcBtn" class="btn ghost" type="button">Replace CIPC</button>
-                <button id="onboardingReplaceBankBtn" class="btn ghost" type="button">Replace bank letter</button>
-                <button id="onboardingConfirmBankProofBtn" class="btn ghost" type="button">Confirm bank proof</button>
-              </div>
-              <div class="filter-grid compact-grid super-workspace-action-grid super-workspace-action-grid--decision">
-                <button id="onboardingApproveBtn" class="btn primary" type="button">Approve</button>
-                <button id="onboardingRejectBtn" class="btn danger" type="button">Reject</button>
-                <button id="onboardingDeleteBtn" class="btn danger ghost" type="button">Delete (rejected)</button>
-              </div>
-            </div>
-            <div id="onboardingActionMeta" class="meta-line super-workspace-summary">Approval creates/promotes the church admin account.</div>
-          </div>
         </section>
 
         <section id="panel-bookings" class="panel hidden super-workspace-panel super-growth-panel">
@@ -1699,6 +1728,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260513analytics1"></script>
-  <script src="/super/app.js?v=20260609sidebar1"></script>
+  <script src="/super/app.js?v=20260617superonboardingpause1"></script>
 </body>
 </html>

@@ -3,9 +3,9 @@
 Single source of truth for design system used across web and mobile app.
 
 **Official palette (from logo)**
-- Navy: #1E3A5F
-- Teal: #0EA5B7
-- Dark bg: #070A12 / #0B1020
+- Ink: #000000
+- Teal: #09A895
+- Dark bg: #000000 / #0E0F11
 - Text on dark: #F8FAFC
 
 ## Structure

@@ -1,6 +1,6 @@
 # Churpay UI/UX Lock
 
-This is the current production visual lock for Churpay. Do not reintroduce retired preview pages, old logo files, PayFast-first copy, portal dark-mode toggles, or experimental "vessel" source assets.
+This is the current production visual lock for Churpay. Do not reintroduce retired preview pages, old logo files, PayFast-first copy, portal dark-mode toggles, retired blue palettes, or experimental source assets.
 
 ## Locked Brand Assets
 
@@ -35,4 +35,4 @@ This is the current production visual lock for Churpay. Do not reintroduce retir
 
 ## Retired Assets
 
-The old preview/audit HTML files, `assets/brand-preview`, `brand/source-assets/vessel-*`, `assets/generated/vessel-*`, and old admin backup HTML/CSS files are retired. If a future redesign needs reference material, create a new dated folder under `design-archive/` instead of placing experiments in the repo root or production asset folders.
+Old preview/audit HTML files, `assets/brand-preview`, old generated logo experiments, and old admin backup HTML/CSS files are retired. If a future redesign needs reference material, create a new dated folder under `design-archive/` instead of placing experiments in the repo root or production asset folders.

@@ -44,7 +44,49 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   otp_code: "Your ChurPay code is {{code}}.",
 });
 
+export const WHATSAPP_CONTENT_TEMPLATE_BODIES = Object.freeze({
+  ...MESSAGE_TEMPLATE_BODIES,
+  service_reminder:
+    "Hi {{firstName}}, this is a service reminder from {{churchName}}. The upcoming service is {{serviceName}}. Please open ChurPay before you arrive to confirm the latest service time, venue notes, check-in details, and any updates from your church team.",
+  cash_record_reminder:
+    "Hi {{firstName}}, this is a giving record reminder from {{churchName}}. If you give cash at church, please record it in ChurPay after the service so your church can reconcile giving safely and keep your records accurate.",
+  sunday_checkin_reminder:
+    "Hi {{firstName}}, this is a Sunday check-in reminder from {{churchName}}. The service listed for today is {{serviceName}}. Please open ChurPay when you arrive to check in, or send an apology in the app if you cannot attend.",
+  event_invite:
+    "Hi {{firstName}}, here is an invitation from {{churchName}}. You are invited to the church event called {{eventName}}. Please open ChurPay to view the event details, confirm your registration, and check any updates before the event.",
+  event_ticket:
+    "Hi {{firstName}}, your registration for {{eventName}} at {{churchName}} is confirmed. Please open ChurPay to view your ticket and check-in details for this event.",
+  prayer_reply:
+    "Hi {{firstName}}, your church team at {{churchName}} has replied to your prayer request in ChurPay. Please open the app to read the response, continue the conversation, and let the team know how they can keep praying with you.",
+  pickup_collected:
+    "Hi {{firstName}}, ChurPay confirms that {{childName}} was picked up from {{churchName}} by {{collectorName}}. The recorded pickup time is {{pickupTime}}. If this was unexpected, please contact your church team immediately.",
+  pickup_collected_notice:
+    "Hi {{firstName}}, this is a ChurPay child safety notice from {{churchName}}. {{childName}} was picked up from the kids desk by {{collectorName}} at {{pickupTime}}. If this was not expected, please contact your church immediately.",
+  pickup_ready:
+    "Hi {{firstName}}, your child pickup pass is ready. Show the QR pass already created in ChurPay at the kids desk so the team can confirm pickup safely.",
+  pickup_code:
+    "Hi {{firstName}}, your child pickup pass is ready. Show the QR pass already created in ChurPay at the kids desk so the team can confirm pickup safely.",
+});
+
 const SMS_TEMPLATES = MESSAGE_TEMPLATE_BODIES;
+
+function extractTemplateVariableKeys(body) {
+  const found = new Set();
+  String(body || "").replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_match, key) => {
+    found.add(key);
+    return _match;
+  });
+  return [...found];
+}
+
+const WHATSAPP_CONTENT_VARIABLE_KEYS = Object.freeze(
+  Object.fromEntries(
+    Object.entries(WHATSAPP_CONTENT_TEMPLATE_BODIES).map(([templateKey, body]) => [
+      templateKey,
+      extractTemplateVariableKeys(body),
+    ])
+  )
+);
 
 function parseContentSidMap() {
   const raw = String(process.env.TWILIO_CONTENT_SIDS_JSON || "").trim();
@@ -88,6 +130,14 @@ function contentVariablesForTemplate(templateKey, vars = {}) {
     if (!code) throw new Error("OTP code is required.");
     if (code.length >= 15) throw new Error("WhatsApp OTP code must be fewer than 15 characters.");
     return { 1: code };
+  }
+  const keys = WHATSAPP_CONTENT_VARIABLE_KEYS[templateKey] || [];
+  if (keys.length) {
+    return Object.fromEntries(
+      keys
+        .filter((key) => Object.prototype.hasOwnProperty.call(vars || {}, key))
+        .map((key) => [key, vars[key]])
+    );
   }
   return vars || {};
 }

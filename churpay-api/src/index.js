@@ -272,7 +272,7 @@ app.use((req, res, next) => {
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
       "font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; " +
       "connect-src 'self' https://api.churpay.com https://checkout.paystack.com https://api.paystack.co; " +
-      "frame-src 'self' https://checkout.paystack.com; form-action 'self' https://checkout.paystack.com"
+      "frame-src 'self' blob: https://checkout.paystack.com; form-action 'self' https://checkout.paystack.com"
   );
   res.setHeader("X-XSS-Protection", "1; mode=block");
   if (isProduction) {

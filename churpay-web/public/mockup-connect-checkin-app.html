@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Connect Group check-in — app (leader, light)</title>
+<style>
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.ttf") format("truetype"); font-weight:500; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight:900; font-display:swap; }
+/* current app: LIGHT brand palette (brand.js colors.light) — white, black text, teal */
+:root{
+  --bg:#FFFFFF; --text:#000000; --muted:rgba(0,0,0,.56); --faint:rgba(0,0,0,.4);
+  --line:rgba(0,0,0,.10); --line-2:rgba(0,0,0,.06);
+  --teal:#09A895; --teal-ink:#057264; --teal-soft:rgba(9,168,149,.10);
+  --amber:#B06E16; --amber-soft:rgba(224,144,42,.14); --danger:#E5463A;
+  --font:"Codec Pro",-apple-system,BlinkMacSystemFont,sans-serif;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:var(--font);background:#eef1f4;color:#000;display:flex;gap:40px;justify-content:center;flex-wrap:wrap;padding:34px 24px;-webkit-font-smoothing:antialiased;}
+.num{font-variant-numeric:tabular-nums;}
+.col{flex:none;}
+.cap{font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--teal-ink);text-align:center;margin-bottom:13px;}
+.phone{width:328px;height:712px;background:#fff;border-radius:46px;padding:11px;box-shadow:0 0 0 11px #d5dae0,0 40px 90px -30px rgba(40,60,90,.4);}
+.screen{width:100%;height:100%;background:var(--bg);border-radius:36px;overflow:hidden;display:flex;flex-direction:column;position:relative;}
+.notch{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:26px;background:#fff;border-radius:0 0 16px 16px;z-index:20;box-shadow:0 1px 2px rgba(0,0,0,.05);}
+.sb{display:flex;justify-content:space-between;padding:14px 22px 4px;font-size:12px;font-weight:700;}
+.body{flex:1;overflow:auto;padding:6px 16px 0;}
+.hd{display:flex;align-items:center;gap:10px;padding:6px 0 2px;}
+.hd .bk{width:9px;}
+.hd h1{font-size:17px;font-weight:900;letter-spacing:-.02em;margin:0;}
+.meta{font-size:11px;color:var(--muted);margin:1px 0 12px;}
+
+.seg{display:flex;gap:6px;margin-bottom:12px;}
+.seg button{flex:1;border:1px solid var(--line);border-radius:99px;padding:9px;font-size:12px;font-weight:700;color:var(--muted);background:#fff;}
+.seg button.on{background:var(--teal);border-color:var(--teal);color:#fff;}
+
+.tally{display:flex;gap:7px;margin-bottom:12px;}
+.tally .t{flex:1;border:1px solid var(--line);border-radius:11px;padding:9px;text-align:center;}
+.tally .t .n{font-size:17px;font-weight:900;letter-spacing:-.02em;}
+.tally .t.p .n{color:var(--teal-ink);}.tally .t.a .n{color:var(--amber);}
+.tally .t .l{font-size:8.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-top:1px;}
+
+.fld{border:1px solid var(--line);border-radius:11px;padding:9px 11px;font-size:11.5px;color:var(--muted);margin-bottom:9px;display:flex;align-items:center;gap:7px;}
+
+.r{display:flex;align-items:center;gap:11px;padding:11px 6px;border-bottom:1px solid var(--line-2);border-radius:10px;}
+.r.present{background:var(--teal-soft);}
+.r .av{width:32px;height:32px;border-radius:9px;background:var(--teal-soft);color:var(--teal-ink);display:grid;place-items:center;font-size:11px;font-weight:800;flex:none;}
+.r .av.kid{background:rgba(9,168,149,.08);}
+.r .t{flex:1;min-width:0;}
+.r .nm{font-size:13.5px;font-weight:700;}
+.r .role{font-size:10.5px;color:var(--muted);}
+.r .role.apo{color:var(--amber);}
+.tog{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;color:transparent;flex:none;}
+.r.present .tog{background:var(--teal);border-color:var(--teal);color:#fff;}
+.apochip{font-size:9.5px;font-weight:800;border-radius:7px;padding:5px 9px;background:var(--amber-soft);color:var(--amber);white-space:nowrap;flex:none;}
+
+.addrow{display:flex;align-items:center;gap:9px;padding:11px 6px;color:var(--teal-ink);font-size:12.5px;font-weight:700;}
+.addrow .av{background:var(--teal-soft);}
+
+.foot{padding:10px 16px 16px;border-top:1px solid var(--line-2);}
+.foot .sum{font-size:11px;color:var(--muted);text-align:center;margin-bottom:9px;}
+.foot .save{width:100%;background:var(--teal);color:#fff;font-weight:800;font-size:14.5px;padding:13px;border-radius:13px;text-align:center;}
+
+.note{display:flex;gap:8px;align-items:flex-start;border:1px solid rgba(9,168,149,.25);background:var(--teal-soft);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:11px;color:var(--teal-ink);}
+.legend{max-width:340px;color:#3c4854;font-size:13px;}
+.legend h3{color:#000;font-size:15px;font-weight:800;margin:4px 0 12px;}
+.legend .b{display:flex;gap:9px;margin-bottom:11px;}
+.legend .k{flex:none;min-width:74px;color:var(--teal-ink);font-weight:800;}
+.legend .k.am{color:var(--amber);}
+.badge{font-size:9px;font-weight:800;background:var(--teal-soft);color:var(--teal-ink);border-radius:5px;padding:2px 6px;}
+</style>
+</head>
+<body>
+
+<!-- PHONE 1: Members (with apologies) -->
+<div class="col"><div class="cap">Leader · members + apologies</div>
+<div class="phone"><div class="notch"></div><div class="screen">
+  <div class="sb"><span>19:02</span><span>5G 100%</span></div>
+  <div class="body">
+    <div class="hd"><svg class="bk" width="9" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg><h1>Young Adults Midweek</h1></div>
+    <div class="meta">Wed 28 May · 19:00 · Main hall</div>
+    <div class="seg"><button class="on">Members 14</button><button>Children 6</button></div>
+    <div class="tally"><div class="t p"><div class="n num">9</div><div class="l">Present</div></div><div class="t a"><div class="n num">3</div><div class="l">Apologies</div></div><div class="t"><div class="n num">2</div><div class="l">Absent</div></div></div>
+    <div class="fld">🔎 Search member</div>
+
+    <div class="r present"><span class="av">NM</span><div class="t"><div class="nm">Naledi Mokoena</div><div class="role">Leader</div></div><span class="tog">✓</span></div>
+    <div class="r present"><span class="av">TK</span><div class="t"><div class="nm">Themba Khumalo</div><div class="role">Co-leader</div></div><span class="tog">✓</span></div>
+    <div class="r"><span class="av">SD</span><div class="t"><div class="nm">Sipho Dube</div><div class="role apo">Apology · away for work</div></div><span class="apochip">Apology</span></div>
+    <div class="r present"><span class="av">ZN</span><div class="t"><div class="nm">Zanele Nkosi</div><div class="role">Member</div></div><span class="tog">✓</span></div>
+    <div class="r"><span class="av">BP</span><div class="t"><div class="nm">Bandile Phiri</div><div class="role apo">Apology · not well</div></div><span class="apochip">Apology</span></div>
+    <div class="r present"><span class="av">LM</span><div class="t"><div class="nm">Lerato Mahlangu</div><div class="role">Member</div></div><span class="tog">✓</span></div>
+    <div class="r"><span class="av">AN</span><div class="t"><div class="nm">Amahle Ndlovu</div><div class="role">No response</div></div><span class="tog">✓</span></div>
+    <div class="addrow"><span class="av">+</span>Add a visitor</div>
+  </div>
+  <div class="foot"><div class="sum">9 present · 3 apologies · 2 absent · 1 visitor</div><div class="save">Save attendance</div></div>
+</div></div></div>
+
+<!-- PHONE 2: Children -->
+<div class="col"><div class="cap">Leader · children</div>
+<div class="phone"><div class="notch"></div><div class="screen">
+  <div class="sb"><span>19:02</span><span>5G 100%</span></div>
+  <div class="body">
+    <div class="hd"><svg class="bk" width="9" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg><h1>Young Adults Midweek</h1></div>
+    <div class="meta">Wed 28 May · 19:00 · Main hall</div>
+    <div class="seg"><button>Members 14</button><button class="on">Children 6</button></div>
+    <div class="note"><span>👶</span><span>Children present at the group, with their guardian. Same guardian-linked records as Sunday kids check-in.</span></div>
+    <div class="tally"><div class="t p"><div class="n num">4</div><div class="l">Checked in</div></div><div class="t"><div class="n num">2</div><div class="l">Not here</div></div><div class="t"><div class="n num">2</div><div class="l">Households</div></div></div>
+
+    <div class="r present"><span class="av kid">L</span><div class="t"><div class="nm">Lerato · 8</div><div class="role">Guardian: Lerato Mahlangu</div></div><span class="tog">✓</span></div>
+    <div class="r present"><span class="av kid">S</span><div class="t"><div class="nm">Sipho · 5</div><div class="role">Guardian: Lerato Mahlangu</div></div><span class="tog">✓</span></div>
+    <div class="r present"><span class="av kid">A</span><div class="t"><div class="nm">Amahle · 3</div><div class="role">Guardian: Zanele Nkosi</div></div><span class="tog">✓</span></div>
+    <div class="r"><span class="av kid">T</span><div class="t"><div class="nm">Themba Jr · 6</div><div class="role">Guardian: Themba Khumalo</div></div><span class="tog">✓</span></div>
+    <div class="addrow"><span class="av kid">+</span>Add a child</div>
+  </div>
+  <div class="foot"><div class="sum">4 children checked in · linked to guardians present</div><div class="save">Save attendance</div></div>
+</div></div></div>
+
+<!-- legend -->
+<div class="legend">
+  <h3>How it behaves</h3>
+  <div class="b"><span class="k">Present</span><span>Tap the circle — turns teal. Counts toward the group's attendance %.</span></div>
+  <div class="b"><span class="k am">Apology</span><span>Auto-shown when a member sends an apology from their own app ("I can't make it"). Distinct from absent — they're excused, with the reason.</span></div>
+  <div class="b"><span class="k">Absent</span><span>No response &amp; not present. Becomes a gentle "we missed you" follow-up if you choose.</span></div>
+  <div class="b"><span class="k">Children</span><span>Second tab — check in kids attending the group, linked to the same guardian/household records as Sunday kids check-in.</span></div>
+  <div class="b"><span class="k">Visitor</span><span>Add first-timers; they flow into your follow-up list.</span></div>
+  <div class="b"><span class="k">Save</span><span>Writes to the group's meeting attendance; the leader does it all from their phone, inside the current app.</span></div>
+</div>
+</body>
+</html>

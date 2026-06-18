@@ -34,7 +34,10 @@ The onboarding application captures:
 - Church admin full name, phone, email, and password
 - Admin email verification before approval
 - Church logo for identity display
-- CIPC or church registration document where applicable
+- CIPC, NPO, or church registration document where applicable
+- Primary representative ID document
+- Proof of address for the church or primary representative
+- Confirmation that the representative is listed on the church registration papers, or a signed authorization letter/church resolution if they are not listed
 - Proof of bank account in the church name, not older than 3 months
 - Settlement bank, account holder name, account number, provider bank code, and account type
 - Terms, privacy, and cookie consent
@@ -47,7 +50,9 @@ Before payment settlement can be activated, Churpay performs the following check
 
 - Admin email must be verified.
 - Church identity and contact details must be reviewed.
-- CIPC or church registration document must be uploaded and readable where applicable.
+- CIPC, NPO, or church registration document must be uploaded and readable where applicable.
+- Primary representative ID and proof-of-address documents must be uploaded and readable.
+- The representative must be listed on official registration documents or backed by a signed authorization letter/church resolution.
 - Proof of bank account must be uploaded and must be in the church/ministry name.
 - Bank proof must be confirmed as dated within the last 3 months.
 - Settlement bank must be selected from Paystack's supported South African bank list where available.
@@ -62,7 +67,7 @@ We recently tightened this control after identifying an onboarding mistake where
 Our intended Paystack flow is direct church settlement through approved church subaccounts:
 
 1. Church submits onboarding and settlement details.
-2. Churpay reviews church documents and proof of bank account.
+2. Churpay reviews church documents, representative KYC documents, representative authority, and proof of bank account.
 3. Churpay verifies the bank account and confirms the provider-returned holder name matches the church/ministry.
 4. Only after approval, Churpay creates or connects the church's Paystack subaccount.
 5. A giver selects the church, giving fund, and amount.
@@ -78,7 +83,8 @@ Churpay's role is software, reconciliation, reporting, and church administration
 The following controls are implemented in the Churpay system:
 
 - Public onboarding captures the bank from a supported-bank selector where available.
-- Super admin review shows church identity, document status, bank proof status, account holder match status, and payment-provider settlement status.
+- Super admin review shows church identity, representative KYC status, document status, bank proof status, account holder match status, and payment-provider settlement status.
+- Approval is blocked until representative ID, proof-of-address documents, and representative authority evidence are attached.
 - Super admins can verify bank accounts before settlement activation.
 - Settlement cannot be connected unless the primary bank account is verified.
 - Personal or mismatched account-holder names are blocked.
@@ -109,4 +115,3 @@ Kind regards,
 
 Mzwakhe Mzizi  
 ChurPay (Pty) Ltd
-

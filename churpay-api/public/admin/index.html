@@ -14,7 +14,7 @@
   <script>
     (function () {
       try {
-        window.localStorage.setItem("churpay.admin.theme.vessel", "light");
+        window.localStorage.setItem("churpay.admin.theme", "light");
       } catch (_err) {
       }
       document.documentElement.setAttribute("data-theme", "light");
@@ -50,7 +50,7 @@
     @font-face { font-family: "Codec Pro Fat"; src: url("/admin/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260512nativeportal24" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260609sidebartoggle1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260617churchpausedbanner1" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -578,6 +578,7 @@
           </section>
 
           <menu class="dialog-foot portal-form-foot operations-group-foot">
+            <button id="operationsGroupDialogDeleteBtn" class="btn ghost danger hidden" type="button">Delete group</button>
             <button id="operationsGroupResetBtn" class="btn ghost" type="button">Reset</button>
             <button id="operationsGroupSubmitBtn" class="btn primary" type="submit">Create group</button>
           </menu>
@@ -923,6 +924,14 @@
         </div>
       </header>
 
+      <div id="churchPausedBanner" class="church-paused-banner hidden" role="alert">
+        <span class="church-paused-banner-icon" aria-hidden="true"></span>
+        <div>
+          <strong>Church paused</strong>
+          <span id="churchPausedBannerText">Payments and public giving are disabled while Churpay completes review.</span>
+        </div>
+      </div>
+
       <div id="statusInline" class="status-inline hidden"></div>
       <section id="workspaceDock" class="workspace-dock hidden" aria-label="Workspace shortcuts">
         <div class="workspace-dock-head">
@@ -936,20 +945,20 @@
 
       <main id="mainContent" class="content" tabindex="-1">
         <section id="panel-dashboard" class="panel home-panel">
-          <div class="card admin-vessel-home-hero">
-            <div class="admin-vessel-home-copy">
-              <p class="admin-vessel-section-kicker">ADMIN PORTAL</p>
+          <div class="card admin-churpay-home-hero">
+            <div class="admin-churpay-home-copy">
+              <p class="admin-churpay-section-kicker">ADMIN PORTAL</p>
               <h2 id="homeHeroTitle">The Great Commission</h2>
-              <p id="homeHeroSummary" class="admin-vessel-home-summary">Manage giving, view transactions, check members in, and share your QR code.</p>
+              <p id="homeHeroSummary" class="admin-churpay-home-summary">Manage giving, view transactions, check members in, and share your QR code.</p>
             </div>
-            <div class="admin-vessel-pill-row">
+            <div class="admin-churpay-pill-row">
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="qr">QR Code</button>
               <button class="btn ghost workspace-tab" type="button" data-home-launch="operations:services">Check-in</button>
             </div>
           </div>
 
-          <div class="admin-vessel-stat-grid">
+          <div class="admin-churpay-stat-grid">
             <article class="stat-card">
               <p>THIS MONTH</p>
               <h3 id="statMonthTotal">R 0.00</h3>
@@ -968,7 +977,7 @@
             </article>
           </div>
 
-          <div class="admin-vessel-action-grid">
+          <div class="admin-churpay-action-grid">
             <button class="home-action-card" type="button" data-home-launch="operations:services">
               <span class="home-action-copy">
                 <strong>Create service</strong>
@@ -989,7 +998,7 @@
             </button>
           </div>
 
-          <div class="admin-vessel-home-table-grid">
+          <div class="admin-churpay-home-table-grid">
             <section class="home-table-card">
               <div class="home-table-head">
                 <h2>Recent transactions</h2>
@@ -1063,9 +1072,9 @@
         </section>
 
         <section id="panel-finance" class="panel hidden finance-panel">
-          <div class="card finance-hero-card admin-vessel-shell-card">
+          <div class="card finance-hero-card admin-churpay-shell-card">
             <div class="finance-hero-copy">
-              <p class="admin-vessel-section-kicker">Finance</p>
+              <p class="admin-churpay-section-kicker">Finance</p>
               <h2 id="financeTitle">Review giving</h2>
               <p id="financeMeta" class="meta-line finance-hero-description" hidden></p>
               <div class="workspace-tab-strip finance-shell-tabs" role="tablist" aria-label="Finance tabs">
@@ -1131,7 +1140,7 @@
                 <button id="applyAdminPayoutFiltersBtn" class="btn primary" type="button">Apply filters</button>
                 <button id="refreshPayoutsBtn" class="btn ghost" type="button">Refresh</button>
               </div>
-              <div class="admin-vessel-stat-grid finance-stat-grid">
+              <div class="admin-churpay-stat-grid finance-stat-grid">
                 <article class="stat-card">
                   <p>Next payout</p>
                   <h3 id="financeNextPayoutAmount">R 0.00</h3>
@@ -1169,7 +1178,7 @@
           </section>
 
           <section id="financeViewOverview" class="finance-view">
-          <div class="admin-vessel-stat-grid finance-stat-grid">
+          <div class="admin-churpay-stat-grid finance-stat-grid">
             <article class="stat-card">
               <p>Today's giving</p>
               <h3 id="financeTodayAmount">R 0.00</h3>
@@ -1586,7 +1595,7 @@
                 <button id="exportTxBtn" class="btn ghost" type="button">Export CSV</button>
               </div>
             </div>
-            <div class="admin-vessel-pill-row admin-finance-subnav">
+            <div class="admin-churpay-pill-row admin-finance-subnav">
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
@@ -1694,7 +1703,7 @@
         <section id="panel-statements" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
           <div class="card super-workspace-shell-card admin-finance-shell-card">
             <div class="super-workspace-shell-intro">
-              <p class="admin-vessel-section-kicker">Finance</p>
+              <p class="admin-churpay-section-kicker">Finance</p>
               <div class="card-head super-workspace-header">
               <div>
                 <h2>Statements</h2>
@@ -1702,7 +1711,7 @@
               <button id="importStatementBtn" class="btn ghost finance-advanced-only" type="button">Import statement</button>
             </div>
             </div>
-            <div class="admin-vessel-pill-row admin-finance-subnav">
+            <div class="admin-churpay-pill-row admin-finance-subnav">
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab is-active a" type="button" data-jump-tab="statements">Statements</button>
@@ -1727,7 +1736,7 @@
                   <p>Use a preset or choose exact dates.</p>
                 </div>
               </div>
-              <div class="admin-vessel-pill-row statement-presets">
+              <div class="admin-churpay-pill-row statement-presets">
                 <button class="btn ghost workspace-tab" type="button" data-statement-preset="this-month">This Month</button>
                 <button class="btn ghost workspace-tab" type="button" data-statement-preset="last-month">Last Month</button>
                 <button class="btn ghost workspace-tab" type="button" data-statement-preset="this-quarter">This Quarter</button>
@@ -1761,7 +1770,7 @@
                 </div>
               </div>
               <div class="admin-finance-header-actions statement-export-actions">
-                <button id="openStatementPrintBtn" class="btn primary" type="button">Open printable</button>
+                <button id="openStatementPrintBtn" class="btn primary" type="button">Open PDF</button>
                 <button id="downloadStatementBtn" class="btn ghost" type="button">Download CSV</button>
               </div>
             </div>
@@ -1917,7 +1926,7 @@
                 <button id="refreshBudgetBtn" class="btn ghost" type="button">Refresh</button>
               </div>
             </div>
-            <div class="admin-vessel-pill-row admin-finance-subnav">
+            <div class="admin-churpay-pill-row admin-finance-subnav">
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
@@ -1968,7 +1977,7 @@
               </section>
             </div>
 
-            <div class="admin-vessel-stat-grid finance-stat-grid budget-stat-grid">
+            <div class="admin-churpay-stat-grid finance-stat-grid budget-stat-grid">
               <article class="stat-card">
                 <p>Budgeted</p>
                 <h3 id="budgetTotalAmount">R 0.00</h3>
@@ -2011,7 +2020,7 @@
                 <button id="refreshFundsBtn" class="btn ghost" type="button">Refresh</button>
               </div>
             </div>
-            <div class="admin-vessel-pill-row admin-finance-subnav">
+            <div class="admin-churpay-pill-row admin-finance-subnav">
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
@@ -2093,7 +2102,7 @@
           </div>
 
           <div id="payrollWorkspaceContent">
-            <div class="admin-vessel-stat-grid finance-stat-grid payroll-stat-grid">
+            <div class="admin-churpay-stat-grid finance-stat-grid payroll-stat-grid">
               <article class="stat-card"><p>Active employees</p><h3 id="payrollActiveEmployees">0</h3></article>
               <article class="stat-card"><p>Gross this month</p><h3 id="payrollGrossMonth">R 0.00</h3></article>
               <article class="stat-card"><p>Net this month</p><h3 id="payrollNetMonth">R 0.00</h3></article>
@@ -2110,8 +2119,9 @@
                 </div>
                 <form id="payrollEmployeeForm" class="form-grid payroll-form-grid">
                   <label class="field field-wide"><span>Pull from member / volunteer</span><select id="payrollEmployeeMemberSelect"><option value="">Type manually</option></select></label>
+                  <label class="field"><span>Employee number</span><input id="payrollEmployeeNumberInput" type="text" placeholder="EMP-001" /></label>
                   <label class="field"><span>Name</span><input id="payrollEmployeeNameInput" type="text" placeholder="Full name" required /></label>
-                  <label class="field"><span>Role</span><input id="payrollEmployeeRoleInput" type="text" placeholder="Pastor, admin assistant" /></label>
+                  <label class="field"><span>Payroll role / title</span><input id="payrollEmployeeRoleInput" type="text" placeholder="Pastor, admin assistant" /></label>
                   <label class="field"><span>Payroll amount</span><input id="payrollEmployeeSalaryInput" type="number" min="0" step="0.01" placeholder="7500" required /></label>
                   <label class="field"><span>Pay type</span><select id="payrollEmployeePayTypeSelect"><option value="MONTHLY">Monthly</option><option value="STIPEND">Stipend</option><option value="HONORARIUM">Honorarium</option><option value="HOURLY">Hourly</option></select></label>
                   <label class="field"><span>ID number</span><input id="payrollEmployeeIdNumberInput" type="text" placeholder="South African ID" /></label>
@@ -2161,7 +2171,7 @@
               </div>
               <div class="table-wrap super-workspace-table-wrap">
                 <table>
-                  <thead><tr><th>Name</th><th>Role</th><th>Salary</th><th>Status</th><th>Contact</th><th>Actions</th></tr></thead>
+                  <thead><tr><th>Name</th><th>Employee no.</th><th>Role</th><th>Salary</th><th>Status</th><th>Contact</th><th>Actions</th></tr></thead>
                   <tbody id="payrollEmployeesBody"></tbody>
                 </table>
               </div>
@@ -2434,7 +2444,7 @@
                 </div>
               </div>
             </div>
-            <div class="admin-vessel-pill-row admin-finance-subnav">
+            <div class="admin-churpay-pill-row admin-finance-subnav">
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="finance">Overview</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
               <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
@@ -2496,7 +2506,7 @@
 
         <section id="panel-members" class="panel hidden people-panel">
           <div class="card people-intro-card admin-tab-hero-card">
-            <p class="admin-vessel-section-kicker">People</p>
+            <p class="admin-churpay-section-kicker">People</p>
             <h2>People</h2>
             <p class="meta-line">Keep member records, roles, and search in one calm workspace.</p>
           </div>
@@ -2568,7 +2578,7 @@
           <div class="card operations-shell-card">
             <div class="card-head operations-shell-header">
               <div>
-                <p class="admin-vessel-section-kicker">Church Life</p>
+                <p class="admin-churpay-section-kicker">Church Life</p>
                 <h2 id="operationsTitle">Overview</h2>
                 <p id="operationsHeroMeta" class="meta-line">Plan services, attendance, care, prayer, children, events, and broadcasts.</p>
               </div>
@@ -2630,7 +2640,7 @@
               </div>
             </div>
 
-            <div class="admin-vessel-stat-grid operations-overview-stat-grid">
+            <div class="admin-churpay-stat-grid operations-overview-stat-grid">
               <article class="stat-card">
                 <p>LAST ATTENDANCE</p>
                 <h3 id="operationsAttendance">No data yet</h3>
@@ -2716,7 +2726,7 @@
               </div>
             </div>
 
-            <div class="admin-vessel-stat-grid operations-attendance-stat-grid">
+            <div class="admin-churpay-stat-grid operations-attendance-stat-grid">
               <article class="stat-card">
                 <p>THIS WEEK</p>
                 <h3 id="operationsAttendanceTracked">0</h3>
@@ -2815,7 +2825,7 @@
               <p id="operationsInsightsMeta" class="meta-line">Patterns in attendance, engagement, and pastoral care that help you lead.</p>
             </div>
 
-            <div class="admin-vessel-stat-grid operations-insights-stat-grid">
+            <div class="admin-churpay-stat-grid operations-insights-stat-grid">
               <article class="stat-card"><p>ATTENDANCE GROWTH</p><h3 id="operationsInsightsAttendanceDelta">n/a</h3></article>
               <article class="stat-card"><p>RETENTION RATE</p><h3 id="operationsInsightsRetention">0%</h3></article>
               <article class="stat-card"><p>AVG ATTENDANCE</p><h3 id="operationsInsightsAvgAttendance">0</h3></article>
@@ -3350,7 +3360,7 @@
                 </div>
               </div>
 
-              <div class="admin-vessel-stat-grid operations-care-stat-grid">
+              <div class="admin-churpay-stat-grid operations-care-stat-grid">
                 <article class="stat-card"><p>Open cases</p><h3 id="operationsFollowupsOpen">0</h3></article>
                 <article class="stat-card"><p>Overdue</p><h3 id="operationsFollowupsUrgent">0</h3></article>
                 <article class="stat-card"><p>Closed this month</p><h3 id="operationsFollowupsClosedMonth">0</h3></article>
@@ -3365,7 +3375,7 @@
                     <span id="operationsFollowupsCount" class="home-table-count">0 open</span>
                   </div>
                 </div>
-                <div id="operationsFollowupFilterStrip" class="admin-vessel-pill-row operations-followup-filter-strip">
+                <div id="operationsFollowupFilterStrip" class="admin-churpay-pill-row operations-followup-filter-strip">
                   <button id="operationsFollowupFilterOpenBtn" class="btn ghost workspace-tab is-active" type="button">Open</button>
                   <button id="operationsFollowupFilterClosedBtn" class="btn ghost workspace-tab" type="button">Closed</button>
                   <button id="operationsFollowupFilterAllBtn" class="btn ghost workspace-tab" type="button">All</button>
@@ -3478,31 +3488,31 @@
                     Recent care activity will appear here.
                   </div>
                 </div>
+              </div>
+            </div>
 
-                <div id="communicationsVisitorsCard" class="card">
-                  <div class="card-head">
-                    <div>
-                      <p id="operationsVisitorsContext" class="meta-line hidden">Comms > Visitors</p>
-                      <h2 id="operationsVisitorsTitle">Visitor signals</h2>
-                    </div>
-                    <button id="runAutoFollowupsBtn" class="btn ghost" type="button">Open Comms</button>
-                  </div>
-                  <p id="operationsVisitorsIntro" class="meta-line hidden">Start here for new guests, visitor follow-up candidates, and the next step after a first touch.</p>
-                  <p id="operationsAutoFollowupsMeta" class="meta-line">Preview visitor and care signals here. Open Comms to work the visitor follow-up queue.</p>
-                  <div class="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Rule</th>
-                          <th>Person</th>
-                          <th>Contact</th>
-                          <th>Signal</th>
-                        </tr>
-                      </thead>
-                      <tbody id="operationsAutoFollowupsBody"></tbody>
-                    </table>
-                  </div>
+            <div id="communicationsVisitorsCard" class="card">
+              <div class="card-head">
+                <div>
+                  <p id="operationsVisitorsContext" class="meta-line hidden">Comms &gt; Visitors</p>
+                  <h2 id="operationsVisitorsTitle">Visitor signals</h2>
                 </div>
+                <button id="runAutoFollowupsBtn" class="btn ghost" type="button">Open Comms</button>
+              </div>
+              <p id="operationsVisitorsIntro" class="meta-line hidden">Start here for new guests, visitor follow-up candidates, and the next step after a first touch.</p>
+              <p id="operationsAutoFollowupsMeta" class="meta-line">Preview visitor and care signals here. Open Comms to work the visitor follow-up queue.</p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Rule</th>
+                      <th>Person</th>
+                      <th>Contact</th>
+                      <th>Signal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="operationsAutoFollowupsBody"></tbody>
+                </table>
               </div>
             </div>
           </section>
@@ -3873,6 +3883,7 @@
                   <div class="inline-actions">
                     <button id="operationsGroupSaveMembersBtn" class="btn primary" type="button">Save members</button>
                     <button id="operationsGroupToggleBtn" class="btn ghost" type="button">Pause group</button>
+                    <button id="operationsGroupDeleteBtn" class="btn ghost danger" type="button">Delete group</button>
                   </div>
                 </div>
                 <p id="operationsGroupDetailMeta" class="meta-line">Select a group to see members and meetings.</p>
@@ -4089,7 +4100,7 @@
 
         <section id="panel-settings" class="panel hidden">
           <div class="card admin-tab-hero-card settings-hero-card">
-            <p class="admin-vessel-section-kicker">Setup</p>
+            <p class="admin-churpay-section-kicker">Setup</p>
             <h2>Setup</h2>
             <p class="meta-line">Manage church identity, admin access, devices, Paystack setup, and Growth subscription settings.</p>
           </div>
@@ -4125,6 +4136,54 @@
                 <label class="field">
                   <span>Public giving link</span>
                   <input id="churchGivingLinkInput" type="text" readonly placeholder="Saved once your church is linked" />
+                </label>
+                <label class="field">
+                  <span>Address line 1</span>
+                  <input id="churchAddressLine1Input" type="text" placeholder="Street address, building, or venue" autocomplete="address-line1" />
+                </label>
+                <label class="field">
+                  <span>Address line 2</span>
+                  <input id="churchAddressLine2Input" type="text" placeholder="Suburb, suite, or additional address" autocomplete="address-line2" />
+                </label>
+                <label class="field">
+                  <span>City</span>
+                  <input id="churchCityInput" type="text" placeholder="City" autocomplete="address-level2" />
+                </label>
+                <label class="field">
+                  <span>Province</span>
+                  <input id="churchProvinceInput" type="text" placeholder="Province" autocomplete="address-level1" />
+                </label>
+                <label class="field">
+                  <span>Postal code</span>
+                  <input id="churchPostalCodeInput" type="text" placeholder="Postal code" autocomplete="postal-code" />
+                </label>
+                <label class="field">
+                  <span>Country</span>
+                  <input id="churchCountryInput" type="text" placeholder="South Africa" autocomplete="country-name" />
+                </label>
+                <label class="field">
+                  <span>Church contact person</span>
+                  <input id="churchContactNameInput" type="text" placeholder="Office contact or administrator" />
+                </label>
+                <label class="field">
+                  <span>Church contact phone</span>
+                  <input id="churchContactPhoneInput" type="tel" placeholder="0710000000" />
+                </label>
+                <label class="field">
+                  <span>Church contact email</span>
+                  <input id="churchContactEmailInput" type="email" placeholder="office@church.org" />
+                </label>
+                <label class="field">
+                  <span>Senior pastor</span>
+                  <input id="churchPastorFullNameInput" type="text" placeholder="Pastor name" />
+                </label>
+                <label class="field">
+                  <span>Pastor phone</span>
+                  <input id="churchPastorPhoneInput" type="tel" placeholder="0710000000" />
+                </label>
+                <label class="field">
+                  <span>Pastor email</span>
+                  <input id="churchPastorEmailInput" type="email" placeholder="pastor@church.org" />
                 </label>
                 <div class="actions-cell">
                   <button id="copyChurchGivingLinkBtn" class="btn ghost" type="button">Copy giving link</button>
@@ -4413,6 +4472,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260512nativeportal24"></script>
-  <script src="/admin/app.js?v=20260609payrollhonorarium1"></script>
+  <script src="/admin/app.js?v=20260618cleanpdf1"></script>
 </body>
 </html>

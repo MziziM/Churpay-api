@@ -76,6 +76,11 @@ function verifyReceiptToken(token) {
   }
 }
 
+function canDownloadAnyReceipt(user) {
+  const role = normalize(user?.role).toLowerCase();
+  return user?.isStaff || user?.isAdmin || ["admin", "accountant", "finance", "super"].includes(role);
+}
+
 // ─── Transaction query ───────────────────────────────────────────
 
 async function fetchTransactionForReceipt(transactionId) {
@@ -93,6 +98,7 @@ async function fetchTransactionForReceipt(transactionId) {
       t.provider,
       t.payer_name as "payerName",
       t.payer_email as "payerEmail",
+      coalesce(pi.payer_type, t.payer_type) as "payerType",
       t.created_at as "createdAt",
       ${RECEIPT_FUND_NAME_DISPLAY_SQL} as "fundName",
       c.name as "churchName",
@@ -126,6 +132,7 @@ async function fetchPaymentIntentForReceipt(intentId) {
       pi.member_phone as "memberPhone",
       pi.payer_name as "payerName",
       pi.payer_email as "payerEmail",
+      pi.payer_type as "payerType",
       pi.created_at as "createdAt",
       pi.recurring_giving_id as "recurringGivingId",
       pi.cash_verified_by as "cashVerifiedBy",
@@ -146,7 +153,9 @@ async function fetchRecurringGiving(recurringId) {
     `
     SELECT
       id,
-      amount,
+      donation_amount as amount,
+      gross_amount as "grossAmount",
+      platform_fee_amount as "platformFeeAmount",
       frequency,
       status,
       next_billing_date as "nextBillingDate",
@@ -181,7 +190,7 @@ router.get("/transactions/:id/receipt", requireAuth, async (req, res) => {
     const txEmail = normalize(tx.payerEmail);
     const isMemberMatch = (userPhone && userPhone === txPhone) || (userEmail && userEmail === txEmail);
 
-    if (!isMemberMatch && !req.user?.isStaff && !req.user?.isAdmin) {
+    if (!isMemberMatch && !canDownloadAnyReceipt(req.user)) {
       return res.status(403).json({ error: "Not authorized to download this receipt" });
     }
 
@@ -237,7 +246,7 @@ router.get("/subscriptions/:id/invoice", requireAuth, async (req, res) => {
     // Auth check
     const userPhone = normalize(req.user?.phone);
     const txPhone = normalize(tx.memberPhone);
-    if (userPhone !== txPhone && !req.user?.isStaff && !req.user?.isAdmin) {
+    if (userPhone !== txPhone && !canDownloadAnyReceipt(req.user)) {
       return res.status(403).json({ error: "Not authorized" });
     }
 
@@ -299,7 +308,8 @@ router.get("/receipts/download", async (req, res) => {
 // ─── PDF builder dispatch ────────────────────────────────────────
 
 async function buildReceiptPdf(tx) {
-  const memberName = normalize(tx.memberName || tx.payerName);
+  const isAnonymous = ["anonymous", "unattributed"].includes(normalize(tx.payerType).toLowerCase());
+  const memberName = isAnonymous ? normalize(tx.payerName) || "Anonymous donor" : normalize(tx.memberName || tx.payerName);
   const isCash = normalize(tx.provider) === "cash" || normalize(tx.source) === "CASH";
   const isFailed = ["FAILED", "CANCELLED"].includes(normalize(tx.intentStatus));
   const isRecurring = !!tx.recurringGivingId;

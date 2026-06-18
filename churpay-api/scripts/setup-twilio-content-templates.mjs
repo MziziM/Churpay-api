@@ -2,12 +2,19 @@
 import dotenv from "dotenv";
 import twilio from "twilio";
 import {
-  MESSAGE_TEMPLATE_BODIES,
   TEMPLATE_CONVERSATION_TYPES,
+  WHATSAPP_CONTENT_TEMPLATE_BODIES,
 } from "../src/messaging-twilio.js";
 
 dotenv.config({ path: new URL("../.env", import.meta.url).pathname, override: false });
 dotenv.config({ override: false });
+
+function parseBool(value, fallback = false) {
+  if (typeof value === "undefined" || value === null || value === "") return fallback;
+  return ["1", "true", "yes", "on"].includes(String(value).trim().toLowerCase());
+}
+
+const SETUP_AUTH_TEMPLATES = parseBool(process.env.TWILIO_SETUP_AUTH_TEMPLATES, false);
 
 const APPROVAL_CATEGORIES = Object.freeze({
   MARKETING: "MARKETING",
@@ -27,6 +34,7 @@ const VARIABLE_EXAMPLES = Object.freeze({
   collectorName: "Mzwakhe Mzizi",
   pickupTime: "31 May 2026, 10:30",
   pickupCode: "1234",
+  ticketCode: "CP-1234",
   code: "123456",
 });
 
@@ -48,15 +56,81 @@ function readCurrentSidMap() {
   }
 }
 
-function extractVariables(body) {
+function extractVariableKeys(body) {
   const found = new Set();
   String(body || "").replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_match, key) => {
     found.add(key);
     return _match;
   });
+  return [...found];
+}
+
+function assertValidVariableKeys(templateKey, body) {
+  for (const key of extractVariableKeys(body)) {
+    if (key.length > 16) {
+      throw new Error(`Template ${templateKey} uses variable "${key}" longer than Twilio's 16 character limit.`);
+    }
+  }
+}
+
+function extractVariables(body) {
   return Object.fromEntries(
-    [...found].map((key) => [key, VARIABLE_EXAMPLES[key] || key])
+    extractVariableKeys(body).map((key) => [key, VARIABLE_EXAMPLES[key] || key])
   );
+}
+
+function normalizeApprovalStatus(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function isActiveApprovalStatus(value) {
+  return ["approved", "pending", "received", "in_review", "submitted"].includes(normalizeApprovalStatus(value));
+}
+
+function approvalNameFor(templateKey, contentSid) {
+  const suffix = String(contentSid || "")
+    .slice(-8)
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "");
+  return suffix ? `churpay_${templateKey}_${suffix}` : `churpay_${templateKey}`;
+}
+
+function contentFriendlyName(templateKey) {
+  const stamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+  return `churpay_${templateKey}_${stamp}`;
+}
+
+function contentTypesFor(conversationType, body) {
+  return conversationType === "AUTH"
+    ? {
+        "whatsapp/authentication": {
+          body: "{{1}}",
+          add_security_recommendation: true,
+          code_expiration_minutes: 10,
+          actions: [{ type: "COPY_CODE", copy_code_text: "Copy code" }],
+        },
+      }
+    : {
+        "twilio/text": { body },
+      };
+}
+
+async function fetchApproval(client, contentSid) {
+  try {
+    const approval = await client.content.v1.contents(contentSid).approvalFetch().fetch();
+    const whatsapp = approval?.whatsapp && typeof approval.whatsapp === "object" ? approval.whatsapp : {};
+    return {
+      status: whatsapp.status || whatsapp.approval_status || "unknown",
+      rejectionReason: whatsapp.rejection_reason || whatsapp.rejectionReason || null,
+      category: whatsapp.category || null,
+    };
+  } catch (err) {
+    return {
+      status: "not_submitted",
+      rejectionReason: err?.message || String(err),
+      category: null,
+    };
+  }
 }
 
 async function listExistingByName(client) {
@@ -70,18 +144,37 @@ async function listExistingByName(client) {
   return byName;
 }
 
+function findReusableContent(existingByName, baseName) {
+  const exact = existingByName.get(baseName);
+  if (exact) return exact;
+  return (
+    [...existingByName.values()]
+      .filter((item) => {
+        const name = String(item?.friendlyName || "");
+        return name === baseName || name.startsWith(`${baseName}_`);
+      })
+      .sort((left, right) => {
+        const leftTime = Date.parse(left?.dateUpdated || left?.dateCreated || "") || 0;
+        const rightTime = Date.parse(right?.dateUpdated || right?.dateCreated || "") || 0;
+        return rightTime - leftTime;
+      })[0] || null
+  );
+}
+
 async function submitApproval(client, contentSid, templateKey, category) {
   try {
     const approval = await client.content.v1
       .contents(contentSid)
       .approvalCreate
       .create({
-        name: `churpay_${templateKey}`,
+        name: approvalNameFor(templateKey, contentSid),
         category,
+        allow_category_change: true,
       });
     return {
       status: approval?.status || "submitted",
       rejectionReason: approval?.rejectionReason || null,
+      allowCategoryChange: approval?.allowCategoryChange === true,
     };
   } catch (err) {
     return {
@@ -98,49 +191,102 @@ async function main() {
   const sidMap = {};
   const rows = [];
 
-  for (const [templateKey, body] of Object.entries(MESSAGE_TEMPLATE_BODIES)) {
+  for (const [templateKey, body] of Object.entries(WHATSAPP_CONTENT_TEMPLATE_BODIES)) {
+    assertValidVariableKeys(templateKey, body);
     const conversationType = TEMPLATE_CONVERSATION_TYPES[templateKey] || "UTILITY";
     const category = APPROVAL_CATEGORIES[conversationType] || "UTILITY";
     const friendlyName = `churpay_${templateKey}`;
-    let content = null;
-    if (currentSidMap[templateKey]) {
-      content = await client.content.v1.contents(currentSidMap[templateKey]).fetch();
+
+    if (conversationType === "AUTH" && !SETUP_AUTH_TEMPLATES) {
+      rows.push({
+        templateKey,
+        sid: currentSidMap[templateKey] || null,
+        category,
+        created: false,
+        source: "skipped_auth_template",
+        previousApproval: null,
+        approvalStatus: "skipped",
+        approvalNote: "Set TWILIO_SETUP_AUTH_TEMPLATES=true after WhatsApp authentication template permission is enabled.",
+        approvalSkipped: true,
+      });
+      continue;
     }
-    if (!content) content = existing.get(friendlyName);
+
+    let content = null;
+    let previousApproval = null;
+    let source = "missing";
+    if (currentSidMap[templateKey]) {
+      try {
+        const mappedContent = await client.content.v1.contents(currentSidMap[templateKey]).fetch();
+        previousApproval = await fetchApproval(client, mappedContent.sid);
+        if (normalizeApprovalStatus(previousApproval.status) === "rejected") {
+          source = "recreated_rejected_sid";
+        } else {
+          content = mappedContent;
+          source = "current_sid";
+        }
+      } catch (err) {
+        previousApproval = {
+          status: "fetch_failed",
+          rejectionReason: err?.message || String(err),
+          category: null,
+        };
+        source = "recreated_unfetchable_sid";
+      }
+    }
+    if (!content && !currentSidMap[templateKey]) {
+      const found = findReusableContent(existing, friendlyName);
+      if (found) {
+        previousApproval = await fetchApproval(client, found.sid);
+        if (normalizeApprovalStatus(previousApproval.status) === "rejected") {
+          source = "recreated_rejected_existing";
+        } else {
+          content = found;
+          source = "friendly_name";
+        }
+      }
+    }
+    if (!content && templateKey === "pickup_code" && sidMap.pickup_ready) {
+      try {
+        const aliasContent = await client.content.v1.contents(sidMap.pickup_ready).fetch();
+        const aliasApproval = await fetchApproval(client, aliasContent.sid);
+        if (isActiveApprovalStatus(aliasApproval.status)) {
+          content = aliasContent;
+          previousApproval = aliasApproval;
+          source = "aliased_pickup_ready";
+        }
+      } catch {
+        // Fall through and create a dedicated template if the alias is unavailable.
+      }
+    }
     let created = false;
 
     if (!content) {
-      const types =
-        conversationType === "AUTH"
-          ? {
-              "whatsapp/authentication": {
-                body: "{{1}}",
-                add_security_recommendation: true,
-                code_expiration_minutes: 10,
-                actions: [{ type: "COPY_CODE", copy_code_text: "Copy code" }],
-              },
-            }
-          : {
-              "twilio/text": { body },
-            };
       content = await client.content.v1.contents.create({
-        friendlyName,
+        friendlyName: contentFriendlyName(templateKey),
         language: "en",
         variables: conversationType === "AUTH" ? {} : extractVariables(body),
-        types,
+        types: contentTypesFor(conversationType, body),
       });
       created = true;
+      source = source.startsWith("recreated_") ? source : "created_missing";
     }
 
     sidMap[templateKey] = content.sid;
-    const approval = await submitApproval(client, content.sid, templateKey, category);
+    const approvalBefore = created ? { status: "not_submitted", rejectionReason: null, category: null } : await fetchApproval(client, content.sid);
+    const approval = isActiveApprovalStatus(approvalBefore.status)
+      ? { ...approvalBefore, skipped: true }
+      : await submitApproval(client, content.sid, templateKey, category);
     rows.push({
       templateKey,
       sid: content.sid,
       category,
       created,
+      source,
+      previousApproval,
       approvalStatus: approval.status,
       approvalNote: approval.rejectionReason,
+      approvalSkipped: approval.skipped === true,
     });
   }
 

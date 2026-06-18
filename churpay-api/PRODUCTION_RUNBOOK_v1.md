@@ -39,11 +39,12 @@ Last updated: March 14, 2026 (refresh)
 - Super login compatibility alias: `POST /api/auth/login/super` (deprecated, do not remove yet)
 - Super login compatibility 2FA verify: `POST /api/auth/login/super/verify-2fa`
 
-### Church onboarding state (updated February 18, 2026)
-- Public onboarding requires church/admin details, terms + cookie consent, and a CIPC document.
-- Public onboarding no longer requires bank-account fields or bank-confirmation upload in active web/super onboarding UI.
-- PayFast activation during onboarding is optional via `Activate payments (Powered by PayFast)`.
-- Backward compatibility: API still writes legacy bank-confirmation columns using the CIPC file until schema cleanup migration removes/relaxes those columns.
+### Church onboarding state (updated June 12, 2026)
+- Public onboarding requires church/admin details, terms + cookie consent, church logo, CIPC/church/NPO registration, primary representative ID, proof of address, representative authority confirmation, and church size/plan selection.
+- If the representative is not listed on official registration documents, onboarding requires a signed authorization letter or church resolution before approval.
+- Direct settlement onboarding requires settlement bank details plus proof of bank account in the church name, confirmed as not older than 3 months.
+- Approval is blocked until admin email verification, required KYC/KYB documents, bank proof freshness, bank-account verification, and settlement account-holder match are clean.
+- Paystack is the active settlement provider path; legacy PayFast onboarding fields remain only for backward compatibility.
 
 ### Current production state (updated March 14, 2026)
 - Phase 1: complete.

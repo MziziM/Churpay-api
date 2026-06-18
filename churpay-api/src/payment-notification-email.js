@@ -13,7 +13,7 @@ import { sendEmail } from "./email-delivery.js";
 
 const TEAL = "#0ba896";
 const RED = "#c0392b";
-const NAVY = "#0f172a";
+const INK = "#111111";
 
 function normalize(value) {
   return String(value || "").trim();
@@ -222,7 +222,7 @@ export function buildCashReceiptEmail({
     ],
     actionLabel: "View Giving History",
     actionUrl: `${normalizeWebBaseUrl(webBaseUrl)}/give`,
-    accent: NAVY,
+    accent: INK,
     webBaseUrl,
   });
 }
