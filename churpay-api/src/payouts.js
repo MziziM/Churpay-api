@@ -14,6 +14,12 @@ function toMoney(value) {
   return Number.isFinite(rounded) ? Number(rounded.toFixed(2)) : 0;
 }
 
+function toOptionalMoney(value) {
+  if (value === null || typeof value === "undefined" || String(value).trim() === "") return null;
+  const rounded = Math.round(Number(value) * 100) / 100;
+  return Number.isFinite(rounded) ? Number(rounded.toFixed(2)) : null;
+}
+
 function parseTimestamp(value) {
   const raw = normalize(value);
   if (!raw) return null;
@@ -71,7 +77,7 @@ export function extractPaystackPayout(data = {}, { eventName = "", source = "WEB
     subaccountCode: normalize(subaccount.subaccount_code || subaccount.subaccountCode || data.subaccount || data.subaccount_code) || null,
     amountZar,
     platformFeeAmount: toMoney(data.platform_fee_amount || data.platformFeeAmount),
-    netToChurchAmount: toMoney(data.net_to_church_amount || data.netToChurchAmount || amountZar),
+    netToChurchAmount: toOptionalMoney(data.net_to_church_amount ?? data.netToChurchAmount),
     currency: normalize(data.currency || "ZAR").toUpperCase() || "ZAR",
     status,
     failureReason: normalize(data.failure_reason || data.failureReason || data.reason || data.gateway_response) || null,
@@ -170,7 +176,7 @@ export async function upsertChurchPayout({ churchId, payout, source = "WEBHOOK" 
       paystack_transfer_code = coalesce(excluded.paystack_transfer_code, church_payouts.paystack_transfer_code),
       amount_zar = excluded.amount_zar,
       platform_fee_amount = excluded.platform_fee_amount,
-      net_to_church_amount = excluded.net_to_church_amount,
+      net_to_church_amount = coalesce(excluded.net_to_church_amount, church_payouts.net_to_church_amount),
       currency = excluded.currency,
       status = excluded.status,
       failure_reason = excluded.failure_reason,
@@ -313,6 +319,33 @@ export async function attachTransactionsToPayout({
   });
 }
 
+async function updatePayoutNetFromLinkedTransactions(payoutId) {
+  if (!payoutId) return null;
+  return db.oneOrNone(
+    `
+    update church_payouts p
+    set net_to_church_amount = linked.linked_total,
+        updated_at = now()
+    from (
+      select
+        cpt.payout_id,
+        coalesce(sum(coalesce(cpt.amount_share_zar, tx.church_net_amount, tx.amount, 0)),0)::numeric(14,2) as linked_total,
+        count(*)::int as linked_count
+      from church_payout_transactions cpt
+      join transactions tx on tx.id = cpt.transaction_id
+      where cpt.payout_id = $1
+      group by cpt.payout_id
+    ) linked
+    where p.id = linked.payout_id
+      and p.net_to_church_amount is null
+      and linked.linked_count > 0
+      and linked.linked_total > 0
+    returning p.*
+    `,
+    [payoutId]
+  );
+}
+
 async function detachTransactionsFromPayout(payoutId) {
   if (!payoutId) return 0;
   const result = await db.result("delete from church_payout_transactions where payout_id=$1", [payoutId]);
@@ -346,16 +379,19 @@ export async function processPaystackTransferEvent({ payload = {}, eventName = "
   }
 
   const existing = await findExistingPayout(payout);
-  const row = await upsertChurchPayout({ churchId: church.id, payout, source });
+  let row = await upsertChurchPayout({ churchId: church.id, payout, source });
   const shouldNotify = !existing || normalize(existing.status).toUpperCase() !== normalize(row.status).toUpperCase();
   let linkResult = null;
   if (payout.status === "SUCCESS") {
     linkResult = await attachTransactionsToPayout({
       churchId: church.id,
       payoutId: row.id,
-      payoutAmountZar: payout.netToChurchAmount || payout.amountZar,
+      payoutAmountZar: payout.netToChurchAmount ?? payout.amountZar,
       payoutCutoffAt: payoutTransactionCutoff(payout),
     });
+    if (payout.netToChurchAmount === null) {
+      row = (await updatePayoutNetFromLinkedTransactions(row.id)) || row;
+    }
     if (shouldNotify) await sendPayoutSuccessEmail({ church, payout: row });
   } else if (payout.status === "FAILED" || payout.status === "REVERSED") {
     await detachTransactionsFromPayout(row.id);
@@ -364,10 +400,13 @@ export async function processPaystackTransferEvent({ payload = {}, eventName = "
     linkResult = await attachTransactionsToPayout({
       churchId: church.id,
       payoutId: row.id,
-      payoutAmountZar: payout.netToChurchAmount || payout.amountZar,
+      payoutAmountZar: payout.netToChurchAmount ?? payout.amountZar,
       payoutCutoffAt: payoutTransactionCutoff(payout),
       logDrift: false,
     });
+    if (payout.netToChurchAmount === null) {
+      row = (await updatePayoutNetFromLinkedTransactions(row.id)) || row;
+    }
     if (shouldNotify) await sendPayoutInitiatedEmail({ church, payout: row });
   }
 

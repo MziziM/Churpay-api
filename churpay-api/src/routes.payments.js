@@ -36008,13 +36008,23 @@ function payoutAmount(value) {
   return Number(Number(value || 0).toFixed(2));
 }
 
+function payoutOptionalAmount(value) {
+  if (value === null || typeof value === "undefined" || String(value).trim() === "") return null;
+  const num = Number(value);
+  if (!Number.isFinite(num)) return null;
+  return Number(num.toFixed(2));
+}
+
 function serializePayoutRow(row = {}) {
   const amountZar = payoutAmount(row.amountZar ?? row.amount_zar);
   const grossProcessedAmount = payoutAmount(row.grossProcessedAmount ?? row.gross_processed_amount ?? row.amountZar ?? row.amount_zar);
   const providerFeeAmount = payoutAmount(row.providerFeeAmount ?? row.provider_fee_amount);
   const platformFeeAmount = payoutAmount(row.platformFeeAmount ?? row.platform_fee_amount);
-  const netToChurchAmount = payoutAmount(row.netToChurchAmount ?? row.net_to_church_amount);
-  const unallocatedFeeAmount = payoutAmount(Math.max(0, grossProcessedAmount - netToChurchAmount - providerFeeAmount - platformFeeAmount));
+  const netToChurchAmount = payoutOptionalAmount(row.netToChurchAmount ?? row.net_to_church_amount);
+  const unallocatedFeeAmount =
+    netToChurchAmount === null
+      ? 0
+      : payoutAmount(Math.max(0, grossProcessedAmount - netToChurchAmount - providerFeeAmount - platformFeeAmount));
   return {
     id: row.id,
     churchId: row.churchId || row.church_id || undefined,
@@ -36026,7 +36036,7 @@ function serializePayoutRow(row = {}) {
     platformFeeAmount,
     netToChurchAmount,
     unallocatedFeeAmount,
-    feeBreakdownPending: unallocatedFeeAmount > 0.01 && providerFeeAmount + platformFeeAmount <= 0.01,
+    feeBreakdownPending: netToChurchAmount !== null && unallocatedFeeAmount > 0.01 && providerFeeAmount + platformFeeAmount <= 0.01,
     settlementDate: row.settlementDate || row.settlement_date || null,
     initiatedAt: row.initiatedAt || row.initiated_at || null,
     settledAt: row.settledAt || row.settled_at || null,
@@ -36160,7 +36170,7 @@ router.get(
         `
         select
           count(*)::int as count,
-          coalesce(sum(coalesce(p.net_to_church_amount, p.amount_zar, 0)),0)::numeric(14,2) as "totalZar",
+          coalesce(sum(p.net_to_church_amount),0)::numeric(14,2) as "totalZar",
           min(coalesce(p.settlement_date, p.created_at::date)) as "nextSettlementDate"
         from church_payouts p
         where p.church_id = $1 and p.status = 'PENDING'

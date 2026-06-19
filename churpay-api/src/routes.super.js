@@ -6605,17 +6605,28 @@ function normalizeSuperPayoutStatus(value) {
   return SUPER_PAYOUT_STATUSES.has(status) ? status : "ALL";
 }
 
+function superPayoutAmount(value) {
+  const num = Number(value || 0);
+  return Number.isFinite(num) ? Number(num.toFixed(2)) : 0;
+}
+
+function superOptionalPayoutAmount(value) {
+  if (value === null || typeof value === "undefined" || String(value).trim() === "") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? Number(num.toFixed(2)) : null;
+}
+
 function serializeSuperPayout(row = {}) {
   return {
     id: row.id,
     churchId: row.churchId || row.church_id,
     churchName: row.churchName || row.church_name,
     status: row.status || "UNKNOWN",
-    amountZar: Number(Number(row.amountZar ?? row.amount_zar ?? 0).toFixed(2)),
-    grossProcessedAmount: Number(Number(row.grossProcessedAmount ?? row.gross_processed_amount ?? row.amountZar ?? row.amount_zar ?? 0).toFixed(2)),
-    providerFeeAmount: Number(Number(row.providerFeeAmount ?? row.provider_fee_amount ?? 0).toFixed(2)),
-    platformFeeAmount: Number(Number(row.platformFeeAmount ?? row.platform_fee_amount ?? 0).toFixed(2)),
-    netToChurchAmount: Number(Number(row.netToChurchAmount ?? row.net_to_church_amount ?? 0).toFixed(2)),
+    amountZar: superPayoutAmount(row.amountZar ?? row.amount_zar),
+    grossProcessedAmount: superPayoutAmount(row.grossProcessedAmount ?? row.gross_processed_amount ?? row.amountZar ?? row.amount_zar),
+    providerFeeAmount: superPayoutAmount(row.providerFeeAmount ?? row.provider_fee_amount),
+    platformFeeAmount: superPayoutAmount(row.platformFeeAmount ?? row.platform_fee_amount),
+    netToChurchAmount: superOptionalPayoutAmount(row.netToChurchAmount ?? row.net_to_church_amount),
     settlementDate: row.settlementDate || row.settlement_date || null,
     initiatedAt: row.initiatedAt || row.initiated_at || null,
     settledAt: row.settledAt || row.settled_at || null,
@@ -6746,6 +6757,7 @@ router.get("/payouts/anomalies", requireSuperAdmin, async (_req, res) => {
       left join transactions tx on tx.id = cpt.transaction_id
       where p.status = 'SUCCESS'
         and p.settled_at is not null
+        and p.net_to_church_amount is not null
       group by p.id, c.name
       having abs(coalesce(sum(cpt.amount_share_zar),0) - p.net_to_church_amount) > 1
       order by "driftAmountZar" desc

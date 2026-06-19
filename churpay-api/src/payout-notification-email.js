@@ -29,6 +29,13 @@ function formatAmount(value) {
   return `R ${Number.isFinite(num) ? num.toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}`;
 }
 
+function formatOptionalAmount(value) {
+  if (value === null || typeof value === "undefined" || String(value).trim() === "") return "—";
+  const num = Math.round(Number(value) * 100) / 100;
+  if (!Number.isFinite(num)) return "—";
+  return formatAmount(num);
+}
+
 function portalUrl(path = "/admin/#finance") {
   const base = normalizeWebBaseUrl(process.env.ADMIN_PORTAL_URL || process.env.PUBLIC_API_BASE_URL || process.env.WEB_BASE_URL);
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
@@ -100,7 +107,7 @@ export async function sendPayoutSuccessEmail({ church = {}, payout = {}, recipie
     details: [
       ["Church", normalize(church.name)],
       ["Gross payout", formatAmount(payout.amountZar || payout.amount_zar)],
-      ["Net to church", formatAmount(payout.netToChurchAmount || payout.net_to_church_amount || payout.amountZar || payout.amount_zar)],
+      ["Net to church", formatOptionalAmount(payout.netToChurchAmount ?? payout.net_to_church_amount)],
       ["Platform fee", formatAmount(payout.platformFeeAmount || payout.platform_fee_amount)],
       ["Settlement date", payout.settlementDate || payout.settlement_date || formatEmailDateTime(payout.settledAt || payout.settled_at)],
       ["Bank", normalize(payout.bankName || payout.bank_name) || "—"],

@@ -1331,6 +1331,11 @@
     return `R ${n.toFixed(2)}`;
   }
 
+  function formatOptionalMoney(value) {
+    if (value === null || typeof value === "undefined" || String(value).trim() === "") return "—";
+    return formatMoney(value);
+  }
+
   function createTransactionFundNode(tx) {
     const source = String(tx?.paymentSource || "").toUpperCase();
     const fundName = source === "EVENT_TICKET" ? "Tickets" : tx?.fundName || tx?.fundCode || "-";
@@ -10829,7 +10834,7 @@
     stack.className = "payout-amount-stack";
     const rows = [
       ["Gross", formatMoney(payout.grossProcessedAmount || payout.amountZar)],
-      ["Net", formatMoney(payout.netToChurchAmount || payout.amountZar)],
+      ["Net", formatOptionalMoney(payout.netToChurchAmount)],
     ];
     if (payout.feeBreakdownPending) {
       rows.push(["Fees pending link", formatMoney(payout.unallocatedFeeAmount || 0), true]);
@@ -10889,7 +10894,7 @@
           : "No pending Paystack estimate yet";
       }
     }
-    if (el.financeLastPayoutAmount) el.financeLastPayoutAmount.textContent = lastPayout ? formatMoney(lastPayout.netToChurchAmount || lastPayout.amountZar) : "R 0.00";
+    if (el.financeLastPayoutAmount) el.financeLastPayoutAmount.textContent = lastPayout ? formatOptionalMoney(lastPayout.netToChurchAmount) : "R 0.00";
     if (el.financeLastPayoutMeta) {
       el.financeLastPayoutMeta.textContent = lastPayout
         ? `${String(lastPayout.status || "UNKNOWN")} · ${payoutDateLabel(lastPayout)} · Paystack fees ${formatMoney(lastPayout.providerFeeAmount || 0)} · ChurPay fees ${formatMoney(lastPayout.platformFeeAmount || 0)}`
@@ -11017,7 +11022,7 @@
         ["Gross processed", formatMoney(payout.grossProcessedAmount || payout.amountZar)],
         ["Paystack fees", formatMoney(payout.providerFeeAmount || 0)],
         ["ChurPay fees", formatMoney(payout.platformFeeAmount || 0)],
-        ["Net paid", formatMoney(payout.netToChurchAmount || payout.amountZar)],
+        ["Net paid", formatOptionalMoney(payout.netToChurchAmount)],
         ["Transactions", formatCount(transactions.length)],
       ].forEach(([label, value]) => {
         const card = document.createElement("article");

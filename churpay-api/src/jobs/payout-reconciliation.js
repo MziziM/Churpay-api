@@ -59,6 +59,7 @@ export async function loadPayoutAnomalies() {
     where p.status = 'SUCCESS'
       and p.settled_at is not null
       and p.created_at >= now() - interval '30 days'
+      and p.net_to_church_amount is not null
     group by p.id, c.name
     having abs(p.net_to_church_amount - coalesce(sum(cpt.amount_share_zar),0)) > 1
     order by "driftAmountZar" desc
@@ -75,9 +76,9 @@ export async function runSuperPayoutDigestJob() {
     `
     select
       count(*) filter (where status = 'SUCCESS' and coalesce(settlement_date, created_at::date) = $1::date)::int as "settledCount",
-      coalesce(sum(amount_zar) filter (where status = 'SUCCESS' and coalesce(settlement_date, created_at::date) = $1::date),0)::numeric(14,2) as "settledTotal",
+      coalesce(sum(net_to_church_amount) filter (where status = 'SUCCESS' and coalesce(settlement_date, created_at::date) = $1::date),0)::numeric(14,2) as "settledTotal",
       count(*) filter (where status = 'PENDING')::int as "pendingCount",
-      coalesce(sum(amount_zar) filter (where status = 'PENDING'),0)::numeric(14,2) as "pendingTotal"
+      coalesce(sum(net_to_church_amount) filter (where status = 'PENDING'),0)::numeric(14,2) as "pendingTotal"
     from church_payouts
     `,
     [today]
@@ -99,6 +100,7 @@ export async function runPayoutReconciliation() {
     where p.status = 'SUCCESS'
       and p.settled_at is not null
       and p.created_at >= now() - interval '30 days'
+      and p.net_to_church_amount is not null
     group by p.id, c.name
     having abs(p.net_to_church_amount - coalesce(sum(cpt.amount_share_zar),0)) > 1
     order by "driftAmount" desc
@@ -142,7 +144,8 @@ export async function runPayoutReconciliation() {
     ),
     church_payout as (
       select church_id,
-        coalesce(sum(amount_zar),0)::numeric(14,2) as payout_total
+        coalesce(sum(net_to_church_amount),0)::numeric(14,2) as payout_total,
+        count(*) filter (where net_to_church_amount is null)::int as unknown_payout_count
       from church_payouts
       where status = 'SUCCESS'
         and coalesce(settlement_date, created_at::date)
@@ -155,7 +158,8 @@ export async function runPayoutReconciliation() {
       abs(ct.tx_total - coalesce(cp.payout_total,0))::numeric(14,2) as "driftAmount"
     from church_tx ct
     left join church_payout cp on cp.church_id = ct.church_id
-    where abs(ct.tx_total - coalesce(cp.payout_total,0)) > 5
+    where coalesce(cp.unknown_payout_count, 0) = 0
+      and abs(ct.tx_total - coalesce(cp.payout_total,0)) > 5
     order by "driftAmount" desc
     `
   );
