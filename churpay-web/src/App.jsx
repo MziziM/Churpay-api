@@ -3774,6 +3774,12 @@ function ChurchOnboardingPage() {
         message: "Onboarding submitted. Verify admin email to move this request into review.",
         requestId,
       });
+      try {
+        window.localStorage.removeItem(ONBOARDING_DRAFT_KEY);
+      } catch {
+        /* ignore storage errors */
+      }
+      setDraftNote("");
       setTrackId(requestId);
       setVerificationContext({
         requestId,
@@ -4107,6 +4113,39 @@ function ChurchOnboardingPage() {
     } catch {
       setDraftNote("We couldn't save the draft on this device.");
     }
+  };
+  const clearDraft = () => {
+    try {
+      window.localStorage.removeItem(ONBOARDING_DRAFT_KEY);
+    } catch {
+      /* ignore storage errors */
+    }
+    setChurchName("");
+    setChurchAddressLine1("");
+    setChurchAddressLine2("");
+    setChurchCity("");
+    setChurchProvince("");
+    setChurchPostalCode("");
+    setChurchCountry("South Africa");
+    setChurchContactName("");
+    setChurchContactPhone("");
+    setChurchContactEmail("");
+    setPastorFullName("");
+    setPastorPhone("");
+    setPastorEmail("");
+    setAdminFullName("");
+    setAdminPhone("");
+    setAdminEmail("");
+    setAdminEmailConfirm("");
+    setChurchSizeCategory("");
+    setSettlementBankName("");
+    setSettlementAccountName("");
+    setSettlementAccountNumber("");
+    setSettlementBranchCode("");
+    setSettlementAccountType("Current");
+    setRepresentativeAuthorityType("listed_on_registration");
+    setStep(1);
+    setDraftNote("Saved details cleared from this device.");
   };
 
   return (
@@ -4697,7 +4736,12 @@ function ChurchOnboardingPage() {
                   {status.message ? <p className={`form-status ${status.type}`}>{status.message}</p> : null}
                 </div>
                 </div>
-                {draftNote ? <p className="form-status success vo-draft-banner">{draftNote}</p> : null}
+                {draftNote ? (
+                  <div className="vo-draft-banner-row">
+                    <p className="form-status success vo-draft-banner">{draftNote}</p>
+                    <button type="button" className="btn btn-ghost vo-clear-btn" onClick={clearDraft}>Clear saved details</button>
+                  </div>
+                ) : null}
               </form>
               ) : null}
 

@@ -15795,3 +15795,7 @@ ul.vm-price-detail {
 .vo-page .vo-upload:has(input[type="file"]:valid) { border-style: solid !important; border-color: rgba(9,168,149,0.4) !important; background: rgba(9,168,149,0.06) !important; }
 .vo-page .vo-upload:has(input[type="file"]:valid)::before { content: "\2713" !important; border-color: var(--vm-teal, #09A895) !important; background: var(--vm-teal, #09A895) !important; color: #fff !important; }
 .vo-subhead { margin-top: 6px; font-size: 14px; }
+
+.vo-draft-banner-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.vo-draft-banner-row .vo-draft-banner { margin: 0 !important; flex: 1 1 auto; }
+.vo-clear-btn { font-weight: 600; white-space: nowrap; }
