@@ -37700,7 +37700,7 @@ router.post(
                 insert into church_expenses (
                   church_id, amount, category, payee, description, reference, source, expense_date, notes, status, approved_at, approved_by, created_by, updated_by
                 ) values (
-                  $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,'APPROVED',now(),$10,$10,$10
+                  $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,'PENDING',null,null,$10,$10
                 )
                 returning id
                 `,
