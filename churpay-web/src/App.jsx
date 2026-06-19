@@ -265,7 +265,7 @@ function getPageDescriptionForPath(pathname) {
     return "Churpay payment-provider review packet covering SaaS product, pricing, KYC checks, Paystack payment flow, disputes, and acceptable use.";
   }
   if (path === "/onboarding") {
-    return "Onboard your church to Churpay with church details, admin email verification, representative KYC documents, bank proof review, launch funds, and Growth plan selection.";
+    return "Onboard your church to Churpay with church details, admin email verification, bank proof review, launch funds, and Growth plan selection.";
   }
   if (path === "/pricing") return "Churpay pricing for church giving and Growth operations, including monthly and annual plan options.";
   if (path === "/security") return "Churpay security, access control, payment review, and operational safeguards for churches.";
@@ -745,7 +745,7 @@ function ScreenshotImage({
   );
 }
 
-function ChurpaySiteFooter({ pageBasePath = "/" }) {
+function VesselSiteFooter({ pageBasePath = "/" }) {
   return (
     <footer className="vm-footer">
       <div className="vm-container">
@@ -798,7 +798,7 @@ function Layout({ children }) {
   const isAppRoute = location.pathname === "/app" || location.pathname.startsWith("/app/");
   const isStandaloneAccessRoute = isAppRoute || location.pathname === "/members";
   const isHomeRoute = isLandingRoutePath(location.pathname);
-  const isSelfManagedChurpayRoute = isHomeRoute;
+  const isSelfManagedVesselRoute = isHomeRoute;
   const activeShellProduct = getShellProductForPath(location.pathname);
   const landingNavSections = useMemo(() => getLandingNavSections(activeShellProduct), [activeShellProduct]);
   const landingNavSectionIds = useMemo(() => landingNavSections.map((item) => item.id), [landingNavSections]);
@@ -901,9 +901,9 @@ function Layout({ children }) {
     );
   }
 
-  if (isSelfManagedChurpayRoute) {
+  if (isSelfManagedVesselRoute) {
     return (
-      <div className="site-shell churpay-shell">
+      <div className="site-shell vessel-shell">
         <main>{children}</main>
         <WhatsAppFloatingButton />
         {showCookieBanner ? (
@@ -930,7 +930,7 @@ function Layout({ children }) {
   }
 
   return (
-    <div className={`site-shell churpay-shell${isHomeRoute ? "" : " churpay-shell--content"}`}>
+    <div className={`site-shell vessel-shell${isHomeRoute ? "" : " vessel-shell--content"}`}>
       <MarketingNav
         pageBasePath={homeNavBasePath}
         activeSection={isHomeRoute ? activeHomeSection : ""}
@@ -940,7 +940,7 @@ function Layout({ children }) {
 
       <main>{children}</main>
 
-      <ChurpaySiteFooter />
+      <VesselSiteFooter />
       <WhatsAppFloatingButton />
       {showCookieBanner ? (
         <aside className="cookie-banner" role="region" aria-label="Cookie consent">
@@ -1364,7 +1364,7 @@ function PhoneMockup({ src, alt, className = "", loading = "lazy", decoding = "a
   );
 }
 
-function ChurpayFeatureIcon({ name }) {
+function VesselFeatureIcon({ name }) {
   const icon = String(name || "").trim().toLowerCase();
   const shared = {
     width: "18",
@@ -1490,7 +1490,7 @@ function ChurpayFeatureIcon({ name }) {
   );
 }
 
-const CHURPAY_GROWTH_FEATURES = [
+const VESSEL_GROWTH_FEATURES = [
   {
     icon: "finance",
     title: "Finance dashboard",
@@ -1523,7 +1523,7 @@ const CHURPAY_GROWTH_FEATURES = [
   },
 ];
 
-const CHURPAY_GIVING_FEATURES = [
+const VESSEL_GIVING_FEATURES = [
   {
     icon: "funds",
     title: "Fund selection",
@@ -1556,7 +1556,7 @@ const CHURPAY_GIVING_FEATURES = [
   },
 ];
 
-const CHURPAY_FAQS = [
+const VESSEL_FAQS = [
   {
     question: "How do Starter, Growth, and Church+ differ?",
     answer: "Starter covers 0-99 members with basic giving records, QR links, receipts, simple finance, basic statements, projects, and church jobs. Growth covers 100-499 members and adds Church Life, communications, payroll, church-recorded cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts. Church+ covers 500+ members and adds governance and compliance controls like pledges, Section 18A, audit history, advanced exports, higher messaging allowance, priority onboarding, and priority support.",
@@ -2630,7 +2630,7 @@ function EventsPage() {
   );
 }
 
-function ChurpayMarketingPage({ initialSection = "" }) {
+function VesselMarketingPage({ initialSection = "" }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [platformStats, setPlatformStats] = useState(PLATFORM_STATS_PLACEHOLDER);
@@ -2854,10 +2854,10 @@ function ChurpayMarketingPage({ initialSection = "" }) {
             <p>ChurPay Growth replaces spreadsheets, WhatsApp lists, and disconnected tools with one operating system built for church leaders.</p>
           </div>
           <div className="vm-features-grid">
-            {CHURPAY_GROWTH_FEATURES.map((item) => (
+            {VESSEL_GROWTH_FEATURES.map((item) => (
               <article key={item.title} className="vm-feature-card">
                 <div className="vm-feature-icon">
-                  <ChurpayFeatureIcon name={item.icon} />
+                  <VesselFeatureIcon name={item.icon} />
                 </div>
                 <h3>{item.title}</h3>
                 <p>{item.copy}</p>
@@ -2888,10 +2888,10 @@ function ChurpayMarketingPage({ initialSection = "" }) {
             <p>ChurPay stays focused on giving so members never get confused by features they don&apos;t use.</p>
           </div>
           <div className="vm-features-grid">
-            {CHURPAY_GIVING_FEATURES.map((item) => (
+            {VESSEL_GIVING_FEATURES.map((item) => (
               <article key={item.title} className="vm-feature-card">
                 <div className="vm-feature-icon">
-                  <ChurpayFeatureIcon name={item.icon} />
+                  <VesselFeatureIcon name={item.icon} />
                 </div>
                 <h3>{item.title}</h3>
                 <p>{item.copy}</p>
@@ -2975,7 +2975,7 @@ function ChurpayMarketingPage({ initialSection = "" }) {
             <h2>Frequently asked questions</h2>
           </div>
           <div className="vm-faq-list">
-            {CHURPAY_FAQS.map((faq, index) => (
+            {VESSEL_FAQS.map((faq, index) => (
               <details key={faq.question} className="vm-faq-item" open={index === 0}>
                 <summary>{faq.question}</summary>
                 <p>{faq.answer}</p>
@@ -2996,7 +2996,7 @@ function ChurpayMarketingPage({ initialSection = "" }) {
         </div>
       </section>
 
-      <ChurpaySiteFooter pageBasePath={pageBasePath} />
+      <VesselSiteFooter pageBasePath={pageBasePath} />
     </div>
   );
 }
@@ -3258,7 +3258,7 @@ function AppHubPage() {
   }, []);
 
   return (
-    <ChurpayContentPage
+    <VesselContentPage
       eyebrow="Access"
       title="Opening admin portal..."
       lead="Redirecting you to the secure Churpay admin workspace."
@@ -3266,7 +3266,7 @@ function AppHubPage() {
   );
 }
 
-function ChurpayContentPage({ eyebrow = "Churpay", title, lead, actions = null, className = "", children = null }) {
+function VesselContentPage({ eyebrow = "Churpay", title, lead, actions = null, className = "", children = null }) {
   return (
     <div className="vm-page">
       <section className={`vm-section vc-page ${className}`.trim()}>
@@ -3286,7 +3286,7 @@ function ChurpayContentPage({ eyebrow = "Churpay", title, lead, actions = null, 
 
 function ChurchesPage() {
   return (
-    <ChurpayContentPage
+    <VesselContentPage
       eyebrow="Churches"
       title="For Churches"
       lead="From onboarding to reconciliation, Churpay gives your team full control with less admin work."
@@ -3310,7 +3310,7 @@ function ChurchesPage() {
           <p>View transactions by fund/date and export CSV for finance and audit workflows.</p>
         </article>
       </div>
-    </ChurpayContentPage>
+    </VesselContentPage>
   );
 }
 
@@ -4624,7 +4624,28 @@ function ChurchOnboardingPage() {
                       Starter stays free. Growth and Church+ include a 30-day trial before monthly or annual billing starts.
                     </p>
                   </div>
-                </div>
+                  <div className="onboarding-plan-grid vo-plan-grid">
+                    {availableSubscriptionPlanOptions.map((plan) => {
+                      const checked = subscriptionPlanCode === plan.code;
+                      return (
+                        <label key={plan.code} className={`onboarding-plan-option vo-plan-option${checked ? " active" : ""}`}>
+                          <input
+                            type="radio"
+                            name="subscriptionPlanCode"
+                            value={plan.code}
+                            checked={checked}
+                            onChange={() => setSubscriptionPlanCode(plan.code)}
+                          />
+                          <span className="onboarding-plan-title">{plan.title}</span>
+                          <strong className="onboarding-plan-price">{plan.price}</strong>
+                          <span className="onboarding-plan-note">{plan.note}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {!availableSubscriptionPlanOptions.length ? (
+                    <p className="form-hint">Choose a church size above to see the correct trial and billing option.</p>
+                  ) : null}
                 </div>
 
                 <div className="vo-form-section">
@@ -4940,7 +4961,7 @@ function JobsPage({
   }
 
   return (
-    <ChurpayContentPage
+    <VesselContentPage
       eyebrow={eyebrow}
       title={title}
       lead={lead}
@@ -5008,7 +5029,7 @@ function JobsPage({
           ))}
         </div>
       ) : null}
-    </ChurpayContentPage>
+    </VesselContentPage>
   );
 }
 
@@ -5103,13 +5124,13 @@ function JobDetailPage() {
 
   if (loading) {
     return (
-      <ChurpayContentPage eyebrow="Church hiring" title="Job details" lead="Loading job details..." />
+      <VesselContentPage eyebrow="Church hiring" title="Job details" lead="Loading job details..." />
     );
   }
 
   if (error || !job) {
     return (
-      <ChurpayContentPage
+      <VesselContentPage
         eyebrow="Church hiring"
         title="Job not found"
         lead={error || "The role may have closed or moved."}
@@ -5119,7 +5140,7 @@ function JobDetailPage() {
   }
 
   return (
-    <ChurpayContentPage
+    <VesselContentPage
       eyebrow="Church hiring"
       title={job.title}
       lead={`${job.churchName || "Churpay"}${job.location ? ` • ${job.location}` : ""}`}
@@ -5187,13 +5208,13 @@ function JobDetailPage() {
           {applyStatus.message ? <p className={`form-status ${applyStatus.type}`}>{applyStatus.message}</p> : null}
         </form>
       </article>
-    </ChurpayContentPage>
+    </VesselContentPage>
   );
 }
 
 function AboutPage() {
   return (
-    <ChurpayContentPage
+    <VesselContentPage
       eyebrow="Company"
       title="About Churpay"
       lead="Our mission is to make church giving simple, transparent, and accountable."
@@ -5227,7 +5248,7 @@ function AboutPage() {
           </div>
         </article>
       </div>
-    </ChurpayContentPage>
+    </VesselContentPage>
   );
 }
 
@@ -5386,7 +5407,7 @@ function BookDemoPage() {
   }
 
   return (
-    <ChurpayContentPage
+    <VesselContentPage
       eyebrow="Churches"
       title="Book a demo"
       lead="Choose a time and we will confirm the meeting with your church team."
@@ -5504,7 +5525,7 @@ function BookDemoPage() {
           </p>
         </article>
       </div>
-    </ChurpayContentPage>
+    </VesselContentPage>
   );
 }
 
@@ -5552,7 +5573,7 @@ function ContactPage() {
   }
 
   return (
-    <ChurpayContentPage
+    <VesselContentPage
       eyebrow="Company"
       title="Contact"
       lead="Book onboarding, ask product questions, or request support."
@@ -5591,15 +5612,15 @@ function ContactPage() {
           <p>Admin portal: <a href="https://api.churpay.com/admin/">api.churpay.com/admin</a></p>
         </article>
       </div>
-    </ChurpayContentPage>
+    </VesselContentPage>
   );
 }
 
 function LegalPage({ title, children }) {
   return (
-    <ChurpayContentPage eyebrow="Legal" title={title}>
+    <VesselContentPage eyebrow="Legal" title={title}>
       <article className="card legal-copy">{children}</article>
-    </ChurpayContentPage>
+    </VesselContentPage>
   );
 }
 
@@ -5673,7 +5694,7 @@ We may collect account and identity information such as name, phone number, emai
 
 We may collect church-life and operations information such as address details, WhatsApp number, emergency contact details, household and family relationships, child names and check-in records, attendance, apologies, groups, ministry tags, volunteer terms, pastoral follow-ups, prayer requests, care notes, event registrations, tickets, broadcasts, expenses, statements, and communication history.
 
-We may collect church onboarding and payment information such as church registration documents, primary representative ID documents, proof-of-address documents, bank account details, bank proof documents, logo files, subscription plan, payment-provider setup status, giving and payment records, payment intents, transactions, receipts, fund allocations, recurring-giving settings, and saved-card authorization metadata. Payment providers process full card, bank, and payment instrument details. Churpay does not store full card numbers or CVV values.
+We may collect church onboarding and payment information such as church registration documents, bank account details, bank proof documents, logo files, subscription plan, payment-provider setup status, giving and payment records, payment intents, transactions, receipts, fund allocations, recurring-giving settings, and saved-card authorization metadata. Payment providers process full card, bank, and payment instrument details. Churpay does not store full card numbers or CVV values.
 
 We may collect device, security, and usage information such as session tokens, secure-storage preferences, biometric unlock preference, push tokens, platform, device identifier supplied for push-token management, notification read status, app settings, IP address, request metadata, server logs, cookies, cookie consent choices, and analytics where enabled and consented.
 
@@ -5784,7 +5805,7 @@ function StatusPage() {
   }, [result.checkedAt]);
 
   return (
-    <ChurpayContentPage eyebrow="Status" title="Status">
+    <VesselContentPage eyebrow="Status" title="Status">
       <article className="card">
         <p><strong>API endpoint:</strong> {API_BASE}/health</p>
         {loading ? <p>Checking API health...</p> : null}
@@ -5796,7 +5817,7 @@ function StatusPage() {
           </>
         ) : null}
       </article>
-    </ChurpayContentPage>
+    </VesselContentPage>
   );
 }
 
@@ -5811,8 +5832,7 @@ function PaystackReviewPage() {
 
   const kycItems = [
     "Church name, physical address, church contact person, pastor details, admin full name, admin email, admin phone, requested join code, and login credentials for the church admin account.",
-    "CIPC, NPO, or church registration document where applicable, primary representative ID, proof of address, plus confirmation that the representative is listed on the registration papers or authorized by a signed church resolution.",
-    "If the representative is not listed on the official registration papers, Churpay collects an authorization letter or church resolution before payout approval.",
+    "CIPC or church registration document where applicable, plus a church logo for identity checks in the app and portal.",
     "Proof of bank account in the church name, confirmed as not older than 3 months before direct settlement approval.",
     "Settlement bank is selected from Paystack’s supported South African bank list where available, so the correct provider bank code is captured for review.",
     "The submitted bank account is verified against the provider-returned account holder name before settlement can be connected.",
@@ -5824,7 +5844,7 @@ function PaystackReviewPage() {
   const flowItems = [
     "A church submits onboarding from churpay.com/onboarding.",
     "The admin email is verified before approval.",
-    "Churpay reviews church documents, representative KYC documents, bank proof, church identity, and settlement account holder match before enabling payment collection.",
+    "Churpay reviews church documents, bank proof, church identity, and settlement account holder match before enabling payment collection.",
     "If direct settlement is requested, Churpay creates or connects a payment subaccount only after the primary church bank account is verified.",
     "A member selects their church, fund, amount, and payment method in the app or through a secure giving link.",
     "Paystack processes the payment and the approved church subaccount is used for direct settlement. Churpay records the transaction, receipt, fund, provider reference, and settlement ledger.",
@@ -5832,7 +5852,7 @@ function PaystackReviewPage() {
   ];
 
   return (
-    <ChurpayContentPage
+    <VesselContentPage
       eyebrow="Payment review"
       title="Paystack review packet"
       lead="A concise overview of Churpay’s SaaS product, KYC process, pricing, payment flow, and dispute handling for payment-provider review."
@@ -5889,7 +5909,6 @@ function PaystackReviewPage() {
         <ul className="feature-list">
           <li>Personal account-holder names are rejected for church settlement activation.</li>
           <li>Primary bank accounts must be provider-verified before Paystack settlement can be connected.</li>
-          <li>Primary representatives must be listed on official registration documents or backed by a signed church authorization/resolution.</li>
           <li>Super admins can pause settlement immediately with an audit reason if a bank-account issue is found.</li>
           <li>Bank-account verification metadata is retained for audit: provider, status, returned holder name, returned account number, bank code, timestamp, and error reason.</li>
         </ul>
@@ -5919,7 +5938,7 @@ function PaystackReviewPage() {
           <Link to="/legal/acceptable-use" className="btn btn-ghost">Read Acceptable Use Policy</Link>
         </article>
       </div>
-    </ChurpayContentPage>
+    </VesselContentPage>
   );
 }
 
@@ -5932,7 +5951,7 @@ function LegacyApiRedirectPage() {
   }, [location.hash, location.pathname, location.search]);
 
   return (
-    <ChurpayContentPage
+    <VesselContentPage
       eyebrow="Secure flow"
       title="Opening secure page..."
       lead="Redirecting to the secure Churpay flow."
@@ -5942,7 +5961,7 @@ function LegacyApiRedirectPage() {
 
 function NotFoundPage() {
   return (
-    <ChurpayContentPage
+    <VesselContentPage
       eyebrow="404"
       title="Page not found"
       lead="The page you requested does not exist."
@@ -5957,8 +5976,8 @@ export default function App() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<ChurpayMarketingPage />} />
-        <Route path="/growth" element={<ChurpayMarketingPage />} />
+        <Route path="/" element={<VesselMarketingPage />} />
+        <Route path="/growth" element={<VesselMarketingPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/events" element={<EventsPage />} />
         <Route path="/g/:joinCode" element={<LegacyApiRedirectPage />} />
@@ -5984,8 +6003,8 @@ export default function App() {
         <Route path="/jobs/:slug" element={<JobDetailPage />} />
         <Route path="/book-demo" element={<BookDemoPage />} />
         <Route path="/onboarding" element={<ChurchOnboardingPage />} />
-        <Route path="/pricing" element={<ChurpayMarketingPage initialSection="pricing" />} />
-        <Route path="/security" element={<ChurpayMarketingPage initialSection="security" />} />
+        <Route path="/pricing" element={<VesselMarketingPage initialSection="pricing" />} />
+        <Route path="/security" element={<VesselMarketingPage initialSection="security" />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route
