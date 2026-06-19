@@ -11,7 +11,7 @@ const BRAND = Object.freeze({
   tealDark: "#087F73",
   tealSoft: "#E5F5F2",
   red: "#c0392b",
-  navy: "#0f172a",
+  ink: "#111111",
   amber: "#b45309",
 });
 
@@ -76,7 +76,7 @@ function normalizeNotes(notes = []) {
 function resolveAccent(accent) {
   const safeAccent = normalize(accent).toLowerCase();
   if (safeAccent === BRAND.red.toLowerCase() || safeAccent === "red" || safeAccent.includes("c0392b")) return BRAND.red;
-  if (safeAccent === BRAND.navy.toLowerCase() || safeAccent === "navy" || safeAccent.includes("0f172a")) return BRAND.navy;
+  if (safeAccent === BRAND.ink.toLowerCase() || safeAccent === "ink" || safeAccent === "black" || safeAccent.includes("111111") || safeAccent.includes("000000")) return BRAND.ink;
   if (safeAccent === BRAND.amber.toLowerCase() || safeAccent === "amber" || safeAccent.includes("b45309")) return BRAND.amber;
   return BRAND.teal;
 }
@@ -254,12 +254,12 @@ function renderShell({
 `;
 }
 
-function buildTextBody({ recipientName = "", intro = "", code = "", details = [], notes = [], actionLabel = "", actionUrl = "" }) {
+function buildTextBody({ recipientName = "", intro = "", code = "", codeLabel = "Code", details = [], notes = [], actionLabel = "", actionUrl = "" }) {
   const lines = [];
   const safeName = normalize(recipientName);
   if (safeName) lines.push(`Hi ${safeName},`);
   if (intro) lines.push("", intro);
-  if (code) lines.push("", "Code:", code);
+  if (code) lines.push("", `${normalize(codeLabel) || "Code"}:`, code);
   for (const [label, value] of normalizeRows(details)) {
     lines.push(`${label}: ${value}`);
   }
@@ -280,6 +280,7 @@ export function buildBrandedCodeEmail({
   headline = "Your Security Code",
   intro = "Use this code to continue.",
   code = "",
+  codeLabel = "Code",
   expiresAt = "",
   statusPill = "SECURE CODE",
   details = [],
@@ -290,11 +291,15 @@ export function buildBrandedCodeEmail({
   webBaseUrl = "https://churpay.com",
 }) {
   const safeCode = normalize(code);
+  const safeCodeLabel = normalize(codeLabel) || "Code";
   const expiryLabel = formatExpiryLabel(expiresAt);
   const detailRows = normalizeRows(details);
   const bodyHtml = [
     safeCode
       ? `<div style="text-align:center;padding:10px 0 20px;margin:0 0 6px;">
+           <div style="font-family:${FONT_BODY};font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:${BRAND.muted};margin:0 0 8px;">${escapeHtml(
+             safeCodeLabel
+           )}</div>
            <div class="email-code" style="font-family:${FONT_DISPLAY};font-weight:800;font-size:42px;letter-spacing:10px;color:${BRAND.text};line-height:1;">${escapeHtml(
              safeCode.split("").join(" ")
            )}</div>
@@ -317,6 +322,7 @@ export function buildBrandedCodeEmail({
       recipientName,
       intro,
       code: safeCode,
+      codeLabel: safeCodeLabel,
       details: expiryLabel ? [...detailRows, ["Expires", formatEmailDateTime(expiresAt)]] : detailRows,
       notes,
       actionLabel,

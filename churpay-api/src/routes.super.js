@@ -477,6 +477,23 @@ function onboardingLogoDataUrl(documentBuffer, mime) {
   return `data:${mime};base64,${buffer.toString("base64")}`;
 }
 
+function decodeBase64Strict(value) {
+  const base64 = normalize(value).replace(/\s+/g, "");
+  if (!base64) return { buffer: null };
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64) || base64.length % 4 === 1) {
+    return { error: "Invalid document encoding" };
+  }
+  const firstPad = base64.indexOf("=");
+  if (firstPad !== -1 && !/^=+$/.test(base64.slice(firstPad))) {
+    return { error: "Invalid document encoding" };
+  }
+  const buffer = Buffer.from(base64, "base64");
+  if (buffer.toString("base64").replace(/=+$/, "") !== base64.replace(/=+$/, "")) {
+    return { error: "Invalid document encoding" };
+  }
+  return { buffer };
+}
+
 function parseUploadedDocument(raw, fallbackName) {
   if (!raw) return null;
 
@@ -501,23 +518,21 @@ function parseUploadedDocument(raw, fallbackName) {
 
   if (!base64) return null;
 
-  try {
-    const buffer = Buffer.from(base64, "base64");
-    if (!buffer?.length) return null;
-    if (buffer.length > MAX_ONBOARDING_DOC_BYTES) {
-      return { error: `Document must be ${Math.round(MAX_ONBOARDING_DOC_BYTES / (1024 * 1024))}MB or smaller` };
-    }
-    if (!allowedOnboardingMimeTypes.has(mime)) {
-      return { error: "Document must be PDF, JPEG, PNG, or WEBP" };
-    }
-    return {
-      buffer,
-      mime,
-      filename: sanitizeFilename(filename || fallbackName) || fallbackName,
-    };
-  } catch (_err) {
-    return { error: "Invalid document encoding" };
+  const decoded = decodeBase64Strict(base64);
+  if (decoded.error) return decoded;
+  const buffer = decoded.buffer;
+  if (!buffer?.length) return null;
+  if (buffer.length > MAX_ONBOARDING_DOC_BYTES) {
+    return { error: `Document must be ${Math.round(MAX_ONBOARDING_DOC_BYTES / (1024 * 1024))}MB or smaller` };
   }
+  if (!allowedOnboardingMimeTypes.has(mime)) {
+    return { error: "Document must be PDF, JPEG, PNG, or WEBP" };
+  }
+  return {
+    buffer,
+    mime,
+    filename: sanitizeFilename(filename || fallbackName) || fallbackName,
+  };
 }
 
 function normalizeDateOfBirth(value) {
@@ -2219,8 +2234,8 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
         ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
         ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
-        coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
-        coalesce(pi.payer_email, null) as "memberEmail",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
         ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
@@ -3146,8 +3161,8 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
         ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
-        coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
-        coalesce(pi.payer_email, null) as "memberEmail",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
         ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
@@ -3966,6 +3981,31 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
       "church_onboarding_requests",
       "church_address_line1"
     ).catch(() => false);
+    const hasOnboardingRepresentativeId = await hasColumn(
+      "church_onboarding_requests",
+      "representative_id_document"
+    ).catch(() => false);
+    const hasOnboardingProofOfAddress = await hasColumn(
+      "church_onboarding_requests",
+      "proof_of_address_document"
+    ).catch(() => false);
+    const hasOnboardingComplianceDocuments = hasOnboardingRepresentativeId && hasOnboardingProofOfAddress;
+    const hasRepresentativeAuthorityType = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_type"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_confirmed_at"
+    ).catch(() => false);
+    const hasRepresentativeAuthorizationDocument = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authorization_document"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityFields =
+      hasRepresentativeAuthorityType &&
+      hasRepresentativeAuthorityConfirmed &&
+      hasRepresentativeAuthorizationDocument;
     const hasOnboardingPayfastActivation = await hasColumn(
       "church_onboarding_requests",
       "payfast_connect_requested"
@@ -4055,9 +4095,37 @@ router.get("/church-onboarding", requireSuperAdmin, async (req, res) => {
         r.cipc_filename as "cipcFilename",
         r.cipc_mime as "cipcMime",
         octet_length(r.cipc_document) as "cipcBytes",
+        ${
+          hasOnboardingComplianceDocuments
+            ? `r.representative_id_filename as "representativeIdFilename",
+        r.representative_id_mime as "representativeIdMime",
+        octet_length(r.representative_id_document) as "representativeIdBytes",
+        r.proof_of_address_filename as "proofOfAddressFilename",
+        r.proof_of_address_mime as "proofOfAddressMime",
+        octet_length(r.proof_of_address_document) as "proofOfAddressBytes",`
+            : `null::text as "representativeIdFilename",
+        null::text as "representativeIdMime",
+        null::int as "representativeIdBytes",
+        null::text as "proofOfAddressFilename",
+        null::text as "proofOfAddressMime",
+        null::int as "proofOfAddressBytes",`
+        }
         r.bank_confirmation_filename as "bankConfirmationFilename",
         r.bank_confirmation_mime as "bankConfirmationMime",
         octet_length(r.bank_confirmation_document) as "bankConfirmationBytes",
+        ${
+          hasRepresentativeAuthorityFields
+            ? `r.representative_authority_type as "representativeAuthorityType",
+        r.representative_authority_confirmed_at as "representativeAuthorityConfirmedAt",
+        r.representative_authorization_filename as "representativeAuthorizationFilename",
+        r.representative_authorization_mime as "representativeAuthorizationMime",
+        octet_length(r.representative_authorization_document) as "representativeAuthorizationBytes",`
+            : `null::text as "representativeAuthorityType",
+        null::timestamptz as "representativeAuthorityConfirmedAt",
+        null::text as "representativeAuthorizationFilename",
+        null::text as "representativeAuthorizationMime",
+        null::int as "representativeAuthorizationBytes",`
+        }
         ${
           hasOnboardingBankAccounts
             ? `(select count(*)::int from church_onboarding_bank_accounts ba where ba.request_id = r.id) as "bankAccountsCount",
@@ -4114,6 +4182,7 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
   try {
     const requestId = normalize(req.params.requestId);
     if (!requestId) return res.status(400).json({ error: "requestId is required" });
+    if (!isUuid(requestId)) return res.status(400).json({ error: "requestId must be a valid UUID" });
     const hasOnboardingEmailVerification = await hasColumn("church_onboarding_requests", "admin_email_verified");
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts");
     const hasOnboardingSubscriptionPlan = await hasColumn(
@@ -4139,6 +4208,31 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
       "church_onboarding_requests",
       "church_address_line1"
     ).catch(() => false);
+    const hasOnboardingRepresentativeId = await hasColumn(
+      "church_onboarding_requests",
+      "representative_id_document"
+    ).catch(() => false);
+    const hasOnboardingProofOfAddress = await hasColumn(
+      "church_onboarding_requests",
+      "proof_of_address_document"
+    ).catch(() => false);
+    const hasOnboardingComplianceDocuments = hasOnboardingRepresentativeId && hasOnboardingProofOfAddress;
+    const hasRepresentativeAuthorityType = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_type"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_confirmed_at"
+    ).catch(() => false);
+    const hasRepresentativeAuthorizationDocument = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authorization_document"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityFields =
+      hasRepresentativeAuthorityType &&
+      hasRepresentativeAuthorityConfirmed &&
+      hasRepresentativeAuthorizationDocument;
     const hasChurchPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
     const hasChurchMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
     const hasChurchMessagingAllowanceOverride = await hasColumn(
@@ -4210,9 +4304,37 @@ router.get("/church-onboarding/:requestId", requireSuperAdmin, async (req, res) 
         r.cipc_filename as "cipcFilename",
         r.cipc_mime as "cipcMime",
         octet_length(r.cipc_document) as "cipcBytes",
+        ${
+          hasOnboardingComplianceDocuments
+            ? `r.representative_id_filename as "representativeIdFilename",
+        r.representative_id_mime as "representativeIdMime",
+        octet_length(r.representative_id_document) as "representativeIdBytes",
+        r.proof_of_address_filename as "proofOfAddressFilename",
+        r.proof_of_address_mime as "proofOfAddressMime",
+        octet_length(r.proof_of_address_document) as "proofOfAddressBytes",`
+            : `null::text as "representativeIdFilename",
+        null::text as "representativeIdMime",
+        null::int as "representativeIdBytes",
+        null::text as "proofOfAddressFilename",
+        null::text as "proofOfAddressMime",
+        null::int as "proofOfAddressBytes",`
+        }
         r.bank_confirmation_filename as "bankConfirmationFilename",
         r.bank_confirmation_mime as "bankConfirmationMime",
         octet_length(r.bank_confirmation_document) as "bankConfirmationBytes",
+        ${
+          hasRepresentativeAuthorityFields
+            ? `r.representative_authority_type as "representativeAuthorityType",
+        r.representative_authority_confirmed_at as "representativeAuthorityConfirmedAt",
+        r.representative_authorization_filename as "representativeAuthorizationFilename",
+        r.representative_authorization_mime as "representativeAuthorizationMime",
+        octet_length(r.representative_authorization_document) as "representativeAuthorizationBytes",`
+            : `null::text as "representativeAuthorityType",
+        null::timestamptz as "representativeAuthorityConfirmedAt",
+        null::text as "representativeAuthorizationFilename",
+        null::text as "representativeAuthorizationMime",
+        null::int as "representativeAuthorizationBytes",`
+        }
         ${
           hasBankProofFreshnessConfirmed
             ? 'r.bank_proof_freshness_confirmed_at as "bankProofFreshnessConfirmedAt",'
@@ -4400,13 +4522,34 @@ router.get("/church-onboarding/:requestId/documents/:documentType", requireSuper
     const requestId = normalize(req.params.requestId);
     const documentType = normalize(req.params.documentType).toLowerCase();
     if (!requestId) return res.status(400).json({ error: "requestId is required" });
-    if (!["cipc", "bank"].includes(documentType)) {
-      return res.status(400).json({ error: "documentType must be one of: cipc, bank" });
+    if (!isUuid(requestId)) return res.status(400).json({ error: "requestId must be a valid UUID" });
+    const documentColumns = {
+      cipc: ["cipc_document", "cipc_filename", "cipc_mime"],
+      bank: ["bank_confirmation_document", "bank_confirmation_filename", "bank_confirmation_mime"],
+      "representative-id": ["representative_id_document", "representative_id_filename", "representative_id_mime"],
+      "proof-of-address": ["proof_of_address_document", "proof_of_address_filename", "proof_of_address_mime"],
+      "representative-authorization": [
+        "representative_authorization_document",
+        "representative_authorization_filename",
+        "representative_authorization_mime",
+      ],
+      authorization: [
+        "representative_authorization_document",
+        "representative_authorization_filename",
+        "representative_authorization_mime",
+      ],
+    };
+    const selected = documentColumns[documentType];
+    if (!selected) {
+      return res.status(400).json({
+        error: "documentType must be one of: cipc, bank, representative-id, proof-of-address, representative-authorization",
+      });
     }
 
-    const selectedColumn = documentType === "cipc" ? "cipc_document" : "bank_confirmation_document";
-    const selectedFileName = documentType === "cipc" ? "cipc_filename" : "bank_confirmation_filename";
-    const selectedMime = documentType === "cipc" ? "cipc_mime" : "bank_confirmation_mime";
+    const [selectedColumn, selectedFileName, selectedMime] = selected;
+    if (!(await hasColumn("church_onboarding_requests", selectedColumn).catch(() => false))) {
+      return res.status(404).json({ error: "Document not found" });
+    }
     const row = await db.oneOrNone(
       `
       select ${selectedColumn} as document, ${selectedFileName} as filename, ${selectedMime} as mime
@@ -4434,11 +4577,45 @@ router.put("/church-onboarding/:requestId/documents/:documentType", requireSuper
     const documentType = normalize(req.params.documentType).toLowerCase();
     if (!requestId) return res.status(400).json({ error: "requestId is required" });
     if (!isUuid(requestId)) return res.status(400).json({ error: "requestId must be a valid UUID" });
-    if (!["cipc", "bank"].includes(documentType)) {
-      return res.status(400).json({ error: "documentType must be one of: cipc, bank" });
+    const documentColumns = {
+      cipc: ["cipc_document", "cipc_filename", "cipc_mime", "cipc-document"],
+      bank: ["bank_confirmation_document", "bank_confirmation_filename", "bank_confirmation_mime", "bank-confirmation"],
+      "representative-id": [
+        "representative_id_document",
+        "representative_id_filename",
+        "representative_id_mime",
+        "representative-id-document",
+      ],
+      "proof-of-address": [
+        "proof_of_address_document",
+        "proof_of_address_filename",
+        "proof_of_address_mime",
+        "proof-of-address-document",
+      ],
+      "representative-authorization": [
+        "representative_authorization_document",
+        "representative_authorization_filename",
+        "representative_authorization_mime",
+        "representative-authorization-document",
+      ],
+      authorization: [
+        "representative_authorization_document",
+        "representative_authorization_filename",
+        "representative_authorization_mime",
+        "representative-authorization-document",
+      ],
+    };
+    const selected = documentColumns[documentType];
+    if (!selected) {
+      return res.status(400).json({
+        error: "documentType must be one of: cipc, bank, representative-id, proof-of-address, representative-authorization",
+      });
+    }
+    const [documentColumn, filenameColumn, mimeColumn, fallbackName] = selected;
+    if (!(await hasColumn("church_onboarding_requests", documentColumn).catch(() => false))) {
+      return res.status(503).json({ error: "Onboarding compliance document upgrade in progress. Please retry shortly." });
     }
 
-    const fallbackName = documentType === "cipc" ? "cipc-document" : "bank-confirmation";
     const doc = parseUploadedDocument(req.body?.document || req.body, fallbackName);
     if (!doc) return res.status(400).json({ error: "Document payload is required" });
     if (doc?.error) return res.status(400).json({ error: doc.error });
@@ -4447,11 +4624,9 @@ router.put("/church-onboarding/:requestId/documents/:documentType", requireSuper
       `
       update church_onboarding_requests
       set
-        ${
-          documentType === "cipc"
-            ? "cipc_document=$2, cipc_filename=$3, cipc_mime=$4"
-            : "bank_confirmation_document=$2, bank_confirmation_filename=$3, bank_confirmation_mime=$4"
-        },
+        ${documentColumn}=$2,
+        ${filenameColumn}=$3,
+        ${mimeColumn}=$4,
         updated_at=now()
       where id=$1
       returning id
@@ -4496,10 +4671,22 @@ router.patch("/church-onboarding/:requestId", requireSuperOwner, async (req, res
       "church_onboarding_requests",
       "church_address_line1"
     ).catch(() => false);
+    const hasRepresentativeAuthorityType = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_type"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_confirmed_at"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityFields = hasRepresentativeAuthorityType && hasRepresentativeAuthorityConfirmed;
 
     const rawBankAccounts = req.body?.bankAccounts;
     const shouldUpdateBankAccounts = Array.isArray(rawBankAccounts);
     const shouldUpdateBankProofFreshness = typeof req.body?.bankProofFreshnessConfirmed !== "undefined";
+    const shouldUpdateRepresentativeAuthority =
+      typeof req.body?.representativeAuthorityType !== "undefined" ||
+      typeof req.body?.representativeAuthorityConfirmed !== "undefined";
     const hasPayfastPayload =
       typeof req.body?.activatePayments !== "undefined" ||
       typeof req.body?.payfastConnectRequested !== "undefined" ||
@@ -4563,6 +4750,13 @@ router.patch("/church-onboarding/:requestId", requireSuperOwner, async (req, res
             hasBankProofFreshnessConfirmed
               ? 'r.bank_proof_freshness_confirmed_at as "bankProofFreshnessConfirmedAt",'
               : 'null::timestamptz as "bankProofFreshnessConfirmedAt",'
+          }
+          ${
+            hasRepresentativeAuthorityFields
+              ? `r.representative_authority_type as "representativeAuthorityType",
+          r.representative_authority_confirmed_at as "representativeAuthorityConfirmedAt",`
+              : `null::text as "representativeAuthorityType",
+          null::timestamptz as "representativeAuthorityConfirmedAt",`
           }
           ${
             hasOnboardingPayfastActivation
@@ -4731,6 +4925,28 @@ router.patch("/church-onboarding/:requestId", requireSuperOwner, async (req, res
         }
         const confirmed = isTruthy(req.body?.bankProofFreshnessConfirmed);
         updates.push(`bank_proof_freshness_confirmed_at = ${confirmed ? "coalesce(bank_proof_freshness_confirmed_at, now())" : "null"}`);
+      }
+
+      if (shouldUpdateRepresentativeAuthority) {
+        if (!hasRepresentativeAuthorityFields) {
+          throw new Error("representative authority upgrade in progress. Run migrations and retry.");
+        }
+        if (typeof req.body?.representativeAuthorityType !== "undefined") {
+          const value = normalize(req.body.representativeAuthorityType).toLowerCase();
+          if (!["listed_on_registration", "authorized_by_resolution"].includes(value)) {
+            throw new Error("representativeAuthorityType must be listed_on_registration or authorized_by_resolution");
+          }
+          updates.push(`representative_authority_type = $${idx++}`);
+          params.push(value);
+        }
+        if (typeof req.body?.representativeAuthorityConfirmed !== "undefined") {
+          const confirmed = isTruthy(req.body?.representativeAuthorityConfirmed);
+          updates.push(
+            `representative_authority_confirmed_at = ${
+              confirmed ? "coalesce(representative_authority_confirmed_at, now())" : "null"
+            }`
+          );
+        }
       }
 
       let updatedRow = null;
@@ -5107,6 +5323,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
   try {
     const requestId = normalize(req.params.requestId);
     if (!requestId) return res.status(400).json({ error: "requestId is required" });
+    if (!isUuid(requestId)) return res.status(400).json({ error: "requestId must be a valid UUID" });
 
     const verificationNote = normalize(req.body?.verificationNote);
     const overrideChurchName = normalize(req.body?.churchName);
@@ -5141,6 +5358,31 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       "church_onboarding_requests",
       "bank_proof_freshness_confirmed_at"
     ).catch(() => false);
+    const hasOnboardingRepresentativeId = await hasColumn(
+      "church_onboarding_requests",
+      "representative_id_document"
+    ).catch(() => false);
+    const hasOnboardingProofOfAddress = await hasColumn(
+      "church_onboarding_requests",
+      "proof_of_address_document"
+    ).catch(() => false);
+    const hasOnboardingComplianceDocuments = hasOnboardingRepresentativeId && hasOnboardingProofOfAddress;
+    const hasRepresentativeAuthorityType = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_type"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityConfirmed = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authority_confirmed_at"
+    ).catch(() => false);
+    const hasRepresentativeAuthorizationDocument = await hasColumn(
+      "church_onboarding_requests",
+      "representative_authorization_document"
+    ).catch(() => false);
+    const hasRepresentativeAuthorityFields =
+      hasRepresentativeAuthorityType &&
+      hasRepresentativeAuthorityConfirmed &&
+      hasRepresentativeAuthorizationDocument;
     const hasOnboardingPayfastActivation = await hasColumn(
       "church_onboarding_requests",
       "payfast_connect_requested"
@@ -5221,6 +5463,22 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
               ? "r.bank_proof_freshness_confirmed_at,"
               : "null::timestamptz as bank_proof_freshness_confirmed_at,"
           }
+          ${
+            hasOnboardingComplianceDocuments
+              ? `octet_length(r.representative_id_document) as representative_id_bytes,
+          octet_length(r.proof_of_address_document) as proof_of_address_bytes,`
+              : `null::int as representative_id_bytes,
+          null::int as proof_of_address_bytes,`
+          }
+          ${
+            hasRepresentativeAuthorityFields
+              ? `r.representative_authority_type,
+          r.representative_authority_confirmed_at,
+          octet_length(r.representative_authorization_document) as representative_authorization_bytes,`
+              : `null::text as representative_authority_type,
+          null::timestamptz as representative_authority_confirmed_at,
+          null::int as representative_authorization_bytes,`
+          }
           r.verification_status,
           r.approved_church_id,
           r.approved_admin_member_id
@@ -5233,6 +5491,24 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       if (!request) return { notFound: true };
       if (hasOnboardingEmailVerification && !request.admin_email_verified) {
         return { verificationPending: true };
+      }
+      if (!hasOnboardingComplianceDocuments) {
+        return { complianceDocumentUpgradePending: true };
+      }
+      if (!Number(request.representative_id_bytes || 0) || !Number(request.proof_of_address_bytes || 0)) {
+        return { complianceDocumentsPending: true };
+      }
+      if (!hasRepresentativeAuthorityFields) {
+        return { representativeAuthorityUpgradePending: true };
+      }
+      if (!request.representative_authority_type || !request.representative_authority_confirmed_at) {
+        return { representativeAuthorityPending: true };
+      }
+      if (
+        request.representative_authority_type === "authorized_by_resolution" &&
+        !Number(request.representative_authorization_bytes || 0)
+      ) {
+        return { representativeAuthorizationPending: true };
       }
       const originalStatus = String(request.verification_status || "").toLowerCase();
 
@@ -5664,6 +5940,36 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
         code: "ONBOARDING_BANK_PROOF_FRESHNESS_REQUIRED",
       });
     }
+    if (result?.complianceDocumentUpgradePending) {
+      return res.status(503).json({
+        error: "Onboarding compliance document upgrade in progress. Please retry shortly.",
+        code: "ONBOARDING_COMPLIANCE_DOCUMENTS_UPGRADE_REQUIRED",
+      });
+    }
+    if (result?.complianceDocumentsPending) {
+      return res.status(409).json({
+        error: "Representative ID and proof of address are required before onboarding approval",
+        code: "ONBOARDING_COMPLIANCE_DOCUMENTS_REQUIRED",
+      });
+    }
+    if (result?.representativeAuthorityUpgradePending) {
+      return res.status(503).json({
+        error: "Onboarding representative authority upgrade in progress. Please retry shortly.",
+        code: "ONBOARDING_REPRESENTATIVE_AUTHORITY_UPGRADE_REQUIRED",
+      });
+    }
+    if (result?.representativeAuthorityPending) {
+      return res.status(409).json({
+        error: "Representative authority confirmation is required before onboarding approval",
+        code: "ONBOARDING_REPRESENTATIVE_AUTHORITY_REQUIRED",
+      });
+    }
+    if (result?.representativeAuthorizationPending) {
+      return res.status(409).json({
+        error: "Representative authorization letter or church resolution is required before onboarding approval",
+        code: "ONBOARDING_REPRESENTATIVE_AUTHORIZATION_REQUIRED",
+      });
+    }
     if (result?.bankAccountNameMismatch) {
       return res.status(409).json({
         error:
@@ -5756,6 +6062,7 @@ router.post("/church-onboarding/:requestId/reject", requireSuperAdmin, async (re
   try {
     const requestId = normalize(req.params.requestId);
     if (!requestId) return res.status(400).json({ error: "requestId is required" });
+    if (!isUuid(requestId)) return res.status(400).json({ error: "requestId must be a valid UUID" });
     const verificationNote = normalize(req.body?.verificationNote || req.body?.reason);
     if (!verificationNote) return res.status(400).json({ error: "verificationNote is required when rejecting" });
 
@@ -5839,6 +6146,7 @@ router.delete("/church-onboarding/:requestId", requireSuperOwner, async (req, re
   try {
     const requestId = normalize(req.params.requestId);
     if (!requestId) return res.status(400).json({ error: "requestId is required" });
+    if (!isUuid(requestId)) return res.status(400).json({ error: "requestId must be a valid UUID" });
 
     // Only allow deleting rejected requests (cleanup of spam/test). Approved requests are part of audit trail.
     const existing = await db.oneOrNone(
@@ -6928,8 +7236,8 @@ router.get("/transactions", requireSuperAdmin, async (req, res) => {
         ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
         ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
-        coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
-        coalesce(pi.payer_email, null) as "memberEmail",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
         ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
@@ -7019,8 +7327,8 @@ router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
         ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
         ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
-        coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
-        coalesce(pi.payer_email, null) as "memberEmail",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
         ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",

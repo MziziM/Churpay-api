@@ -84,6 +84,7 @@ import { isKnownMessageTemplateKey } from "./messaging-twilio.js";
 import crypto from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import PDFParser from "pdf2json";
+import PDFDocument from "pdfkit";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -532,6 +533,7 @@ const EXTERNAL_GIVING_SOURCE = "EXTERNAL_GIVE";
 const ADMIN_MANUAL_DONATION_SOURCE = "ADMIN_MANUAL";
 const ADMIN_STATEMENT_IMPORT_SOURCE = "ADMIN_STATEMENT_IMPORT";
 const DONOR_ADMIN_ROLES = new Set(["super", "admin", "finance"]);
+const FINANCE_REPORT_ROLES = new Set(["super", "admin", "finance"]);
 const MANUAL_DONATION_MODES = new Set(["ANONYMOUS", "UNATTRIBUTED", "NAMED"]);
 const CASH_DEPOSIT_STATUSES = new Set(["DRAFT", "RECONCILING", "RECONCILED", "VOID"]);
 const CASH_DEPOSIT_ALLOCATION_TYPES = new Set(["UNRECORDED_CASH", "DONOR_GIVING", "OTHER_GIVING", "ADJUSTMENT"]);
@@ -1394,6 +1396,10 @@ function normalizeUpperToken(value) {
 }
 
 function parseChurchLifeDate(value) {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    return value.toISOString().slice(0, 10);
+  }
   const text = String(value || "").trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
   const parsed = new Date(`${text}T00:00:00.000Z`);
@@ -2299,6 +2305,8 @@ function normalizeProfilePhotoDataUrl(value) {
   const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
   const estimatedBytes = Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
   if (!estimatedBytes || estimatedBytes > PROFILE_PHOTO_DATA_URL_MAX_BYTES) return null;
+  const decoded = Buffer.from(base64, "base64");
+  if (decoded.toString("base64").replace(/=+$/g, "") !== base64.replace(/=+$/g, "")) return null;
   return `data:${mimeType};base64,${base64}`;
 }
 
@@ -2341,6 +2349,19 @@ function decodeBase64Payload(input) {
   if (!text) return Buffer.alloc(0);
   const payload = text.includes(",") && text.startsWith("data:") ? text.slice(text.indexOf(",") + 1) : text;
   return Buffer.from(payload, "base64");
+}
+
+function decodeBase64PayloadStrict(input) {
+  const text = String(input ?? "").trim();
+  if (!text) return Buffer.alloc(0);
+  const payload = text.includes(",") && text.startsWith("data:") ? text.slice(text.indexOf(",") + 1) : text;
+  const compactPayload = payload.replace(/\s+/g, "");
+  if (!compactPayload) return Buffer.alloc(0);
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(compactPayload) || compactPayload.length % 4 === 1) return null;
+  const buffer = Buffer.from(compactPayload, "base64");
+  const normalized = buffer.toString("base64").replace(/=+$/g, "");
+  const expected = compactPayload.replace(/=+$/g, "");
+  return normalized === expected ? buffer : null;
 }
 
 const EXPENSE_RECEIPT_ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
@@ -2921,7 +2942,10 @@ function inferMemberImportFieldScore(fieldKey, stats) {
 }
 
 function parseMemberImportFileTable({ fileName, fileBase64, mimeType, sheetName }) {
-  const payload = decodeBase64Payload(fileBase64);
+  const payload = decodeBase64PayloadStrict(fileBase64);
+  if (!payload) {
+    throw new Error("Import file payload is not valid base64.");
+  }
   if (!payload.length) {
     throw new Error("Import file payload is empty.");
   }
@@ -6610,6 +6634,14 @@ function normalizeIncomingEventPosterDataUrl(value) {
       code: "EVENT_POSTER_INVALID_DATA_URL",
     };
   }
+  if (!decodeBase64PayloadStrict(rawPosterDataUrl)?.length) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: "posterDataUrl must be a valid base64 image data URL.",
+      code: "EVENT_POSTER_INVALID_DATA_URL",
+    };
+  }
   if (rawPosterDataUrl.length > EVENT_POSTER_INPUT_MAX_LENGTH) {
     return {
       ok: false,
@@ -9369,6 +9401,34 @@ function toBoolean(val) {
   return false;
 }
 
+const ANONYMOUS_DONOR_NAME = "Anonymous donor";
+
+function readAnonymousGiving(body = {}) {
+  return toBoolean(body?.anonymous ?? body?.anonymousGiving) === true;
+}
+
+function buildMemberGivingPayerFields(member, fallbackPayerType = "member", anonymousGiving = false) {
+  return {
+    memberName: member?.full_name || "",
+    memberPhone: member?.phone || "",
+    payerName: anonymousGiving ? ANONYMOUS_DONOR_NAME : member?.full_name || "",
+    payerPhone: anonymousGiving ? null : member?.phone || "",
+    payerEmail: anonymousGiving ? null : member?.email || null,
+    payerType: anonymousGiving ? "anonymous" : fallbackPayerType,
+  };
+}
+
+function buildMemberGivingMetadata(member, base = {}, anonymousGiving = false) {
+  const metadata = {
+    ...base,
+    anonymous: !!anonymousGiving,
+  };
+  if (anonymousGiving && member?.id) {
+    metadata.memberId = member.id;
+  }
+  return metadata;
+}
+
 function normalizeWhatsappProvider(value, fallback = "LOG") {
   const normalized = String(value || "").trim().toUpperCase();
   if (WHATSAPP_PROVIDER_CODES.has(normalized)) return normalized;
@@ -9583,6 +9643,53 @@ function resolveChurchId(req, res, requestedChurchId) {
   }
 
   return requestedChurchId;
+}
+
+const CHURCH_PAUSED_GIVING_ERROR =
+  "Church paused. Payments and giving records are disabled while Churpay completes review.";
+
+async function ensureChurchAcceptsGiving(churchId, res, client = db) {
+  const normalizedChurchId = String(churchId || "").trim();
+  if (!normalizedChurchId) {
+    if (res) res.status(400).json({ error: "Join a church first" });
+    return false;
+  }
+  const church = await client.oneOrNone(
+    "select id, coalesce(active, true) as active from churches where id=$1 limit 1",
+    [normalizedChurchId]
+  );
+  if (!church?.id) {
+    if (res) res.status(404).json({ error: "Church not found." });
+    return false;
+  }
+  if (church.active === false) {
+    if (res) {
+      res.status(423).json({
+        error: CHURCH_PAUSED_GIVING_ERROR,
+        code: "CHURCH_PAUSED",
+      });
+    }
+    return false;
+  }
+  return true;
+}
+
+async function assertChurchAcceptsGiving(churchId, client = db) {
+  const normalizedChurchId = String(churchId || "").trim();
+  if (!normalizedChurchId) {
+    throw Object.assign(new Error("Join a church first"), { status: 400, code: "CHURCH_REQUIRED" });
+  }
+  const church = await client.oneOrNone(
+    "select id, coalesce(active, true) as active from churches where id=$1 limit 1",
+    [normalizedChurchId]
+  );
+  if (!church?.id) {
+    throw Object.assign(new Error("Church not found."), { status: 404, code: "CHURCH_NOT_FOUND" });
+  }
+  if (church.active === false) {
+    throw Object.assign(new Error(CHURCH_PAUSED_GIVING_ERROR), { status: 423, code: "CHURCH_PAUSED" });
+  }
+  return true;
 }
 
 async function findChurchMinistryById(churchId, ministryId) {
@@ -10272,6 +10379,931 @@ function formatDateIsoLike(value) {
   return d.toISOString().slice(0, 10);
 }
 
+function payrollPrintValue(value, fallback = "-") {
+  const text = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+  return text || fallback;
+}
+
+function payrollPrintLine(label, value, fallback = "-") {
+  return `<div class="line"><span>${escapeHtml(label)}</span><strong>${escapeHtml(payrollPrintValue(value, fallback))}</strong></div>`;
+}
+
+function payrollPrintJoin(parts) {
+  return (Array.isArray(parts) ? parts : [])
+    .map((part) => String(part == null ? "" : part).replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+function payrollPrintYesNo(value) {
+  return value === true ? "Yes" : "No";
+}
+
+function maskPayrollBankAccount(accountNumber, last4) {
+  const digits = String(accountNumber || "").replace(/\D/g, "");
+  const suffix = String(last4 || "").replace(/\D/g, "").slice(-4);
+  const ending = digits.slice(-4) || suffix;
+  if (!ending) return "-";
+  return `**** ${ending}`;
+}
+
+function payrollPayTypeLabel(value) {
+  return String(value || "MONTHLY")
+    .trim()
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ") || "Monthly";
+}
+
+function safePayrollPdfFilename(value) {
+  return String(value || "payslip")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 90) || "payslip";
+}
+
+function safeAdminPdfFilename(value, fallback = "churpay-document") {
+  return String(value || fallback)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 100) || fallback;
+}
+
+function createPayrollPdfDocument(info = {}) {
+  const doc = new PDFDocument({
+    size: "A4",
+    margins: { top: 28, bottom: 28, left: 30, right: 30 },
+    bufferPages: true,
+    info: {
+      Producer: "Churpay",
+      Creator: "Churpay payroll",
+      ...info,
+    },
+  });
+  const chunks = [];
+  doc.on("data", (chunk) => chunks.push(chunk));
+  const finished = new Promise((resolve, reject) => {
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+  });
+  return { doc, finished };
+}
+
+function createAdminPdfDocument(info = {}) {
+  const doc = new PDFDocument({
+    size: "A4",
+    margins: { top: 30, bottom: 30, left: 30, right: 30 },
+    bufferPages: true,
+    info: {
+      Producer: "Churpay",
+      Creator: "Churpay admin",
+      ...info,
+    },
+  });
+  const chunks = [];
+  doc.on("data", (chunk) => chunks.push(chunk));
+  const finished = new Promise((resolve, reject) => {
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+  });
+  return { doc, finished };
+}
+
+function adminPdfText(value, fallback = "-") {
+  const text = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+  return text || fallback;
+}
+
+function adminPdfGeneratedAt() {
+  return `${new Date().toISOString().replace("T", " ").slice(0, 19)} UTC`;
+}
+
+function sendInlinePdf(res, pdf, filename) {
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Length", String(pdf.length));
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Content-Disposition", `inline; filename="${String(filename || "document.pdf").replace(/"/g, "")}"`);
+  return res.send(pdf);
+}
+
+function addAdminPdfFooters(doc, footerLabel = "Generated by Churpay") {
+  const range = doc.bufferedPageRange();
+  for (let pageIndex = range.start; pageIndex < range.start + range.count; pageIndex += 1) {
+    doc.switchToPage(pageIndex);
+    const margin = doc.page.margins.left;
+    const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+    const y = doc.page.height - doc.page.margins.bottom - 8;
+    doc.moveTo(margin, y - 7).lineTo(margin + width, y - 7).lineWidth(0.35).strokeColor("#e5e5e5").stroke();
+    doc.font("Helvetica").fontSize(7).fillColor("#777777").text(footerLabel, margin, y, {
+      width: width / 2,
+      height: 9,
+      lineBreak: false,
+    });
+    doc.font("Helvetica").fontSize(7).fillColor("#777777").text(`Page ${pageIndex - range.start + 1} of ${range.count}`, margin, y, {
+      width,
+      align: "right",
+      height: 9,
+      lineBreak: false,
+    });
+  }
+}
+
+function drawAdminPdfHeader(doc, { eyebrow, title, subtitle, metaLabel, metaValue } = {}) {
+  const margin = doc.page.margins.left;
+  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const accent = "#0ba896";
+  let y = doc.page.margins.top;
+
+  doc.rect(0, 0, doc.page.width, 6).fill(accent);
+  doc.font("Helvetica-Bold").fontSize(7).fillColor("#666666").text(adminPdfText(eyebrow, "Churpay"), margin, y, {
+    width: width - 170,
+    characterSpacing: 0.7,
+  });
+  y += 13;
+  doc.font("Helvetica-Bold").fontSize(17).fillColor("#111111").text(adminPdfText(title, "Report"), margin, y, {
+    width: width - 170,
+  });
+  if (subtitle) {
+    doc.font("Helvetica").fontSize(7.5).fillColor("#666666").text(adminPdfText(subtitle), margin, y + 23, {
+      width: width - 170,
+      lineGap: 1,
+    });
+  }
+  if (metaLabel || metaValue) {
+    doc.font("Helvetica-Bold").fontSize(6.5).fillColor("#666666").text(adminPdfText(metaLabel, "Generated"), margin + width - 145, doc.page.margins.top + 2, {
+      width: 145,
+      align: "right",
+    });
+    doc.font("Helvetica-Bold").fontSize(8.2).fillColor("#111111").text(adminPdfText(metaValue, adminPdfGeneratedAt()), margin + width - 145, doc.page.margins.top + 15, {
+      width: 145,
+      align: "right",
+    });
+  }
+
+  y += subtitle ? 48 : 32;
+  doc.moveTo(margin, y).lineTo(margin + width, y).lineWidth(0.55).strokeColor("#e5e5e5").stroke();
+  return y + 12;
+}
+
+function drawAdminPdfCards(doc, items, y, { columns = 3 } = {}) {
+  const margin = doc.page.margins.left;
+  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const gap = 8;
+  const cardWidth = (width - gap * (columns - 1)) / columns;
+  const cardHeight = 49;
+  const pageBottom = () => doc.page.height - doc.page.margins.bottom - 18;
+  const rows = [];
+  for (let i = 0; i < (items || []).length; i += columns) rows.push(items.slice(i, i + columns));
+
+  for (const row of rows) {
+    if (y + cardHeight > pageBottom()) {
+      doc.addPage();
+      y = doc.page.margins.top;
+    }
+    row.forEach((item, index) => {
+      const x = margin + index * (cardWidth + gap);
+      doc.roundedRect(x, y, cardWidth, cardHeight, 5).lineWidth(0.45).strokeColor("#dddddd").stroke();
+      doc.font("Helvetica-Bold").fontSize(6.3).fillColor("#666666").text(adminPdfText(item?.label).toUpperCase(), x + 8, y + 9, {
+        width: cardWidth - 16,
+        height: 9,
+        lineBreak: false,
+      });
+      doc.font("Helvetica-Bold").fontSize(item?.large ? 12 : 10).fillColor(item?.tone === "danger" ? "#b91c1c" : "#111111").text(adminPdfText(item?.value), x + 8, y + 25, {
+        width: cardWidth - 16,
+        height: 18,
+        lineBreak: false,
+      });
+    });
+    y += cardHeight + gap;
+  }
+  return y + 4;
+}
+
+function drawAdminPdfTable(doc, { title, columns, rows, y, emptyLabel = "No records." } = {}) {
+  const margin = doc.page.margins.left;
+  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const pageBottom = () => doc.page.height - doc.page.margins.bottom - 18;
+  const safeColumns = Array.isArray(columns) && columns.length ? columns : [{ label: "Item", value: (row) => row }];
+  const rawWeights = safeColumns.map((col) => Math.max(Number(col.width || 1), 0.2));
+  const totalWeight = rawWeights.reduce((sum, value) => sum + value, 0) || 1;
+  const colWidths = rawWeights.map((value) => (width * value) / totalWeight);
+  const headerHeight = 18;
+  const cellPaddingX = 5;
+
+  function ensureSpace(requiredHeight) {
+    if (y + requiredHeight <= pageBottom()) return false;
+    doc.addPage();
+    y = doc.page.margins.top;
+    return true;
+  }
+
+  function drawHeading(continued = false) {
+    ensureSpace(34);
+    if (title) {
+      doc.font("Helvetica-Bold").fontSize(9.2).fillColor("#111111").text(`${title}${continued ? " (continued)" : ""}`, margin, y, {
+        width,
+        height: 12,
+        lineBreak: false,
+      });
+      y += 15;
+    }
+    doc.rect(margin, y, width, headerHeight).fill("#f4f6f5");
+    let x = margin;
+    safeColumns.forEach((col, index) => {
+      doc.font("Helvetica-Bold").fontSize(6.4).fillColor("#555555").text(adminPdfText(col.label).toUpperCase(), x + cellPaddingX, y + 6, {
+        width: colWidths[index] - cellPaddingX * 2,
+        align: col.align || "left",
+        height: 8,
+        lineBreak: false,
+      });
+      x += colWidths[index];
+    });
+    y += headerHeight;
+  }
+
+  drawHeading(false);
+  const safeRows = Array.isArray(rows) && rows.length ? rows : [null];
+  for (const row of safeRows) {
+    const values = row
+      ? safeColumns.map((col) => adminPdfText(typeof col.value === "function" ? col.value(row) : row?.[col.key]))
+      : [emptyLabel, ...safeColumns.slice(1).map(() => "")];
+
+    doc.font("Helvetica").fontSize(6.8);
+    const rowHeight = Math.min(
+      58,
+      Math.max(
+        20,
+        ...values.map((value, index) =>
+          Math.ceil(doc.heightOfString(value, { width: colWidths[index] - cellPaddingX * 2, lineGap: 0 })) + 9
+        )
+      )
+    );
+    const broke = ensureSpace(rowHeight);
+    if (broke) drawHeading(true);
+
+    let x = margin;
+    doc.moveTo(margin, y).lineTo(margin + width, y).lineWidth(0.25).strokeColor("#eeeeee").stroke();
+    values.forEach((value, index) => {
+      const col = safeColumns[index];
+      doc.font(col?.bold ? "Helvetica-Bold" : "Helvetica").fontSize(6.8).fillColor(col?.tone === "danger" ? "#b91c1c" : "#222222").text(value, x + cellPaddingX, y + 6, {
+        width: colWidths[index] - cellPaddingX * 2,
+        align: col?.align || "left",
+        height: rowHeight - 8,
+        lineGap: 0,
+      });
+      x += colWidths[index];
+    });
+    y += rowHeight;
+  }
+  doc.moveTo(margin, y).lineTo(margin + width, y).lineWidth(0.35).strokeColor("#e5e5e5").stroke();
+  return y + 14;
+}
+
+function drawAdminPdfNote(doc, text, y) {
+  const margin = doc.page.margins.left;
+  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const height = Math.max(32, Math.ceil(doc.heightOfString(adminPdfText(text), { width: width - 20, lineGap: 2 })) + 20);
+  if (y + height > doc.page.height - doc.page.margins.bottom - 18) {
+    doc.addPage();
+    y = doc.page.margins.top;
+  }
+  doc.roundedRect(margin, y, width, height, 5).lineWidth(0.45).strokeColor("#dddddd").stroke();
+  doc.font("Helvetica").fontSize(7.4).fillColor("#555555").text(adminPdfText(text), margin + 10, y + 10, {
+    width: width - 20,
+    lineGap: 2,
+  });
+  return y + height + 12;
+}
+
+function measurePayrollPdfSection(doc, rows, width) {
+  const innerWidth = width - 16;
+  const labelWidth = Math.min(106, Math.floor(innerWidth * 0.42));
+  const valueWidth = Math.max(80, innerWidth - labelWidth - 8);
+  let height = 28;
+  (rows || []).forEach(([label, value]) => {
+    doc.font("Helvetica").fontSize(7);
+    const labelHeight = doc.heightOfString(payrollPrintValue(label), { width: labelWidth });
+    doc.font("Helvetica-Bold").fontSize(7);
+    const valueHeight = doc.heightOfString(payrollPrintValue(value), {
+      width: valueWidth,
+      align: "right",
+    });
+    height += Math.max(14, Math.ceil(Math.max(labelHeight, valueHeight)) + 5);
+  });
+  return height + 8;
+}
+
+function drawPayrollPdfSection(doc, title, rows, x, y, width, height = null) {
+  const colors = {
+    ink: "#111111",
+    muted: "#666666",
+    label: "#777777",
+    line: "#e8e8e8",
+    border: "#dddddd",
+  };
+  const sectionHeight = height || measurePayrollPdfSection(doc, rows, width);
+  const innerX = x + 8;
+  const innerWidth = width - 16;
+  const labelWidth = Math.min(106, Math.floor(innerWidth * 0.42));
+  const valueX = innerX + labelWidth + 8;
+  const valueWidth = Math.max(80, innerWidth - labelWidth - 8);
+
+  doc.save();
+  doc.roundedRect(x, y, width, sectionHeight, 6).lineWidth(0.55).strokeColor(colors.border).stroke();
+  doc.font("Helvetica-Bold").fontSize(7.2).fillColor(colors.muted).text(String(title || "").toUpperCase(), innerX, y + 9, {
+    width: innerWidth,
+  });
+  let rowY = y + 25;
+  (rows || []).forEach(([label, value]) => {
+    const labelText = payrollPrintValue(label);
+    const valueText = payrollPrintValue(value);
+    doc.font("Helvetica").fontSize(7).fillColor(colors.label);
+    const labelHeight = doc.heightOfString(labelText, { width: labelWidth });
+    doc.font("Helvetica-Bold").fontSize(7).fillColor(colors.ink);
+    const valueHeight = doc.heightOfString(valueText, { width: valueWidth, align: "right" });
+    const rowHeight = Math.max(14, Math.ceil(Math.max(labelHeight, valueHeight)) + 5);
+
+    doc.font("Helvetica").fontSize(7).fillColor(colors.label).text(labelText, innerX, rowY + 1, {
+      width: labelWidth,
+      lineBreak: false,
+    });
+    doc.font("Helvetica-Bold").fontSize(7).fillColor(colors.ink).text(valueText, valueX, rowY + 1, {
+      width: valueWidth,
+      align: "right",
+    });
+    rowY += rowHeight;
+    if (rowY < y + sectionHeight - 8) {
+      doc.moveTo(innerX, rowY - 1).lineTo(x + width - 8, rowY - 1).lineWidth(0.3).strokeColor(colors.line).stroke();
+    }
+  });
+  doc.restore();
+  return y + sectionHeight;
+}
+
+function addPayrollPdfFooters(doc) {
+  const range = doc.bufferedPageRange();
+  for (let pageIndex = range.start; pageIndex < range.start + range.count; pageIndex += 1) {
+    doc.switchToPage(pageIndex);
+    const margin = doc.page.margins.left;
+    const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+    const y = doc.page.height - doc.page.margins.bottom - 8;
+    doc.font("Helvetica").fontSize(7).fillColor("#777777").text("Generated by Churpay payroll", margin, y, {
+      width: width / 2,
+      height: 9,
+      lineBreak: false,
+    });
+    doc.font("Helvetica").fontSize(7).fillColor("#777777").text(`Page ${pageIndex - range.start + 1} of ${range.count}`, margin, y, {
+      width,
+      align: "right",
+      height: 9,
+      lineBreak: false,
+    });
+  }
+}
+
+async function buildPayrollPayslipPdf({ church, run, item, employee, employerAddress, employerContact, employeeAddress }) {
+  const title = `Payslip - ${payrollPrintValue(item?.employeeName, "Employee")}`;
+  const { doc, finished } = createPayrollPdfDocument({
+    Title: title,
+    Subject: `${payrollPrintValue(run?.title, "Payroll")} payslip`,
+    Author: payrollPrintValue(church?.name, "Churpay"),
+  });
+  const margin = doc.page.margins.left;
+  const pageBottom = () => doc.page.height - doc.page.margins.bottom - 18;
+  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const gap = 10;
+  const colWidth = (width - gap) / 2;
+  const colors = {
+    ink: "#111111",
+    muted: "#666666",
+    line: "#e5e5e5",
+    soft: "#f7f7f5",
+    accent: "#0ba896",
+  };
+  let y = margin;
+
+  function ensureSpace(requiredHeight) {
+    if (y + requiredHeight <= pageBottom()) return;
+    doc.addPage();
+    y = margin;
+  }
+
+  function drawPair(leftTitle, leftRows, rightTitle, rightRows) {
+    const leftHeight = measurePayrollPdfSection(doc, leftRows, colWidth);
+    const rightHeight = measurePayrollPdfSection(doc, rightRows, colWidth);
+    const rowHeight = Math.max(leftHeight, rightHeight);
+    ensureSpace(rowHeight + 10);
+    drawPayrollPdfSection(doc, leftTitle, leftRows, margin, y, colWidth, rowHeight);
+    drawPayrollPdfSection(doc, rightTitle, rightRows, margin + colWidth + gap, y, colWidth, rowHeight);
+    y += rowHeight + 10;
+  }
+
+  function drawTotals() {
+    const totals = [
+      ["Gross pay", formatMoneyZar(item?.grossPay)],
+      ["Taxable pay", formatMoneyZar(item?.taxablePay)],
+      ["Deductions", formatMoneyZar(item?.deductions)],
+      ["Net pay", formatMoneyZar(item?.netPay)],
+    ];
+    const totalGap = 8;
+    const totalWidth = (width - totalGap * 3) / 4;
+    const height = 48;
+    ensureSpace(height + 8);
+    totals.forEach(([label, value], index) => {
+      const x = margin + index * (totalWidth + totalGap);
+      doc.roundedRect(x, y, totalWidth, height, 6).lineWidth(0.55).strokeColor(colors.line).stroke();
+      doc.font("Helvetica-Bold").fontSize(6.6).fillColor(colors.muted).text(label.toUpperCase(), x + 8, y + 9, {
+        width: totalWidth - 16,
+      });
+      doc.font("Helvetica-Bold").fontSize(11).fillColor(colors.ink).text(value, x + 8, y + 25, {
+        width: totalWidth - 16,
+        align: "left",
+      });
+    });
+    y += height + 10;
+  }
+
+  doc.rect(0, 0, doc.page.width, 6).fill(colors.accent);
+  doc.font("Helvetica-Bold").fontSize(7).fillColor(colors.muted).text("PAYSLIP", margin, y);
+  doc.font("Helvetica-Bold").fontSize(15).fillColor(colors.ink).text(payrollPrintValue(church?.name, "Church"), margin, y + 13, {
+    width: width - 170,
+  });
+  const headerNote = employerAddress || employerContact || "Employer details can be completed in church setup.";
+  doc.font("Helvetica").fontSize(6.8).fillColor(colors.muted).text(headerNote, margin, y + 35, {
+    width: width - 190,
+  });
+  doc.font("Helvetica-Bold").fontSize(6.5).fillColor(colors.muted).text("PAY DATE", margin + width - 150, y + 1, {
+    width: 150,
+    align: "right",
+  });
+  doc.font("Helvetica-Bold").fontSize(9).fillColor(colors.ink).text(formatDateIsoLike(run?.payDate) || "-", margin + width - 150, y + 12, {
+    width: 150,
+    align: "right",
+  });
+  doc.font("Helvetica").fontSize(6.8).fillColor(colors.muted).text(`Tax year ${payrollPrintValue(run?.taxYear)}`, margin + width - 150, y + 25, {
+    width: 150,
+    align: "right",
+  });
+  y += 58;
+  doc.moveTo(margin, y).lineTo(margin + width, y).lineWidth(0.55).strokeColor(colors.line).stroke();
+  y += 12;
+
+  drawPair(
+    "Employer details",
+    [
+      ["Employer", church?.name],
+      ["Join code", church?.joinCode],
+      ["Address", employerAddress],
+      ["Contact", employerContact],
+    ],
+    "Payroll period",
+    [
+      ["Run", run?.title],
+      ["Status", run?.status],
+      ["Period start", formatDateIsoLike(run?.periodStart)],
+      ["Period end", formatDateIsoLike(run?.periodEnd)],
+    ]
+  );
+
+  drawPair(
+    "Employee details",
+    [
+      ["Employee", item?.employeeName],
+      ["Employee no.", employee?.employeeNumber],
+      ["Role / title", employee?.roleTitle || item?.roleTitle],
+      ["Email", employee?.email],
+      ["Phone", employee?.phone],
+      ["Address", employeeAddress],
+      ["ID number", employee?.idNumber],
+      ["Date of birth", formatDateIsoLike(employee?.dateOfBirth)],
+      ["Tax number", employee?.taxNumber],
+      ["UIF number", employee?.uifNumber],
+    ],
+    "Employment and bank",
+    [
+      ["Pay type", payrollPayTypeLabel(employee?.payType)],
+      ["Base payroll amount", formatMoneyZar(employee?.baseSalary || item?.grossPay)],
+      ["Start date", formatDateIsoLike(employee?.startDate)],
+      ["End date", formatDateIsoLike(employee?.endDate)],
+      ["Employee status", employee?.status],
+      ["Bank", employee?.bankName],
+      ["Account holder", employee?.bankAccountHolder],
+      ["Account type", employee?.bankAccountType],
+      ["Branch code", employee?.bankBranchCode],
+      ["Account", maskPayrollBankAccount(employee?.bankAccountNumber, employee?.bankAccountLast4)],
+    ]
+  );
+
+  drawTotals();
+
+  drawPair(
+    "Earnings and tax basis",
+    [
+      ["Gross pay", formatMoneyZar(item?.grossPay)],
+      ["Benefits", formatMoneyZar(item?.benefits)],
+      ["Retirement deduction used for tax", formatMoneyZar(employee?.retirementEmployee || 0)],
+      ["Taxable pay", formatMoneyZar(item?.taxablePay)],
+      ["Annualised taxable pay", formatMoneyZar(item?.annualizedTaxablePay)],
+      ["Annualised tax after rebates", formatMoneyZar(item?.annualizedTax)],
+    ],
+    "Employee deductions",
+    [
+      [`PAYE (${payrollPrintValue(item?.payeSourceCode)})`, formatMoneyZar(item?.paye)],
+      [`UIF (${payrollPrintValue(item?.uifSourceCode)})`, formatMoneyZar(item?.employeeUif)],
+      ["Other deductions", formatMoneyZar(Math.max(0, Number(item?.deductions || 0) - Number(item?.paye || 0) - Number(item?.employeeUif || 0)))],
+      ["PAYE exempt", payrollPrintYesNo(employee?.payeExempt)],
+      ["UIF exempt", payrollPrintYesNo(employee?.uifExempt)],
+    ]
+  );
+
+  drawPair(
+    "Employer statutory cost",
+    [
+      ["Employer UIF", formatMoneyZar(item?.employerUif)],
+      ["SDL", formatMoneyZar(item?.sdl)],
+      ["Total employer cost", formatMoneyZar(item?.employerCost)],
+      ["SDL exempt", payrollPrintYesNo(employee?.sdlExempt)],
+    ],
+    "Notes",
+    [
+      ["Statutory note", item?.statutoryNotes],
+      ["Medical dependants", employee?.medicalDependants],
+      ["Payslip item note", item?.notes],
+    ]
+  );
+
+  const approvalBlockHeight = 58;
+  ensureSpace(approvalBlockHeight);
+  if (y + approvalBlockHeight <= pageBottom()) {
+    y = Math.max(y, pageBottom() - approvalBlockHeight);
+  }
+  doc.font("Helvetica").fontSize(6.8).fillColor(colors.muted).text(
+    "Review PAYE, UIF, SDL and EMP201 submissions with the employer's accountant before filing.",
+    margin,
+    y,
+    { width }
+  );
+  y += 22;
+  doc.moveTo(margin, y).lineTo(margin + 175, y).lineWidth(0.55).strokeColor("#999999").stroke();
+  doc.moveTo(margin + width - 175, y).lineTo(margin + width, y).lineWidth(0.55).strokeColor("#999999").stroke();
+  y += 6;
+  doc.font("Helvetica").fontSize(6.8).fillColor(colors.muted).text("Employee acknowledgement", margin, y, { width: 175 });
+  doc.font("Helvetica").fontSize(6.8).fillColor(colors.muted).text("Employer / payroll approval", margin + width - 175, y, {
+    width: 175,
+    align: "right",
+  });
+
+  addPayrollPdfFooters(doc);
+  doc.end();
+  return finished;
+}
+
+async function buildPayrollTaxCertificatePdf({ church, cert }) {
+  const { doc, finished } = createAdminPdfDocument({
+    Title: `${adminPdfText(cert?.certificate_type, "IRP5")} - ${adminPdfText(cert?.employee_name, "Employee")}`,
+    Subject: "Payroll tax certificate",
+    Author: adminPdfText(church?.name, "Churpay"),
+  });
+  let y = drawAdminPdfHeader(doc, {
+    eyebrow: "Employee tax certificate",
+    title: `${adminPdfText(cert?.certificate_type, "IRP5")} / IT3(a)`,
+    subtitle: adminPdfText(church?.name, "Church"),
+    metaLabel: "Certificate",
+    metaValue: `${adminPdfText(cert?.certificate_number)} / ${adminPdfText(cert?.tax_year)}`,
+  });
+
+  y = drawAdminPdfCards(
+    doc,
+    [
+      { label: "Employee", value: cert?.employee_name, large: true },
+      { label: "Status", value: cert?.status },
+      { label: "Tax year", value: cert?.tax_year },
+      { label: "Gross income", value: formatMoneyZar(cert?.gross_income), large: true },
+      { label: "Taxable income", value: formatMoneyZar(cert?.taxable_income), large: true },
+      { label: "PAYE withheld", value: formatMoneyZar(cert?.paye_total), large: true },
+    ],
+    y,
+    { columns: 3 }
+  );
+
+  y = drawAdminPdfTable(doc, {
+    title: "Source code totals",
+    y,
+    columns: [
+      { label: "Code", width: 0.9, value: (row) => row.code, bold: true },
+      { label: "Description", width: 2.2, value: (row) => row.description },
+      { label: "Amount", width: 1, align: "right", value: (row) => formatMoneyZar(row.amount), bold: true },
+    ],
+    rows: [
+      { code: "3601", description: "Income", amount: cert?.gross_income },
+      { code: "Taxable", description: "Taxable income", amount: cert?.taxable_income },
+      { code: "4102", description: "PAYE", amount: cert?.paye_total },
+      { code: "4141", description: "Employee UIF", amount: cert?.employee_uif_total },
+    ],
+  });
+
+  drawAdminPdfNote(
+    doc,
+    "Use this as a Churpay payroll certificate pack. Final SARS e@syFile submission must still be checked against the current SARS BRS before filing.",
+    y
+  );
+  addAdminPdfFooters(doc, "Generated by Churpay payroll");
+  doc.end();
+  return finished;
+}
+
+async function buildSection18aCertificatePdf(row) {
+  const isVoided = String(row?.status || "").toUpperCase() === "VOIDED";
+  const donorContact = [row?.donorEmail, row?.donorPhone].filter(Boolean).join(" / ");
+  const { doc, finished } = createAdminPdfDocument({
+    Title: `${adminPdfText(row?.certificateNumber)} - Section 18A Certificate`,
+    Subject: "Section 18A tax certificate",
+    Author: adminPdfText(row?.legalName || row?.churchName, "Churpay"),
+  });
+  let y = drawAdminPdfHeader(doc, {
+    eyebrow: "Section 18A tax certificate",
+    title: adminPdfText(row?.legalName || row?.churchName, "Church"),
+    subtitle: `Certificate ${adminPdfText(row?.certificateNumber)} / Tax year ${adminPdfText(row?.taxYear)}`,
+    metaLabel: "Issued",
+    metaValue: formatDateOnly(row?.issuedAt),
+  });
+
+  if (isVoided) {
+    y = drawAdminPdfNote(
+      doc,
+      `VOIDED ${formatDateOnly(row?.voidedAt)}${row?.voidReason ? ` / ${adminPdfText(row.voidReason)}` : ""}`,
+      y
+    );
+  }
+
+  y = drawAdminPdfCards(
+    doc,
+    [
+      { label: "Donor", value: row?.donorName, large: true },
+      { label: "Eligible donations", value: formatMoneyZar(row?.totalAmount), large: true },
+      { label: "Gift count", value: String(row?.givingCount || 0) },
+      { label: "Period start", value: formatDateOnly(row?.periodStart) },
+      { label: "Period end", value: formatDateOnly(row?.periodEnd) },
+      { label: "PBO number", value: row?.pboNumber },
+    ],
+    y,
+    { columns: 3 }
+  );
+
+  y = drawAdminPdfTable(doc, {
+    title: "Certificate details",
+    y,
+    columns: [
+      { label: "Field", width: 1, value: (item) => item.label, bold: true },
+      { label: "Value", width: 2.6, value: (item) => item.value },
+    ],
+    rows: [
+      { label: "Donor contact", value: donorContact || "No contact captured" },
+      { label: "Tax reference", value: row?.taxReference || "-" },
+      { label: "Registered address", value: row?.registeredAddress || "-" },
+      { label: "Authorised signatory", value: [row?.signatoryName || "Authorised signatory", row?.signatoryTitle].filter(Boolean).join(" / ") },
+    ],
+  });
+
+  y = drawAdminPdfNote(
+    doc,
+    "This certificate confirms donations recorded through Churpay for the period shown above. The church is responsible for confirming Section 18A eligibility and statutory compliance.",
+    y
+  );
+
+  const margin = doc.page.margins.left;
+  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const bottom = doc.page.height - doc.page.margins.bottom - 18;
+  if (y + 52 > bottom) {
+    doc.addPage();
+    y = doc.page.margins.top;
+  }
+  doc.moveTo(margin, y + 28).lineTo(margin + 210, y + 28).lineWidth(0.55).strokeColor("#111111").stroke();
+  doc.moveTo(margin + width - 210, y + 28).lineTo(margin + width, y + 28).lineWidth(0.55).strokeColor("#111111").stroke();
+  doc.font("Helvetica-Bold").fontSize(7.3).fillColor("#111111").text(adminPdfText(row?.signatoryName, "Authorised signatory"), margin, y + 35, {
+    width: 210,
+  });
+  doc.font("Helvetica").fontSize(7).fillColor("#666666").text(adminPdfText(row?.signatoryTitle, " "), margin, y + 45, {
+    width: 210,
+  });
+  doc.font("Helvetica-Bold").fontSize(7.3).fillColor("#111111").text("Issued", margin + width - 210, y + 35, {
+    width: 210,
+    align: "right",
+  });
+  doc.font("Helvetica").fontSize(7).fillColor("#666666").text(formatDateOnly(row?.issuedAt), margin + width - 210, y + 45, {
+    width: 210,
+    align: "right",
+  });
+
+  addAdminPdfFooters(doc, "Generated by Churpay finance");
+  doc.end();
+  return finished;
+}
+
+async function buildAnnualFinanceReportPdf({ church, year, months, summary }) {
+  const { doc, finished } = createAdminPdfDocument({
+    Title: `${adminPdfText(church?.name, "Church")} Annual Finance Report ${year}`,
+    Subject: "Annual finance report",
+    Author: adminPdfText(church?.name, "Churpay"),
+  });
+  let y = drawAdminPdfHeader(doc, {
+    eyebrow: "Churpay finance",
+    title: "Annual Finance Report",
+    subtitle: `${adminPdfText(church?.name, "Church")} / ${adminPdfText(year)} financial year`,
+    metaLabel: "Generated",
+    metaValue: adminPdfGeneratedAt(),
+  });
+
+  y = drawAdminPdfCards(
+    doc,
+    [
+      { label: "Income", value: formatMoneyZar(summary?.income), large: true },
+      { label: "Expenses", value: formatMoneyZar(summary?.expenses), large: true },
+      { label: "Surplus / deficit", value: formatMoneyZar(summary?.net), large: true, tone: Number(summary?.net || 0) < 0 ? "danger" : "" },
+      { label: "Income records", value: String(summary?.incomeCount || 0) },
+      { label: "Expense records", value: String(summary?.expenseCount || 0) },
+      { label: "Months", value: String(Array.isArray(months) ? months.length : 0) },
+    ],
+    y,
+    { columns: 3 }
+  );
+
+  y = drawAdminPdfTable(doc, {
+    title: "Monthly summary",
+    y,
+    columns: [
+      { label: "Month", width: 1, value: (row) => row.label || formatDateOnly(row.monthStart), bold: true },
+      { label: "Income", width: 1, align: "right", value: (row) => formatMoneyZar(row.income), bold: true },
+      { label: "Expenses", width: 1, align: "right", value: (row) => formatMoneyZar(row.expenses), bold: true },
+      { label: "Net", width: 1, align: "right", value: (row) => formatMoneyZar(row.net), bold: true },
+      { label: "Income count", width: 0.9, align: "right", value: (row) => String(row.incomeCount || 0) },
+      { label: "Expense count", width: 0.9, align: "right", value: (row) => String(row.expenseCount || 0) },
+    ],
+    rows: Array.isArray(months) ? months : [],
+  });
+
+  drawAdminPdfNote(
+    doc,
+    "This report includes finalized giving, other income, and approved expenses only. Pending, rejected, duplicate, and protected statement rows are excluded until reviewed.",
+    y
+  );
+  addAdminPdfFooters(doc, "Generated by Churpay finance");
+  doc.end();
+  return finished;
+}
+
+async function buildStatementPdf({ church, data, fromIso, toIso, maxRows, allStatuses, status }) {
+  const rows = data?.rows || [];
+  const summary = data?.summary || {};
+  const byFund = data?.breakdown?.byFund || [];
+  const byMethod = data?.breakdown?.byMethod || [];
+  const expenseSummary = data?.expenses?.summary || {};
+  const expenseByCategory = data?.expenses?.byCategory || [];
+  const expenseRows = data?.expenses?.rows || [];
+  const ticketFund = byFund.find((row) => {
+    const fundCode = String(row?.fundCode || "").trim().toLowerCase();
+    const fundName = String(row?.fundName || "").trim().toLowerCase();
+    return fundCode === "tickets" || fundName === "tickets";
+  }) || null;
+
+  const { doc, finished } = createAdminPdfDocument({
+    Title: `Churpay Statement - ${adminPdfText(church?.name, "Church")} - ${fromIso} to ${toIso}`,
+    Subject: "Giving statement",
+    Author: adminPdfText(church?.name, "Churpay"),
+  });
+  let y = drawAdminPdfHeader(doc, {
+    eyebrow: "Churpay statement",
+    title: adminPdfText(church?.name, "Church statement"),
+    subtitle: `Giving statement for reconciliation and reporting / ${fromIso} to ${toIso}`,
+    metaLabel: "Generated",
+    metaValue: adminPdfGeneratedAt(),
+  });
+
+  y = drawAdminPdfCards(
+    doc,
+    [
+      { label: "Gross giving", value: formatMoneyZar(summary?.donationTotal), large: true },
+      { label: "Other income", value: formatMoneyZar(summary?.otherIncomeTotal), large: true },
+      { label: "ChurPay fee", value: formatMoneyZar(summary?.feeTotal), large: true },
+      { label: "Paystack fee", value: formatMoneyZar(summary?.payfastFeeTotal), large: true },
+      { label: "Net to church", value: formatMoneyZar(summary?.netReceivedTotal), large: true },
+      { label: "Expenses", value: formatMoneyZar(expenseSummary?.expenseTotal), large: true },
+      { label: "Net after expenses", value: formatMoneyZar(expenseSummary?.netAfterExpenses), large: true, tone: Number(expenseSummary?.netAfterExpenses || 0) < 0 ? "danger" : "" },
+      { label: "Records", value: String(summary?.transactionCount || 0) },
+      { label: "Rows shown", value: String(rows.length || 0) },
+    ],
+    y,
+    { columns: 3 }
+  );
+
+  y = drawAdminPdfNote(
+    doc,
+    data?.meta?.defaultStatuses
+      ? `Finalized statuses: ${data.meta.defaultStatuses.join(", ")}. Rows shown: ${rows.length} (limit ${maxRows}).`
+      : `${allStatuses ? "All statuses included." : status ? `Status filter applied: ${status}.` : "Statement filters applied."} Rows shown: ${rows.length} (limit ${maxRows}).`,
+    y
+  );
+
+  y = drawAdminPdfTable(doc, {
+    title: "Breakdown by fund",
+    y,
+    columns: [
+      { label: "Fund", width: 1.5, value: (row) => row.fundName || row.fundCode || "-", bold: true },
+      { label: "Gross", width: 1, align: "right", value: (row) => formatMoneyZar(row.donationTotal) },
+      { label: "ChurPay fee", width: 1, align: "right", value: (row) => formatMoneyZar(row.feeTotal) },
+      { label: "Paystack fee", width: 1, align: "right", value: (row) => formatMoneyZar(row.payfastFeeTotal) },
+      { label: "Net", width: 1, align: "right", value: (row) => formatMoneyZar(row.netReceivedTotal), bold: true },
+      { label: "Member paid", width: 1, align: "right", value: (row) => formatMoneyZar(row.totalCharged) },
+      { label: "Count", width: 0.55, align: "right", value: (row) => String(row.transactionCount || 0) },
+    ],
+    rows: byFund,
+  });
+
+  if (ticketFund) {
+    y = drawAdminPdfCards(
+      doc,
+      [
+        { label: "Ticket sales", value: formatMoneyZar(ticketFund.donationTotal), large: true },
+        { label: "Ticket platform fee", value: formatMoneyZar(ticketFund.feeTotal), large: true },
+        { label: "Ticket net", value: formatMoneyZar(ticketFund.netReceivedTotal), large: true },
+      ],
+      y,
+      { columns: 3 }
+    );
+  }
+
+  y = drawAdminPdfTable(doc, {
+    title: "Breakdown by method",
+    y,
+    columns: [
+      { label: "Method", width: 1.1, value: (row) => String(row.provider || "unknown").toUpperCase(), bold: true },
+      { label: "Gross", width: 1, align: "right", value: (row) => formatMoneyZar(row.donationTotal) },
+      { label: "ChurPay fee", width: 1, align: "right", value: (row) => formatMoneyZar(row.feeTotal) },
+      { label: "Paystack fee", width: 1, align: "right", value: (row) => formatMoneyZar(row.payfastFeeTotal) },
+      { label: "Net", width: 1, align: "right", value: (row) => formatMoneyZar(row.netReceivedTotal), bold: true },
+      { label: "Member paid", width: 1, align: "right", value: (row) => formatMoneyZar(row.totalCharged) },
+      { label: "Count", width: 0.55, align: "right", value: (row) => String(row.transactionCount || 0) },
+    ],
+    rows: byMethod,
+  });
+
+  y = drawAdminPdfTable(doc, {
+    title: "Expenses by category",
+    y,
+    columns: [
+      { label: "Category", width: 2.2, value: (row) => row.category || "Uncategorised", bold: true },
+      { label: "Amount", width: 1, align: "right", value: (row) => formatMoneyZar(row.amount), bold: true },
+      { label: "Count", width: 0.7, align: "right", value: (row) => String(row.expenseCount || 0) },
+    ],
+    rows: expenseByCategory,
+    emptyLabel: "No expenses for this period.",
+  });
+
+  y = drawAdminPdfTable(doc, {
+    title: "Expense records",
+    y,
+    columns: [
+      { label: "Date", width: 0.8, value: (row) => formatDateIsoLike(row.expenseDate), bold: true },
+      { label: "Payee", width: 1.2, value: (row) => row.payee || "-" },
+      { label: "Category", width: 1.1, value: (row) => row.category || "Uncategorised" },
+      { label: "Reference", width: 1.1, value: (row) => row.reference || "-" },
+      { label: "Source", width: 0.8, value: (row) => String(row.source || "MANUAL").toUpperCase() },
+      { label: "Amount", width: 0.9, align: "right", value: (row) => formatMoneyZar(row.amount), bold: true },
+      { label: "VAT", width: 0.75, align: "right", value: (row) => Number(row.vatAmount || 0) > 0 ? formatMoneyZar(row.vatAmount) : "-" },
+    ],
+    rows: expenseRows,
+    emptyLabel: "No expense records for this period.",
+  });
+
+  y = drawAdminPdfTable(doc, {
+    title: "Transactions",
+    y,
+    columns: [
+      { label: "Reference", width: 1.25, value: (row) => row.reference || "-", bold: true },
+      { label: "Status", width: 0.75, value: (row) => String(row.status || "-") },
+      { label: "Method", width: 0.75, value: (row) => String(row.provider || "-").toUpperCase() },
+      { label: "Gross", width: 0.8, align: "right", value: (row) => formatMoneyZar(row.amount) },
+      { label: "Fees", width: 0.8, align: "right", value: (row) => formatMoneyZar(Number(row.platformFeeAmount || 0) + Number(row.payfastFeeAmount || 0)) },
+      { label: "Net", width: 0.8, align: "right", value: (row) => formatMoneyZar(row.churchNetAmount), bold: true },
+      { label: "Fund", width: 1, value: (row) => row.fundName || row.fundCode || "-" },
+      { label: "Member", width: 1.2, value: (row) => row.memberName || row.memberPhone || "-" },
+      { label: "Date", width: 0.9, value: (row) => formatDateIsoLike(row.serviceDate || row.createdAt) },
+    ],
+    rows,
+    emptyLabel: "No records for this period.",
+  });
+
+  addAdminPdfFooters(doc, "Generated by Churpay finance");
+  doc.end();
+  return finished;
+}
+
 function formatDateOnly(value) {
   return formatDateIsoLike(value) || "-";
 }
@@ -10624,8 +11656,8 @@ async function loadAdminStatementData({
           ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
           ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
           coalesce(pi.payer_name, pi.member_name) as "memberName",
-          coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
-          coalesce(pi.payer_email, null) as "memberEmail",
+          case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+          case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail",
           coalesce(pi.payer_type, 'member') as "payerType",
           ${PI_SOURCE_TEXT_SQL} as "paymentSource",
           pi.on_behalf_of_member_id as "onBehalfOfMemberId",
@@ -10706,6 +11738,107 @@ async function loadAdminStatementData({
   };
 }
 
+async function loadAdminAnnualSummaryData(churchId, rawYear) {
+  const parsedYear = Number(rawYear || new Date().getUTCFullYear());
+  const year = Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100 ? parsedYear : new Date().getUTCFullYear();
+  const yearStart = `${year}-01-01`;
+
+  const rows = await db.manyOrNone(
+    `
+    with months as (
+      select generate_series(
+        date_trunc('year', $2::date)::date,
+        (date_trunc('year', $2::date) + interval '11 months')::date,
+        interval '1 month'
+      )::date as month_start
+    ),
+    giving as (
+      select
+        date_trunc('month', ${TX_EFFECTIVE_DATE_SQL})::date as month_start,
+        coalesce(sum(t.amount),0)::numeric(12,2) as amount,
+        count(*)::int as count
+      from transactions t
+      left join payment_intents pi on pi.id = t.payment_intent_id
+      where t.church_id = $1
+        and ${TX_STATUS_EXPR} = any($3)
+        and ${NON_TICKET_INTENT_SQL}
+        and ${TX_EFFECTIVE_DATE_SQL} >= date_trunc('year', $2::date)
+        and ${TX_EFFECTIVE_DATE_SQL} < date_trunc('year', $2::date) + interval '1 year'
+      group by 1
+    ),
+    other_income as (
+      select
+        date_trunc('month', i.income_date)::date as month_start,
+        coalesce(sum(i.amount),0)::numeric(12,2) as amount,
+        count(*)::int as count
+      from church_income i
+      where i.church_id = $1
+        and i.income_date >= date_trunc('year', $2::date)::date
+        and i.income_date < (date_trunc('year', $2::date) + interval '1 year')::date
+      group by 1
+    ),
+    expenses as (
+      select
+        date_trunc('month', e.expense_date)::date as month_start,
+        coalesce(sum(e.amount),0)::numeric(12,2) as amount,
+        count(*)::int as count
+      from church_expenses e
+      where e.church_id = $1
+        and e.expense_date >= date_trunc('year', $2::date)::date
+        and e.expense_date < (date_trunc('year', $2::date) + interval '1 year')::date
+        and ${CHURCH_EXPENSE_APPROVED_STATUS_SQL}
+      group by 1
+    )
+    select
+      m.month_start as "monthStart",
+      to_char(m.month_start, 'Mon') as label,
+      (coalesce(g.amount,0) + coalesce(oi.amount,0))::numeric(12,2) as income,
+      coalesce(e.amount,0)::numeric(12,2) as expenses,
+      (coalesce(g.amount,0) + coalesce(oi.amount,0) - coalesce(e.amount,0))::numeric(12,2) as net,
+      (coalesce(g.count,0) + coalesce(oi.count,0))::int as "incomeCount",
+      coalesce(e.count,0)::int as "expenseCount"
+    from months m
+    left join giving g on g.month_start = m.month_start
+    left join other_income oi on oi.month_start = m.month_start
+    left join expenses e on e.month_start = m.month_start
+    order by m.month_start
+    `,
+    [churchId, yearStart, STATEMENT_DEFAULT_STATUSES]
+  );
+
+  const months = rows.map((row) => ({
+    ...row,
+    income: Number(row.income || 0),
+    expenses: Number(row.expenses || 0),
+    net: Number(row.net || 0),
+    incomeCount: Number(row.incomeCount || 0),
+    expenseCount: Number(row.expenseCount || 0),
+  }));
+  const summary = months.reduce(
+    (acc, row) => {
+      acc.income += Number(row.income || 0);
+      acc.expenses += Number(row.expenses || 0);
+      acc.net += Number(row.net || 0);
+      acc.incomeCount += Number(row.incomeCount || 0);
+      acc.expenseCount += Number(row.expenseCount || 0);
+      return acc;
+    },
+    { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 }
+  );
+
+  return {
+    year,
+    months,
+    summary: {
+      income: toCurrencyNumber(summary.income),
+      expenses: toCurrencyNumber(summary.expenses),
+      net: toCurrencyNumber(summary.net),
+      incomeCount: summary.incomeCount,
+      expenseCount: summary.expenseCount,
+    },
+  };
+}
+
 async function loadMember(userId) {
   try {
     return await db.one(
@@ -10748,6 +11881,16 @@ function nextSundayIsoDate() {
   const now = new Date();
   const day = now.getUTCDay(); // 0=Sun..6=Sat
   const daysUntilSunday = (7 - day) % 7 || 7; // always in the future
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  next.setUTCDate(next.getUTCDate() + daysUntilSunday);
+  return next.toISOString().slice(0, 10);
+}
+
+function currentOrNextSundayIsoDate() {
+  // For service/cash records, Sunday should mean today's service, not next week's.
+  const now = new Date();
+  const day = now.getUTCDay(); // 0=Sun..6=Sat
+  const daysUntilSunday = (7 - day) % 7;
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   next.setUTCDate(next.getUTCDate() + daysUntilSunday);
   return next.toISOString().slice(0, 10);
@@ -11248,7 +12391,7 @@ function renderPayfastCheckoutPage({ actionUrl, fields, fallbackUrl }) {
     body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:24px;color:#222;background:#f8fafc}
     .card{max-width:560px;margin:40px auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px;background:#fff;box-shadow:0 10px 24px rgba(15,23,42,.08)}
     .button{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:48px;border:0;border-radius:999px;background:#0BA896;color:#fff;font-weight:700;font-size:16px;cursor:pointer}
-    .link{display:block;margin-top:12px;text-align:center;color:#475569;text-decoration:none}
+    .link{display:block;margin-top:12px;text-align:center;color:#5f7189;text-decoration:none}
   </style>
 </head>
 <body>
@@ -12228,6 +13371,7 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
     let memberIdentity = null;
     if (isMeRoute) {
       const member = await loadMember(req.user.id).catch(() => null);
+      const memberIdSafe = String(member?.id || "").trim();
       const memberEmail = String(member?.email || "")
         .trim()
         .toLowerCase();
@@ -12246,6 +13390,11 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
         );
         paramIndex++;
       }
+      if (memberIdSafe) {
+        params.push(memberIdSafe);
+        identityChecks.push(`coalesce(pi.metadata, '{}'::jsonb)->>'memberId' = $${paramIndex}`);
+        paramIndex++;
+      }
 
       if (!identityChecks.length) {
         return res.json({
@@ -12259,6 +13408,7 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
         identityWhere,
         memberEmail,
         memberPhoneDigits,
+        memberIdSafe,
       };
       params.push(EXTERNAL_GIVING_SOURCE);
       const externalSourceIdx = paramIndex;
@@ -12304,8 +13454,8 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
         pi.service_date as "serviceDate",
         t.created_at as "createdAt",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
-        coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
-        coalesce(pi.payer_email, null) as "memberEmail",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
         ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
@@ -12355,6 +13505,11 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       if (memberIdentity.memberPhoneDigits) {
         pendingParams.push(memberIdentity.memberPhoneDigits);
         pendingIdentityChecks.push(`regexp_replace(coalesce(pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g') = $${pendingParamIndex}`);
+        pendingParamIndex++;
+      }
+      if (memberIdentity.memberIdSafe) {
+        pendingParams.push(memberIdentity.memberIdSafe);
+        pendingIdentityChecks.push(`coalesce(pi.metadata, '{}'::jsonb)->>'memberId' = $${pendingParamIndex}`);
         pendingParamIndex++;
       }
       pendingWhere.push(`(${pendingIdentityChecks.join(" or ")})`);
@@ -12432,8 +13587,8 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
           pi.service_date as "serviceDate",
           pi.created_at as "createdAt",
           coalesce(pi.payer_name, pi.member_name) as "memberName",
-          coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
-          coalesce(pi.payer_email, null) as "memberEmail",
+          case when lower(coalesce(pi.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+          case when lower(coalesce(pi.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail",
           coalesce(pi.payer_type, 'member') as "payerType",
           ${PI_SOURCE_TEXT_SQL} as "paymentSource",
           pi.on_behalf_of_member_id as "onBehalfOfMemberId",
@@ -12661,6 +13816,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
     const wantsSaveCard = ["1", "true", "yes"].includes(String(saveCard || "").toLowerCase()) || saveCard === true;
     const wantsUseSavedCard = ["1", "true", "yes"].includes(String(useSavedCard || "").toLowerCase()) || useSavedCard === true;
     const selectedPaymentMethodId = String(savedPaymentMethodId || paymentMethodId || "").trim();
+    const anonymousGiving = readAnonymousGiving(req.body);
     if (wantsSaveCard && wantsUseSavedCard) {
       return res.status(400).json({ error: "Choose either saveCard or useSavedCard, not both" });
     }
@@ -12676,7 +13832,9 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
     const member = await loadMember(req.user.id);
     if (!member.church_id) return res.status(400).json({ error: "Join a church first" });
     const churchId = member.church_id;
+    if (!(await ensureChurchAcceptsGiving(churchId, res))) return;
     const pricing = await buildFeeBreakdown(amt, churchId);
+    const payerFields = buildMemberGivingPayerFields(member, "member", anonymousGiving);
 
     if (wantsSaveCard) {
       if (!member.email) {
@@ -12735,19 +13893,19 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
 
         const intent = await db.one(
           `insert into payment_intents (
-             id, church_id, fund_id, amount, currency, status, member_name, member_phone, payer_name, payer_phone, payer_type, channel, provider, provider_payment_id, m_payment_id, item_name, platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct, created_at, updated_at
+           id, church_id, fund_id, amount, currency, status, member_name, member_phone, payer_name, payer_phone, payer_type, channel, provider, provider_payment_id, m_payment_id, item_name, platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct, created_at, updated_at
            ) values (
-             $1,$2,$3,$4,'ZAR','PENDING',$5,$6,$7,$8,'member',$9,'manual',null,$10,$11,$12,$13,$14,$15,$16,$17,now(),now()
+             $1,$2,$3,$4,'ZAR','PENDING',$5,$6,$7,$8,$18,$9,'manual',null,$10,$11,$12,$13,$14,$15,$16,$17,now(),now()
            ) returning id`,
           [
             intentId,
             churchId,
             fundId,
             pricing.amount,
-            member.full_name || "",
-            member.phone || "",
-            member.full_name || "",
-            member.phone || "",
+            payerFields.memberName,
+            payerFields.memberPhone,
+            payerFields.payerName,
+            payerFields.payerPhone,
             channel || "manual",
             reference,
             itemName,
@@ -12757,6 +13915,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
             pricing.amountGross,
             pricing.superadminCutAmount,
             pricing.superadminCutPct,
+            payerFields.payerType,
           ]
         );
 
@@ -12764,7 +13923,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
           `insert into transactions (
             church_id, fund_id, payment_intent_id, amount, platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct, payer_name, payer_phone, payer_type, reference, channel, provider, provider_payment_id, created_at
           ) values (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'member',$13,$14,'manual',null,now()
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$15,$13,$14,'manual',null,now()
           ) returning id, reference, created_at`,
           [
             churchId,
@@ -12777,10 +13936,11 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
             pricing.amountGross,
             pricing.superadminCutAmount,
             pricing.superadminCutPct,
-            member.full_name || "",
-            member.phone || "",
+            payerFields.payerName,
+            payerFields.payerPhone,
             reference,
             channel || "manual",
+            payerFields.payerType,
           ]
         );
 
@@ -12810,7 +13970,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
          source, save_card_requested, provider_intent_ref, metadata)
       values ($1,$2,$3,'PENDING',$20,
               $4,$5,
-              $6,$7,$8,'member',
+              $6,$7,$8,$21,
               $9,$10,
               $11,$12,$13,$14,$15,$16,
               $17,$18,$10,$19::jsonb)
@@ -12820,11 +13980,11 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
         churchId,
         fundId,
         pricing.amount,
-        member.full_name || "",
-        member.phone || "",
-        member.full_name || "",
-        member.phone || "",
-        member.email || null,
+        payerFields.memberName,
+        payerFields.memberPhone,
+        payerFields.payerName,
+        payerFields.payerPhone,
+        payerFields.payerEmail,
         itemName,
         mPaymentId,
         pricing.platformFeeAmount,
@@ -12835,15 +13995,17 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
         pricing.superadminCutPct,
         wantsUseSavedCard ? "SAVED_CARD" : "DIRECT_APP",
         wantsSaveCard,
-        JSON.stringify({
+        JSON.stringify(buildMemberGivingMetadata(member, {
           source: wantsUseSavedCard ? "SAVED_CARD" : "DIRECT_APP",
           fundId,
           churchId,
           saveCardRequested: wantsSaveCard,
           useSavedCard: wantsUseSavedCard,
           savedPaymentMethodId: selectedPaymentMethodId || null,
-        }),
+          payerType: payerFields.payerType,
+        }, anonymousGiving)),
         checkoutProvider,
+        payerFields.payerType,
       ]
     );
 
@@ -12873,6 +14035,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
             churchName: church.name,
             useSavedCard: true,
             savedPaymentMethodId: paystackMethod?.id || selectedPaymentMethodId || null,
+            anonymous: anonymousGiving,
           },
           providerIntentRef: mPaymentId,
           returnUrl,
@@ -12901,6 +14064,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
             churchName: church.name,
             wantsSaveCard,
             wantsUseSavedCard,
+            anonymous: anonymousGiving,
           },
           providerIntentRef: mPaymentId,
           itemName,
@@ -12954,6 +14118,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
         tierLabel: pricing.platformFeeTierLabel,
         superadminCutAmount: pricing.superadminCutAmount,
       },
+      anonymous: anonymousGiving,
     });
   } catch (err) {
     if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 500) {
@@ -12975,15 +14140,19 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
     const fundCodeInput = typeof req.body?.fundCode === "string" ? req.body.fundCode.trim().toLowerCase() : "";
     const channel = typeof req.body?.channel === "string" && req.body.channel.trim() ? req.body.channel.trim() : "app";
     const amountRaw = Number(req.body?.amount);
+    const anonymousGiving = readAnonymousGiving(req.body);
     if (!joinCode) return res.status(400).json({ error: "joinCode is required" });
     if (!Number.isFinite(amountRaw) || amountRaw <= 0) return res.status(400).json({ error: "Invalid amount" });
     if (!member?.phone && !member?.email) {
       return res.status(400).json({ error: "Add a phone or email to your profile to give to another church." });
     }
+    if (fundIdInput && !UUID_REGEX.test(fundIdInput)) {
+      return res.status(400).json({ error: "Invalid fundId" });
+    }
 
     const recipientChurch = await db.oneOrNone(
       `
-      select id, name, join_code as "joinCode"
+      select id, name, join_code as "joinCode", coalesce(active, true) as active
       from churches
       where upper(join_code) = upper($1)
       limit 1
@@ -12991,6 +14160,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
       [joinCode]
     );
     if (!recipientChurch) return res.status(404).json({ error: "Church not found" });
+    if (!(await ensureChurchAcceptsGiving(recipientChurch.id, res))) return;
     if (member?.church_id && recipientChurch.id === member.church_id) {
       return res.status(400).json({ error: "Use the standard giving flow for your church." });
     }
@@ -13041,6 +14211,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
     if (!fund.active) return res.status(400).json({ error: "Fund is inactive" });
 
     const pricing = await buildFeeBreakdown(amountRaw, recipientChurch.id);
+    const payerFields = buildMemberGivingPayerFields(member, "donor", anonymousGiving);
     const mPaymentId = makeMpaymentId();
     const itemNameRaw = `${recipientChurch.name} - ${fund.name}`;
     const itemName = itemNameRaw
@@ -13065,7 +14236,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
       ) values (
         $1,$2,$3,'ZAR','PENDING',
         $4,$5,
-        $6,$7,$8,'donor',
+        $6,$7,$8,$21,
         $9,$20,null,$10,$11,
         $12,$13,$14,$15,$16,$17,
         $18,$10,$19::jsonb,
@@ -13076,11 +14247,11 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
         recipientChurch.id,
         fund.id,
         pricing.amount,
-        member.full_name || "",
-        member.phone || "",
-        member.full_name || "",
-        member.phone || "",
-        member.email || null,
+        payerFields.memberName,
+        payerFields.memberPhone,
+        payerFields.payerName,
+        payerFields.payerPhone,
+        payerFields.payerEmail,
         channel,
         mPaymentId,
         itemName,
@@ -13091,13 +14262,15 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
         pricing.superadminCutAmount,
         pricing.superadminCutPct,
         EXTERNAL_GIVING_SOURCE,
-        JSON.stringify({
+        JSON.stringify(buildMemberGivingMetadata(member, {
           source: EXTERNAL_GIVING_SOURCE,
           churchId: recipientChurch.id,
           fundId: fund.id,
           homeChurchId: member?.church_id || null,
-        }),
+          payerType: payerFields.payerType,
+        }, anonymousGiving)),
         checkoutProvider,
+        payerFields.payerType,
       ]
     );
 
@@ -13118,6 +14291,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
             churchId: recipientChurch.id,
             churchName: recipientChurch.name,
             homeChurchId: member?.church_id || null,
+            anonymous: anonymousGiving,
           },
           providerIntentRef: intent.mPaymentId || mPaymentId,
           itemName,
@@ -13170,10 +14344,11 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
         currency: "ZAR",
         church: { id: recipientChurch.id, name: recipientChurch.name, joinCode: recipientChurch.joinCode },
         fund: { id: fund.id, code: fund.code, name: fund.name },
+        anonymous: anonymousGiving,
       },
       meta: {
         source: EXTERNAL_GIVING_SOURCE,
-        payerType: "donor",
+        payerType: payerFields.payerType,
         provider: checkoutResult.provider || checkoutProvider,
         mode: checkoutResult.mode || null,
         credentialSource: checkoutResult.credentialSource || "unknown",
@@ -13196,15 +14371,19 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
     const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 500) : null;
     const channel = typeof req.body?.channel === "string" && req.body.channel.trim() ? req.body.channel.trim() : "member_app";
     const amountRaw = Number(req.body?.amount);
+    const anonymousGiving = readAnonymousGiving(req.body);
     const serviceDate =
       typeof req.body?.serviceDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.serviceDate.trim())
         ? req.body.serviceDate.trim()
-        : nextSundayIsoDate();
+        : currentOrNextSundayIsoDate();
 
     if (!joinCode) return res.status(400).json({ error: "joinCode is required" });
     if (!Number.isFinite(amountRaw) || amountRaw <= 0) return res.status(400).json({ error: "Invalid amount" });
     if (!member?.phone && !member?.email) {
       return res.status(400).json({ error: "Add a phone or email to your profile to give to another church." });
+    }
+    if (fundIdInput && !UUID_REGEX.test(fundIdInput)) {
+      return res.status(400).json({ error: "Invalid fundId" });
     }
 
     const recipientChurch = await db.oneOrNone(
@@ -13217,6 +14396,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
       [joinCode]
     );
     if (!recipientChurch) return res.status(404).json({ error: "Church not found" });
+    if (!(await ensureChurchAcceptsGiving(recipientChurch.id, res))) return;
     if (member?.church_id && recipientChurch.id === member.church_id) {
       return res.status(400).json({ error: "Use the standard giving flow for your church." });
     }
@@ -13268,6 +14448,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
 
     const desiredStatus = flow === "prepared" ? "PREPARED" : "RECORDED";
     const pricing = buildCashFeeBreakdown(amountRaw);
+    const payerFields = buildMemberGivingPayerFields(member, "donor", anonymousGiving);
     const reference = makeCashReference();
     const itemNameRaw = `${recipientChurch.name} - ${fund.name} (Cash)`;
     const itemName = itemNameRaw
@@ -13285,16 +14466,16 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
         payer_name, payer_phone, payer_email, payer_type,
         channel, provider, provider_payment_id, m_payment_id, item_name,
         platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct,
-        source,
+        source, metadata,
         service_date, notes, cash_verified_by_admin,
         created_at, updated_at
       ) values (
         $1,$2,$3,'ZAR',$4,
         $5,$6,
-        $7,$8,$9,'donor',
+        $7,$8,$9,$22,
         $10,'cash',null,$11,$12,
         $13,$14,$15,$16,$17,$18,
-        $19,
+        $19,$23::jsonb,
         $20,$21,false,
         now(),now()
       ) returning *
@@ -13304,11 +14485,11 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
         fund.id,
         pricing.amount,
         desiredStatus,
-        member.full_name || "",
-        member.phone || "",
-        member.full_name || "",
-        member.phone || "",
-        member.email || null,
+        payerFields.memberName,
+        payerFields.memberPhone,
+        payerFields.payerName,
+        payerFields.payerPhone,
+        payerFields.payerEmail,
         channel,
         reference,
         itemName,
@@ -13321,6 +14502,14 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
         EXTERNAL_GIVING_SOURCE,
         serviceDate,
         notes,
+        payerFields.payerType,
+        JSON.stringify(buildMemberGivingMetadata(member, {
+          source: EXTERNAL_GIVING_SOURCE,
+          churchId: recipientChurch.id,
+          fundId: fund.id,
+          homeChurchId: member?.church_id || null,
+          payerType: payerFields.payerType,
+        }, anonymousGiving)),
       ]
     );
 
@@ -13334,7 +14523,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
       ) values (
         $1,$2,$3,
         $4,$5,$6,$7,$8,$9,$10,
-        $11,$12,$13,'donor',
+        $11,$12,$13,$16,
         $14,$15,'cash',null,now()
       ) returning id, reference, created_at
       `,
@@ -13349,27 +14538,30 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
         pricing.amountGross,
         pricing.superadminCutAmount,
         pricing.superadminCutPct,
-        member.full_name || "",
-        member.phone || "",
-        member.email || null,
+        payerFields.payerName,
+        payerFields.payerPhone,
+        payerFields.payerEmail,
         reference,
         channel,
+        payerFields.payerType,
       ]
     );
 
-    try {
-      await upsertChurchDonor({
-        churchId: recipientChurch.id,
-        payerName: member.full_name || "",
-        payerEmail: member.email || null,
-        payerPhone: member.phone || "",
-        amount: pricing.amount,
-        paymentIntentId: intent.id,
-        transactionId: txRow.id,
-        source: EXTERNAL_GIVING_SOURCE,
-      });
-    } catch (err) {
-      console.error("[external-giving] donor upsert failed", err?.message || err);
+    if (!anonymousGiving) {
+      try {
+        await upsertChurchDonor({
+          churchId: recipientChurch.id,
+          payerName: payerFields.payerName,
+          payerEmail: payerFields.payerEmail,
+          payerPhone: payerFields.payerPhone,
+          amount: pricing.amount,
+          paymentIntentId: intent.id,
+          transactionId: txRow.id,
+          source: EXTERNAL_GIVING_SOURCE,
+        });
+      } catch (err) {
+        console.error("[external-giving] donor upsert failed", err?.message || err);
+      }
     }
 
     try {
@@ -13383,12 +14575,13 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
       );
       const amount = toCurrencyNumber(pricing.amount || 0);
       const statusLabel = String(intent.status || "").toUpperCase() || "RECORDED";
+      const payerDisplayName = anonymousGiving ? ANONYMOUS_DONOR_NAME : member.full_name || "A donor";
       for (const staffMember of staff) {
         await createNotification({
           memberId: staffMember.id,
           type: "CASH_RECORDED",
           title: "External donor cash record",
-          body: `${member.full_name || "A donor"} recorded R ${amount.toFixed(2)} cash to ${fund.name} (${statusLabel}).`,
+          body: `${payerDisplayName} recorded R ${amount.toFixed(2)} cash to ${fund.name} (${statusLabel}).`,
           data: {
             paymentIntentId: intent.id,
             transactionId: txRow.id,
@@ -13398,7 +14591,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
             amount,
             status: statusLabel,
             provider: "cash",
-            payerType: "donor",
+            payerType: payerFields.payerType,
             source: EXTERNAL_GIVING_SOURCE,
             serviceDate,
             requiresAdminConfirmation: true,
@@ -13426,6 +14619,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
       serviceDate,
       notes: notes || null,
       source: EXTERNAL_GIVING_SOURCE,
+      anonymous: anonymousGiving,
       fund: { id: fund.id, code: fund.code, name: fund.name },
       church: { id: recipientChurch.id, name: recipientChurch.name, joinCode: recipientChurch.joinCode },
       createdAt: txRow.created_at,
@@ -13448,6 +14642,7 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
 
     const churchId = requireChurch(req, res);
     if (!churchId) return;
+    if (!(await ensureChurchAcceptsGiving(churchId, res))) return;
     const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
     if (!platformTierSupportsAdvancedFinance(platformFee?.tierCode)) {
       return res.status(403).json({
@@ -15311,6 +16506,68 @@ router.post(
       }
       console.error("[admin/section18a/certificates/:id/email] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/section18a/certificates/:certificateId/pdf",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireChurchPlusFinanceFeature,
+  async (req, res) => {
+    try {
+      const role = String(req.user?.role || "").toLowerCase();
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).send("Finance access is required.");
+      }
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const certificateId = String(req.params?.certificateId || "").trim();
+      if (!certificateId) return res.status(400).send("Missing certificate id.");
+
+      const row = await db.oneOrNone(
+        `
+        select
+          cert.id,
+          cert.tax_year as "taxYear",
+          cert.donor_name as "donorName",
+          cert.donor_email as "donorEmail",
+          cert.donor_phone as "donorPhone",
+          cert.total_amount as "totalAmount",
+          cert.giving_count as "givingCount",
+          cert.period_start as "periodStart",
+          cert.period_end as "periodEnd",
+          cert.certificate_number as "certificateNumber",
+          cert.status,
+          cert.issued_at as "issuedAt",
+          cert.voided_at as "voidedAt",
+          cert.void_reason as "voidReason",
+          c.name as "churchName",
+          s.legal_name as "legalName",
+          s.pbo_number as "pboNumber",
+          s.tax_reference as "taxReference",
+          s.registered_address as "registeredAddress",
+          s.signatory_name as "signatoryName",
+          s.signatory_title as "signatoryTitle"
+        from church_tax_certificates cert
+        join churches c on c.id = cert.church_id
+        left join church_tax_settings s on s.church_id = cert.church_id
+        where cert.id = $1 and cert.church_id = $2
+        `,
+        [certificateId, churchId]
+      );
+      if (!row) return res.status(404).send("Certificate not found.");
+
+      const pdf = await buildSection18aCertificatePdf(row);
+      const filename = `section-18a-${safeAdminPdfFilename(row.certificateNumber || certificateId)}.pdf`;
+      return sendInlinePdf(res, pdf, filename);
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).send("Section 18A certificates are not available yet. Run migrations and retry.");
+      }
+      console.error("[admin/section18a/certificates/:id/pdf] error", err?.message || err, err?.stack);
+      return res.status(500).send("Internal server error");
     }
   }
 );
@@ -20253,9 +21510,9 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
       return res.status(400).json({ error: "This event has ended." });
     }
     const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
-    if (!isTicketed) {
-      return res.status(400).json({ error: "This event does not require ticket payment. Use Register instead." });
-    }
+      if (!isTicketed) {
+        return res.status(400).json({ error: "This event does not require ticket payment. Use Register instead." });
+      }
 
     const existing = await db.oneOrNone(
       `
@@ -20314,6 +21571,7 @@ router.post("/church-life/events/:eventId/ticket-checkout", requireAuth, require
         }),
       });
     }
+    if (!(await ensureChurchAcceptsGiving(churchId, res))) return;
 
     const amount = toCurrencyNumber(unitPrice * quantity);
     if (!(Number.isFinite(amount) && amount > 0)) {
@@ -21557,6 +22815,7 @@ router.post("/public/church-life/events/:eventId/ticket-checkout", async (req, r
           };
         }
       }
+      await assertChurchAcceptsGiving(churchId, t);
 
       await assertChurchEventCapacityAvailable(churchId, eventId, event, { tx: t });
 
@@ -22255,15 +23514,19 @@ router.post("/church-life/volunteer-terms/:termId/accept", requireAuth, requireC
       return res.status(400).json({ error: "Volunteer term is not active." });
     }
 
-    const policy = current?.departmentPolicy && typeof current.departmentPolicy === "object" ? current.departmentPolicy : {};
+    const currentNormalized = normalizeVolunteerTermRow(current);
+    const policy =
+      currentNormalized?.departmentPolicy && typeof currentNormalized.departmentPolicy === "object"
+        ? currentNormalized.departmentPolicy
+        : {};
     const termsRequired = policy.memberTermsRequired === true;
     if (!termsRequired) {
-      return res.json({ ok: true, idempotent: true, volunteerTerm: normalizeVolunteerTermRow(current) });
+      return res.json({ ok: true, idempotent: true, volunteerTerm: currentNormalized });
     }
 
-    const existingDecision = normalizeVolunteerMemberTermsStatus(current?.memberTermsStatus, "PENDING");
+    const existingDecision = normalizeVolunteerMemberTermsStatus(currentNormalized?.memberTermsStatus, "PENDING");
     if (existingDecision === "ACCEPTED") {
-      return res.json({ ok: true, idempotent: true, volunteerTerm: normalizeVolunteerTermRow(current) });
+      return res.json({ ok: true, idempotent: true, volunteerTerm: currentNormalized });
     }
 
     const updated = await db.tx(async (t) => {
@@ -22329,15 +23592,19 @@ router.post("/church-life/volunteer-terms/:termId/decline", requireAuth, require
       return res.status(400).json({ error: "Volunteer term is not active." });
     }
 
-    const policy = current?.departmentPolicy && typeof current.departmentPolicy === "object" ? current.departmentPolicy : {};
+    const currentNormalized = normalizeVolunteerTermRow(current);
+    const policy =
+      currentNormalized?.departmentPolicy && typeof currentNormalized.departmentPolicy === "object"
+        ? currentNormalized.departmentPolicy
+        : {};
     const termsRequired = policy.memberTermsRequired === true;
     if (!termsRequired) {
-      return res.json({ ok: true, idempotent: true, volunteerTerm: normalizeVolunteerTermRow(current) });
+      return res.json({ ok: true, idempotent: true, volunteerTerm: currentNormalized });
     }
 
-    const existingDecision = normalizeVolunteerMemberTermsStatus(current?.memberTermsStatus, "PENDING");
+    const existingDecision = normalizeVolunteerMemberTermsStatus(currentNormalized?.memberTermsStatus, "PENDING");
     if (existingDecision === "DECLINED") {
-      return res.json({ ok: true, idempotent: true, volunteerTerm: normalizeVolunteerTermRow(current) });
+      return res.json({ ok: true, idempotent: true, volunteerTerm: currentNormalized });
     }
 
     const updated = await db.tx(async (t) => {
@@ -23183,7 +24450,7 @@ router.get(
       if (!churchId) return;
       const limit = parseChurchLifeLimit(req.query?.limit, 60, 200);
       const activeOnly = toBoolean(req.query?.activeOnly) === true || isKioskAccount(req.user);
-      const includeConnectGroups = !isKioskAccount(req.user) && toBoolean(req.query?.includeConnectGroups) !== false;
+      const includeConnectGroups = !isKioskAccount(req.user) && toBoolean(req.query?.includeConnectGroups) === true;
       const todayIsoDate = todayChurchLifeIsoDate();
       let campusId = null;
       try {
@@ -23795,6 +25062,7 @@ router.post(
       } else {
         return res.status(400).json({ error: "memberId/memberRef is required for member check-in." });
       }
+      if (givingCashRequested && !(await ensureChurchAcceptsGiving(churchId, res))) return;
       const baseNotes = String(req.body?.notes || "").trim();
       const givingNote = givingAlreadyDigital
         ? "Member told usher they already gave digitally today."
@@ -32589,6 +33857,115 @@ router.patch(
   }
 );
 
+router.delete(
+  "/admin/church-life/groups/:groupId",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("groups.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const groupId = String(req.params?.groupId || "").trim();
+      if (!UUID_REGEX.test(groupId)) return res.status(400).json({ error: "Invalid groupId" });
+
+      const force = toBoolean(req.query?.force) === true || toBoolean(req.body?.force) === true;
+      const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
+      const group = await findChurchGroupById(churchId, groupId);
+      if (!group) return res.status(404).json({ error: "Group not found." });
+
+      const linkedServiceRows = await db.manyOrNone(
+        `
+        select service_id::text as id
+        from church_group_meetings
+        where church_id = $1
+          and group_id = $2
+          and service_id is not null
+        `,
+        [churchId, groupId]
+      );
+      const linkedServiceIds = linkedServiceRows.map((row) => String(row?.id || "").trim()).filter(Boolean);
+      const usage = await db.one(
+        `
+        select
+          coalesce((select count(*)::int from church_group_members where church_id = $1 and group_id = $2), 0)::int as "groupMembers",
+          coalesce((select count(*)::int from church_group_meetings where church_id = $1 and group_id = $2), 0)::int as "groupMeetings",
+          coalesce((select count(*)::int from church_group_attendance where church_id = $1 and group_id = $2), 0)::int as "groupAttendance",
+          coalesce(array_length($3::uuid[], 1), 0)::int as "linkedServices",
+          coalesce((select count(*)::int from church_checkins where church_id = $1 and service_id = any($3::uuid[])), 0)::int as "memberCheckIns",
+          ${
+            hasChildrenCheckins
+              ? 'coalesce((select count(*)::int from church_children_checkins where church_id = $1 and service_id = any($3::uuid[])), 0)::int as "childrenCheckIns",'
+              : '0::int as "childrenCheckIns",'
+          }
+          coalesce((select count(*)::int from church_apologies where church_id = $1 and service_id = any($3::uuid[])), 0)::int as "apologies",
+          coalesce((select count(*)::int from church_attendance_records where church_id = $1 and service_id = any($3::uuid[])), 0)::int as "attendanceRows"
+        `,
+        [churchId, groupId, linkedServiceIds]
+      );
+
+      const dependentRows =
+        Number(usage?.groupMembers || 0) +
+        Number(usage?.groupMeetings || 0) +
+        Number(usage?.groupAttendance || 0) +
+        Number(usage?.linkedServices || 0) +
+        Number(usage?.memberCheckIns || 0) +
+        Number(usage?.childrenCheckIns || 0) +
+        Number(usage?.apologies || 0) +
+        Number(usage?.attendanceRows || 0);
+
+      if (dependentRows > 0 && !force) {
+        return res.status(409).json({
+          error: "Group has related members, meetings, attendance, or linked service data. Re-run with ?force=1 to delete it.",
+          code: "GROUP_HAS_ACTIVITY",
+          usage,
+        });
+      }
+
+      const deleted = await db.tx(async (t) => {
+        let deletedServices = 0;
+        if (linkedServiceIds.length) {
+          await t.none("delete from church_attendance_records where church_id = $1 and service_id = any($2::uuid[])", [
+            churchId,
+            linkedServiceIds,
+          ]);
+          const result = await t.result(
+            `
+            delete from church_services
+            where church_id = $1
+              and id = any($2::uuid[])
+              and coalesce(service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_CONNECT_GROUP_CATEGORY}'
+            `,
+            [churchId, linkedServiceIds]
+          );
+          deletedServices = Number(result?.rowCount || 0);
+        }
+        const result = await t.result("delete from church_groups where church_id = $1 and id = $2", [churchId, groupId]);
+        return { groups: Number(result?.rowCount || 0), services: deletedServices };
+      });
+
+      return res.json({
+        ok: true,
+        deleted: {
+          groupId,
+          groupName: group.name || null,
+          linkedServiceIds,
+          linkedServices: deleted.services,
+          force,
+          usage,
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church CRM groups are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/groups] delete error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 router.get(
   "/admin/church-life/groups/member-options",
   requireChurchLifeStaff,
@@ -36509,6 +37886,7 @@ async function createAdminManualGivingRecord(client, {
   if (!fund?.id || !church?.id) {
     throw Object.assign(new Error("Church or fund not found."), { status: 404 });
   }
+  await assertChurchAcceptsGiving(churchId, client);
   if (!fund.active) {
     throw Object.assign(new Error("Fund is inactive."), { status: 400 });
   }
@@ -36773,6 +38151,7 @@ router.post(
     try {
       const churchId = resolveChurchId(req, res, "me");
       if (!churchId) return;
+      if (!(await ensureChurchAcceptsGiving(churchId, res))) return;
 
       const role = normalizeChurchStaffRole(req.user?.role);
       if (!DONOR_ADMIN_ROLES.has(role)) {
@@ -37335,7 +38714,10 @@ router.post(
         return res.status(400).json({ error: "Only PDF statement parsing is handled by this endpoint." });
       }
 
-      const payload = decodeBase64Payload(req.body?.fileBase64);
+      const payload = decodeBase64PayloadStrict(req.body?.fileBase64);
+      if (!payload) {
+        return res.status(400).json({ error: "PDF file payload is not valid base64." });
+      }
       if (!payload.length) {
         return res.status(400).json({ error: "PDF file payload is empty." });
       }
@@ -37571,6 +38953,18 @@ router.post(
       if (!rows.length) {
         return res.status(400).json({ error: "Statement rows are required." });
       }
+      const importsGivingRows = rows.some((rawRow) => {
+        const importType = typeof rawRow?.importType === "string" ? rawRow.importType.trim().toUpperCase().slice(0, 80) : "";
+        const reviewStatus = typeof rawRow?.reviewStatus === "string" ? rawRow.reviewStatus.trim().toUpperCase().slice(0, 40) : "";
+        const skipReason = typeof rawRow?.skipReason === "string" ? rawRow.skipReason.trim().toUpperCase().slice(0, 80) : "";
+        const skipImport =
+          rawRow?.skipImport === true ||
+          skipReason === "PAYSTACK_SETTLEMENT" ||
+          reviewStatus !== "READY" ||
+          !STATEMENT_IMPORT_READY_TYPES.has(importType);
+        return !skipImport && importType === "GIVING_INCOME" && toCurrencyNumber(rawRow?.incomeAmount) > 0;
+      });
+      if (importsGivingRows && !(await ensureChurchAcceptsGiving(churchId, res))) return;
 
       const activeFunds = await db.any(
         `select id, code, name, active from funds where church_id=$1 and coalesce(active, true) = true`,
@@ -38303,7 +39697,9 @@ function normalizePayrollEmployeeRow(row = {}) {
     dateOfBirth: row.dateOfBirth || null,
     email: row.email || "",
     phone: row.phone || "",
-    roleTitle: row.roleTitle || "",
+    memberRole: normalizeChurchStaffRole(row.memberRole || "") || "",
+    roleTitle: resolvePayrollRoleTitle(row.roleTitle, row.memberRole),
+    storedRoleTitle: row.roleTitle || "",
     payType: row.payType || "MONTHLY",
     baseSalary: Number(row.baseSalary || 0),
     bankName: row.bankName || "",
@@ -38419,6 +39815,52 @@ function normalizePayrollText(value, max = 180) {
   return String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
+const PAYROLL_MEMBER_ROLE_LABELS = Object.freeze({
+  super: "Super",
+  admin: "Admin",
+  accountant: "Account",
+  finance: "Finance",
+  pastor: "Pastor",
+  kids_team: "Kids Team",
+  connect_group_leader: "Connect Group Leader",
+  comms: "Comms",
+  volunteer: "Volunteer",
+  usher: "Usher",
+  teacher: "Teacher",
+  prayer_team_lead: "Prayer Team Lead",
+  member: "Member",
+});
+
+function normalizePayrollRoleTitleToken(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+const PAYROLL_APP_ROLE_TITLE_TOKENS = new Set(
+  Object.entries(PAYROLL_MEMBER_ROLE_LABELS)
+    .flatMap(([value, label]) => [value, label])
+    .map(normalizePayrollRoleTitleToken)
+    .filter(Boolean)
+);
+
+function labelPayrollMemberRole(role) {
+  const normalizedRole = normalizeChurchStaffRole(role || "member");
+  return PAYROLL_MEMBER_ROLE_LABELS[normalizedRole] || "";
+}
+
+function resolvePayrollRoleTitle(roleTitle, memberRole) {
+  const savedTitle = normalizePayrollText(roleTitle, 160);
+  const linkedMemberRoleLabel = labelPayrollMemberRole(memberRole);
+  if (!linkedMemberRoleLabel) return savedTitle;
+  if (!savedTitle) return linkedMemberRoleLabel;
+  return PAYROLL_APP_ROLE_TITLE_TOKENS.has(normalizePayrollRoleTitleToken(savedTitle))
+    ? linkedMemberRoleLabel
+    : savedTitle;
+}
+
 async function loadPayrollRunWithItems(runId, churchId, client = db) {
   const run = await client.oneOrNone(
     `
@@ -38483,6 +39925,103 @@ async function loadPayrollRunWithItems(runId, churchId, client = db) {
     [runId, churchId]
   );
   return normalizePayrollRunRow(run, items);
+}
+
+async function loadPayrollPayslipPrintData(churchId, runId, itemId) {
+  const church = await db.oneOrNone(
+    `
+    select
+      name,
+      logo_url as "logoUrl",
+      address_line1 as "addressLine1",
+      address_line2 as "addressLine2",
+      city,
+      province,
+      postal_code as "postalCode",
+      country,
+      contact_name as "contactName",
+      contact_phone as "contactPhone",
+      contact_email as "contactEmail",
+      pastor_full_name as "pastorFullName",
+      pastor_phone as "pastorPhone",
+      pastor_email as "pastorEmail",
+      join_code as "joinCode"
+    from churches
+    where id=$1
+    `,
+    [churchId]
+  );
+  const run = await loadPayrollRunWithItems(runId, churchId);
+  if (!run) return { errorStatus: 404, errorMessage: "Payroll run was not found." };
+  const item = run.items.find((row) => row.id === itemId);
+  if (!item) return { errorStatus: 404, errorMessage: "Payslip was not found." };
+  const employee = item.employeeId
+    ? await db.oneOrNone(
+        `
+        select
+          e.member_id as "memberId",
+          e.employee_number as "employeeNumber",
+          e.full_name as "fullName",
+          e.email,
+          e.phone,
+          e.role_title as "roleTitle",
+          e.pay_type as "payType",
+          e.base_salary as "baseSalary",
+          e.id_number as "idNumber",
+          e.date_of_birth as "dateOfBirth",
+          e.tax_number as "taxNumber",
+          e.uif_number as "uifNumber",
+          e.bank_name as "bankName",
+          e.bank_account_holder as "bankAccountHolder",
+          e.bank_account_number as "bankAccountNumber",
+          e.bank_branch_code as "bankBranchCode",
+          e.bank_account_type as "bankAccountType",
+          e.bank_account_last4 as "bankAccountLast4",
+          e.paye_exempt as "payeExempt",
+          e.uif_exempt as "uifExempt",
+          e.sdl_exempt as "sdlExempt",
+          e.medical_dependants as "medicalDependants",
+          e.retirement_employee as "retirementEmployee",
+          e.status,
+          e.start_date as "startDate",
+          e.end_date as "endDate",
+          p.address_line1 as "addressLine1",
+          p.address_line2 as "addressLine2",
+          p.suburb,
+          p.city,
+          p.province,
+          p.postal_code as "postalCode",
+          p.country
+        from church_payroll_employees e
+        left join church_member_profiles p on p.member_pk = e.member_id and p.church_id = e.church_id
+        where e.id=$1 and e.church_id=$2
+        `,
+        [item.employeeId, churchId]
+      )
+    : null;
+  const employerAddress = payrollPrintJoin([
+    church?.addressLine1,
+    church?.addressLine2,
+    church?.city,
+    church?.province,
+    church?.postalCode,
+    church?.country,
+  ]);
+  const employerContact = payrollPrintJoin([
+    church?.contactName || church?.pastorFullName,
+    church?.contactPhone || church?.pastorPhone,
+    church?.contactEmail || church?.pastorEmail,
+  ]);
+  const employeeAddress = payrollPrintJoin([
+    employee?.addressLine1,
+    employee?.addressLine2,
+    employee?.suburb,
+    employee?.city,
+    employee?.province,
+    employee?.postalCode,
+    employee?.country,
+  ]);
+  return { church, run, item, employee, employerAddress, employerContact, employeeAddress };
 }
 
 router.get(
@@ -38599,39 +40138,41 @@ router.get(
       const employees = await db.manyOrNone(
         `
         select
-          id,
-          member_id as "memberId",
-          employee_number as "employeeNumber",
-          full_name as "fullName",
-          id_number as "idNumber",
-          date_of_birth as "dateOfBirth",
-          email,
-          phone,
-          role_title as "roleTitle",
-          pay_type as "payType",
-          base_salary as "baseSalary",
-          bank_name as "bankName",
-          bank_account_holder as "bankAccountHolder",
-          bank_account_number as "bankAccountNumber",
-          bank_branch_code as "bankBranchCode",
-          bank_account_type as "bankAccountType",
-          bank_account_last4 as "bankAccountLast4",
-          tax_number as "taxNumber",
-          uif_number as "uifNumber",
-          paye_exempt as "payeExempt",
-          uif_exempt as "uifExempt",
-          sdl_exempt as "sdlExempt",
-          medical_dependants as "medicalDependants",
-          retirement_employee as "retirementEmployee",
-          status,
-          start_date as "startDate",
-          end_date as "endDate",
-          notes,
-          created_at as "createdAt",
-          updated_at as "updatedAt"
-        from church_payroll_employees
-        where church_id = $1
-        order by status asc, full_name asc
+          e.id,
+          e.member_id as "memberId",
+          e.employee_number as "employeeNumber",
+          e.full_name as "fullName",
+          e.id_number as "idNumber",
+          e.date_of_birth as "dateOfBirth",
+          e.email,
+          e.phone,
+          e.role_title as "roleTitle",
+          lower(coalesce(m.role, '')) as "memberRole",
+          e.pay_type as "payType",
+          e.base_salary as "baseSalary",
+          e.bank_name as "bankName",
+          e.bank_account_holder as "bankAccountHolder",
+          e.bank_account_number as "bankAccountNumber",
+          e.bank_branch_code as "bankBranchCode",
+          e.bank_account_type as "bankAccountType",
+          e.bank_account_last4 as "bankAccountLast4",
+          e.tax_number as "taxNumber",
+          e.uif_number as "uifNumber",
+          e.paye_exempt as "payeExempt",
+          e.uif_exempt as "uifExempt",
+          e.sdl_exempt as "sdlExempt",
+          e.medical_dependants as "medicalDependants",
+          e.retirement_employee as "retirementEmployee",
+          e.status,
+          e.start_date as "startDate",
+          e.end_date as "endDate",
+          e.notes,
+          e.created_at as "createdAt",
+          e.updated_at as "updatedAt"
+        from church_payroll_employees e
+        left join members m on m.id = e.member_id and m.church_id = e.church_id
+        where e.church_id = $1
+        order by e.status asc, e.full_name asc
         `,
         [churchId]
       );
@@ -38916,19 +40457,21 @@ router.post(
         const activeEmployees = await db.manyOrNone(
           `
           select
-            id as "employeeId",
-            full_name as "employeeName",
-            role_title as "roleTitle",
-            base_salary as "grossPay",
-            date_of_birth as "dateOfBirth",
-            paye_exempt as "payeExempt",
-            uif_exempt as "uifExempt",
-            sdl_exempt as "sdlExempt",
-            medical_dependants as "medicalDependants",
-            retirement_employee as "retirementEmployee"
-          from church_payroll_employees
-          where church_id=$1 and status='ACTIVE' and base_salary > 0
-          order by full_name asc
+            e.id as "employeeId",
+            e.full_name as "employeeName",
+            e.role_title as "roleTitle",
+            lower(coalesce(m.role, '')) as "memberRole",
+            e.base_salary as "grossPay",
+            e.date_of_birth as "dateOfBirth",
+            e.paye_exempt as "payeExempt",
+            e.uif_exempt as "uifExempt",
+            e.sdl_exempt as "sdlExempt",
+            e.medical_dependants as "medicalDependants",
+            e.retirement_employee as "retirementEmployee"
+          from church_payroll_employees e
+          left join members m on m.id = e.member_id and m.church_id = e.church_id
+          where e.church_id=$1 and e.status='ACTIVE' and e.base_salary > 0
+          order by e.full_name asc
           `,
           [churchId]
         );
@@ -38942,7 +40485,7 @@ router.post(
         return {
           employeeId: UUID_REGEX.test(String(item?.employeeId || "").trim()) ? String(item.employeeId).trim() : null,
           employeeName: normalizePayrollText(item?.employeeName || item?.fullName, 180),
-          roleTitle: normalizePayrollText(item?.roleTitle, 160),
+          roleTitle: resolvePayrollRoleTitle(item?.roleTitle, item?.memberRole),
           dateOfBirth: item?.dateOfBirth || null,
           payeExempt: item?.payeExempt === true,
           uifExempt: item?.uifExempt === true,
@@ -39175,6 +40718,36 @@ router.patch(
 );
 
 router.get(
+  "/admin/payroll/runs/:runId/payslips/:itemId/pdf",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const runId = String(req.params?.runId || "").trim();
+      const itemId = String(req.params?.itemId || "").trim();
+      if (!UUID_REGEX.test(runId) || !UUID_REGEX.test(itemId)) return res.status(400).send("Invalid payslip.");
+      const payslip = await loadPayrollPayslipPrintData(churchId, runId, itemId);
+      if (payslip?.errorStatus) return res.status(payslip.errorStatus).send(payslip.errorMessage);
+      const pdf = await buildPayrollPayslipPdf(payslip);
+      const employeeSlug = safePayrollPdfFilename(payslip.item?.employeeName || "employee");
+      const dateSlug = safePayrollPdfFilename(formatDateIsoLike(payslip.run?.payDate) || payslip.run?.id || "payroll");
+      const filename = `payslip-${employeeSlug}-${dateSlug}.pdf`;
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Length", String(pdf.length));
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+      return res.send(pdf);
+    } catch (err) {
+      console.error("[admin/payroll/payslip] pdf error", err?.message || err, err?.stack);
+      return res.status(500).send("Could not render payslip PDF.");
+    }
+  }
+);
+
+router.get(
   "/admin/payroll/runs/:runId/payslips/:itemId/print",
   requireAdmin,
   requireAdminPortalTabsAny("payroll"),
@@ -39186,42 +40759,99 @@ router.get(
       const runId = String(req.params?.runId || "").trim();
       const itemId = String(req.params?.itemId || "").trim();
       if (!UUID_REGEX.test(runId) || !UUID_REGEX.test(itemId)) return res.status(400).send("Invalid payslip.");
-      const church = await db.oneOrNone(`select name from churches where id=$1`, [churchId]);
-      const run = await loadPayrollRunWithItems(runId, churchId);
-      if (!run) return res.status(404).send("Payroll run was not found.");
-      const item = run.items.find((row) => row.id === itemId);
-      if (!item) return res.status(404).send("Payslip was not found.");
+      const payslip = await loadPayrollPayslipPrintData(churchId, runId, itemId);
+      if (payslip?.errorStatus) return res.status(payslip.errorStatus).send(payslip.errorMessage);
+      const { church, run, item, employee, employerAddress, employerContact, employeeAddress } = payslip;
       const autoprint = ["1", "true", "yes"].includes(String(req.query.autoprint || "").toLowerCase());
+      const logoHtml = church?.logoUrl
+        ? `<img class="brand-logo" src="${escapeHtml(church.logoUrl)}" alt="${escapeHtml(church.name || "Employer")} logo" />`
+        : "";
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       return res.send(`<!doctype html>
 <html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Payslip - ${escapeHtml(item.employeeName)}</title>
 <style>
-body{font-family:Inter,Arial,sans-serif;margin:0;background:#f7f7f5;color:#111}.sheet{max-width:820px;margin:32px auto;background:#fff;border:1px solid #ddd;border-radius:18px;padding:32px}.head{display:flex;justify-content:space-between;gap:24px;border-bottom:1px solid #eee;padding-bottom:18px}.k{color:#777;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.v{font-weight:800}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0}.box{border:1px solid #eee;border-radius:14px;padding:14px}.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}.total{border:1px solid #ddd;border-radius:14px;padding:16px}.total strong{display:block;font-size:22px}.line{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:9px 0}.note{margin-top:20px;color:#666;font-size:12px}@media print{body{background:#fff}.sheet{margin:0;max-width:none;border:0;border-radius:0}}</style>
+body{font-family:Inter,Arial,sans-serif;margin:0;background:#f7f7f5;color:#111}.sheet{max-width:980px;margin:28px auto;background:#fff;border:1px solid #ddd;border-radius:18px;padding:30px}.head{display:flex;justify-content:space-between;gap:24px;border-bottom:1px solid #eee;padding-bottom:18px}.brand{display:flex;gap:14px;align-items:flex-start}.brand-logo{width:120px;max-height:60px;object-fit:contain}.k{color:#777;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.v{font-weight:800}.small{color:#666;font-size:12px;line-height:1.45}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}.totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.box,.total{border:1px solid #e6e6e6;border-radius:14px;padding:14px;break-inside:avoid}.box h2{font-size:13px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.08em}.total strong{display:block;font-size:21px}.line{display:flex;justify-content:space-between;gap:18px;border-bottom:1px solid #eee;padding:8px 0;font-size:13px}.line span{color:#555}.line strong{text-align:right;overflow-wrap:anywhere}.note{margin-top:16px;color:#666;font-size:12px;line-height:1.5}.signature{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:22px}.sig-line{border-top:1px solid #999;padding-top:8px;color:#555;font-size:12px}@media(max-width:760px){.grid,.totals,.signature{grid-template-columns:1fr}.head{display:block}.brand{margin-bottom:18px}}@media print{body{background:#fff}.sheet{margin:0;max-width:none;border:0;border-radius:0}.box,.total{break-inside:avoid}}</style>
 </head><body><main class="sheet">
-<div class="head"><div><div class="k">Payslip</div><h1>${escapeHtml(church?.name || "Church")}</h1></div><div><div class="k">Pay date</div><div class="v">${escapeHtml(formatDateIsoLike(run.payDate))}</div></div></div>
+<div class="head"><div class="brand">${logoHtml}<div><div class="k">Payslip</div><h1>${escapeHtml(church?.name || "Church")}</h1><div class="small">${escapeHtml(employerAddress || employerContact || "Employer details can be completed in church setup.")}</div></div></div><div><div class="k">Pay date</div><div class="v">${escapeHtml(formatDateIsoLike(run.payDate))}</div><div class="small">Tax year ${escapeHtml(String(run.taxYear || ""))}</div></div></div>
 <div class="grid">
-<div class="box"><div class="k">Employee</div><div class="v">${escapeHtml(item.employeeName)}</div><div>${escapeHtml(item.roleTitle || "")}</div></div>
-<div class="box"><div class="k">Period</div><div class="v">${escapeHtml(formatDateIsoLike(run.periodStart))} - ${escapeHtml(formatDateIsoLike(run.periodEnd))}</div><div>${escapeHtml(run.title || "")}</div></div>
+<section class="box"><h2>Employer details</h2>
+${payrollPrintLine("Employer", church?.name)}
+${payrollPrintLine("Join code", church?.joinCode)}
+${payrollPrintLine("Address", employerAddress)}
+${payrollPrintLine("Contact", employerContact)}
+</section>
+<section class="box"><h2>Payroll period</h2>
+${payrollPrintLine("Run", run.title)}
+${payrollPrintLine("Status", run.status)}
+${payrollPrintLine("Period start", formatDateIsoLike(run.periodStart))}
+${payrollPrintLine("Period end", formatDateIsoLike(run.periodEnd))}
+</section>
+</div>
+<div class="grid">
+<section class="box"><h2>Employee details</h2>
+${payrollPrintLine("Employee", item.employeeName)}
+${payrollPrintLine("Employee no.", employee?.employeeNumber)}
+${payrollPrintLine("Role / title", employee?.roleTitle || item.roleTitle)}
+${payrollPrintLine("Email", employee?.email)}
+${payrollPrintLine("Phone", employee?.phone)}
+${payrollPrintLine("Address", employeeAddress)}
+${payrollPrintLine("ID number", employee?.idNumber)}
+${payrollPrintLine("Date of birth", formatDateIsoLike(employee?.dateOfBirth))}
+${payrollPrintLine("Tax number", employee?.taxNumber)}
+${payrollPrintLine("UIF number", employee?.uifNumber)}
+</section>
+<section class="box"><h2>Employment and bank</h2>
+${payrollPrintLine("Pay type", payrollPayTypeLabel(employee?.payType))}
+${payrollPrintLine("Base payroll amount", formatMoneyZar(employee?.baseSalary || item.grossPay))}
+${payrollPrintLine("Start date", formatDateIsoLike(employee?.startDate))}
+${payrollPrintLine("End date", formatDateIsoLike(employee?.endDate))}
+${payrollPrintLine("Employee status", employee?.status)}
+${payrollPrintLine("Bank", employee?.bankName)}
+${payrollPrintLine("Account holder", employee?.bankAccountHolder)}
+${payrollPrintLine("Account type", employee?.bankAccountType)}
+${payrollPrintLine("Branch code", employee?.bankBranchCode)}
+${payrollPrintLine("Account", maskPayrollBankAccount(employee?.bankAccountNumber, employee?.bankAccountLast4))}
+</section>
 </div>
 <div class="totals">
 <div class="total"><div class="k">Gross pay</div><strong>${escapeHtml(formatMoneyZar(item.grossPay))}</strong></div>
-<div class="total"><div class="k">PAYE + UIF + deductions</div><strong>${escapeHtml(formatMoneyZar(item.deductions))}</strong></div>
+<div class="total"><div class="k">Taxable pay</div><strong>${escapeHtml(formatMoneyZar(item.taxablePay))}</strong></div>
+<div class="total"><div class="k">Deductions</div><strong>${escapeHtml(formatMoneyZar(item.deductions))}</strong></div>
 <div class="total"><div class="k">Net pay</div><strong>${escapeHtml(formatMoneyZar(item.netPay))}</strong></div>
 </div>
 <div class="grid">
-<div class="box"><div class="k">Employee deductions</div>
+<section class="box"><h2>Earnings and tax basis</h2>
+${payrollPrintLine("Gross pay", formatMoneyZar(item.grossPay))}
+${payrollPrintLine("Benefits", formatMoneyZar(item.benefits))}
+${payrollPrintLine("Retirement deduction used for tax", formatMoneyZar(employee?.retirementEmployee || 0))}
+${payrollPrintLine("Taxable pay", formatMoneyZar(item.taxablePay))}
+${payrollPrintLine("Annualised taxable pay", formatMoneyZar(item.annualizedTaxablePay))}
+${payrollPrintLine("Annualised tax after rebates", formatMoneyZar(item.annualizedTax))}
+</section>
+<section class="box"><h2>Employee deductions</h2>
 <div class="line"><span>PAYE (${escapeHtml(item.payeSourceCode)})</span><strong>${escapeHtml(formatMoneyZar(item.paye))}</strong></div>
 <div class="line"><span>UIF (${escapeHtml(item.uifSourceCode)})</span><strong>${escapeHtml(formatMoneyZar(item.employeeUif))}</strong></div>
 <div class="line"><span>Other deductions</span><strong>${escapeHtml(formatMoneyZar(Math.max(0, item.deductions - item.paye - item.employeeUif)))}</strong></div>
+${payrollPrintLine("PAYE exempt", payrollPrintYesNo(employee?.payeExempt))}
+${payrollPrintLine("UIF exempt", payrollPrintYesNo(employee?.uifExempt))}
+</section>
 </div>
-<div class="box"><div class="k">Employer statutory cost</div>
+<div class="grid">
+<section class="box"><h2>Employer statutory cost</h2>
 <div class="line"><span>Employer UIF</span><strong>${escapeHtml(formatMoneyZar(item.employerUif))}</strong></div>
 <div class="line"><span>SDL</span><strong>${escapeHtml(formatMoneyZar(item.sdl))}</strong></div>
 <div class="line"><span>Total employer cost</span><strong>${escapeHtml(formatMoneyZar(item.employerCost))}</strong></div>
+${payrollPrintLine("SDL exempt", payrollPrintYesNo(employee?.sdlExempt))}
+</section>
+<section class="box"><h2>Notes</h2>
+${payrollPrintLine("Statutory note", item.statutoryNotes)}
+${payrollPrintLine("Medical dependants", employee?.medicalDependants)}
+${payrollPrintLine("Payslip item note", item.notes)}
+</section>
 </div>
-</div>
-<p class="note">${escapeHtml(item.notes || "Generated by Churpay payroll.")}</p>
+<p class="note">Generated by Churpay payroll. Review PAYE, UIF, SDL and EMP201 submissions with the employer's accountant before filing.</p>
+<div class="signature"><div class="sig-line">Employee acknowledgement</div><div class="sig-line">Employer / payroll approval</div></div>
 </main><script>if(${JSON.stringify(autoprint)})setTimeout(()=>{try{window.print()}catch(e){}},250)</script></body></html>`);
     } catch (err) {
       console.error("[admin/payroll/payslip] print error", err?.message || err, err?.stack);
@@ -39510,6 +41140,30 @@ router.get(
 );
 
 router.get(
+  "/admin/payroll/tax-certificates/:certificateId/pdf",
+  requireAdmin,
+  requireAdminPortalTabsAny("payroll"),
+  requirePayrollFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const certificateId = String(req.params?.certificateId || "").trim();
+      if (!UUID_REGEX.test(certificateId)) return res.status(400).send("Invalid certificate.");
+      const church = await db.oneOrNone(`select name from churches where id=$1`, [churchId]);
+      const cert = await db.oneOrNone(`select * from church_payroll_tax_certificates where id=$1 and church_id=$2`, [certificateId, churchId]);
+      if (!cert) return res.status(404).send("Certificate was not found.");
+      const pdf = await buildPayrollTaxCertificatePdf({ church, cert });
+      const filename = `payroll-tax-certificate-${safeAdminPdfFilename(cert.certificate_number || cert.employee_name || certificateId)}.pdf`;
+      return sendInlinePdf(res, pdf, filename);
+    } catch (err) {
+      console.error("[admin/payroll/tax-certificates] pdf error", err?.message || err, err?.stack);
+      return res.status(500).send("Could not render certificate PDF.");
+    }
+  }
+);
+
+router.get(
   "/admin/payroll/tax-certificates/:certificateId/print",
   requireAdmin,
   requireAdminPortalTabsAny("payroll"),
@@ -39793,7 +41447,8 @@ router.post(
 
       const mimeType = normalizeExpenseReceiptMime(req.body?.mimeType, req.body?.fileBase64);
       if (!mimeType) return res.status(400).json({ error: "Upload a PDF, PNG, JPG, or WebP receipt." });
-      const document = decodeBase64Payload(req.body?.fileBase64);
+      const document = decodeBase64PayloadStrict(req.body?.fileBase64);
+      if (!document) return res.status(400).json({ error: "Receipt file payload is not valid base64." });
       if (!document.length) return res.status(400).json({ error: "Receipt file is required." });
       if (document.length > EXPENSE_RECEIPT_MAX_BYTES) {
         return res.status(400).json({ error: `Receipt is too large. Use a file smaller than ${Math.round(EXPENSE_RECEIPT_MAX_BYTES / 1024 / 1024)}MB.` });
@@ -40800,6 +42455,35 @@ router.get(
 );
 
 router.get(
+  "/admin/reports/annual-summary/pdf",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const church = await db.oneOrNone(`select id, name, join_code from churches where id=$1`, [churchId]);
+      const data = await loadAdminAnnualSummaryData(churchId, req.query?.year);
+      const pdf = await buildAnnualFinanceReportPdf({
+        church,
+        year: data.year,
+        months: data.months,
+        summary: data.summary,
+      });
+      const filename = `annual-finance-report-${data.year}-${safeAdminPdfFilename(church?.name, "church")}.pdf`;
+      return sendInlinePdf(res, pdf, filename);
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).send("Annual finance summary is not available yet. Run migrations and retry.");
+      }
+      console.error("[admin/reports/annual-summary/pdf] error", err?.message || err, err?.stack);
+      return res.status(500).send("Could not render annual finance report PDF.");
+    }
+  }
+);
+
+router.get(
   "/admin/expense-audit-logs",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
@@ -41566,8 +43250,8 @@ router.get(
         pi.cash_verification_note as "cashVerificationNote",
         t.created_at as "createdAt",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
-        coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
-        coalesce(pi.payer_email, null) as "memberEmail",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
         ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
@@ -41699,8 +43383,8 @@ router.get(
         pi.cash_verification_note as "cashVerificationNote",
         pi.created_at as "createdAt",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
-        coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
-        coalesce(pi.payer_email, null) as "memberEmail",
+        case when lower(coalesce(pi.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+        case when lower(coalesce(pi.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
         ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
@@ -41791,8 +43475,8 @@ router.get(
         pi.service_date as "serviceDate",
         t.created_at as "createdAt",
         coalesce(pi.payer_name, pi.member_name) as "memberName",
-        coalesce(pi.payer_phone, pi.member_phone) as "memberPhone",
-        coalesce(pi.payer_email, null) as "memberEmail",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+        case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail",
         coalesce(pi.payer_type, 'member') as "payerType",
         ${PI_SOURCE_TEXT_SQL} as "paymentSource",
         pi.on_behalf_of_member_id as "onBehalfOfMemberId",
@@ -42082,6 +43766,41 @@ router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("
   }
 });
 
+router.get("/admin/statements/pdf", requireStaff, requireAdminPortalTabsAny("statements"), async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+
+    const maxRows = Math.min(Math.max(Number(req.query.limit || 20000), 1), 50000);
+    const fundId = req.query.fundId || null;
+    const channel = req.query.channel || null;
+    const status = req.query.status || null;
+    const search = req.query.search || null;
+    const allStatuses = ["1", "true", "yes", "all"].includes(String(req.query.allStatuses || "").toLowerCase());
+    const fromIso = typeof req.query.from === "string" && req.query.from.trim() ? req.query.from.trim() : startOfUtcMonthIsoDate();
+    const toIso = typeof req.query.to === "string" && req.query.to.trim() ? req.query.to.trim() : todayUtcIsoDate();
+
+    const church = await db.oneOrNone(`select id, name, join_code from churches where id=$1`, [churchId]);
+    const data = await loadAdminStatementData({
+      churchId,
+      fundId,
+      channel,
+      status,
+      search,
+      allStatuses,
+      fromIso,
+      toIso,
+      maxRows,
+    });
+    const pdf = await buildStatementPdf({ church, data, fromIso, toIso, maxRows, allStatuses, status });
+    const filename = `statement-${fromIso}-to-${toIso}-${safeAdminPdfFilename(church?.name, "church")}.pdf`;
+    return sendInlinePdf(res, pdf, filename);
+  } catch (err) {
+    console.error("[admin/statements/pdf] error", err?.message || err, err?.stack);
+    res.status(500).send("Could not render statement PDF.");
+  }
+});
+
 router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("statements"), async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -42148,7 +43867,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(title)}</title>
   <style>
-    :root { --bg: #ffffff; --text: #0f172a; --muted: #475569; --line: #dbe4f0; --brand: #0ea5b7; --soft: #f8fbfd; }
+    :root { --bg: #ffffff; --text: #111111; --muted: #5f7189; --line: #dbe4f0; --brand: #09a895; --soft: #f8fbfd; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); }
     .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 40px; }
@@ -42175,7 +43894,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
     .table-scroll table { min-width: 680px; }
     .table-scroll.tx table { min-width: 1220px; }
     .pill { display:inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; }
-    .pill.ok { border-color: rgba(14,165,183,.35); background: rgba(14,165,183,.10); color: #0b4b57; }
+    .pill.ok { border-color: rgba(9, 168, 149, .35); background: rgba(9, 168, 149, .10); color: #0b4b57; }
     .pill.warn { border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.12); color: #7c2d12; }
     .section { margin-top: 16px; }
     .section h3 { margin: 0 0 10px; font-size: 14px; }
@@ -43162,6 +44881,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
 router.post("/cash-givings", requireAuth, async (req, res) => {
   try {
     let { fundId, amount, flow, serviceDate, notes, channel = "app" } = req.body || {};
+    const anonymousGiving = readAnonymousGiving(req.body);
 
     const amt = Number(amount);
     if (!Number.isFinite(amt) || amt <= 0) {
@@ -43181,11 +44901,12 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
     const isoServiceDate =
       typeof serviceDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(serviceDate.trim())
         ? serviceDate.trim()
-        : nextSundayIsoDate();
+        : currentOrNextSundayIsoDate();
 
     const member = await loadMember(req.user.id);
     if (!member.church_id) return res.status(400).json({ error: "Join a church first" });
     const churchId = member.church_id;
+    if (!(await ensureChurchAcceptsGiving(churchId, res))) return;
 
     let fund, church;
     try {
@@ -43201,6 +44922,7 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
     }
 
     const pricing = buildCashFeeBreakdown(amt);
+    const payerFields = buildMemberGivingPayerFields(member, "member", anonymousGiving);
     const reference = makeCashReference();
     const itemNameRaw = `${church.name} - ${fund.name} (Cash)`;
     const itemName = itemNameRaw
@@ -43215,9 +44937,9 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
       insert into payment_intents
         (church_id, fund_id, amount, currency, status, provider, member_name, member_phone, payer_name, payer_phone, payer_type, channel, item_name, m_payment_id,
          platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct,
-         service_date, notes, cash_verified_by_admin)
+         service_date, notes, cash_verified_by_admin, metadata)
       values
-        ($1,$2,$3,'ZAR',$4,'cash',$5,$6,$7,$8,'member',$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,false)
+        ($1,$2,$3,'ZAR',$4,'cash',$5,$6,$7,$8,$20,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,false,$21::jsonb)
       returning *
       `,
       [
@@ -43225,10 +44947,10 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
         fundId,
         pricing.amount,
         desiredStatus,
-        member.full_name || "",
-        member.phone || "",
-        member.full_name || "",
-        member.phone || "",
+        payerFields.memberName,
+        payerFields.memberPhone,
+        payerFields.payerName,
+        payerFields.payerPhone,
         channel || "app",
         itemName,
         reference,
@@ -43240,6 +44962,13 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
         pricing.superadminCutPct,
         isoServiceDate,
         notes,
+        payerFields.payerType,
+        JSON.stringify(buildMemberGivingMetadata(member, {
+          source: "CASH",
+          churchId,
+          fundId,
+          payerType: payerFields.payerType,
+        }, anonymousGiving)),
       ]
     );
 
@@ -43253,7 +44982,7 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
       ) values (
         $1,$2,$3,
         $4,$5,$6,$7,$8,$9,$10,
-        $11,$12,$13,'member',
+        $11,$12,$13,$16,
         $14,$15,'cash',null,now()
       ) returning id, reference, created_at
       `,
@@ -43268,11 +44997,12 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
         pricing.amountGross,
         pricing.superadminCutAmount,
         pricing.superadminCutPct,
-        member.full_name || "",
-        member.phone || "",
-        member.email || null,
+        payerFields.payerName,
+        payerFields.payerPhone,
+        payerFields.payerEmail,
         reference,
         channel || "app",
+        payerFields.payerType,
       ]
     );
 
@@ -43288,12 +45018,13 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
       );
       const amount = toCurrencyNumber(pricing.amount || 0);
       const statusLabel = String(intent.status || "").toUpperCase() || "RECORDED";
+      const payerDisplayName = anonymousGiving ? ANONYMOUS_DONOR_NAME : member.full_name || "A member";
       for (const staffMember of staff) {
         await createNotification({
           memberId: staffMember.id,
           type: "CASH_RECORDED",
           title: "Cash giving recorded",
-          body: `${member.full_name || "A member"} recorded R ${amount.toFixed(2)} cash to ${fund.name} (${statusLabel}).`,
+          body: `${payerDisplayName} recorded R ${amount.toFixed(2)} cash to ${fund.name} (${statusLabel}).`,
           data: {
             paymentIntentId: intent.id,
             transactionId: txRow.id,
@@ -43303,7 +45034,7 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
             amount,
             status: statusLabel,
             provider: "cash",
-            payerType: "member",
+            payerType: payerFields.payerType,
             serviceDate: isoServiceDate,
             requiresAdminConfirmation: true,
           },
@@ -43329,6 +45060,7 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
       },
       serviceDate: isoServiceDate,
       notes: notes || null,
+      anonymous: anonymousGiving,
       fund: { id: fund.id, code: fund.code, name: fund.name },
       church: { id: church.id, name: church.name },
       createdAt: txRow.created_at,
@@ -45960,6 +47692,7 @@ router.post(
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
+    if (!(await ensureChurchAcceptsGiving(churchId, res))) return;
 
     const result = await db.one(
       `
@@ -46050,6 +47783,7 @@ router.post(
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
+    if (!(await ensureChurchAcceptsGiving(churchId, res))) return;
     const { paymentIntentId } = req.params;
     if (!paymentIntentId || !UUID_REGEX.test(paymentIntentId)) {
       return res.status(400).json({ error: "Valid paymentIntentId is required" });

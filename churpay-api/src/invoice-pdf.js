@@ -26,7 +26,6 @@ const CARD_BORDER = "#1E1E1E";
 const ELEVATED = "#1A1A1A";
 const TEAL = "#0BA896";
 const RED = "#C0392B";
-const NAVY = "#0F172A";
 const WHITE = "#FFFFFF";
 const MUTED = "#888888";
 const DIM = "#666666";
@@ -124,8 +123,7 @@ function drawHeader(doc, { typeLabel, reference, accent = TEAL }) {
 }
 
 function drawStatusPill(doc, x, y, { label, color = TEAL }) {
-  const pillBg = color === RED ? "#2A1515" : color === NAVY ? "#0F172A" : "rgba(11,168,150,0.15)";
-  const pillBgHex = color === RED ? "#2A1515" : color === NAVY ? "#111827" : "#0D2E2A";
+  const pillBgHex = color === RED ? "#2A1515" : color === INK ? "#111111" : "#0D2E2A";
 
   doc.roundedRect(x, y, 160, 22, 11).fill(pillBgHex);
   doc.fontSize(8).font("Helvetica-Bold").fillColor(color);
@@ -391,9 +389,9 @@ export async function generateCashReceipt({
   const contentW = doc.page.width - marginX * 2;
 
   drawBackground(doc);
-  drawAccentBar(doc, NAVY);
+  drawAccentBar(doc, TEAL);
 
-  let y = drawHeader(doc, { typeLabel: "Receipt", reference: normalize(reference), accent: NAVY });
+  let y = drawHeader(doc, { typeLabel: "Receipt", reference: normalize(reference), accent: TEAL });
 
   y = drawStatusPill(doc, marginX, y, { label: "✓ Cash Recorded", color: TEAL });
 

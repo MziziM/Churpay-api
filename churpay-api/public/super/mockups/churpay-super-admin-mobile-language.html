@@ -6,15 +6,15 @@
   <title>ChurPay Super Admin Mockup</title>
   <style>
     :root {
-      --bg: #f7f9fc;
+      --bg: #FAFAF9;
       --card: #ffffff;
-      --text: #0b1324;
-      --muted: #667085;
-      --border: #e4e8f0;
-      --primary: #0ea5a3;
-      --accent: #1f2b4f;
-      --focus: #e6f7fa;
-      --focus-strong: #d8f3f6;
+      --text: #000000;
+      --muted: #5f7189;
+      --border: #dbe5f2;
+      --primary: #09A895;
+      --accent: #000000;
+      --focus: rgba(9,168,149,0.12);
+      --focus-strong: rgba(9,168,149,0.18);
       --on-primary: #ffffff;
       --radius-sm: 12px;
       --radius-md: 16px;
@@ -29,7 +29,7 @@
       --space-xl: 28px;
       --space-xxl: 36px;
       --shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
-      --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font: "Codec Pro", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
     * { box-sizing: border-box; }
@@ -37,7 +37,7 @@
     body {
       margin: 0;
       padding: 34px;
-      background: #edf2f6;
+      background: #F5F7F4;
       color: var(--text);
       font-family: var(--font);
     }
@@ -54,7 +54,7 @@
     }
 
     .sidebar {
-      background: #162543;
+      background: #000000;
       color: rgba(255, 255, 255, 0.92);
       padding: 28px 20px 24px;
       display: flex;
@@ -76,7 +76,7 @@
       height: 14px;
       border-radius: 999px;
       background: var(--primary);
-      box-shadow: 0 0 0 6px rgba(14, 165, 163, 0.18);
+      box-shadow: 0 0 0 6px rgba(9, 168, 149, 0.18);
     }
 
     .brand-wordmark .dark {
@@ -182,7 +182,7 @@
       position: relative;
       overflow: hidden;
       background: var(--focus);
-      border: 1px solid rgba(14, 165, 163, 0.15);
+      border: 1px solid rgba(9, 168, 149, 0.15);
       border-radius: var(--radius-hero);
       padding: 28px;
       box-shadow: var(--shadow);
@@ -203,7 +203,7 @@
       height: 196px;
       right: -48px;
       top: -52px;
-      background: rgba(14, 165, 163, 0.16);
+      background: rgba(9, 168, 149, 0.16);
     }
 
     .hero::after {
@@ -218,7 +218,7 @@
       align-self: flex-start;
       padding: 6px 14px;
       border-radius: var(--radius-pill);
-      border: 1px solid rgba(14, 165, 163, 0.16);
+      border: 1px solid rgba(9, 168, 149, 0.16);
       background: rgba(255, 255, 255, 0.82);
       color: var(--primary);
       font-size: 13px;
@@ -334,7 +334,7 @@
 
     .chip.active {
       background: var(--focus);
-      border-color: rgba(14, 165, 163, 0.16);
+      border-color: rgba(9, 168, 149, 0.16);
       color: #185f66;
     }
 
@@ -442,9 +442,9 @@
     }
 
     .status-pill.active {
-      background: rgba(14, 165, 163, 0.12);
+      background: rgba(9, 168, 149, 0.12);
       color: #0a7473;
-      border-color: rgba(14, 165, 163, 0.14);
+      border-color: rgba(9, 168, 149, 0.14);
     }
 
     .status-pill.trial {
@@ -473,7 +473,7 @@
       border: 1px solid transparent;
       background: var(--primary);
       color: var(--on-primary);
-      box-shadow: 0 12px 24px rgba(14, 165, 163, 0.18);
+      box-shadow: 0 12px 24px rgba(9, 168, 149, 0.18);
     }
 
     .button.secondary {
@@ -497,7 +497,7 @@
       border-radius: 18px;
       padding: 18px;
       background: linear-gradient(180deg, rgba(230, 247, 250, 0.9), rgba(255, 255, 255, 0.98));
-      border: 1px solid rgba(14, 165, 163, 0.16);
+      border: 1px solid rgba(9, 168, 149, 0.16);
       display: grid;
       gap: 6px;
     }
@@ -551,7 +551,7 @@
       display: block;
       height: 100%;
       border-radius: inherit;
-      background: linear-gradient(90deg, #1eb0ae, #0ea5a3);
+      background: linear-gradient(90deg, #1eb0ae, #09A895);
     }
 
     .health-state {
@@ -568,7 +568,7 @@
       height: 10px;
       border-radius: 999px;
       background: var(--primary);
-      box-shadow: 0 0 0 4px rgba(14, 165, 163, 0.12);
+      box-shadow: 0 0 0 4px rgba(9, 168, 149, 0.12);
     }
   </style>
 </head>

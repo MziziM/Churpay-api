@@ -9,7 +9,7 @@
 ```html
 <svg viewBox="0 0 472 496" fill="#09a895" aria-hidden="true"><rect x="0" y="0" width="472" height="166" rx="83"/><circle cx="82" cy="248" r="83"/><rect x="0" y="330" width="472" height="166" rx="83"/></svg>
 ```
-(The earlier "Vessel open-C" direction is superseded — do **not** use it.)
+(Earlier experimental logo directions are superseded — do **not** use them.)
 
 ---
 

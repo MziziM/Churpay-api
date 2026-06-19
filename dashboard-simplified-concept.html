@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Churpay Simplified Dashboard Concept</title>
+  <style>
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("assets/fonts/CodecPro-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("assets/fonts/CodecPro-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("assets/fonts/CodecPro-ExtraBold.ttf") format("truetype");
+      font-weight: 800;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --black: #000000;
+      --charcoal: #0e0f11;
+      --elevated: #1a1b1f;
+      --teal: #09a895;
+      --teal-hover: #0dc5ae;
+      --teal-700: #078d7d;
+      --mint: #e7f7f5;
+      --ink: #000000;
+      --body: #2d3948;
+      --muted: #6c7886;
+      --line: #dfe7eb;
+      --soft-line: #edf2f4;
+      --paper: #ffffff;
+      --wash: #f6f9fa;
+      --cream: #fff8ed;
+      --rose: #fff2f0;
+      --green: #ecfdf5;
+      --radius: 8px;
+      --shadow: 0 18px 38px rgba(18, 36, 59, 0.08);
+      font-family: "Codec Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--wash);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background:
+        linear-gradient(90deg, var(--black) 0 272px, transparent 272px),
+        linear-gradient(180deg, #fbfdfd 0, #f2f7f8 100%);
+      color: var(--ink);
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 272px minmax(0, 1fr);
+      min-height: 100svh;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      padding: 26px 18px;
+      color: #f8fafc;
+      background:
+        linear-gradient(180deg, rgba(9, 168, 149, 0.13), transparent 42%),
+        var(--black);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 10px 26px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+
+    .brand img {
+      width: 124px;
+      height: auto;
+      display: block;
+    }
+
+    .nav-group {
+      margin: 24px 0;
+    }
+
+    .nav-label {
+      margin: 0 10px 10px;
+      font-size: 11px;
+      color: rgba(248, 250, 252, 0.52);
+      text-transform: uppercase;
+      font-weight: 800;
+    }
+
+    .nav {
+      display: grid;
+      gap: 4px;
+    }
+
+    .nav button {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 24px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      min-height: 42px;
+      border: 0;
+      border-radius: var(--radius);
+      padding: 10px;
+      color: rgba(248, 250, 252, 0.76);
+      background: transparent;
+      text-align: left;
+      cursor: default;
+      transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+    }
+
+    .nav button:hover,
+    .nav button.active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+      transform: translateX(2px);
+    }
+
+    .nav-icon {
+      width: 20px;
+      height: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 6px;
+      position: relative;
+    }
+
+    .nav-icon::after {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 3px;
+      background: currentColor;
+      opacity: 0.7;
+    }
+
+    .nav-count {
+      min-width: 24px;
+      height: 22px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      padding: 0 7px;
+      background: rgba(9, 168, 149, 0.22);
+      color: #eaffff;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .plan-strip {
+      margin-top: auto;
+      border-top: 1px solid rgba(255, 255, 255, 0.10);
+      padding: 18px 10px 0;
+    }
+
+    .plan-strip strong,
+    .plan-strip span {
+      display: block;
+    }
+
+    .plan-strip strong {
+      font-size: 14px;
+      margin-bottom: 5px;
+    }
+
+    .plan-strip span {
+      color: rgba(248, 250, 252, 0.62);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .main {
+      min-width: 0;
+      padding: 22px clamp(18px, 3vw, 42px) 34px;
+    }
+
+    .topbar {
+      min-height: 74px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+      border-bottom: 1px solid var(--soft-line);
+    }
+
+    .kicker {
+      margin: 0 0 5px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(26px, 3vw, 38px);
+      letter-spacing: 0;
+      line-height: 1.04;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .segmented {
+      display: inline-grid;
+      grid-template-columns: repeat(3, minmax(76px, auto));
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+    }
+
+    .segmented button,
+    .primary-action,
+    .plain-action {
+      border-radius: 6px;
+      border: 0;
+      min-height: 36px;
+      padding: 0 12px;
+      color: var(--body);
+      background: transparent;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .segmented button.active {
+      color: #ffffff;
+      background: var(--black);
+    }
+
+    .primary-action {
+      color: #ffffff;
+      background: var(--teal);
+      box-shadow: 0 10px 24px rgba(9, 168, 149, 0.24);
+    }
+
+    .plain-action {
+      border: 1px solid var(--line);
+      background: var(--paper);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 22px;
+      margin-top: 24px;
+      align-items: start;
+    }
+
+    .left-stack,
+    .right-stack {
+      display: grid;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .surface {
+      background: var(--paper);
+      border: 1px solid var(--soft-line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      animation: rise 420ms ease both;
+    }
+
+    .surface:nth-child(2) {
+      animation-delay: 80ms;
+    }
+
+    .surface:nth-child(3) {
+      animation-delay: 140ms;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--soft-line);
+    }
+
+    .section-head h2,
+    .rail-head h2 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    .section-head p,
+    .rail-head p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .status-chip {
+      white-space: nowrap;
+      border-radius: 999px;
+      background: var(--mint);
+      color: var(--teal-700);
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .today-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      min-height: 246px;
+    }
+
+    .priority {
+      padding: 22px;
+      border-right: 1px solid var(--soft-line);
+      display: grid;
+      align-content: center;
+    }
+
+    .priority small,
+    .metric small,
+    .task small,
+    .module small {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-bottom: 7px;
+    }
+
+    .priority strong {
+      display: block;
+      font-size: clamp(28px, 4vw, 52px);
+      line-height: 0.98;
+      letter-spacing: 0;
+      max-width: 620px;
+    }
+
+    .priority p {
+      margin: 14px 0 0;
+      max-width: 560px;
+      color: var(--body);
+      line-height: 1.5;
+    }
+
+    .priority-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #fbfdfd;
+    }
+
+    .metric {
+      min-height: 123px;
+      padding: 20px;
+      border-bottom: 1px solid var(--soft-line);
+      border-right: 1px solid var(--soft-line);
+    }
+
+    .metric:nth-child(2n) {
+      border-right: 0;
+    }
+
+    .metric:nth-last-child(-n + 2) {
+      border-bottom: 0;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 25px;
+      line-height: 1.1;
+    }
+
+    .metric span {
+      display: block;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .money-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 240px;
+    }
+
+    .chart-zone {
+      padding: 20px;
+      border-right: 1px solid var(--soft-line);
+    }
+
+    .bars {
+      height: 196px;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      align-items: end;
+      gap: 10px;
+      padding: 10px 0 0;
+    }
+
+    .bar {
+      min-width: 0;
+      height: var(--h);
+      border-radius: 6px 6px 0 0;
+      background: linear-gradient(180deg, var(--teal-hover), var(--black));
+      position: relative;
+      transition: filter 160ms ease, transform 160ms ease;
+    }
+
+    .bar:hover {
+      filter: saturate(1.12);
+      transform: translateY(-3px);
+    }
+
+    .bar::after {
+      content: attr(data-label);
+      position: absolute;
+      left: 50%;
+      bottom: -24px;
+      transform: translateX(-50%);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .money-list {
+      display: grid;
+      align-content: start;
+      padding: 16px;
+      gap: 10px;
+      background: #fbfdfd;
+    }
+
+    .mini-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--soft-line);
+      font-size: 13px;
+    }
+
+    .mini-row:last-child {
+      border-bottom: 0;
+    }
+
+    .mini-row strong {
+      font-size: 14px;
+    }
+
+    .tasks {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .task {
+      min-height: 160px;
+      padding: 20px;
+      border-right: 1px solid var(--soft-line);
+      transition: background 160ms ease;
+    }
+
+    .task:last-child {
+      border-right: 0;
+    }
+
+    .task:hover {
+      background: #fbfdfd;
+    }
+
+    .task strong {
+      display: block;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    .task p {
+      margin: 10px 0 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .text-link {
+      color: var(--teal-700);
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .rail {
+      background: var(--paper);
+      border: 1px solid var(--soft-line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      animation: rise 420ms ease 120ms both;
+    }
+
+    .rail-head {
+      padding: 18px;
+      border-bottom: 1px solid var(--soft-line);
+    }
+
+    .plan-modules,
+    .activity-list {
+      display: grid;
+    }
+
+    .module,
+    .activity {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--soft-line);
+    }
+
+    .module:last-child,
+    .activity:last-child {
+      border-bottom: 0;
+    }
+
+    .module {
+      display: grid;
+      gap: 8px;
+      background: #fff;
+    }
+
+    .module strong {
+      font-size: 15px;
+    }
+
+    .module p,
+    .activity span {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.42;
+    }
+
+    .module-status {
+      justify-self: start;
+      border-radius: 999px;
+      padding: 5px 9px;
+      background: var(--green);
+      color: #027a48;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .module-status.next {
+      background: var(--cream);
+      color: #9a5a00;
+    }
+
+    .activity {
+      display: grid;
+      grid-template-columns: 8px 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .activity i {
+      width: 8px;
+      height: 8px;
+      margin-top: 5px;
+      border-radius: 99px;
+      background: var(--teal);
+    }
+
+    .activity strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 13px;
+    }
+
+    .footer-note {
+      margin: 18px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: right;
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 1120px) {
+      body {
+        background: linear-gradient(180deg, #fbfdfd 0, #f2f7f8 100%);
+      }
+
+      .shell {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: relative;
+        height: auto;
+        padding: 16px;
+      }
+
+      .brand {
+        padding-bottom: 14px;
+      }
+
+      .nav-group {
+        margin: 14px 0 0;
+      }
+
+      .nav {
+        grid-template-columns: repeat(5, minmax(120px, 1fr));
+        overflow-x: auto;
+      }
+
+      .plan-strip {
+        display: none;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .main {
+        padding: 16px;
+      }
+
+      .topbar,
+      .section-head {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .top-actions {
+        justify-content: flex-start;
+      }
+
+      .segmented {
+        grid-template-columns: 1fr 1fr 1fr;
+        width: 100%;
+      }
+
+      .today-grid,
+      .money-layout,
+      .tasks {
+        grid-template-columns: 1fr;
+      }
+
+      .priority,
+      .chart-zone,
+      .task {
+        border-right: 0;
+      }
+
+      .priority,
+      .chart-zone,
+      .task:not(:last-child) {
+        border-bottom: 1px solid var(--soft-line);
+      }
+
+      .metric-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .metric,
+      .metric:nth-child(2n),
+      .metric:nth-last-child(-n + 2) {
+        border-right: 0;
+        border-bottom: 1px solid var(--soft-line);
+      }
+
+      .metric:last-child {
+        border-bottom: 0;
+      }
+
+      .bars {
+        height: 160px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 1ms !important;
+        transition-duration: 1ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Simplified Churpay navigation">
+      <div class="brand">
+        <img src="churpay-api/public/assets/brand/churpay-logo-light.svg" alt="Churpay" />
+      </div>
+
+      <div class="nav-group">
+        <p class="nav-label">Workspace</p>
+        <nav class="nav">
+          <button class="active" type="button"><span class="nav-icon"></span><span>Home</span><span class="nav-count">3</span></button>
+          <button type="button"><span class="nav-icon"></span><span>Giving</span><span class="nav-count">2</span></button>
+          <button type="button"><span class="nav-icon"></span><span>People</span></button>
+          <button type="button"><span class="nav-icon"></span><span>Church Life</span></button>
+          <button type="button"><span class="nav-icon"></span><span>Admin</span><span class="nav-count">5</span></button>
+        </nav>
+      </div>
+
+      <div class="plan-strip">
+        <strong>Church+ active</strong>
+        <span>Giving, Growth, payroll, care, certificates, and governance are available from one home screen.</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="kicker">Grace Chapel / Admin home</p>
+          <h1>Today in Churpay</h1>
+        </div>
+        <div class="top-actions">
+          <div class="segmented" aria-label="Dashboard role">
+            <button class="active" type="button">Pastor</button>
+            <button type="button">Finance</button>
+            <button type="button">Ops</button>
+          </div>
+          <button class="plain-action" type="button">Refresh</button>
+          <button class="primary-action" type="button">Record giving</button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <div class="left-stack">
+          <section class="surface" aria-labelledby="todayHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="todayHeading">Start here</h2>
+                <p>One priority, today&apos;s health, and the fastest actions for the church office.</p>
+              </div>
+              <span class="status-chip">All systems live</span>
+            </div>
+
+            <div class="today-grid">
+              <div class="priority">
+                <small>Next best action</small>
+                <strong>Confirm 4 cash gifts before the finance report closes.</strong>
+                <p>Giving stays simple for members, while the admin team keeps reconciliation, care, and compliance in one calm flow.</p>
+                <div class="priority-actions">
+                  <button class="primary-action" type="button">Confirm gifts</button>
+                  <button class="plain-action" type="button">Open statement</button>
+                </div>
+              </div>
+
+              <div class="metric-grid" aria-label="Today metrics">
+                <div class="metric">
+                  <small>This month</small>
+                  <strong>R 84,260</strong>
+                  <span>+12 percent vs last month</span>
+                </div>
+                <div class="metric">
+                  <small>Gifts</small>
+                  <strong>318</strong>
+                  <span>Card, QR, cash, recurring</span>
+                </div>
+                <div class="metric">
+                  <small>People</small>
+                  <strong>1,248</strong>
+                  <span>Members and visitors</span>
+                </div>
+                <div class="metric">
+                  <small>Open admin</small>
+                  <strong>9</strong>
+                  <span>Tasks needing review</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="surface" aria-labelledby="givingHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="givingHeading">Giving</h2>
+                <p>Everything about money starts here: receive, reconcile, report.</p>
+              </div>
+              <span class="status-chip">Paystack connected</span>
+            </div>
+
+            <div class="money-layout">
+              <div class="chart-zone">
+                <div class="bars" aria-label="Weekly giving trend">
+                  <div class="bar" style="--h: 44%" data-label="Mon"></div>
+                  <div class="bar" style="--h: 57%" data-label="Tue"></div>
+                  <div class="bar" style="--h: 38%" data-label="Wed"></div>
+                  <div class="bar" style="--h: 64%" data-label="Thu"></div>
+                  <div class="bar" style="--h: 71%" data-label="Fri"></div>
+                  <div class="bar" style="--h: 52%" data-label="Sat"></div>
+                  <div class="bar" style="--h: 94%" data-label="Sun"></div>
+                </div>
+              </div>
+              <div class="money-list">
+                <div class="mini-row"><span>General offering</span><strong>R 48,120</strong></div>
+                <div class="mini-row"><span>Tithe</span><strong>R 31,640</strong></div>
+                <div class="mini-row"><span>Building fund</span><strong>R 4,500</strong></div>
+                <div class="mini-row"><span>Fees this month</span><strong>R 1,280</strong></div>
+                <div class="mini-row"><span>Ready to settle</span><strong>R 76,840</strong></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="surface" aria-labelledby="adminHeading">
+            <div class="section-head">
+              <div>
+                <h2 id="adminHeading">Administration</h2>
+                <p>Growth and Church+ work grouped by the job the church is trying to finish.</p>
+              </div>
+            </div>
+
+            <div class="tasks">
+              <article class="task">
+                <small>People</small>
+                <strong>Visitor follow-up is due for 6 people.</strong>
+                <p>Care, members, volunteers, groups, and attendance live together.</p>
+                <span class="text-link">Open people work</span>
+              </article>
+              <article class="task">
+                <small>Church Life</small>
+                <strong>Sunday service is ready for check-in.</strong>
+                <p>Services, children, groups, events, and communication stay in one lane.</p>
+                <span class="text-link">Open service desk</span>
+              </article>
+              <article class="task">
+                <small>Compliance</small>
+                <strong>2 Section 18A certificates need issuing.</strong>
+                <p>Payroll, reports, expense audit, pledges, and certificates sit under Admin.</p>
+                <span class="text-link">Open admin tasks</span>
+              </article>
+            </div>
+          </section>
+        </div>
+
+        <aside class="right-stack" aria-label="Dashboard side panels">
+          <section class="rail">
+            <div class="rail-head">
+              <h2>Plan clarity</h2>
+              <p>Users see what is available without learning product tiers first.</p>
+            </div>
+            <div class="plan-modules">
+              <div class="module">
+                <small>Giving simple</small>
+                <strong>QR, card, cash, recurring</strong>
+                <p>Core giving tools are always visible.</p>
+                <span class="module-status">Available</span>
+              </div>
+              <div class="module">
+                <small>Growth</small>
+                <strong>People, care, comms, attendance</strong>
+                <p>Church operations appear as one work area.</p>
+                <span class="module-status">Available</span>
+              </div>
+              <div class="module">
+                <small>Church+</small>
+                <strong>Payroll, governance, certificates</strong>
+                <p>Advanced admin appears when the church needs it.</p>
+                <span class="module-status next">Review needed</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="rail">
+            <div class="rail-head">
+              <h2>Recent work</h2>
+              <p>Plain language activity instead of scattered logs.</p>
+            </div>
+            <div class="activity-list">
+              <div class="activity">
+                <i aria-hidden="true"></i>
+                <div><strong>Bank statement imported</strong><span>17 rows posted, 2 rows need review</span></div>
+              </div>
+              <div class="activity">
+                <i aria-hidden="true"></i>
+                <div><strong>Broadcast sent</strong><span>412 members received Sunday notice</span></div>
+              </div>
+              <div class="activity">
+                <i aria-hidden="true"></i>
+                <div><strong>Payroll marked paid</strong><span>May payroll posted to expenses</span></div>
+              </div>
+              <div class="activity">
+                <i aria-hidden="true"></i>
+                <div><strong>Visitor checked in</strong><span>Follow-up reminder created</span></div>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <p class="footer-note">Standalone HTML concept. No live Churpay code paths were changed.</p>
+    </main>
+  </div>
+</body>
+</html>

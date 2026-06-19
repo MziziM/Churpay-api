@@ -53,8 +53,8 @@
 
 ## UI direction
 - Reuse Churpay brand colors and token feel:
-  - Navy `#1E3A5F`
-  - Teal `#0EA5B7`
+  - Ink `#000000`
+  - Teal `#09A895`
   - Clean light background for public marketing pages
 - Rounded cards, soft shadows, generous spacing.
 - Strong typography hierarchy (hero > section > body).

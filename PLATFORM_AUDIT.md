@@ -73,12 +73,12 @@ Build in CI/host (Netlify/Vercel/whatever deploys this) instead of committing. V
 
 ## 3. 🔴 Brand inconsistency — no canonical mark
 
-**Problem.** There are **13+ logo variants**: `churpay-mark`, `churpay-mark-white`, `churpay-logo`, `churpay-logo-light`, `churpay-logo-500x250` — each in SVG **and** PNG, duplicated across `public/` and `dist/`. Plus orphaned Vessel assets (`icon-vessel.png`, `churpay-vessel-brand-identity.pdf`) from a superseded direction.
-**Canonical mark (decided 2026-05-29): the teal stacked-bars mark** — the one live in the nav. Source: `churpay-web/public/assets/brand/churpay-mark.svg` (icon) + `churpay-logo.png` (lockup). The Vessel open-C is **superseded — delete those assets.**
+**Problem.** There are **13+ logo variants**: `churpay-mark`, `churpay-mark-white`, `churpay-logo`, `churpay-logo-light`, `churpay-logo-500x250` — each in SVG **and** PNG, duplicated across `public/` and `dist/`.
+**Canonical mark (decided 2026-05-29): the teal stacked-bars mark** — the one live in the nav. Source: `churpay-web/public/assets/brand/churpay-mark.svg` (icon) + `churpay-logo.png` (lockup). Retired concept assets are superseded and should not be restored.
 **Fix.**
 1. ~~Decide the canonical mark.~~ Done: stacked-bars.
 2. Produce one master SVG set: `churpay-mark.svg` (icon), `churpay-mark-white.svg`, `churpay-logo.svg` (lockup), `churpay-logo-light.svg`. Delete the rest (incl. raster `500x250`, redundant PNGs — derive PNGs only where SVG isn't supported, e.g. favicons/social).
-3. Single import path; update `MarketingNav` (`App.jsx:266`) and `VesselSiteFooter` (`App.jsx:696`).
+3. Single import path; update `MarketingNav` (`App.jsx:266`) and `ChurpaySiteFooter` (`App.jsx:696`).
 4. Document in a short `brand/README.md`: which file, which background, min sizes, clear-space.
 **Acceptance.** One logo source of truth; nav/footer/modals/app icon all use it; orphaned variants deleted.
 
@@ -230,7 +230,7 @@ Root Expo app. Stack: **Expo ~54, React Native 0.81.5, React 19.1, React Navigat
 1. **M4 error boundary + Sentry** (fast, high safety) → 2. **M1 screen extraction** (unblocks everything) → 3. **M3 StyleSheet** + **M5 a11y** (do during extraction, per screen) → 4. **M2 React Query** → 5. **M7 tests** → 6. **M6/M8**.
 
 ## Resolved decisions
-- **Canonical logo (2026-05-29):** the teal **stacked-bars mark** (live nav). The Vessel open-C is superseded; #3 covers deleting its assets and consolidating variants.
+- **Canonical logo (2026-05-29):** the teal **stacked-bars mark** (live nav). Retired concept marks are superseded; #3 covers deleting obsolete assets and consolidating variants.
 
 ---
 

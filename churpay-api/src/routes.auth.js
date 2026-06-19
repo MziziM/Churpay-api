@@ -41,6 +41,40 @@ const REQUIRED_CHURCH_FUNDS = [
   { code: "general", name: "General Offering" },
   { code: "tithe", name: "Tithe" },
 ];
+const CHURCH_PROFILE_DETAIL_FIELDS = [
+  { key: "addressLine1", column: "address_line1", maxLen: 180 },
+  { key: "addressLine2", column: "address_line2", maxLen: 180 },
+  { key: "city", column: "city", maxLen: 120 },
+  { key: "province", column: "province", maxLen: 120 },
+  { key: "postalCode", column: "postal_code", maxLen: 40 },
+  { key: "country", column: "country", maxLen: 120 },
+  { key: "contactName", column: "contact_name", maxLen: 180 },
+  { key: "contactPhone", column: "contact_phone", maxLen: 80 },
+  { key: "contactEmail", column: "contact_email", maxLen: 180 },
+  { key: "pastorFullName", column: "pastor_full_name", maxLen: 180 },
+  { key: "pastorPhone", column: "pastor_phone", maxLen: 80 },
+  { key: "pastorEmail", column: "pastor_email", maxLen: 180 },
+];
+const CHURCH_PROFILE_SELECT_COLUMNS = `
+  id,
+  name,
+  join_code,
+  logo_url,
+  address_line1,
+  address_line2,
+  city,
+  province,
+  postal_code,
+  country,
+  contact_name,
+  contact_phone,
+  contact_email,
+  pastor_full_name,
+  pastor_phone,
+  pastor_email,
+  coalesce(active, true) as active,
+  created_at
+`;
 
 function sendMemberCapacityError(res, err) {
   return res.status(Number(err?.statusCode || 402)).json({
@@ -65,6 +99,10 @@ function normalizePhone(phone) {
   const digits = trimmed.replace(/[^\d]/g, "");
   if (digits.length < 9 || digits.length > 15) return null;
   return hasPlus ? `+${digits}` : digits;
+}
+
+function normalizeChurchProfileText(value, maxLen = 180) {
+  return String(value == null ? "" : value).trim().slice(0, maxLen);
 }
 
 async function ensureRequiredChurchFunds(churchId) {
@@ -145,6 +183,8 @@ function normalizeProfilePhotoDataUrl(value) {
   const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
   const estimatedBytes = Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
   if (!estimatedBytes || estimatedBytes > PROFILE_PHOTO_DATA_URL_MAX_BYTES) return null;
+  const decoded = Buffer.from(base64, "base64");
+  if (decoded.toString("base64").replace(/=+$/g, "") !== base64.replace(/=+$/g, "")) return null;
   return `data:${mimeType};base64,${base64}`;
 }
 
@@ -563,9 +603,22 @@ function toChurchProfile(row) {
     organizationId,
     name: row.name || null,
     organizationName: row.name || null,
-    joinCode: row.join_code || null,
+    joinCode: row.join_code || row.joinCode || null,
     logoUrl: row.logo_url || row.logoUrl || null,
     churchLogoUrl: row.logo_url || row.logoUrl || null,
+    addressLine1: row.address_line1 || row.addressLine1 || null,
+    addressLine2: row.address_line2 || row.addressLine2 || null,
+    city: row.city || null,
+    province: row.province || null,
+    postalCode: row.postal_code || row.postalCode || null,
+    country: row.country || null,
+    contactName: row.contact_name || row.contactName || null,
+    contactPhone: row.contact_phone || row.contactPhone || null,
+    contactEmail: row.contact_email || row.contactEmail || null,
+    pastorFullName: row.pastor_full_name || row.pastorFullName || null,
+    pastorPhone: row.pastor_phone || row.pastorPhone || null,
+    pastorEmail: row.pastor_email || row.pastorEmail || null,
+    active: row.active !== false,
     createdAt: row.created_at || null,
   };
 }
@@ -1874,7 +1927,7 @@ async function fetchMember(memberId) {
 
 async function fetchChurch(churchId) {
   return db.oneOrNone(
-    `select id, name, join_code, logo_url, created_at
+    `select ${CHURCH_PROFILE_SELECT_COLUMNS}
      from churches
      where id = $1`,
     [churchId]
@@ -3255,11 +3308,19 @@ router.post("/church/me", requireAdmin, async (req, res) => {
       desiredJoinCode: requestedJoinCode,
       churchName: name,
     });
+    const columns = ["name", "join_code", "logo_url", ...CHURCH_PROFILE_DETAIL_FIELDS.map((field) => field.column)];
+    const params = [
+      name,
+      joinCode,
+      logoUrl || null,
+      ...CHURCH_PROFILE_DETAIL_FIELDS.map((field) => normalizeChurchProfileText(req.body?.[field.key], field.maxLen) || null),
+    ];
+    const values = params.map((_, index) => `$${index + 1}`).join(", ");
     const church = await db.one(
-      `insert into churches (name, join_code, logo_url)
-       values ($1, $2, $3)
-       returning id, name, join_code, logo_url, created_at`,
-      [name, joinCode, logoUrl || null]
+      `insert into churches (${columns.join(", ")})
+       values (${values})
+       returning ${CHURCH_PROFILE_SELECT_COLUMNS}`,
+      params
     );
     await ensureRequiredChurchFunds(church.id);
 
@@ -3313,6 +3374,12 @@ router.patch("/church/me", requireAdmin, async (req, res) => {
       params.push(logoUrl);
     }
 
+    for (const field of CHURCH_PROFILE_DETAIL_FIELDS) {
+      if (typeof req.body?.[field.key] === "undefined") continue;
+      updates.push(`${field.column} = nullif($${idx++}, '')`);
+      params.push(normalizeChurchProfileText(req.body[field.key], field.maxLen));
+    }
+
     if (!updates.length) {
       return res.status(400).json({ error: "No updates supplied" });
     }
@@ -3322,7 +3389,7 @@ router.patch("/church/me", requireAdmin, async (req, res) => {
       `update churches
        set ${updates.join(", ")}
        where id = $${idx}
-       returning id, name, join_code, logo_url, created_at`,
+       returning ${CHURCH_PROFILE_SELECT_COLUMNS}`,
       params
     );
 
