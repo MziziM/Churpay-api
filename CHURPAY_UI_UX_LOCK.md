@@ -33,6 +33,22 @@ This is the current production visual lock for Churpay. Do not reintroduce retir
 - Website pages and footer-linked pages must share the same header/footer system as the home page.
 - Payment copy is Paystack-first. Do not reintroduce PayFast as a user-facing payment provider.
 
+## Locked: Church Onboarding Wizard (DO NOT REVERT)
+
+The public church onboarding at `/onboarding` — `ChurchOnboardingPage` in `churpay-web/src/App.jsx` plus the `.vo-*` wizard styles in `churpay-web/src/styles.css` — is the **multi-step wizard** and is LOCKED.
+
+- **Do NOT** revert it to the old single-page form. The retired version had stacked sections titled "Church profile", "Church size and pricing", "Church address and contacts", "Pastor details", "Admin access" and a "Direct settlement details" callout with an activate-settlement toggle. That form is retired.
+- The locked design is a **5-step wizard**: `Church · You · Get paid · Verify · Review`, with:
+  - a horizontal pill stepper rail and a "Join Churpay · Step N of 5" label;
+  - per-step headers (`STEP X` kicker + e.g. "Tell us about your church");
+  - clean **white, roundish (12px) inputs**;
+  - **Province** and **Church size** as dropdowns;
+  - FICA documents as a **2×2 upload-tile grid** on the Verify step (teal check when uploaded), authority cards, and confirmation checkboxes;
+  - inline red `*` on required fields and the join-code reward line;
+  - a **"Save & finish later"** localStorage draft (never persists password or bank account number).
+- All field bindings and `onSubmit` are preserved — this is presentation/flow only, no API contract change.
+- Last locked: 2026-06-19, commit `8f624d0b`, tag `PROD-onboarding-wizard-locked-2026-06-19`. If a change is needed, edit the wizard in place — do not replace it with the old form.
+
 ## Retired Assets
 
 The old preview/audit HTML files, `assets/brand-preview`, `brand/source-assets/vessel-*`, `assets/generated/vessel-*`, and old admin backup HTML/CSS files are retired. If a future redesign needs reference material, create a new dated folder under `design-archive/` instead of placing experiments in the repo root or production asset folders.
