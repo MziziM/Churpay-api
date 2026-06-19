@@ -3316,6 +3316,9 @@ function ChurchesPage() {
 
 function ChurchOnboardingPage() {
   const location = useLocation();
+  const onboardingSearchParams = useMemo(() => new URLSearchParams(location.search || ""), [location.search]);
+  const urlRequestId = (onboardingSearchParams.get("requestId") || "").trim();
+  const trackingOnly = !!urlRequestId;
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState({ type: "", message: "", requestId: "" });
   const [trackId, setTrackId] = useState("");
@@ -3367,8 +3370,12 @@ function ChurchOnboardingPage() {
   const [settlementBanksError, setSettlementBanksError] = useState("");
   const [launchFunds, setLaunchFunds] = useState(["general", "tithe"]);
   const [confirmBankProofFreshness, setConfirmBankProofFreshness] = useState(false);
+  const [representativeAuthorityType, setRepresentativeAuthorityType] = useState("listed_on_registration");
+  const [confirmRepresentativeAuthority, setConfirmRepresentativeAuthority] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptCookies, setAcceptCookies] = useState(false);
+  const [step, setStep] = useState(1);
+  const [draftNote, setDraftNote] = useState("");
 
   useEffect(() => {
     if (!churchSizeCategory) return;
@@ -3450,6 +3457,56 @@ function ChurchOnboardingPage() {
     };
   }, [activatePayments, settlementBanks.length, settlementBanksLoading]);
 
+  const ONBOARDING_DRAFT_KEY = "churpay_onboarding_draft_v1";
+
+  useEffect(() => {
+    if (trackingOnly) return;
+    let raw = null;
+    try {
+      raw = window.localStorage.getItem(ONBOARDING_DRAFT_KEY);
+    } catch {
+      raw = null;
+    }
+    if (!raw) return;
+    let d = null;
+    try {
+      d = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!d || typeof d !== "object") return;
+    const apply = (value, setter) => {
+      if (value !== undefined && value !== null) setter(value);
+    };
+    apply(d.churchName, setChurchName);
+    apply(d.churchAddressLine1, setChurchAddressLine1);
+    apply(d.churchAddressLine2, setChurchAddressLine2);
+    apply(d.churchCity, setChurchCity);
+    apply(d.churchProvince, setChurchProvince);
+    apply(d.churchPostalCode, setChurchPostalCode);
+    apply(d.churchCountry, setChurchCountry);
+    apply(d.churchContactName, setChurchContactName);
+    apply(d.churchContactPhone, setChurchContactPhone);
+    apply(d.churchContactEmail, setChurchContactEmail);
+    apply(d.pastorFullName, setPastorFullName);
+    apply(d.pastorPhone, setPastorPhone);
+    apply(d.pastorEmail, setPastorEmail);
+    apply(d.adminFullName, setAdminFullName);
+    apply(d.adminPhone, setAdminPhone);
+    apply(d.adminEmail, setAdminEmail);
+    apply(d.adminEmailConfirm, setAdminEmailConfirm);
+    apply(d.churchSizeCategory, setChurchSizeCategory);
+    apply(d.subscriptionPlanCode, setSubscriptionPlanCode);
+    apply(typeof d.activatePayments === "boolean" ? d.activatePayments : undefined, setActivatePayments);
+    apply(d.settlementBankName, setSettlementBankName);
+    apply(d.settlementAccountName, setSettlementAccountName);
+    apply(d.settlementBranchCode, setSettlementBranchCode);
+    apply(d.settlementAccountType, setSettlementAccountType);
+    apply(Array.isArray(d.launchFunds) ? d.launchFunds : undefined, setLaunchFunds);
+    apply(d.representativeAuthorityType, setRepresentativeAuthorityType);
+    setDraftNote("We restored your saved draft. Re-upload your documents and re-enter your password to finish.");
+  }, [trackingOnly]);
+
   async function onSubmit(event) {
     event.preventDefault();
     const formEl = event.currentTarget;
@@ -3491,6 +3548,13 @@ function ChurchOnboardingPage() {
     const cipcDocument = form.get("cipcDocument");
     const bankProofDocument = form.get("bankProofDocument");
     const churchLogoDocument = form.get("churchLogoDocument");
+    const representativeIdDocument = form.get("representativeIdDocument");
+    const proofOfAddressDocument = form.get("proofOfAddressDocument");
+    const representativeAuthorizationDocument = form.get("representativeAuthorizationDocument");
+    const normalizedRepresentativeAuthorityType =
+      representativeAuthorityType === "authorized_by_resolution"
+        ? "authorized_by_resolution"
+        : "listed_on_registration";
 
     if (!normalizedChurchName || !normalizedAdminFullName || !normalizedAdminPhone || !normalizedAdminEmail) {
       setStatus({ type: "error", message: "Complete all required onboarding fields.", requestId: "" });
@@ -3567,6 +3631,33 @@ function ChurchOnboardingPage() {
       setStatus({ type: "error", message: "Upload the church logo.", requestId: "" });
       return;
     }
+    if (!(representativeIdDocument instanceof File) || !representativeIdDocument.size) {
+      setStatus({ type: "error", message: "Upload the primary representative ID document.", requestId: "" });
+      return;
+    }
+    if (!(proofOfAddressDocument instanceof File) || !proofOfAddressDocument.size) {
+      setStatus({ type: "error", message: "Upload proof of address for the church or primary representative.", requestId: "" });
+      return;
+    }
+    if (!confirmRepresentativeAuthority) {
+      setStatus({
+        type: "error",
+        message: "Confirm the representative is listed on the registration documents or authorized by a church resolution.",
+        requestId: "",
+      });
+      return;
+    }
+    if (
+      normalizedRepresentativeAuthorityType === "authorized_by_resolution" &&
+      (!(representativeAuthorizationDocument instanceof File) || !representativeAuthorizationDocument.size)
+    ) {
+      setStatus({
+        type: "error",
+        message: "Upload the representative authorization letter or church resolution.",
+        requestId: "",
+      });
+      return;
+    }
     if (activatePayments && (!(bankProofDocument instanceof File) || !bankProofDocument.size)) {
       setStatus({
         type: "error",
@@ -3597,6 +3688,16 @@ function ChurchOnboardingPage() {
           : null;
       const churchLogoPayload =
         await fileToPayload(churchLogoDocument, { label: "Church logo" });
+      const representativeIdPayload =
+        await fileToPayload(representativeIdDocument, { label: "Primary representative ID" });
+      const proofOfAddressPayload =
+        await fileToPayload(proofOfAddressDocument, { label: "Proof of address" });
+      const representativeAuthorizationPayload =
+        normalizedRepresentativeAuthorityType === "authorized_by_resolution" &&
+        representativeAuthorizationDocument instanceof File &&
+        representativeAuthorizationDocument.size
+          ? await fileToPayload(representativeAuthorizationDocument, { label: "Representative authorization letter" })
+          : null;
 
       const payload = {
         churchName: normalizedChurchName,
@@ -3635,6 +3736,11 @@ function ChurchOnboardingPage() {
         launchFunds,
         cipcDocument: cipcPayload,
         churchLogoDocument: churchLogoPayload,
+        representativeIdDocument: representativeIdPayload,
+        proofOfAddressDocument: proofOfAddressPayload,
+        representativeAuthorityType: normalizedRepresentativeAuthorityType,
+        representativeAuthorityConfirmed: true,
+        representativeAuthorizationDocument: representativeAuthorizationPayload,
         bankProofDocument: bankProofPayload,
         bankConfirmationDocument: bankProofPayload,
       };
@@ -3705,6 +3811,9 @@ function ChurchOnboardingPage() {
       setSettlementBranchCode("");
       setSettlementAccountType("Current");
       setLaunchFunds(["general", "tithe"]);
+      setConfirmBankProofFreshness(false);
+      setRepresentativeAuthorityType("listed_on_registration");
+      setConfirmRepresentativeAuthority(false);
       setAcceptTerms(false);
       setAcceptCookies(false);
     } catch (err) {
@@ -3718,9 +3827,7 @@ function ChurchOnboardingPage() {
     }
   }
 
-  async function onTrackStatus(event) {
-    event.preventDefault();
-    const requestId = trackId.trim();
+  async function loadTrackedRequest(requestId, { clearExisting = true } = {}) {
     if (!requestId) {
       setTrackError("Enter your onboarding request ID.");
       setTrackedRequest(null);
@@ -3729,7 +3836,7 @@ function ChurchOnboardingPage() {
 
     setTracking(true);
     setTrackError("");
-    setTrackedRequest(null);
+    if (clearExisting) setTrackedRequest(null);
 
     try {
       const response = await fetch(`${API_BASE}/api/public/church-onboarding/${encodeURIComponent(requestId)}`, {
@@ -3754,6 +3861,11 @@ function ChurchOnboardingPage() {
     } finally {
       setTracking(false);
     }
+  }
+
+  async function onTrackStatus(event) {
+    event.preventDefault();
+    await loadTrackedRequest(trackId.trim());
   }
 
   async function verifyAdminEmail({ requestId, email, code, token }) {
@@ -3859,7 +3971,7 @@ function ChurchOnboardingPage() {
     const requestId = (params.get("requestId") || "").trim();
     const email = (params.get("email") || "").trim().toLowerCase();
     const token = (params.get("token") || "").trim();
-    if (!requestId || !token) return;
+    if (!requestId) return;
 
     setTrackId(requestId);
     setVerificationContext((prev) => ({
@@ -3868,6 +3980,11 @@ function ChurchOnboardingPage() {
       expiresAt: prev.expiresAt || "",
       provider: prev.provider || "",
     }));
+
+    if (!token) {
+      void loadTrackedRequest(requestId);
+      return;
+    }
 
     let active = true;
     setVerifying(true);
@@ -3900,6 +4017,12 @@ function ChurchOnboardingPage() {
 
   const verificationStatus = String(trackedRequest?.verificationStatus || "").toLowerCase();
   const trackedAdminEmailVerified = trackedRequest?.adminEmailVerified === true;
+  const trackedRepresentativeAuthorityLabel =
+    trackedRequest?.representativeAuthorityType === "listed_on_registration"
+      ? "Listed on registration documents"
+      : trackedRequest?.representativeAuthorityType === "authorized_by_resolution"
+        ? "Authorized by church resolution"
+        : "Missing";
   const selectedLaunchFundLabels = ONBOARDING_LAUNCH_FUNDS
     .filter((fund) => launchFunds.includes(fund.code))
     .map((fund) => fund.label);
@@ -3920,22 +4043,99 @@ function ChurchOnboardingPage() {
     });
   }
 
+  const ONBOARDING_WIZARD_STEPS = [
+    { title: "Church", note: "Profile and join code" },
+    { title: "You", note: "Pastor and admin access" },
+    { title: "Get paid", note: "Settlement and funds" },
+    { title: "Verify", note: "FICA documents" },
+    { title: "Review", note: "Plan, consent, submit" },
+  ];
+  const req = <span className="vo-req"> *</span>;
+  const goToOnboardingStep = (target) => {
+    const next = Math.min(ONBOARDING_WIZARD_STEPS.length, Math.max(1, target));
+    setStep(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+  const handleOnboardingNext = () => {
+    const activeStep =
+      typeof document !== "undefined" ? document.querySelector(".onboarding-form .vo-step.is-active") : null;
+    if (activeStep) {
+      const controls = activeStep.querySelectorAll("input, select, textarea");
+      for (const control of controls) {
+        if (!control.checkValidity()) {
+          control.reportValidity();
+          return;
+        }
+      }
+    }
+    goToOnboardingStep(step + 1);
+  };
+  const saveDraft = () => {
+    const draft = {
+      churchName,
+      churchAddressLine1,
+      churchAddressLine2,
+      churchCity,
+      churchProvince,
+      churchPostalCode,
+      churchCountry,
+      churchContactName,
+      churchContactPhone,
+      churchContactEmail,
+      pastorFullName,
+      pastorPhone,
+      pastorEmail,
+      adminFullName,
+      adminPhone,
+      adminEmail,
+      adminEmailConfirm,
+      churchSizeCategory,
+      subscriptionPlanCode,
+      activatePayments,
+      settlementBankName,
+      settlementAccountName,
+      settlementBranchCode,
+      settlementAccountType,
+      launchFunds,
+      representativeAuthorityType,
+    };
+    try {
+      window.localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(draft));
+      setDraftNote("Draft saved on this device. Your password, documents, and bank account number aren't stored and will need re-entering.");
+    } catch {
+      setDraftNote("We couldn't save the draft on this device.");
+    }
+  };
+
   return (
-    <div className="vm-page vo-page">
+    <div className={`vm-page vo-page${trackingOnly ? " vo-page--tracking" : ""}`}>
       <section className="vo-hero">
         <div className="vm-container">
           <div className="vo-hero-grid">
             <div className="vo-hero-copy">
-              <span className="vo-kicker">Church onboarding</span>
-              <h1>Launch your church workspace in one guided flow.</h1>
+              <span className="vo-kicker">{trackingOnly ? "Onboarding tracking" : "Church onboarding"}</span>
+              <h1>{trackingOnly ? "Track your church onboarding." : "Launch your church workspace in one guided flow."}</h1>
               <p className="vo-lead">
-                Set up your church profile, secure the admin account, choose your Growth plan after a 30-day trial, and submit
-                the activation details needed to go live without leaving the same workspace.
+                {trackingOnly
+                  ? "Verify the admin email, resend a fresh code, and see the latest review state for this onboarding request."
+                  : "Set up your church profile, secure the admin account, choose your Growth plan after a 30-day trial, and submit the activation details needed to go live without leaving the same workspace."}
               </p>
               <div className="vo-hero-pills">
-                <span>30-day Growth trial</span>
-                <span>Admin verification</span>
-                <span>Paystack-ready setup</span>
+                {trackingOnly ? (
+                  <>
+                    <span>{trackId || urlRequestId}</span>
+                    <span>{trackedAdminEmailVerified ? "Email verified" : "Email verification pending"}</span>
+                    <span>{trackedRequest?.verificationStatus || "Checking status"}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>30-day Growth trial</span>
+                    <span>Admin verification</span>
+                    <span>Paystack-ready setup</span>
+                  </>
+                )}
               </div>
               <div className="vo-hero-metrics" aria-label="Onboarding highlights">
                 <span><strong>01</strong> Church profile</span>
@@ -3958,176 +4158,137 @@ function ChurchOnboardingPage() {
 
       <section className="vo-workspace">
         <div className="vm-container">
-          <div className="vo-frame">
-            <div className="vo-grid">
-              <form className="vo-panel vo-form-panel form onboarding-form" onSubmit={onSubmit}>
-                <div className="vo-panel-head">
-                  <span className="vo-panel-kicker">Setup</span>
-                  <h2>Church application</h2>
-                  <p>Complete the live onboarding workflow below. Nothing is hidden behind another screen.</p>
+          <div className={`vo-frame${trackingOnly ? " vo-frame--tracking" : ""}`}>
+            <div className={`vo-grid${trackingOnly ? " vo-grid--tracking" : ""}`}>
+              {!trackingOnly ? (
+              <form className="vo-panel vo-form-panel form onboarding-form" onSubmit={onSubmit} noValidate>
+                <p className="vo-join-label">Join Churpay · Step {step} of {ONBOARDING_WIZARD_STEPS.length}</p>
+
+                <div className="vo-onboarding-steps" aria-label="Onboarding steps">
+                  {ONBOARDING_WIZARD_STEPS.map((wizardStep, index) => {
+                    const stepNumber = index + 1;
+                    const stateClass =
+                      step === stepNumber ? " is-active" : step > stepNumber ? " is-complete" : "";
+                    return (
+                      <div
+                        key={wizardStep.title}
+                        className={`vo-onboarding-step${stateClass}`}
+                        aria-current={step === stepNumber ? "step" : undefined}
+                      >
+                        <span>{step > stepNumber ? "✓" : stepNumber}</span>
+                        <strong>{wizardStep.title}</strong>
+                        <small>{wizardStep.note}</small>
+                      </div>
+                    );
+                  })}
                 </div>
 
-                <div className="vo-onboarding-steps" aria-label="Onboarding checklist">
-                  <div className="vo-onboarding-step is-active">
-                    <span>1</span>
-                    <strong>Church</strong>
-                    <small>Profile and join code</small>
-                  </div>
-                  <div className="vo-onboarding-step">
-                    <span>2</span>
-                    <strong>Admin</strong>
-                    <small>Verified owner account</small>
-                  </div>
-                  <div className="vo-onboarding-step">
-                    <span>3</span>
-                    <strong>Payments</strong>
-                    <small>Bank proof and Paystack review</small>
-                  </div>
-                  <div className="vo-onboarding-step">
-                    <span>4</span>
-                    <strong>Approval</strong>
-                    <small>Portal activation</small>
-                  </div>
+                <div className={`vo-step${step === 1 ? " is-active" : ""}`} data-step="1">
+                <div className="vo-step-head">
+                  <p className="vo-step-kicker">Step 1</p>
+                  <h3>Tell us about your church</h3>
+                  <p className="vo-step-desc">Just the basics — we'll create your join code automatically.</p>
                 </div>
-
                 <div className="vo-form-section">
-                  <div className="vo-section-head">
-                    <h3>Church profile</h3>
-                    <p>We use these details to generate your join code and open the review request.</p>
+                  <label className="vo-span-full">
+                    Church name{req}
+                    <input name="churchName" type="text" required value={churchName} onChange={(event) => setChurchName(event.target.value)} />
+                  </label>
+                  <input type="hidden" name="requestedJoinCode" value={requestedJoinCode} readOnly />
+                  <p className={`vo-joincode${requestedJoinCode ? " is-ready" : ""}`}>
+                    {requestedJoinCode ? (
+                      <>Your join code will be <strong>{requestedJoinCode}</strong></>
+                    ) : joinCodeLoading ? (
+                      "Generating your join code…"
+                    ) : (
+                      "Your join code is generated automatically from the church name."
+                    )}
+                  </p>
+                  {joinCodeError ? <p className="form-status error">{joinCodeError}</p> : null}
+                  <label className="vo-span-full">
+                    Street address{req}
+                    <input name="churchAddressLine1" type="text" required value={churchAddressLine1} onChange={(event) => setChurchAddressLine1(event.target.value)} placeholder="123 Main Road" />
+                  </label>
+                  <label className="vo-span-full">
+                    Address line 2
+                    <input name="churchAddressLine2" type="text" value={churchAddressLine2} onChange={(event) => setChurchAddressLine2(event.target.value)} placeholder="Optional unit, suburb, or extra detail" />
+                  </label>
+                  <div className="vo-form-grid vo-form-grid--3">
+                    <label>
+                      City{req}
+                      <input name="churchCity" type="text" required value={churchCity} onChange={(event) => setChurchCity(event.target.value)} placeholder="Johannesburg" />
+                    </label>
+                    <label>
+                      Province{req}
+                      <select name="churchProvince" required value={churchProvince} onChange={(event) => setChurchProvince(event.target.value)}>
+                        <option value="">Select province</option>
+                        {["Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo", "Mpumalanga", "Northern Cape", "North West", "Western Cape"].map((province) => (
+                          <option key={province} value={province}>{province}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Postal code
+                      <input name="churchPostalCode" type="text" value={churchPostalCode} onChange={(event) => setChurchPostalCode(event.target.value)} placeholder="2000" />
+                    </label>
                   </div>
                   <div className="vo-form-grid vo-form-grid--2">
                     <label>
-                      Church name
-                      <input name="churchName" type="text" required value={churchName} onChange={(event) => setChurchName(event.target.value)} />
+                      Country{req}
+                      <input name="churchCountry" type="text" required value={churchCountry} onChange={(event) => setChurchCountry(event.target.value)} />
                     </label>
                     <label>
-                      Generated join code
-                      <input
-                        name="requestedJoinCode"
-                        type="text"
-                        value={requestedJoinCode}
-                        readOnly
-                        required
-                        placeholder={joinCodeLoading ? "Generating..." : "Auto-generated from church name"}
-                      />
+                      Church size{req}
+                      <select name="churchSizeCategory" required value={churchSizeCategory} onChange={(event) => setChurchSizeCategory(event.target.value)}>
+                        <option value="">Select size</option>
+                        {CHURCH_SIZE_CATEGORY_OPTIONS.map((option) => (
+                          <option key={option.code} value={option.code}>{option.label} — {option.plan} ({option.price})</option>
+                        ))}
+                      </select>
                     </label>
-                  </div>
-                  {joinCodeError ? <p className="form-status error">{joinCodeError}</p> : null}
-                  <label className="vo-upload vo-upload--compact">
-                    <span>Church logo for app, admin portal, and website display</span>
-                    <input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" required />
-                    <small>Required. Upload a clean square PNG, JPG, or WEBP so your church can appear correctly in Churpay.</small>
-                  </label>
-                </div>
-
-                <div className="vo-form-section">
-                  <div className="vo-section-head">
-                    <h3>Church size and pricing</h3>
-                    <p>Choose the category your church falls into. Count adults, youth, and children who are part of the church.</p>
-                  </div>
-                  <div className="onboarding-plan-grid vo-plan-grid">
-                    {CHURCH_SIZE_CATEGORY_OPTIONS.map((option) => {
-                      const checked = churchSizeCategory === option.code;
-                      return (
-                        <label key={option.code} className={`onboarding-plan-option vo-plan-option${checked ? " active" : ""}`}>
-                          <input
-                            type="radio"
-                            name="churchSizeCategory"
-                            value={option.code}
-                            checked={checked}
-                            required
-                            onChange={() => setChurchSizeCategory(option.code)}
-                          />
-                          <span className="onboarding-plan-title">{option.label}</span>
-                          <strong className="onboarding-plan-price">{option.plan} - {option.price}</strong>
-                          <span className="onboarding-plan-note">{option.detail} Platform fee: {option.fee}.</span>
-                        </label>
-                      );
-                    })}
                   </div>
                   {selectedChurchSizeOption ? (
                     <p className="form-hint">
                       Selected: {selectedChurchSizeOption.plan} ({selectedChurchSizeOption.price}) with {selectedChurchSizeOption.fee} Churpay platform fee.
                     </p>
                   ) : null}
-                </div>
-
-                <div className="vo-form-section">
-                  <div className="vo-section-head">
-                    <h3>Church address and contacts</h3>
-                    <p>These details help Churpay verify the church and keep the correct leaders reachable during review.</p>
-                  </div>
                   <div className="vo-form-grid vo-form-grid--2">
-                    <label className="vo-span-full">
-                      Church address
-                      <input
-                        name="churchAddressLine1"
-                        type="text"
-                        required
-                        value={churchAddressLine1}
-                        onChange={(event) => setChurchAddressLine1(event.target.value)}
-                        placeholder="Street address, building, or venue"
-                      />
+                    <label>
+                      Church contact person{req}
+                      <input name="churchContactName" type="text" required value={churchContactName} onChange={(event) => setChurchContactName(event.target.value)} />
+                    </label>
+                    <label>
+                      Church contact phone{req}
+                      <input name="churchContactPhone" type="text" required value={churchContactPhone} onChange={(event) => setChurchContactPhone(event.target.value)} />
                     </label>
                     <label className="vo-span-full">
-                      Address line 2
-                      <input
-                        name="churchAddressLine2"
-                        type="text"
-                        value={churchAddressLine2}
-                        onChange={(event) => setChurchAddressLine2(event.target.value)}
-                        placeholder="Optional unit, suburb, or extra detail"
-                      />
-                    </label>
-                    <label>
-                      City
-                      <input name="churchCity" type="text" required value={churchCity} onChange={(event) => setChurchCity(event.target.value)} />
-                    </label>
-                    <label>
-                      Province
-                      <input name="churchProvince" type="text" required value={churchProvince} onChange={(event) => setChurchProvince(event.target.value)} />
-                    </label>
-                    <label>
-                      Postal code
-                      <input name="churchPostalCode" type="text" value={churchPostalCode} onChange={(event) => setChurchPostalCode(event.target.value)} />
-                    </label>
-                    <label>
-                      Country
-                      <input name="churchCountry" type="text" required value={churchCountry} onChange={(event) => setChurchCountry(event.target.value)} />
-                    </label>
-                    <label>
-                      Church contact person
-                      <input
-                        name="churchContactName"
-                        type="text"
-                        required
-                        value={churchContactName}
-                        onChange={(event) => setChurchContactName(event.target.value)}
-                      />
-                    </label>
-                    <label>
-                      Church contact phone
-                      <input
-                        name="churchContactPhone"
-                        type="text"
-                        required
-                        value={churchContactPhone}
-                        onChange={(event) => setChurchContactPhone(event.target.value)}
-                      />
-                    </label>
-                    <label className="vo-span-full">
-                      Church contact email
-                      <input
-                        name="churchContactEmail"
-                        type="email"
-                        required
-                        value={churchContactEmail}
-                        onChange={(event) => setChurchContactEmail(event.target.value)}
-                      />
+                      Church contact email{req}
+                      <input name="churchContactEmail" type="email" required value={churchContactEmail} onChange={(event) => setChurchContactEmail(event.target.value)} />
                     </label>
                   </div>
+                  <label className="vo-upload vo-upload--compact">
+                    <span>Church logo for app, admin portal, and website display</span>
+                    <input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" required />
+                    <small>Required. Upload a clean square PNG, JPG, or WEBP so your church can appear correctly in Churpay.</small>
+                  </label>
+                  <p className="vo-secure-line">Secure &amp; FICA-compliant</p>
                 </div>
 
+                <div className="vo-step-foot">
+                  <span className="vo-step-spacer" />
+                  <div className="vo-foot-actions">
+                    <button type="button" className="btn btn-ghost vo-save-btn" onClick={saveDraft}>Save &amp; finish later</button>
+                    <button type="button" className="btn btn-primary" onClick={handleOnboardingNext}>Continue</button>
+                  </div>
+                </div>
+                </div>
+
+                <div className={`vo-step${step === 2 ? " is-active" : ""}`} data-step="2">
+                <div className="vo-step-head">
+                  <p className="vo-step-kicker">Step 2</p>
+                  <h3>Your details</h3>
+                  <p className="vo-step-desc">The people who lead and manage the church.</p>
+                </div>
                 <div className="vo-form-section">
                   <div className="vo-section-head">
                     <h3>Pastor details</h3>
@@ -4135,15 +4296,15 @@ function ChurchOnboardingPage() {
                   </div>
                   <div className="vo-form-grid vo-form-grid--2">
                     <label>
-                      Pastor full name
+                      Pastor full name{req}
                       <input name="pastorFullName" type="text" required value={pastorFullName} onChange={(event) => setPastorFullName(event.target.value)} />
                     </label>
                     <label>
-                      Pastor phone
+                      Pastor phone{req}
                       <input name="pastorPhone" type="text" required value={pastorPhone} onChange={(event) => setPastorPhone(event.target.value)} />
                     </label>
                     <label className="vo-span-full">
-                      Pastor email
+                      Pastor email{req}
                       <input name="pastorEmail" type="email" required value={pastorEmail} onChange={(event) => setPastorEmail(event.target.value)} />
                     </label>
                   </div>
@@ -4156,19 +4317,19 @@ function ChurchOnboardingPage() {
                   </div>
                   <div className="vo-form-grid vo-form-grid--2">
                     <label>
-                      Admin full name
+                      Admin full name{req}
                       <input name="adminFullName" type="text" required value={adminFullName} onChange={(event) => setAdminFullName(event.target.value)} />
                     </label>
                     <label>
-                      Admin phone number
+                      Admin phone number{req}
                       <input name="adminPhone" type="text" required value={adminPhone} onChange={(event) => setAdminPhone(event.target.value)} />
                     </label>
                     <label>
-                      Admin email
+                      Admin email{req}
                       <input name="adminEmail" type="email" required value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} />
                     </label>
                     <label>
-                      Confirm admin email
+                      Confirm admin email{req}
                       <input
                         name="adminEmailConfirm"
                         type="email"
@@ -4178,7 +4339,7 @@ function ChurchOnboardingPage() {
                       />
                     </label>
                     <label>
-                      Admin password
+                      Admin password{req}
                       <input
                         name="adminPassword"
                         type="password"
@@ -4189,7 +4350,7 @@ function ChurchOnboardingPage() {
                       />
                     </label>
                     <label>
-                      Confirm admin password
+                      Confirm admin password{req}
                       <input
                         name="adminPasswordConfirm"
                         type="password"
@@ -4202,6 +4363,260 @@ function ChurchOnboardingPage() {
                   </div>
                 </div>
 
+                <div className="vo-step-foot">
+                  <button type="button" className="btn btn-ghost" onClick={() => goToOnboardingStep(step - 1)}>Back</button>
+                  <div className="vo-foot-actions">
+                    <button type="button" className="btn btn-ghost vo-save-btn" onClick={saveDraft}>Save &amp; finish later</button>
+                    <button type="button" className="btn btn-primary" onClick={handleOnboardingNext}>Continue</button>
+                  </div>
+                </div>
+                </div>
+
+                <div className={`vo-step${step === 3 ? " is-active" : ""}`} data-step="3">
+                <div className="vo-step-head">
+                  <p className="vo-step-kicker">Step 3</p>
+                  <h3>Get paid</h3>
+                  <p className="vo-step-desc">Where Churpay settles the giving you collect. This is the heart of it.</p>
+                </div>
+                <div className="vo-form-section">
+                  <div className="vo-form-grid vo-form-grid--2">
+                    {settlementBanks.length ? (
+                      <label>
+                        Bank{req}
+                        <select
+                          required
+                          value={settlementBranchCode}
+                          onChange={(event) => {
+                            const option = event.target.selectedOptions?.[0];
+                            setSettlementBranchCode(event.target.value);
+                            setSettlementBankName(option?.dataset?.bankName || "");
+                          }}
+                        >
+                          <option value="">Select bank</option>
+                          {settlementBanks.map((bank) => (
+                            <option key={`${bank.code}-${bank.name}`} value={bank.code} data-bank-name={bank.name}>
+                              {bank.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : (
+                      <label>
+                        Bank{req}
+                        <input
+                          type="text"
+                          required
+                          value={settlementBankName}
+                          onChange={(event) => setSettlementBankName(event.target.value)}
+                          placeholder={settlementBanksLoading ? "Loading banks..." : "e.g. FNB, Standard Bank, Capitec"}
+                        />
+                      </label>
+                    )}
+                    <label>
+                      Account type
+                      <select value={settlementAccountType} onChange={(event) => setSettlementAccountType(event.target.value)}>
+                        <option value="Current">Current</option>
+                        <option value="Savings">Savings</option>
+                        <option value="Transmission">Transmission</option>
+                        <option value="Business">Business</option>
+                      </select>
+                    </label>
+                    <label className="vo-span-full">
+                      Account holder name{req}
+                      <input
+                        type="text"
+                        required
+                        value={settlementAccountName}
+                        onChange={(event) => setSettlementAccountName(event.target.value)}
+                        placeholder="As it appears on the bank account"
+                      />
+                    </label>
+                    <label>
+                      Account number{req}
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        value={settlementAccountNumber}
+                        onChange={(event) => setSettlementAccountNumber(event.target.value)}
+                        placeholder="000 000 0000"
+                      />
+                    </label>
+                    <label>
+                      Branch code{req}
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={settlementBranchCode}
+                        onChange={(event) => setSettlementBranchCode(event.target.value)}
+                        placeholder={settlementBanks.length ? "Auto-filled from bank" : "250655"}
+                        readOnly={settlementBanks.length > 0}
+                      />
+                    </label>
+                    {settlementBanksError ? (
+                      <p className="form-hint vo-span-full">{settlementBanksError} You can still submit; Churpay will verify the account before approval.</p>
+                    ) : null}
+                  </div>
+                  <p className="form-hint">Churpay remains non-custodial. The payout destination is reviewed before the church is approved.</p>
+                </div>
+
+                <div className="vo-form-section">
+                  <div className="vo-section-head">
+                    <h3>First giving funds</h3>
+                    <p>General Offering and Tithe are created automatically. Add any launch funds the church wants ready on day one.</p>
+                  </div>
+                  <div className="vo-fund-picker" aria-label="Launch giving funds">
+                    {ONBOARDING_LAUNCH_FUNDS.map((fund) => {
+                      const selected = launchFunds.includes(fund.code);
+                      return (
+                        <label key={fund.code} className={`vo-fund-pill${selected ? " is-selected" : ""}${fund.required ? " is-required" : ""}`}>
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            disabled={fund.required}
+                            onChange={() => toggleLaunchFund(fund.code)}
+                          />
+                          <span>{fund.label}</span>
+                          {fund.required ? <small>Required</small> : null}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="form-hint">Selected: {selectedLaunchFundLabels.join(", ")}</p>
+                </div>
+
+                <div className="vo-step-foot">
+                  <button type="button" className="btn btn-ghost" onClick={() => goToOnboardingStep(step - 1)}>Back</button>
+                  <div className="vo-foot-actions">
+                    <button type="button" className="btn btn-ghost vo-save-btn" onClick={saveDraft}>Save &amp; finish later</button>
+                    <button type="button" className="btn btn-primary" onClick={handleOnboardingNext}>Continue</button>
+                  </div>
+                </div>
+                </div>
+
+                <div className={`vo-step${step === 4 ? " is-active" : ""}`} data-step="4">
+                <div className="vo-step-head">
+                  <p className="vo-step-kicker">Step 4</p>
+                  <h3>Verify your church</h3>
+                  <p className="vo-step-desc">South African law (FICA) requires these. Upload now or save and finish later.</p>
+                </div>
+                <div className="vo-form-section">
+                  <div className="vo-doc-grid">
+                    <label className="vo-upload">
+                      <span>CIPC document (PDF/JPG/PNG/WEBP)</span>
+                      <input name="cipcDocument" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required />
+                    </label>
+                    <label className="vo-upload">
+                      <span>Proof of bank account in church name (not older than 3 months)</span>
+                      <input
+                        name="bankProofDocument"
+                        type="file"
+                        accept=".pdf,image/jpeg,image/png,image/webp"
+                        required={activatePayments}
+                      />
+                      <small>
+                        Bank confirmation letter or stamped statement showing the church account name, dated within the last 3 months.
+                      </small>
+                    </label>
+                    <label className="vo-upload">
+                      <span>Primary representative ID document (PDF/JPG/PNG/WEBP)</span>
+                      <input name="representativeIdDocument" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required />
+                      <small>ID document for the person accountable for this onboarding.</small>
+                    </label>
+                    <label className="vo-upload">
+                      <span>Proof of address (PDF/JPG/PNG/WEBP)</span>
+                      <input name="proofOfAddressDocument" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required />
+                      <small>Recent proof for the church address or the primary representative.</small>
+                    </label>
+                  </div>
+
+                  <p className="form-hint vo-subhead"><strong>Your authority to act for the church</strong></p>
+                  <div className="onboarding-plan-grid vo-plan-grid" aria-label="Representative authority">
+                    <label className={`onboarding-plan-option vo-plan-option${representativeAuthorityType === "listed_on_registration" ? " active" : ""}`}>
+                      <input
+                        type="radio"
+                        name="representativeAuthorityType"
+                        value="listed_on_registration"
+                        checked={representativeAuthorityType === "listed_on_registration"}
+                        onChange={() => setRepresentativeAuthorityType("listed_on_registration")}
+                      />
+                      <span className="onboarding-plan-title">Listed on registration documents</span>
+                      <span className="onboarding-plan-note">The representative appears on the church registration, CIPC, or NPO papers.</span>
+                    </label>
+                    <label className={`onboarding-plan-option vo-plan-option${representativeAuthorityType === "authorized_by_resolution" ? " active" : ""}`}>
+                      <input
+                        type="radio"
+                        name="representativeAuthorityType"
+                        value="authorized_by_resolution"
+                        checked={representativeAuthorityType === "authorized_by_resolution"}
+                        onChange={() => setRepresentativeAuthorityType("authorized_by_resolution")}
+                      />
+                      <span className="onboarding-plan-title">Authorized by church resolution</span>
+                      <span className="onboarding-plan-note">Use this if the accountable person is not listed on the official papers.</span>
+                    </label>
+                  </div>
+                  {representativeAuthorityType === "authorized_by_resolution" ? (
+                    <label className="vo-upload">
+                      <span>Authorization letter or church resolution (PDF/JPG/PNG/WEBP)</span>
+                      <input
+                        name="representativeAuthorizationDocument"
+                        type="file"
+                        accept=".pdf,image/jpeg,image/png,image/webp"
+                        required
+                      />
+                      <small>Required if the representative is not listed on the church registration documents.</small>
+                    </label>
+                  ) : null}
+
+                  <div className="vo-check-stack">
+                    {activatePayments ? (
+                      <label className="terms-check">
+                        <input
+                          type="checkbox"
+                          checked={confirmBankProofFreshness}
+                          onChange={(event) => setConfirmBankProofFreshness(!!event.target.checked)}
+                          required
+                        />
+                        <span>I confirm the bank proof is in the church name and is not older than 3 months.</span>
+                      </label>
+                    ) : null}
+                    <label className="terms-check">
+                      <input
+                        type="checkbox"
+                        checked={confirmRepresentativeAuthority}
+                        onChange={(event) => setConfirmRepresentativeAuthority(!!event.target.checked)}
+                        required
+                      />
+                      <span>
+                        I confirm the representative is listed on official registration documents or authorized by a signed church resolution.
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="inline-callout notice vo-callout">
+                    <h4>Settlement review</h4>
+                    <p className="form-hint">
+                      The church bank account and recent proof document are checked by the Churpay team before payments are
+                      switched on.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="vo-step-foot">
+                  <button type="button" className="btn btn-ghost" onClick={() => goToOnboardingStep(step - 1)}>Back</button>
+                  <div className="vo-foot-actions">
+                    <button type="button" className="btn btn-ghost vo-save-btn" onClick={saveDraft}>Save &amp; finish later</button>
+                    <button type="button" className="btn btn-primary" onClick={handleOnboardingNext}>Continue</button>
+                  </div>
+                </div>
+                </div>
+
+                <div className={`vo-step${step === 5 ? " is-active" : ""}`} data-step="5">
+                <div className="vo-step-head">
+                  <p className="vo-step-kicker">Step 5</p>
+                  <h3>Review and submit</h3>
+                  <p className="vo-step-desc">Choose your plan, confirm consent, and send your application.</p>
+                </div>
                 <div className="vo-form-section">
                   <div className="vo-section-head">
                     <h3>Trial and billing</h3>
@@ -4231,184 +4646,6 @@ function ChurchOnboardingPage() {
                   {!availableSubscriptionPlanOptions.length ? (
                     <p className="form-hint">Choose a church size above to see the correct trial and billing option.</p>
                   ) : null}
-                </div>
-
-                <div className="vo-form-section">
-                  <div className="vo-section-head">
-                    <h3>First giving funds</h3>
-                    <p>General Offering and Tithe are created automatically. Add any launch funds the church wants ready on day one.</p>
-                  </div>
-                  <div className="vo-fund-picker" aria-label="Launch giving funds">
-                    {ONBOARDING_LAUNCH_FUNDS.map((fund) => {
-                      const selected = launchFunds.includes(fund.code);
-                      return (
-                        <label key={fund.code} className={`vo-fund-pill${selected ? " is-selected" : ""}${fund.required ? " is-required" : ""}`}>
-                          <input
-                            type="checkbox"
-                            checked={selected}
-                            disabled={fund.required}
-                            onChange={() => toggleLaunchFund(fund.code)}
-                          />
-                          <span>{fund.label}</span>
-                          {fund.required ? <small>Required</small> : null}
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <p className="form-hint">Selected: {selectedLaunchFundLabels.join(", ")}</p>
-                </div>
-
-                <div className="vo-form-section">
-                  <div className="vo-section-head">
-                    <h3>Payments and compliance</h3>
-                    <p>Submit settlement details once so the church can be reviewed for direct Paystack settlement.</p>
-                  </div>
-
-                  <div className="inline-callout vo-callout">
-                    <h4>Direct settlement details</h4>
-                    <p className="form-hint">
-                      These details are used to prepare the church payment subaccount so donations can settle to the church bank account.
-                    </p>
-                    <label className="terms-check">
-                      <input
-                        type="checkbox"
-                        checked={activatePayments}
-                        onChange={(event) => setActivatePayments(!!event.target.checked)}
-                      />
-                      <span>Set up direct church settlement during onboarding.</span>
-                    </label>
-                    {activatePayments ? (
-                      <div className="vo-form-grid vo-form-grid--2">
-                        {settlementBanks.length ? (
-                          <label>
-                            Bank
-                            <select
-                              required
-                              value={settlementBranchCode}
-                              onChange={(event) => {
-                                const option = event.target.selectedOptions?.[0];
-                                setSettlementBranchCode(event.target.value);
-                                setSettlementBankName(option?.dataset?.bankName || "");
-                              }}
-                            >
-                              <option value="">Select bank</option>
-                              {settlementBanks.map((bank) => (
-                                <option
-                                  key={`${bank.code}-${bank.name}`}
-                                  value={bank.code}
-                                  data-bank-name={bank.name}
-                                >
-                                  {bank.name}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        ) : (
-                          <label>
-                            Bank name
-                            <input
-                              type="text"
-                              required
-                              value={settlementBankName}
-                              onChange={(event) => setSettlementBankName(event.target.value)}
-                              placeholder={settlementBanksLoading ? "Loading banks..." : "e.g. FNB, Standard Bank, Capitec"}
-                            />
-                          </label>
-                        )}
-                        <label>
-                          Account holder name
-                          <input
-                            type="text"
-                            required
-                            value={settlementAccountName}
-                            onChange={(event) => setSettlementAccountName(event.target.value)}
-                            placeholder="Church registered account name"
-                          />
-                        </label>
-                        <label>
-                          Account number
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            required
-                            value={settlementAccountNumber}
-                            onChange={(event) => setSettlementAccountNumber(event.target.value)}
-                            placeholder="Church bank account number"
-                          />
-                        </label>
-                        <label>
-                          Provider bank code
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={settlementBranchCode}
-                            onChange={(event) => setSettlementBranchCode(event.target.value)}
-                            placeholder={settlementBanks.length ? "Auto-filled from bank" : "e.g. universal bank code"}
-                            readOnly={settlementBanks.length > 0}
-                          />
-                        </label>
-                        {settlementBanksError ? (
-                          <p className="form-hint vo-span-full">{settlementBanksError} You can still submit; Churpay will verify the account before approval.</p>
-                        ) : null}
-                        <label className="vo-span-full">
-                          Account type
-                          <select
-                            value={settlementAccountType}
-                            onChange={(event) => setSettlementAccountType(event.target.value)}
-                          >
-                            <option value="Current">Current</option>
-                            <option value="Savings">Savings</option>
-                            <option value="Transmission">Transmission</option>
-                            <option value="Business">Business</option>
-                          </select>
-                        </label>
-                      </div>
-                    ) : null}
-                    <p className="form-hint">
-                      Churpay remains non-custodial. The payout destination is reviewed before the church is approved.
-                    </p>
-                  </div>
-
-                  <label className="vo-upload">
-                    <span>CIPC document (PDF/JPG/PNG/WEBP)</span>
-                    <input name="cipcDocument" type="file" accept=".pdf,image/jpeg,image/png,image/webp" required />
-                  </label>
-
-                  <label className="vo-upload">
-                    <span>Proof of bank account in church name (not older than 3 months)</span>
-                    <input
-                      name="bankProofDocument"
-                      type="file"
-                      accept=".pdf,image/jpeg,image/png,image/webp"
-                      required={activatePayments}
-                    />
-                    <small>
-                      Upload a bank confirmation letter or stamped statement showing the church account name and a date within
-                      the last 3 months.
-                    </small>
-                  </label>
-
-                  {activatePayments ? (
-                    <label className="terms-check">
-                      <input
-                        type="checkbox"
-                        checked={confirmBankProofFreshness}
-                        onChange={(event) => setConfirmBankProofFreshness(!!event.target.checked)}
-                        required
-                      />
-                      <span>
-                        I confirm this proof is in the church name and is not older than 3 months.
-                      </span>
-                    </label>
-                  ) : null}
-
-                  <div className="inline-callout notice vo-callout">
-                    <h4>Settlement review</h4>
-                    <p className="form-hint">
-                      The church bank account and recent proof document are checked by the Churpay team before payments are
-                      switched on.
-                    </p>
-                  </div>
                 </div>
 
                 <div className="vo-form-section">
@@ -4446,6 +4683,8 @@ function ChurchOnboardingPage() {
                   </p>
 
                   <div className="vo-submit-row">
+                    <button type="button" className="btn btn-ghost" onClick={() => goToOnboardingStep(step - 1)}>Back</button>
+                    <button type="button" className="btn btn-ghost vo-save-btn" onClick={saveDraft}>Save &amp; finish later</button>
                     <button type="submit" className="btn btn-primary" disabled={submitting || joinCodeLoading}>
                       {submitting ? "Submitting..." : "Submit onboarding"}
                     </button>
@@ -4457,31 +4696,54 @@ function ChurchOnboardingPage() {
                   </div>
                   {status.message ? <p className={`form-status ${status.type}`}>{status.message}</p> : null}
                 </div>
+                </div>
+                {draftNote ? <p className="form-status success vo-draft-banner">{draftNote}</p> : null}
               </form>
+              ) : null}
 
-              <aside className="vo-side-stack">
+              <aside className={`vo-side-stack${trackingOnly ? " vo-tracking-stack" : ""}`}>
                 <article className="vo-panel">
                   <div className="vo-panel-head">
-                    <span className="vo-panel-kicker">Track</span>
+                    <span className="vo-panel-kicker">{trackingOnly ? "Track request" : "Track"}</span>
                     <h2>Verification status</h2>
-                    <p>Enter the onboarding request ID to continue verification or check the latest review state.</p>
+                    <p>
+                      {trackingOnly
+                        ? "This page is only for the selected onboarding request."
+                        : "Enter the onboarding request ID to continue verification or check the latest review state."}
+                    </p>
                   </div>
-                  <form className="form vo-status-form" onSubmit={onTrackStatus}>
-                    <label>
-                      Onboarding request ID
-                      <input
-                        name="requestId"
-                        type="text"
-                        value={trackId}
-                        onChange={(event) => setTrackId(event.target.value)}
-                        placeholder="e.g. 2c8c3d02-..."
-                      />
-                    </label>
-                    <button type="submit" className="btn btn-ghost" disabled={tracking}>
-                      {tracking ? "Checking..." : "Check status"}
-                    </button>
-                  </form>
+                  {trackingOnly ? (
+                    <div className="vo-track-request-strip">
+                      <span>Request ID</span>
+                      <code>{trackId || urlRequestId}</code>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        disabled={tracking}
+                        onClick={() => loadTrackedRequest((trackId || urlRequestId).trim(), { clearExisting: false })}
+                      >
+                        {tracking ? "Refreshing..." : "Refresh status"}
+                      </button>
+                    </div>
+                  ) : (
+                    <form className="form vo-status-form" onSubmit={onTrackStatus}>
+                      <label>
+                        Onboarding request ID
+                        <input
+                          name="requestId"
+                          type="text"
+                          value={trackId}
+                          onChange={(event) => setTrackId(event.target.value)}
+                          placeholder="e.g. 2c8c3d02-..."
+                        />
+                      </label>
+                      <button type="submit" className="btn btn-ghost" disabled={tracking}>
+                        {tracking ? "Checking..." : "Check status"}
+                      </button>
+                    </form>
+                  )}
                   {trackError ? <p className="form-status error">{trackError}</p> : null}
+                  {trackingOnly && tracking && !trackedRequest ? <p className="form-hint">Loading request status...</p> : null}
 
                   {verificationContext.requestId && !trackedAdminEmailVerified ? (
                     <div className="verification-box vo-verification-box">
@@ -4568,6 +4830,12 @@ function ChurchOnboardingPage() {
                         </p>
                         {trackedRequest.primaryBankName ? <p><strong>Settlement bank:</strong> {trackedRequest.primaryBankName}</p> : null}
                         <p><strong>CIPC document:</strong> {trackedRequest.cipcFilename || "Missing"}</p>
+                        <p><strong>Representative ID:</strong> {trackedRequest.representativeIdFilename || "Missing"}</p>
+                        <p><strong>Proof of address:</strong> {trackedRequest.proofOfAddressFilename || "Missing"}</p>
+                        <p><strong>Representative authority:</strong> {trackedRepresentativeAuthorityLabel}</p>
+                        {trackedRequest.representativeAuthorizationFilename ? (
+                          <p><strong>Authorization letter:</strong> {trackedRequest.representativeAuthorizationFilename}</p>
+                        ) : null}
                         <p><strong>Church logo:</strong> {trackedRequest.churchLogoFilename || "Not uploaded"}</p>
                         <p><strong>Bank proof:</strong> {trackedRequest.bankConfirmationFilename || "Missing"}</p>
                         <p>
@@ -4601,19 +4869,30 @@ function ChurchOnboardingPage() {
 
                 <article className="vo-panel vo-support-panel">
                   <div className="vo-panel-head">
-                    <span className="vo-panel-kicker">Review</span>
-                    <h2>Before you submit</h2>
+                    <span className="vo-panel-kicker">{trackingOnly ? "Next" : "Review"}</span>
+                    <h2>{trackingOnly ? "What happens from here" : "Before you submit"}</h2>
                   </div>
-                  <ul className="vo-checklist">
-                    <li>Church name and generated join code are correct.</li>
-                    <li>Logo is uploaded if the church wants branding visible from day one.</li>
-                    <li>Admin email and password are final.</li>
-                    <li>First giving funds are selected for launch.</li>
-                    <li>CIPC document is attached and readable.</li>
-                    <li>Proof of bank account is in the church name and dated within 3 months.</li>
-                    <li>Direct settlement bank details are added if activation is requested.</li>
-                    <li>Terms and privacy consent are checked.</li>
-                  </ul>
+                  {trackingOnly ? (
+                    <ul className="vo-checklist">
+                      <li>Verify the admin email if it is still pending.</li>
+                      <li>Use Resend code if the previous email code expired.</li>
+                      <li>Churpay reviews the church details, representative documents, and bank proof.</li>
+                      <li>The admin portal is activated after approval.</li>
+                    </ul>
+                  ) : (
+                    <ul className="vo-checklist">
+                      <li>Church name and generated join code are correct.</li>
+                      <li>Logo is uploaded if the church wants branding visible from day one.</li>
+                      <li>Admin email and password are final.</li>
+                      <li>First giving funds are selected for launch.</li>
+                      <li>CIPC document is attached and readable.</li>
+                      <li>Representative ID and proof of address are attached and readable.</li>
+                      <li>Representative is listed on official documents, or authorization letter/resolution is attached.</li>
+                      <li>Proof of bank account is in the church name and dated within 3 months.</li>
+                      <li>Direct settlement bank details are added if activation is requested.</li>
+                      <li>Terms and privacy consent are checked.</li>
+                    </ul>
+                  )}
                 </article>
               </aside>
             </div>
