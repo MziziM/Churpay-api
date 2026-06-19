@@ -279,6 +279,37 @@ function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 }
 
+async function resolvePublicGivingProject({ churchId, fundId, projectId = "", projectSlug = "" } = {}) {
+  const normalizedProjectId = normalize(projectId);
+  const normalizedProjectSlug = normalize(projectSlug).toLowerCase();
+  if (!normalizedProjectId && !normalizedProjectSlug) return null;
+  if (normalizedProjectId && !isUuid(normalizedProjectId)) {
+    throw Object.assign(new Error("Project is no longer available for giving"), { status: 400 });
+  }
+  const project = await db.oneOrNone(
+    `
+    select id, title, slug
+    from church_projects
+    where church_id = $1
+      and fund_id = $2
+      and upper(coalesce(status, 'DRAFT')) = 'APPROVED'
+      and upper(coalesce(visibility, 'PUBLIC')) = 'PUBLIC'
+      and (starts_at is null or starts_at <= now())
+      and (ends_at is null or ends_at >= now())
+      and (
+        ($3 <> '' and id::text = $3)
+        or ($4 <> '' and lower(slug) = $4)
+      )
+    limit 1
+    `,
+    [churchId, fundId, normalizedProjectId, normalizedProjectSlug]
+  );
+  if (!project) {
+    throw Object.assign(new Error("Project is no longer available for giving"), { status: 400 });
+  }
+  return project;
+}
+
 function validateEmail(value) {
   const v = normalize(value).toLowerCase();
   if (!v) return "";
@@ -1338,8 +1369,7 @@ router.get("/projects", async (req, res) => {
         from church_projects cp
         left join transactions t
           on t.church_id = cp.church_id
-         and cp.fund_id is not null
-         and t.fund_id = cp.fund_id
+         and t.project_id = cp.id
         left join payment_intents pi
           on pi.id = t.payment_intent_id
         where upper(coalesce(cp.status, 'DRAFT')) = 'APPROVED'
@@ -2845,8 +2875,7 @@ router.get("/give/context", async (req, res) => {
           from church_projects cp
           left join transactions t
             on t.church_id = cp.church_id
-           and cp.fund_id is not null
-           and t.fund_id = cp.fund_id
+           and t.project_id = cp.id
           left join payment_intents pi
             on pi.id = t.payment_intent_id
           where cp.church_id = $1
@@ -2970,10 +2999,14 @@ router.get("/giving-links/:token", async (req, res) => {
         f.id as "fundId",
         f.code as "fundCode",
         f.name as "fundName",
-        coalesce(f.active, true) as "fundActive"
+        coalesce(f.active, true) as "fundActive",
+        cp.id as "projectId",
+        cp.slug as "projectSlug",
+        cp.title as "projectTitle"
       from giving_links gl
       join churches c on c.id = gl.church_id
       join funds f on f.id = gl.fund_id
+      left join church_projects cp on cp.id = gl.project_id
       where gl.token = $1
       limit 1
       `,
@@ -3006,6 +3039,7 @@ router.get("/giving-links/:token", async (req, res) => {
         shareUrl: `${normalizeShareWebBaseUrl()}/l/${encodeURIComponent(row.token)}`,
         church: { id: row.churchId, name: row.churchName, joinCode: row.churchJoinCode, logoUrl: row.churchLogoUrl || null },
         fund: { id: row.fundId, code: row.fundCode, name: row.fundName },
+        project: row.projectId ? { id: row.projectId, slug: row.projectSlug, title: row.projectTitle } : null,
         pricing,
       },
       meta: {
@@ -3050,10 +3084,23 @@ router.post("/giving-links/:token/pay", async (req, res) => {
         c.join_code as "churchJoinCode",
         f.code as "fundCode",
         f.name as "fundName",
-        coalesce(f.active,true) as "fundActive"
+        coalesce(f.active,true) as "fundActive",
+        cp.id as "projectId",
+        cp.slug as "projectSlug",
+        cp.title as "projectTitle",
+        (
+          cp.id is null
+          or (
+            upper(coalesce(cp.status, 'DRAFT')) = 'APPROVED'
+            and upper(coalesce(cp.visibility, 'PUBLIC')) = 'PUBLIC'
+            and (cp.starts_at is null or cp.starts_at <= now())
+            and (cp.ends_at is null or cp.ends_at >= now())
+          )
+        ) as "projectActive"
       from giving_links gl
       join churches c on c.id = gl.church_id
       join funds f on f.id = gl.fund_id
+      left join church_projects cp on cp.id = gl.project_id and cp.church_id = gl.church_id and cp.fund_id = gl.fund_id
       where gl.token = $1
       limit 1
       `,
@@ -3061,6 +3108,7 @@ router.post("/giving-links/:token/pay", async (req, res) => {
     );
     if (!link) return res.status(404).json({ error: "Link not found" });
     if (!link.fundActive) return res.status(400).json({ error: "Fund is inactive" });
+    if (!link.projectActive) return res.status(400).json({ error: "Project is no longer available for giving" });
 
     const expiresAtMs = new Date(link.expiresAt).getTime();
     if (Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now()) return res.status(400).json({ error: "Link expired" });
@@ -3122,6 +3170,9 @@ router.post("/giving-links/:token/pay", async (req, res) => {
           source: "SHARE_LINK",
           churchId: link.churchId,
           fundId: link.fundId,
+          projectId: link.projectId || null,
+          projectSlug: link.projectSlug || null,
+          projectTitle: link.projectTitle || null,
           givingLinkId: link.id,
           onBehalfOfMemberId: link.requesterMemberId || null,
         }),
@@ -3143,6 +3194,9 @@ router.post("/giving-links/:token/pay", async (req, res) => {
           givingLinkId: link.id,
           fundId: link.fundId,
           fundName: link.fundName,
+          projectId: link.projectId || undefined,
+          projectSlug: link.projectSlug || undefined,
+          projectTitle: link.projectTitle || undefined,
           churchId: link.churchId,
           churchName: link.churchName,
           onBehalfOfMemberId: link.requesterMemberId || null,
@@ -3190,6 +3244,7 @@ router.post("/giving-links/:token/pay", async (req, res) => {
         currency: "ZAR",
         church: { id: link.churchId, name: link.churchName, joinCode: link.churchJoinCode },
         fund: { id: link.fundId, code: link.fundCode, name: link.fundName },
+        project: link.projectId ? { id: link.projectId, slug: link.projectSlug, title: link.projectTitle } : null,
       },
       meta: {
         payerType: "on_behalf",
@@ -3266,28 +3321,15 @@ router.post("/give/payment-intents", async (req, res) => {
     if (!fund.active) return res.status(400).json({ error: "Fund is inactive" });
 
     let project = null;
-    if (projectIdInput || projectSlugInput) {
-      project = await db.oneOrNone(
-        `
-        select id, title, slug
-        from church_projects
-        where church_id = $1
-          and fund_id = $2
-          and upper(coalesce(status, 'DRAFT')) = 'APPROVED'
-          and upper(coalesce(visibility, 'PUBLIC')) = 'PUBLIC'
-          and (starts_at is null or starts_at <= now())
-          and (ends_at is null or ends_at >= now())
-          and (
-            ($3 <> '' and id::text = $3)
-            or ($4 <> '' and lower(slug) = $4)
-          )
-        limit 1
-        `,
-        [church.id, fund.id, projectIdInput, projectSlugInput]
-      );
-      if (!project) {
-        return res.status(400).json({ error: "Project is no longer available for giving" });
-      }
+    try {
+      project = await resolvePublicGivingProject({
+        churchId: church.id,
+        fundId: fund.id,
+        projectId: projectIdInput,
+        projectSlug: projectSlugInput,
+      });
+    } catch (err) {
+      return res.status(err?.status || 400).json({ error: err.message || "Project is no longer available for giving" });
     }
 
     const pricing = await buildFeeBreakdown(amount, church.id);
@@ -3433,6 +3475,8 @@ router.post("/give/cash-givings", async (req, res) => {
     const payerName = normalize(req.body?.payerName);
     const payerPhone = normalizePhone(req.body?.payerPhone);
     const payerEmail = validateEmail(req.body?.payerEmail);
+    const projectIdInput = normalize(req.body?.projectId);
+    const projectSlugInput = normalize(req.body?.projectSlug).toLowerCase();
     const notes = normalize(req.body?.notes).slice(0, 500);
     const channel = "web";
     const amount = parseAmount(req.body?.amount);
@@ -3484,6 +3528,18 @@ router.post("/give/cash-givings", async (req, res) => {
     if (!fund) return res.status(404).json({ error: "Fund not found" });
     if (!fund.active) return res.status(400).json({ error: "Fund is inactive" });
 
+    let project = null;
+    try {
+      project = await resolvePublicGivingProject({
+        churchId: church.id,
+        fundId: fund.id,
+        projectId: projectIdInput,
+        projectSlug: projectSlugInput,
+      });
+    } catch (err) {
+      return res.status(err?.status || 400).json({ error: err.message || "Project is no longer available for giving" });
+    }
+
     const pricing = buildCashFeeBreakdown(amount);
     const reference = makeCashReference();
     const itemName = sanitizeItemName(`${church.name} - ${fund.name} (Cash)`);
@@ -3496,7 +3552,7 @@ router.post("/give/cash-givings", async (req, res) => {
         channel, provider, provider_payment_id, m_payment_id, item_name,
         platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct,
         source,
-        service_date, notes, cash_verified_by_admin,
+        service_date, notes, cash_verified_by_admin, metadata,
         created_at, updated_at
       ) values (
         $1,$2,$3,'ZAR','PREPARED',
@@ -3505,7 +3561,7 @@ router.post("/give/cash-givings", async (req, res) => {
         $9,'cash',null,$10,$11,
         $12,$13,$14,$15,$16,$17,
         'CASH',
-        $18,$19,false,
+        $18,$19,false,$20::jsonb,
         now(),now()
       ) returning id, status, amount, amount_gross, platform_fee_amount, created_at`,
       [
@@ -3528,6 +3584,15 @@ router.post("/give/cash-givings", async (req, res) => {
         pricing.superadminCutPct,
         serviceDate,
         notes || null,
+        JSON.stringify({
+          source: "CASH",
+          churchId: church.id,
+          fundId: fund.id,
+          joinCode,
+          projectId: project?.id || null,
+          projectSlug: project?.slug || null,
+          projectTitle: project?.title || null,
+        }),
       ]
     );
 
@@ -3537,12 +3602,12 @@ router.post("/give/cash-givings", async (req, res) => {
         church_id, fund_id, payment_intent_id,
         amount, platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct,
         payer_name, payer_phone, payer_email, payer_type,
-        reference, channel, provider, provider_payment_id, created_at
+        reference, channel, provider, provider_payment_id, project_id, created_at
       ) values (
         $1,$2,$3,
         $4,$5,$6,$7,$8,$9,$10,
         $11,$12,$13,'visitor',
-        $14,$15,'cash',null,now()
+        $14,$15,'cash',null,$16,now()
       ) returning id, reference, created_at
       `,
       [
@@ -3561,6 +3626,7 @@ router.post("/give/cash-givings", async (req, res) => {
         payerEmail || null,
         reference,
         channel,
+        project?.id || null,
       ]
     );
 
@@ -3633,6 +3699,7 @@ router.post("/give/cash-givings", async (req, res) => {
         serviceDate,
         church: { id: church.id, name: church.name, joinCode: church.joinCode },
         fund: { id: fund.id, code: fund.code, name: fund.name },
+        project: project ? { id: project.id, slug: project.slug, title: project.title } : null,
         createdAt: txRow.created_at,
       },
       meta: {

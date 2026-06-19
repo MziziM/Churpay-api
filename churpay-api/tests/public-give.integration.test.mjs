@@ -4,6 +4,7 @@ import test from "node:test";
 const BASE_URL = process.env.TEST_BASE_URL || "";
 const JOIN_CODE = process.env.TEST_JOIN_CODE || "";
 const FUND_CODE = process.env.TEST_FUND_CODE || "general";
+const PROJECT_KEY = process.env.TEST_PROJECT_KEY || "";
 
 function toMoney(value) {
   return Math.round(Number(value) * 100) / 100;
@@ -47,5 +48,33 @@ if (!BASE_URL || !JOIN_CODE) {
     assert.equal(toMoney(json?.data?.processingFee), expectedFee);
     assert.equal(toMoney(json?.data?.totalCharged), expectedTotal);
     assert.equal(json?.meta?.payerType, "visitor");
+  });
+
+  test("public project selection is preserved on cash giving", { skip: !PROJECT_KEY }, async () => {
+    const context = await fetch(
+      `${BASE_URL}/api/public/give/context?joinCode=${encodeURIComponent(JOIN_CODE)}&project=${encodeURIComponent(PROJECT_KEY)}`
+    );
+    assert.equal(context.status, 200);
+    const contextJson = await context.json();
+    const project = contextJson?.data?.project;
+    assert.ok(project?.id);
+    assert.ok(contextJson?.data?.fund?.id);
+
+    const cash = await fetch(`${BASE_URL}/api/public/give/cash-givings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        joinCode: JOIN_CODE,
+        fundId: contextJson.data.fund.id,
+        projectId: project.id,
+        amount: 10,
+        payerName: "Integration Project Visitor",
+        payerPhone: "0712345678",
+        payerEmail: "integration-project-visitor@churpay.test",
+      }),
+    });
+    assert.equal(cash.status, 201);
+    const cashJson = await cash.json();
+    assert.equal(cashJson?.data?.project?.id, project.id);
   });
 }

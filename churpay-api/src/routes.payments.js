@@ -11266,6 +11266,42 @@ function normalizeProjectImages(value, coverImageUrl = "") {
   return out.slice(0, 6);
 }
 
+async function resolveGivingProject(client, { churchId, fundId, projectId = "", projectSlug = "", publicOnly = false } = {}) {
+  const normalizedProjectId = normalizeProjectText(projectId, 80);
+  const normalizedProjectSlug = normalizeProjectText(projectSlug, 120).toLowerCase();
+  if (!normalizedProjectId && !normalizedProjectSlug) return null;
+  if (normalizedProjectId && !UUID_REGEX.test(normalizedProjectId)) {
+    throw Object.assign(new Error("Project is no longer available for giving."), { status: 400 });
+  }
+  const visibilitySql = publicOnly
+    ? `
+      and upper(coalesce(status, 'DRAFT')) = 'APPROVED'
+      and upper(coalesce(visibility, 'PUBLIC')) = 'PUBLIC'
+      and (starts_at is null or starts_at <= now())
+      and (ends_at is null or ends_at >= now())
+    `
+    : "";
+  const project = await client.oneOrNone(
+    `
+    select id, title, slug
+    from church_projects
+    where church_id = $1
+      and fund_id = $2
+      ${visibilitySql}
+      and (
+        ($3 <> '' and id::text = $3)
+        or ($4 <> '' and lower(slug) = $4)
+      )
+    limit 1
+    `,
+    [churchId, fundId, normalizedProjectId, normalizedProjectSlug]
+  );
+  if (!project) {
+    throw Object.assign(new Error("Project is no longer available for giving."), { status: 400 });
+  }
+  return project;
+}
+
 function normalizeProjectDate(value) {
   const raw = String(value || "").trim();
   if (!raw) return null;
@@ -11429,19 +11465,11 @@ async function listAdminChurchProjects(churchId) {
       from church_projects cp
       left join transactions t
         on t.church_id = cp.church_id
-       and cp.fund_id is not null
-       and t.fund_id = cp.fund_id
+       and t.project_id = cp.id
       left join payment_intents pi
         on pi.id = t.payment_intent_id
       where cp.church_id = $1
-        and upper(coalesce(
-          pi.status,
-          case
-            when t.provider in ('paystack', 'payfast', 'simulated', 'manual', 'cash') then 'PAID'
-            when t.provider is null then 'PAID'
-            else upper(t.provider)
-          end
-        )) in ('PAID', 'CONFIRMED', 'COMPLETED')
+        and ${TX_STATUS_EXPR} = any($2)
       group by cp.id
     )
     select
@@ -11475,7 +11503,7 @@ async function listAdminChurchProjects(churchId) {
     where cp.church_id = $1
     order by cp.created_at desc
     `,
-    [churchId]
+    [churchId, ["PAID", "CONFIRMED", "COMPLETED"]]
   );
   return rows.map((row) => ({
     ...row,
@@ -36422,6 +36450,8 @@ async function createAdminManualGivingRecord(client, {
   donorEmail = "",
   donationDate = isoTodayDate(),
   notes = "",
+  projectId = "",
+  projectSlug = "",
   source = ADMIN_MANUAL_DONATION_SOURCE,
   itemSuffix = "Manual donation",
 }) {
@@ -36449,6 +36479,7 @@ async function createAdminManualGivingRecord(client, {
   if (!fund.active) {
     throw Object.assign(new Error("Fund is inactive."), { status: 400 });
   }
+  const project = await resolveGivingProject(client, { churchId, fundId, projectId, projectSlug, publicOnly: false });
 
   const payerName =
     normalizedMode === "NAMED"
@@ -36479,12 +36510,12 @@ async function createAdminManualGivingRecord(client, {
       church_id, fund_id, amount, currency, status, provider,
       payer_name, payer_phone, payer_email, payer_type, channel, item_name, m_payment_id,
       platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
-      superadmin_cut_amount, superadmin_cut_pct, service_date, notes, source, updated_at
+      superadmin_cut_amount, superadmin_cut_pct, service_date, notes, source, metadata, updated_at
     ) values (
       $1,$2,$3,'ZAR','CONFIRMED','manual',
       $4,$5,$6,$7,'manual',$8,$9,
       0,0,0,$3,
-      0,0,$10,$11,$12,now()
+      0,0,$10,$11,$12,$13::jsonb,now()
     )
     returning *
     `,
@@ -36501,6 +36532,12 @@ async function createAdminManualGivingRecord(client, {
       donationDate,
       notes || null,
       source,
+      JSON.stringify({
+        source,
+        projectId: project?.id || null,
+        projectSlug: project?.slug || null,
+        projectTitle: project?.title || null,
+      }),
     ]
   );
 
@@ -36511,20 +36548,20 @@ async function createAdminManualGivingRecord(client, {
       platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
       superadmin_cut_amount, superadmin_cut_pct,
       payer_name, payer_phone, payer_email, payer_type,
-      reference, channel, provider, provider_payment_id, created_at
+      reference, channel, provider, provider_payment_id, project_id, created_at
     ) values (
       $1,$2,$3,$4,
       0,0,0,$4,
       0,0,
       $5,$6,$7,$8,
-      $9,'manual','manual',null,now()
+      $9,'manual','manual',null,$10,now()
     )
     returning id, reference, created_at
     `,
-    [churchId, fundId, intent.id, normalizedAmount, payerName, payerPhone, payerEmail, payerType, reference]
+    [churchId, fundId, intent.id, normalizedAmount, payerName, payerPhone, payerEmail, payerType, reference, project?.id || null]
   );
 
-  return { fund, intent, tx, amount: normalizedAmount, donorMode: normalizedMode };
+  return { fund, project, intent, tx, amount: normalizedAmount, donorMode: normalizedMode };
 }
 
 async function updateCashDepositStatus(client, depositId, churchId, { reconcile = false, reconciledBy = null } = {}) {
@@ -36718,6 +36755,8 @@ router.post(
           ? req.body.donationDate.trim()
           : isoTodayDate();
       const notes = typeof req.body?.notes === "string" ? req.body.notes.trim() : "";
+      const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
+      const projectSlug = typeof req.body?.projectSlug === "string" ? req.body.projectSlug.trim().toLowerCase() : "";
 
       if (!fundId || !UUID_REGEX.test(fundId)) {
         return res.status(400).json({ error: "Valid fundId is required." });
@@ -36739,6 +36778,12 @@ router.post(
       }
       if (!fund.active) {
         return res.status(400).json({ error: "Fund is inactive." });
+      }
+      let project = null;
+      try {
+        project = await resolveGivingProject(db, { churchId, fundId, projectId, projectSlug, publicOnly: false });
+      } catch (err) {
+        return res.status(err?.status || 400).json({ error: err.message || "Project is no longer available for giving." });
       }
 
       const payerName =
@@ -36769,12 +36814,12 @@ router.post(
             church_id, fund_id, amount, currency, status, provider,
             payer_name, payer_phone, payer_email, payer_type, channel, item_name, m_payment_id,
             platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
-            superadmin_cut_amount, superadmin_cut_pct, service_date, notes, source, updated_at
+            superadmin_cut_amount, superadmin_cut_pct, service_date, notes, source, metadata, updated_at
           ) values (
             $1,$2,$3,'ZAR','CONFIRMED','manual',
             $4,null,null,$5,'manual',$6,$7,
             0,0,0,$3,
-            0,0,$8,$9,$10,now()
+            0,0,$8,$9,$10,$11::jsonb,now()
           )
           returning *
           `,
@@ -36789,6 +36834,12 @@ router.post(
             donationDate,
             notes || null,
             ADMIN_MANUAL_DONATION_SOURCE,
+            JSON.stringify({
+              source: ADMIN_MANUAL_DONATION_SOURCE,
+              projectId: project?.id || null,
+              projectSlug: project?.slug || null,
+              projectTitle: project?.title || null,
+            }),
           ]
         );
 
@@ -36799,17 +36850,17 @@ router.post(
             platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
             superadmin_cut_amount, superadmin_cut_pct,
             payer_name, payer_phone, payer_email, payer_type,
-            reference, channel, provider, provider_payment_id, created_at
+            reference, channel, provider, provider_payment_id, project_id, created_at
           ) values (
             $1,$2,$3,$4,
             0,0,0,$4,
             0,0,
             $5,null,null,$6,
-            $7,'manual','manual',null,now()
+            $7,'manual','manual',null,$8,now()
           )
           returning id, reference, created_at
           `,
-          [churchId, fundId, intent.id, amount, payerName, payerType, reference]
+          [churchId, fundId, intent.id, amount, payerName, payerType, reference, project?.id || null]
         );
 
         return { intent, tx };
@@ -36825,6 +36876,7 @@ router.post(
           donorMode,
           fundId,
           fundName: fund.name,
+          project: project ? { id: project.id, slug: project.slug, title: project.title } : null,
           createdAt: result.tx.created_at,
         },
       });
@@ -37357,6 +37409,8 @@ router.post(
             !STATEMENT_IMPORT_READY_TYPES.has(importType);
           const rowFundId = typeof rawRow?.fundId === "string" && UUID_REGEX.test(rawRow.fundId.trim()) ? rawRow.fundId.trim() : "";
           const rowFund = fundsById.get(rowFundId) || null;
+          const rowProjectId = typeof rawRow?.projectId === "string" ? rawRow.projectId.trim() : "";
+          const rowProjectSlug = typeof rawRow?.projectSlug === "string" ? rawRow.projectSlug.trim().toLowerCase() : "";
           const expenseCategory =
             typeof rawRow?.expenseCategory === "string" && rawRow.expenseCategory.trim()
               ? rawRow.expenseCategory.trim().slice(0, 120)
@@ -37508,6 +37562,20 @@ router.post(
               await recordImportAuditRow({ importStatus: "SKIPPED", auditSkipReason: "INVALID_INCOME_ROW" });
               continue;
             }
+            let rowProject = null;
+            try {
+              rowProject = await resolveGivingProject(t, {
+                churchId,
+                fundId: rowFund.id,
+                projectId: rowProjectId,
+                projectSlug: rowProjectSlug,
+                publicOnly: false,
+              });
+            } catch (_err) {
+              skippedCount += 1;
+              await recordImportAuditRow({ importStatus: "SKIPPED", auditSkipReason: "INVALID_PROJECT" });
+              continue;
+            }
             const note = [`Statement import`, description, reference, `fingerprint:${rowFingerprint}`].filter(Boolean).join(" · ").slice(0, 1000);
             const existingIntent = await t.oneOrNone(
               `
@@ -37538,12 +37606,12 @@ router.post(
                   church_id, fund_id, amount, currency, status, provider,
                   payer_name, payer_phone, payer_email, payer_type, channel, item_name, m_payment_id,
                   platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
-                  superadmin_cut_amount, superadmin_cut_pct, service_date, notes, source, updated_at
+                  superadmin_cut_amount, superadmin_cut_pct, service_date, notes, source, metadata, updated_at
                 ) values (
                   $1,$2,$3,'ZAR','CONFIRMED','manual',
                   $4,null,null,$5,'manual',$6,$7,
                   0,0,0,$3,
-                  0,0,$8,$9,$10,now()
+                  0,0,$8,$9,$10,$11::jsonb,now()
                 )
                 returning id
                 `,
@@ -37558,6 +37626,12 @@ router.post(
                   date,
                   note || null,
                   ADMIN_STATEMENT_IMPORT_SOURCE,
+                  JSON.stringify({
+                    source: ADMIN_STATEMENT_IMPORT_SOURCE,
+                    projectId: rowProject?.id || null,
+                    projectSlug: rowProject?.slug || null,
+                    projectTitle: rowProject?.title || null,
+                  }),
                 ]
               );
               await t.none(
@@ -37567,13 +37641,13 @@ router.post(
                   platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
                   superadmin_cut_amount, superadmin_cut_pct,
                   payer_name, payer_phone, payer_email, payer_type,
-                  reference, channel, provider, provider_payment_id, created_at
+                  reference, channel, provider, provider_payment_id, project_id, created_at
                 ) values (
                   $1,$2,$3,$4,
                   0,0,0,$4,
                   0,0,
                   $5,null,null,$6,
-                  $7,'manual','manual',null,now()
+                  $7,'manual','manual',null,$8,now()
                 )
                 `,
                 [
@@ -37584,6 +37658,7 @@ router.post(
                   payerName,
                   payerType,
                   reference || makeCashReference(),
+                  rowProject?.id || null,
                 ]
               );
               importedIncomeCount += 1;
@@ -42816,6 +42891,8 @@ router.post("/giving-links", requireAuth, async (req, res) => {
     const amountType = amountTypeRaw === "OPEN" ? "OPEN" : "FIXED";
     const amountFixed = amountType === "FIXED" ? toCurrencyNumber(req.body?.amountFixed) : null;
     const message = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 500) : null;
+    const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
+    const projectSlug = typeof req.body?.projectSlug === "string" ? req.body.projectSlug.trim().toLowerCase() : "";
     const expiresInHoursRaw = Number(req.body?.expiresInHours || 48);
     const maxUsesRaw = Number(req.body?.maxUses || 1);
 
@@ -42833,6 +42910,13 @@ router.post("/giving-links", requireAuth, async (req, res) => {
     if (!fund) return res.status(404).json({ error: "Fund not found" });
     if (!fund.active) return res.status(400).json({ error: "Fund is inactive" });
 
+    let project = null;
+    try {
+      project = await resolveGivingProject(db, { churchId, fundId, projectId, projectSlug, publicOnly: true });
+    } catch (err) {
+      return res.status(err?.status || 400).json({ error: err.message || "Project is no longer available for giving." });
+    }
+
     const expiresInHours = Number.isFinite(expiresInHoursRaw) ? expiresInHoursRaw : 48;
     const boundedHours = Math.max(1, Math.min(expiresInHours, 168)); // 1 hour .. 7 days
     const expiresAt = new Date(Date.now() + boundedHours * 60 * 60 * 1000);
@@ -42846,13 +42930,13 @@ router.post("/giving-links", requireAuth, async (req, res) => {
         link = await db.one(
           `
           insert into giving_links (
-            token, requester_member_id, church_id, fund_id,
+            token, requester_member_id, church_id, fund_id, project_id,
             amount_type, amount_fixed, currency, message,
             status, expires_at, max_uses, use_count, created_at
           ) values (
-            $1,$2,$3,$4,
-            $5,$6,'ZAR',$7,
-            'ACTIVE',$8,$9,0,now()
+            $1,$2,$3,$4,$5,
+            $6,$7,'ZAR',$8,
+            'ACTIVE',$9,$10,0,now()
           )
           returning
             id,
@@ -42865,7 +42949,7 @@ router.post("/giving-links", requireAuth, async (req, res) => {
             use_count as "useCount",
             created_at as "createdAt"
           `,
-          [token, member.id, churchId, fundId, amountType, amountFixed, message, expiresAt, maxUses]
+          [token, member.id, churchId, fundId, project?.id || null, amountType, amountFixed, message, expiresAt, maxUses]
         );
         break;
       } catch (err) {
@@ -42890,6 +42974,7 @@ router.post("/giving-links", requireAuth, async (req, res) => {
           useCount: link.useCount,
           createdAt: link.createdAt,
           message,
+          project: project ? { id: project.id, slug: project.slug, title: project.title } : null,
         },
         shareUrl,
         fund: { id: fund.id, code: fund.code, name: fund.name },

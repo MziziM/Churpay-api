@@ -1519,6 +1519,21 @@ export async function applyPaymentEvent(event) {
       if (!transactionFundId) {
         throw makeApplyError("No active fund configured for this church.", 409);
       }
+      const intentMetadata = parseJsonObject(intent.metadata);
+      const rawProjectId = normalize(intent.project_id || intentMetadata.projectId || intentMetadata.project_id);
+      let transactionProjectId = null;
+      if (UUID_REGEX.test(rawProjectId)) {
+        const project = await t.oneOrNone(
+          `
+          select id
+          from church_projects
+          where id = $1 and church_id = $2 and fund_id = $3
+          limit 1
+          `,
+          [rawProjectId, intent.church_id, transactionFundId]
+        );
+        transactionProjectId = project?.id || null;
+      }
 
       let createdTransactionId = null;
       await t.none(
@@ -1583,8 +1598,9 @@ export async function applyPaymentEvent(event) {
              reference,
              channel,
              provider,
-             provider_payment_id
-           ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+             provider_payment_id,
+             project_id
+           ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
            returning id`,
           [
             intent.church_id,
@@ -1611,6 +1627,7 @@ export async function applyPaymentEvent(event) {
             intent.channel || "app",
             provider,
             providerRef,
+            transactionProjectId,
           ]
         );
         createdTransactionId = insertedTx?.id || null;
