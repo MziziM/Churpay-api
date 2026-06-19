@@ -6537,12 +6537,12 @@
     const summary = document.createElement("div");
     summary.className = "finance-chart-summary";
     const summaryLabel = document.createElement("span");
-    summaryLabel.textContent = "Net movement";
+    summaryLabel.textContent = "Net after expenses";
     const summaryValue = document.createElement("strong");
     summaryValue.className = totalNet < 0 ? "is-negative" : "";
     summaryValue.textContent = formatMoney(totalNet);
     const summaryMeta = document.createElement("small");
-    summaryMeta.textContent = `${formatMoney(totalIncome)} income · ${formatMoney(totalExpenses)} expenses`;
+    summaryMeta.textContent = `${formatMoney(totalIncome)} net to church · ${formatMoney(totalExpenses)} expenses`;
     summary.append(summaryLabel, summaryValue, summaryMeta);
 
     const chart = document.createElement("div");
@@ -6579,7 +6579,7 @@
       const incomeBar = document.createElement("span");
       incomeBar.className = "finance-chart-bar income";
       incomeBar.style.height = `${Math.max(income > 0 ? 7 : 0, Math.round((income / maxValue) * 100))}%`;
-      incomeBar.title = `${monthLabel} income ${formatMoney(income)}`;
+      incomeBar.title = `${monthLabel} net to church ${formatMoney(income)}`;
 
       const expenseBar = document.createElement("span");
       expenseBar.className = "finance-chart-bar expense";
@@ -6591,7 +6591,7 @@
       const label = document.createElement("span");
       label.className = "finance-chart-label";
       label.textContent = shortMonthLabel;
-      label.title = `${formatMoney(income)} in · ${formatMoney(expenses)} out · ${formatMoney(net)} net`;
+      label.title = `${formatMoney(income)} net to church · ${formatMoney(expenses)} out · ${formatMoney(net)} net after expenses`;
 
       const tooltip = document.createElement("div");
       tooltip.className = "finance-chart-tooltip";
@@ -6599,11 +6599,11 @@
       const tooltipMonth = document.createElement("strong");
       tooltipMonth.textContent = monthLabel;
       const tooltipIncome = document.createElement("span");
-      tooltipIncome.textContent = `Income: ${formatMoney(income)} (${formatCount(row?.transactionCount || 0)} entries)`;
+      tooltipIncome.textContent = `Net to church: ${formatMoney(income)} (${formatCount(row?.transactionCount || 0)} entries)`;
       const tooltipExpense = document.createElement("span");
       tooltipExpense.textContent = `Expenses: ${formatMoney(expenses)} (${formatCount(row?.expenseCount || 0)} entries)`;
       const tooltipNet = document.createElement("span");
-      tooltipNet.textContent = `Net: ${formatMoney(net)}`;
+      tooltipNet.textContent = `Net after expenses: ${formatMoney(net)}`;
       tooltip.append(tooltipMonth, tooltipIncome, tooltipExpense, tooltipNet);
 
       item.append(bars, label, tooltip);
@@ -6616,7 +6616,7 @@
     legend.className = "finance-chart-legend";
     const incomeLegend = document.createElement("span");
     incomeLegend.className = "income";
-    incomeLegend.textContent = "Income";
+    incomeLegend.textContent = "Net to church";
     const expenseLegend = document.createElement("span");
     expenseLegend.className = "expense";
     expenseLegend.textContent = "Expenses";
@@ -6633,9 +6633,9 @@
           )} days)`
         : "once this month has dated income or expense entries";
       el.financeProjectionMeta.textContent = hasProjection
-        ? `Month projection: ${formatMoney(overview.projectedThisMonthAmount || 0)} income, ${formatMoney(
+        ? `Month projection: ${formatMoney(overview.projectedThisMonthAmount || 0)} net to church, ${formatMoney(
             overview.projectedThisMonthExpenses || 0
-          )} expenses, ${formatMoney(overview.projectedThisMonthNet || 0)} net, ${basis}. Statement imports stay in the month printed on each row.`
+          )} expenses, ${formatMoney(overview.projectedThisMonthNet || 0)} net after expenses, ${basis}. Statement imports stay in the month printed on each row.`
         : `Month projection will appear ${basis}. Statement imports stay in the month printed on each row.`;
     }
   }
@@ -7985,7 +7985,7 @@
       if (summaryData?.unavailable) {
         el.financeAnnualMeta.textContent = summaryData?.error || "Annual summary is unavailable.";
       } else {
-        el.financeAnnualMeta.textContent = `${summaryData?.year || new Date().getFullYear()} · ${formatMoney(summary.income || 0)} in · ${formatMoney(summary.expenses || 0)} out`;
+        el.financeAnnualMeta.textContent = `${summaryData?.year || new Date().getFullYear()} · ${formatMoney(summary.income || 0)} net to church · ${formatMoney(summary.expenses || 0)} out`;
       }
     }
     if (el.financeAnnualIncomeTotal) el.financeAnnualIncomeTotal.textContent = formatMoney(summary.income || 0);
@@ -8077,15 +8077,15 @@
           <h1>Annual Finance Report</h1>
           <p class="meta">${escapeHtml(churchName)} · ${escapeHtml(year)} financial year · Generated ${escapeHtml(formatDate(new Date().toISOString()))}</p>
           <div class="summary">
-            <div class="box"><span>Income</span><strong>${escapeHtml(formatMoney(summary.income || 0))}</strong></div>
+            <div class="box"><span>Net to church</span><strong>${escapeHtml(formatMoney(summary.income || 0))}</strong></div>
             <div class="box"><span>Expenses</span><strong>${escapeHtml(formatMoney(summary.expenses || 0))}</strong></div>
             <div class="box"><span>Surplus / deficit</span><strong class="${Number(summary.net || 0) < 0 ? "negative" : ""}">${escapeHtml(formatMoney(summary.net || 0))}</strong></div>
           </div>
           <table>
-            <thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Net</th></tr></thead>
+            <thead><tr><th>Month</th><th>Net to church</th><th>Expenses</th><th>Net after expenses</th></tr></thead>
             <tbody>${rowHtml}</tbody>
           </table>
-          <p class="note">This report includes finalized giving, other income, and approved expenses only. Pending, rejected, duplicate, and protected statement rows are excluded until reviewed.</p>
+          <p class="note">This report includes finalized net-to-church giving, other income, and approved expenses only. Pending, rejected, duplicate, and protected statement rows are excluded until reviewed.</p>
         </body>
       </html>`;
 
@@ -11138,8 +11138,12 @@
     }
   }
 
+  function transactionFeeAmount(tx = {}) {
+    return Number(tx.platformFeeAmount || 0) + Number(tx.payfastFeeAmount || tx.providerFeeAmount || 0);
+  }
+
   async function loadTransactions() {
-    renderSkeletonRows(el.transactionsBody, 9, 7);
+    renderSkeletonRows(el.transactionsBody, 12, 7);
 
     const query = txQueryFromFilters(state.txFilters);
     const data = await apiRequest("/api/admin/dashboard/transactions/recent" + buildQuery(query));
@@ -11155,7 +11159,7 @@
     };
 
     if (!rows.length) {
-      renderEmpty(el.transactionsBody, 9, "No transactions match your filters.", "Clear filters", "clearTxFiltersBtn");
+      renderEmpty(el.transactionsBody, 12, "No transactions match your filters.", "Clear filters", "clearTxFiltersBtn");
       window.setTimeout(() => {
         const node = $("clearTxFiltersBtn");
         if (node) node.addEventListener("click", resetTransactionFilters, { once: true });
@@ -11170,6 +11174,9 @@
           const channel = formatChannelDisplay(tx);
           tr.appendChild(createTableCell(tx.reference || "-"));
           tr.appendChild(createTableCell(formatMoney(tx.amount)));
+          tr.appendChild(createTableCell(formatMoney(tx.amountGross ?? tx.amount)));
+          tr.appendChild(createTableCell(formatMoney(transactionFeeAmount(tx))));
+          tr.appendChild(createTableCell(formatMoney(tx.churchNetAmount ?? tx.amount)));
           const fundTd = document.createElement("td");
           fundTd.appendChild(createTransactionFundNode(tx));
           tr.appendChild(fundTd);

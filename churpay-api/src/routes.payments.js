@@ -40162,7 +40162,7 @@ router.get(
         giving as (
           select
             date_trunc('month', ${TX_EFFECTIVE_DATE_SQL})::date as month_start,
-            coalesce(sum(t.amount),0)::numeric(12,2) as amount,
+            coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(12,2) as amount,
             count(*)::int as count
           from transactions t
           left join payment_intents pi on pi.id = t.payment_intent_id
@@ -40494,7 +40494,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
       agg as (
         select
           date_trunc('week', ${TX_EFFECTIVE_DATE_SQL})::date as week_start,
-          coalesce(sum(t.amount),0)::numeric(12,2) as amount_total,
+          coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(12,2) as amount_total,
           count(*)::int as tx_count
         from transactions t
         left join payment_intents pi on pi.id = t.payment_intent_id
@@ -40524,8 +40524,8 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
           (date_trunc('month', now()) - interval '1 month') as prev_start
       )
       select
-        coalesce(sum(case when ${TX_EFFECTIVE_DATE_SQL} >= b.this_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.next_start::date then t.amount end),0)::numeric(12,2) as "thisMonthAmount",
-        coalesce(sum(case when ${TX_EFFECTIVE_DATE_SQL} >= b.prev_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.this_start::date then t.amount end),0)::numeric(12,2) as "previousMonthAmount",
+        coalesce(sum(case when ${TX_EFFECTIVE_DATE_SQL} >= b.this_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.next_start::date then coalesce(t.church_net_amount, t.amount) end),0)::numeric(12,2) as "thisMonthAmount",
+        coalesce(sum(case when ${TX_EFFECTIVE_DATE_SQL} >= b.prev_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.this_start::date then coalesce(t.church_net_amount, t.amount) end),0)::numeric(12,2) as "previousMonthAmount",
         count(case when ${TX_EFFECTIVE_DATE_SQL} >= b.this_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.next_start::date then 1 end)::int as "thisMonthTransactions",
         count(case when ${TX_EFFECTIVE_DATE_SQL} >= b.prev_start::date and ${TX_EFFECTIVE_DATE_SQL} < b.this_start::date then 1 end)::int as "previousMonthTransactions",
         count(distinct case
@@ -40683,7 +40683,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
         giving as (
           select
             date_trunc('month', ${TX_EFFECTIVE_DATE_SQL})::date as month_start,
-            coalesce(sum(t.amount),0)::numeric(12,2) as income_amount,
+            coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(12,2) as income_amount,
             count(*)::int as tx_count
           from transactions t
           left join payment_intents pi on pi.id = t.payment_intent_id
@@ -40745,7 +40745,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
           giving as (
             select
               date_trunc('month', ${TX_EFFECTIVE_DATE_SQL})::date as month_start,
-              coalesce(sum(t.amount),0)::numeric(12,2) as income_amount,
+              coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(12,2) as income_amount,
               count(*)::int as tx_count
             from transactions t
             left join payment_intents pi on pi.id = t.payment_intent_id
@@ -40807,7 +40807,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
       )
       select
         coalesce(nullif(lower(t.provider), ''), 'unknown') as provider,
-        coalesce(sum(t.amount), 0)::numeric(12,2) as amount,
+        coalesce(sum(coalesce(t.church_net_amount, t.amount)), 0)::numeric(12,2) as amount,
         count(*)::int as count
       from transactions t
       left join payment_intents pi on pi.id = t.payment_intent_id
@@ -40852,7 +40852,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
                (date_trunc('month', now()) + interval '1 month') as next_start
       )
       select
-        coalesce(sum(t.amount), 0)::numeric(12,2) as amount,
+        coalesce(sum(coalesce(t.church_net_amount, t.amount)), 0)::numeric(12,2) as amount,
         count(*)::int as count
       from transactions t
       left join payment_intents pi on pi.id = t.payment_intent_id
@@ -41271,7 +41271,9 @@ router.get(
       "id",
       "reference",
       "donationAmount",
-      "feeAmount",
+      "platformFeeAmount",
+      "payfastFeeAmount",
+      "netToChurchAmount",
       "totalCharged",
       "superadminCutAmount",
       "channel",
@@ -41290,6 +41292,8 @@ router.get(
         csvEscape(row.reference),
         csvEscape(row.amount),
         csvEscape(row.platformFeeAmount),
+        csvEscape(row.payfastFeeAmount),
+        csvEscape(row.churchNetAmount),
         csvEscape(row.amountGross),
         csvEscape(row.superadminCutAmount),
         csvEscape(row.channel),
