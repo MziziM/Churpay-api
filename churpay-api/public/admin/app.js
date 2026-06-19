@@ -2849,6 +2849,7 @@
     const debitIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.debit, { exclude: STATEMENT_BALANCE_HEADERS });
     const creditIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.credit, { exclude: STATEMENT_BALANCE_HEADERS });
     const amountIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.amount, { exclude: STATEMENT_BALANCE_HEADERS });
+    const balanceIdx = findStatementColumnIndex(headers, STATEMENT_BALANCE_HEADERS);
     const directionIdx = findStatementColumnIndex(headers, STATEMENT_HEADER_ALIASES.direction);
 
     if (dateIdx < 0 || (debitIdx < 0 && creditIdx < 0 && amountIdx < 0)) {
@@ -2856,6 +2857,7 @@
     }
 
     const rows = [];
+    let closingBalance = null;
     for (let i = headerRow.index + 1; i < lines.length; i += 1) {
       const cols = parseCsvLine(lines[i], delimiter);
       const date = parseStatementDate(cols[dateIdx]);
@@ -2864,6 +2866,9 @@
       const reference = referenceIdx >= 0 ? String(cols[referenceIdx] || "").trim() : "";
       const debit = debitIdx >= 0 ? Math.abs(parseStatementAmount(cols[debitIdx])) : 0;
       const credit = creditIdx >= 0 ? Math.abs(parseStatementAmount(cols[creditIdx])) : 0;
+      if (balanceIdx >= 0 && String(cols[balanceIdx] || "").trim()) {
+        closingBalance = parseStatementAmount(cols[balanceIdx]);
+      }
       let incomeAmount = 0;
       let expenseAmount = 0;
 
@@ -2899,6 +2904,7 @@
       expenseCount: rows.filter((row) => Number(row.expenseAmount || 0) > 0).length,
       incomeTotal,
       expenseTotal,
+      closingBalance,
     };
   }
 
@@ -8577,6 +8583,8 @@
   function statementImportStatusMeta(row) {
     const status = String(row?.importStatus || "SKIPPED").trim().toUpperCase();
     if (status === "POSTED") return { className: "paid", label: "Posted" };
+    if (status === "MATCH_PENDING") return { className: "pending", label: "Match pending" };
+    if (status === "CLEARED") return { className: "paid", label: "Cleared" };
     if (status === "DUPLICATE") return { className: "inactive", label: "Duplicate" };
     if (status === "SKIPPED" && isProtectedStatementSkip(row)) return { className: "inactive", label: "Protected" };
     if (status === "SKIPPED") return { className: "failed", label: "Needs action" };
@@ -8584,6 +8592,33 @@
   }
 
   function statementImportPostedLabel(row) {
+    const matchedTxRef = row?.matchedTransactionReference || row?.matchedTransactionId;
+    if (matchedTxRef || row?.matchedTransactionPayer) {
+      return [
+        "Matched giving",
+        row?.matchedTransactionPayer || "",
+        matchedTxRef ? `Ref ${matchedTxRef}` : "",
+      ].filter(Boolean).join(" · ");
+    }
+
+    const matchedDepositRef = row?.matchedCashDepositReference || row?.matchedCashDepositId;
+    if (matchedDepositRef || row?.matchedCashDepositDate) {
+      return [
+        "Matched cash deposit",
+        matchedDepositRef ? `Ref ${matchedDepositRef}` : "",
+        row?.matchedCashDepositDate ? formatDateOnly(row.matchedCashDepositDate) : "",
+      ].filter(Boolean).join(" · ");
+    }
+
+    const matchedExpenseRef = row?.matchedExpenseReference || row?.matchedExpenseId;
+    if (matchedExpenseRef || row?.matchedExpensePayee || row?.matchedExpenseCategory) {
+      return [
+        "Matched expense",
+        row?.matchedExpensePayee || row?.matchedExpenseCategory || "",
+        matchedExpenseRef ? `Ref ${matchedExpenseRef}` : "",
+      ].filter(Boolean).join(" · ");
+    }
+
     const paymentRef = row?.postedPaymentReference || row?.postedPaymentIntentId;
     if (paymentRef) return `Giving transaction · ${paymentRef}`;
 
@@ -8645,8 +8680,29 @@
     const allocation = [row?.fundName, row?.incomeCategory, row?.expenseCategory].filter(Boolean).join(" · ");
     const allocationNote = document.createElement("div");
     allocationNote.className = "table-note";
+    const status = String(row?.importStatus || "").trim().toUpperCase();
     allocationNote.textContent = allocation || (postedLabel ? "Linked accounting record" : "No allocation yet");
     wrapper.appendChild(allocationNote);
+
+    if (status === "MATCH_PENDING") {
+      const actions = document.createElement("div");
+      actions.className = "admin-inline-actions";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn ghost";
+      button.textContent = "Clear";
+      button.dataset.statementImportAction = "clear";
+      button.dataset.id = row?.id || "";
+      actions.appendChild(button);
+      wrapper.appendChild(actions);
+    }
+
+    if (status === "CLEARED") {
+      const cleared = document.createElement("div");
+      cleared.className = "table-note";
+      cleared.textContent = "Cleared against bank statement";
+      wrapper.appendChild(cleared);
+    }
     return wrapper;
   }
 
@@ -9930,6 +9986,7 @@
         fundId: fallbackFund?.id || annotatedRows.find((row) => row.fundId)?.fundId || state.funds[0]?.id,
         donationMode,
         fileName,
+        statementClosingBalance: parsed?.closingBalance ?? null,
         rows: reviewedRows,
       },
     });
@@ -9938,9 +9995,14 @@
     const importedIncome = Number(summary.importedIncomeCount || 0);
     const importedOtherIncome = Number(summary.importedOtherIncomeCount || 0);
     const importedExpenses = Number(summary.importedExpenseCount || 0);
+    const matched = Number(summary.matchedCount || 0);
     const skipped = Number(summary.skippedCount || 0);
+    const balanceCheck = summary.balanceCheck || {};
+    const balanceText = balanceCheck.statementClosingBalance === null || typeof balanceCheck.statementClosingBalance === "undefined"
+      ? ""
+      : ` Balance variance ${formatMoney(balanceCheck.variance || 0)}.`;
     toast(
-      `${fileName} imported. ${formatCount(importedIncome + importedOtherIncome)} income row(s) and ${formatCount(importedExpenses)} expense row(s) recorded${skipped ? `, ${formatCount(skipped)} skipped` : ""}.`,
+      `${fileName} imported. ${formatCount(importedIncome + importedOtherIncome)} income row(s), ${formatCount(importedExpenses)} expense row(s), and ${formatCount(matched)} matched row(s) recorded${skipped ? `, ${formatCount(skipped)} skipped` : ""}.${balanceText}`,
       "success",
       5000
     );
@@ -9959,6 +10021,39 @@
     }
     if (completed > 1) {
       toast(`${formatCount(completed)} statement files processed.`, "success", 5000);
+    }
+  }
+
+  async function clearStatementImportMatch(rowId, button = null) {
+    const id = String(rowId || "").trim();
+    if (!id) return;
+    const confirmed = await confirmAction({
+      title: "Clear matched statement row?",
+      body: "This confirms the statement line matches the existing accounting record and marks it as cleared.",
+      okLabel: "Clear match",
+    });
+    if (!confirmed) return;
+
+    const idleLabel = button?.textContent || "Clear";
+    try {
+      setBusy(button, true, "Clearing...", idleLabel);
+      await apiRequest(`/api/admin/statement-imports/${encodeURIComponent(id)}/clear`, { method: "POST", body: {} });
+      toast("Statement match cleared.", "success");
+      await Promise.all([refreshFinanceAndTransactions(), loadStatementSummary().catch(() => null)]);
+    } finally {
+      setBusy(button, false, "Clearing...", idleLabel);
+    }
+  }
+
+  async function onStatementImportRowAction(event) {
+    const button = event?.target?.closest?.("button[data-statement-import-action]");
+    if (!button) return;
+    const action = String(button.dataset.statementImportAction || "").trim();
+    const id = String(button.dataset.id || "").trim();
+    try {
+      if (action === "clear") await clearStatementImportMatch(id, button);
+    } catch (err) {
+      toast(err?.message || "Could not update statement row.", "error");
     }
   }
 
@@ -11391,14 +11486,20 @@
             const tr = document.createElement("tr");
             const statusMeta = statementImportStatusMeta(row);
             if (statusMeta.label === "Needs action") tr.classList.add("statement-import-row-needs-action");
-            if (statusMeta.label === "Posted") tr.classList.add("statement-import-row-posted");
+            if (statusMeta.label === "Match pending") tr.classList.add("statement-import-row-needs-action");
+            if (statusMeta.label === "Posted" || statusMeta.label === "Cleared") tr.classList.add("statement-import-row-posted");
             if (statusMeta.label === "Duplicate") tr.classList.add("statement-import-row-duplicate");
             if (statusMeta.label === "Protected") tr.classList.add("statement-import-row-protected");
-            const reason = row?.skipReason
-              ? statementImportSkipLabel(row.skipReason)
-              : statusMeta.label === "Posted"
-                ? "Posted to the books"
-                : "-";
+            let reason = "-";
+            if (row?.skipReason) {
+              reason = statementImportSkipLabel(row.skipReason);
+            } else if (statusMeta.label === "Posted") {
+              reason = "Posted to the books";
+            } else if (statusMeta.label === "Match pending") {
+              reason = "Confirm to clear existing record";
+            } else if (statusMeta.label === "Cleared") {
+              reason = "Cleared against bank statement";
+            }
             tr.appendChild(createTableCell(formatDateOnly(row?.statementDate)));
             tr.appendChild(createTableCell(createStatementImportDetailNode(row)));
             tr.appendChild(createTableCell(Number(row?.incomeAmount || 0) > 0 ? formatMoney(row.incomeAmount) : "-"));
@@ -11420,11 +11521,15 @@
     const summary = payload?.statementImports?.summary || {};
     const postedCount = Number(summary.postedCount || 0);
     const duplicateCount = Number(summary.duplicateCount || 0);
+    const matchPendingCount = Number(summary.matchPendingCount || 0);
+    const clearedCount = Number(summary.clearedCount || 0);
     const postedTotal = Number(summary.postedTotal || 0);
     const postedIncomeTotal = Number(summary.postedIncomeTotal || 0);
     const postedExpenseTotal = Number(summary.postedExpenseTotal || 0);
     const duplicateTotal = Number(summary.duplicateTotal || 0);
     const safeSkippedTotal = Number(summary.safeSkippedTotal || 0);
+    const matchPendingTotal = Number(summary.matchPendingTotal || 0);
+    const clearedTotal = Number(summary.clearedTotal || 0);
     const skippedRows = importRows.filter((row) => String(row?.importStatus || "").toUpperCase() === "SKIPPED");
     const needsActionRows = skippedRows.filter((row) => !isProtectedStatementSkip(row));
     const needsActionCount = Number.isFinite(Number(summary.needsActionCount))
@@ -11436,21 +11541,28 @@
     const needsActionTotal = Number.isFinite(Number(summary.needsActionTotal))
       ? Number(summary.needsActionTotal || 0)
       : needsActionRows.reduce((sum, row) => sum + Math.max(Number(row?.incomeAmount || 0), Number(row?.expenseAmount || 0)), 0);
+    const actionCount = needsActionCount + matchPendingCount;
+    const actionTotal = needsActionTotal + matchPendingTotal;
+    const balanceRow = importRows.find((row) => row?.statementBalance !== null && typeof row?.statementBalance !== "undefined") || null;
+    const balanceText = balanceRow
+      ? ` Statement balance ${formatMoney(balanceRow.statementBalance)} vs books ${formatMoney(balanceRow.booksBalance || 0)}; variance ${formatMoney(balanceRow.variance || 0)}.`
+      : "";
 
     if (el.statementReconciliationMeta) {
-      el.statementReconciliationMeta.textContent = needsActionCount
-        ? `${formatCount(needsActionCount)} imported row(s) need allocation before they affect the books.`
-        : "Every imported row in this period is either posted, protected, or marked as duplicate.";
+      el.statementReconciliationMeta.textContent = actionCount
+        ? `${formatCount(needsActionCount)} imported row(s) need allocation and ${formatCount(matchPendingCount)} matched row(s) need clearing confirmation.${balanceText}`
+        : `Every imported row in this period is posted, cleared, protected, or marked as duplicate.${balanceText}`;
     }
     if (el.statementReconcilePosted) {
       const split = postedIncomeTotal || postedExpenseTotal
         ? ` · in ${formatMoney(postedIncomeTotal)} / out ${formatMoney(postedExpenseTotal)}`
         : "";
-      el.statementReconcilePosted.textContent = `${formatCount(postedCount)} row${postedCount === 1 ? "" : "s"} · ${formatMoney(postedTotal)}${split}`;
+      const cleared = clearedCount ? ` · cleared ${formatCount(clearedCount)} / ${formatMoney(clearedTotal)}` : "";
+      el.statementReconcilePosted.textContent = `${formatCount(postedCount)} row${postedCount === 1 ? "" : "s"} · ${formatMoney(postedTotal)}${split}${cleared}`;
     }
     if (el.statementReconcileNeedsAction) {
-      el.statementReconcileNeedsAction.textContent = `${formatCount(needsActionCount)} · ${formatMoney(needsActionTotal)}`;
-      el.statementReconcileNeedsAction.classList.toggle("danger-text", needsActionCount > 0);
+      el.statementReconcileNeedsAction.textContent = `${formatCount(actionCount)} · ${formatMoney(actionTotal)}`;
+      el.statementReconcileNeedsAction.classList.toggle("danger-text", actionCount > 0);
     }
     if (el.statementReconcileDuplicates) {
       el.statementReconcileDuplicates.textContent = `${formatCount(duplicateCount)} row${duplicateCount === 1 ? "" : "s"} · ${formatMoney(duplicateTotal)}`;
@@ -11558,7 +11670,13 @@
       el.statementExpensesMeta.textContent = `${formatCount(expenseSummary.expenseCount || 0)} expense record(s) in this period.`;
     }
     if (el.statementImportRowsMeta) {
-      el.statementImportRowsMeta.textContent = `${formatCount(importSummary.postedCount || 0)} posted, ${formatCount(importSummary.skippedCount || 0)} skipped, and ${formatCount(importSummary.duplicateCount || 0)} duplicate row(s). Not posted total: ${formatMoney(importSummary.notPostedTotal || 0)}.`;
+      el.statementImportRowsMeta.textContent =
+        `${formatCount(importSummary.postedCount || 0)} posted, ` +
+        `${formatCount(importSummary.matchPendingCount || 0)} match pending, ` +
+        `${formatCount(importSummary.clearedCount || 0)} cleared, ` +
+        `${formatCount(importSummary.skippedCount || 0)} skipped, and ` +
+        `${formatCount(importSummary.duplicateCount || 0)} duplicate row(s). ` +
+        `Pending total: ${formatMoney((Number(importSummary.needsActionTotal || 0) + Number(importSummary.matchPendingTotal || 0)) || 0)}.`;
     }
 
     renderStatementTables(data);
@@ -22034,6 +22152,11 @@
           if (el.statementImportFileInput) el.statementImportFileInput.value = "";
           setBusy(el.importStatementBtn, false, "Importing...", "Import statement");
         }
+      });
+    }
+    if (el.statementImportRowsBody) {
+      el.statementImportRowsBody.addEventListener("click", (event) => {
+        void onStatementImportRowAction(event);
       });
     }
     if (el.expenseReceiptFileInput) {

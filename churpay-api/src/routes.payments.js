@@ -10489,6 +10489,10 @@ async function loadAdminStatementData({
     needsActionTotal: 0,
     duplicateTotal: 0,
     safeSkippedTotal: 0,
+    matchPendingCount: 0,
+    clearedCount: 0,
+    matchPendingTotal: 0,
+    clearedTotal: 0,
   };
   try {
     const importRowsLimit = Math.min(Math.max(Number(maxRows || 1000), 1), 50000);
@@ -10512,6 +10516,13 @@ async function loadAdminStatementData({
         sir.posted_payment_intent_id as "postedPaymentIntentId",
         sir.posted_expense_id as "postedExpenseId",
         sir.posted_income_id as "postedIncomeId",
+        sir.matched_transaction_id as "matchedTransactionId",
+        sir.matched_expense_id as "matchedExpenseId",
+        sir.matched_cash_deposit_id as "matchedCashDepositId",
+        sir.bank_account_id as "bankAccountId",
+        sir.statement_balance as "statementBalance",
+        sir.books_balance as "booksBalance",
+        sir.variance,
         coalesce(pi.m_payment_id, pi.provider_intent_ref, pi.id::text) as "postedPaymentReference",
         ce.reference as "postedExpenseReference",
         ce.payee as "postedExpensePayee",
@@ -10519,11 +10530,22 @@ async function loadAdminStatementData({
         ci.reference as "postedIncomeReference",
         ci.payer as "postedIncomePayer",
         ci.category as "postedIncomeCategory",
+        coalesce(mt.reference, mt.provider_payment_id, mt.id::text) as "matchedTransactionReference",
+        coalesce(mt.payer_name, mpi.payer_name, mpi.member_name) as "matchedTransactionPayer",
+        me.reference as "matchedExpenseReference",
+        me.payee as "matchedExpensePayee",
+        me.category as "matchedExpenseCategory",
+        mcd.bank_reference as "matchedCashDepositReference",
+        mcd.deposit_date as "matchedCashDepositDate",
         sir.updated_at as "updatedAt"
       from statement_import_rows sir
       left join payment_intents pi on pi.id = sir.posted_payment_intent_id
       left join church_expenses ce on ce.id = sir.posted_expense_id
       left join church_income ci on ci.id = sir.posted_income_id
+      left join transactions mt on mt.id = sir.matched_transaction_id
+      left join payment_intents mpi on mpi.id = mt.payment_intent_id
+      left join church_expenses me on me.id = sir.matched_expense_id
+      left join cash_deposits mcd on mcd.id = sir.matched_cash_deposit_id
       where sir.church_id = $1
         and sir.statement_date >= $2::date
         and sir.statement_date <= $3::date
@@ -10538,6 +10560,8 @@ async function loadAdminStatementData({
         count(*) filter (where import_status = 'POSTED')::int as "postedCount",
         count(*) filter (where import_status = 'SKIPPED')::int as "skippedCount",
         count(*) filter (where import_status = 'DUPLICATE')::int as "duplicateCount",
+        count(*) filter (where import_status = 'MATCH_PENDING')::int as "matchPendingCount",
+        count(*) filter (where import_status = 'CLEARED')::int as "clearedCount",
         count(*) filter (
           where import_status = 'SKIPPED'
             and coalesce(skip_reason,'') not in ('PAYSTACK_SETTLEMENT','ALREADY_POSTED','DUPLICATE')
@@ -10547,6 +10571,8 @@ async function loadAdminStatementData({
             and coalesce(skip_reason,'') in ('PAYSTACK_SETTLEMENT','ALREADY_POSTED','DUPLICATE')
         )::int as "safeSkippedCount",
         coalesce(sum(case when import_status = 'POSTED' then greatest(income_amount, expense_amount) else 0 end),0)::numeric(12,2) as "postedTotal",
+        coalesce(sum(case when import_status = 'MATCH_PENDING' then greatest(income_amount, expense_amount) else 0 end),0)::numeric(12,2) as "matchPendingTotal",
+        coalesce(sum(case when import_status = 'CLEARED' then greatest(income_amount, expense_amount) else 0 end),0)::numeric(12,2) as "clearedTotal",
         coalesce(sum(case when import_status = 'POSTED' then income_amount else 0 end),0)::numeric(12,2) as "postedIncomeTotal",
         coalesce(sum(case when import_status = 'POSTED' then expense_amount else 0 end),0)::numeric(12,2) as "postedExpenseTotal",
         coalesce(sum(case when import_status <> 'POSTED' then greatest(income_amount, expense_amount) else 0 end),0)::numeric(12,2) as "notPostedTotal",
@@ -10647,9 +10673,13 @@ async function loadAdminStatementData({
         postedCount: Number(importSummary.postedCount || 0),
         skippedCount: Number(importSummary.skippedCount || 0),
         duplicateCount: Number(importSummary.duplicateCount || 0),
+        matchPendingCount: Number(importSummary.matchPendingCount || 0),
+        clearedCount: Number(importSummary.clearedCount || 0),
         needsActionCount: Number(importSummary.needsActionCount || 0),
         safeSkippedCount: Number(importSummary.safeSkippedCount || 0),
         postedTotal: Number(importSummary.postedTotal || 0),
+        matchPendingTotal: Number(importSummary.matchPendingTotal || 0),
+        clearedTotal: Number(importSummary.clearedTotal || 0),
         postedIncomeTotal: Number(importSummary.postedIncomeTotal || 0),
         postedExpenseTotal: Number(importSummary.postedExpenseTotal || 0),
         notPostedTotal: Number(importSummary.notPostedTotal || 0),
@@ -10661,6 +10691,9 @@ async function loadAdminStatementData({
         ...row,
         incomeAmount: Number(row.incomeAmount || 0),
         expenseAmount: Number(row.expenseAmount || 0),
+        statementBalance: row.statementBalance === null || typeof row.statementBalance === "undefined" ? null : Number(row.statementBalance || 0),
+        booksBalance: row.booksBalance === null || typeof row.booksBalance === "undefined" ? null : Number(row.booksBalance || 0),
+        variance: row.variance === null || typeof row.variance === "undefined" ? null : Number(row.variance || 0),
       })),
     },
     rows,
@@ -37344,6 +37377,170 @@ router.post(
   }
 );
 
+function optionalStatementMoney(value) {
+  if (value === null || typeof value === "undefined" || String(value).trim() === "") return null;
+  const num = Number(value);
+  if (!Number.isFinite(num)) return null;
+  return toCurrencyNumber(num);
+}
+
+async function resolveStatementBankAccount(client, churchId, bankAccountId = "") {
+  const requestedId = typeof bankAccountId === "string" ? bankAccountId.trim() : "";
+  if (requestedId) {
+    if (!UUID_REGEX.test(requestedId)) throw Object.assign(new Error("Valid bankAccountId is required."), { status: 400 });
+    const row = await client.oneOrNone(
+      `select id from church_bank_accounts where id=$1 and church_id=$2 limit 1`,
+      [requestedId, churchId]
+    );
+    if (!row?.id) throw Object.assign(new Error("Bank account not found."), { status: 404 });
+    return row.id;
+  }
+  const primary = await client.oneOrNone(
+    `
+    select id
+    from church_bank_accounts
+    where church_id=$1
+    order by is_primary desc, created_at asc
+    limit 1
+    `,
+    [churchId]
+  );
+  return primary?.id || null;
+}
+
+async function findStatementIncomeMatch(client, { churchId, amount, date } = {}) {
+  const normalizedAmount = toCurrencyNumber(amount);
+  if (!churchId || !normalizedAmount || !date) return null;
+  const transaction = await client.oneOrNone(
+    `
+    select
+      t.id,
+      t.reference,
+      t.amount,
+      ${TX_EFFECTIVE_DATE_SQL} as "matchDate",
+      coalesce(t.payer_name, pi.payer_name, pi.member_name, 'Giving record') as label
+    from transactions t
+    left join payment_intents pi on pi.id = t.payment_intent_id
+    where t.church_id = $1
+      and coalesce(t.reconciliation_status, 'UNCLEARED') <> 'CLEARED'
+      and t.statement_import_row_id is null
+      and abs(coalesce(t.church_net_amount, t.amount, 0) - $2::numeric) < 0.005
+      and ${TX_EFFECTIVE_DATE_SQL} between ($3::date - interval '3 days') and ($3::date + interval '3 days')
+      and ${TX_STATUS_EXPR} = any($4)
+    order by abs(${TX_EFFECTIVE_DATE_SQL} - $3::date), t.created_at desc
+    limit 1
+    `,
+    [churchId, normalizedAmount, date, STATEMENT_DEFAULT_STATUSES]
+  );
+  if (transaction?.id) return { kind: "transaction", ...transaction };
+
+  const deposit = await client.oneOrNone(
+    `
+    select
+      id,
+      bank_reference as reference,
+      amount,
+      deposit_date as "matchDate",
+      coalesce(nullif(bank_reference, ''), 'Cash deposit') as label
+    from cash_deposits
+    where church_id = $1
+      and coalesce(status, 'DRAFT') not in ('VOID','RECONCILED')
+      and statement_import_row_id is null
+      and abs(amount - $2::numeric) < 0.005
+      and deposit_date between ($3::date - interval '3 days') and ($3::date + interval '3 days')
+    order by abs(deposit_date - $3::date), created_at desc
+    limit 1
+    `,
+    [churchId, normalizedAmount, date]
+  );
+  return deposit?.id ? { kind: "cash_deposit", ...deposit } : null;
+}
+
+async function findStatementExpenseMatch(client, { churchId, amount, date } = {}) {
+  const normalizedAmount = toCurrencyNumber(amount);
+  if (!churchId || !normalizedAmount || !date) return null;
+  const expense = await client.oneOrNone(
+    `
+    select
+      id,
+      reference,
+      amount,
+      expense_date as "matchDate",
+      coalesce(nullif(payee, ''), nullif(category, ''), 'Expense') as label
+    from church_expenses
+    where church_id = $1
+      and coalesce(reconciliation_status, 'UNCLEARED') <> 'CLEARED'
+      and statement_import_row_id is null
+      and upper(coalesce(status, 'PENDING')) not in ('VOID','VOIDED')
+      and abs(amount - $2::numeric) < 0.005
+      and expense_date between ($3::date - interval '3 days') and ($3::date + interval '3 days')
+    order by abs(expense_date - $3::date), created_at desc
+    limit 1
+    `,
+    [churchId, normalizedAmount, date]
+  );
+  return expense?.id ? { kind: "expense", ...expense } : null;
+}
+
+async function calculateStatementBooksBalance(client, { churchId, throughDate } = {}) {
+  if (!churchId || !throughDate) return 0;
+  const totals = {
+    transactions: 0,
+    otherIncome: 0,
+    expenses: 0,
+  };
+
+  try {
+    const row = await client.one(
+      `
+      select coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(14,2) as total
+      from transactions t
+      left join payment_intents pi on pi.id = t.payment_intent_id
+      where t.church_id = $1
+        and ${TX_STATUS_EXPR} = any($2)
+        and ${TX_EFFECTIVE_DATE_SQL} <= $3::date
+      `,
+      [churchId, STATEMENT_DEFAULT_STATUSES, throughDate]
+    );
+    totals.transactions = Number(row?.total || 0);
+  } catch (err) {
+    if (!(err?.code === "42P01" || err?.code === "42703")) throw err;
+  }
+
+  try {
+    const row = await client.one(
+      `
+      select coalesce(sum(amount),0)::numeric(14,2) as total
+      from church_income
+      where church_id = $1
+        and income_date <= $2::date
+      `,
+      [churchId, throughDate]
+    );
+    totals.otherIncome = Number(row?.total || 0);
+  } catch (err) {
+    if (!(err?.code === "42P01" || err?.code === "42703")) throw err;
+  }
+
+  try {
+    const row = await client.one(
+      `
+      select coalesce(sum(amount),0)::numeric(14,2) as total
+      from church_expenses
+      where church_id = $1
+        and expense_date <= $2::date
+        and ${CHURCH_EXPENSE_APPROVED_STATUS_NO_ALIAS_SQL}
+      `,
+      [churchId, throughDate]
+    );
+    totals.expenses = Number(row?.total || 0);
+  } catch (err) {
+    if (!(err?.code === "42P01" || err?.code === "42703")) throw err;
+  }
+
+  return toCurrencyNumber(totals.transactions + totals.otherIncome - totals.expenses);
+}
+
 router.post(
   "/admin/statement-imports",
   requireStaff,
@@ -37360,6 +37557,8 @@ router.post(
       }
 
       const fundId = typeof req.body?.fundId === "string" ? req.body.fundId.trim() : "";
+      const bankAccountIdInput = typeof req.body?.bankAccountId === "string" ? req.body.bankAccountId.trim() : "";
+      const statementClosingBalance = optionalStatementMoney(req.body?.statementClosingBalance ?? req.body?.closingBalance);
       const donationMode = String(req.body?.donationMode || "UNATTRIBUTED").trim().toUpperCase();
       const fileName = typeof req.body?.fileName === "string" ? req.body.fileName.trim().slice(0, 240) : "";
       const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 5000) : [];
@@ -37383,10 +37582,24 @@ router.post(
       if (!fund?.id || !church?.id) {
         return res.status(404).json({ error: "Church or fund not found." });
       }
+      let bankAccountId = null;
+      try {
+        bankAccountId = await resolveStatementBankAccount(db, churchId, bankAccountIdInput);
+      } catch (err) {
+        return res.status(err?.status || 400).json({ error: err.message || "Bank account not found." });
+      }
+      const statementClosingDate = rows.reduce((latest, row) => {
+        const date = typeof row?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(row.date.trim()) ? row.date.trim() : "";
+        return date && (!latest || date > latest) ? date : latest;
+      }, "") || isoTodayDate();
+      let booksBalance = null;
+      let balanceVariance = null;
+      const auditRowIds = [];
 
       let importedIncomeCount = 0;
       let importedOtherIncomeCount = 0;
       let importedExpenseCount = 0;
+      let matchedCount = 0;
       let skippedCount = 0;
 
       await db.tx(async (t) => {
@@ -37435,18 +37648,25 @@ router.post(
             postedPaymentIntentId = null,
             postedExpenseId = null,
             postedIncomeId = null,
+            matchedTransactionId = null,
+            matchedExpenseId = null,
+            matchedCashDepositId = null,
           }) => {
-            await t.none(
+            const auditRow = await t.one(
               `
               insert into statement_import_rows (
                 church_id, row_fingerprint, file_name, statement_date, description, reference,
                 income_amount, expense_amount, import_type, review_status, import_status, skip_reason,
                 fund_id, fund_name, expense_category, income_category,
-                posted_payment_intent_id, posted_expense_id, posted_income_id, imported_by, updated_at
+                posted_payment_intent_id, posted_expense_id, posted_income_id,
+                matched_transaction_id, matched_expense_id, matched_cash_deposit_id,
+                bank_account_id, statement_balance, books_balance, variance,
+                imported_by, updated_at
               ) values (
                 $1,$2,nullif($3,''),$4,$5,$6,
                 $7,$8,$9,$10,$11,nullif($12,''),
-                $13,$14,$15,$16,$17,$18,$19,$20,now()
+                $13,$14,$15,$16,
+                $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,now()
               )
               on conflict (church_id, row_fingerprint) do update set
                 file_name = excluded.file_name,
@@ -37466,8 +37686,16 @@ router.post(
                 posted_payment_intent_id = coalesce(excluded.posted_payment_intent_id, statement_import_rows.posted_payment_intent_id),
                 posted_expense_id = coalesce(excluded.posted_expense_id, statement_import_rows.posted_expense_id),
                 posted_income_id = coalesce(excluded.posted_income_id, statement_import_rows.posted_income_id),
+                matched_transaction_id = coalesce(excluded.matched_transaction_id, statement_import_rows.matched_transaction_id),
+                matched_expense_id = coalesce(excluded.matched_expense_id, statement_import_rows.matched_expense_id),
+                matched_cash_deposit_id = coalesce(excluded.matched_cash_deposit_id, statement_import_rows.matched_cash_deposit_id),
+                bank_account_id = coalesce(excluded.bank_account_id, statement_import_rows.bank_account_id),
+                statement_balance = excluded.statement_balance,
+                books_balance = excluded.books_balance,
+                variance = excluded.variance,
                 imported_by = excluded.imported_by,
                 updated_at = now()
+              returning id
               `,
               [
                 churchId,
@@ -37489,10 +37717,34 @@ router.post(
                 postedPaymentIntentId,
                 postedExpenseId,
                 postedIncomeId,
+                matchedTransactionId,
+                matchedExpenseId,
+                matchedCashDepositId,
+                bankAccountId,
+                statementClosingBalance,
+                booksBalance,
+                balanceVariance,
                 req.user.id,
               ]
             );
+            auditRowIds.push(auditRow.id);
+            return auditRow;
           };
+
+          const existingAuditRow = await t.oneOrNone(
+            `
+            select id, import_status
+            from statement_import_rows
+            where church_id=$1
+              and row_fingerprint=$2
+            for update
+            `,
+            [churchId, rowFingerprint]
+          );
+          if (existingAuditRow?.id && ["POSTED", "MATCH_PENDING", "CLEARED", "DUPLICATE"].includes(String(existingAuditRow.import_status || "").toUpperCase())) {
+            skippedCount += 1;
+            continue;
+          }
 
           if (skipImport) {
             skippedCount += 1;
@@ -37592,6 +37844,41 @@ router.post(
               skippedCount += 1;
               await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "ALREADY_POSTED", postedPaymentIntentId: existingIntent.id });
             } else {
+              const incomeMatch = await findStatementIncomeMatch(t, { churchId, amount: incomeAmount, date });
+              if (incomeMatch?.id) {
+                const auditRow = await recordImportAuditRow({
+                  importStatus: "MATCH_PENDING",
+                  auditSkipReason: incomeMatch.kind === "cash_deposit" ? "CASH_DEPOSIT_MATCH" : "EXISTING_GIVING_MATCH",
+                  matchedTransactionId: incomeMatch.kind === "transaction" ? incomeMatch.id : null,
+                  matchedCashDepositId: incomeMatch.kind === "cash_deposit" ? incomeMatch.id : null,
+                });
+                if (incomeMatch.kind === "transaction") {
+                  await t.none(
+                    `
+                    update transactions
+                    set reconciliation_status='MATCH_PENDING',
+                        statement_import_row_id=$2,
+                        bank_account_id=coalesce($3::uuid, bank_account_id)
+                    where id=$1 and church_id=$4
+                    `,
+                    [incomeMatch.id, auditRow.id, bankAccountId, churchId]
+                  );
+                } else {
+                  await t.none(
+                    `
+                    update cash_deposits
+                    set statement_import_row_id=$2,
+                        bank_account_id=coalesce($3::uuid, bank_account_id),
+                        status=case when status='VOID' then status else 'RECONCILING' end,
+                        updated_at=now()
+                    where id=$1 and church_id=$4
+                    `,
+                    [incomeMatch.id, auditRow.id, bankAccountId, churchId]
+                  );
+                }
+                matchedCount += 1;
+                continue;
+              }
               const payerType = donationMode === "ANONYMOUS" ? "anonymous" : "unattributed";
               const payerName = donationMode === "ANONYMOUS" ? null : "Unattributed statement income";
               const itemName = `${church.name} - ${rowFund.name} (Statement import)`
@@ -37634,7 +37921,7 @@ router.post(
                   }),
                 ]
               );
-              await t.none(
+              const tx = await t.one(
                 `
                 insert into transactions (
                   church_id, fund_id, payment_intent_id, amount,
@@ -37649,6 +37936,7 @@ router.post(
                   $5,null,null,$6,
                   $7,'manual','manual',null,$8,now()
                 )
+                returning id
                 `,
                 [
                   churchId,
@@ -37662,7 +37950,19 @@ router.post(
                 ]
               );
               importedIncomeCount += 1;
-              await recordImportAuditRow({ importStatus: "POSTED", postedPaymentIntentId: intent.id });
+              const auditRow = await recordImportAuditRow({ importStatus: "POSTED", postedPaymentIntentId: intent.id });
+              await t.none(
+                `
+                update transactions
+                set reconciliation_status='CLEARED',
+                    cleared_at=now(),
+                    cleared_by=$4,
+                    statement_import_row_id=$2,
+                    bank_account_id=coalesce($3::uuid, bank_account_id)
+                where id=$1 and church_id=$5
+                `,
+                [tx.id, auditRow.id, bankAccountId, req.user.id, churchId]
+              );
             }
           }
 
@@ -37695,6 +37995,27 @@ router.post(
               skippedCount += 1;
               await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "ALREADY_POSTED", postedExpenseId: existingExpense.id });
             } else {
+              const expenseMatch = await findStatementExpenseMatch(t, { churchId, amount: expenseAmount, date });
+              if (expenseMatch?.id) {
+                const auditRow = await recordImportAuditRow({
+                  importStatus: "MATCH_PENDING",
+                  auditSkipReason: "EXISTING_EXPENSE_MATCH",
+                  matchedExpenseId: expenseMatch.id,
+                });
+                await t.none(
+                  `
+                  update church_expenses
+                  set reconciliation_status='MATCH_PENDING',
+                      statement_import_row_id=$2,
+                      bank_account_id=coalesce($3::uuid, bank_account_id),
+                      updated_at=now()
+                  where id=$1 and church_id=$4
+                  `,
+                  [expenseMatch.id, auditRow.id, bankAccountId, churchId]
+                );
+                matchedCount += 1;
+                continue;
+              }
               const expense = await t.one(
                 `
                 insert into church_expenses (
@@ -37718,9 +38039,39 @@ router.post(
                 ]
               );
               importedExpenseCount += 1;
-              await recordImportAuditRow({ importStatus: "POSTED", postedExpenseId: expense.id });
+              const auditRow = await recordImportAuditRow({ importStatus: "POSTED", postedExpenseId: expense.id });
+              await t.none(
+                `
+                update church_expenses
+                set reconciliation_status='CLEARED',
+                    cleared_at=now(),
+                    cleared_by=$4,
+                    statement_import_row_id=$2,
+                    bank_account_id=coalesce($3::uuid, bank_account_id),
+                    updated_at=now()
+                where id=$1 and church_id=$5
+                `,
+                [expense.id, auditRow.id, bankAccountId, req.user.id, churchId]
+              );
             }
           }
+        }
+
+        if (statementClosingBalance !== null && auditRowIds.length) {
+          booksBalance = await calculateStatementBooksBalance(t, { churchId, throughDate: statementClosingDate });
+          balanceVariance = toCurrencyNumber(statementClosingBalance - booksBalance);
+          await t.none(
+            `
+            update statement_import_rows
+            set statement_balance=$3,
+                books_balance=$4,
+                variance=$5,
+                updated_at=now()
+            where church_id=$1
+              and id = any($2::uuid[])
+            `,
+            [churchId, auditRowIds, statementClosingBalance, booksBalance, balanceVariance]
+          );
         }
       });
 
@@ -37730,15 +38081,124 @@ router.post(
           importedIncomeCount,
           importedOtherIncomeCount,
           importedExpenseCount,
+          matchedCount,
           skippedCount,
+          balanceCheck: {
+            statementClosingBalance,
+            booksBalance,
+            variance: balanceVariance,
+          },
         },
       });
     } catch (err) {
-      if (err?.code === "42P01") {
+      if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Statement import is not available yet. Run migrations and retry.", code: "STATEMENT_IMPORT_NOT_READY" });
       }
       console.error("[admin/statement-imports] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/statement-imports/:rowId/clear",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const role = normalizeChurchStaffRole(req.user?.role);
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Only admin and finance roles can clear statement matches." });
+      }
+      const rowId = String(req.params?.rowId || "").trim();
+      if (!UUID_REGEX.test(rowId)) return res.status(400).json({ error: "Valid statement row id is required." });
+
+      const result = await db.tx(async (t) => {
+        const row = await t.oneOrNone(
+          `
+          select *
+          from statement_import_rows
+          where id=$1 and church_id=$2
+          for update
+          `,
+          [rowId, churchId]
+        );
+        if (!row) throw Object.assign(new Error("Statement import row not found."), { status: 404 });
+        if (String(row.import_status || "").toUpperCase() !== "MATCH_PENDING") {
+          throw Object.assign(new Error("Only match-pending statement rows can be cleared."), { status: 400 });
+        }
+        if (!row.matched_transaction_id && !row.matched_expense_id && !row.matched_cash_deposit_id) {
+          throw Object.assign(new Error("Statement row has no matched accounting record."), { status: 400 });
+        }
+
+        if (row.matched_transaction_id) {
+          await t.none(
+            `
+            update transactions
+            set reconciliation_status='CLEARED',
+                cleared_at=now(),
+                cleared_by=$3,
+                statement_import_row_id=$1,
+                bank_account_id=coalesce($4::uuid, bank_account_id)
+            where id=$2 and church_id=$5
+            `,
+            [row.id, row.matched_transaction_id, req.user.id, row.bank_account_id || null, churchId]
+          );
+        }
+        if (row.matched_expense_id) {
+          await t.none(
+            `
+            update church_expenses
+            set reconciliation_status='CLEARED',
+                cleared_at=now(),
+                cleared_by=$3,
+                statement_import_row_id=$1,
+                bank_account_id=coalesce($4::uuid, bank_account_id),
+                updated_at=now()
+            where id=$2 and church_id=$5
+            `,
+            [row.id, row.matched_expense_id, req.user.id, row.bank_account_id || null, churchId]
+          );
+        }
+        if (row.matched_cash_deposit_id) {
+          await t.none(
+            `
+            update cash_deposits
+            set status=case when status='VOID' then status else 'RECONCILED' end,
+                reconciled_at=case when status='VOID' then reconciled_at else now() end,
+                reconciled_by=case when status='VOID' then reconciled_by else $3 end,
+                statement_import_row_id=$1,
+                bank_account_id=coalesce($4::uuid, bank_account_id),
+                updated_at=now()
+            where id=$2 and church_id=$5
+            `,
+            [row.id, row.matched_cash_deposit_id, req.user.id, row.bank_account_id || null, churchId]
+          );
+        }
+
+        return t.one(
+          `
+          update statement_import_rows
+          set import_status='CLEARED',
+              skip_reason=null,
+              updated_at=now()
+          where id=$1 and church_id=$2
+          returning id, import_status as "importStatus"
+          `,
+          [row.id, churchId]
+        );
+      });
+
+      return res.json({ ok: true, row: result });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Statement reconciliation is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/statement-imports/clear] error", err?.message || err, err?.stack);
+      return res.status(err?.status || 500).json({ error: err?.status ? err.message : "Internal server error" });
     }
   }
 );
