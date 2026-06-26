@@ -114,6 +114,7 @@
     financeRecurringResult: null,
     financePledgeRows: [],
     financePledgeMeta: { count: 0, returned: 0, limit: 20, offset: 0 },
+    financePledgeFilters: { limit: 20, offset: 0 },
     financePledgeSummary: { active: 0, pledged: 0, received: 0, remaining: 0 },
     financeSection18aRows: [],
     financeSection18aData: null,
@@ -135,8 +136,10 @@
     selectedMemberId: "",
     pendingMemberRecordOpen: false,
     memberMeta: { count: 0, returned: 0, limit: 50, offset: 0 },
+    memberProfileCounts: { all: 0, members: 0, visitors: 0 },
     memberFilters: {
       search: "",
+      profileType: "",
       role: "",
       limit: 50,
       sortBy: "createdAt",
@@ -178,6 +181,7 @@
     operationsAttendanceRows: [],
     operationsAttendanceSummary: null,
     operationsServiceRows: [],
+    operationsPrayerRows: [],
     operationsEventRows: [],
     operationsEventFilters: {
       search: "",
@@ -325,6 +329,8 @@
   const CHECKIN_DOOR_MODES = ["member", "visitor"];
   const CHECKIN_KIDS_ACTIONS = ["checkin", "pickup"];
   const CHECKIN_DESK_LIVE_LIMIT = 10;
+  const CHECKIN_PEOPLE_COMPACT_LIMIT = 12;
+  const CHECKIN_PEOPLE_FETCH_LIMIT = 120;
   const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const EVENT_POSTER_SOURCE_MAX_BYTES = 20 * 1024 * 1024;
   const EVENT_POSTER_DATA_URL_MAX_LENGTH = 850000;
@@ -525,6 +531,9 @@
     applyFinanceDonorFiltersBtn: $("applyFinanceDonorFiltersBtn"),
     financeDonorPrevBtn: $("financeDonorPrevBtn"),
     financeDonorNextBtn: $("financeDonorNextBtn"),
+    financePledgePrevBtn: $("financePledgePrevBtn"),
+    financePledgeNextBtn: $("financePledgeNextBtn"),
+    financePledgePageLabel: $("financePledgePageLabel"),
     financeDonorPageLabel: $("financeDonorPageLabel"),
     financeDonorsMeta: $("financeDonorsMeta"),
     financeDonorsBody: $("financeDonorsBody"),
@@ -544,6 +553,7 @@
     financeCashDepositSourceInput: $("financeCashDepositSourceInput"),
     createFinanceCashDepositBtn: $("createFinanceCashDepositBtn"),
     financeCashDepositsBody: $("financeCashDepositsBody"),
+    financeAnnualYearSelect: $("financeAnnualYearSelect"),
     financeAnnualMeta: $("financeAnnualMeta"),
     financeAnnualIncomeTotal: $("financeAnnualIncomeTotal"),
     financeAnnualExpenseTotal: $("financeAnnualExpenseTotal"),
@@ -762,6 +772,7 @@
     downloadQrBtn: $("downloadQrBtn"),
 
     memberSearchInput: $("memberSearchInput"),
+    memberProfileTypeSelect: $("memberProfileTypeSelect"),
     memberRoleSelect: $("memberRoleSelect"),
     memberLimitInput: $("memberLimitInput"),
     applyMemberFiltersBtn: $("applyMemberFiltersBtn"),
@@ -769,6 +780,11 @@
     memberPrevBtn: $("memberPrevBtn"),
     memberNextBtn: $("memberNextBtn"),
     memberPageLabel: $("memberPageLabel"),
+    membersTableTitle: $("membersTableTitle"),
+    memberProfileBlocks: $$("[data-member-profile-block]"),
+    peopleAllCount: $("peopleAllCount"),
+    peopleMembersCount: $("peopleMembersCount"),
+    peopleVisitorsCount: $("peopleVisitorsCount"),
     memberSortButtons: $$("[data-member-sort]"),
     refreshMembersBtn: $("refreshMembersBtn"),
     memberMeta: $("memberMeta"),
@@ -878,9 +894,24 @@
     operationsServicesCount: $("operationsServicesCount"),
     operationsServicesModeSelect: $("operationsServicesModeSelect"),
     operationsServicesDeskOpenBtn: $("operationsServicesDeskOpenBtn"),
+    operationsServicesStreamBtn: $("operationsServicesStreamBtn"),
+    operationsServicesCheckInQrBtn: $("operationsServicesCheckInQrBtn"),
+    operationsServicesQrPanel: $("operationsServicesQrPanel"),
+    operationsServicesQrCard: $("operationsServicesQrCard"),
+    operationsServicesQrWebLink: $("operationsServicesQrWebLink"),
+    operationsServicesQrAppLink: $("operationsServicesQrAppLink"),
+    operationsServicesQrCopyBtn: $("operationsServicesQrCopyBtn"),
+    operationsServicesQrOpenBtn: $("operationsServicesQrOpenBtn"),
+    operationsServicesQrDownloadBtn: $("operationsServicesQrDownloadBtn"),
     operationsServicesQuickMeta: $("operationsServicesQuickMeta"),
     operationsServicesQuickPrimary: $("operationsServicesQuickPrimary"),
+    operationsServicesQuickGuests: $("operationsServicesQuickGuests"),
+    operationsServicesQuickReturning: $("operationsServicesQuickReturning"),
     operationsServicesQuickSecondary: $("operationsServicesQuickSecondary"),
+    operationsCheckedInPeopleMeta: $("operationsCheckedInPeopleMeta"),
+    operationsCheckedInPeopleCount: $("operationsCheckedInPeopleCount"),
+    operationsCheckedInPeopleToggleBtn: $("operationsCheckedInPeopleToggleBtn"),
+    operationsCheckedInPeopleBody: $("operationsCheckedInPeopleBody"),
     operationsServicesAdvancedDetails: $("operationsServicesAdvancedDetails"),
     createServiceBtn: $("createServiceBtn"),
     registerDoorPersonBtn: $("registerDoorPersonBtn"),
@@ -1930,6 +1961,7 @@
       ? {
           challengeId,
           emailMasked: String(twoFactorPayload?.emailMasked || "").trim(),
+          whatsappMasked: String(twoFactorPayload?.whatsappMasked || "").trim(),
         }
       : null;
 
@@ -1942,7 +1974,7 @@
       if (!active) el.twoFactorCodeInput.value = "";
     }
     if (el.twoFactorHint) {
-      const masked = state.authTwoFactor?.emailMasked || "your email";
+      const masked = twoFactorDestinationLabel(state.authTwoFactor);
       el.twoFactorHint.textContent = active
         ? `Enter the 6-digit sign-in code sent to ${masked}.`
         : "Enter the 6-digit sign-in code.";
@@ -1953,6 +1985,13 @@
     if (active && el.twoFactorCodeInput) {
       window.setTimeout(() => el.twoFactorCodeInput.focus(), 0);
     }
+  }
+
+  function twoFactorDestinationLabel(twoFactorPayload) {
+    const emailMasked = String(twoFactorPayload?.emailMasked || "").trim();
+    const whatsappMasked = String(twoFactorPayload?.whatsappMasked || "").trim();
+    if (emailMasked && whatsappMasked) return `${emailMasked} and WhatsApp ${whatsappMasked}`;
+    return emailMasked || (whatsappMasked ? `WhatsApp ${whatsappMasked}` : "your email");
   }
 
   function setBusy(button, busy, busyLabel, idleLabel) {
@@ -2469,6 +2508,27 @@
     return pathToTab(window.location.pathname);
   }
 
+  function requestedBetaReturnUrl() {
+    const params = new URLSearchParams(window.location.search || "");
+    if (String(params.get("returnTo") || "").toLowerCase() !== "beta") return "";
+    const rawTarget = String(params.get("betaTarget") || "/admin/beta.html").trim() || "/admin/beta.html";
+    try {
+      const target = new URL(rawTarget, window.location.origin);
+      if (target.origin !== window.location.origin) return "/admin/beta.html";
+      if (target.pathname !== "/admin/beta.html") return "/admin/beta.html";
+      return `${target.pathname}${target.search}${target.hash}`;
+    } catch (_err) {
+      return "/admin/beta.html";
+    }
+  }
+
+  function redirectToBetaIfRequested() {
+    const betaUrl = requestedBetaReturnUrl();
+    if (!betaUrl) return false;
+    window.location.replace(betaUrl);
+    return true;
+  }
+
   async function apiRequest(path, options = {}) {
     const headers = Object.assign({}, options.headers || {});
     const wasAuthenticated = !!state.token;
@@ -2648,7 +2708,7 @@
     URL.revokeObjectURL(url);
   }
 
-  async function confirmAction({ title, body, okLabel = "Confirm" }) {
+  async function confirmAction({ title, body, okLabel = "Confirm", okVariant = "primary" }) {
     const blockingDialogOpen =
       !!el.confirmDialog &&
       !el.confirmDialog.open &&
@@ -2661,6 +2721,7 @@
       el.confirmTitle.textContent = title || "Confirm action";
       el.confirmBody.textContent = body || "Are you sure?";
       el.confirmOkBtn.textContent = okLabel;
+      el.confirmOkBtn.className = `btn ${okVariant === "danger" ? "danger" : "primary"}`;
 
       const onClose = () => {
         const result = el.confirmDialog.returnValue === "ok";
@@ -3315,6 +3376,7 @@
       result: null,
       liveData: { service: null, rows: [], summary: {}, unavailable: false, error: "" },
       liveLoading: false,
+      peopleExpanded: false,
       eventRows: [],
       eventsUnavailable: false,
       eventsError: "",
@@ -8087,6 +8149,7 @@
     state.financePledgeRows = rows;
     state.financePledgeMeta = pledgeData?.meta || { count: rows.length, returned: rows.length, limit: 20, offset: 0 };
     state.financePledgeSummary = summary;
+    updateFinancePledgePager();
 
     if (el.financePledgesMeta) {
       if (pledgeData?.unavailable) {
@@ -8302,6 +8365,7 @@
     state.financeAnnualRows = rows;
     state.financeAnnualYear = summaryData?.year || new Date().getFullYear();
     state.financeAnnualSummary = summary;
+    syncFinanceAnnualYearOptions(state.financeAnnualYear);
 
     if (el.financeAnnualMeta) {
       if (summaryData?.unavailable) {
@@ -10273,6 +10337,10 @@
         toast(`${fileName}: ${formatCount(unclear)} PDF row(s) were skipped because debit/credit direction was not clear.`, "warning", 7000);
       }
     } else {
+      const MAX_CSV_BYTES = 12 * 1024 * 1024;
+      if (Number(file?.size || 0) > MAX_CSV_BYTES) {
+        throw new Error(`That CSV is too large (max ${Math.round(MAX_CSV_BYTES / (1024 * 1024))}MB).`);
+      }
       const text = await readFileAsText(file);
       parsed = parseStatementCsv(text);
     }
@@ -10382,10 +10450,14 @@
 
   async function loadFinancePledges() {
     renderSkeletonRows(el.financePledgesBody, 5, 7);
-    return safeWorkspaceRequest(
-      () => apiRequest("/api/admin/pledges" + buildQuery({ limit: 20, offset: 0 })),
-      { pledges: [], summary: { active: 0, pledged: 0, received: 0, remaining: 0 }, meta: { count: 0, returned: 0, limit: 20, offset: 0 } }
+    const limit = Math.max(1, Number(state.financePledgeFilters.limit || 20));
+    const offset = Math.max(0, Number(state.financePledgeFilters.offset || 0));
+    const data = await safeWorkspaceRequest(
+      () => apiRequest("/api/admin/pledges" + buildQuery({ limit, offset })),
+      { pledges: [], summary: { active: 0, pledged: 0, received: 0, remaining: 0 }, meta: { count: 0, returned: 0, limit, offset } }
     );
+    renderFinancePledges(data);
+    return data;
   }
 
   async function loadFinanceSection18a() {
@@ -10401,16 +10473,46 @@
     );
   }
 
+  function financeAnnualSelectedYear() {
+    const raw = Number(el.financeAnnualYearSelect?.value || state.financeAnnualYear || new Date().getFullYear());
+    return Number.isInteger(raw) && raw >= 2000 && raw <= 2100 ? raw : new Date().getFullYear();
+  }
+
+  function syncFinanceAnnualYearOptions(selectedYear) {
+    const select = el.financeAnnualYearSelect;
+    if (!select) return;
+    const current = new Date().getFullYear();
+    const chosen = Number(selectedYear || financeAnnualSelectedYear() || current);
+    if (!select.options.length) {
+      const frag = document.createDocumentFragment();
+      for (let y = current; y >= current - 5; y -= 1) {
+        const opt = document.createElement("option");
+        opt.value = String(y);
+        opt.textContent = String(y);
+        frag.appendChild(opt);
+      }
+      select.appendChild(frag);
+    }
+    select.value = String(chosen);
+  }
+
   async function loadFinanceAnnualSummary() {
+    syncFinanceAnnualYearOptions();
     renderSkeletonRows(el.financeAnnualBody, 4, 4);
+    const year = financeAnnualSelectedYear();
     return safeWorkspaceRequest(
-      () => apiRequest("/api/admin/reports/annual-summary" + buildQuery({ year: new Date().getFullYear() })),
+      () => apiRequest("/api/admin/reports/annual-summary" + buildQuery({ year })),
       {
         months: [],
         summary: { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 },
-        year: new Date().getFullYear(),
+        year,
       }
     );
+  }
+
+  async function refreshFinanceAnnualSummary() {
+    const data = await loadFinanceAnnualSummary();
+    renderFinanceAnnualSummary(data);
   }
 
   async function loadFinanceExpenseAudit() {
@@ -12669,6 +12771,60 @@
     };
   }
 
+  function memberProfileTags(row = {}) {
+    const rawTags = row?.ministryTags || row?.ministry_tags || row?.tags || [];
+    const list = Array.isArray(rawTags)
+      ? rawTags
+      : String(rawTags || "")
+          .split(",")
+          .map((tag) => tag.trim());
+    return list.map((tag) => String(tag || "").trim()).filter(Boolean);
+  }
+
+  function isVisitorProfileRecord(row = {}) {
+    const profileType = String(row?.profileType || row?.profile_type || "").trim().toUpperCase();
+    if (profileType === "VISITOR") return true;
+    if (profileType === "MEMBER") return false;
+    return memberProfileTags(row).some((tag) => ["visitor", "visitors"].includes(tag.toLowerCase()));
+  }
+
+  function normalizeMemberProfileFilter(value) {
+    const key = String(value || "").trim().toUpperCase();
+    return key === "MEMBER" || key === "VISITOR" ? key : "";
+  }
+
+  function memberProfileFilterLabel(value = state.memberFilters.profileType) {
+    const key = normalizeMemberProfileFilter(value);
+    if (key === "VISITOR") return "visitors";
+    if (key === "MEMBER") return "members";
+    return "people";
+  }
+
+  function syncMemberProfileBlocks(meta = state.memberMeta || {}) {
+    const counts = meta?.counts || {};
+    const nextCounts = {
+      all: Number(counts.all ?? counts.allCount ?? state.memberProfileCounts.all ?? 0),
+      members: Number(counts.members ?? counts.memberCount ?? state.memberProfileCounts.members ?? 0),
+      visitors: Number(counts.visitors ?? counts.visitorCount ?? state.memberProfileCounts.visitors ?? 0),
+    };
+    const activeType = normalizeMemberProfileFilter(state.memberFilters.profileType);
+    const currentCount = Number(meta?.count || 0);
+    if (activeType === "") nextCounts.all = currentCount || nextCounts.all;
+    if (activeType === "MEMBER") nextCounts.members = currentCount || nextCounts.members;
+    if (activeType === "VISITOR") nextCounts.visitors = currentCount || nextCounts.visitors;
+    state.memberProfileCounts = nextCounts;
+
+    if (el.peopleAllCount) el.peopleAllCount.textContent = formatCount(nextCounts.all);
+    if (el.peopleMembersCount) el.peopleMembersCount.textContent = formatCount(nextCounts.members);
+    if (el.peopleVisitorsCount) el.peopleVisitorsCount.textContent = formatCount(nextCounts.visitors);
+    (el.memberProfileBlocks || []).forEach((button) => {
+      const buttonType = normalizeMemberProfileFilter(button.getAttribute("data-member-profile-block"));
+      const active = buttonType === activeType;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
   async function loadChurchLifePeopleFallback(query = {}) {
     const data = await safeWorkspaceRequest(
       () =>
@@ -12676,6 +12832,7 @@
           "/api/admin/church-life/member-profiles" +
             buildQuery({
               search: query.search || "",
+              profileType: normalizeMemberProfileFilter(query.profileType),
               limit: query.limit || 50,
               offset: query.offset || 0,
             })
@@ -12684,12 +12841,18 @@
     );
     const profiles = Array.isArray(data?.profiles) ? data.profiles.map(normalizeChurchLifeProfileForPeople) : [];
     const role = String(query.role || "").trim().toLowerCase();
-    const filtered = role ? profiles.filter((row) => String(row?.role || "").trim().toLowerCase() === role) : profiles;
+    const profileType = normalizeMemberProfileFilter(query.profileType);
+    const filtered = profiles.filter((row) => {
+      if (role && String(row?.role || "").trim().toLowerCase() !== role) return false;
+      if (profileType === "VISITOR") return isVisitorProfileRecord(row);
+      if (profileType === "MEMBER") return !isVisitorProfileRecord(row);
+      return true;
+    });
     return {
       members: filtered,
       meta: {
         ...(data?.meta || {}),
-        count: Number(data?.meta?.count || filtered.length),
+        count: role ? filtered.length : Number(data?.meta?.count || filtered.length),
         returned: filtered.length,
         limit: Number(data?.meta?.limit || query.limit || 50),
         offset: Number(data?.meta?.offset || query.offset || 0),
@@ -12704,31 +12867,33 @@
 
     const query = {
       search: state.memberFilters.search || "",
+      profileType: normalizeMemberProfileFilter(state.memberFilters.profileType),
       role: state.memberFilters.role || "",
       limit: Math.max(1, Math.min(200, Number(state.memberFilters.limit || 50))),
       offset: Math.max(0, Number(state.memberMeta?.offset || 0)),
     };
 
     try {
-      let data = await apiRequest("/api/admin/members" + buildQuery(query));
+      let data = await loadChurchLifePeopleFallback(query);
       let rows = applyMemberSort((data && data.members) || []);
       let meta = (data && data.meta) || { count: rows.length, returned: rows.length, limit: query.limit, offset: query.offset };
-      if (!rows.length) {
-        const fallbackData = await loadChurchLifePeopleFallback(query);
-        const fallbackRows = applyMemberSort((fallbackData && fallbackData.members) || []);
-        if (fallbackRows.length) {
-          data = fallbackData;
-          rows = fallbackRows;
-          meta = fallbackData.meta || { count: fallbackRows.length, returned: fallbackRows.length, limit: query.limit, offset: query.offset };
+      if (data?.unavailable) {
+        data = await apiRequest("/api/admin/members" + buildQuery(query));
+        rows = applyMemberSort((data && data.members) || []);
+        meta = (data && data.meta) || { count: rows.length, returned: rows.length, limit: query.limit, offset: query.offset };
+        if (query.profileType) {
+          rows = rows.filter((row) => (query.profileType === "VISITOR" ? isVisitorProfileRecord(row) : !isVisitorProfileRecord(row)));
+          meta = { ...meta, count: rows.length, returned: rows.length, source: "members-fallback" };
         }
       }
       state.members = rows;
       state.memberMeta = meta;
+      syncMemberProfileBlocks(meta);
 
       if (!rows.length) {
         state.selectedMemberId = "";
         state.pendingMemberRecordOpen = false;
-        renderEmpty(el.membersBody, 7, "No members found for current filters.");
+        renderEmpty(el.membersBody, 7, `No ${memberProfileFilterLabel(query.profileType)} found for current filters.`);
         closeMemberRecordDialog();
         renderSelectedMemberDetail(null);
       } else {
@@ -12741,6 +12906,12 @@
             const roleClass = roleLower === "admin" ? "paid" : roleLower === "accountant" ? "pending" : "pending";
             const memberId = String(member.memberId || member.member_id || "").trim();
             const memberKey = memberRowKey(member);
+            const isVisitorProfile = isVisitorProfileRecord(member);
+            const canRemoveMember =
+              canEditRoles &&
+              memberKey &&
+              String(memberKey) !== String(state.profile?.id || "") &&
+              roleLower !== "admin";
             tr.dataset.memberId = memberKey;
             tr.tabIndex = 0;
             tr.setAttribute("aria-selected", "false");
@@ -12754,7 +12925,7 @@
             if (memberId) {
               const sub = document.createElement("div");
               sub.className = "member-row-subline";
-              sub.textContent = `Member ID ${memberId}`;
+              sub.textContent = `${isVisitorProfile ? "Visitor" : "Member"} ID ${memberId}`;
               cell.appendChild(sub);
             }
             nameTd.appendChild(cell);
@@ -12762,6 +12933,7 @@
             tr.appendChild(createTableCell(member.phone || "-"));
             tr.appendChild(createTableCell(member.email || "-"));
             const profileBits = joinWorkspaceBits([
+              isVisitorProfile ? "Visitor profile" : "",
               member.memberId || member.member_id ? `ID ${member.memberId || member.member_id}` : "",
               member.dateOfBirth || member.date_of_birth ? `DOB ${formatDateOnly(member.dateOfBirth || member.date_of_birth)}` : "",
               member.suburb || member.city ? [member.suburb, member.city].filter(Boolean).join(", ") : "",
@@ -12773,7 +12945,9 @@
             ]);
             tr.appendChild(createTableCell(profileBits || "-"));
             const roleTd = document.createElement("td");
-            if (canEditRoles) {
+            if (isVisitorProfile) {
+              roleTd.appendChild(createBadgeNode("pending", "Visitor"));
+            } else if (canEditRoles) {
               const select = document.createElement("select");
               select.className = "role-inline-select";
               select.dataset.memberId = String(member.id || "");
@@ -12799,8 +12973,30 @@
             detailsBtn.type = "button";
             detailsBtn.className = "btn ghost member-manage-btn member-details-btn";
             detailsBtn.setAttribute("data-member-detail-action", "open");
+            detailsBtn.setAttribute("aria-label", "Open details");
+            detailsBtn.title = "Open details";
             detailsBtn.textContent = "Details";
             actionTd.appendChild(detailsBtn);
+            if (canEditRoles && isVisitorProfile && memberKey) {
+              const markMemberBtn = document.createElement("button");
+              markMemberBtn.type = "button";
+              markMemberBtn.className = "btn ghost member-manage-btn member-profile-type-btn";
+              markMemberBtn.setAttribute("data-member-profile-type-action", "MEMBER");
+              markMemberBtn.setAttribute("aria-label", "Mark as member");
+              markMemberBtn.title = "Mark as member";
+              markMemberBtn.textContent = "Mark member";
+              actionTd.appendChild(markMemberBtn);
+            }
+            if (canRemoveMember) {
+              const deleteBtn = document.createElement("button");
+              deleteBtn.type = "button";
+              deleteBtn.className = "btn danger member-manage-btn member-delete-btn";
+              deleteBtn.setAttribute("data-member-delete-action", "delete");
+              deleteBtn.setAttribute("aria-label", "Delete person");
+              deleteBtn.title = "Delete person";
+              deleteBtn.textContent = "Delete";
+              actionTd.appendChild(deleteBtn);
+            }
             tr.appendChild(actionTd);
             return tr;
           })
@@ -12862,9 +13058,13 @@
         state.pendingMemberRecordOpen = false;
       }
 
+      if (el.membersTableTitle) {
+        const typeLabel = normalizeMemberProfileFilter(query.profileType);
+        el.membersTableTitle.textContent = typeLabel === "VISITOR" ? "Visitors" : typeLabel === "MEMBER" ? "Members" : "People";
+      }
       el.memberMeta.textContent = !rows.length
-        ? "0 total"
-        : `${formatCount(Number(meta.count || rows.length))} total`;
+        ? `0 ${memberProfileFilterLabel(query.profileType)}`
+        : `${formatCount(Number(meta.count || rows.length))} ${memberProfileFilterLabel(query.profileType)}`;
       syncMemberSortUi();
       updateMemberPager();
     } catch (err) {
@@ -12886,26 +13086,27 @@
   async function exportMembers() {
     const query = {
       search: state.memberFilters.search || "",
+      profileType: normalizeMemberProfileFilter(state.memberFilters.profileType),
       role: state.memberFilters.role || "",
       limit: 5000,
       offset: 0,
     };
-    let data = await apiRequest("/api/admin/members" + buildQuery(query));
+    let data = await loadChurchLifePeopleFallback(query);
     let rows = applyMemberSort((data && data.members) || []);
-    if (!rows.length) {
-      const fallbackData = await loadChurchLifePeopleFallback(query);
-      const fallbackRows = applyMemberSort((fallbackData && fallbackData.members) || []);
-      if (fallbackRows.length) {
-        data = fallbackData;
-        rows = fallbackRows;
+    if (data?.unavailable) {
+      data = await apiRequest("/api/admin/members" + buildQuery(query));
+      rows = applyMemberSort((data && data.members) || []);
+      if (query.profileType) {
+        rows = rows.filter((row) => (query.profileType === "VISITOR" ? isVisitorProfileRecord(row) : !isVisitorProfileRecord(row)));
       }
     }
-    const header = ["Name", "Member ID", "Phone", "Email", "Role", "Date of birth", "Suburb", "City", "WhatsApp", "Occupation", "Joined"];
+    const header = ["Name", "Profile type", "Member ID", "Phone", "Email", "Role", "Date of birth", "Suburb", "City", "WhatsApp", "Occupation", "Joined"];
     const csv = [
       header.join(","),
       ...rows.map((member) =>
         [
           member?.fullName || "",
+          isVisitorProfileRecord(member) ? "Visitor" : "Member",
           member?.memberId || member?.member_id || "",
           member?.phone || "",
           member?.email || "",
@@ -13231,6 +13432,120 @@
     return state.members.find((member) => memberRowKey(member) === String(state.selectedMemberId || "")) || null;
   }
 
+  async function deleteChurchMemberProfile(memberPk, triggerButton = null) {
+    const targetId = String(memberPk || "").trim();
+    if (!targetId) return;
+    const row = state.members.find((member) => memberRowKey(member) === targetId) || null;
+    if (!row) {
+      toast("Could not find that member. Refresh and try again.", "error");
+      return;
+    }
+    const roleLower = String(row.role || "member").trim().toLowerCase();
+    if (String(targetId) === String(state.profile?.id || "")) {
+      toast("You cannot remove your own account.", "error");
+      return;
+    }
+    if (roleLower === "admin") {
+      toast("Admin accounts cannot be removed here. Change the role first.", "error");
+      return;
+    }
+
+    const label = row.fullName || row.memberId || row.email || row.phone || "this member";
+    const confirmed = await confirmAction({
+      title: "Delete member",
+      body: `Remove ${label} from this church? Their church profile, group membership, contact details, and member ID will be cleared.`,
+      okLabel: "Delete",
+      okVariant: "danger",
+    });
+    if (!confirmed) return;
+
+    try {
+      setBusy(triggerButton, true, "Deleting...", "Delete");
+      await apiRequest(`/api/admin/church-life/member-profiles/${encodeURIComponent(targetId)}`, {
+        method: "DELETE",
+      });
+      if (String(state.selectedMemberId || "") === targetId) {
+        state.selectedMemberId = "";
+        closeMemberRecordDialog();
+        renderSelectedMemberDetail(null);
+      }
+      toast("Member removed from this church.", "success");
+      await loadMembers();
+    } finally {
+      setBusy(triggerButton, false, "Deleting...", "Delete");
+    }
+  }
+
+  function memberProfileTagsForType(row = {}, profileType = "MEMBER") {
+    const targetType = String(profileType || "MEMBER").trim().toUpperCase();
+    const tags = memberProfileTags(row);
+    const seen = new Set();
+    const out = [];
+    const addTag = (tag) => {
+      const normalized = String(tag || "").trim();
+      const key = normalized.toLowerCase();
+      if (!normalized || seen.has(key)) return;
+      seen.add(key);
+      out.push(normalized);
+    };
+
+    if (targetType === "VISITOR") {
+      tags
+        .filter((tag) => tag.toLowerCase() !== "member")
+        .forEach(addTag);
+      if (!out.some((tag) => ["visitor", "visitors"].includes(tag.toLowerCase()))) addTag("visitors");
+      return out;
+    }
+
+    addTag("member");
+    tags
+      .filter((tag) => !["visitor", "visitors", "member"].includes(tag.toLowerCase()))
+      .forEach(addTag);
+    return out;
+  }
+
+  async function markChurchMemberProfileType(memberPk, profileType, triggerButton = null) {
+    const targetId = String(memberPk || "").trim();
+    const targetType = String(profileType || "").trim().toUpperCase();
+    if (!targetId || !["MEMBER", "VISITOR"].includes(targetType)) return;
+
+    const row = state.members.find((member) => memberRowKey(member) === targetId) || null;
+    if (!row) {
+      toast("Could not find that person. Refresh and try again.", "error");
+      return;
+    }
+    const cached = state.memberRecordCache[targetId] || {};
+    const profile = cached?.record?.profile || {};
+    const subject = row.fullName || row.memberId || row.email || row.phone || "this person";
+    const isMemberTarget = targetType === "MEMBER";
+    const confirmed = await confirmAction({
+      title: isMemberTarget ? "Mark as member" : "Mark as visitor",
+      body: isMemberTarget
+        ? `Move ${subject} out of the visitor list and keep their check-in history?`
+        : `Move ${subject} into the visitor list and keep their check-in history?`,
+      okLabel: isMemberTarget ? "Mark member" : "Mark visitor",
+    });
+    if (!confirmed) return;
+
+    try {
+      setBusy(triggerButton, true, "Saving...", isMemberTarget ? "Mark member" : "Mark visitor");
+      await apiRequest(`/api/admin/church-life/member-profiles/${encodeURIComponent(targetId)}`, {
+        method: "PUT",
+        body: {
+          profileType: targetType,
+          ministryTags: memberProfileTagsForType({ ...row, ...profile }, targetType),
+        },
+      });
+      toast(`${subject} marked as ${isMemberTarget ? "member" : "visitor"}.`, "success");
+      state.selectedMemberId = targetId;
+      await loadMembers();
+    } catch (err) {
+      toast(err?.message || "Could not update this profile.", "error");
+    } finally {
+      setBusy(triggerButton, false, "Saving...", isMemberTarget ? "Mark member" : "Mark visitor");
+    }
+  }
+
   function updateMemberRowSelection() {
     if (!el.membersBody) return;
     Array.from(el.membersBody.querySelectorAll("tr[data-member-id]")).forEach((rowEl) => {
@@ -13333,6 +13648,8 @@
     ]);
     const joinDate = member.joinDate || profile.joinDate || member.createdAt || row.createdAt || row.created_at || "";
     const ministryTags = Array.isArray(profile.ministryTags) ? profile.ministryTags : [];
+    const isVisitorProfile = isVisitorProfileRecord({ ...row, ...profile, ministryTags });
+    const profileKindLabel = isVisitorProfile ? "Visitor profile" : "Member profile";
 
     const dateOfBirthLabel = member.dateOfBirth
       ? formatDateOnly(member.dateOfBirth)
@@ -13360,7 +13677,7 @@
       createMemberProfileAvatarNode(member.fullName || row.fullName || "", profile.profilePhotoDataUrl, "large"),
       (() => {
         const wrapper = document.createElement("div");
-        wrapper.append(createMetaLineNode("Member record"), (() => {
+        wrapper.append(createMetaLineNode(profileKindLabel), (() => {
           const heading = document.createElement("h3");
           heading.textContent = "Identity and contact";
           return heading;
@@ -13375,7 +13692,7 @@
     const readonlyStrip = document.createElement("div");
     readonlyStrip.className = "people-member-readonly-strip";
     readonlyStrip.append(
-      createMemberDetailFact("Member ID", String(member.memberId || row.memberId || "-")),
+      createMemberDetailFact(isVisitorProfile ? "Visitor ID" : "Member ID", String(member.memberId || row.memberId || "-")),
       createMemberDetailFact("Role", String(roleLabel || "-")),
       createMemberDetailFact("Date of birth", String(dateOfBirthLabel))
     );
@@ -13455,6 +13772,18 @@
       })());
       return wrapper;
     })());
+    const membershipActions = document.createElement("div");
+    membershipActions.className = "people-member-profile-actions";
+    membershipActions.appendChild(createBadgeNode(isVisitorProfile ? "pending" : "paid", profileKindLabel));
+    if (isVisitorProfile) {
+      const markMemberBtn = document.createElement("button");
+      markMemberBtn.type = "button";
+      markMemberBtn.className = "btn ghost people-member-section-action";
+      markMemberBtn.setAttribute("data-member-profile-type-action", "MEMBER");
+      markMemberBtn.textContent = "Mark as member";
+      membershipActions.appendChild(markMemberBtn);
+    }
+    membershipHead.appendChild(membershipActions);
     const membershipFields = document.createElement("div");
     membershipFields.className = "filter-grid compact-grid people-member-form-fields";
     membershipFields.append(
@@ -14896,7 +15225,7 @@
       if (!orderedRows.length) {
         renderEmpty(
           el.operationsServicesBody,
-          5,
+          6,
           servicesData?.unavailable ? servicesData?.error || "Services are unavailable." : "No services available yet."
         );
       } else {
@@ -14924,6 +15253,23 @@
             const statusTd = document.createElement("td");
             statusTd.appendChild(createBadgeNode(workspaceBadgeClass(serviceStatus.tone), serviceStatus.label));
             tr.appendChild(statusTd);
+            const actionTd = document.createElement("td");
+            actionTd.className = "member-actions-cell operations-row-actions";
+            [
+              ["use", "Use"],
+              ["qr", "QR"],
+              ["edit", "Edit"],
+              ["delete", "Delete"],
+            ].forEach(([action, label]) => {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.className = action === "delete" ? "btn danger btn-sm" : "btn ghost btn-sm";
+              button.setAttribute("data-service-action", action);
+              button.setAttribute("data-id", String(row.id || ""));
+              button.textContent = label;
+              actionTd.appendChild(button);
+            });
+            tr.appendChild(actionTd);
             return tr;
           })
         );
@@ -15521,10 +15867,12 @@
     const searchValue = String(row?.memberId || row?.personName || row?.memberPhone || row?.memberEmail || "").trim();
     const selectedMemberId = String(row?.memberPk || "").trim();
     state.memberFilters.search = searchValue;
+    state.memberFilters.profileType = "";
     state.memberFilters.role = "";
     state.selectedMemberId = selectedMemberId;
     state.pendingMemberRecordOpen = Boolean(selectedMemberId);
     if (el.memberSearchInput) el.memberSearchInput.value = searchValue;
+    if (el.memberProfileTypeSelect) el.memberProfileTypeSelect.value = "";
     if (el.memberRoleSelect) el.memberRoleSelect.value = "";
     switchTab("members", true);
   }
@@ -15905,8 +16253,69 @@
     }
   }
 
+  function createStackedTableCell(primary, secondary = "", className = "") {
+    const wrap = document.createElement("div");
+    wrap.className = "table-cell-stack";
+    const strong = document.createElement("strong");
+    strong.textContent = String(primary || "-");
+    wrap.appendChild(strong);
+    const detail = String(secondary || "").trim();
+    if (detail) {
+      const span = document.createElement("span");
+      span.className = "meta-line";
+      span.textContent = detail;
+      wrap.appendChild(span);
+    }
+    return createTableCell(wrap, className);
+  }
+
+  function findOperationsPrayerRow(requestId) {
+    const targetId = String(requestId || "").trim();
+    return (state.operationsPrayerRows || []).find((row) => String(row?.id || "").trim() === targetId) || null;
+  }
+
+  async function replyToPrayerRequest(requestId, triggerButton = null) {
+    const row = findOperationsPrayerRow(requestId);
+    if (!row?.id) {
+      toast("Prayer request not found. Refresh and try again.", "error");
+      return;
+    }
+
+    const detail = truncateWorkspaceCopy(row?.message, 220);
+    const typed = await promptAction({
+      title: row?.pastoralReply ? "Send another prayer reply" : "Reply to prayer request",
+      body: `Write a pastoral reply for ${row.memberName || "this member"}.`,
+      detail: detail ? `Prayer: ${detail}` : "",
+      label: "Reply",
+      placeholder: "Your reply to the member...",
+      value: "",
+      okLabel: "Send reply",
+      inputType: "textarea",
+      multiline: true,
+    });
+    if (typed === null) return;
+    const message = String(typed || "").trim();
+    if (!message) {
+      toast("Reply message is required.", "error");
+      return;
+    }
+
+    setBusy(triggerButton, true, "Sending...", row?.pastoralReply ? "Reply again" : "Reply");
+    try {
+      await apiRequest(`/api/admin/church-life/prayer-requests/${encodeURIComponent(row.id)}/reply`, {
+        method: "POST",
+        body: { message, status: "IN_PROGRESS" },
+      });
+      toast("Prayer reply sent.", "success");
+      await loadOperationsWorkspace({ view: "prayer" });
+    } finally {
+      setBusy(triggerButton, false, "Sending...", row?.pastoralReply ? "Reply again" : "Reply");
+    }
+  }
+
   function renderOperationsPrayer(prayerData) {
     const prayerRequests = Array.isArray(prayerData?.prayerRequests) ? prayerData.prayerRequests : [];
+    state.operationsPrayerRows = prayerRequests;
     const newRows = prayerRequests.filter((row) => String(row?.status || "").toUpperCase() === "NEW");
     const inProgressRows = prayerRequests.filter((row) => ["ASSIGNED", "IN_PROGRESS"].includes(String(row?.status || "").toUpperCase()));
     const mineRows = prayerRequests.filter((row) => String(row?.assignedToUserId || "") === String(state.profile?.id || ""));
@@ -15967,7 +16376,7 @@
       if (!prayerRequests.length) {
         renderEmpty(
           el.operationsPrayerBody,
-          4,
+          6,
           prayerData?.unavailable ? prayerData?.error || "Prayer requests are unavailable." : "No prayer requests right now."
         );
       } else {
@@ -15975,12 +16384,40 @@
           el.operationsPrayerBody,
           prayerRequests.slice(0, 12).map((row) => {
             const tr = document.createElement("tr");
-            tr.appendChild(createTableCell(row.subject || row.memberName || "Prayer request"));
-            tr.appendChild(createTableCell(row.memberName || row.memberId || "Member"));
-            tr.appendChild(createTableCell(row.assignedToUserName || row.assignedTeam || "Unassigned"));
+            const requestMeta = joinWorkspaceBits([
+              row?.category ? labelizeToken(row.category, "") : "",
+              row?.visibility ? labelizeToken(row.visibility, "") : "",
+              row?.createdAt ? formatDate(row.createdAt) : "",
+            ]);
+            tr.appendChild(createStackedTableCell(row.subject || "Prayer request", requestMeta));
+            const assignedMeta = row?.assignedToUserName
+              ? `Assigned to ${row.assignedToUserName}`
+              : row?.assignedTeam
+                ? `Team: ${labelizeToken(row.assignedTeam, "")}`
+                : "Unassigned";
+            tr.appendChild(createStackedTableCell(row.memberName || row.memberId || "Member", assignedMeta));
+            tr.appendChild(createTableCell(truncateWorkspaceCopy(row.message, 180) || "Prayer message is restricted."));
+            tr.appendChild(
+              createStackedTableCell(
+                row.pastoralReply ? truncateWorkspaceCopy(row.pastoralReply, 120) : "No reply yet",
+                row.pastoralRepliedAt ? formatDate(row.pastoralRepliedAt) : ""
+              )
+            );
             const statusTd = document.createElement("td");
-            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), String(row.status || "NEW")));
+            statusTd.appendChild(createBadgeNode(workspaceBadgeClass(row.status), labelizeToken(row.status || "NEW")));
             tr.appendChild(statusTd);
+            const actionTd = document.createElement("td");
+            const actionWrap = document.createElement("div");
+            actionWrap.className = "actions-cell";
+            const replyBtn = document.createElement("button");
+            replyBtn.type = "button";
+            replyBtn.className = "btn ghost";
+            replyBtn.dataset.prayerAction = "reply";
+            replyBtn.dataset.id = String(row.id || "");
+            replyBtn.textContent = row.pastoralReply ? "Reply again" : "Reply";
+            actionWrap.appendChild(replyBtn);
+            actionTd.appendChild(actionWrap);
+            tr.appendChild(actionTd);
             return tr;
           })
         );
@@ -17361,11 +17798,21 @@
             tr.appendChild(createTableCell(formatCount(row.lastExcusedCount || 0)));
             tr.appendChild(createTableCell(Number(row.averageAttendance || 0) ? `${Number(row.averageAttendance).toFixed(1)} avg` : "-"));
             const actionTd = document.createElement("td");
+            actionTd.className = "member-actions-cell operations-row-actions";
             const actionBtn = document.createElement("button");
             actionBtn.type = "button";
             actionBtn.className = "btn ghost btn-sm";
+            actionBtn.setAttribute("data-group-action", "open");
+            actionBtn.setAttribute("data-id", String(row.id || ""));
             actionBtn.textContent = row.active === false ? "Open paused" : "Open";
             actionTd.appendChild(actionBtn);
+            const deleteBtn = document.createElement("button");
+            deleteBtn.type = "button";
+            deleteBtn.className = "btn danger btn-sm";
+            deleteBtn.setAttribute("data-group-action", "delete");
+            deleteBtn.setAttribute("data-id", String(row.id || ""));
+            deleteBtn.textContent = "Delete";
+            actionTd.appendChild(deleteBtn);
             tr.appendChild(actionTd);
             return tr;
           })
@@ -18023,6 +18470,13 @@
     }
     if (el.operationsServicesDeskOpenBtn) {
       el.operationsServicesDeskOpenBtn.textContent = operationsServicesDeskOpenLabel();
+      el.operationsServicesDeskOpenBtn.disabled = !service?.id;
+    }
+    if (el.operationsServicesStreamBtn) {
+      el.operationsServicesStreamBtn.disabled = !service?.id;
+    }
+    if (el.operationsServicesCheckInQrBtn) {
+      el.operationsServicesCheckInQrBtn.disabled = !service?.id;
     }
     if (el.operationsServicesQuickMeta) {
       if (state.operationsDesk?.liveLoading) {
@@ -18037,6 +18491,16 @@
     }
     if (el.operationsServicesQuickPrimary) {
       el.operationsServicesQuickPrimary.textContent = formatCount(checkedInValue);
+    }
+    if (el.operationsServicesQuickGuests) {
+      el.operationsServicesQuickGuests.textContent = formatCount(
+        summary?.firstTimeGuestTotal ?? summary?.firstTimeVisitorTotal ?? summary?.guestTotal ?? 0
+      );
+    }
+    if (el.operationsServicesQuickReturning) {
+      el.operationsServicesQuickReturning.textContent = formatCount(
+        summary?.returningVisitorTotal ?? summary?.inPersonReturningVisitors ?? 0
+      );
     }
     if (el.operationsServicesQuickSecondary) {
       el.operationsServicesQuickSecondary.textContent = formatCount(childrenValue);
@@ -18294,7 +18758,161 @@
     el.operationsDeskResult.replaceChildren(fragment);
   }
 
+  function checkInPersonContactLine(row = {}) {
+    const phone = row?.personPhone || row?.memberPhone;
+    const email = row?.personEmail || row?.memberEmail;
+    const location = row?.viewerLocation ? `From ${row.viewerLocation}` : "";
+    const profileLabel = isCheckInVisitorRow(row)
+      ? checkInPersonTypeLabel(row)
+      : row?.memberRole
+        ? labelizeToken(row.memberRole, "")
+        : "";
+    return (
+      formatContactLine(
+        phone,
+        email,
+        row?.memberId ? `ID ${row.memberId}` : "",
+        profileLabel,
+        location
+      ) || "-"
+    );
+  }
+
+  function checkInPersonTypeLabel(row = {}) {
+    const type = normalizedCheckInPersonType(row);
+    if (type === "FIRST_TIME_VISITOR") {
+      return row?.checkInSource === "STREAM" ? "Online guest" : "First-time visitor";
+    }
+    if (type === "RETURNING_VISITOR") {
+      return "Returning visitor";
+    }
+    if (type === "VISITOR") {
+      return row?.checkInSource === "STREAM" ? "Online guest" : "Visitor";
+    }
+    return row?.checkInSource === "STREAM" ? "Online member" : "Registered member";
+  }
+
+  function normalizedCheckInPersonType(row = {}) {
+    const type = String(row?.personType || "").trim().toUpperCase();
+    if (type === "FIRST_TIME_VISITOR" || row?.isFirstTimeVisitor === true) return "FIRST_TIME_VISITOR";
+    if (type === "RETURNING_VISITOR" || row?.isReturningVisitor === true) return "RETURNING_VISITOR";
+    if (type === "VISITOR" || row?.isVisitorProfile === true) return "VISITOR";
+    return "MEMBER";
+  }
+
+  function isCheckInVisitorRow(row = {}) {
+    return normalizedCheckInPersonType(row) !== "MEMBER";
+  }
+
+  function checkInPersonTypeBadgeClass(row = {}) {
+    const type = normalizedCheckInPersonType(row);
+    if (type === "FIRST_TIME_VISITOR") return "pending";
+    if (type === "RETURNING_VISITOR" || type === "VISITOR") return "pending";
+    return "paid";
+  }
+
+  function checkInPersonTypeRank(row = {}) {
+    const type = normalizedCheckInPersonType(row);
+    if (type === "FIRST_TIME_VISITOR") return 0;
+    if (type === "RETURNING_VISITOR") return 1;
+    if (type === "VISITOR") return 2;
+    return 3;
+  }
+
+  function renderOperationsCheckedInPeople() {
+    if (!el.operationsCheckedInPeopleBody) return;
+    const data = state.operationsDesk?.liveData || {};
+    const service = data?.service || currentOperationsDeskServiceRow() || null;
+    const rows = Array.isArray(data?.rows) ? data.rows : [];
+    const summary = data?.summary || {};
+
+    if (state.operationsDesk?.liveLoading) {
+      if (el.operationsCheckedInPeopleMeta) el.operationsCheckedInPeopleMeta.textContent = "Loading checked-in people...";
+      if (el.operationsCheckedInPeopleCount) el.operationsCheckedInPeopleCount.textContent = "Loading";
+      if (el.operationsCheckedInPeopleToggleBtn) el.operationsCheckedInPeopleToggleBtn.classList.add("hidden");
+      renderSkeletonRows(el.operationsCheckedInPeopleBody, 5, 6);
+      return;
+    }
+
+    if (data?.unavailable) {
+      if (el.operationsCheckedInPeopleMeta) {
+        el.operationsCheckedInPeopleMeta.textContent = data?.error || "Checked-in people are unavailable right now.";
+      }
+      if (el.operationsCheckedInPeopleCount) el.operationsCheckedInPeopleCount.textContent = "Unavailable";
+      if (el.operationsCheckedInPeopleToggleBtn) el.operationsCheckedInPeopleToggleBtn.classList.add("hidden");
+      renderEmpty(el.operationsCheckedInPeopleBody, 6, data?.error || "Checked-in people are unavailable.");
+      return;
+    }
+
+    if (!service?.id) {
+      if (el.operationsCheckedInPeopleMeta) el.operationsCheckedInPeopleMeta.textContent = "Select a service to see who has checked in.";
+      if (el.operationsCheckedInPeopleCount) el.operationsCheckedInPeopleCount.textContent = "0 visible";
+      if (el.operationsCheckedInPeopleToggleBtn) el.operationsCheckedInPeopleToggleBtn.classList.add("hidden");
+      renderEmpty(el.operationsCheckedInPeopleBody, 6, "No service selected yet.");
+      return;
+    }
+
+    const orderedRows = rows.slice().sort((left, right) => {
+      const typeCompare = checkInPersonTypeRank(left) - checkInPersonTypeRank(right);
+      if (typeCompare !== 0) return typeCompare;
+      return new Date(right?.checkedInAt || right?.createdAt || 0).getTime() - new Date(left?.checkedInAt || left?.createdAt || 0).getTime();
+    });
+    const isExpanded = state.operationsDesk?.peopleExpanded === true;
+    const visibleRows = isExpanded ? orderedRows : orderedRows.slice(0, CHECKIN_PEOPLE_COMPACT_LIMIT);
+    const peopleTotal = Number(summary?.checkedInPeopleTotal ?? summary?.total ?? rows.length);
+    const firstTimeTotal = Number(summary?.firstTimeGuestTotal ?? summary?.firstTimeVisitorTotal ?? summary?.guestTotal ?? 0);
+    const returningVisitorTotal = Number(summary?.returningVisitorTotal ?? summary?.inPersonReturningVisitors ?? 0);
+    const visitorTotal = Number(summary?.visitorTotal ?? firstTimeTotal + returningVisitorTotal);
+    const memberTotal = Number(summary?.memberTotal ?? Math.max(0, peopleTotal - visitorTotal));
+    if (el.operationsCheckedInPeopleMeta) {
+      const loadedCount = visibleRows.length;
+      const totalText =
+        Number.isFinite(peopleTotal) && peopleTotal > loadedCount
+          ? `${formatCount(loadedCount)} of ${formatCount(peopleTotal)} people shown`
+          : `${formatCount(loadedCount)} people shown`;
+      el.operationsCheckedInPeopleMeta.textContent = `${operationsDeskServiceLabel(service)}. ${totalText}. ${formatCount(firstTimeTotal)} first-time, ${formatCount(returningVisitorTotal)} returning visitor(s), ${formatCount(memberTotal)} member(s).`;
+    }
+    if (el.operationsCheckedInPeopleCount) {
+      el.operationsCheckedInPeopleCount.textContent = `${formatCount(visibleRows.length)} visible`;
+    }
+    if (el.operationsCheckedInPeopleToggleBtn) {
+      const canExpand = orderedRows.length > CHECKIN_PEOPLE_COMPACT_LIMIT;
+      el.operationsCheckedInPeopleToggleBtn.classList.toggle("hidden", !canExpand);
+      el.operationsCheckedInPeopleToggleBtn.textContent = isExpanded ? "Show less" : "Show all";
+      el.operationsCheckedInPeopleToggleBtn.disabled = !canExpand;
+    }
+
+    if (!visibleRows.length) {
+      if (el.operationsCheckedInPeopleToggleBtn) el.operationsCheckedInPeopleToggleBtn.classList.add("hidden");
+      renderEmpty(el.operationsCheckedInPeopleBody, 6, "No people checked into this service yet.");
+      return;
+    }
+
+    renderRowsWithFragment(
+      el.operationsCheckedInPeopleBody,
+      visibleRows.map((row) => {
+        const tr = document.createElement("tr");
+        tr.className = isCheckInVisitorRow(row) ? "operations-visitor-row" : "";
+        tr.appendChild(createStackedTableCell(row?.personName || row?.memberName || row?.memberId || "Guest", row?.checkInSource === "STREAM" ? "Online" : "In person"));
+        const typeTd = document.createElement("td");
+        typeTd.appendChild(createBadgeNode(checkInPersonTypeBadgeClass(row), checkInPersonTypeLabel(row)));
+        tr.appendChild(typeTd);
+        tr.appendChild(createTableCell(checkInPersonContactLine(row)));
+        const methodTd = document.createElement("td");
+        const methodLabel = row?.checkInSource === "STREAM"
+          ? labelizeToken(row?.streamPlatform || row?.sourceLabel || "ONLINE", "Online")
+          : labelizeToken(row?.method || "USHER");
+        methodTd.appendChild(createBadgeNode(workspaceBadgeClass(row?.method || "USHER"), methodLabel));
+        tr.appendChild(methodTd);
+        tr.appendChild(createTableCell(truncateWorkspaceCopy(row?.notes, 80) || "-"));
+        tr.appendChild(createTableCell(formatDate(row?.checkedInAt || row?.createdAt)));
+        return tr;
+      })
+    );
+  }
+
   function renderOperationsDeskLiveAttendance() {
+    renderOperationsCheckedInPeople();
     if (!el.operationsDeskLiveBody || !el.operationsDeskLiveSummary || !el.operationsDeskLiveMeta) return;
     if (state.operationsDesk.liveLoading) {
       el.operationsDeskLiveMeta.textContent = "Loading live attendance...";
@@ -18326,11 +18944,15 @@
     }
 
     el.operationsDeskLiveMeta.textContent = `${operationsDeskServiceLabel(service)}.`;
+    const peopleTotal = Number(summary?.checkedInPeopleTotal ?? summary?.total ?? 0);
+    const firstTimeTotal = Number(summary?.firstTimeGuestTotal ?? summary?.firstTimeVisitorTotal ?? summary?.guestTotal ?? 0);
+    const returningVisitorTotal = Number(summary?.returningVisitorTotal ?? summary?.inPersonReturningVisitors ?? 0);
     const summaryFragment = document.createDocumentFragment();
     [
-      ["Total", formatCount(summary?.total || 0)],
+      ["People", formatCount(peopleTotal)],
+      ["First-time", formatCount(firstTimeTotal)],
+      ["Returning", formatCount(returningVisitorTotal)],
       ["Children", formatCount(summary?.childrenCheckIns || 0)],
-      ["Usher desk", formatCount(summary?.usherCount || 0)],
       ["Last update", summary?.lastCheckInAt ? formatDate(summary.lastCheckInAt) : "-"],
     ].forEach(([label, value]) => {
       const card = document.createElement("article");
@@ -18529,7 +19151,7 @@
       () =>
         apiRequest(
           "/api/admin/church-life/check-ins/live" +
-            buildQuery({ serviceId: service.id, limit: CHECKIN_DESK_LIVE_LIMIT })
+            buildQuery({ serviceId: service.id, limit: CHECKIN_PEOPLE_FETCH_LIMIT })
         ),
       {
         service,
@@ -18941,7 +19563,7 @@
 
       const data = await apiRequest("/api/admin/church-life/check-ins/register-member", { method: "POST", body });
       const member = data?.member || {};
-      const memberRef = String(member?.phone || phone || member?.email || email || member?.memberId || "").trim();
+      const memberRef = String(member?.phone || phone || member?.email || email || member?.memberId || member?.member_id || "").trim();
       fillOperationsDeskDoorFields({ memberRef });
       let checkInData = null;
       if (service?.id && memberRef) {
@@ -19307,7 +19929,7 @@
 
     if (currentView === "services") {
       if (el.operationsServicesMeta) el.operationsServicesMeta.textContent = "Loading services...";
-      renderSkeletonRows(el.operationsServicesBody, 4, 5);
+      renderSkeletonRows(el.operationsServicesBody, 4, 6);
 
       const servicesData = await safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/services" + buildQuery({ limit: 40 })), {
         services: [],
@@ -19392,7 +20014,7 @@
 
     if (currentView === "prayer") {
       if (el.operationsPrayerMeta) el.operationsPrayerMeta.textContent = "Loading prayer inbox...";
-      renderSkeletonRows(el.operationsPrayerBody, 4, 6);
+      renderSkeletonRows(el.operationsPrayerBody, 6, 6);
 
       const prayerData = await safeWorkspaceRequest(
         () => apiRequest("/api/admin/church-life/prayer-requests" + buildQuery({ limit: 40 })),
@@ -20435,6 +21057,7 @@
       title: "Delete group",
       body: `Delete ${current.name || "this group"}? This removes its member list, meetings, attendance, and linked cell-group service rows.`,
       okLabel: "Delete",
+      okVariant: "danger",
     });
     if (!confirmed) return;
 
@@ -21096,6 +21719,48 @@
     }
   }
 
+  async function deleteOperationsService(serviceId, triggerButton = null) {
+    const targetId = String(serviceId || "").trim();
+    if (!targetId) return;
+    const row = findOperationsServiceRow(targetId);
+    if (!row) {
+      toast("Could not find that service. Refresh and try again.", "error");
+      return;
+    }
+    if (isConnectGroupServiceRow(row)) {
+      toast("Connect group services are deleted from Groups.", "info");
+      return;
+    }
+
+    const label = row.serviceName || "this service";
+    const dateLabel = row.serviceDate ? ` on ${formatDateOnly(row.serviceDate)}` : "";
+    const confirmed = await confirmAction({
+      title: "Delete service",
+      body: `Delete ${label}${dateLabel}? This removes related check-ins, attendance rows, apologies, and children check-ins for this service.`,
+      okLabel: "Delete",
+      okVariant: "danger",
+    });
+    if (!confirmed) return;
+
+    try {
+      setBusy(triggerButton, true, "Deleting...", "Delete");
+      await apiRequest(`/api/admin/church-life/services/${encodeURIComponent(targetId)}?force=1`, {
+        method: "DELETE",
+      });
+      state.operationsServiceRows = (Array.isArray(state.operationsServiceRows) ? state.operationsServiceRows : []).filter(
+        (item) => String(item?.id || "") !== targetId
+      );
+      if (String(state.operationsDesk.serviceId || "") === targetId) {
+        state.operationsDesk.serviceId = "";
+        state.operationsDesk.liveData = null;
+      }
+      toast("Service deleted.", "success");
+      await loadOperationsWorkspace({ view: "services" });
+    } finally {
+      setBusy(triggerButton, false, "Deleting...", "Delete");
+    }
+  }
+
   async function openServiceStreamLink(serviceId) {
     const data = await apiRequest(`/api/admin/church-life/services/${encodeURIComponent(serviceId)}/stream-link`);
     const link = String(data?.stream?.link || "").trim();
@@ -21106,6 +21771,49 @@
     if (!popup) {
       toast("Stream link copied. Paste it into a browser if a new tab did not open.", "info", 4200);
     }
+  }
+
+  function renderServiceCheckInQr(data) {
+    const webLink = String(data?.checkIn?.webLink || data?.checkIn?.link || data?.qr?.value || "").trim();
+    const appLink = String(data?.checkIn?.appLink || "").trim();
+    const qrImageUrl = String(data?.checkIn?.qrImageUrl || data?.qr?.imageUrl || "").trim();
+    const serviceName = String(data?.service?.serviceName || "Sunday service").trim() || "Sunday service";
+
+    if (el.operationsServicesQrPanel) {
+      el.operationsServicesQrPanel.classList.toggle("hidden", !webLink);
+    }
+    if (el.operationsServicesQrWebLink) el.operationsServicesQrWebLink.value = webLink;
+    if (el.operationsServicesQrAppLink) el.operationsServicesQrAppLink.value = appLink;
+    if (el.operationsServicesQrDownloadBtn) {
+      if (qrImageUrl) {
+        el.operationsServicesQrDownloadBtn.href = qrImageUrl;
+      } else {
+        el.operationsServicesQrDownloadBtn.removeAttribute("href");
+      }
+    }
+    if (el.operationsServicesQrCard) {
+      if (!webLink || !qrImageUrl) {
+        el.operationsServicesQrCard.className = "qr-card empty-state";
+        const copy = document.createElement("p");
+        copy.textContent = "Generate a QR code for the selected Sunday service.";
+        el.operationsServicesQrCard.replaceChildren(copy);
+      } else {
+        el.operationsServicesQrCard.className = "qr-card";
+        const img = document.createElement("img");
+        img.src = qrImageUrl;
+        img.alt = `${serviceName} check-in QR`;
+        el.operationsServicesQrCard.replaceChildren(img);
+      }
+    }
+  }
+
+  async function openServiceCheckInQr(serviceId) {
+    const data = await apiRequest(`/api/admin/church-life/services/${encodeURIComponent(serviceId)}/check-in-link`);
+    const webLink = String(data?.checkIn?.webLink || data?.checkIn?.link || "").trim();
+    if (!webLink) throw new Error("Check-in QR link is not available for this service.");
+    renderServiceCheckInQr(data);
+    await copyToClipboard(webLink, "Sunday check-in QR link copied.");
+    toast("Check-in QR ready.", "success");
   }
 
   async function checkInMemberToServiceFromPrompt(serviceId = "") {
@@ -21827,6 +22535,7 @@
 
   function readMemberFilters() {
     state.memberFilters.search = (el.memberSearchInput.value || "").trim();
+    state.memberFilters.profileType = normalizeMemberProfileFilter(el.memberProfileTypeSelect?.value || "");
     state.memberFilters.role = el.memberRoleSelect.value || "";
     state.memberFilters.limit = Math.max(1, Math.min(200, Number(el.memberLimitInput.value || 50)));
   }
@@ -21888,6 +22597,20 @@
     }
     if (el.financeDonorPrevBtn) el.financeDonorPrevBtn.disabled = offset <= 0;
     if (el.financeDonorNextBtn) el.financeDonorNextBtn.disabled = offset + limit >= count;
+  }
+
+  function updateFinancePledgePager() {
+    const meta = state.financePledgeMeta || { limit: 20, offset: 0, count: 0 };
+    const limit = Math.max(1, Number(meta.limit || 20));
+    const offset = Math.max(0, Number(meta.offset || 0));
+    const count = Math.max(0, Number(meta.count || 0));
+    const start = count ? offset + 1 : 0;
+    const end = Math.min(count, offset + limit);
+    if (el.financePledgePageLabel) {
+      el.financePledgePageLabel.textContent = count ? `${start}-${end} of ${count}` : "0 pledges";
+    }
+    if (el.financePledgePrevBtn) el.financePledgePrevBtn.disabled = offset <= 0;
+    if (el.financePledgeNextBtn) el.financePledgeNextBtn.disabled = offset + limit >= count;
   }
 
   async function refreshAll() {
@@ -21974,7 +22697,7 @@
         data = await loginAdmin(identifier, password);
         if (data && data.requiresTwoFactor) {
           setAuthStep(data.twoFactor || {});
-          showAuthError(`Verification code sent to ${data?.twoFactor?.emailMasked || "your email"}.`);
+          showAuthError(`Verification code sent to ${twoFactorDestinationLabel(data?.twoFactor)}.`);
           toast("Enter your 6-digit sign-in code to continue.", "info");
           return;
         }
@@ -21982,6 +22705,7 @@
 
       if (!data?.token) throw new Error("Sign-in failed");
       setToken(data.token);
+      if (redirectToBetaIfRequested()) return;
       setAuthStep(null);
       showAuth(false);
       startInactivityWatch();
@@ -22118,7 +22842,7 @@
           showAuthStatus("");
           const data = await resendAdminTwoFactor(challengeId);
           setAuthStep(data.twoFactor || {});
-          showAuthStatus(`New verification code sent to ${data?.twoFactor?.emailMasked || "your email"}.`);
+          showAuthStatus(`New verification code sent to ${twoFactorDestinationLabel(data?.twoFactor)}.`);
           toast("New verification code sent.", "success");
         } catch (err) {
           showAuthStatus("");
@@ -22277,6 +23001,12 @@
 
     if (el.printAnnualReportBtn) {
       el.printAnnualReportBtn.addEventListener("click", printAnnualFinanceReport);
+    }
+
+    if (el.financeAnnualYearSelect) {
+      el.financeAnnualYearSelect.addEventListener("change", () => {
+        refreshFinanceAnnualSummary();
+      });
     }
 
     if (el.refreshBudgetBtn) {
@@ -22582,6 +23312,29 @@
           await loadFinanceDonors();
         } catch (err) {
           toast(err.message || "Could not load more donors", "error");
+        }
+      });
+    }
+    if (el.financePledgePrevBtn) {
+      el.financePledgePrevBtn.addEventListener("click", async () => {
+        if ((state.financePledgeMeta?.offset || 0) <= 0) return;
+        try {
+          state.financePledgeFilters.offset = Math.max(0, Number(state.financePledgeMeta.offset || 0) - Number(state.financePledgeMeta.limit || 20));
+          await loadFinancePledges();
+        } catch (err) {
+          toast(err.message || "Could not load previous pledges", "error");
+        }
+      });
+    }
+    if (el.financePledgeNextBtn) {
+      el.financePledgeNextBtn.addEventListener("click", async () => {
+        const meta = state.financePledgeMeta || {};
+        if (Number(meta.offset || 0) + Number(meta.limit || 20) >= Number(meta.count || 0)) return;
+        try {
+          state.financePledgeFilters.offset = Number(meta.offset || 0) + Number(meta.limit || 20);
+          await loadFinancePledges();
+        } catch (err) {
+          toast(err.message || "Could not load more pledges", "error");
         }
       });
     }
@@ -22974,8 +23727,27 @@
         void debouncedLoadMembers();
       });
     }
+    if (el.memberProfileTypeSelect) {
+      el.memberProfileTypeSelect.addEventListener("change", () => {
+        state.memberMeta.offset = 0;
+        readMemberFilters();
+        syncMemberProfileBlocks();
+        void debouncedLoadMembers();
+      });
+    }
+    (el.memberProfileBlocks || []).forEach((button) => {
+      button.addEventListener("click", () => {
+        const profileType = normalizeMemberProfileFilter(button.getAttribute("data-member-profile-block"));
+        state.memberFilters.profileType = profileType;
+        state.memberMeta.offset = 0;
+        if (el.memberProfileTypeSelect) el.memberProfileTypeSelect.value = profileType;
+        syncMemberProfileBlocks();
+        void debouncedLoadMembers();
+      });
+    });
     if (el.memberRoleSelect) {
       el.memberRoleSelect.addEventListener("change", () => {
+        state.memberMeta.offset = 0;
         void debouncedLoadMembers();
       });
     }
@@ -23052,6 +23824,27 @@
         if (!(target instanceof Element)) return;
         const row = target.closest("tr[data-member-id]");
         if (!row) return;
+        const profileTypeTrigger = target.closest("[data-member-profile-type-action]");
+        if (profileTypeTrigger) {
+          const memberId = String(row.getAttribute("data-member-id") || "").trim();
+          const profileType = String(profileTypeTrigger.getAttribute("data-member-profile-type-action") || "").trim();
+          if (memberId) {
+            void markChurchMemberProfileType(memberId, profileType, profileTypeTrigger).catch((err) =>
+              toast(err?.message || "Could not update profile.", "error")
+            );
+          }
+          return;
+        }
+        const deleteTrigger = target.closest("[data-member-delete-action]");
+        if (deleteTrigger) {
+          const memberId = String(row.getAttribute("data-member-id") || "").trim();
+          if (memberId) {
+            void deleteChurchMemberProfile(memberId, deleteTrigger).catch((err) =>
+              toast(err?.message || "Could not delete member.", "error")
+            );
+          }
+          return;
+        }
         if (target.closest("[data-member-detail-action]")) {
           selectMemberFromRow(row);
           return;
@@ -23082,6 +23875,17 @@
       el.memberDetailBody.addEventListener("click", (event) => {
         const target = event.target;
         if (!(target instanceof Element)) return;
+        const profileTypeTrigger = target.closest("[data-member-profile-type-action]");
+        if (profileTypeTrigger) {
+          const profileType = String(profileTypeTrigger.getAttribute("data-member-profile-type-action") || "").trim();
+          const memberId = memberRowKey(currentMemberRow());
+          if (memberId) {
+            void markChurchMemberProfileType(memberId, profileType, profileTypeTrigger).catch((err) =>
+              toast(err?.message || "Could not update profile.", "error")
+            );
+          }
+          return;
+        }
         const trigger = target.closest("[data-member-children-action]");
         if (!trigger) return;
         const action = String(trigger.getAttribute("data-member-children-action") || "").trim();
@@ -23812,6 +24616,7 @@
     if (el.operationsDeskServiceSelect) {
       el.operationsDeskServiceSelect.addEventListener("change", () => {
         state.operationsDesk.serviceId = String(el.operationsDeskServiceSelect.value || "").trim();
+        state.operationsDesk.peopleExpanded = false;
         renderOperationsDeskUi();
         void loadOperationsDeskLiveData(state.operationsDesk.serviceId).catch((err) =>
           toast(err?.message || "Could not load live attendance.", "error")
@@ -23840,6 +24645,49 @@
       });
     }
 
+    if (el.operationsServicesStreamBtn) {
+      el.operationsServicesStreamBtn.addEventListener("click", () => {
+        const serviceId = String(state.operationsDesk?.serviceId || el.operationsDeskServiceSelect?.value || "").trim();
+        if (!serviceId) {
+          toast("Select a service first.", "info");
+          return;
+        }
+        void openServiceStreamLink(serviceId).catch((err) => toast(err?.message || "Could not open stream link.", "error"));
+      });
+    }
+
+    if (el.operationsServicesCheckInQrBtn) {
+      el.operationsServicesCheckInQrBtn.addEventListener("click", () => {
+        const serviceId = String(state.operationsDesk?.serviceId || el.operationsDeskServiceSelect?.value || "").trim();
+        if (!serviceId) {
+          toast("Select a service first.", "info");
+          return;
+        }
+        void openServiceCheckInQr(serviceId).catch((err) => toast(err?.message || "Could not prepare check-in QR.", "error"));
+      });
+    }
+
+    if (el.operationsServicesQrCopyBtn) {
+      el.operationsServicesQrCopyBtn.addEventListener("click", () => {
+        const link = String(el.operationsServicesQrWebLink?.value || "").trim();
+        void copyToClipboard(link, "Sunday check-in QR link copied.");
+      });
+    }
+
+    if (el.operationsServicesQrOpenBtn) {
+      el.operationsServicesQrOpenBtn.addEventListener("click", () => {
+        const link = String(el.operationsServicesQrWebLink?.value || "").trim();
+        if (!link) {
+          toast("Generate the QR first.", "info");
+          return;
+        }
+        const popup = window.open(link, "_blank", "noopener,noreferrer");
+        if (!popup) {
+          toast("Open failed. Copy the link and paste it into a browser.", "info", 4200);
+        }
+      });
+    }
+
     if (el.operationsServicesDeskOpenBtn) {
       el.operationsServicesDeskOpenBtn.addEventListener("click", () => {
         if (el.operationsServicesAdvancedDetails) {
@@ -23860,6 +24708,13 @@
         void loadOperationsDeskLiveData(state.operationsDesk.serviceId).catch((err) =>
           toast(err?.message || "Could not load live attendance.", "error")
         );
+      });
+    }
+
+    if (el.operationsCheckedInPeopleToggleBtn) {
+      el.operationsCheckedInPeopleToggleBtn.addEventListener("click", () => {
+        state.operationsDesk.peopleExpanded = state.operationsDesk.peopleExpanded !== true;
+        renderOperationsCheckedInPeople();
       });
     }
 
@@ -24100,6 +24955,20 @@
       el.operationsGroupsBody.addEventListener("click", (event) => {
         const origin = event.target;
         if (!(origin instanceof Element)) return;
+        const actionEl = origin.closest("button[data-group-action][data-id]");
+        if (actionEl) {
+          const groupId = String(actionEl.getAttribute("data-id") || "").trim();
+          const action = String(actionEl.getAttribute("data-group-action") || "").trim();
+          if (!groupId) return;
+          if (action === "delete") {
+            void deleteOperationsGroup(groupId).catch((err) => toast(err?.message || "Could not delete group.", "error"));
+            return;
+          }
+          openOperationsGroupRow(groupId, { scroll: false });
+          void openOperationsGroupEditDialog(groupId).catch((err) => toast(err?.message || "Could not open group.", "error"));
+          return;
+        }
+        if (origin.closest("button, a, input, select, textarea, label")) return;
         const rowEl = origin.closest("tr[data-group-id]");
         if (!rowEl) return;
         const groupId = rowEl.getAttribute("data-group-id");
@@ -24110,6 +24979,7 @@
       el.operationsGroupsBody.addEventListener("keydown", (event) => {
         const origin = event.target;
         if (!(origin instanceof Element)) return;
+        if (origin.closest("button, a, input, select, textarea, label")) return;
         if (event.key !== "Enter" && event.key !== " ") return;
         const rowEl = origin.closest("tr[data-group-id]");
         if (!rowEl) return;
@@ -24130,6 +25000,14 @@
         const serviceId = actionEl.getAttribute("data-id");
         const action = actionEl.getAttribute("data-service-action");
         if (!serviceId || !action) return;
+        if (action === "use") {
+          state.operationsDesk.serviceId = String(serviceId || "").trim();
+          state.operationsDesk.peopleExpanded = false;
+          renderOperationsDeskUi();
+          void loadOperationsDeskLiveData(serviceId).catch((err) => toast(err?.message || "Could not load live attendance.", "error"));
+          toast("Service selected.", "success");
+          return;
+        }
         if (action === "member") {
           void openOperationsCheckInDesk({ mode: "door", doorMode: "member", serviceId }).catch((err) =>
             toast(err?.message || "Could not open door desk.", "error")
@@ -24153,7 +25031,32 @@
         }
         if (action === "stream") {
           void openServiceStreamLink(serviceId).catch((err) => toast(err?.message || "Could not open stream link.", "error"));
+          return;
         }
+        if (action === "qr") {
+          state.operationsDesk.serviceId = String(serviceId || "").trim();
+          renderOperationsDeskUi();
+          void openServiceCheckInQr(serviceId).catch((err) => toast(err?.message || "Could not prepare check-in QR.", "error"));
+          return;
+        }
+        if (action === "delete") {
+          void deleteOperationsService(serviceId, actionEl).catch((err) => toast(err?.message || "Could not delete service.", "error"));
+        }
+      });
+    }
+
+    if (el.operationsPrayerBody) {
+      el.operationsPrayerBody.addEventListener("click", (event) => {
+        const origin = event.target;
+        if (!(origin instanceof Element)) return;
+        const actionEl = origin.closest("button[data-prayer-action][data-id]");
+        if (!actionEl) return;
+        const requestId = actionEl.getAttribute("data-id");
+        const action = actionEl.getAttribute("data-prayer-action");
+        if (!requestId || action !== "reply") return;
+        void replyToPrayerRequest(requestId, actionEl).catch((err) =>
+          toast(err?.message || "Could not send prayer reply.", "error")
+        );
       });
     }
 
@@ -24450,6 +25353,7 @@
 
     try {
       setToken(storedToken);
+      if (redirectToBetaIfRequested()) return;
       showAuth(false);
       startInactivityWatch();
       await bootstrapPortal();

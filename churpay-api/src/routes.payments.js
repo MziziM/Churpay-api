@@ -39,6 +39,7 @@ import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
 import { sendCashReceiptNotification } from "./payment-notification-email.js";
 import { retryWebhookInboxById } from "./payments/webhook-inbox.js";
+import { requestTransactionRefund } from "./payment-refunds.js";
 import {
   applySubscriptionPaymentEvent,
   churchSubscriptionPlanConfig,
@@ -103,6 +104,8 @@ function sendMemberCapacityError(res, err) {
 }
 const STATEMENT_IMPORT_READY_TYPES = new Set(["GIVING_INCOME", "OTHER_INCOME", "EXPENSE"]);
 const STATEMENT_IMPORT_MAX_FILE_BYTES = 12 * 1024 * 1024;
+const MAX_PAYMENT_INTENT_AMOUNT = 1_000_000;
+const IDEMPOTENCY_KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ADMIN_PORTAL_TABS = [
   "dashboard",
   "growth",
@@ -268,7 +271,7 @@ const CHURCH_FOLLOWUP_TASK_STATUSES = new Set(["TODO", "IN_PROGRESS", "DONE", "C
 const CHURCH_FOLLOWUP_DETAILS_MAX_LEN = 5000;
 const CHURCH_FOLLOWUP_VISITOR_CONTEXT_MARKER = "[[VISITOR_CONTEXT_JSON]]";
 const CHURCH_BROADCAST_STATUSES = new Set(["DRAFT", "SENT", "PARTIAL", "FAILED"]);
-const WHATSAPP_PROVIDER_CODES = new Set(["LOG", "HTTP"]);
+const WHATSAPP_PROVIDER_CODES = new Set(["LOG", "HTTP", "TWILIO"]);
 const WHATSAPP_TEMPLATE_STATUSES = new Set(["PENDING", "APPROVED", "REJECTED", "DISABLED"]);
 const VOLUNTEER_TERM_STATUSES = new Set(["ACTIVE", "REVIEW_DUE", "ENDED", "RENEWED"]);
 const VOLUNTEER_TERM_END_REASONS = new Set(["PROMOTED", "ENDED", "NON_RENEWED"]);
@@ -4508,6 +4511,7 @@ async function findOrCreateChurchVisitorMember({
         profilePatch: {
           joinDate: todayUtcIsoDate(),
           ministryTags: ["visitors"],
+          profileType: "VISITOR",
           notes: visitorNotes,
         },
       },
@@ -6931,7 +6935,7 @@ function normalizeChurchEventExternalRegistrationRow(row) {
 function normalizeChurchMemberProfileRow(row) {
   const tagsRaw = row?.ministryTags;
   const tags = normalizeChurchMemberMinistryTags(tagsRaw || []);
-  const profileType = resolveChurchMemberProfileTypeFromTags(tags);
+  const profileType = normalizeChurchMemberProfileType(row?.profileType, null) || resolveChurchMemberProfileTypeFromTags(tags);
   const dateOfBirth = formatDateIsoLike(row?.dateOfBirth);
   const age = calculateAgeFromDateOfBirth(dateOfBirth);
   const ageGroup = resolveChurchMemberAgeGroup(dateOfBirth);
@@ -6949,7 +6953,6 @@ function normalizeChurchMemberProfileRow(row) {
     ageGroup: CHURCH_MEMBER_AGE_GROUPS.has(ageGroup) ? ageGroup : "UNKNOWN",
     householdName: row?.householdName || null,
     householdRole: row?.householdRole || null,
-    profileType: normalizeChurchMemberProfileType(row?.profileType, null),
     addressLine1: row?.addressLine1 || null,
     addressLine2: row?.addressLine2 || null,
     suburb: row?.suburb || null,
@@ -9351,7 +9354,8 @@ function csvEscape(value) {
 
 const TX_BASE_STATUS_EXPR =
   "coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else t.provider end)";
-const TX_REFUND_JSON_SQL = "coalesce(pi.metadata, '{}'::jsonb)->'eventTicketRefund'";
+const TX_REFUND_JSON_SQL =
+  "(case when coalesce(pi.metadata, '{}'::jsonb) ? 'refund' then coalesce(pi.metadata, '{}'::jsonb)->'refund' else coalesce(pi.metadata, '{}'::jsonb)->'eventTicketRefund' end)";
 const TX_STATUS_EXPR =
   `upper(case
     when ${TX_REFUND_JSON_SQL} ? 'requestedAt' then
@@ -9385,7 +9389,13 @@ const STATEMENT_DEFAULT_STATUSES = ["PAID", "CONFIRMED"];
 
 function buildVisitorMemberSql(memberAlias = "m", profileAlias = "p") {
   void memberAlias;
-  return VISITOR_PROFILE_TAG_FILTER_SQL.replace(/%PROFILE_ALIAS%/g, profileAlias);
+  const tagSql = VISITOR_PROFILE_TAG_FILTER_SQL.replace(/%PROFILE_ALIAS%/g, profileAlias);
+  const profileTypeSql = `upper(coalesce(to_jsonb(${profileAlias})->>'profile_type', ''))`;
+  return `(case
+    when ${profileTypeSql} = 'MEMBER' then false
+    when ${profileTypeSql} = 'VISITOR' then true
+    else ${tagSql}
+  end)`;
 }
 
 function toBoolean(val) {
@@ -9405,6 +9415,60 @@ const ANONYMOUS_DONOR_NAME = "Anonymous donor";
 
 function readAnonymousGiving(body = {}) {
   return toBoolean(body?.anonymous ?? body?.anonymousGiving) === true;
+}
+
+function normalizePaymentIntentAmount(rawAmount) {
+  const raw = String(rawAmount ?? "").trim();
+  const amount = Number(rawAmount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    const err = new Error("Invalid amount");
+    err.statusCode = 400;
+    throw err;
+  }
+  if (amount > MAX_PAYMENT_INTENT_AMOUNT) {
+    const err = new Error("Maximum gift amount is R 1,000,000");
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) {
+    const err = new Error("Amount must have no more than 2 decimal places");
+    err.statusCode = 400;
+    throw err;
+  }
+  return Number(amount.toFixed(2));
+}
+
+function readPaymentIntentIdempotencyKey(req) {
+  const raw = String(req.get?.("Idempotency-Key") || req.get?.("idempotency-key") || "").trim();
+  if (!raw) return "";
+  if (!IDEMPOTENCY_KEY_PATTERN.test(raw)) {
+    const err = new Error("Invalid Idempotency-Key");
+    err.statusCode = 400;
+    throw err;
+  }
+  return raw;
+}
+
+function serializeMemberPaymentIntent(intent = {}, { idempotent = false } = {}) {
+  const metadata = intent?.metadata && typeof intent.metadata === "object" ? intent.metadata : {};
+  return {
+    paymentIntentId: intent.id,
+    mPaymentId: intent.m_payment_id || intent.mPaymentId || null,
+    checkoutUrl: metadata.checkoutUrl || metadata.paymentUrl || null,
+    provider: intent.provider || metadata.checkoutProvider || null,
+    mode: metadata.checkoutMode || null,
+    credentialSource: metadata.credentialSource || (idempotent ? "idempotency-key" : "unknown"),
+    pricing: {
+      donationAmount: Number(intent.amount || 0),
+      churpayFee: Number(intent.platform_fee_amount || intent.platformFeeAmount || 0),
+      totalCharged: Number(intent.amount_gross || intent.amountGross || intent.amount || 0),
+      feeRate: Number(intent.platform_fee_pct || intent.platformFeePct || 0),
+      feeFixed: Number(intent.platform_fee_fixed || intent.platformFeeFixed || 0),
+      superadminCutAmount: Number(intent.superadmin_cut_amount || intent.superadminCutAmount || 0),
+    },
+    anonymous: metadata.anonymous === true,
+    idempotent,
+  };
 }
 
 function buildMemberGivingPayerFields(member, fallbackPayerType = "member", anonymousGiving = false) {
@@ -9431,6 +9495,7 @@ function buildMemberGivingMetadata(member, base = {}, anonymousGiving = false) {
 
 function normalizeWhatsappProvider(value, fallback = "LOG") {
   const normalized = String(value || "").trim().toUpperCase();
+  if (normalized === "WHATSAPP_CLOUD") return "HTTP";
   if (WHATSAPP_PROVIDER_CODES.has(normalized)) return normalized;
   return fallback;
 }
@@ -10059,10 +10124,12 @@ function normalizeSection18aTaxYear(value) {
 
 function section18aPeriodForTaxYear(taxYear) {
   const year = normalizeSection18aTaxYear(taxYear);
+  // SA tax year ends the last day of February — 29th in leap years.
+  const isLeapYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
   return {
     taxYear: year,
     periodStart: `${year - 1}-03-01`,
-    periodEnd: `${year}-02-28`,
+    periodEnd: `${year}-02-${isLeapYear ? "29" : "28"}`,
     periodEndExclusive: `${year}-03-01`,
   };
 }
@@ -11106,58 +11173,6 @@ async function buildSection18aCertificatePdf(row) {
   return finished;
 }
 
-async function buildAnnualFinanceReportPdf({ church, year, months, summary }) {
-  const { doc, finished } = createAdminPdfDocument({
-    Title: `${adminPdfText(church?.name, "Church")} Annual Finance Report ${year}`,
-    Subject: "Annual finance report",
-    Author: adminPdfText(church?.name, "Churpay"),
-  });
-  let y = drawAdminPdfHeader(doc, {
-    eyebrow: "Churpay finance",
-    title: "Annual Finance Report",
-    subtitle: `${adminPdfText(church?.name, "Church")} / ${adminPdfText(year)} financial year`,
-    metaLabel: "Generated",
-    metaValue: adminPdfGeneratedAt(),
-  });
-
-  y = drawAdminPdfCards(
-    doc,
-    [
-      { label: "Income", value: formatMoneyZar(summary?.income), large: true },
-      { label: "Expenses", value: formatMoneyZar(summary?.expenses), large: true },
-      { label: "Surplus / deficit", value: formatMoneyZar(summary?.net), large: true, tone: Number(summary?.net || 0) < 0 ? "danger" : "" },
-      { label: "Income records", value: String(summary?.incomeCount || 0) },
-      { label: "Expense records", value: String(summary?.expenseCount || 0) },
-      { label: "Months", value: String(Array.isArray(months) ? months.length : 0) },
-    ],
-    y,
-    { columns: 3 }
-  );
-
-  y = drawAdminPdfTable(doc, {
-    title: "Monthly summary",
-    y,
-    columns: [
-      { label: "Month", width: 1, value: (row) => row.label || formatDateOnly(row.monthStart), bold: true },
-      { label: "Income", width: 1, align: "right", value: (row) => formatMoneyZar(row.income), bold: true },
-      { label: "Expenses", width: 1, align: "right", value: (row) => formatMoneyZar(row.expenses), bold: true },
-      { label: "Net", width: 1, align: "right", value: (row) => formatMoneyZar(row.net), bold: true },
-      { label: "Income count", width: 0.9, align: "right", value: (row) => String(row.incomeCount || 0) },
-      { label: "Expense count", width: 0.9, align: "right", value: (row) => String(row.expenseCount || 0) },
-    ],
-    rows: Array.isArray(months) ? months : [],
-  });
-
-  drawAdminPdfNote(
-    doc,
-    "This report includes finalized giving, other income, and approved expenses only. Pending, rejected, duplicate, and protected statement rows are excluded until reviewed.",
-    y
-  );
-  addAdminPdfFooters(doc, "Generated by Churpay finance");
-  doc.end();
-  return finished;
-}
-
 async function buildStatementPdf({ church, data, fromIso, toIso, maxRows, allStatuses, status }) {
   const rows = data?.rows || [];
   const summary = data?.summary || {};
@@ -11734,107 +11749,6 @@ async function loadAdminStatementData({
       to: toIso,
       defaultStatuses: allStatuses || status ? null : STATEMENT_DEFAULT_STATUSES,
       allStatuses: !!allStatuses,
-    },
-  };
-}
-
-async function loadAdminAnnualSummaryData(churchId, rawYear) {
-  const parsedYear = Number(rawYear || new Date().getUTCFullYear());
-  const year = Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100 ? parsedYear : new Date().getUTCFullYear();
-  const yearStart = `${year}-01-01`;
-
-  const rows = await db.manyOrNone(
-    `
-    with months as (
-      select generate_series(
-        date_trunc('year', $2::date)::date,
-        (date_trunc('year', $2::date) + interval '11 months')::date,
-        interval '1 month'
-      )::date as month_start
-    ),
-    giving as (
-      select
-        date_trunc('month', ${TX_EFFECTIVE_DATE_SQL})::date as month_start,
-        coalesce(sum(t.amount),0)::numeric(12,2) as amount,
-        count(*)::int as count
-      from transactions t
-      left join payment_intents pi on pi.id = t.payment_intent_id
-      where t.church_id = $1
-        and ${TX_STATUS_EXPR} = any($3)
-        and ${NON_TICKET_INTENT_SQL}
-        and ${TX_EFFECTIVE_DATE_SQL} >= date_trunc('year', $2::date)
-        and ${TX_EFFECTIVE_DATE_SQL} < date_trunc('year', $2::date) + interval '1 year'
-      group by 1
-    ),
-    other_income as (
-      select
-        date_trunc('month', i.income_date)::date as month_start,
-        coalesce(sum(i.amount),0)::numeric(12,2) as amount,
-        count(*)::int as count
-      from church_income i
-      where i.church_id = $1
-        and i.income_date >= date_trunc('year', $2::date)::date
-        and i.income_date < (date_trunc('year', $2::date) + interval '1 year')::date
-      group by 1
-    ),
-    expenses as (
-      select
-        date_trunc('month', e.expense_date)::date as month_start,
-        coalesce(sum(e.amount),0)::numeric(12,2) as amount,
-        count(*)::int as count
-      from church_expenses e
-      where e.church_id = $1
-        and e.expense_date >= date_trunc('year', $2::date)::date
-        and e.expense_date < (date_trunc('year', $2::date) + interval '1 year')::date
-        and ${CHURCH_EXPENSE_APPROVED_STATUS_SQL}
-      group by 1
-    )
-    select
-      m.month_start as "monthStart",
-      to_char(m.month_start, 'Mon') as label,
-      (coalesce(g.amount,0) + coalesce(oi.amount,0))::numeric(12,2) as income,
-      coalesce(e.amount,0)::numeric(12,2) as expenses,
-      (coalesce(g.amount,0) + coalesce(oi.amount,0) - coalesce(e.amount,0))::numeric(12,2) as net,
-      (coalesce(g.count,0) + coalesce(oi.count,0))::int as "incomeCount",
-      coalesce(e.count,0)::int as "expenseCount"
-    from months m
-    left join giving g on g.month_start = m.month_start
-    left join other_income oi on oi.month_start = m.month_start
-    left join expenses e on e.month_start = m.month_start
-    order by m.month_start
-    `,
-    [churchId, yearStart, STATEMENT_DEFAULT_STATUSES]
-  );
-
-  const months = rows.map((row) => ({
-    ...row,
-    income: Number(row.income || 0),
-    expenses: Number(row.expenses || 0),
-    net: Number(row.net || 0),
-    incomeCount: Number(row.incomeCount || 0),
-    expenseCount: Number(row.expenseCount || 0),
-  }));
-  const summary = months.reduce(
-    (acc, row) => {
-      acc.income += Number(row.income || 0);
-      acc.expenses += Number(row.expenses || 0);
-      acc.net += Number(row.net || 0);
-      acc.incomeCount += Number(row.incomeCount || 0);
-      acc.expenseCount += Number(row.expenseCount || 0);
-      return acc;
-    },
-    { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 }
-  );
-
-  return {
-    year,
-    months,
-    summary: {
-      income: toCurrencyNumber(summary.income),
-      expenses: toCurrencyNumber(summary.expenses),
-      net: toCurrencyNumber(summary.net),
-      incomeCount: summary.incomeCount,
-      expenseCount: summary.expenseCount,
     },
   };
 }
@@ -13813,6 +13727,7 @@ async function resolveMemberPaystackPaymentMethod(memberId, paymentMethodId) {
 router.post("/payment-intents", requireAuth, async (req, res) => {
   try {
     let { fundId, amount, channel = "app", saveCard, useSavedCard, savedPaymentMethodId, paymentMethodId } = req.body || {};
+    const idempotencyKey = readPaymentIntentIdempotencyKey(req);
     const wantsSaveCard = ["1", "true", "yes"].includes(String(saveCard || "").toLowerCase()) || saveCard === true;
     const wantsUseSavedCard = ["1", "true", "yes"].includes(String(useSavedCard || "").toLowerCase()) || useSavedCard === true;
     const selectedPaymentMethodId = String(savedPaymentMethodId || paymentMethodId || "").trim();
@@ -13821,10 +13736,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "Choose either saveCard or useSavedCard, not both" });
     }
 
-    const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      return res.status(400).json({ error: "Invalid amount" });
-    }
+    const amt = normalizePaymentIntentAmount(amount);
 
     fundId = typeof fundId === "string" ? fundId.trim() : fundId;
     channel = typeof channel === "string" ? channel.trim() : channel;
@@ -13833,6 +13745,22 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
     if (!member.church_id) return res.status(400).json({ error: "Join a church first" });
     const churchId = member.church_id;
     if (!(await ensureChurchAcceptsGiving(churchId, res))) return;
+
+    if (idempotencyKey) {
+      const existingIntent = await db.oneOrNone(
+        `select *
+           from payment_intents
+          where coalesce(metadata, '{}'::jsonb)->>'memberId' = $1
+            and coalesce(metadata, '{}'::jsonb)->>'idempotencyKey' = $2
+          order by created_at desc
+          limit 1`,
+        [String(member.id), idempotencyKey]
+      );
+      if (existingIntent) {
+        return res.json(serializeMemberPaymentIntent(existingIntent, { idempotent: true }));
+      }
+    }
+
     const pricing = await buildFeeBreakdown(amt, churchId);
     const payerFields = buildMemberGivingPayerFields(member, "member", anonymousGiving);
 
@@ -13885,6 +13813,17 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 100);
+    const memberGivingMetadata = buildMemberGivingMetadata(member, {
+      source: wantsUseSavedCard ? "SAVED_CARD" : "DIRECT_APP",
+      fundId,
+      churchId,
+      memberId: String(member.id),
+      idempotencyKey: idempotencyKey || null,
+      saveCardRequested: wantsSaveCard,
+      useSavedCard: wantsUseSavedCard,
+      savedPaymentMethodId: selectedPaymentMethodId || null,
+      payerType: payerFields.payerType,
+    }, anonymousGiving);
 
     if (paymentsDisabled) {
       try {
@@ -13893,9 +13832,9 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
 
         const intent = await db.one(
           `insert into payment_intents (
-           id, church_id, fund_id, amount, currency, status, member_name, member_phone, payer_name, payer_phone, payer_type, channel, provider, provider_payment_id, m_payment_id, item_name, platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct, created_at, updated_at
+           id, church_id, fund_id, amount, currency, status, member_name, member_phone, payer_name, payer_phone, payer_type, channel, provider, provider_payment_id, m_payment_id, item_name, platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct, metadata, created_at, updated_at
            ) values (
-             $1,$2,$3,$4,'ZAR','PENDING',$5,$6,$7,$8,$18,$9,'manual',null,$10,$11,$12,$13,$14,$15,$16,$17,now(),now()
+             $1,$2,$3,$4,'ZAR','PENDING',$5,$6,$7,$8,$18,$9,'manual',null,$10,$11,$12,$13,$14,$15,$16,$17,$19::jsonb,now(),now()
            ) returning id`,
           [
             intentId,
@@ -13916,6 +13855,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
             pricing.superadminCutAmount,
             pricing.superadminCutPct,
             payerFields.payerType,
+            JSON.stringify(memberGivingMetadata),
           ]
         );
 
@@ -13995,15 +13935,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
         pricing.superadminCutPct,
         wantsUseSavedCard ? "SAVED_CARD" : "DIRECT_APP",
         wantsSaveCard,
-        JSON.stringify(buildMemberGivingMetadata(member, {
-          source: wantsUseSavedCard ? "SAVED_CARD" : "DIRECT_APP",
-          fundId,
-          churchId,
-          saveCardRequested: wantsSaveCard,
-          useSavedCard: wantsUseSavedCard,
-          savedPaymentMethodId: selectedPaymentMethodId || null,
-          payerType: payerFields.payerType,
-        }, anonymousGiving)),
+        JSON.stringify(memberGivingMetadata),
         checkoutProvider,
         payerFields.payerType,
       ]
@@ -14100,6 +14032,23 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       throw err;
     }
     const checkoutUrl = checkoutResult.checkoutUrl;
+    await db.none(
+      `update payment_intents
+          set metadata = coalesce(metadata, '{}'::jsonb) || $2::jsonb,
+              updated_at = now()
+        where id = $1`,
+      [
+        intent.id,
+        JSON.stringify({
+          checkoutUrl: checkoutUrl || null,
+          checkoutProvider: checkoutResult.provider || checkoutProvider || null,
+          checkoutMode: checkoutResult.mode || null,
+          credentialSource: checkoutResult.credentialSource || null,
+        }),
+      ]
+    ).catch((err) => {
+      console.warn("[payments] could not persist checkout metadata", err?.message || err);
+    });
 
     res.json({
       paymentIntentId: intent.id,
@@ -14119,6 +14068,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
         superadminCutAmount: pricing.superadminCutAmount,
       },
       anonymous: anonymousGiving,
+      idempotent: false,
     });
   } catch (err) {
     if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 500) {
@@ -20761,9 +20711,9 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
     }
 
     const method = normalizeUpperToken(req.body?.method || "TAP");
-    if (method !== "TAP") {
+    if (!["TAP", "QR"].includes(method)) {
       return res.status(400).json({
-        error: "Member check-in supports TAP only. Use the service stream link for online attendance.",
+        error: "Member check-in supports TAP and QR only. Use the service stream link for online visitor attendance.",
         code: "CHECKIN_METHOD_NOT_ALLOWED",
       });
     }
@@ -24621,6 +24571,58 @@ router.get(
   }
 );
 
+router.get(
+  "/admin/church-life/services/:serviceId/check-in-link",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("services.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const serviceId = String(req.params?.serviceId || "").trim();
+      if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "Invalid serviceId." });
+
+      const service = await findChurchServiceById(churchId, serviceId);
+      if (!service) return res.status(404).json({ error: "Service not found." });
+      if (isConnectGroupService(service)) {
+        return res.status(409).json(buildConnectGroupServiceManagedError(service));
+      }
+
+      const baseUrl = resolvePublicBaseUrl();
+      const path = `/check-in.html?serviceId=${encodeURIComponent(serviceId)}&action=checkin&method=QR&source=qr`;
+      const link = `${baseUrl}${path}`;
+      const appLink = `churpaydemo://checkin?serviceId=${encodeURIComponent(serviceId)}&action=checkin&method=QR&source=qr`;
+      const qrImageUrl = buildEventTicketQrImageUrl(link);
+
+      return res.json({
+        ok: true,
+        service: normalizeChurchServiceRow(service),
+        checkIn: {
+          link,
+          webLink: link,
+          appLink,
+          path,
+          method: "QR",
+          qrValue: link,
+          qrImageUrl,
+        },
+        qr: {
+          value: link,
+          imageUrl: qrImageUrl,
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church Life services are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life/services] check-in-link error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 router.post(
   "/admin/church-life/services",
   requireChurchLifeStaff,
@@ -24875,6 +24877,7 @@ router.delete(
       if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "Invalid serviceId" });
       const force = toBoolean(req.query?.force) === true || toBoolean(req.body?.force) === true;
       const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
+      const hasStreamCheckins = await hasDbColumn("church_service_stream_checkins", "id");
 
       const service = await db.oneOrNone(
         `
@@ -24906,6 +24909,11 @@ router.delete(
               ? 'coalesce((select count(*)::int from church_children_checkins cc where cc.church_id = $1 and cc.service_id = $2), 0)::int as "childrenCheckIns",'
               : "0::int as \"childrenCheckIns\","
           }
+          ${
+            hasStreamCheckins
+              ? 'coalesce((select count(*)::int from church_service_stream_checkins sc where sc.church_id = $1 and sc.service_id = $2), 0)::int as "streamCheckIns",'
+              : "0::int as \"streamCheckIns\","
+          }
           coalesce((select count(*)::int from church_apologies a where a.church_id = $1 and a.service_id = $2), 0)::int as "apologies",
           coalesce((select count(*)::int from church_attendance_records r where r.church_id = $1 and r.service_id = $2), 0)::int as "attendanceRows"
         `,
@@ -24915,11 +24923,12 @@ router.delete(
       const usage = {
         memberCheckIns: Number(dependencyCounts?.memberCheckIns || 0),
         childrenCheckIns: Number(dependencyCounts?.childrenCheckIns || 0),
+        streamCheckIns: Number(dependencyCounts?.streamCheckIns || 0),
         apologies: Number(dependencyCounts?.apologies || 0),
         attendanceRows: Number(dependencyCounts?.attendanceRows || 0),
       };
       const dependentRows =
-        usage.memberCheckIns + usage.childrenCheckIns + usage.apologies + usage.attendanceRows;
+        usage.memberCheckIns + usage.childrenCheckIns + usage.streamCheckIns + usage.apologies + usage.attendanceRows;
       if (dependentRows > 0 && !force) {
         return res.status(409).json({
           error: "Service has related attendance/check-in data. Re-run with ?force=1 to delete it.",
@@ -24933,6 +24942,9 @@ router.delete(
         await t.none("delete from church_apologies where church_id = $1 and service_id = $2", [churchId, serviceId]);
         if (hasChildrenCheckins) {
           await t.none("delete from church_children_checkins where church_id = $1 and service_id = $2", [churchId, serviceId]);
+        }
+        if (hasStreamCheckins) {
+          await t.none("delete from church_service_stream_checkins where church_id = $1 and service_id = $2", [churchId, serviceId]);
         }
         await t.none("delete from church_checkins where church_id = $1 and service_id = $2", [churchId, serviceId]);
         await t.none("delete from church_services where id = $1 and church_id = $2", [serviceId, churchId]);
@@ -25759,6 +25771,7 @@ router.get(
         return res.status(400).json({ error: campusErr?.message || "Invalid campusId" });
       }
       const hasChildrenCheckins = await hasDbColumn("church_children_checkins", "id");
+      const hasStreamCheckins = await hasDbColumn("church_service_stream_checkins", "id");
       let service = null;
 
       if (requestedServiceId) {
@@ -25779,6 +25792,19 @@ router.get(
           summary: {
             total: 0,
             memberTotal: 0,
+            guestTotal: 0,
+            visitorTotal: 0,
+            firstTimeGuestTotal: 0,
+            firstTimeVisitorTotal: 0,
+            returningVisitorTotal: 0,
+            inPersonTotal: 0,
+            inPersonMembers: 0,
+            inPersonVisitors: 0,
+            inPersonFirstTimeVisitors: 0,
+            inPersonReturningVisitors: 0,
+            streamTotal: 0,
+            streamMembers: 0,
+            streamVisitors: 0,
             givingCashAmount: 0,
             givingCashCount: 0,
             givingDigitalNotedCount: 0,
@@ -25800,9 +25826,19 @@ router.get(
         return res.status(409).json(buildConnectGroupCheckinBlockedError(service));
       }
 
-      const [rows, summary, childrenSummary, givingSummary, digitalGivingSummary] = await Promise.all([
+      const visitorProfileSql = buildVisitorMemberSql("m", "p");
+      const [rows, summary, childrenSummary, givingSummary, digitalGivingSummary, streamRows, streamSummary] = await Promise.all([
         db.manyOrNone(
           `
+          with first_seen as (
+            select
+              c0.member_pk,
+              min(s0.service_date)::date as first_service_date
+            from church_checkins c0
+            join church_services s0 on s0.id = c0.service_id and s0.church_id = c0.church_id
+            where c0.church_id = $1
+            group by c0.member_pk
+          )
           select
             c.id,
             c.church_id as "churchId",
@@ -25817,10 +25853,24 @@ router.get(
             lower(coalesce(m.role, 'member')) as "memberRole",
             m.phone as "memberPhone",
             m.email as "memberEmail",
+            (${visitorProfileSql})::boolean as "isVisitorProfile",
+            (
+              (${visitorProfileSql})
+              and fs.first_service_date = s.service_date::date
+            )::boolean as "isFirstTimeVisitor",
+            (
+              (${visitorProfileSql})
+              and fs.first_service_date is not null
+              and fs.first_service_date < s.service_date::date
+            )::boolean as "isReturningVisitor",
+            fs.first_service_date as "firstServiceDate",
             cc.name as "campusName",
             cc.code as "campusCode"
           from church_checkins c
           join members m on m.id = c.member_pk
+          join church_services s on s.id = c.service_id and s.church_id = c.church_id
+          left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+          left join first_seen fs on fs.member_pk = c.member_pk
           left join church_campuses cc on cc.id = c.campus_id
           where c.church_id=$1 and c.service_id=$2
           order by c.checked_in_at desc
@@ -25830,15 +25880,32 @@ router.get(
         ),
         db.one(
           `
+          with first_seen as (
+            select
+              c0.member_pk,
+              min(s0.service_date)::date as first_service_date
+            from church_checkins c0
+            join church_services s0 on s0.id = c0.service_id and s0.church_id = c0.church_id
+            where c0.church_id = $1
+            group by c0.member_pk
+          )
           select
             count(*)::int as total,
+            count(*) filter (where ${visitorProfileSql})::int as "visitorCount",
+            count(*) filter (where ${visitorProfileSql} and fs.first_service_date = s.service_date::date)::int as "firstTimeVisitorCount",
+            count(*) filter (where ${visitorProfileSql} and fs.first_service_date is not null and fs.first_service_date < s.service_date::date)::int as "returningVisitorCount",
+            count(*) filter (where not (${visitorProfileSql}))::int as "memberCount",
             count(*) filter (where method='TAP')::int as "tapCount",
             count(*) filter (where method='QR')::int as "qrCount",
             count(*) filter (where method='USHER')::int as "usherCount",
             count(*) filter (where method='ONLINE')::int as "onlineCount",
             max(checked_in_at) as "lastCheckInAt"
-          from church_checkins
-          where church_id=$1 and service_id=$2
+          from church_checkins c
+          join members m on m.id = c.member_pk
+          join church_services s on s.id = c.service_id and s.church_id = c.church_id
+          left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
+          left join first_seen fs on fs.member_pk = c.member_pk
+          where c.church_id=$1 and c.service_id=$2
           `,
           [churchId, service.id]
         ),
@@ -25885,6 +25952,57 @@ router.get(
           `,
           [churchId, service.id]
         ),
+        hasStreamCheckins
+          ? db.manyOrNone(
+              `
+              select
+                sc.id,
+                sc.church_id as "churchId",
+                sc.service_id as "serviceId",
+                sc.member_pk as "memberPk",
+                m.member_id as "memberId",
+                sc.attendee_type as "attendeeType",
+                coalesce(m.full_name, sc.full_name) as "memberName",
+                lower(coalesce(m.role, 'member')) as "memberRole",
+                coalesce(m.phone, sc.phone) as "memberPhone",
+                coalesce(m.email, sc.email) as "memberEmail",
+                sc.full_name as "fullName",
+                sc.phone,
+                sc.email,
+                sc.stream_platform as "streamPlatform",
+                sc.viewer_location as "viewerLocation",
+                sc.source_label as "sourceLabel",
+                sc.notes,
+                sc.submitted_at as "submittedAt",
+                sc.created_at as "createdAt"
+              from church_service_stream_checkins sc
+              left join members m on m.id = sc.member_pk and m.church_id = sc.church_id
+              where sc.church_id=$1 and sc.service_id=$2
+              order by sc.submitted_at desc nulls last, sc.created_at desc nulls last
+              limit $3
+              `,
+              [churchId, service.id, limit]
+            )
+          : Promise.resolve([]),
+        hasStreamCheckins
+          ? db.one(
+              `
+              select
+                count(*)::int as total,
+                count(*) filter (where upper(coalesce(attendee_type, 'VISITOR')) = 'MEMBER')::int as members,
+                count(*) filter (where upper(coalesce(attendee_type, 'VISITOR')) <> 'MEMBER')::int as visitors,
+                max(coalesce(submitted_at, created_at)) as "lastStreamCheckInAt"
+              from church_service_stream_checkins
+              where church_id=$1 and service_id=$2
+              `,
+              [churchId, service.id]
+            )
+          : Promise.resolve({
+              total: 0,
+              members: 0,
+              visitors: 0,
+              lastStreamCheckInAt: null,
+            }),
       ]);
       const attendanceRecord = await db.oneOrNone(
         `
@@ -25912,30 +26030,106 @@ router.get(
       );
       const access = getChurchLifeAccess(req);
       const canReadContact = hasChurchLifePermission(access, "checkins.contact.read");
-      const memberTotal = Number(summary?.total || 0);
+      const inPersonTotal = Number(summary?.total || 0);
+      const inPersonVisitors = Number(summary?.visitorCount || 0);
+      const inPersonFirstTimeVisitors = Number(summary?.firstTimeVisitorCount || 0);
+      const inPersonReturningVisitors = Number(summary?.returningVisitorCount || 0);
+      const inPersonMembers = Number(summary?.memberCount || Math.max(0, inPersonTotal - inPersonVisitors));
+      const streamTotal = Number(streamSummary?.total || 0);
+      const streamMembers = Number(streamSummary?.members || 0);
+      const streamVisitors = Number(streamSummary?.visitors || 0);
+      const firstTimeGuestTotal = inPersonFirstTimeVisitors + streamVisitors;
+      const returningVisitorTotal = inPersonReturningVisitors;
+      const visitorTotal = inPersonVisitors + streamVisitors;
+      const guestTotal = firstTimeGuestTotal;
+      const memberTotal = inPersonMembers + streamMembers;
+      const checkedInPeopleTotal = inPersonTotal + streamTotal;
       const childrenCheckIns = Number(childrenSummary?.checkedInCount || 0);
       const attendanceChildrenCount = Number(attendanceRecord?.childrenCount || 0);
       const attendanceTotal = Number(attendanceRecord?.totalAttendance || 0);
       const memberLastCheckInAt = summary?.lastCheckInAt || null;
       const childLastCheckInAt = childrenSummary?.lastChildCheckInAt || null;
-      const memberLastTs = memberLastCheckInAt ? new Date(memberLastCheckInAt).getTime() : NaN;
-      const childLastTs = childLastCheckInAt ? new Date(childLastCheckInAt).getTime() : NaN;
-      let lastCheckInAt = memberLastCheckInAt || childLastCheckInAt || null;
-      if (Number.isFinite(memberLastTs) && Number.isFinite(childLastTs)) {
-        lastCheckInAt = childLastTs > memberLastTs ? childLastCheckInAt : memberLastCheckInAt;
-      }
+      const streamLastCheckInAt = streamSummary?.lastStreamCheckInAt || null;
+      const lastCheckInAt =
+        [memberLastCheckInAt, childLastCheckInAt, streamLastCheckInAt]
+          .filter(Boolean)
+          .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] || null;
+      const normalizedInPersonRows = rows.map((row) => ({
+        ...normalizeChurchCheckinRow(row),
+        checkInSource: "IN_PERSON",
+        personType: row?.isVisitorProfile
+          ? row?.isFirstTimeVisitor === true
+            ? "FIRST_TIME_VISITOR"
+            : "RETURNING_VISITOR"
+          : "MEMBER",
+        isVisitorProfile: row?.isVisitorProfile === true,
+        isFirstTimeVisitor: row?.isFirstTimeVisitor === true,
+        isReturningVisitor: row?.isReturningVisitor === true,
+        firstServiceDate: formatDateIsoLike(row?.firstServiceDate) || null,
+        personName: row?.memberName || row?.memberId || null,
+        personPhone: canReadContact ? row?.memberPhone || null : null,
+        personEmail: canReadContact ? row?.memberEmail || null : null,
+        memberPhone: canReadContact ? row?.memberPhone || null : null,
+        memberEmail: canReadContact ? row?.memberEmail || null : null,
+      }));
+      const normalizedStreamRows = streamRows.map((row) => {
+        const attendeeType = normalizeStreamAttendeeType(row?.attendeeType || "VISITOR");
+        return {
+          id: row?.id || null,
+          churchId: row?.churchId || null,
+          campusId: null,
+          campusName: null,
+          campusCode: null,
+          serviceId: row?.serviceId || null,
+          memberPk: row?.memberPk || null,
+          memberId: row?.memberId || null,
+          memberName: row?.memberName || row?.fullName || null,
+          memberRole: row?.memberRole ? normalizeChurchStaffRole(row.memberRole) : null,
+          method: "ONLINE",
+          checkInSource: "STREAM",
+          personType: attendeeType === "MEMBER" ? "MEMBER" : "FIRST_TIME_VISITOR",
+          isVisitorProfile: attendeeType !== "MEMBER",
+          isFirstTimeVisitor: attendeeType !== "MEMBER",
+          isReturningVisitor: false,
+          firstServiceDate: attendeeType !== "MEMBER" ? formatDateIsoLike(service.serviceDate) || null : null,
+          personName: row?.fullName || row?.memberName || null,
+          personPhone: canReadContact ? row?.phone || row?.memberPhone || null : null,
+          personEmail: canReadContact ? row?.email || row?.memberEmail || null : null,
+          memberPhone: canReadContact ? row?.memberPhone || row?.phone || null : null,
+          memberEmail: canReadContact ? row?.memberEmail || row?.email || null : null,
+          streamPlatform: row?.streamPlatform || null,
+          viewerLocation: row?.viewerLocation || null,
+          sourceLabel: row?.sourceLabel || null,
+          checkedInAt: row?.submittedAt || row?.createdAt || null,
+          notes: row?.notes || null,
+        };
+      });
+      const combinedRows = normalizedInPersonRows
+        .concat(normalizedStreamRows)
+        .sort((left, right) => new Date(right?.checkedInAt || 0).getTime() - new Date(left?.checkedInAt || 0).getTime())
+        .slice(0, limit);
 
       return res.json({
         ok: true,
         service: normalizeChurchServiceRow(service),
-        rows: rows.map((row) => ({
-          ...normalizeChurchCheckinRow(row),
-          memberPhone: canReadContact ? row?.memberPhone || null : null,
-          memberEmail: canReadContact ? row?.memberEmail || null : null,
-        })),
+        rows: combinedRows,
         summary: {
-          total: memberTotal,
+          total: checkedInPeopleTotal,
+          checkedInPeopleTotal,
           memberTotal,
+          guestTotal,
+          visitorTotal,
+          firstTimeGuestTotal,
+          firstTimeVisitorTotal: firstTimeGuestTotal,
+          returningVisitorTotal,
+          inPersonTotal,
+          inPersonMembers,
+          inPersonVisitors,
+          inPersonFirstTimeVisitors,
+          inPersonReturningVisitors,
+          streamTotal,
+          streamMembers,
+          streamVisitors,
           givingCashAmount: Number(givingSummary?.cashAmount || 0),
           givingCashCount: Number(givingSummary?.cashCount || 0),
           givingCashReceivedAmount: Number(givingSummary?.cashReceivedAmount || 0),
@@ -25945,16 +26139,17 @@ router.get(
           attendanceChildrenCount,
           attendanceTotal,
           childrenCheckedOut: Number(childrenSummary?.checkedOutCount || 0),
-          totalWithChildren: memberTotal + childrenCheckIns,
+          totalWithChildren: checkedInPeopleTotal + childrenCheckIns,
           tapCount: Number(summary?.tapCount || 0),
           qrCount: Number(summary?.qrCount || 0),
           usherCount: Number(summary?.usherCount || 0),
-          onlineCount: Number(summary?.onlineCount || 0),
+          onlineCount: Number(summary?.onlineCount || 0) + streamTotal,
           lastCheckInAt,
           lastMemberCheckInAt: memberLastCheckInAt,
           lastChildCheckInAt: childLastCheckInAt,
+          lastStreamCheckInAt: streamLastCheckInAt,
         },
-        meta: { limit, returned: rows.length, campusId: campusId || null, generatedAt: new Date().toISOString() },
+        meta: { limit, returned: combinedRows.length, campusId: campusId || null, generatedAt: new Date().toISOString() },
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -28285,8 +28480,10 @@ router.get(
       const search = String(req.query?.search || "").trim();
       const searchLike = `%${search}%`;
       const tag = String(req.query?.tag || "").trim().toLowerCase();
+      const profileTypeFilter = normalizeChurchMemberProfileType(req.query?.profileType || req.query?.type, null);
       const limit = parseChurchLifeLimit(req.query?.limit, 80, 300);
       const offset = parseChurchLifeOffset(req.query?.offset);
+      const visitorProfileSql = buildVisitorMemberSql("m", "p");
       const hasHouseholdChildLinks = await hasDbColumn("church_household_children", "child_member_pk");
       const excludeLinkedChildrenSql = hasHouseholdChildLinks
         ? `
@@ -28334,7 +28531,8 @@ router.get(
           p.consent_updated_at as "consentUpdatedAt",
           p.baptism_status as "baptismStatus",
           p.notes,
-          p.updated_at as "updatedAt"
+          p.updated_at as "updatedAt",
+          count(*) over()::int as "__totalCount"
         from members m
         left join church_member_profiles p
           on p.church_id = m.church_id and p.member_pk = m.id
@@ -28357,10 +28555,55 @@ router.get(
               where lower(tag_item.value) = $4
             )
           )
+          and (
+            $7 = ''
+            or ($7 = 'VISITOR' and (${visitorProfileSql}))
+            or ($7 = 'MEMBER' and not (${visitorProfileSql}))
+          )
         order by m.created_at desc, m.id desc
         limit $5 offset $6
         `,
-        [churchId, search, searchLike, tag, limit, offset]
+        [churchId, search, searchLike, tag, limit, offset, profileTypeFilter || ""]
+      );
+      const profileCounts = await db.one(
+        `
+        select
+          count(*)::int as "allCount",
+          count(*) filter (where ${visitorProfileSql})::int as "visitorCount",
+          count(*) filter (where not (${visitorProfileSql}))::int as "memberCount"
+        from members m
+        left join church_member_profiles p
+          on p.church_id = m.church_id and p.member_pk = m.id
+        where m.church_id = $1
+          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          ${excludeLinkedChildrenSql}
+          and lower(coalesce(p.household_role, '')) <> 'child'
+          and (
+            $2 = ''
+            or m.member_id ilike $3
+            or m.full_name ilike $3
+            or m.phone ilike $3
+            or coalesce(m.email, '') ilike $3
+          )
+          and (
+            $4 = ''
+            or exists (
+              select 1
+              from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) as tag_item(value)
+              where lower(tag_item.value) = $4
+            )
+          )
+        `,
+        [churchId, search, searchLike, tag]
+      );
+      const selectedCount = Number(
+        rows[0]?.__totalCount ??
+          (profileTypeFilter === "VISITOR"
+            ? profileCounts?.visitorCount
+            : profileTypeFilter === "MEMBER"
+              ? profileCounts?.memberCount
+              : profileCounts?.allCount) ??
+          0
       );
       const access = getChurchLifeAccess(req);
       const memberPks = rows
@@ -28405,7 +28648,20 @@ router.get(
             access
           );
         }),
-        meta: { search, tag: tag || null, limit, offset, returned: rows.length },
+        meta: {
+          search,
+          tag: tag || null,
+          profileType: profileTypeFilter || null,
+          limit,
+          offset,
+          returned: rows.length,
+          count: selectedCount,
+          counts: {
+            all: Number(profileCounts?.allCount || 0),
+            members: Number(profileCounts?.memberCount || 0),
+            visitors: Number(profileCounts?.visitorCount || 0),
+          },
+        },
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -38521,34 +38777,6 @@ router.post(
   }
 );
 
-router.get(
-  "/admin/cash-deposits/:depositId",
-  requireStaff,
-  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
-  requireAdvancedFinanceFeature,
-  async (req, res) => {
-    try {
-      const churchId = resolveChurchId(req, res, "me");
-      if (!churchId) return;
-      const role = normalizeChurchStaffRole(req.user?.role);
-      if (!DONOR_ADMIN_ROLES.has(role)) {
-        return res.status(403).json({ error: "Only admin and finance roles can access cash deposits." });
-      }
-      const depositId = String(req.params.depositId || "").trim();
-      if (!UUID_REGEX.test(depositId)) return res.status(400).json({ error: "Valid depositId is required." });
-      const detail = await loadCashDepositDetail(depositId, churchId);
-      if (!detail) return res.status(404).json({ error: "Cash deposit not found." });
-      return res.json(detail);
-    } catch (err) {
-      if (err?.code === "42P01") {
-        return res.status(503).json({ error: "Cash deposit reconciliation is not available yet. Run migrations and retry." });
-      }
-      console.error("[admin/cash-deposits] detail error", err?.message || err, err?.stack);
-      return res.status(500).json({ error: "Internal server error" });
-    }
-  }
-);
-
 router.post(
   "/admin/cash-deposits/:depositId/allocations",
   requireStaff,
@@ -38590,6 +38818,29 @@ router.post(
         if (!deposit) throw Object.assign(new Error("Cash deposit not found."), { status: 404 });
         if (deposit.status === "VOID") throw Object.assign(new Error("Voided deposits cannot be allocated."), { status: 400 });
         if (deposit.status === "RECONCILED") throw Object.assign(new Error("Reconciled deposits cannot be changed."), { status: 400 });
+
+        // Guard against over-allocation: matched cash + existing allocations + this
+        // allocation must not exceed the banked deposit amount. ADJUSTMENT entries are
+        // the reconciliation escape hatch (and may be negative), so they are exempt.
+        if (allocationType !== "ADJUSTMENT") {
+          const totals = await t.one(
+            `
+            select
+              coalesce((select sum(amount) from cash_deposit_items where deposit_id=$1),0)::numeric(14,2) as matched_cash,
+              coalesce((select sum(amount) from cash_deposit_allocations where deposit_id=$1),0)::numeric(14,2) as allocations
+            `,
+            [depositId]
+          );
+          const depositTotal = Number(deposit.amount || 0);
+          const alreadyAllocated = Number(totals.matched_cash || 0) + Number(totals.allocations || 0);
+          if (alreadyAllocated + amount > depositTotal + 0.005) {
+            const remaining = Math.max(0, depositTotal - alreadyAllocated);
+            throw Object.assign(
+              new Error(`Allocation exceeds the deposit. Remaining unallocated balance is R ${remaining.toFixed(2)}.`),
+              { status: 400 }
+            );
+          }
+        }
 
         let givingRecord = null;
         if (allocationType !== "ADJUSTMENT") {
@@ -41383,54 +41634,6 @@ router.post(
   }
 );
 
-router.get(
-  "/admin/expenses/:expenseId/receipts",
-  requireStaff,
-  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
-  requireAdvancedFinanceFeature,
-  async (req, res) => {
-    try {
-      const churchId = resolveChurchId(req, res, "me");
-      if (!churchId) return;
-      const expenseId = String(req.params?.expenseId || "").trim();
-      if (!expenseId || !UUID_REGEX.test(expenseId)) {
-        return res.status(400).json({ error: "Valid expenseId is required." });
-      }
-
-      const expense = await db.oneOrNone(
-        `select id from church_expenses where id = $1 and church_id = $2`,
-        [expenseId, churchId]
-      );
-      if (!expense) return res.status(404).json({ error: "Expense not found." });
-
-      const receipts = await db.manyOrNone(
-        `
-        select
-          id,
-          filename,
-          mime_type as "mimeType",
-          octet_length(document)::int as "sizeBytes",
-          uploaded_by as "uploadedBy",
-          created_at as "createdAt"
-        from church_expense_receipts
-        where church_id = $1
-          and expense_id = $2
-        order by created_at desc
-        `,
-        [churchId, expenseId]
-      );
-
-      return res.json({ receipts });
-    } catch (err) {
-      if (err?.code === "42P01" || err?.code === "42703") {
-        return res.status(503).json({ error: "Expense receipts are not available yet. Run migrations and retry.", code: "CHURCH_EXPENSE_RECEIPTS_NOT_READY" });
-      }
-      console.error("[admin/expenses/receipts] list error", err?.message || err, err?.stack);
-      return res.status(500).json({ error: "Internal server error" });
-    }
-  }
-);
-
 router.post(
   "/admin/expenses/:expenseId/receipts",
   requireStaff,
@@ -41771,6 +41974,13 @@ router.post(
           [expenseId, churchId]
         );
         if (!before) return null;
+        const beforeStatus = String(before.status || "ACTIVE").trim().toUpperCase();
+        if (!["PENDING", "REJECTED"].includes(beforeStatus)) {
+          throw Object.assign(
+            new Error(`Only pending or rejected expenses can be approved (this one is ${beforeStatus.toLowerCase()}).`),
+            { status: 409 }
+          );
+        }
 
         const updated = await t.one(
           `
@@ -41827,6 +42037,7 @@ router.post(
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Expense approvals are not available yet. Run migrations and retry.", code: "CHURCH_EXPENSE_APPROVALS_NOT_READY" });
       }
+      if (err?.status) return res.status(err.status).json({ error: err.message });
       console.error("[admin/expenses] approve error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
@@ -41862,6 +42073,13 @@ router.post(
           [expenseId, churchId]
         );
         if (!before) return null;
+        const beforeStatus = String(before.status || "ACTIVE").trim().toUpperCase();
+        if (!["PENDING", "APPROVED", "ACTIVE"].includes(beforeStatus)) {
+          throw Object.assign(
+            new Error(`This expense cannot be rejected in its current status (${beforeStatus.toLowerCase()}).`),
+            { status: 409 }
+          );
+        }
 
         const updated = await t.one(
           `
@@ -41918,6 +42136,7 @@ router.post(
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Expense approvals are not available yet. Run migrations and retry.", code: "CHURCH_EXPENSE_APPROVALS_NOT_READY" });
       }
+      if (err?.status) return res.status(err.status).json({ error: err.message });
       console.error("[admin/expenses] reject error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
@@ -42315,6 +42534,7 @@ router.patch(
         update church_pledges
         set status = $3, updated_by = $4, updated_at = now()
         where id = $1 and church_id = $2
+          and upper(coalesce(status,'ACTIVE')) = 'ACTIVE'
         returning
           id, fund_id as "fundId", member_id as "memberId", donor_name as "donorName",
           donor_email as "donorEmail", donor_phone as "donorPhone", pledged_amount as "pledgedAmount",
@@ -42324,7 +42544,17 @@ router.patch(
         [pledgeId, churchId, status, req.user.id]
       );
 
-      if (!row) return res.status(404).json({ error: "Pledge not found." });
+      if (!row) {
+        // Distinguish a genuinely missing pledge from one that is already terminal (cancelled/fulfilled).
+        const existing = await db.oneOrNone(
+          `select upper(coalesce(status,'ACTIVE')) as status from church_pledges where id=$1 and church_id=$2`,
+          [pledgeId, churchId]
+        );
+        if (existing) {
+          return res.status(409).json({ error: `This pledge is already ${String(existing.status).toLowerCase()} and can no longer be changed.` });
+        }
+        return res.status(404).json({ error: "Pledge not found." });
+      }
       return res.json({ ok: true, pledge: { ...row, pledgedAmount: Number(row.pledgedAmount || 0) } });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -42450,35 +42680,6 @@ router.get(
       }
       console.error("[admin/reports/annual-summary] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
-    }
-  }
-);
-
-router.get(
-  "/admin/reports/annual-summary/pdf",
-  requireStaff,
-  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
-  requireAdvancedFinanceFeature,
-  async (req, res) => {
-    try {
-      const churchId = resolveChurchId(req, res, "me");
-      if (!churchId) return;
-      const church = await db.oneOrNone(`select id, name, join_code from churches where id=$1`, [churchId]);
-      const data = await loadAdminAnnualSummaryData(churchId, req.query?.year);
-      const pdf = await buildAnnualFinanceReportPdf({
-        church,
-        year: data.year,
-        months: data.months,
-        summary: data.summary,
-      });
-      const filename = `annual-finance-report-${data.year}-${safeAdminPdfFilename(church?.name, "church")}.pdf`;
-      return sendInlinePdf(res, pdf, filename);
-    } catch (err) {
-      if (err?.code === "42P01" || err?.code === "42703") {
-        return res.status(503).send("Annual finance summary is not available yet. Run migrations and retry.");
-      }
-      console.error("[admin/reports/annual-summary/pdf] error", err?.message || err, err?.stack);
-      return res.status(500).send("Could not render annual finance report PDF.");
     }
   }
 );
@@ -43183,6 +43384,51 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
     return res.status(500).json({ error: "Internal server error" });
   }
 });
+
+router.post(
+  ["/payments/transactions/:id/refund", "/admin/dashboard/transactions/:id/refund"],
+  requireStaff,
+  requireAdminPortalTabsAny("transactions", "dashboard"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const transactionId = String(req.params.id || "").trim();
+      const reason = String(req.body?.reason || "").trim();
+      const amount =
+        req.body?.amount === undefined || req.body?.amount === null || req.body?.amount === ""
+          ? null
+          : req.body.amount;
+      const result = await requestTransactionRefund({
+        transactionId,
+        churchId,
+        amount,
+        reason,
+        actor: {
+          email: req.user?.email || req.user?.username || req.user?.id || "church-admin",
+          role: normalizeChurchStaffRole(req.user?.role) || "staff",
+          source: "church_admin",
+        },
+      });
+      return res.status(result.manualFollowUp ? 202 : 200).json({
+        ok: result.ok,
+        refund: result,
+        manualFollowUp: Boolean(result.manualFollowUp),
+        skipped: Boolean(result.skipped),
+      });
+    } catch (err) {
+      const statusCode = Number(err?.statusCode || err?.status || 500);
+      if (statusCode >= 500) {
+        console.error("[admin/transactions/refund] error", err?.message || err, err?.stack);
+      }
+      return res.status(statusCode >= 400 && statusCode < 600 ? statusCode : 500).json({
+        error: err?.message || "Internal server error",
+        code: err?.code || "refund_failed",
+      });
+    }
+  }
+);
 
 router.get(
   "/admin/dashboard/transactions/recent",
@@ -47799,6 +48045,8 @@ router.post(
         cash_verified_at=now(),
         updated_at=now()
       where id=$2 and church_id=$3 and provider='cash'
+        and coalesce(cash_verified_by_admin,false)=false
+        and upper(coalesce(status,'')) = any($4)
       returning
         id,
         status,
@@ -47810,9 +48058,17 @@ router.post(
         service_date as "serviceDate",
         cash_verified_by_admin as "verifiedByAdmin"
       `,
-      [req.user.id, paymentIntentId, churchId]
+      [req.user.id, paymentIntentId, churchId, ["PREPARED", "RECORDED"]]
     );
-    if (!updated) return res.status(404).json({ error: "Cash giving not found" });
+    if (!updated) {
+      // Distinguish "already verified" (so we don't re-send receipts) from "not found".
+      const existing = await db.oneOrNone(
+        `select id from payment_intents where id=$1 and church_id=$2 and provider='cash'`,
+        [paymentIntentId, churchId]
+      );
+      if (existing) return res.status(409).json({ error: "This cash giving has already been verified." });
+      return res.status(404).json({ error: "Cash giving not found" });
+    }
 
     // Best-effort: notify the member who created the cash record.
     if (updated.memberPhone) {
@@ -47920,6 +48176,8 @@ router.post(
         cash_verification_note=$2,
         updated_at=now()
       where id=$3 and church_id=$4 and provider='cash'
+        and coalesce(cash_verified_by_admin,false)=false
+        and upper(coalesce(status,'')) = any($5)
       returning
         id,
         status,
@@ -47931,9 +48189,17 @@ router.post(
         service_date as "serviceDate",
         cash_verification_note as note
       `,
-      [req.user.id, note, paymentIntentId, churchId]
+      [req.user.id, note, paymentIntentId, churchId, ["PREPARED", "RECORDED"]]
     );
-    if (!updated) return res.status(404).json({ error: "Cash giving not found" });
+    if (!updated) {
+      // Distinguish "already verified" from "not found" so we don't re-fire notifications.
+      const existing = await db.oneOrNone(
+        `select id from payment_intents where id=$1 and church_id=$2 and provider='cash'`,
+        [paymentIntentId, churchId]
+      );
+      if (existing) return res.status(409).json({ error: "This cash giving has already been verified." });
+      return res.status(404).json({ error: "Cash giving not found" });
+    }
 
     // Best-effort: notify the member who created the cash record.
     if (updated.memberPhone) {
