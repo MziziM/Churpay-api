@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
 import { API_BASE_URL } from "../config/api";
 
 const TOKEN_KEY = "churpay.auth.token";
@@ -10,6 +11,7 @@ let cachedToken = null;
 let tokenLoadPromise = null;
 const DEFAULT_TIMEOUT = 8000;
 const DEFAULT_RATE_LIMIT_WAIT_SECONDS = 15;
+const PAYMENT_WRITE_TIMEOUT = 25000;
 
 const DEFAULT_API_BASE = "https://api.churpay.com/api";
 const CHURCH_LIFE_READ_TIMEOUT = 15000;
@@ -146,9 +148,28 @@ async function promptBiometricAuthentication(promptMessage = "Unlock ChurPay") {
     disableDeviceFallback: false,
   });
   if (!auth?.success) {
-    throw new Error("Biometric authentication cancelled");
+    throw createBiometricAuthenticationError(auth?.error);
   }
   return auth;
+}
+
+function createBiometricAuthenticationError(reason = "") {
+  const code = String(reason || "biometric_authentication_failed").trim();
+  const normalized = code.toLowerCase();
+  let message = "Biometric authentication cancelled";
+  if (normalized === "lockout") {
+    message = "Biometric authentication is locked. Use your device passcode or try again later.";
+  } else if (normalized === "not_enrolled") {
+    message = "No biometrics are enrolled on this device.";
+  } else if (normalized === "not_available") {
+    message = "Biometric authentication is not available right now.";
+  } else if (normalized === "passcode_not_set") {
+    message = "Set a device passcode before using biometric unlock.";
+  }
+  const error = new Error(message);
+  error.code = code || "biometric_authentication_failed";
+  error.isBiometricAuthError = true;
+  return error;
 }
 
 function buildSecureTokenOptions(SecureStore, { requireAuthentication = false, promptMessage = "Unlock ChurPay" } = {}) {
@@ -165,7 +186,12 @@ function buildSecureTokenOptions(SecureStore, { requireAuthentication = false, p
 
 function isBiometricCancellationError(err) {
   const message = String(err?.message || err || "").toLowerCase();
+  const code = String(err?.code || err?.error || "").toLowerCase();
   return (
+    code.includes("cancel") ||
+    code === "user_fallback" ||
+    code === "authentication_failed" ||
+    code === "invalid_context" ||
     message.includes("cancel") ||
     message.includes("canceled") ||
     message.includes("cancelled") ||
@@ -181,17 +207,6 @@ async function readSecureToken({ authenticate = false, promptMessage = "Unlock C
     const { SecureStore } = mods;
 
     if (authenticate) {
-      await promptBiometricAuthentication(promptMessage);
-    }
-
-    try {
-      const token = await SecureStore.getItemAsync(SECURE_TOKEN_KEY);
-      if (token) return token;
-    } catch (err) {
-      if (!authenticate) throw err;
-    }
-
-    if (authenticate) {
       try {
         const protectedOptions = buildSecureTokenOptions(SecureStore, {
           requireAuthentication: true,
@@ -200,12 +215,18 @@ async function readSecureToken({ authenticate = false, promptMessage = "Unlock C
         const protectedToken = await SecureStore.getItemAsync(SECURE_TOKEN_KEY, protectedOptions);
         if (protectedToken) return protectedToken;
       } catch (err) {
-        if (isBiometricCancellationError(err)) return null;
+        if (isBiometricCancellationError(err)) throw createBiometricAuthenticationError(err?.code || err?.message);
+        throw err;
       }
+      return null;
     }
 
+    const token = await SecureStore.getItemAsync(SECURE_TOKEN_KEY);
+    if (token) return token;
+
     return null;
-  } catch (_) {
+  } catch (err) {
+    if (err?.isBiometricAuthError) throw err;
     // User cancelled biometric prompt or device auth unavailable.
     return null;
   }
@@ -230,14 +251,10 @@ async function writeSecureToken(token, { requireAuthentication = false, promptMe
     requireAuthentication,
     promptMessage,
   });
-  try {
-    if (requireAuthentication) {
-      await SecureStore.deleteItemAsync(SECURE_TOKEN_KEY).catch(() => {});
-    }
-    await SecureStore.setItemAsync(SECURE_TOKEN_KEY, normalizedToken, options);
-  } catch (error) {
-    throw error;
+  if (requireAuthentication) {
+    await SecureStore.deleteItemAsync(SECURE_TOKEN_KEY).catch(() => {});
   }
+  await SecureStore.setItemAsync(SECURE_TOKEN_KEY, normalizedToken, options);
 }
 
 async function clearSecureToken() {
@@ -264,38 +281,37 @@ async function readTokenFromStorage() {
 
 export async function loadSessionToken({ authenticateBiometric = true } = {}) {
   const biometricEnabled = await getBiometricEnabled().catch(() => false);
+  if (biometricEnabled && !authenticateBiometric) {
+    cachedToken = null;
+    return null;
+  }
+
+  const secure = await readSecureToken({
+    authenticate: biometricEnabled && authenticateBiometric,
+    promptMessage: "Unlock ChurPay",
+  });
+  if (secure) {
+    await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]).catch(() => {});
+    cachedToken = secure;
+    return cachedToken;
+  }
+
   if (biometricEnabled) {
     if (!authenticateBiometric) {
       cachedToken = null;
       return null;
     }
 
-    // Prefer an OS-protected token. Older secure tokens are migrated below.
-    const secure = await readSecureToken({
-      authenticate: true,
-      promptMessage: "Unlock ChurPay",
-    });
-    if (secure) {
-      await writeSecureToken(secure, {
-        requireAuthentication: false,
-        promptMessage: "Unlock ChurPay",
-      }).catch(() => {});
-      cachedToken = secure;
-      return cachedToken;
-    }
-
     const legacy = await readTokenFromStorage();
     if (legacy) {
-      const secureWriteOk = await writeSecureToken(legacy, {
-        requireAuthentication: false,
-        promptMessage: "Unlock ChurPay",
-      })
-        .then(() => true)
-        .catch(() => false);
-      // Remove plaintext token only after secure migration succeeds.
-      if (secureWriteOk) {
-        await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+      if (Platform.OS === "ios") {
+        await promptBiometricAuthentication("Unlock ChurPay");
       }
+      await writeSecureToken(legacy, {
+        requireAuthentication: true,
+        promptMessage: "Unlock ChurPay",
+      });
+      await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
       cachedToken = legacy;
       return cachedToken;
     }
@@ -305,6 +321,17 @@ export async function loadSessionToken({ authenticateBiometric = true } = {}) {
   }
 
   const stored = await readTokenFromStorage();
+  if (stored) {
+    const secureWriteOk = await writeSecureToken(stored, {
+      requireAuthentication: false,
+      promptMessage: "Unlock ChurPay",
+    })
+      .then(() => true)
+      .catch(() => false);
+    if (secureWriteOk) {
+      await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+    }
+  }
   cachedToken = stored || null;
   return cachedToken;
 }
@@ -330,25 +357,21 @@ export async function setSessionToken(token) {
     return;
   }
 
-  if (biometricEnabled) {
-    const secureWriteOk = await writeSecureToken(normalizedToken, {
-      requireAuthentication: false,
-      promptMessage: "Unlock ChurPay",
-    })
-      .then(() => true)
-      .catch(() => false);
-    if (secureWriteOk) {
-      await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
-    } else {
-      await AsyncStorage.setItem(TOKEN_KEY, normalizedToken);
-      await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
+  const secureWriteOk = await writeSecureToken(normalizedToken, {
+    requireAuthentication: biometricEnabled,
+    promptMessage: "Unlock ChurPay",
+  })
+    .then(() => true)
+    .catch(() => false);
+  if (secureWriteOk) {
+    await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+  } else {
+    if (biometricEnabled) {
+      await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "0").catch(() => {});
     }
-    return;
+    await AsyncStorage.setItem(TOKEN_KEY, normalizedToken);
+    await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
   }
-
-  await clearSecureToken();
-  await AsyncStorage.setItem(TOKEN_KEY, normalizedToken);
-  await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
 }
 
 export async function setBiometricEnabled(enabled) {
@@ -364,46 +387,45 @@ export async function setBiometricEnabled(enabled) {
         'Biometric modules not installed. Run: "npx expo install expo-secure-store expo-local-authentication"'
       );
     }
-    const { LocalAuthentication } = mods;
-
-    // Require a biometric prompt now so user understands what's happening.
-    const auth = await LocalAuthentication.authenticateAsync({
-      promptMessage: "Enable biometric unlock",
-      cancelLabel: "Cancel",
-      disableDeviceFallback: false,
-    });
-    if (!auth?.success) throw new Error("Biometric authentication cancelled");
-
     // Migrate existing token into OS-protected SecureStore if present.
     const legacy = (await readTokenFromStorage()) || cachedToken;
-    if (legacy) {
-      const secureWriteOk = await writeSecureToken(legacy, {
-        requireAuthentication: false,
-        promptMessage: "Unlock ChurPay",
-      })
-        .then(() => true)
-        .catch(() => false);
-      if (secureWriteOk) {
-        await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
-      } else {
-        await AsyncStorage.setItem(TOKEN_KEY, String(legacy || "").trim());
-        await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
+    if (!legacy) {
+      throw new Error("Sign in again before enabling biometric unlock.");
+    } else {
+      if (Platform.OS === "ios") {
+        await promptBiometricAuthentication("Enable biometric unlock");
       }
-      cachedToken = legacy;
+      await writeSecureToken(legacy, {
+        requireAuthentication: true,
+        promptMessage: "Enable biometric unlock",
+      });
+      await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+      cachedToken = String(legacy || "").trim();
     }
     await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "1");
     return true;
   }
 
   await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "0");
-  const secure = await readSecureToken({
-    authenticate: false,
-  });
-  await clearSecureToken();
-  if (secure) {
-    // Fall back to plaintext session storage.
-    await AsyncStorage.setItem(TOKEN_KEY, secure);
-    cachedToken = secure;
+  const tokenToKeep =
+    String(cachedToken || "").trim() ||
+    (await readSecureToken({
+      authenticate: false,
+    }));
+  if (tokenToKeep) {
+    const secureWriteOk = await writeSecureToken(tokenToKeep, {
+      requireAuthentication: false,
+      promptMessage: "Unlock ChurPay",
+    })
+      .then(() => true)
+      .catch(() => false);
+    if (secureWriteOk) {
+      await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+    } else {
+      await AsyncStorage.setItem(TOKEN_KEY, tokenToKeep);
+      await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
+    }
+    cachedToken = tokenToKeep;
   }
   return false;
 }
@@ -411,15 +433,24 @@ export async function setBiometricEnabled(enabled) {
 export async function disableBiometricUnlockForSharedDevice() {
   const existingToken = String(cachedToken || "").trim();
   await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "0");
-  await clearSecureToken();
   if (existingToken) {
-    await AsyncStorage.setItem(TOKEN_KEY, existingToken);
+    const secureWriteOk = await writeSecureToken(existingToken, {
+      requireAuthentication: false,
+      promptMessage: "Unlock ChurPay",
+    })
+      .then(() => true)
+      .catch(() => false);
+    if (secureWriteOk) {
+      await AsyncStorage.multiRemove([TOKEN_KEY, LEGACY_TOKEN_KEY]);
+    } else {
+      await AsyncStorage.setItem(TOKEN_KEY, existingToken);
+    }
     await AsyncStorage.removeItem(LEGACY_TOKEN_KEY);
   }
   return false;
 }
 
-async function request(path, { method = "GET", body, auth = true, timeoutMs = DEFAULT_TIMEOUT } = {}) {
+async function request(path, { method = "GET", body, auth = true, timeoutMs = DEFAULT_TIMEOUT, headers: extraHeaders = {} } = {}) {
   const methodUpper = String(method || "GET")
     .trim()
     .toUpperCase();
@@ -429,7 +460,7 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = DE
     throw new Error(`Too many requests. Retry in ${waitSeconds}s.`);
   }
 
-  const headers = { "Content-Type": "application/json" };
+  const headers = { "Content-Type": "application/json", ...extraHeaders };
   if (auth) {
     if (!cachedToken) {
       await ensureSessionTokenLoaded();
@@ -759,7 +790,7 @@ export function disconnectChurchPaystack() {
   return request("/churches/paystack/disconnect", { method: "POST", body: {} });
 }
 
-export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId, anonymous } = {}) {
+export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId, anonymous, idempotencyKey } = {}) {
   if (DEMO_MODE) {
     return request("/simulate-payment", { method: "POST", body: { fundId, amount, channel: "mobile_demo", anonymous: !!anonymous } });
   }
@@ -768,7 +799,10 @@ export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, sa
   if (useSavedCard) body.useSavedCard = true;
   if (savedPaymentMethodId) body.savedPaymentMethodId = savedPaymentMethodId;
   if (anonymous) body.anonymous = true;
-  return request("/payment-intents", { method: "POST", body });
+  const headers = {};
+  const normalizedIdempotencyKey = String(idempotencyKey || "").trim();
+  if (normalizedIdempotencyKey) headers["Idempotency-Key"] = normalizedIdempotencyKey;
+  return request("/payment-intents", { method: "POST", body, headers, timeoutMs: PAYMENT_WRITE_TIMEOUT });
 }
 
 export function createExternalGivingPaymentIntent({ joinCode, fundId, fundCode, amount, channel, anonymous } = {}) {
@@ -1213,6 +1247,12 @@ export function listAdminChurchLifeServices({ limit = 120, activeOnly = false } 
   if (activeOnly) params.append("activeOnly", "1");
   const qs = params.toString();
   return request(`/admin/church-life/services${qs ? `?${qs}` : ""}`);
+}
+
+export function getAdminChurchLifeServiceCheckInLink(serviceId) {
+  const id = String(serviceId || "").trim();
+  if (!id) return Promise.reject(new Error("serviceId is required"));
+  return request(`/admin/church-life/services/${encodeURIComponent(id)}/check-in-link`);
 }
 
 export function getAdminOperationsOverview({ campusId } = {}) {

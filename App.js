@@ -885,6 +885,7 @@ const extractPickupPayloadFromValue = (value) => {
 const extractPickupTokenFromValue = (value) => {
   return extractPickupPayloadFromValue(value).token;
 };
+const normalizeUpperToken = (value) => String(value || "").trim().toUpperCase();
 const normalizeStaffRole = (role) => {
   const key = String(role || "")
     .trim()
@@ -1558,6 +1559,15 @@ const CHURCH_LIFE_PRAYER_CATEGORIES = [
 const CHURCH_LIFE_PRAYER_URGENT_CATEGORIES = new Set(["MENTAL_HEALTH", "ADDICTION", "GRIEF", "HEALTH"]);
 const CHURCH_LIFE_PRAYER_VISIBILITIES = ["RESTRICTED", "TEAM_ONLY", "CHURCH"];
 const MINIMUM_GIFT_AMOUNT = 5;
+
+function makeClientIdempotencyKey() {
+  const cryptoApi = globalThis?.crypto;
+  if (typeof cryptoApi?.randomUUID === "function") return cryptoApi.randomUUID();
+  const now = Date.now().toString(16).slice(-8).padStart(8, "0");
+  const random = Math.random().toString(16).slice(2).padEnd(24, "0");
+  return `${now}-${random.slice(0, 4)}-4${random.slice(4, 7)}-8${random.slice(7, 10)}-${random.slice(10, 22)}`;
+}
+
 const CHURCH_FAMILY_RELATIONSHIP_OPTIONS = [
   { value: "SPOUSE", label: "Spouse" },
   { value: "PARENT", label: "Parent" },
@@ -3903,9 +3913,9 @@ function MemberTabsNavigator({ navigation }) {
 }
 
 function BootScreen() {
-  const heroOpacity = useRef(new Animated.Value(0)).current;
-  const heroScale = useRef(new Animated.Value(0.9)).current;
-  const loadingProgress = useRef(new Animated.Value(0)).current;
+  const [heroOpacity] = useState(() => new Animated.Value(0));
+  const [heroScale] = useState(() => new Animated.Value(0.9));
+  const [loadingProgress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.parallel([
@@ -5438,7 +5448,9 @@ function RegisterScreen({ navigation, route }) {
       };
       const offset = offsets[key];
       if (typeof offset !== "number") return;
-      requestAnimationFrame(() => {
+      const scheduleFrame =
+        typeof globalThis.requestAnimationFrame === "function" ? globalThis.requestAnimationFrame : (callback) => setTimeout(callback, 0);
+      scheduleFrame(() => {
         setTimeout(() => {
           registerScrollRef.current?.scrollTo?.({
             y: Math.max(0, offset),
@@ -8512,6 +8524,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [selectedGroupId, setSelectedGroupId] = useState("");
   const [checkInNotes, setCheckInNotes] = useState("");
+  const [checkInEntryMethod, setCheckInEntryMethod] = useState("TAP");
   const recentCheckInSubmissionsRef = useRef(new Map());
   const [apologyReason, setApologyReason] = useState("");
   const [apologyCustomReason, setApologyCustomReason] = useState("");
@@ -8612,6 +8625,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const hasPendingVolunteerTerms =
     pendingVolunteerTerms.length > 0 ||
     (volunteerMemberPolicy?.hasPendingTerms === true && Number(volunteerMemberPolicy?.pendingTerms || 0) > 0);
+  const showPendingVolunteerTermsBanner = false;
 
   const visibleChurchLifeActions = useMemo(() => {
     const baseActions = CHURCH_LIFE_ACTIONS.filter((action) => {
@@ -8798,6 +8812,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const shouldShowChurchLifeDetails = false;
   const openChurchLifeAction = useCallback((nextAction) => {
     const normalizedAction = String(nextAction || "checkin");
+    if (normalizedAction === "checkin") setCheckInEntryMethod("TAP");
     setActiveAction(normalizedAction);
     setChurchLifeActionOpen(true);
   }, []);
@@ -8937,6 +8952,8 @@ function ChurchLifeScreen({ navigation, route }) {
     const requestedAction = String(route?.params?.openAction || "").trim().toLowerCase();
     const deepLinkServiceId = String(route?.params?.serviceId || "").trim();
     const targetAction = normalizeServiceNotificationAction(requestedAction || "checkin");
+    const requestedCheckInMethod = normalizeUpperToken(route?.params?.checkInMethod || route?.params?.method || "");
+    const nextCheckInMethod = targetAction === "checkin" && requestedCheckInMethod === "QR" ? "QR" : "TAP";
     const wantsServiceAction =
       requestedAction === "checkin" ||
       requestedAction === "apology" ||
@@ -8945,7 +8962,7 @@ function ChurchLifeScreen({ navigation, route }) {
     if (!wantsServiceAction) return;
     if (deepLinkServiceId && !services.length) return;
 
-    const marker = `${targetAction}:${deepLinkServiceId || "-"}`;
+    const marker = `${targetAction}:${deepLinkServiceId || "-"}:${nextCheckInMethod}`;
     if (handledCheckInDeepLinkRef.current === marker) return;
     handledCheckInDeepLinkRef.current = marker;
 
@@ -8954,6 +8971,9 @@ function ChurchLifeScreen({ navigation, route }) {
     );
     if (hasTargetAction) {
       openChurchLifeAction(targetAction);
+      if (targetAction === "checkin") {
+        setCheckInEntryMethod(nextCheckInMethod);
+      }
       if (deepLinkServiceId && services.some((service) => String(service?.id || "").trim() === deepLinkServiceId)) {
         setSelectedServiceId(deepLinkServiceId);
       }
@@ -8967,9 +8987,18 @@ function ChurchLifeScreen({ navigation, route }) {
     }
 
     if (typeof navigation?.setParams === "function") {
-      navigation.setParams({ openAction: undefined, serviceId: undefined, source: undefined });
+      navigation.setParams({ openAction: undefined, serviceId: undefined, source: undefined, checkInMethod: undefined, method: undefined });
     }
-  }, [navigation, openChurchLifeAction, route?.params?.openAction, route?.params?.serviceId, services, visibleChurchLifeActions]);
+  }, [
+    navigation,
+    openChurchLifeAction,
+    route?.params?.checkInMethod,
+    route?.params?.method,
+    route?.params?.openAction,
+    route?.params?.serviceId,
+    services,
+    visibleChurchLifeActions,
+  ]);
 
   useEffect(() => {
     const requestedAction = String(route?.params?.openAction || "").trim().toLowerCase();
@@ -9305,7 +9334,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const submitCheckIn = async () => {
     const serviceId = String(selectedService?.id || "").trim();
     if (!serviceId) throw new Error("Select a service first.");
-    const checkInMethod = "TAP";
+    const checkInMethod = normalizeUpperToken(checkInEntryMethod) === "QR" ? "QR" : "TAP";
     const throttleKey = serviceId;
     const now = Date.now();
     const previous = Number(recentCheckInSubmissionsRef.current.get(throttleKey) || 0);
@@ -9320,6 +9349,7 @@ function ChurchLifeScreen({ navigation, route }) {
         notes: String(checkInNotes || "").trim() || undefined,
       });
       setCheckInNotes("");
+      setCheckInEntryMethod("TAP");
       const serviceLabel = response?.service?.serviceName || "service";
       const actionLabel = response?.idempotent ? "already checked in. Existing record reused" : "checked in";
       setFeedback(`You are ${actionLabel} for ${serviceLabel}.`);
@@ -9336,6 +9366,7 @@ function ChurchLifeScreen({ navigation, route }) {
           },
         });
         setCheckInNotes("");
+        setCheckInEntryMethod("TAP");
         setFeedback("No connection. Check-in saved and will sync automatically.");
         return;
       }
@@ -11198,7 +11229,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
           </View>
 
-          {false && hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
+          {showPendingVolunteerTermsBanner && hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.md}>
               <Text style={churchLifeCardHeadingStyle}>
                 Volunteer terms pending
@@ -12627,6 +12658,7 @@ function ConfirmScreen({ navigation, route }) {
   const [recurringFrequency, setRecurringFrequency] = useState(requestedRecurringFrequency || "monthly");
   const [recurringCycles, setRecurringCycles] = useState("0");
   const [recurringBillingDate, setRecurringBillingDate] = useState(formatDateInput(new Date()));
+  const paymentAttemptRef = useRef({ signature: "", key: "" });
   const canSaveCard = Boolean(profile?.email) && !isExternalGiving;
   const savedPaymentMethods = useMemo(
     () => (Array.isArray(profile?.savedPaymentMethods) ? profile.savedPaymentMethods : Array.isArray(profile?.savedCards) ? profile.savedCards : []),
@@ -12712,6 +12744,20 @@ function ConfirmScreen({ navigation, route }) {
     setSelectedSavedMethodId(String(preferred?.id || ""));
   }, [savedPaymentMethods, selectedSavedMethodId]);
 
+  const getPaymentAttemptKey = useCallback(({ useSavedCard = false, savedPaymentMethodId = "" } = {}) => {
+    const signature = [
+      fund?.id || "",
+      Number(amount || 0).toFixed(2),
+      useSavedCard ? "saved" : "checkout",
+      savedPaymentMethodId || "",
+      anonymousGiving ? "anonymous" : "named",
+    ].join("|");
+    if (paymentAttemptRef.current.signature !== signature || !paymentAttemptRef.current.key) {
+      paymentAttemptRef.current = { signature, key: makeClientIdempotencyKey() };
+    }
+    return paymentAttemptRef.current.key;
+  }, [amount, anonymousGiving, fund?.id]);
+
   const createIntent = async ({ useSavedCard = false, savedPaymentMethodId = "" } = {}) => {
     try {
       setSubmitting(true);
@@ -12731,6 +12777,7 @@ function ConfirmScreen({ navigation, route }) {
             useSavedCard,
             savedPaymentMethodId,
             anonymous: anonymousGiving,
+            idempotencyKey: getPaymentAttemptKey({ useSavedCard, savedPaymentMethodId }),
           });
       const payload = res?.data || res || {};
       const checkoutUrl = payload?.checkoutUrl || payload?.paymentUrl;
@@ -13099,7 +13146,7 @@ function ConfirmScreen({ navigation, route }) {
             fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
           }}
         >
-          You're giving
+          {"You're giving"}
         </Text>
         <Text
           style={{
@@ -18637,6 +18684,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       const serviceId = String(selectedServiceId || "").trim();
       const visitorMode = kioskVisitorOnly || String(checkInSubject || "member").toLowerCase() === "visitor";
       const member = String(memberRef || "").trim();
+      const typedLookup = visitorMode ? "" : String(memberSearchQuery || "").trim();
       const visitorNameValue = String(visitorName || "").trim();
       const visitorPhoneValue = String(visitorPhone || "").trim();
       const visitorEmailValue = String(visitorEmail || "").trim().toLowerCase();
@@ -18651,7 +18699,6 @@ function AdminCheckInsScreen({ navigation, route }) {
         if (!visitorDateOfBirthValue) throw new Error("Visitor date of birth is required (DD-MM-YYYY).");
         throttleKey = `${serviceId}:visitor:${visitorNameValue.toLowerCase()}:${visitorPhoneValue.toLowerCase()}:${visitorEmailValue}`;
       } else {
-        const typedLookup = String(memberSearchQuery || "").trim();
         if (!member && typedLookup) {
           setMemberRef(typedLookup);
         }
@@ -23714,16 +23761,18 @@ function RootNavigator() {
     if (!payload || !navigationRef.current) return false;
     const serviceId = String(payload.serviceId || "").trim();
     const normalizedAction = normalizeServiceNotificationAction(payload.openAction || payload.action || "checkin");
+    const normalizedMethod = normalizeUpperToken(payload.checkInMethod || payload.method || "");
+    const checkInMethod = normalizedAction === "checkin" && normalizedMethod === "QR" ? "QR" : undefined;
     if (!UUID_REGEX.test(serviceId)) return false;
 
     if (!sessionToken) {
-      pendingCheckInLinkRef.current = { serviceId, openAction: normalizedAction };
+      pendingCheckInLinkRef.current = { serviceId, openAction: normalizedAction, checkInMethod };
       navigationRef.current.navigate("Login");
       return true;
     }
 
     if (!(profile?.organizationId || profile?.churchId)) {
-      pendingCheckInLinkRef.current = { serviceId, openAction: normalizedAction };
+      pendingCheckInLinkRef.current = { serviceId, openAction: normalizedAction, checkInMethod };
       navigationRef.current.navigate("JoinChurch", { mode: "join" });
       return true;
     }
@@ -23732,7 +23781,8 @@ function RootNavigator() {
     navigationRef.current.navigate("ChurchLife", {
       openAction: normalizedAction,
       serviceId,
-      source: normalizedAction === "apologies" ? "service_apology_link" : "service_checkin_link",
+      source: normalizedAction === "apologies" ? "service_apology_link" : checkInMethod === "QR" ? "service_qr_checkin_link" : "service_checkin_link",
+      checkInMethod,
     });
     return true;
   }, [profile?.organizationId || profile?.churchId, sessionToken]);
@@ -23919,13 +23969,17 @@ function RootNavigator() {
       (
         path === "/checkin" ||
         path === "/check-in" ||
+        path === "/check-in.html" ||
         path === "/church-life/check-in" ||
-        path === "/public/church-life/check-in"
+        path === "/church-life/check-in.html" ||
+        path === "/public/church-life/check-in" ||
+        path === "/public/check-in.html"
       );
     const checkInServiceId = String(parsed.searchParams.get("serviceId") || parsed.searchParams.get("service") || "").trim();
     if ((isCustomCheckInLink || isUniversalCheckInLink) && UUID_REGEX.test(checkInServiceId)) {
       const checkInAction = String(parsed.searchParams.get("openAction") || parsed.searchParams.get("action") || "checkin").trim().toLowerCase();
-      applyServiceActionLink({ serviceId: checkInServiceId, openAction: checkInAction });
+      const checkInMethod = normalizeUpperToken(parsed.searchParams.get("checkInMethod") || parsed.searchParams.get("method") || "");
+      applyServiceActionLink({ serviceId: checkInServiceId, openAction: checkInAction, checkInMethod });
       return;
     }
 
