@@ -1535,7 +1535,6 @@ export async function applyPaymentEvent(event) {
         transactionProjectId = project?.id || null;
       }
 
-      const intentMetadata = parseJsonObject(intent.metadata);
       const intentPayerType = normalize(intent.payer_type || "member").toLowerCase() || "member";
       const metadataAnonymous = ["1", "true", "yes", "on"].includes(String(intentMetadata?.anonymous || "").trim().toLowerCase());
       const isAnonymousIntent = intentPayerType === "anonymous" || metadataAnonymous;
