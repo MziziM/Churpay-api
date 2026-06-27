@@ -4,8 +4,10 @@ import { Link, Route, Routes, useLocation, useParams } from "react-router-dom";
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://api.churpay.com";
 const ADMIN_PORTAL_URL = "https://api.churpay.com/admin/";
 const APP_LINK = (import.meta.env.VITE_APP_LINK || "").trim();
-const IOS_APP_LINK = (import.meta.env.VITE_IOS_APP_LINK || "").trim() || APP_LINK;
-const ANDROID_APP_LINK = (import.meta.env.VITE_ANDROID_APP_LINK || "").trim() || APP_LINK;
+const GOOGLE_PLAY_APP_LINK = "https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo&pcampaignid=web_share";
+const RAW_IOS_APP_LINK = (import.meta.env.VITE_IOS_APP_LINK || "").trim();
+const IOS_APP_LINK = RAW_IOS_APP_LINK && !RAW_IOS_APP_LINK.includes("idYOUR_APP_ID") ? RAW_IOS_APP_LINK : "";
+const ANDROID_APP_LINK = (import.meta.env.VITE_ANDROID_APP_LINK || "").trim() || APP_LINK || GOOGLE_PLAY_APP_LINK;
 const WHATSAPP_NUMBER_DISPLAY = "+27 60 870 6840";
 const WHATSAPP_LINK = "https://wa.me/27608706840?text=Hi%20Churpay%2C%20I%20want%20to%20onboard%20my%20church";
 const JOB_EMPLOYMENT_TYPE_LABELS = {
@@ -699,19 +701,43 @@ function useAnalyticsIntegrations() {
   }, []);
 }
 
-function ExternalCta({ href, className, children }) {
+function ExternalCta({ href, className, children, ...props }) {
   if (!href) {
     return (
-      <span className={`${className} is-disabled`} role="link" aria-disabled="true" title="Download link coming soon">
+      <span
+        {...props}
+        className={`${className} is-disabled`}
+        role="link"
+        aria-disabled="true"
+        title={props.title || "Download link coming soon"}
+      >
         {children}
       </span>
     );
   }
 
   return (
-    <a href={href} className={className} target="_blank" rel="noreferrer">
+    <a {...props} href={href} className={className} target="_blank" rel="noreferrer">
       {children}
     </a>
+  );
+}
+
+function StoreBadgeLinks({ className = "" }) {
+  return (
+    <div className={`store-badge-row ${className}`.trim()} aria-label="Download Churpay">
+      <ExternalCta href={ANDROID_APP_LINK} className="store-badge-link" aria-label="Get Churpay on Google Play">
+        <img src="/assets/app/google-play-badge.png" alt="Get it on Google Play" />
+      </ExternalCta>
+      <ExternalCta
+        href={IOS_APP_LINK}
+        className="store-badge-link store-badge-link--ios"
+        aria-label={IOS_APP_LINK ? "Download Churpay on the App Store" : "Churpay on the App Store coming soon"}
+      >
+        <img src="/assets/app/app-store-badge.png" alt="Download on the App Store" />
+        {!IOS_APP_LINK ? <span className="store-badge-status">Coming soon</span> : null}
+      </ExternalCta>
+    </div>
   );
 }
 
@@ -2733,13 +2759,15 @@ function VesselMarketingPage({ initialSection = "" }) {
               <span className="vm-hero-kicker">Church giving, made simple</span>
               <h1>Give fast. Run church smarter.</h1>
               <p className="vm-hero-lead">ChurPay gives members a clean app for tithes, offerings, and receipts. ChurPay Growth gives leaders one workspace for finance, people, services, and care.</p>
+              <StoreBadgeLinks className="vm-hero-store" />
               <div className="vm-hero-actions">
                 <Link to="/onboarding" className="btn btn-ghost">Start 30-Day Trial</Link>
-                <a href={ADMIN_PORTAL_URL} className="btn btn-primary">Open ChurPay</a>
+                <a href={ADMIN_PORTAL_URL} className="btn btn-ghost">Open ChurPay</a>
               </div>
               <div className="vm-hero-trust">
                 <span>Secure checkout</span>
-                <span>iOS &amp; Android</span>
+                <span>Android live now</span>
+                <span>iPhone coming soon</span>
                 <span>Church records</span>
                 <span>Growth workspace</span>
               </div>
@@ -5283,38 +5311,97 @@ function AboutPage() {
   return (
     <VesselContentPage
       eyebrow="Company"
-      title="About Churpay"
-      lead="Our mission is to make church giving simple, transparent, and accountable."
+      title="Churpay helps churches receive giving, serve members, and run cleaner operations."
+      lead="Built for South African churches, Churpay connects the member app, QR giving, church finance, attendance, communication, and admin records in one trusted workspace."
+      actions={(
+        <>
+          <a href={ANDROID_APP_LINK} className="btn btn-primary" target="_blank" rel="noreferrer">Get the Android app</a>
+          <Link to="/onboarding" className="btn btn-ghost">Onboard your church</Link>
+        </>
+      )}
+      className="about-page"
     >
-      <div className="grid-2">
-        <article className="card">
+      <section className="about-story">
+        <div className="about-story-copy">
+          <p className="about-kicker">What Churpay does</p>
+          <h2>Members give in seconds. Churches keep the record.</h2>
           <p>
-            Churpay is purpose-built for churches in South Africa. We focus on practical tools that help ministry teams run
-            reliable giving operations while keeping member experience clear and fast.
+            A church creates funds like Tithe, General Offering, Building Fund, projects, or events. Members give from the app
+            or by scanning a QR code, receive receipts, and the church sees every transaction with the fund, giver, status,
+            method, and payout trail.
           </p>
-        </article>
+        </div>
+        <figure className="about-image-panel">
+          <picture>
+            <source srcSet="/assets/marketing/churpay-hero-member.webp?v=20260529webp1" type="image/webp" />
+            <img src="/assets/marketing/churpay-hero-member.jpg?v=20260509web1" alt="A member using Churpay on a phone" />
+          </picture>
+          <figcaption>Made for Sunday giving, weekly admin, and month-end reporting.</figcaption>
+        </figure>
+      </section>
 
-        <article className="card app-download-card">
-          <h3>Get the Churpay app</h3>
-          <p>Available for iPhone and Android. Download and start giving in minutes.</p>
-          <div className="store-buttons">
-            <ExternalCta href={IOS_APP_LINK} className="store-btn">
-              <span className="store-icon" aria-hidden="true">iOS</span>
-              <span>
-                <strong>Download on the</strong>
-                <small>App Store</small>
-              </span>
-            </ExternalCta>
-            <ExternalCta href={ANDROID_APP_LINK} className="store-btn">
-              <span className="store-icon" aria-hidden="true">▶</span>
-              <span>
-                <strong>Get it on</strong>
-                <small>Google Play</small>
-              </span>
-            </ExternalCta>
-          </div>
+      <section className="about-pillar-grid" aria-label="Who Churpay serves">
+        <article className="card">
+          <p className="about-kicker">For members</p>
+          <h3>Simple giving</h3>
+          <p>Give to the right fund, keep receipts, view giving history, and use church QR links without asking the finance team for banking details.</p>
         </article>
-      </div>
+        <article className="card">
+          <p className="about-kicker">For leaders</p>
+          <h3>One church workspace</h3>
+          <p>Manage funds, members, check-ins, projects, jobs, events, communications, expenses, budgets, and staff tools from the admin portal.</p>
+        </article>
+        <article className="card">
+          <p className="about-kicker">For finance teams</p>
+          <h3>Clear records</h3>
+          <p>Track income by fund, review payment status, reconcile cash and online giving, export reports, and follow settlement activity with less spreadsheet work.</p>
+        </article>
+      </section>
+
+      <section className="about-flow">
+        <div>
+          <p className="about-kicker">How it works</p>
+          <h2>From QR code to clean report.</h2>
+        </div>
+        <ol>
+          <li>
+            <strong>Church joins</strong>
+            <span>We verify church details, admins, documents, and settlement setup.</span>
+          </li>
+          <li>
+            <strong>Funds go live</strong>
+            <span>The church creates giving funds and shares QR links in services, posters, and WhatsApp groups.</span>
+          </li>
+          <li>
+            <strong>Members give</strong>
+            <span>People give by app, QR, card, EFT, cash record, or approved church workflow.</span>
+          </li>
+          <li>
+            <strong>Leaders reconcile</strong>
+            <span>The admin portal keeps transactions, receipts, payouts, budgets, and exports in one place.</span>
+          </li>
+        </ol>
+      </section>
+
+      <section className="about-operating-system">
+        <div>
+          <p className="about-kicker">Beyond payments</p>
+          <h2>Churpay is growing into the operating system for church life.</h2>
+        </div>
+        <p>
+          Giving is the foundation, but the platform also supports member visibility, Sunday check-ins, projects, church jobs,
+          events, volunteers, communications, payroll, statements, and support workflows. The goal is simple: help churches
+          spend less time chasing admin and more time serving people.
+        </p>
+      </section>
+
+      <section className="about-download-panel">
+        <div>
+          <h2>Download Churpay</h2>
+          <p>Churpay is live on Google Play. The iPhone App Store release is coming soon.</p>
+        </div>
+        <StoreBadgeLinks />
+      </section>
     </VesselContentPage>
   );
 }

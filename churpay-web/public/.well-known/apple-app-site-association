@@ -4,7 +4,13 @@
     "details": [
       {
         "appID": "TODO_TEAM_ID.com.churgroup.churpaydemo",
-        "paths": ["/g/*"]
+        "paths": [
+          "/g/*",
+          "/check-in",
+          "/check-in.html",
+          "/church-life/check-in",
+          "/church-life/check-in.html"
+        ]
       }
     ]
   }
