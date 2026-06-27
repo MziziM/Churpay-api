@@ -12874,8 +12874,11 @@ ul.vm-price-detail {
   padding-bottom: 96px;
 }
 
+.vm-giving-video > .vm-container {
+  width: min(1440px, calc(100% - clamp(24px, 4vw, 64px)));
+}
+
 .vm-giving-video-frame {
-  max-width: 1040px;
   margin: 0 auto;
   overflow: hidden;
 }
