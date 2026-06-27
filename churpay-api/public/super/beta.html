@@ -1,0 +1,2830 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay super beta</title>
+<script>
+  if (window.location.protocol === 'file:') {
+    window.location.replace('http://localhost:8756/super/beta.html' + window.location.search + window.location.hash);
+  } else {
+    try {
+      if (!window.localStorage.getItem('churpay.super.token')) {
+        window.location.replace('/super/login/');
+      }
+    } catch (_err) {
+      window.location.replace('/super/login/');
+    }
+  }
+</script>
+<style>
+  .panel{display:none}.panel.active{display:block}
+  .section-page{display:none}.section-page.active{display:block}
+  .beta-full-panel[hidden]{display:none}
+  .beta-full-panel{position:fixed;inset:0;z-index:9997;background:var(--page);overflow:auto;padding:24px}
+  .beta-full-shell{max-width:1180px;margin:0 auto}
+  .beta-full-head{margin-bottom:16px}
+  .beta-full-head .page-head{align-items:flex-start}
+  .beta-full-title h2{margin:0 0 4px;font-size:20px;line-height:1.15;color:var(--ink)}
+  .beta-full-title p{margin:0;color:var(--muted);font-size:13px}
+  .beta-full-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .beta-form-panel{z-index:9999}
+  .beta-form-card{padding:18px}
+  .beta-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .beta-form-section-title{grid-column:1/-1;margin:8px 0 2px;color:var(--ink);font-size:13px;font-weight:800}
+  .beta-form-help{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px;line-height:1.45}
+  .beta-form-check{display:flex!important;align-items:center;gap:9px;min-height:44px}
+  .beta-form-check input{width:auto!important}
+  .onboarding-review{display:grid;gap:14px;margin-top:12px}
+  .review-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .review-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
+  .review-card h4{margin:0 0 8px;color:var(--ink);font-size:13px}
+  .review-line{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line2);font-size:12px;color:var(--muted)}
+  .review-line:first-of-type{border-top:0}
+  .review-line b{color:var(--ink);text-align:right}
+  .doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+  .doc-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card);display:grid;gap:10px}
+  .doc-card-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .doc-card h4{margin:0;color:var(--ink);font-size:13px}
+  .doc-card p{margin:2px 0 0;color:var(--muted);font-size:12px;line-height:1.35;word-break:break-word}
+  .doc-actions{display:flex;gap:6px;flex-wrap:wrap}
+  .doc-actions .btn{padding:7px 10px;font-size:11px}
+  .doc-pills{display:flex;gap:5px;flex-wrap:wrap}
+  .doc-preview-frame{width:100%;height:min(72vh,760px);border:0;border-radius:12px;background:var(--card)}
+  .doc-preview-card{padding:10px}
+  .full-table-card{padding:0;overflow:hidden}
+  .full-table-scroll{max-height:calc(100vh - 230px);overflow:auto}
+  .full-table-scroll table{margin:0}
+  .table-count-note{color:var(--muted);font-size:12px;margin:8px 0 0}
+  .preview-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .preview-pager{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .preview-pager .btn{padding:7px 11px;font-size:11px}
+  .mini-docs{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+  .mini-docs .st{font-size:10.5px;padding:4px 7px}
+  .beta-tools{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+  .beta-tools .field{min-width:150px;flex:1 1 150px;margin:0}
+  .beta-tools .field-wide{flex:2 1 240px}
+  .beta-tools .btn{flex:0 0 auto}
+  .beta-action-row{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+  .beta-action-row .btn{padding:7px 10px;font-size:11px}
+  .beta-muted-line{margin:8px 0 0;color:var(--muted);font-size:12px}
+  .ic-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+  .ic-btn[aria-disabled="true"] b{display:none}
+  .me-menu{position:relative}
+  .me{border:0;cursor:pointer}
+  .me-popover[hidden]{display:none}
+  .me-popover{position:absolute;right:0;top:calc(100% + 8px);z-index:10000;min-width:148px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px}
+  .me-popover button{width:100%;justify-content:flex-start}
+  @media (max-width:760px){.beta-full-panel{padding:14px}.beta-full-head .page-head{display:block}.beta-full-actions{justify-content:flex-start;margin-top:12px}.beta-form-card{padding:14px}}
+</style>
+<link rel="stylesheet" href="/brand/tokens.css" />
+<link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
+<link rel="stylesheet" href="/admin/dashboard.css?v=20260624searchbutton1" />
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topnav">
+    <img class="logo" src="/assets/brand/churpay-brandheader.png?v=20260510header2" alt="Churpay" />
+    <span class="beta-badge">Super</span>
+    <div class="search" id="portalSearchShell"><button id="portalSearchBtn" class="search-submit" type="button" aria-label="Search platform"><i class="ti ti-search" aria-hidden="true"></i></button><input id="portalSearch" type="search" placeholder="Search platform" aria-label="Search platform" /></div>
+    <nav class="nav" id="nav">
+      <button class="active" data-tab="pulse"><i class="ti ti-activity" aria-hidden="true"></i> Pulse</button>
+      <button data-tab="money"><i class="ti ti-wallet" aria-hidden="true"></i> Money</button>
+      <button data-tab="churches"><i class="ti ti-building-church" aria-hidden="true"></i> Churches</button>
+      <button data-tab="growth"><i class="ti ti-chart-line" aria-hidden="true"></i> Growth</button>
+      <button data-tab="admin"><i class="ti ti-adjustments" aria-hidden="true"></i> Admin</button>
+    </nav>
+    <a class="theme-switch" href="/super/" aria-label="Return to classic super">Classic</a>
+    <button class="ic-btn" type="button" id="betaRefreshBtn" aria-label="Refresh live data" title="Refresh live data"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+    <button class="ic-btn" type="button" aria-label="Notifications unavailable" aria-disabled="true" title="Notifications are not live in beta yet"><i class="ti ti-bell" aria-hidden="true"></i></button>
+    <div class="me-menu">
+      <button class="me" id="betaUserMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="betaUserMenu"><span id="betaAvatar" class="av">SA</span><span id="betaUserName">Loading</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+      <div class="me-popover" id="betaUserMenu" role="menu" aria-labelledby="betaUserMenuBtn" hidden>
+        <button class="btn ghost" id="betaSignOutBtn" type="button" role="menuitem"><i class="ti ti-logout" aria-hidden="true"></i> Sign out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PULSE -->
+  <section class="panel active" data-panel="pulse">
+    <div class="page-head">
+      <div>
+        <h3>Super pulse</h3>
+        <p>Owner workspace for platform income, payouts, church health, and FICA review signals.</p>
+      </div>
+      <div class="page-head-actions"><span class="page-pill">Live owner view</span></div>
+    </div>
+    <div class="grp">
+      <div class="grp-row c-4 home-snapshot-row">
+        <div class="card home-snapshot-card"><h3>Company income</h3><div class="sub">This month</div>
+          <div class="lead"><b id="suIncome">—</b><span id="suIncomeTrend" class="up">Live</span></div></div>
+        <div class="card home-snapshot-card"><h3>Payouts due</h3><div class="sub">Across churches</div>
+          <div class="lead"><b id="suPayoutsDue">—</b><span class="up">Live</span></div></div>
+        <div class="card home-snapshot-card"><h3>Active churches</h3><div class="sub">On the platform</div>
+          <div class="lead"><b id="suChurches">—</b><span class="up">Live</span></div></div>
+        <div class="card home-snapshot-card"><h3>Open alerts</h3><div class="sub">Payout anomalies</div>
+          <div class="lead"><b id="suAlerts">—</b><span id="suAlertsMeta" class="up">Live</span></div></div>
+      </div>
+      <div class="grp-row c-3 home-primary-row">
+        <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Company income trend</h3><div id="suTrendSub" class="sub">Loading live income</div>
+          <div class="cw"><canvas id="suTrendChart" role="img" aria-label="Company income trend">Income trend</canvas></div></div>
+        <div class="card"><i class="ti ti-chart-bar exp" aria-hidden="true"></i><h3>Payouts by provider</h3>
+          <div class="cw sm"><canvas id="suProviderChart" role="img" aria-label="Payouts by provider">Provider bars</canvas></div></div>
+        <div class="card"><i class="ti ti-shield-check exp" aria-hidden="true"></i><h3>Payout health</h3>
+          <div class="donut"><div class="ring"><canvas id="suHealthDonut" role="img" aria-label="Payout health">Health donut</canvas><div class="mid"><b id="suHealthValue">0</b><span id="suHealthLabel">alerts</span></div></div>
+            <div id="suHealthLegend" class="legend"></div></div></div>
+      </div>
+    </div>
+    <div class="row c-2">
+      <div class="card"><i class="ti ti-cash exp" aria-hidden="true"></i><h3>Church payouts by provider</h3>
+        <table><thead><tr><th>Provider</th><th class="r">Churches</th><th class="r">Settled</th><th class="r">Status</th></tr></thead>
+          <tbody id="suProviderBody"><tr><td colspan="4">Loading providers…</td></tr></tbody></table></div>
+      <div class="card"><i class="ti ti-alert-triangle exp" aria-hidden="true"></i><h3>Needs attention</h3>
+        <div id="suAttention" class="lst"><div class="it"><span class="ic"><i class="ti ti-activity"></i></span><div class="tx"><b>Loading alerts</b><span>connecting to platform data</span></div><span class="meta">-</span></div></div></div>
+    </div>
+    <div class="row c-2">
+      <div class="card"><i class="ti ti-building-church exp" aria-hidden="true"></i><h3>New churches</h3>
+        <div id="suNewChurches" class="lst"></div></div>
+      <div class="card"><i class="ti ti-file-certificate exp" aria-hidden="true"></i><h3>FICA review queue</h3>
+        <div id="suFicaQueue" class="lst"></div></div>
+    </div>
+  </section>
+
+  <!-- MONEY (owner only) -->
+  <section class="panel" data-panel="money">
+    <div class="page-head">
+      <div>
+        <h3>Money</h3>
+        <p>Owner financial controls with income, payouts, transactions, and funds from the classic super portal.</p>
+      </div>
+      <div class="page-head-actions"><span class="page-pill">Owner only</span></div>
+    </div>
+    <div class="section-tabs" aria-label="Money sections" data-sub="money">
+      <button class="active" type="button"><span class="ci"><i class="ti ti-businessplan" aria-hidden="true"></i></span><span class="qa-label">Income</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-cash" aria-hidden="true"></i></span><span class="qa-label">Payouts</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-heart-handshake" aria-hidden="true"></i></span><span class="qa-label">Transactions</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-tags" aria-hidden="true"></i></span><span class="qa-label">Funds</span></button>
+    </div>
+    <div class="section-page active" data-page="income">
+      <div class="grp"><div class="grp-row c-4">
+        <div class="card"><h3>Gross processed</h3><div class="lead"><b id="suGross">—</b></div></div>
+        <div class="card"><h3>Platform fee</h3><div class="lead"><b id="suFee">—</b></div></div>
+        <div class="card"><h3>Super-admin cut</h3><div class="lead"><b id="suCut">—</b></div></div>
+        <div class="card"><h3>Failed payments</h3><div class="lead"><b id="suFailed">—</b></div></div>
+      </div></div>
+      <div class="row c-1"><div class="card"><h3>Platform fee breakdown</h3><div class="sub" id="suFeeNote">Owner-only financial control. Live from /api/super/dashboard/summary.</div></div></div>
+    </div>
+    <div class="section-page" data-page="payouts">
+      <div class="row c-1"><div class="card"><i class="ti ti-cash exp" aria-hidden="true"></i><h3>Church payouts</h3>
+        <table><thead><tr><th>Church</th><th>Provider</th><th class="r">Amount</th><th class="r">Status</th></tr></thead>
+          <tbody id="suPayoutsBody"><tr><td colspan="4">Loading payouts…</td></tr></tbody></table>
+        <div class="preview-footer"><p id="suPayoutsMeta" class="table-count-note">Loading payouts</p><div class="preview-pager"><button id="suPayoutsPrev" class="btn ghost" type="button">Previous</button><button id="suPayoutsNext" class="btn ghost" type="button">Next</button></div></div></div></div>
+    </div>
+    <div class="section-page" data-page="transactions">
+      <div class="row c-1"><div class="card"><i class="ti ti-heart-handshake exp" aria-hidden="true"></i><h3>Recent transactions</h3>
+        <table><thead><tr><th>Church</th><th>Giver</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th><th class="r">Actions</th></tr></thead>
+          <tbody id="suTxBody"><tr><td colspan="6">Loading transactions…</td></tr></tbody></table>
+        <div class="preview-footer"><p id="suTxMeta" class="table-count-note">Loading transactions</p><div class="preview-pager"><button id="suTxPrev" class="btn ghost" type="button">Previous</button><button id="suTxNext" class="btn ghost" type="button">Next</button></div></div></div></div>
+    </div>
+    <div class="section-page" data-page="funds">
+      <div class="row c-1"><div class="card"><i class="ti ti-tags exp" aria-hidden="true"></i><h3>Platform funds</h3>
+        <table><thead><tr><th>Fund</th><th>Code</th><th class="r">State</th></tr></thead>
+          <tbody id="suFundsBody"><tr><td colspan="3">Loading funds…</td></tr></tbody></table></div></div>
+    </div>
+  </section>
+
+  <!-- CHURCHES -->
+  <section class="panel" data-panel="churches">
+    <div class="page-head">
+      <div>
+        <h3>Churches</h3>
+        <p>Directory, onboarding review, member visibility, and church workspace actions in beta.</p>
+      </div>
+      <div class="page-head-actions"><span class="page-pill">Classic parity</span></div>
+    </div>
+    <div class="section-tabs" aria-label="Churches sections" data-sub="churches">
+      <button class="active" type="button"><span class="ci"><i class="ti ti-list" aria-hidden="true"></i></span><span class="qa-label">Directory</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-file-certificate" aria-hidden="true"></i></span><span class="qa-label">Onboarding</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-users" aria-hidden="true"></i></span><span class="qa-label">Members</span></button>
+    </div>
+    <div class="section-page active" data-page="directory">
+      <div class="row c-1"><div class="card"><i class="ti ti-building-church exp" aria-hidden="true"></i><h3>Church directory <span id="suChurchCount" class="sub" style="float:right"></span></h3>
+        <div class="page-actions"><button id="suNewChurchBtn" class="btn primary" type="button"><i class="ti ti-plus" aria-hidden="true"></i> New church</button></div>
+        <table><thead><tr><th>Church</th><th>Plan</th><th class="r">Members</th><th class="r">Payments</th><th class="r">State</th><th class="r">Actions</th></tr></thead>
+          <tbody id="suDirectoryBody"><tr><td colspan="6">Loading churches…</td></tr></tbody></table></div></div>
+    </div>
+    <div class="section-page" data-page="onboarding">
+      <div class="row c-1"><div class="card"><i class="ti ti-file-certificate exp" aria-hidden="true"></i><h3>Onboarding requests</h3>
+        <table><thead><tr><th>Church</th><th>Contact</th><th>Submitted</th><th class="r">Documents</th><th class="r">Status</th><th class="r">Actions</th></tr></thead>
+          <tbody id="suOnboardingBody"><tr><td colspan="6">Loading onboarding…</td></tr></tbody></table>
+        <div id="suOnboardingDetail" class="lst" style="margin-top:12px"></div></div></div>
+    </div>
+    <div class="section-page" data-page="members">
+      <div class="row c-1"><div class="card"><i class="ti ti-users exp" aria-hidden="true"></i><h3>Member directory</h3>
+        <table><thead><tr><th>Member</th><th>Church</th><th>Role</th><th class="r">Last active</th></tr></thead>
+          <tbody id="suMembersBody"><tr><td colspan="4">Loading members…</td></tr></tbody></table></div></div>
+    </div>
+  </section>
+
+  <!-- GROWTH (owner only) -->
+  <section class="panel" data-panel="growth">
+    <div class="page-head">
+      <div>
+        <h3>Growth</h3>
+        <p>Pipeline, CRM, marketplace, and growth subscription controls for owner workflows.</p>
+      </div>
+      <div class="page-head-actions"><span class="page-pill">Owner only</span></div>
+    </div>
+    <div class="section-tabs" aria-label="Growth sections" data-sub="growth">
+      <button class="active" type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Analytics</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-address-book" aria-hidden="true"></i></span><span class="qa-label">CRM</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-briefcase" aria-hidden="true"></i></span><span class="qa-label">Marketplace</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Projects</span></button>
+    </div>
+    <div class="section-page active" data-page="analytics">
+      <div class="grp"><div class="grp-row c-4">
+        <div class="card"><h3>Site visitors</h3><div class="lead"><b id="suVisitors">—</b></div></div>
+        <div class="card"><h3>Demo bookings</h3><div class="lead"><b id="suBookings">—</b></div></div>
+        <div class="card"><h3>Leads</h3><div class="lead"><b id="suLeads">—</b></div></div>
+        <div class="card"><h3>Open roles</h3><div class="lead"><b id="suRoles">—</b></div></div>
+      </div></div>
+    </div>
+    <div class="section-page" data-page="crm">
+      <div class="row c-1"><div class="card"><i class="ti ti-address-book exp" aria-hidden="true"></i><h3>Demo bookings &amp; CRM</h3>
+        <div id="suBookingsList" class="lst"></div></div></div>
+    </div>
+    <div class="section-page" data-page="marketplace">
+      <div class="row c-1"><div class="card"><i class="ti ti-briefcase exp" aria-hidden="true"></i><h3>Job listings</h3>
+        <div class="beta-tools" aria-label="Job filters">
+          <label class="field"><span>Status</span><select id="suJobStatusFilter"><option value="">All statuses</option><option value="DRAFT">Pending review</option><option value="PUBLISHED">Published</option><option value="CLOSED">Closed</option></select></label>
+          <label class="field"><span>Scope</span><select id="suJobScopeFilter"><option value="">All jobs</option><option value="church">Church jobs</option><option value="churpay">ChurPay jobs</option></select></label>
+          <label class="field field-wide"><span>Search</span><input id="suJobSearch" type="search" placeholder="Title, church, location" /></label>
+          <button id="suApplyJobFilters" class="btn ghost" type="button">Apply</button>
+          <button id="suNewJobBtn" class="btn primary" type="button"><i class="ti ti-plus" aria-hidden="true"></i> New job</button>
+        </div>
+        <p id="suJobsMeta" class="table-count-note">Loading jobs</p>
+        <table><thead><tr><th>Title</th><th>Church</th><th>Type</th><th>Status</th><th>Published</th><th>Expires</th><th>Apply</th><th class="r">Actions</th></tr></thead>
+          <tbody id="suJobsBody"><tr><td colspan="8">Loading jobs…</td></tr></tbody></table></div></div>
+    </div>
+    <div class="section-page" data-page="projects">
+      <div class="row c-1"><div class="card"><i class="ti ti-target-arrow exp" aria-hidden="true"></i><h3>Project reviews</h3>
+        <div class="beta-tools" aria-label="Project filters">
+          <label class="field"><span>Status</span><select id="suProjectStatusFilter"><option value="">All statuses</option><option value="PENDING" selected>Pending / needs changes</option><option value="APPROVED">Approved</option><option value="REJECTED">Legacy rejected</option><option value="ARCHIVED">Archived</option></select></label>
+          <label class="field"><span>Church</span><select id="suProjectChurchFilter"><option value="">All churches</option></select></label>
+          <label class="field field-wide"><span>Search</span><input id="suProjectSearch" type="search" placeholder="Project, church, fund" /></label>
+          <button id="suApplyProjectFilters" class="btn primary" type="button">Apply</button>
+        </div>
+        <p id="suProjectsMeta" class="table-count-note">Loading projects</p>
+        <table><thead><tr><th>Project</th><th>Church</th><th>Fund</th><th class="r">Target</th><th class="r">Raised</th><th class="r">Status</th><th class="r">Actions</th></tr></thead>
+          <tbody id="suProjectsBody"><tr><td colspan="7">Loading projects…</td></tr></tbody></table></div></div>
+    </div>
+  </section>
+
+  <!-- ADMIN (owner only) -->
+  <section class="panel" data-panel="admin">
+    <div class="page-head">
+      <div>
+        <h3>Platform admin</h3>
+        <p>Settings, audit activity, legal content, and provider configuration using the admin beta blueprint.</p>
+      </div>
+      <div class="page-head-actions"><span class="page-pill">Owner only</span></div>
+    </div>
+    <div class="section-tabs" aria-label="Admin sections" data-sub="admin">
+      <button class="active" type="button"><span class="ci"><i class="ti ti-settings" aria-hidden="true"></i></span><span class="qa-label">Settings</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-history" aria-hidden="true"></i></span><span class="qa-label">Audit</span></button>
+    </div>
+    <div class="section-page active" data-page="settings">
+      <div class="row c-2">
+        <div class="card"><i class="ti ti-file-text exp" aria-hidden="true"></i><h3>Legal &amp; content</h3><div id="suLegalList" class="lst"><div class="sub">Loading legal documents…</div></div></div>
+        <div class="card"><i class="ti ti-percentage exp" aria-hidden="true"></i><h3>Platform settings</h3><div id="suSettingsList" class="lst"><div class="sub">Loading platform settings…</div></div></div>
+      </div>
+      <div class="row c-1"><div class="card"><i class="ti ti-plug exp" aria-hidden="true"></i><h3>Payment providers</h3><div id="suProvidersList" class="lst"><div class="sub">Loading providers…</div></div></div></div>
+    </div>
+    <div class="section-page" data-page="audit">
+      <div class="row c-1"><div class="card"><i class="ti ti-history exp" aria-hidden="true"></i><h3>Audit log</h3>
+        <div id="suAuditList" class="lst"><div class="it"><span class="ic"><i class="ti ti-shield-check"></i></span><div class="tx"><b>Loading audit log</b><span>super mutations are recorded server-side</span></div><span class="meta">-</span></div></div></div></div>
+    </div>
+  </section>
+
+  <section id="suChurchDetailPanel" class="beta-full-panel" hidden role="dialog" aria-modal="true" aria-labelledby="suChurchDetailTitle">
+    <div class="beta-full-shell">
+      <div class="card beta-full-head">
+        <div class="page-head">
+          <div class="beta-full-title">
+            <h2 id="suChurchDetailTitle">Church</h2>
+            <p id="suChurchDetailMeta">Loading church workspace</p>
+          </div>
+          <div class="beta-full-actions">
+            <span class="page-pill">Beta page</span>
+            <button id="suDetailEditChurch" class="btn ghost" type="button"><i class="ti ti-pencil" aria-hidden="true"></i> Edit</button>
+            <button id="suDetailInviteAdmin" class="btn ghost" type="button"><i class="ti ti-user-plus" aria-hidden="true"></i> Invite admin</button>
+            <button id="suDetailGrowthTrial" class="btn ghost" type="button"><i class="ti ti-rocket" aria-hidden="true"></i> Growth trial</button>
+            <button id="suDetailChurchPlusDiscount" class="btn ghost" type="button"><i class="ti ti-discount-2" aria-hidden="true"></i> Church+ R499</button>
+            <button id="suDetailGrowthGrace" class="btn ghost" type="button"><i class="ti ti-clock" aria-hidden="true"></i> Grace</button>
+            <button id="suDetailGrowthCancel" class="btn ghost" type="button"><i class="ti ti-ban" aria-hidden="true"></i> Cancel Growth</button>
+            <button id="suDetailBankAccounts" class="btn ghost" type="button"><i class="ti ti-building-bank" aria-hidden="true"></i> Bank accounts</button>
+            <button id="suDetailAccountantAccess" class="btn ghost" type="button"><i class="ti ti-id" aria-hidden="true"></i> Accountant access</button>
+            <button id="suDetailPaystackConnect" class="btn ghost" type="button"><i class="ti ti-plug-connected" aria-hidden="true"></i> Connect settlement</button>
+            <button id="suDetailPaystackPause" class="btn ghost" type="button"><i class="ti ti-player-pause" aria-hidden="true"></i> Pause settlement</button>
+            <button id="suChurchDetailRefresh" class="btn ghost" type="button"><i class="ti ti-refresh" aria-hidden="true"></i> Refresh</button>
+            <button id="suChurchDetailClose" class="btn primary" type="button"><i class="ti ti-x" aria-hidden="true"></i> Close</button>
+          </div>
+        </div>
+      </div>
+      <div class="grp"><div class="grp-row c-4">
+        <div class="card"><h3>Status</h3><div class="lead"><b id="suDetailStatus">-</b></div></div>
+        <div class="card"><h3>Plan</h3><div class="lead"><b id="suDetailPlan">-</b></div></div>
+        <div class="card"><h3>Growth</h3><div class="lead"><b id="suDetailGrowth">-</b></div></div>
+        <div class="card"><h3>Members</h3><div class="lead"><b id="suDetailMembers">-</b></div></div>
+      </div></div>
+      <div class="row c-2">
+        <div class="card"><i class="ti ti-address-book exp" aria-hidden="true"></i><h3>Contacts</h3><div id="suDetailContacts" class="lst"></div></div>
+        <div class="card"><i class="ti ti-cash exp" aria-hidden="true"></i><h3>Recent payouts</h3><div id="suDetailPayouts" class="lst"></div></div>
+      </div>
+      <div class="row c-1"><div class="card"><i class="ti ti-file-certificate exp" aria-hidden="true"></i><h3>FICA / uploaded documents</h3>
+        <div id="suDetailDocuments" class="onboarding-review"></div></div></div>
+      <div class="row c-2">
+        <div class="card"><i class="ti ti-tags exp" aria-hidden="true"></i><h3>Funds</h3>
+          <table><thead><tr><th>Name</th><th>Code</th><th class="r">Status</th><th class="r">Created</th></tr></thead>
+            <tbody id="suDetailFundsBody"><tr><td colspan="4">Loading funds...</td></tr></tbody></table></div>
+        <div class="card"><i class="ti ti-users-group exp" aria-hidden="true"></i><h3>Staff</h3>
+          <table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th class="r">Role</th></tr></thead>
+            <tbody id="suDetailStaffBody"><tr><td colspan="4">Loading staff...</td></tr></tbody></table></div>
+      </div>
+      <div class="row c-1"><div class="card"><i class="ti ti-building-bank exp" aria-hidden="true"></i><h3>Bank accounts and settlement</h3>
+        <div id="suDetailSettlement" class="lst" style="margin-bottom:12px"></div>
+        <table><thead><tr><th>Bank</th><th>Account</th><th>Number</th><th>Bank code</th><th>Type</th><th class="r">Verification</th><th class="r">Actions</th></tr></thead>
+          <tbody id="suDetailBankBody"><tr><td colspan="7">Loading bank accounts...</td></tr></tbody></table></div></div>
+      <div class="row c-1"><div class="card"><i class="ti ti-heart-handshake exp" aria-hidden="true"></i><h3>Recent transactions</h3>
+        <table><thead><tr><th>Giver</th><th>Fund</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th><th class="r">Actions</th></tr></thead>
+          <tbody id="suDetailTxBody"><tr><td colspan="6">Loading transactions...</td></tr></tbody></table>
+        <div class="preview-footer"><p id="suDetailTxMeta" class="table-count-note">Loading transactions</p><div class="preview-pager"><button id="suDetailTxPrev" class="btn ghost" type="button">Previous</button><button id="suDetailTxNext" class="btn ghost" type="button">Next</button></div></div></div></div>
+      <div class="row c-1"><div class="card"><i class="ti ti-users exp" aria-hidden="true"></i><h3>Members</h3>
+        <table><thead><tr><th>Member</th><th>Phone</th><th>Email</th><th class="r">Last active</th></tr></thead>
+          <tbody id="suDetailMembersBody"><tr><td colspan="4">Loading members...</td></tr></tbody></table></div></div>
+    </div>
+  </section>
+
+</div>
+
+<script src="/admin/vendor/chart.umd.js"></script>
+<script>
+(function(){
+  var TOKEN_KEY = 'churpay.super.token';
+  var REQUEST_TIMEOUT_MS = 12000;
+  var live = { token:'', profile:null, signedOut:false, errors:[], bound:false, churches:[], jobs:[], projects:[], legalDocuments:[], detailChurchId:'', detailChurch:null, detailRaw:null };
+
+  var chartRefs = {};
+  function cssToken(name, fallback){
+    var value='';
+    try{ value=getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }catch(_e){}
+    return value || fallback;
+  }
+  var T=cssToken('--teal','teal'), T1=cssToken('--teal-100','aquamarine'), CO=cssToken('--coral','coral');
+  var chartMuted=cssToken('--muted','slategray'), chartFaint=cssToken('--faint','lightslategray'), chartInk=cssToken('--ink','black'), chartGrid=cssToken('--line2','gainsboro'), chartFill=cssToken('--mint','honeydew'), chartLabel=cssToken('--icon','slategray');
+  function installChartFallback(){
+    if(window.Chart) return;
+    function prepareCanvas(canvas){
+      var rect=canvas.getBoundingClientRect(), parent=canvas.parentElement||{};
+      var w=Math.max(220,Math.round(rect.width||parent.clientWidth||320));
+      var h=Math.max(120,Math.round(rect.height||parent.clientHeight||170));
+      var dpr=window.devicePixelRatio||1;
+      canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+      canvas.style.width=w+'px'; canvas.style.height=h+'px';
+      var ctx=canvas.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+      return { ctx:ctx, w:w, h:h };
+    }
+    function valuesFrom(config){ var ds=config&&config.data&&Array.isArray(config.data.datasets)?config.data.datasets:[]; return ds.map(function(d){ return Array.isArray(d.data)?d.data:[]; }); }
+    function roundedRect(ctx,x,y,w,h,r){ r=Math.max(0,Math.min(r||0,Math.abs(w)/2,Math.abs(h)/2)); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r); ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h); ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r); ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath(); }
+    function drawLine(canvas,config){ var p=prepareCanvas(canvas),ctx=p.ctx,w=p.w,h=p.h,data=valuesFrom(config)[0]||[]; if(!data.length) return; var min=Math.min.apply(null,data),max=Math.max.apply(null,data),span=Math.max(1,max-min),pad=18; ctx.strokeStyle=chartGrid;ctx.lineWidth=1; for(var i=0;i<4;i++){var y=pad+(h-pad*2)*(i/3);ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-pad,y);ctx.stroke();} ctx.beginPath();ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=config.data.datasets[0].borderColor||T; data.forEach(function(v,i){var x=pad+(w-pad*2)*(i/Math.max(1,data.length-1));var y=h-pad-((v-min)/span)*(h-pad*2);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}); ctx.stroke(); ctx.lineTo(w-pad,h-pad);ctx.lineTo(pad,h-pad);ctx.closePath();ctx.fillStyle=chartFill;ctx.fill(); }
+    function drawBar(canvas,config){ var p=prepareCanvas(canvas),ctx=p.ctx,w=p.w,h=p.h,sets=valuesFrom(config),labels=(config&&config.data&&config.data.labels)||[],horizontal=config&&config.options&&config.options.indexAxis==='y'; if(!sets.length||!sets[0].length) return; var allValues=sets.reduce(function(a,s){return a.concat(s);},[]),max=Math.max.apply(null,allValues),pad=18; ctx.font="600 11px 'Codec Pro',sans-serif";ctx.fillStyle=chartMuted; if(horizontal){ var labelW=72,row=(h-pad*2)/sets[0].length; sets[0].forEach(function(v,i){var y=pad+row*i+row*.5,barW=(w-labelW-pad*2)*(v/Math.max(1,max));ctx.fillText(labels[i]||'',pad,y+4);ctx.fillStyle=T;roundedRect(ctx,labelW+pad,y-7,barW,14,999);ctx.fill();ctx.fillStyle=chartMuted;}); } else { var groups=sets[0].length,groupW=(w-pad*2)/groups,barW=Math.min(18,groupW/(sets.length+1)); sets.forEach(function(data,si){ctx.fillStyle=si?T:T1;data.forEach(function(v,i){var x=pad+i*groupW+si*(barW+4)+groupW*.24,y=h-pad-(v/Math.max(1,max))*(h-pad*2);roundedRect(ctx,x,y,barW,h-pad-y,8);ctx.fill();});}); } }
+    function drawDonut(canvas,config){ var dataset=config&&config.data&&config.data.datasets&&config.data.datasets[0]?config.data.datasets[0]:{}; var p=prepareCanvas(canvas),ctx=p.ctx,w=p.w,h=p.h,data=valuesFrom(config)[0]||[],colors=dataset.backgroundColor||[T,T1]; if(!data.length) return; var total=data.reduce(function(a,b){return a+b;},0)||1,cx=w/2,cy=h/2,r=Math.min(w,h)*.42,start=-Math.PI/2; data.forEach(function(v,i){var end=start+(v/total)*Math.PI*2;ctx.beginPath();ctx.lineWidth=Math.max(14,r*.28);ctx.lineCap='round';ctx.strokeStyle=colors[i%colors.length];ctx.arc(cx,cy,r,start,end);ctx.stroke();start=end;}); }
+    window.Chart=function(canvas,config){ if(config.type==='doughnut') drawDonut(canvas,config); else if(config.type==='bar') drawBar(canvas,config); else drawLine(canvas,config); return { destroy:function(){} }; };
+    window.Chart.defaults={ font:{}, color:chartFaint };
+  }
+  if(!window.Chart) installChartFallback();
+  try{ if(window.Chart){ window.Chart.defaults=window.Chart.defaults||{}; window.Chart.defaults.font=window.Chart.defaults.font||{}; window.Chart.defaults.font.family="'Codec Pro',-apple-system,system-ui,sans-serif"; window.Chart.defaults.font.size=11; window.Chart.defaults.color=chartFaint; } }catch(_e){}
+  function grad(cv){ var c=cv.getContext('2d'),g=c.createLinearGradient(0,0,0,172); g.addColorStop(0,T1); g.addColorStop(1,cssToken('--card','white')); return g; }
+  function destroyChart(id){ try{ if(chartRefs[id]&&chartRefs[id].destroy) chartRefs[id].destroy(); }catch(_e){} chartRefs[id]=null; }
+  function line(id,labels,data,fmt){ var e=document.getElementById(id); if(!e) return; destroyChart(id); chartRefs[id]=new Chart(e,{type:'line',data:{labels:labels,datasets:[{data:data,borderColor:T,backgroundColor:grad(e),fill:true,tension:0.4,borderWidth:2.5,pointRadius:0,pointHoverRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:chartInk,padding:8,displayColors:false,callbacks:{label:function(c){return fmt(c.parsed.y);}}}},scales:{x:{grid:{display:false},border:{display:false}},y:{grid:{color:chartGrid},border:{display:false},ticks:{maxTicksLimit:5,callback:fmt}}}}}); }
+  function hbar(id,labels,data,fmt){ var e=document.getElementById(id); if(!e) return; fmt=fmt||function(v){return 'R'+Math.round(v/1000)+'k';}; destroyChart(id); chartRefs[id]=new Chart(e,{type:'bar',data:{labels:labels,datasets:[{data:data,backgroundColor:T,borderRadius:999,borderSkipped:false,barThickness:13}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,layout:{padding:{right:52}},plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false,grace:'14%'},y:{grid:{display:false},border:{display:false},ticks:{color:chartMuted,font:{size:11.5}}}}},plugins:[{id:'bl'+id,afterDatasetsDraw:function(ch){var ctx=ch.ctx,m=ch.getDatasetMeta(0);ctx.save();ctx.font="600 11px 'Codec Pro',sans-serif";ctx.fillStyle=chartLabel;ctx.textBaseline='middle';m.data.forEach(function(bar,i){ctx.fillText(fmt(ch.data.datasets[0].data[i]),bar.x+9,bar.y);});ctx.restore();}}]}); }
+  function donut(id,data,colors){ var e=document.getElementById(id); if(!e) return; destroyChart(id); chartRefs[id]=new Chart(e,{type:'doughnut',data:{labels:[''],datasets:[{data:data,backgroundColor:colors,borderWidth:0,borderRadius:10,spacing:4,cutout:'72%'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:chartInk,padding:8}}}}); }
+  function formatShortMoney(v){ var n=numberOrNull(v); if(n===null) n=0; var abs=Math.abs(n), sign=n<0?'-':''; if(abs>=1000000) return sign+'R'+(abs/1000000).toFixed(abs>=10000000?0:1)+'m'; if(abs>=1000) return sign+'R'+Math.round(abs/1000)+'k'; return sign+'R'+Math.round(abs); }
+  function moneyAxis(v){ return formatShortMoney(v); }
+
+  function $(id){ return document.getElementById(id); }
+  function setText(id,v){ var n=$(id); if(n) n.textContent=String(v); }
+  function make(tag,cls,text){ var n=document.createElement(tag); if(cls) n.className=cls; if(typeof text!=='undefined') n.textContent=String(text); return n; }
+  function clear(node){ if(!node) return; while(node.firstChild) node.removeChild(node.firstChild); }
+  function arrayOf(v){ return Array.isArray(v) ? v : []; }
+  function numberOrNull(v){ if(v===null||typeof v==='undefined'||v==='') return null; var n=Number(v); return isFinite(n)?n:null; }
+  function pick(obj){ for(var i=1;i<arguments.length;i++){ var k=arguments[i]; if(obj && typeof obj[k]!=='undefined' && obj[k]!==null) return obj[k]; } return null; }
+  function formatCount(v){ var n=numberOrNull(v); if(n===null) n=0; return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,','); }
+  function formatMoney(v){ var n=numberOrNull(v); if(n===null) n=0; var s=n<0?'-':''; n=Math.abs(n); var p=n.toFixed(2).split('.'); p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,','); return s+'R '+p[0]+'.'+p[1]; }
+  function formatDateShort(v){ if(!v) return '-'; var d=new Date(v); if(String(d)==='Invalid Date') return String(v); return d.toLocaleDateString('en-ZA',{day:'2-digit',month:'short',timeZone:'Africa/Johannesburg'}); }
+  function labelize(v,f){ var t=String(v||f||'').trim(); if(!t) return ''; return t.replace(/[_-]+/g,' ').toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase();}); }
+  function currentSearch(){ var q=$('portalSearch'); return q ? String(q.value||'').trim() : ''; }
+  function amountValue(row){
+    var cents=pick(row,'amountCents','amount_cents','amountInCents');
+    if(cents!==null) return Number(cents)/100;
+    return pick(row,'amount','amountGross','amount_gross','grossAmount','amountNet','netAmount','churchPayableAmount','total','value')||0;
+  }
+  function firstNonZeroAmount(row){
+    for(var i=1;i<arguments.length;i++){
+      var v=numberOrNull(pick(row,arguments[i]));
+      if(v!==null && Math.abs(v)>0.0001) return v;
+    }
+    return null;
+  }
+  function payoutAmountValue(row){
+    var preferred=firstNonZeroAmount(row,'netToChurchAmount','net_to_church_amount','churchPayableAmount','church_payable_amount');
+    if(preferred!==null) return preferred;
+    preferred=firstNonZeroAmount(row,'grossProcessedAmount','gross_processed_amount','grossAmount','gross_amount','amountGross','amount_gross');
+    if(preferred!==null) return preferred;
+    var raw=numberOrNull(pick(row,'amountZar','amount_zar','amount','amountNet','net','total','value'));
+    return raw!==null ? raw : 0;
+  }
+
+  function statusChip(label, kind){
+    var cls = 'st ok';
+    var k = String(kind||label||'').toLowerCase();
+    if(k.indexOf('pend')>=0 || k.indexOf('review')>=0 || k.indexOf('await')>=0 || k.indexOf('due')>=0 || k.indexOf('submit')>=0) cls='st warn';
+    if(k.indexOf('fail')>=0 || k.indexOf('paus')>=0 || k.indexOf('reject')>=0 || k.indexOf('flag')>=0 || k.indexOf('anom')>=0) cls='st bad';
+    var n=make('span',cls); n.appendChild(make('i')); n.appendChild(document.createTextNode(label)); return n;
+  }
+  function cell(content,cls){ var td=document.createElement('td'); if(cls) td.className=cls; if(typeof content==='string'||typeof content==='number') td.textContent=String(content); else if(content) td.appendChild(content); return td; }
+  function emptyRow(body, cols, message){ if(!body) return; clear(body); var tr=document.createElement('tr'); var td=document.createElement('td'); td.colSpan=cols||1; var w=make('div','empty-state'); w.appendChild(make('i','ti ti-inbox')); var t=make('div'); t.appendChild(make('b','',message||'Nothing here yet')); t.appendChild(make('span','', live.signedOut?'Sign in to load':'Appears here as soon as there is data')); w.appendChild(t); td.appendChild(w); tr.appendChild(td); body.appendChild(tr); }
+  function listItem(icon,title,sub,meta){ var it=make('div','it'); var ic=make('span','ic'); ic.appendChild(make('i','ti ti-'+icon)); it.appendChild(ic); var tx=make('div','tx'); tx.appendChild(make('b','',title)); tx.appendChild(make('span','',sub||'')); it.appendChild(tx); it.appendChild(make('span','meta',meta||'')); return it; }
+  function fillList(id, rows, builder, emptyMsg){ var node=$(id); if(!node) return; clear(node); if(!rows || !rows.length){ node.appendChild(listItem('inbox', emptyMsg||'Nothing here yet', live.signedOut?'Sign in to load':'Appears here as soon as there is data','-')); return; } rows.forEach(function(r){ node.appendChild(builder(r)); }); }
+
+  function parseJsonSafe(t){ try{ return t?JSON.parse(t):null; }catch(_e){ return null; } }
+  function getStoredToken(){ try{ return window.localStorage.getItem(TOKEN_KEY)||''; }catch(_e){ return ''; } }
+  function redirectToLogin(){ try{ window.localStorage.removeItem(TOKEN_KEY); }catch(_e){} window.location.replace('/super/login/'); }
+  function setupUserMenu(){
+    var btn=$('betaUserMenuBtn'), menu=$('betaUserMenu'), signOut=$('betaSignOutBtn');
+    if(!btn || !menu) return;
+    function closeMenu(){ menu.hidden=true; btn.setAttribute('aria-expanded','false'); }
+    function openMenu(){ menu.hidden=false; btn.setAttribute('aria-expanded','true'); var first=menu.querySelector('button,a,[tabindex]:not([tabindex="-1"])'); if(first) first.focus(); }
+    btn.addEventListener('click',function(ev){ ev.stopPropagation(); menu.hidden ? openMenu() : closeMenu(); });
+    document.addEventListener('click',function(ev){ if(!menu.hidden && !ev.target.closest('.me-menu')) closeMenu(); });
+    document.addEventListener('keydown',function(ev){ if(ev.key==='Escape' && !menu.hidden){ ev.preventDefault(); closeMenu(); btn.focus(); } });
+    if(signOut) signOut.addEventListener('click',redirectToLogin);
+  }
+  function setupTabListA11y(list, buttons, panels, prefix){
+    if(!list || !buttons || !buttons.length) return;
+    list.setAttribute('role','tablist');
+    buttons.forEach(function(btn, idx){
+      var tabId=btn.id || prefix+'-tab-'+idx;
+      btn.id=tabId;
+      btn.setAttribute('role','tab');
+      var panel=panels && panels[idx] ? panels[idx] : null;
+      if(panel){
+        var panelId=panel.id || prefix+'-panel-'+idx;
+        panel.id=panelId;
+        panel.setAttribute('role','tabpanel');
+        panel.setAttribute('aria-labelledby',tabId);
+        btn.setAttribute('aria-controls',panelId);
+      }
+      btn.addEventListener('click',function(){ window.setTimeout(sync,0); });
+    });
+    function sync(){
+      buttons.forEach(function(btn, idx){
+        var active=btn.classList.contains('active');
+        btn.setAttribute('aria-selected',active?'true':'false');
+        btn.setAttribute('tabindex',active?'0':'-1');
+        if(panels && panels[idx]){
+          panels[idx].setAttribute('tabindex','0');
+          panels[idx].setAttribute('aria-hidden',active?'false':'true');
+        }
+      });
+    }
+    list.addEventListener('keydown',function(ev){
+      var key=ev.key;
+      if(['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Home','End','Enter',' '].indexOf(key)<0) return;
+      var current=buttons.indexOf(document.activeElement);
+      if(current<0) current=buttons.findIndex(function(btn){ return btn.classList.contains('active'); });
+      if(current<0) current=0;
+      var next=current;
+      if(key==='ArrowRight'||key==='ArrowDown') next=(current+1)%buttons.length;
+      else if(key==='ArrowLeft'||key==='ArrowUp') next=(current-1+buttons.length)%buttons.length;
+      else if(key==='Home') next=0;
+      else if(key==='End') next=buttons.length-1;
+      else { buttons[current].click(); sync(); return; }
+      ev.preventDefault();
+      buttons[next].focus();
+      buttons[next].click();
+    });
+    sync();
+  }
+  function setupAllTabA11y(){
+    var nav=$('nav');
+    if(nav){
+      var navButtons=Array.prototype.slice.call(nav.querySelectorAll('button[data-tab]'));
+      var navPanels=navButtons.map(function(btn){ return document.querySelector('.panel[data-panel="'+btn.getAttribute('data-tab')+'"]'); });
+      setupTabListA11y(nav, navButtons, navPanels, 'super-main');
+    }
+    document.querySelectorAll('.section-tabs').forEach(function(bar, idx){
+      var panel=bar.closest('.panel');
+      var buttons=Array.prototype.slice.call(bar.querySelectorAll('button'));
+      var pages=panel ? Array.prototype.slice.call(panel.querySelectorAll(':scope > .section-page')) : [];
+      setupTabListA11y(bar, buttons, pages, 'super-section-'+idx);
+    });
+  }
+  function dialogFocusables(panel){
+    if(!panel) return [];
+    return Array.prototype.slice.call(panel.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])'))
+      .filter(function(node){ return !node.hidden && node.getAttribute('aria-hidden')!=='true' && (node.offsetWidth || node.offsetHeight || node.getClientRects().length); });
+  }
+  function activateDialog(panel, onEscape){
+    var previous=document.activeElement;
+    if(!panel) return function(){};
+    if(!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex','-1');
+    function focusFirst(){
+      var nodes=dialogFocusables(panel);
+      (nodes[0] || panel).focus();
+    }
+    function handleKey(ev){
+      if(ev.key==='Escape'){
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if(onEscape) onEscape();
+        return;
+      }
+      if(ev.key!=='Tab') return;
+      var nodes=dialogFocusables(panel);
+      if(!nodes.length){ ev.preventDefault(); panel.focus(); return; }
+      var first=nodes[0], last=nodes[nodes.length-1];
+      if(ev.shiftKey && document.activeElement===first){ ev.preventDefault(); last.focus(); }
+      else if(!ev.shiftKey && document.activeElement===last){ ev.preventDefault(); first.focus(); }
+    }
+    panel.addEventListener('keydown',handleKey);
+    window.setTimeout(focusFirst,0);
+    return function(){
+      panel.removeEventListener('keydown',handleKey);
+      if(previous && previous.focus && document.contains(previous)){
+        window.setTimeout(function(){ try{ previous.focus(); }catch(_e){} },0);
+      }
+    };
+  }
+
+  function apiRequest(path, options){
+    options = options || {};
+    var headers = {};
+    if(options.headers){ Object.keys(options.headers).forEach(function(k){ headers[k]=options.headers[k]; }); }
+    if(live.token) headers.Authorization = 'Bearer ' + live.token;
+    var body;
+    if(typeof options.body!=='undefined'){ headers['Content-Type']='application/json'; body=JSON.stringify(options.body); }
+    var controller = typeof AbortController!=='undefined' ? new AbortController() : null;
+    var timeout = controller ? window.setTimeout(function(){ controller.abort(); }, REQUEST_TIMEOUT_MS) : null;
+    return fetch(path, { method:options.method||'GET', headers:headers, body:body, credentials:'same-origin', signal:controller?controller.signal:undefined })
+      .then(function(res){
+        if(timeout) window.clearTimeout(timeout);
+        return res.text().then(function(text){
+          var json=parseJsonSafe(text);
+          if(!res.ok){ var err=new Error((json&&(json.error||json.message))||text||('HTTP '+res.status)); err.status=res.status; err.path=path; throw err; }
+          return json;
+        });
+      })
+      .catch(function(err){ if(timeout) window.clearTimeout(timeout); if(err&&err.name==='AbortError'){ var t=new Error('Request timed out.'); t.status=408; throw t; } throw err; });
+  }
+  function safeRequest(path, fallback){ return apiRequest(path).catch(function(err){ live.errors.push({path:path,error:err}); if(err&&err.status===401){ live.signedOut=true; } return fallback; }); }
+  function toast(msg){
+    var t=make('div','', msg); t.setAttribute('role','status');
+    t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--on-dark);padding:10px 16px;border-radius:12px;font-size:13px;z-index:9999';
+    document.body.appendChild(t); window.setTimeout(function(){ if(t.parentNode) t.parentNode.removeChild(t); }, 2600);
+  }
+  function actionModal(opts){
+    opts = opts || {};
+    return new Promise(function(resolve){
+      var previousOverflow=document.body.style.overflow;
+      var panel=make('section','beta-full-panel beta-form-panel');
+      panel.setAttribute('role','dialog');
+      panel.setAttribute('aria-modal','true');
+      panel.setAttribute('aria-labelledby','betaActionTitleSuper');
+      var shell=make('div','beta-full-shell');
+      var head=make('div','card beta-full-head');
+      var pageHead=make('div','page-head');
+      var titleWrap=make('div','beta-full-title');
+      var title=make('h2','',opts.title||'Confirm action');
+      title.id='betaActionTitleSuper';
+      titleWrap.appendChild(title);
+      titleWrap.appendChild(make('p','',opts.body||'Continue?'));
+      var actions=make('div','beta-full-actions');
+      actions.appendChild(make('span','page-pill',opts.danger?'Review action':'Live action'));
+      var closeBtn=make('button','btn ghost','Close');
+      closeBtn.type='button';
+      actions.appendChild(closeBtn);
+      pageHead.appendChild(titleWrap);
+      pageHead.appendChild(actions);
+      head.appendChild(pageHead);
+      var card=make('div','card beta-form-card');
+      var form=make('form','drawer-form inline-action-form');
+      form.appendChild(make('p','beta-form-help',opts.input?'Complete the field below to continue.':'This action will post using the live beta workspace.'));
+      var input=null;
+      if(opts.input){
+        var label=make('label','field field-wide');
+        label.appendChild(make('span','',opts.inputLabel||'Reason'));
+        input=document.createElement('textarea');
+        input.name='value';
+        input.rows=opts.rows||4;
+        input.placeholder=opts.placeholder||'Type here';
+        label.appendChild(input);
+        form.appendChild(label);
+      }
+      var bottom=make('div','beta-form-actions');
+      var cancel=make('button','btn ghost','Cancel');
+      cancel.type='button';
+      var ok=make('button','btn '+(opts.danger?'danger':'primary'),opts.okText||'Continue');
+      ok.type='submit';
+      bottom.appendChild(cancel);
+      bottom.appendChild(ok);
+      card.appendChild(form);
+      card.appendChild(bottom);
+      shell.appendChild(head);
+      shell.appendChild(card);
+      panel.appendChild(shell);
+      document.body.appendChild(panel);
+      document.body.style.overflow='hidden';
+      var releaseFocus=activateDialog(panel,function(){ done(null); });
+      function done(value){
+        document.body.style.overflow=previousOverflow;
+        if(panel.parentNode) panel.parentNode.removeChild(panel);
+        if(releaseFocus){ releaseFocus(); releaseFocus=null; }
+        resolve(value);
+      }
+      closeBtn.addEventListener('click',function(){ done(null); });
+      cancel.addEventListener('click',function(){ done(null); });
+      form.addEventListener('submit',function(ev){
+        ev.preventDefault();
+        var value=opts.input?String(input.value||'').trim():'ok';
+        if(opts.input && opts.required && !value){ input.focus(); input.style.borderColor='var(--bad)'; return; }
+        done(value);
+      });
+    });
+  }
+
+  function formModal(opts){
+    opts = opts || {};
+    return new Promise(function(resolve){
+      var previousOverflow=document.body.style.overflow;
+      var panel=make('section','beta-full-panel beta-form-panel');
+      panel.setAttribute('role','dialog');
+      panel.setAttribute('aria-modal','true');
+      var shell=make('div','beta-full-shell');
+      var head=make('div','card beta-full-head');
+      var pageHead=make('div','page-head');
+      var titleWrap=make('div','beta-full-title');
+      var title=make('h2','',opts.title||'Beta action');
+      title.id='betaFormTitleSuper';
+      panel.setAttribute('aria-labelledby','betaFormTitleSuper');
+      titleWrap.appendChild(title);
+      titleWrap.appendChild(make('p','',opts.detail||'Complete this action without leaving beta.'));
+      var actions=make('div','beta-full-actions');
+      actions.appendChild(make('span','page-pill',opts.mode||'Live posting'));
+      var closeBtn=make('button','btn ghost','Close'); closeBtn.type='button';
+      actions.appendChild(closeBtn);
+      pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
+      var card=make('div','card beta-form-card');
+      var form=make('form','drawer-form inline-action-form');
+      var controls=[];
+      arrayOf(opts.fields).forEach(function(field){
+        field=field||{};
+        if(field.type==='section'){
+          var section=make('h3','beta-form-section-title',field.label||'Section');
+          form.appendChild(section);
+          if(field.help) form.appendChild(make('p','beta-form-help',field.help));
+          return;
+        }
+        if(field.type==='help'){
+          form.appendChild(make('p','beta-form-help',field.label||field.text||''));
+          return;
+        }
+        var key=field.key||field.name;
+        if(!key) return;
+        var label=make('label',field.type==='checkbox'?'field field-checkbox beta-form-check':'field');
+        var title=make('span','',field.label||key);
+        var input;
+        if(field.type==='textarea'){
+          input=document.createElement('textarea');
+          input.rows=field.rows||4;
+        } else if(field.type==='select'){
+          input=document.createElement('select');
+          arrayOf(field.options).forEach(function(option){
+            var opt=document.createElement('option');
+            if(typeof option==='string'){ opt.value=option; opt.textContent=labelize(option,option); }
+            else { opt.value=String(option.value); opt.textContent=String(option.label||option.value); }
+            input.appendChild(opt);
+          });
+        } else {
+          input=document.createElement('input');
+          input.type=field.type==='checkbox'?'checkbox':(field.type||'text');
+        }
+        input.name=key;
+        if(field.placeholder) input.placeholder=field.placeholder;
+        if(field.required) input.required=true;
+        if(field.disabled) input.disabled=true;
+        if(field.type==='checkbox'){ input.checked=!!field.value; label.appendChild(input); label.appendChild(title); }
+        else { label.appendChild(title); label.appendChild(input); }
+        if(field.wide) label.classList.add('field-wide');
+        if(field.type!=='checkbox' && typeof field.value!=='undefined' && field.value!==null) input.value=String(field.value);
+        if(field.help) label.appendChild(make('small','',field.help));
+        controls.push({ field:field, input:input });
+        form.appendChild(label);
+      });
+      var formActions=make('div','beta-form-actions');
+      var cancel=make('button','btn ghost',opts.cancelText||'Cancel'); cancel.type='button';
+      var submit=make('button','btn '+(opts.danger?'danger':'primary'),opts.submitText||'Save'); submit.type='submit';
+      formActions.appendChild(cancel); formActions.appendChild(submit);
+      card.appendChild(form); card.appendChild(formActions); shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
+      document.body.style.overflow='hidden';
+      var releaseFocus=activateDialog(panel,function(){ done(null); });
+      function done(value){
+        document.body.style.overflow=previousOverflow;
+        if(panel.parentNode) panel.parentNode.removeChild(panel);
+        if(releaseFocus){ releaseFocus(); releaseFocus=null; }
+        resolve(value);
+      }
+      closeBtn.addEventListener('click',function(){ done(null); });
+      cancel.addEventListener('click',function(){ done(null); });
+      form.addEventListener('submit',function(ev){
+        ev.preventDefault();
+        var payload={};
+        for(var i=0;i<controls.length;i++){
+          var ctl=controls[i], field=ctl.field, input=ctl.input, key=field.key||field.name;
+          if(field.required && !input.disabled && field.type!=='checkbox' && !String(input.value||'').trim()){
+            input.focus(); input.style.borderColor='var(--bad)'; return;
+          }
+          if(field.type==='checkbox') payload[key]=!!input.checked;
+          else if(field.type==='number') payload[key]=String(input.value||'').trim()==='' ? null : Number(input.value);
+          else payload[key]=String(input.value||'').trim();
+        }
+        done(payload);
+      });
+    });
+  }
+
+  function detailChurch(){ return live.detailChurch || findChurch(live.detailChurchId) || {}; }
+  function detailRaw(){ return live.detailRaw && typeof live.detailRaw==='object' ? live.detailRaw : {}; }
+  function platformTierAllowsChurchLife(tier){ return ['GROWTH','CHURCH_PLUS'].indexOf(String(tier||'STARTER').toUpperCase())>=0; }
+  function platformTierAllowsPayroll(tier){ return ['GROWTH','CHURCH_PLUS'].indexOf(String(tier||'STARTER').toUpperCase())>=0; }
+  function buildPortalSettings(payload){
+    var tier=String(payload.platformFeeTier||'STARTER').toUpperCase();
+    return {
+      churchLifeEnabled: platformTierAllowsChurchLife(tier) && !!payload.moduleChurchLife,
+      communicationsEnabled: !!payload.moduleComms,
+      volunteersEnabled: !!payload.moduleVolunteers,
+      projectsEnabled: !!payload.moduleProjects,
+      payrollEnabled: platformTierAllowsPayroll(tier) && !!payload.modulePayroll
+    };
+  }
+  function churchFormFields(church){
+    church=church||{};
+    var settings=(church.adminPortalSettings&&typeof church.adminPortalSettings==='object')?church.adminPortalSettings:{};
+    return [
+      {type:'section',label:'Identity',help:'Matches the classic church profile editor.'},
+      {key:'name',label:'Church name',value:church.name||'',required:true,wide:true},
+      {key:'joinCode',label:'Join code',value:church.joinCode||'',placeholder:'Auto-generate if blank'},
+      {key:'logoUrl',label:'Logo URL',value:church.logoUrl||'',placeholder:'https://example.com/logo.png'},
+      {key:'platformFeeTier',label:'Platform fee tier',type:'select',value:church.platformFeeTier||'STARTER',options:[
+        {value:'STARTER',label:'Starter - R2.50 + 1.5%'},
+        {value:'GROWTH',label:'Growth - R2.50 + 1.25%'},
+        {value:'CHURCH_PLUS',label:'Church+ - R2.50 + 1%'}
+      ]},
+      {type:'section',label:'Address and contacts',help:'Used by support and onboarding corrections.'},
+      {key:'addressLine1',label:'Address line 1',value:church.addressLine1||'',wide:true},
+      {key:'addressLine2',label:'Address line 2',value:church.addressLine2||'',wide:true},
+      {key:'city',label:'City',value:church.city||''},
+      {key:'province',label:'Province',value:church.province||''},
+      {key:'postalCode',label:'Postal code',value:church.postalCode||''},
+      {key:'country',label:'Country',value:church.country||'South Africa'},
+      {key:'contactName',label:'Church contact person',value:church.contactName||''},
+      {key:'contactPhone',label:'Church contact phone',type:'tel',value:church.contactPhone||''},
+      {key:'contactEmail',label:'Church contact email',type:'email',value:church.contactEmail||''},
+      {key:'pastorFullName',label:'Senior pastor',value:church.pastorFullName||''},
+      {key:'pastorPhone',label:'Pastor phone',type:'tel',value:church.pastorPhone||''},
+      {key:'pastorEmail',label:'Pastor email',type:'email',value:church.pastorEmail||''},
+      {type:'section',label:'Activation and modules',help:'Same module switches classic saves into admin portal settings.'},
+      {key:'active',label:'Active',type:'checkbox',value:church.id?pick(church,'active','isActive')!==false:true},
+      {key:'moduleChurchLife',label:'Church Life',type:'checkbox',value:settings.churchLifeEnabled!==false},
+      {key:'moduleComms',label:'Comms',type:'checkbox',value:settings.communicationsEnabled!==false},
+      {key:'moduleVolunteers',label:'Volunteers',type:'checkbox',value:settings.volunteersEnabled===true},
+      {key:'moduleProjects',label:'Projects',type:'checkbox',value:settings.projectsEnabled!==false},
+      {key:'modulePayroll',label:'Payroll',type:'checkbox',value:settings.payrollEnabled===true}
+    ];
+  }
+  async function showChurchProfileForm(church){
+    var editing=!!(church&&church.id);
+    var payload=await formModal({
+      title:editing?'Edit church':'Create church',
+      detail:editing?'Update identity, contacts, fees and admin modules.':'Create the church record first, then open the beta workspace for bank accounts and access.',
+      submitText:editing?'Update church':'Create church',
+      fields:churchFormFields(church||{})
+    });
+    if(!payload) return;
+    if(!payload.name){ toast('Church name is required'); return; }
+    var body={
+      name:payload.name,
+      logoUrl:payload.logoUrl||'',
+      platformFeeTier:payload.platformFeeTier||'STARTER',
+      addressLine1:payload.addressLine1||'',
+      addressLine2:payload.addressLine2||'',
+      city:payload.city||'',
+      province:payload.province||'',
+      postalCode:payload.postalCode||'',
+      country:payload.country||'',
+      contactName:payload.contactName||'',
+      contactPhone:payload.contactPhone||'',
+      contactEmail:payload.contactEmail||'',
+      pastorFullName:payload.pastorFullName||'',
+      pastorPhone:payload.pastorPhone||'',
+      pastorEmail:payload.pastorEmail||''
+    };
+    if(payload.joinCode) body.joinCode=payload.joinCode;
+    if(editing) body.active=!!payload.active;
+    var changedId='';
+    if(editing){
+      await apiRequest('/api/super/churches/'+encodeURIComponent(church.id),{method:'PATCH',body:body});
+      changedId=church.id;
+      toast('Church updated');
+    } else {
+      var created=await apiRequest('/api/super/churches',{method:'POST',body:body});
+      changedId=String(created&&created.church&&created.church.id||'');
+      toast('Church created');
+    }
+    if(changedId){
+      await apiRequest('/api/super/churches/'+encodeURIComponent(changedId)+'/admin-portal-settings',{method:'PATCH',body:{portalSettings:buildPortalSettings(payload)}}).catch(function(err){ toast(err&&err.message?err.message:'Portal settings could not be saved'); });
+    }
+    await reloadSuperData();
+    if(changedId) await openChurchDetail(changedId);
+  }
+  async function inviteChurchAdmin(){
+    var church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var payload=await formModal({
+      title:'Invite admin',
+      detail:'Create or promote an admin member for '+churchName(church)+'.',
+      submitText:'Send invite',
+      fields:[
+        {key:'fullName',label:'Full name',required:true,wide:true},
+        {key:'phone',label:'Phone',type:'tel'},
+        {key:'email',label:'Email',type:'email'}
+      ]
+    });
+    if(!payload) return;
+    if(!payload.fullName || (!payload.phone && !payload.email)){ toast('Full name and phone or email are required'); return; }
+    var res=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/admins/invite',{method:'POST',body:payload});
+    var temp=res&&res.invite&&res.invite.temporaryPassword;
+    await actionModal({title:'Admin invited',body:temp?'Temporary password: '+temp:'Admin invite created.',okText:'Done'});
+    await openChurchDetail(id);
+  }
+  async function setGrowthState(status){
+    var church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    if(status==='TRIAL'){
+      var ok=await actionModal({title:'Activate Growth trial',body:'Start a 30-day Growth trial for '+churchName(church)+'?',okText:'Activate trial'});
+      if(!ok) return;
+      await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/operations-subscription/trial',{method:'POST',body:{}});
+      toast('Growth trial activated');
+    } else {
+      var title=status==='GRACE'?'Start Growth grace':'Cancel Growth';
+      var payload=await formModal({
+        title:title,
+        detail:'Record the reason for '+churchName(church)+'.',
+        submitText:status==='CANCELLED'?'Cancel Growth':'Start grace',
+        danger:status==='CANCELLED',
+        fields:[{key:'note',label:'Note',type:'textarea',value:status==='CANCELLED'?'Cancelled from super beta.':'Grace started from super beta.',required:true,wide:true}]
+      });
+      if(!payload) return;
+      await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/operations-subscription',{method:'PATCH',body:{status:status,note:payload.note}});
+      toast(status==='CANCELLED'?'Growth cancelled':'Growth grace started');
+    }
+    await reloadSuperData();
+    await openChurchDetail(id);
+  }
+  async function setChurchPlusDiscount(){
+    var church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var ok=await actionModal({
+      title:'Grant Church+ R499 discount',
+      body:'Grant Church+ at R499/month for 6 months to '+churchName(church)+'?',
+      okText:'Grant discount'
+    });
+    if(!ok) return;
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/operations-subscription/discount',{
+      method:'POST',
+      body:{
+        planCode:'CHURCH_PLUS_MONTHLY',
+        priceCents:49900,
+        months:6,
+        cycleLimit:6,
+        note:'Church+ launch discount: R499/month for 6 months.'
+      }
+    });
+    toast('Church+ R499 discount saved');
+    await reloadSuperData();
+    await openChurchDetail(id);
+  }
+  function bankAccountFields(accounts){
+    accounts=arrayOf(accounts);
+    var max=Math.max(3,accounts.length||1);
+    var fields=[{type:'section',label:'Bank accounts',help:'Save up to three payout accounts here. Pick one primary account before connecting settlement.'}];
+    var options=[];
+    for(var i=0;i<max;i++) options.push({value:String(i),label:'Account '+(i+1)});
+    var primaryIndex=0;
+    accounts.forEach(function(a,idx){ if(a&&a.isPrimary) primaryIndex=idx; });
+    fields.push({key:'primaryIndex',label:'Primary account',type:'select',value:String(primaryIndex),options:options,wide:true});
+    for(var n=0;n<max;n++){
+      var acct=accounts[n]||{};
+      fields.push({type:'section',label:'Account '+(n+1)});
+      fields.push({key:'bankName'+n,label:'Bank name',value:acct.bankName||''});
+      fields.push({key:'accountName'+n,label:'Account holder',value:acct.accountName||''});
+      fields.push({key:'accountNumber'+n,label:'Account number',value:acct.accountNumber||''});
+      fields.push({key:'branchCode'+n,label:'Bank/branch code',value:acct.branchCode||''});
+      fields.push({key:'accountType'+n,label:'Account type',value:acct.accountType||'',placeholder:'Cheque, Current, Savings'});
+    }
+    return fields;
+  }
+  async function editBankAccounts(){
+    var raw=detailRaw(), church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var existing=arrayOf(raw.bankAccounts);
+    var payload=await formModal({
+      title:'Edit church bank accounts',
+      detail:'Bank accounts are used for payouts and Paystack settlement.',
+      submitText:'Save bank accounts',
+      fields:bankAccountFields(existing)
+    });
+    if(!payload) return;
+    var accounts=[];
+    var primaryIndex=Number(payload.primaryIndex||0);
+    var max=Math.max(3,existing.length||1);
+    for(var i=0;i<max;i++){
+      var row={
+        bankName:payload['bankName'+i]||'',
+        accountName:payload['accountName'+i]||'',
+        accountNumber:payload['accountNumber'+i]||'',
+        branchCode:payload['branchCode'+i]||'',
+        accountType:payload['accountType'+i]||'',
+        isPrimary:i===primaryIndex
+      };
+      if(row.bankName||row.accountName||row.accountNumber||row.branchCode||row.accountType) accounts.push(row);
+    }
+    if(!accounts.length){ toast('At least one bank account is required'); return; }
+    if(!accounts.some(function(a){ return a.isPrimary; })) accounts[0].isPrimary=true;
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/bank-accounts',{method:'PUT',body:{bankAccounts:accounts}});
+    toast('Bank accounts updated');
+    await openChurchDetail(id);
+  }
+  async function verifyBankAccount(bankAccountId){
+    var raw=detailRaw(), church=detailChurch(), id=live.detailChurchId||church.id;
+    var account=arrayOf(raw.bankAccounts).filter(function(a){ return String(a.id||'')===String(bankAccountId||''); })[0]||{};
+    if(!id||!bankAccountId){ toast('Select a saved bank account first'); return; }
+    var bankCode=String(account.branchCode||'').trim();
+    if(!bankCode){
+      var payload=await formModal({title:'Verify bank account',detail:'Enter the Paystack bank code or branch code before verification.',submitText:'Verify',fields:[{key:'bankCode',label:'Bank code',required:true,value:account.bankName||'',wide:true}]});
+      if(!payload) return;
+      bankCode=payload.bankCode;
+    }
+    var res=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/bank-accounts/'+encodeURIComponent(bankAccountId)+'/verify',{method:'POST',body:{bankCode:bankCode}});
+    toast(res&&res.bankAccount&&res.bankAccount.verifiedAccountName?'Verified: '+res.bankAccount.verifiedAccountName:'Bank account verified');
+    await openChurchDetail(id);
+  }
+  async function connectSettlement(){
+    var raw=detailRaw(), church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var accounts=arrayOf(raw.bankAccounts);
+    if(!accounts.length){
+      var add=await actionModal({title:'Bank account required',body:'Add and verify a primary bank account before connecting settlement.',okText:'Add bank account'});
+      if(add) await editBankAccounts();
+      return;
+    }
+    var primary=accounts.filter(function(a){ return a.isPrimary; })[0]||accounts[0];
+    var ok=await actionModal({title:'Connect settlement',body:'Connect '+churchName(church)+' to Paystack using '+(primary.bankName||'the primary bank')+' account ending '+String(primary.accountNumber||'').slice(-4)+'?',okText:'Connect'});
+    if(!ok) return;
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/paystack/connect',{method:'POST',body:{}});
+    toast('Settlement connected');
+    await openChurchDetail(id);
+  }
+  async function pauseSettlement(){
+    var church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var payload=await formModal({
+      title:'Pause settlement',
+      detail:'Record the compliance reason before pausing settlement for '+churchName(church)+'.',
+      submitText:'Pause settlement',
+      danger:true,
+      fields:[{key:'reason',label:'Compliance reason',type:'textarea',required:true,value:'Paused pending KYB/bank proof correction.',wide:true}]
+    });
+    if(!payload) return;
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/paystack/disconnect',{method:'POST',body:{reason:payload.reason}});
+    toast('Settlement paused');
+    await openChurchDetail(id);
+  }
+  async function editAccountantAccess(){
+    var raw=detailRaw(), church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var settings=(church.adminPortalSettings&&typeof church.adminPortalSettings==='object')?church.adminPortalSettings:{};
+    var configured=arrayOf(settings.accountantTabs);
+    if(!configured.length) configured=['dashboard','transactions','statements'];
+    function has(tab){ return configured.indexOf(tab)>=0; }
+    var payload=await formModal({
+      title:'Accountant portal access',
+      detail:'Choose what accountants can see for '+churchName(church)+'.',
+      submitText:'Save access',
+      fields:[
+        {type:'section',label:'Tabs'},
+        {key:'dashboard',label:'Dashboard',type:'checkbox',value:has('dashboard')},
+        {key:'transactions',label:'Transactions',type:'checkbox',value:has('transactions')},
+        {key:'statements',label:'Statements',type:'checkbox',value:has('statements')},
+        {key:'funds',label:'Funds',type:'checkbox',value:has('funds')},
+        {key:'qr',label:'QR codes',type:'checkbox',value:has('qr')},
+        {key:'members',label:'Members',type:'checkbox',value:has('members')}
+      ]
+    });
+    if(!payload) return;
+    var tabs=['dashboard','transactions','statements','funds','qr','members'].filter(function(tab){ return !!payload[tab]; });
+    if(!tabs.length){ toast('Select at least one accountant tab'); return; }
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/admin-portal-settings',{method:'PATCH',body:{accountantTabs:tabs}});
+    toast('Accountant access saved');
+    await openChurchDetail(id);
+  }
+
+  function renderIdentity(){
+    var p = live.profile || {};
+    var name = String(p.fullName||p.name||p.email||'Super Admin').trim()||'Super Admin';
+    var initials = name.split(/\s+/).filter(Boolean).slice(0,2).map(function(x){return x.charAt(0).toUpperCase();}).join('')||'SA';
+    setText('betaUserName', name); setText('betaAvatar', initials);
+  }
+
+  function churchName(row){ return String(pick(row,'name','churchName','church_name','title')||'Church').trim()||'Church'; }
+  function churchId(row){ return String(pick(row,'id','churchId','church_id')||''); }
+  function churchPlan(row){ return labelize(pick(row,'platformFeeTier','plan','subscriptionPlanCode','planCode'),'—')||'—'; }
+  function churchMembers(row){ return formatCount(pick(row,'memberCount','member_count','members','membersCount')||0); }
+  function churchState(row){ var active=pick(row,'active','isActive'); var paused = active===false; return paused?'Paused':'Active'; }
+  function churchPayments(row){ var c=pick(row,'paymentsProvider','provider','paystackConnected'); if(c===true) return 'Paystack'; if(typeof c==='string'&&c) return labelize(c); return 'Setup'; }
+  function churchGrowthState(row){ var sub=pick(row,'churchOperationsSubscription','operationsSubscription')||{}; return String(pick(sub,'status')||pick(row,'operationsSubscriptionStatus','growthStatus','subscriptionStatus')||'INACTIVE').toUpperCase(); }
+  function findChurch(id){ var hit=null; live.churches.forEach(function(c){ if(churchId(c)===id) hit=c; }); return hit; }
+  function churchActionButton(label, action, id, tone){
+    var b=make('button','btn '+(tone||'ghost'), label); b.type='button'; b.setAttribute('data-church-action', action); b.setAttribute('data-church-id', id); return b;
+  }
+  function isSuperOwner(){
+    var role=String(pick(live.profile||{},'superRole','role')||'').toUpperCase();
+    return role==='OWNER';
+  }
+  function queryString(params){
+    var pairs=[];
+    Object.keys(params||{}).forEach(function(key){
+      var value=params[key];
+      if(value===null || typeof value==='undefined' || String(value).trim()==='') return;
+      pairs.push(encodeURIComponent(key)+'='+encodeURIComponent(String(value)));
+    });
+    return pairs.length?'?'+pairs.join('&'):'';
+  }
+  function dateTimeLocal(value){
+    if(!value) return '';
+    var d=new Date(value);
+    if(String(d)==='Invalid Date') return '';
+    var pad=function(n){ return String(n).padStart(2,'0'); };
+    return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+  }
+  function actionButton(label, attrs, tone){
+    var b=make('button','btn '+(tone||'ghost'),label);
+    b.type='button';
+    Object.keys(attrs||{}).forEach(function(k){ b.setAttribute(k, attrs[k]); });
+    return b;
+  }
+  function externalAnchor(label, href){
+    var a=make('a','',label||'Link');
+    a.href=href;
+    a.target='_blank';
+    a.rel='noopener noreferrer';
+    return a;
+  }
+  function syncChurchFilterOptions(){
+    var select=$('suProjectChurchFilter');
+    if(!select) return;
+    var current=select.value;
+    while(select.options.length>1) select.remove(1);
+    arrayOf(live.churches).forEach(function(church){
+      var id=churchId(church);
+      if(!id) return;
+      var opt=document.createElement('option');
+      opt.value=id;
+      opt.textContent=churchName(church);
+      select.appendChild(opt);
+    });
+    select.value=current;
+  }
+  function jobStatusLabel(status){
+    var s=String(status||'DRAFT').toUpperCase();
+    if(s==='DRAFT') return 'Pending review';
+    if(s==='PUBLISHED') return 'Published';
+    if(s==='CLOSED') return 'Closed';
+    return labelize(s,'Pending review');
+  }
+  function nextJobStatus(status){
+    var s=String(status||'DRAFT').toUpperCase();
+    if(s==='DRAFT') return {status:'PUBLISHED',label:'Publish'};
+    if(s==='PUBLISHED') return {status:'CLOSED',label:'Close'};
+    return {status:'DRAFT',label:'Reopen'};
+  }
+  function jobPublicUrl(job){
+    var slug=String(pick(job,'slug')||'').trim();
+    if(!slug) return '';
+    return window.location.origin.replace('//api.','//') + '/jobs/' + encodeURIComponent(slug);
+  }
+  function jobById(id){
+    var hit=null;
+    arrayOf(live.jobs).forEach(function(job){ if(String(pick(job,'id')||'')===String(id||'')) hit=job; });
+    return hit;
+  }
+  function currentJobFilters(){
+    return {
+      status:$('suJobStatusFilter') ? $('suJobStatusFilter').value : '',
+      scope:$('suJobScopeFilter') ? $('suJobScopeFilter').value : '',
+      search:$('suJobSearch') ? $('suJobSearch').value : '',
+      limit:100,
+      offset:0
+    };
+  }
+  function jobEndpoint(){
+    return '/api/super/jobs'+queryString(currentJobFilters());
+  }
+  function renderJobs(jobsRes){
+    var jobs=arrayOf(jobsRes && (jobsRes.jobs||jobsRes.rows)) || (Array.isArray(jobsRes)?jobsRes:[]);
+    var meta=(jobsRes&&jobsRes.meta)||{};
+    live.jobs=jobs;
+    setText('suJobsMeta', jobs.length ? 'Showing '+formatCount(jobs.length)+' of '+formatCount(pick(meta,'count')!==null?pick(meta,'count'):jobs.length)+' loaded' : 'No jobs loaded');
+    var newBtn=$('suNewJobBtn');
+    if(newBtn){
+      newBtn.disabled=!isSuperOwner();
+      newBtn.title=isSuperOwner()?'Create ChurPay job':'Owner only';
+    }
+    var body=$('suJobsBody'); clear(body);
+    if(!jobs.length){ emptyRow(body,8,'No job listings found'); return; }
+    jobs.forEach(function(job){
+      var id=String(pick(job,'id')||'');
+      var status=String(pick(job,'status')||'DRAFT').toUpperCase();
+      var companyJob=!pick(job,'churchId');
+      var tr=document.createElement('tr');
+      var titleTd=cell('');
+      var strong=make('strong','',String(pick(job,'title')||'Job advert'));
+      titleTd.appendChild(strong);
+      var summary=String(pick(job,'summary','location')||'').trim();
+      if(summary) titleTd.appendChild(make('p','beta-muted-line',summary));
+      tr.appendChild(titleTd);
+      tr.appendChild(cell(companyJob?'ChurPay':String(pick(job,'churchName')||'-')));
+      tr.appendChild(cell(labelize(pick(job,'employmentType'),'Full Time')));
+      var statusTd=cell('', '');
+      statusTd.appendChild(statusChip(jobStatusLabel(status), status));
+      tr.appendChild(statusTd);
+      tr.appendChild(cell(formatDateShort(pick(job,'publishedAt'))));
+      tr.appendChild(cell(formatDateShort(pick(job,'expiresAt'))));
+      var applyTd=cell('');
+      var appUrl=String(pick(job,'applicationUrl')||'').trim();
+      var appEmail=String(pick(job,'applicationEmail')||'').trim();
+      if(appUrl) applyTd.appendChild(externalAnchor('Apply link', appUrl));
+      else if(appEmail) applyTd.appendChild(externalAnchor(appEmail, 'mailto:'+appEmail));
+      else applyTd.textContent='-';
+      tr.appendChild(applyTd);
+      var actions=cell('', 'r');
+      var wrap=make('div','beta-action-row');
+      wrap.appendChild(actionButton('Preview', {'data-super-job-action':'preview','data-job-id':id}, 'ghost'));
+      if(companyJob){
+        var edit=actionButton('Edit', {'data-super-job-action':'edit','data-job-id':id}, 'ghost');
+        edit.disabled=!isSuperOwner();
+        wrap.appendChild(edit);
+      }
+      var next=nextJobStatus(status);
+      var statusBtn=actionButton(next.label, {'data-super-job-action':'status','data-job-id':id,'data-job-status':next.status}, status==='DRAFT'?'primary':'ghost');
+      statusBtn.disabled=companyJob && !isSuperOwner();
+      wrap.appendChild(statusBtn);
+      var publicUrl=jobPublicUrl(job);
+      if(status==='PUBLISHED' && publicUrl) wrap.appendChild(actionButton('Copy link', {'data-super-job-action':'copy','data-job-id':id}, 'ghost'));
+      if(companyJob){
+        var del=actionButton('Delete', {'data-super-job-action':'delete','data-job-id':id}, 'ghost');
+        del.disabled=!isSuperOwner();
+        wrap.appendChild(del);
+      }
+      actions.appendChild(wrap);
+      tr.appendChild(actions);
+      body.appendChild(tr);
+    });
+  }
+  async function refreshJobs(){
+    var data=await apiRequest(jobEndpoint());
+    renderJobs(data);
+  }
+  async function openJobEditor(job){
+    job=job||{};
+    if(!isSuperOwner()){ toast('Owner access is required for ChurPay job adverts'); return; }
+    if(pick(job,'churchId')){ toast('Church jobs are reviewed here and edited from the church admin portal'); return; }
+    var payload=await formModal({
+      title:pick(job,'id')?'Edit ChurPay job':'Create ChurPay job',
+      detail:'Publish jobs to the public ChurPay jobs page.',
+      submitText:pick(job,'id')?'Save job':'Create job',
+      fields:[
+        {key:'title',label:'Title',value:pick(job,'title')||'',required:true,wide:true},
+        {key:'status',label:'Status',type:'select',value:pick(job,'status')||'DRAFT',options:[{value:'DRAFT',label:'Pending review'},{value:'PUBLISHED',label:'Published'},{value:'CLOSED',label:'Closed'}]},
+        {key:'employmentType',label:'Employment type',type:'select',value:pick(job,'employmentType')||'FULL_TIME',options:[{value:'FULL_TIME',label:'Full time'},{value:'PART_TIME',label:'Part time'},{value:'CONTRACT',label:'Contract'},{value:'INTERNSHIP',label:'Internship'},{value:'VOLUNTEER',label:'Volunteer'}]},
+        {key:'location',label:'Location',value:pick(job,'location')||'South Africa'},
+        {key:'department',label:'Department',value:pick(job,'department')||''},
+        {key:'summary',label:'Summary',value:pick(job,'summary')||'',wide:true},
+        {key:'description',label:'Description',type:'textarea',rows:6,value:pick(job,'description')||'',required:true,wide:true},
+        {key:'requirements',label:'Requirements',type:'textarea',rows:4,value:pick(job,'requirements')||'',wide:true},
+        {key:'applicationUrl',label:'Application URL',value:pick(job,'applicationUrl')||'',placeholder:'https://...',wide:true},
+        {key:'applicationEmail',label:'Application email',type:'email',value:pick(job,'applicationEmail')||''},
+        {key:'expiresAt',label:'Expires at',type:'datetime-local',value:dateTimeLocal(pick(job,'expiresAt'))}
+      ]
+    });
+    if(!payload) return;
+    if(!payload.title){ toast('Title is required'); return; }
+    if(!payload.description){ toast('Description is required'); return; }
+    if(!payload.applicationUrl && !payload.applicationEmail){ toast('Add an application URL or email'); return; }
+    var body={
+      title:payload.title,
+      churchId:null,
+      status:String(payload.status||'DRAFT').toUpperCase(),
+      employmentType:String(payload.employmentType||'FULL_TIME').toUpperCase(),
+      location:payload.location||'South Africa',
+      department:payload.department||null,
+      summary:payload.summary||null,
+      description:payload.description,
+      requirements:payload.requirements||null,
+      applicationUrl:payload.applicationUrl||null,
+      applicationEmail:payload.applicationEmail||null,
+      expiresAt:payload.expiresAt||null
+    };
+    var id=String(pick(job,'id')||'');
+    await apiRequest(id?'/api/super/jobs/'+encodeURIComponent(id):'/api/super/jobs',{method:id?'PATCH':'POST',body:body});
+    toast(id?'Job advert updated':'Job advert created');
+    await refreshJobs();
+  }
+  async function handleSuperJobAction(btn){
+    var action=btn.getAttribute('data-super-job-action');
+    var id=btn.getAttribute('data-job-id');
+    var job=jobById(id)||{};
+    try{
+      btn.disabled=true;
+      if(action==='preview'){
+        var publicUrl=jobPublicUrl(job);
+        var lines=[
+          pick(job,'churchName')?'Church: '+pick(job,'churchName'):'Owner: ChurPay',
+          'Status: '+jobStatusLabel(pick(job,'status')),
+          'Type: '+labelize(pick(job,'employmentType'),'Full Time'),
+          'Location: '+String(pick(job,'location')||'-'),
+          pick(job,'applicationUrl')?'Apply: '+pick(job,'applicationUrl'):'',
+          pick(job,'applicationEmail')?'Email: '+pick(job,'applicationEmail'):'',
+          publicUrl?'Public: '+publicUrl:''
+        ].filter(Boolean).join(' · ');
+        await actionModal({title:String(pick(job,'title')||'Job advert'),body:lines,okText:'Done'});
+      } else if(action==='edit'){
+        await openJobEditor(job);
+      } else if(action==='status'){
+        var status=btn.getAttribute('data-job-status');
+        var ok=await actionModal({title:nextJobStatus(pick(job,'status')).label+' job',body:'Move "'+String(pick(job,'title')||'this job')+'" to '+jobStatusLabel(status).toLowerCase()+'?',okText:nextJobStatus(pick(job,'status')).label});
+        if(!ok) return;
+        await apiRequest('/api/super/jobs/'+encodeURIComponent(id),{method:'PATCH',body:{status:status}});
+        toast('Job moved to '+jobStatusLabel(status).toLowerCase());
+        await refreshJobs();
+      } else if(action==='copy'){
+        var url=jobPublicUrl(job);
+        if(url && navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(url); toast('Job link copied'); }
+        else if(url){ await actionModal({title:'Public job link',body:url,okText:'Done'}); }
+      } else if(action==='delete'){
+        var yes=await actionModal({title:'Delete job advert',body:'Delete "'+String(pick(job,'title')||'this job')+'"? This cannot be undone.',okText:'Delete',danger:true});
+        if(!yes) return;
+        await apiRequest('/api/super/jobs/'+encodeURIComponent(id),{method:'DELETE'});
+        toast('Job advert deleted');
+        await refreshJobs();
+      }
+    }catch(err){
+      toast(err&&err.message?err.message:'Job action failed');
+    }finally{
+      btn.disabled=false;
+    }
+  }
+  function projectById(id){
+    var hit=null;
+    arrayOf(live.projects).forEach(function(project){ if(String(pick(project,'id')||'')===String(id||'')) hit=project; });
+    return hit;
+  }
+  function currentProjectFilters(){
+    return {
+      status:$('suProjectStatusFilter') ? $('suProjectStatusFilter').value : 'PENDING',
+      churchId:$('suProjectChurchFilter') ? $('suProjectChurchFilter').value : '',
+      search:$('suProjectSearch') ? $('suProjectSearch').value : '',
+      limit:100,
+      offset:0
+    };
+  }
+  function projectsEndpoint(){
+    return '/api/super/projects'+queryString(currentProjectFilters());
+  }
+  function renderProjects(projectsRes){
+    var projects=arrayOf(projectsRes && (projectsRes.projects||projectsRes.rows)) || (Array.isArray(projectsRes)?projectsRes:[]);
+    var meta=(projectsRes&&projectsRes.meta)||{};
+    live.projects=projects;
+    setText('suProjectsMeta', projects.length ? 'Showing '+formatCount(projects.length)+' of '+formatCount(pick(meta,'count')!==null?pick(meta,'count'):projects.length)+' loaded' : 'No projects loaded');
+    var body=$('suProjectsBody'); clear(body);
+    if(!projects.length){ emptyRow(body,7,'No project reviews found'); return; }
+    projects.forEach(function(project){
+      var id=String(pick(project,'id')||'');
+      var status=String(pick(project,'status')||'PENDING').toUpperCase();
+      var tr=document.createElement('tr');
+      var titleTd=cell('');
+      titleTd.appendChild(make('strong','',String(pick(project,'title')||'Project')));
+      var summary=String(pick(project,'summary','reviewComment')||'').trim();
+      if(summary) titleTd.appendChild(make('p','beta-muted-line',summary));
+      tr.appendChild(titleTd);
+      tr.appendChild(cell(String(pick(project,'churchName')||'-')));
+      tr.appendChild(cell(String(pick(project,'fundName','fundCode')||'-')));
+      tr.appendChild(cell(formatMoney(pick(project,'targetAmount')||0),'r'));
+      tr.appendChild(cell(formatMoney(pick(project,'raisedAmount')||0),'r'));
+      var statusTd=cell('', 'r'); statusTd.appendChild(statusChip(labelize(status,'Pending'), status)); tr.appendChild(statusTd);
+      var actions=cell('', 'r'); var wrap=make('div','beta-action-row');
+      if(status!=='APPROVED' && status!=='ARCHIVED') wrap.appendChild(actionButton('Approve', {'data-super-project-action':'approve','data-project-id':id}, 'primary'));
+      if(status!=='ARCHIVED') wrap.appendChild(actionButton('Request changes', {'data-super-project-action':'reject','data-project-id':id}, 'ghost'));
+      if(status!=='ARCHIVED') wrap.appendChild(actionButton('Archive', {'data-super-project-action':'archive','data-project-id':id}, 'ghost'));
+      actions.appendChild(wrap); tr.appendChild(actions); body.appendChild(tr);
+    });
+  }
+  async function refreshProjects(){
+    var data=await apiRequest(projectsEndpoint());
+    renderProjects(data);
+  }
+  function projectCriteriaFields(project, requireComment){
+    var criteria=pick(project,'reviewCriteria')||{};
+    return [
+      {key:'pictures',label:'Pictures reviewed',type:'checkbox',value:!!criteria.pictures},
+      {key:'details',label:'Details reviewed',type:'checkbox',value:!!criteria.details},
+      {key:'target',label:'Target amount reviewed',type:'checkbox',value:!!criteria.target},
+      {key:'fund',label:'Fund reviewed',type:'checkbox',value:!!criteria.fund},
+      {key:'publicFit',label:'Public app fit reviewed',type:'checkbox',value:!!criteria.publicFit},
+      {key:'reviewComment',label:requireComment?'Reason / changes needed':'Review note',type:'textarea',rows:4,value:pick(project,'reviewComment')||'',required:!!requireComment,wide:true}
+    ];
+  }
+  async function handleSuperProjectAction(btn){
+    var action=btn.getAttribute('data-super-project-action');
+    var id=btn.getAttribute('data-project-id');
+    var project=projectById(id)||{};
+    try{
+      btn.disabled=true;
+      if(action==='archive'){
+        var yes=await actionModal({title:'Archive project',body:'Archive "'+String(pick(project,'title')||'this project')+'"?',okText:'Archive'});
+        if(!yes) return;
+        await apiRequest('/api/super/projects/'+encodeURIComponent(id),{method:'PATCH',body:{action:'ARCHIVE'}});
+        toast('Project archived');
+      } else {
+        var approve=action==='approve';
+        var payload=await formModal({
+          title:(approve?'Approve ':'Request changes for ')+String(pick(project,'title')||'project'),
+          detail:approve?'Confirm the project is ready for the member app.':'Add what the church must fix before approval.',
+          submitText:approve?'Approve project':'Request changes',
+          danger:!approve,
+          fields:projectCriteriaFields(project,!approve)
+        });
+        if(!payload) return;
+        await apiRequest('/api/super/projects/'+encodeURIComponent(id),{method:'PATCH',body:{
+          action:approve?'APPROVE':'REJECT',
+          reviewComment:payload.reviewComment||null,
+          reviewCriteria:{pictures:!!payload.pictures,details:!!payload.details,target:!!payload.target,fund:!!payload.fund,publicFit:!!payload.publicFit}
+        }});
+        toast(approve?'Project approved':'Project sent back for changes');
+      }
+      await refreshProjects();
+    }catch(err){
+      toast(err&&err.message?err.message:'Project action failed');
+    }finally{
+      btn.disabled=false;
+    }
+  }
+  async function openLegalDocumentEditor(key){
+    key=String(key||'').trim();
+    if(!key) return;
+    if(!isSuperOwner()){ toast('Owner access is required to edit legal documents'); return; }
+    var data=await apiRequest('/api/super/legal-documents/'+encodeURIComponent(key));
+    var doc=(data&&data.document)||{};
+    var payload=await formModal({
+      title:'Edit legal document',
+      detail:key+' · version '+String(pick(doc,'version')||'1'),
+      submitText:'Save document',
+      fields:[
+        {key:'title',label:'Title',value:pick(doc,'title')||'',required:true,wide:true},
+        {key:'body',label:'Body',type:'textarea',rows:14,value:pick(doc,'body')||'',required:true,wide:true}
+      ]
+    });
+    if(!payload) return;
+    await apiRequest('/api/super/legal-documents/'+encodeURIComponent(key),{method:'PATCH',body:{title:payload.title,body:payload.body}});
+    toast('Legal document saved');
+    await reloadSuperData();
+  }
+
+  function formatBytes(bytes){
+    var n=numberOrNull(bytes);
+    if(n===null||n<=0) return '';
+    if(n<1024) return Math.round(n)+' B';
+    if(n<1024*1024) return (n/1024).toFixed(n>=10240?0:1)+' KB';
+    return (n/(1024*1024)).toFixed(n>=10*1024*1024?0:1)+' MB';
+  }
+  function parseFilename(disposition){
+    var text=String(disposition||'');
+    var star=text.match(/filename\*=UTF-8''([^;]+)/i);
+    if(star) return decodeURIComponent(star[1].replace(/"/g,''));
+    var basic=text.match(/filename="?([^";]+)"?/i);
+    return basic?basic[1]:'';
+  }
+  function fileToPayload(file, label, maxBytes){
+    maxBytes=maxBytes||10*1024*1024;
+    return new Promise(function(resolve,reject){
+      if(!(file instanceof File) || !file.size){ reject(new Error('Missing '+String(label||'document').toLowerCase())); return; }
+      if(file.size>maxBytes){ reject(new Error(String(label||'Document')+' must be '+Math.round(maxBytes/(1024*1024))+'MB or smaller')); return; }
+      var reader=new FileReader();
+      reader.onload=function(){
+        var dataUrl=typeof reader.result==='string'?reader.result:'';
+        var match=dataUrl.match(/^data:([^;]+);base64,(.+)$/i);
+        if(!match){ reject(new Error('Invalid document encoding')); return; }
+        resolve({ filename:file.name, mimeType:match[1], base64:match[2] });
+      };
+      reader.onerror=function(){ reject(new Error('Could not read selected file')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  var ONB_DOCS=[
+    {label:'CIPC',type:'cipc',file:['cipcFilename','cipc_filename'],mime:['cipcMime','cipc_mime'],bytes:['cipcBytes','cipc_bytes']},
+    {label:'Bank proof',type:'bank',file:['bankConfirmationFilename','bank_confirmation_filename'],mime:['bankConfirmationMime','bank_confirmation_mime'],bytes:['bankConfirmationBytes','bank_confirmation_bytes']},
+    {label:'Representative ID',type:'representative-id',file:['representativeIdFilename','representative_id_filename'],mime:['representativeIdMime','representative_id_mime'],bytes:['representativeIdBytes','representative_id_bytes']},
+    {label:'Proof of address',type:'proof-of-address',file:['proofOfAddressFilename','proof_of_address_filename'],mime:['proofOfAddressMime','proof_of_address_mime'],bytes:['proofOfAddressBytes','proof_of_address_bytes']},
+    {label:'Authorization',type:'representative-authorization',file:['representativeAuthorizationFilename','representative_authorization_filename'],mime:['representativeAuthorizationMime','representative_authorization_mime'],bytes:['representativeAuthorizationBytes','representative_authorization_bytes']}
+  ];
+  function onbName(row){ return String(pick(row,'churchName','church_name','name','requestedChurchName')||'Church').trim()||'Church'; }
+  function onbId(row){ return String(pick(row,'id','requestId','request_id')||''); }
+  function onbContact(row){ return String(pick(row,'adminFullName','contactName','admin_full_name','adminEmail','email')||'-').trim()||'-'; }
+  function onbStatus(row){ return labelize(pick(row,'verificationStatus','verification_status','status','reviewStatus','state'),'Submitted')||'Submitted'; }
+  function onbDate(row){ return formatDateShort(pick(row,'submittedAt','createdAt','created_at','submitted_at')); }
+  function isPendingOnb(row){ var s=String(onbStatus(row)).toLowerCase(); return s.indexOf('approv')<0 && s.indexOf('reject')<0 && s.indexOf('declin')<0; }
+  function onbDocInfo(row, doc){
+    row=row||{}; doc=doc||{};
+    var filename=pick.apply(null,[row].concat(doc.file||[]));
+    var mime=pick.apply(null,[row].concat(doc.mime||[]));
+    var bytes=pick.apply(null,[row].concat(doc.bytes||[]));
+    var ready=!!filename || Number(bytes||0)>0;
+    return { filename:String(filename||''), mime:String(mime||''), bytes:Number(bytes||0), ready:ready };
+  }
+  function onbDocUrl(id,type,inline){
+    return '/api/super/church-onboarding/'+encodeURIComponent(id)+'/documents/'+encodeURIComponent(type)+(inline?'?inline=1':'');
+  }
+  function onbDocButton(label, action, id, type, disabled, tone){
+    var b=make('button','btn '+(tone||'ghost'),label);
+    b.type='button';
+    b.disabled=!!disabled;
+    b.setAttribute('data-super-onb-action',action);
+    b.setAttribute('data-onb-id',id);
+    b.setAttribute('data-onb-doc',type||'');
+    return b;
+  }
+  function onbDocsMini(row){
+    var wrap=make('div','mini-docs');
+    ONB_DOCS.forEach(function(doc){
+      var info=onbDocInfo(row,doc);
+      wrap.appendChild(statusChip(doc.label.split(' ')[0]+' '+(info.ready?'Yes':'No'), info.ready?'ok':'pending'));
+    });
+    return wrap;
+  }
+  function appendReviewLine(parent,label,value){
+    var row=make('div','review-line');
+    row.appendChild(make('span','',label));
+    row.appendChild(make('b','',value||'-'));
+    parent.appendChild(row);
+  }
+  function makeReviewCard(title, rows){
+    var card=make('div','review-card');
+    card.appendChild(make('h4','',title));
+    arrayOf(rows).forEach(function(r){ appendReviewLine(card,r[0],r[1]); });
+    return card;
+  }
+  function fetchOnboardingDocument(id,type,inline){
+    var headers={};
+    if(live.token) headers.Authorization='Bearer '+live.token;
+    return fetch(onbDocUrl(id,type,inline),{headers:headers,credentials:'same-origin'}).then(function(res){
+      if(!res.ok){ return res.text().then(function(text){ var json=parseJsonSafe(text); throw new Error((json&&(json.error||json.message))||text||('Document request failed '+res.status)); }); }
+      return res.blob().then(function(blob){ return {blob:blob, filename:parseFilename(res.headers.get('content-disposition'))||type+'-document', mime:res.headers.get('content-type')||blob.type||''}; });
+    });
+  }
+  function saveBlob(blob, filename){
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url; a.download=filename||'document';
+    document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+  async function previewOnboardingDocument(id,type){
+    var doc=await fetchOnboardingDocument(id,type,true);
+    var url=URL.createObjectURL(doc.blob);
+    var previousOverflow=document.body.style.overflow;
+    var panel=make('section','beta-full-panel beta-form-panel');
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-labelledby','betaSuperPayoutsTitle');
+    panel.setAttribute('aria-labelledby','betaDocPreviewTitle');
+    var shell=make('div','beta-full-shell');
+    var head=make('div','card beta-full-head');
+    var pageHead=make('div','page-head');
+    var titleWrap=make('div','beta-full-title');
+    var title=make('h2','','Document preview');
+    title.id='betaDocPreviewTitle';
+    titleWrap.appendChild(title);
+    titleWrap.appendChild(make('p','',(doc.filename||type)+' · '+(doc.mime||'file')+' · '+formatBytes(doc.blob.size)));
+    var actions=make('div','beta-full-actions');
+    var open=make('button','btn ghost','Open new tab'); open.type='button';
+    var download=make('button','btn ghost','Download'); download.type='button';
+    var close=make('button','btn primary','Close'); close.type='button';
+    actions.appendChild(open); actions.appendChild(download); actions.appendChild(close);
+    pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
+    var card=make('div','card doc-preview-card');
+    var frame=document.createElement('iframe');
+    frame.className='doc-preview-frame';
+    frame.src=url;
+    frame.title=doc.filename||'Onboarding document';
+    card.appendChild(frame);
+    shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
+    document.body.style.overflow='hidden';
+    var releaseFocus=activateDialog(panel,done);
+    function done(){
+      document.body.style.overflow=previousOverflow;
+      if(panel.parentNode) panel.parentNode.removeChild(panel);
+      URL.revokeObjectURL(url);
+      if(releaseFocus){ releaseFocus(); releaseFocus=null; }
+    }
+    open.addEventListener('click',function(){ window.open(url,'_blank','noopener'); });
+    download.addEventListener('click',function(){ saveBlob(doc.blob,doc.filename); });
+    close.addEventListener('click',done);
+  }
+  async function downloadOnboardingDocument(id,type){
+    var doc=await fetchOnboardingDocument(id,type,false);
+    saveBlob(doc.blob,doc.filename);
+  }
+  async function replaceOnboardingDocument(id,type){
+    var docCfg=ONB_DOCS.filter(function(d){return d.type===type;})[0]||{label:'Document'};
+    var input=document.createElement('input');
+    input.type='file';
+    input.accept='.pdf,image/jpeg,image/png,image/webp';
+    return new Promise(function(resolve){
+      input.onchange=function(){
+        var file=input.files&&input.files[0];
+        if(!file){ resolve(false); return; }
+        fileToPayload(file,docCfg.label,10*1024*1024).then(function(payload){
+          return apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/documents/'+encodeURIComponent(type),{method:'PUT',body:payload});
+        }).then(function(){
+          toast(docCfg.label+' updated');
+          return loadSuperOnboardingDetail(id).then(function(){ resolve(true); });
+        }).catch(function(err){ toast(err&&err.message?err.message:'Upload failed'); resolve(false); });
+      };
+      input.click();
+    });
+  }
+  async function loadSuperOnboardingDetail(id){
+    var detail=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id));
+    renderOnboardingDetailBox(detail);
+    return (detail&&detail.request)||detail;
+  }
+  async function confirmOnboardingBankProof(id){
+    var ok=await actionModal({title:'Confirm bank proof',body:'Confirm you reviewed the bank proof and it is in the church name and not older than 3 months.',okText:'Confirm proof'});
+    if(!ok) return;
+    await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id),{method:'PATCH',body:{bankProofFreshnessConfirmed:true}});
+    toast('Bank proof confirmed');
+    await loadSuperOnboardingDetail(id);
+  }
+  async function editOnboardingDetail(id){
+    var request=await loadSuperOnboardingDetail(id);
+    var payload=await formModal({
+      title:'Edit onboarding details',
+      detail:'Update the same onboarding profile fields classic uses before approval.',
+      submitText:'Save details',
+      fields:[
+        {type:'section',label:'Church'},
+        {key:'churchName',label:'Church name',value:onbName(request),required:true},
+        {key:'requestedJoinCode',label:'Join code',value:pick(request,'requestedJoinCode','requested_join_code')||''},
+        {key:'churchAddressLine1',label:'Address line 1',value:pick(request,'churchAddressLine1')||'',required:true},
+        {key:'churchAddressLine2',label:'Address line 2',value:pick(request,'churchAddressLine2')||''},
+        {key:'churchCity',label:'City',value:pick(request,'churchCity')||'',required:true},
+        {key:'churchProvince',label:'Province',value:pick(request,'churchProvince')||'',required:true},
+        {key:'churchPostalCode',label:'Postal code',value:pick(request,'churchPostalCode')||''},
+        {key:'churchCountry',label:'Country',value:pick(request,'churchCountry')||'South Africa',required:true},
+        {type:'section',label:'Contact'},
+        {key:'churchContactName',label:'Church contact',value:pick(request,'churchContactName')||'',required:true},
+        {key:'churchContactPhone',label:'Church contact phone',value:pick(request,'churchContactPhone')||'',required:true},
+        {key:'churchContactEmail',label:'Church contact email',type:'email',value:pick(request,'churchContactEmail')||'',required:true},
+        {key:'pastorFullName',label:'Pastor name',value:pick(request,'pastorFullName')||'',required:true},
+        {key:'pastorPhone',label:'Pastor phone',value:pick(request,'pastorPhone')||'',required:true},
+        {key:'pastorEmail',label:'Pastor email',type:'email',value:pick(request,'pastorEmail')||'',required:true},
+        {type:'section',label:'Admin'},
+        {key:'adminFullName',label:'Admin full name',value:pick(request,'adminFullName')||'',required:true},
+        {key:'adminPhone',label:'Admin phone',value:pick(request,'adminPhone')||'',required:true},
+        {key:'adminEmail',label:'Admin email',type:'email',value:pick(request,'adminEmail')||'',required:true},
+        {type:'section',label:'Compliance'},
+        {key:'representativeAuthorityType',label:'Representative authority',type:'select',value:pick(request,'representativeAuthorityType')||'listed_on_registration',options:[{value:'listed_on_registration',label:'Listed on registration documents'},{value:'authorized_by_resolution',label:'Authorized by church resolution'}]},
+        {key:'representativeAuthorityConfirmed',label:'Authority confirmed',type:'checkbox',value:!!pick(request,'representativeAuthorityConfirmedAt')},
+        {key:'bankProofFreshnessConfirmed',label:'Bank proof reviewed and fresh',type:'checkbox',value:!!pick(request,'bankProofFreshnessConfirmedAt')}
+      ]
+    });
+    if(!payload) return;
+    await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id),{method:'PATCH',body:payload});
+    toast('Onboarding details saved');
+    await reloadSuperData();
+    await loadSuperOnboardingDetail(id);
+  }
+  async function verifyOnboardingBankAccount(id, bankAccountId){
+    if(!bankAccountId){ toast('Missing bank account ID'); return; }
+    await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/bank-accounts/'+encodeURIComponent(bankAccountId)+'/verify',{method:'POST',body:{}});
+    toast('Bank account verification refreshed');
+    await loadSuperOnboardingDetail(id);
+    await reloadSuperData();
+  }
+  async function pauseApprovedOnboardingChurch(id){
+    var request=await loadSuperOnboardingDetail(id);
+    var currentChurch=request.currentChurch&&typeof request.currentChurch==='object'?request.currentChurch:null;
+    var churchId=String(pick(request,'approvedChurchId')||(currentChurch&&currentChurch.id)||'').trim();
+    if(!churchId){ toast('This onboarding request is not linked to an approved church yet'); return; }
+    if(currentChurch&&currentChurch.active===false){ toast('Church is already paused'); return; }
+    var churchLabel=(currentChurch&&currentChurch.name)||onbName(request);
+    var ok=await actionModal({title:'Pause approved church',body:'Pause '+churchLabel+' while documents, bank proof, or payment setup are fixed?',okText:'Pause church',danger:true});
+    if(!ok) return;
+    await apiRequest('/api/super/churches/'+encodeURIComponent(churchId),{method:'PATCH',body:{active:false}});
+    if(request.currentPaystackStatus&&request.currentPaystackStatus.connected){
+      await apiRequest('/api/super/churches/'+encodeURIComponent(churchId)+'/paystack/disconnect',{method:'POST',body:{reason:'Paused from onboarding review until documents, bank proof, or Paystack setup are fixed.'}}).catch(function(err){ toast(err&&err.message?err.message:'Could not pause settlement'); });
+    }
+    toast('Church paused');
+    await reloadSuperData();
+    await loadSuperOnboardingDetail(id);
+  }
+  function findOnboardingForChurch(church, onboardingRes){
+    var rows=arrayOf(onboardingRes && (onboardingRes.requests||onboardingRes.rows||onboardingRes.onboarding)) || (Array.isArray(onboardingRes)?onboardingRes:[]);
+    var cid=churchId(church);
+    var join=String(pick(church,'joinCode','churchJoinCode')||'').trim().toLowerCase();
+    var name=churchName(church).toLowerCase();
+    var matched=null;
+    rows.forEach(function(row){
+      if(matched) return;
+      var approved=String(pick(row,'approvedChurchId','approved_church_id')||'').trim();
+      var requestedJoin=String(pick(row,'requestedJoinCode','requested_join_code')||'').trim().toLowerCase();
+      var rowName=onbName(row).toLowerCase();
+      if((cid && approved===cid) || (join && requestedJoin===join) || (name && rowName===name)){
+        matched=row;
+      }
+    });
+    return matched;
+  }
+  function renderDocumentCards(container, request, opts){
+    opts=opts||{};
+    if(!container) return;
+    clear(container);
+    var id=onbId(request);
+    if(!id){
+      container.appendChild(listItem('file-certificate','No onboarding documents linked','Open the Onboarding section if this church was not approved through the FICA flow yet.','-'));
+      return;
+    }
+    if(opts.summary!==false){
+      var head=make('div','review-grid');
+      head.appendChild(makeReviewCard('FICA record',[
+        ['Church', onbName(request)],
+        ['Status', onbStatus(request)],
+        ['Submitted', onbDate(request)],
+        ['Admin', onbContact(request)]
+      ]));
+      head.appendChild(makeReviewCard('Checks',[
+        ['Representative authority', pick(request,'representativeAuthorityType')?labelize(pick(request,'representativeAuthorityType')):'-'],
+        ['Authority confirmed', pick(request,'representativeAuthorityConfirmedAt')?formatDateShort(pick(request,'representativeAuthorityConfirmedAt')):'No'],
+        ['Bank proof freshness', pick(request,'bankProofFreshnessConfirmedAt')?formatDateShort(pick(request,'bankProofFreshnessConfirmedAt')):'Not confirmed']
+      ]));
+      container.appendChild(head);
+    }
+    var docs=make('div','doc-grid');
+    ONB_DOCS.forEach(function(doc){
+      var info=onbDocInfo(request,doc);
+      var card=make('div','doc-card');
+      var cardHead=make('div','doc-card-head');
+      var title=make('div');
+      title.appendChild(make('h4','',doc.label));
+      title.appendChild(make('p','',info.ready?(info.filename||doc.type)+' · '+(formatBytes(info.bytes)||info.mime||'uploaded'):'No uploaded file found'));
+      cardHead.appendChild(title);
+      cardHead.appendChild(statusChip(info.ready?'Uploaded':'Missing',info.ready?'ok':'pending'));
+      card.appendChild(cardHead);
+      var actions=make('div','doc-actions');
+      actions.appendChild(onbDocButton('Preview','doc-preview',id,doc.type,!info.ready));
+      actions.appendChild(onbDocButton('Download','doc-download',id,doc.type,!info.ready));
+      if(opts.allowReplace!==false) actions.appendChild(onbDocButton(info.ready?'Replace':'Upload','doc-replace',id,doc.type,false,'ghost'));
+      card.appendChild(actions);
+      docs.appendChild(card);
+    });
+    container.appendChild(docs);
+  }
+  function renderOnboardingDetailBox(detail){
+    var node=$('suOnboardingDetail'); if(!node) return; clear(node);
+    node.className='onboarding-review';
+    var request=(detail&&detail.request)||detail||{};
+    var id=onbId(request);
+    if(!id){ node.appendChild(listItem('file-certificate','Select an onboarding request','Documents and checks appear here','-')); return; }
+    var bankAccounts=arrayOf(request.bankAccounts);
+    var currentChurch=request.currentChurch&&typeof request.currentChurch==='object'?request.currentChurch:null;
+    var representativeAuthority=pick(request,'representativeAuthorityType')==='authorized_by_resolution'?'Authorized by church resolution':pick(request,'representativeAuthorityType')==='listed_on_registration'?'Listed on registration documents':'-';
+    var summary=make('div','review-grid');
+    summary.appendChild(makeReviewCard('Church',[
+      ['Name', currentChurch&&currentChurch.name?currentChurch.name:onbName(request)],
+      ['Join code', pick(request,'requestedJoinCode','requested_join_code')||'-'],
+      ['Status', onbStatus(request)],
+      ['Submitted', onbDate(request)],
+      ['Plan', pick(request,'subscriptionPlanLabel','subscriptionPlanCode')||'-'],
+      ['Church size', pick(request,'churchSizeCategoryLabel','churchSizeCategory')||'-']
+    ]));
+    summary.appendChild(makeReviewCard('Admin',[
+      ['Full name', pick(request,'adminFullName')||onbContact(request)],
+      ['Phone', pick(request,'adminPhone')||'-'],
+      ['Email', pick(request,'adminEmail')||'-'],
+      ['Email verified', pick(request,'adminEmailVerified')?'Yes':'No'],
+      ['Review note', pick(request,'verificationNote')||'-']
+    ]));
+    summary.appendChild(makeReviewCard('Compliance',[
+      ['Representative authority', representativeAuthority],
+      ['Authority confirmed', pick(request,'representativeAuthorityConfirmedAt')?formatDateShort(pick(request,'representativeAuthorityConfirmedAt')):'No'],
+      ['Bank accounts', bankAccounts.length?formatCount(bankAccounts.length):'-'],
+      ['Bank proof freshness', pick(request,'bankProofFreshnessConfirmedAt')?formatDateShort(pick(request,'bankProofFreshnessConfirmedAt')):'Not confirmed']
+    ]));
+    summary.appendChild(makeReviewCard('Live church',[
+      ['Current church', currentChurch&&currentChurch.name?currentChurch.name:'-'],
+      ['Current status', currentChurch?(currentChurch.active===false?'Paused':'Active'):'-'],
+      ['Approved church ID', pick(request,'approvedChurchId')||'-'],
+      ['Paystack', request.currentPaystackStatus&&request.currentPaystackStatus.connected?'Connected':'-']
+    ]));
+    if(bankAccounts.length){
+      var bankRows=bankAccounts.slice(0,5).map(function(acct,idx){
+        var parts=[
+          acct.bankName||'Bank',
+          acct.accountName||'',
+          acct.accountNumber?('•••• '+String(acct.accountNumber).slice(-4)):'',
+          acct.verificationStatus?labelize(acct.verificationStatus):''
+        ].filter(Boolean).join(' · ');
+        return ['Account '+(idx+1)+(acct.isPrimary?' (primary)':''), parts];
+      });
+      summary.appendChild(makeReviewCard('Settlement accounts',bankRows));
+    }
+    node.appendChild(summary);
+
+    var docsWrap=make('div','onboarding-review');
+    renderDocumentCards(docsWrap, request, { allowReplace:true, summary:false });
+    node.appendChild(docsWrap);
+
+    if(bankAccounts.length){
+      var bankActions=make('div','doc-actions');
+      bankAccounts.forEach(function(acct,idx){
+        var b=make('button','btn ghost',(acct.verificationStatus==='verified'?'Re-verify ':'Verify ')+'account '+(idx+1));
+        b.type='button';
+        b.setAttribute('data-super-onb-action','verify-onb-bank');
+        b.setAttribute('data-onb-id',id);
+        b.setAttribute('data-bank-id',String(acct.id||''));
+        b.disabled=!acct.id;
+        bankActions.appendChild(b);
+      });
+      node.appendChild(bankActions);
+    }
+
+    var statusLower=String(onbStatus(request)).toLowerCase();
+    var isPending=statusLower.indexOf('approv')<0 && statusLower.indexOf('reject')<0 && statusLower.indexOf('declin')<0;
+    var isApproved=statusLower.indexOf('approv')>=0;
+    var isRejected=statusLower.indexOf('reject')>=0 || statusLower.indexOf('declin')>=0;
+    var hasRepId=onbDocInfo(request,ONB_DOCS[2]).ready;
+    var hasAddress=onbDocInfo(request,ONB_DOCS[3]).ready;
+    var hasAuth=onbDocInfo(request,ONB_DOCS[4]).ready;
+    var hasBank=onbDocInfo(request,ONB_DOCS[1]).ready;
+    var authType=pick(request,'representativeAuthorityType');
+    var authorityReady=!!authType && !!pick(request,'representativeAuthorityConfirmedAt') && (authType!=='authorized_by_resolution'||hasAuth);
+    var bankFresh=!!pick(request,'bankProofFreshnessConfirmedAt');
+    var canApprove=isPending && !!pick(request,'adminEmailVerified') && hasRepId && hasAddress && authorityReady && (!bankAccounts.length || bankFresh);
+    var canPause=isApproved && !!(pick(request,'approvedChurchId')||(currentChurch&&currentChurch.id)) && (!currentChurch || currentChurch.active!==false);
+    var footer=make('div','doc-actions');
+    footer.appendChild(onbDocButton('Edit details','edit-detail',id,'',false,'ghost'));
+    footer.appendChild(onbDocButton(bankFresh?'Bank proof confirmed':'Confirm bank proof','confirm-bank',id,'',!(hasBank && bankAccounts.length && !bankFresh),'ghost'));
+    footer.appendChild(onbDocButton('Resend verification','resend',id,'',false,'ghost'));
+    footer.appendChild(onbDocButton('Approve','approve',id,'',!canApprove,'primary'));
+    footer.appendChild(onbDocButton('Reject','reject',id,'',!isPending,'ghost'));
+    footer.appendChild(onbDocButton(currentChurch&&currentChurch.active===false?'Church paused':'Pause church','pause-approved',id,'',!canPause,'ghost'));
+    footer.appendChild(onbDocButton('Delete rejected','delete',id,'',!isRejected,'ghost'));
+    node.appendChild(footer);
+  }
+  async function handleSuperOnboardingAction(btn){
+    var action=btn.getAttribute('data-super-onb-action');
+    var id=btn.getAttribute('data-onb-id');
+    var docType=btn.getAttribute('data-onb-doc');
+    var bankId=btn.getAttribute('data-bank-id');
+    var name=btn.getAttribute('data-onb-name')||'this request';
+    if(!id){ toast('Missing onboarding request ID'); return; }
+    try{
+      btn.disabled=true;
+      if(action==='view'){
+        await loadSuperOnboardingDetail(id);
+        toast('Loaded '+name);
+      } else if(action==='doc-preview'){
+        await previewOnboardingDocument(id,docType);
+      } else if(action==='doc-download'){
+        await downloadOnboardingDocument(id,docType);
+      } else if(action==='doc-replace'){
+        await replaceOnboardingDocument(id,docType);
+        await reloadSuperData();
+      } else if(action==='confirm-bank'){
+        await confirmOnboardingBankProof(id);
+        await reloadSuperData();
+      } else if(action==='edit-detail'){
+        await editOnboardingDetail(id);
+      } else if(action==='verify-onb-bank'){
+        await verifyOnboardingBankAccount(id,bankId);
+      } else if(action==='pause-approved'){
+        await pauseApprovedOnboardingChurch(id);
+      } else if(action==='resend'){
+        var ok=await actionModal({title:'Resend verification email',body:'Send a fresh onboarding verification email for '+name+'?',okText:'Send'});
+        if(!ok) return;
+        await apiRequest('/api/public/church-onboarding/'+encodeURIComponent(id)+'/resend-verification',{method:'POST',body:{}});
+        toast('Verification email sent');
+      } else if(action==='approve'){
+        var approve=await actionModal({title:'Approve onboarding',body:'Approve '+name+' and create/activate the church workspace?',okText:'Approve'});
+        if(!approve) return;
+        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{verificationNote:'Approved from Super Beta'}});
+        toast('Onboarding approved');
+        await reloadSuperData();
+        await loadSuperOnboardingDetail(id).catch(function(){});
+      } else if(action==='reject'){
+        var reason=await formModal({title:'Reject onboarding',detail:'Add the reason the church will see.',submitText:'Reject',danger:true,fields:[{key:'verificationNote',label:'Reason',type:'textarea',required:true,wide:true}]});
+        if(!reason) return;
+        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/reject',{method:'POST',body:{verificationNote:reason.verificationNote}});
+        toast('Onboarding rejected');
+        await reloadSuperData();
+        await loadSuperOnboardingDetail(id).catch(function(){});
+      } else if(action==='delete'){
+        var yes=await actionModal({title:'Delete rejected request',body:'Delete rejected onboarding request for '+name+'?',okText:'Delete',danger:true});
+        if(!yes) return;
+        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'?confirm='+encodeURIComponent(id),{method:'DELETE'});
+        toast('Onboarding request deleted');
+        await reloadSuperData();
+      }
+    }catch(err){
+      toast(err&&err.message?err.message:'Onboarding action failed');
+    }finally{
+      btn.disabled=false;
+    }
+  }
+
+  function aggregateProviders(providerPayouts){
+    var by={};
+    arrayOf(providerPayouts).forEach(function(r){
+      var p=labelize(pick(r,'provider'),'Manual')||'Manual';
+      if(!by[p]) by[p]={ churches:0, payable:0 };
+      by[p].payable += Number(pick(r,'churchPayableAmount','grossAmount','amount'))||0;
+      by[p].churches += 1;
+    });
+    return by;
+  }
+  function flattenAnomalies(anomaliesRes){
+    if(Array.isArray(anomaliesRes)) return anomaliesRes;
+    return []
+      .concat(arrayOf(anomaliesRes && anomaliesRes.anomalies))
+      .concat(arrayOf(anomaliesRes && anomaliesRes.rows))
+      .concat(arrayOf(anomaliesRes && anomaliesRes.incidents))
+      .concat(arrayOf(anomaliesRes && anomaliesRes.overdue).map(function(x){ x._issue='Payout overdue'; return x; }))
+      .concat(arrayOf(anomaliesRes && anomaliesRes.failed).map(function(x){ x._issue='Payout failed'; return x; }))
+      .concat(arrayOf(anomaliesRes && anomaliesRes.drift).map(function(x){ x._issue='Payout drift'; return x; }));
+  }
+  function deriveMonthlyTrend(recentTransactions, fallbackCurrent){
+    var now=new Date();
+    var buckets=[];
+    for(var i=5;i>=0;i--){
+      var d=new Date(now.getFullYear(), now.getMonth()-i, 1);
+      var key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      buckets.push({ key:key, label:d.toLocaleDateString('en-ZA',{month:'short',timeZone:'Africa/Johannesburg'}), value:0 });
+    }
+    var byKey={}; buckets.forEach(function(b){ byKey[b.key]=b; });
+    arrayOf(recentTransactions).forEach(function(t){
+      var d=new Date(pick(t,'createdAt','created_at','paidAt','paid_at','paymentDate','date','updatedAt','updated_at'));
+      if(String(d)==='Invalid Date') return;
+      var key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      if(!byKey[key]) return;
+      var fee=numberOrNull(pick(t,'platformFeeAmount','platform_fee_amount','platformFee','platform_fee','platformFeeTotal','platform_fee_total','superadminCut','superadmin_cut','superadminCutAmount','feeAmount','fee_amount','applicationFee','serviceFee','fee','fees'));
+      if(fee===null){
+        var gross=numberOrNull(amountValue(t));
+        fee=gross===null?0:gross*0.0125;
+      }
+      byKey[key].value += Number(fee)||0;
+    });
+    var hasAny=buckets.some(function(b){ return Math.abs(Number(b.value)||0)>0; });
+    var fallback=numberOrNull(fallbackCurrent);
+    if(!hasAny && fallback!==null){
+      buckets[buckets.length-1].value=fallback;
+    }
+    return buckets;
+  }
+  function renderPulse(summaryRes, churchesRes, onboardingRes, anomaliesRes, transactionsRes, payoutsRes){
+    var s = (summaryRes && summaryRes.summary) || {};
+    var providerPayouts = (summaryRes && summaryRes.providerPayouts) || [];
+    var recent = (summaryRes && summaryRes.recentTransactions) || [];
+    var txRows = arrayOf(transactionsRes && (transactionsRes.transactions||transactionsRes.rows));
+    if(!txRows.length) txRows=recent;
+    var churches = arrayOf(churchesRes && (churchesRes.churches||churchesRes.rows));
+    var meta = (churchesRes && churchesRes.meta) || {};
+    var onboarding = arrayOf(onboardingRes && (onboardingRes.requests||onboardingRes.rows||onboardingRes.onboarding)) || (Array.isArray(onboardingRes)?onboardingRes:[]);
+    var anomalies = flattenAnomalies(anomaliesRes);
+
+    var income = pick(s,'monthFeeTotal','monthSuperadminCutTotal','totalFeesCollected');
+    setText('suIncome', income!==null ? formatMoney(income) : '—');
+    var payoutsDue = pick(s,'providerPayoutNetPayable','payoutsDue');
+    setText('suPayoutsDue', payoutsDue!==null ? formatMoney(payoutsDue) : '—');
+    var churchCount = pick(s,'activeChurches'); if(churchCount===null) churchCount=pick(meta,'count'); if(churchCount===null) churchCount=churches.length;
+    setText('suChurches', formatCount(churchCount));
+    setText('suAlerts', formatCount(anomalies.length));
+    setText('suAlertsMeta', anomalies.length ? 'Review' : 'Clear');
+
+    var pendingFica = onboarding.filter(isPendingOnb);
+    fillList('suFicaQueue', pendingFica.slice(0,6), function(r){ return listItem('building', onbName(r), onbStatus(r), 'Review'); }, 'No FICA reviews pending');
+    fillList('suNewChurches', churches.slice(0,6), function(r){ return listItem('building-church', churchName(r), churchPlan(r)+' plan', churchState(r)); }, 'No churches yet');
+
+    var attn = $('suAttention'); clear(attn);
+    if(anomalies.length){ anomalies.slice(0,6).forEach(function(a){ attn.appendChild(listItem('alert-triangle', String(pick(a,'title','churchName','reason','message')||'Payout anomaly'), String(pick(a,'detail','provider','status')||'Needs review'), 'High')); }); }
+    else { attn.appendChild(listItem('circle-check','No anomalies','Payouts look healthy','OK')); }
+
+    var byProv = aggregateProviders(providerPayouts);
+    var provKeys = Object.keys(byProv);
+    var pbody=$('suProviderBody'); clear(pbody);
+    if(!provKeys.length){ emptyRow(pbody,4,'No payouts yet'); }
+    else { provKeys.forEach(function(k){ var tr=document.createElement('tr'); tr.appendChild(cell(k)); tr.appendChild(cell(formatCount(byProv[k].churches),'r')); tr.appendChild(cell(formatMoney(byProv[k].payable),'r')); var td=document.createElement('td'); td.className='r'; td.appendChild(statusChip('On track','ok')); tr.appendChild(td); pbody.appendChild(tr); }); }
+    if(provKeys.length){ hbar('suProviderChart', provKeys, provKeys.map(function(k){ return byProv[k].payable; }), moneyAxis); } else { destroyChart('suProviderChart'); }
+
+    var trend = arrayOf(pick(s,'monthlyTrend','incomeTrend','companyIncomeTrend'));
+    if(trend.length<2) trend = deriveMonthlyTrend(txRows, income);
+    if(trend.length>=2){ setText('suTrendSub','Platform fees · last '+trend.length+' months'); line('suTrendChart', trend.map(function(t){return String(pick(t,'label','month')||'');}), trend.map(function(t){return Number(pick(t,'value','amount'))||0;}), moneyAxis); }
+    else { setText('suTrendSub','Not enough history yet'); destroyChart('suTrendChart'); }
+
+    var churchTotal = Number(churchCount)||0;
+    var clearCount = Math.max(0, churchTotal - anomalies.length);
+    donut('suHealthDonut', [clearCount, anomalies.length], [T1, CO]);
+    setText('suHealthValue', formatCount(anomalies.length));
+    setText('suHealthLabel', anomalies.length===1 ? 'alert' : 'alerts');
+    var legend=$('suHealthLegend'); if(legend){ clear(legend); [['Clear',T1,clearCount],['Anomalies',CO,anomalies.length]].forEach(function(r){ var s=make('span'); var i=make('i'); i.style.background=r[1]; s.appendChild(i); s.appendChild(document.createTextNode(r[0]+' · '+formatCount(r[2]))); legend.appendChild(s); }); }
+  }
+
+  function renderMoney(summaryRes, payoutsRes, fundsRes, transactionsRes){
+    var s=(summaryRes&&summaryRes.summary)||{};
+    setText('suGross', formatMoney(pick(s,'totalProcessed','monthTotal')||0));
+    setText('suFee', formatMoney(pick(s,'totalFeesCollected','monthFeeTotal')||0));
+    setText('suCut', formatMoney(pick(s,'totalSuperadminCut','monthSuperadminCutTotal')||0));
+    setText('suFailed', formatCount(pick(s,'failedPayments')||0));
+
+    var payouts=arrayOf(payoutsRes && (payoutsRes.payouts||payoutsRes.rows));
+    live.platformPayouts=payouts;
+    live.platformPayoutOffset=0;
+    renderPlatformPayoutPreview();
+
+    var tx=arrayOf(transactionsRes && (transactionsRes.transactions||transactionsRes.rows));
+    if(!tx.length) tx=arrayOf(summaryRes && summaryRes.recentTransactions);
+    live.platformTransactions=tx;
+    live.platformTxOffset=0;
+    renderPlatformTransactionPreview();
+
+    var funds=arrayOf(fundsRes && (fundsRes.funds||fundsRes.rows));
+    var fbody=$('suFundsBody'); clear(fbody);
+    if(!funds.length){ emptyRow(fbody,3,'No funds yet'); }
+    else { funds.slice(0,40).forEach(function(f){ var tr=document.createElement('tr'); tr.appendChild(cell(String(pick(f,'name','fundName','title')||'Fund'))); tr.appendChild(cell(String(pick(f,'code','fundCode')||'-'))); var td=document.createElement('td'); td.className='r'; var active=pick(f,'active','isActive'); td.appendChild(statusChip(active===false?'Inactive':'Active', active===false?'paused':'ok')); tr.appendChild(td); fbody.appendChild(tr); }); }
+  }
+
+  function renderChurches(churchesRes, onboardingRes, membersRes){
+    var churches=arrayOf(churchesRes && (churchesRes.churches||churchesRes.rows));
+    live.churches=churches;
+    syncChurchFilterOptions();
+    var meta=(churchesRes&&churchesRes.meta)||{};
+    setText('suChurchCount', formatCount(pick(meta,'count')!==null?pick(meta,'count'):churches.length)+' total');
+    var dbody=$('suDirectoryBody'); clear(dbody);
+    if(!churches.length){ emptyRow(dbody,6,'No churches yet'); }
+    else { churches.forEach(function(c){
+      var id=churchId(c), active=pick(c,'active','isActive')!==false, growth=churchGrowthState(c);
+      var tr=document.createElement('tr'); tr.appendChild(cell(churchName(c))); tr.appendChild(cell(churchPlan(c))); tr.appendChild(cell(churchMembers(c),'r')); tr.appendChild(cell(churchPayments(c),'r'));
+      var stateTd=document.createElement('td'); stateTd.className='r'; stateTd.appendChild(statusChip(churchState(c), churchState(c))); tr.appendChild(stateTd);
+      var actionTd=document.createElement('td'); actionTd.className='r';
+      var wrap=make('div','page-table-actions');
+      wrap.appendChild(churchActionButton('Open','open',id,'ghost'));
+      if(growth!=='ACTIVE' && growth!=='TRIALING' && growth!=='TRIAL') wrap.appendChild(churchActionButton('Activate Growth','activate-growth',id,'ghost'));
+      wrap.appendChild(churchActionButton(active?'Pause':'Enable','toggle-active',id,active?'ghost':'primary'));
+      wrap.appendChild(churchActionButton('Delete','delete',id,'ghost'));
+      actionTd.appendChild(wrap); tr.appendChild(actionTd); dbody.appendChild(tr);
+    }); }
+
+    var onboarding=arrayOf(onboardingRes && (onboardingRes.requests||onboardingRes.rows||onboardingRes.onboarding)) || (Array.isArray(onboardingRes)?onboardingRes:[]);
+    var obody=$('suOnboardingBody'); clear(obody);
+    if(!onboarding.length){ emptyRow(obody,6,'No onboarding requests yet'); }
+    else { onboarding.forEach(function(r){
+      var id=onbId(r), status=onbStatus(r), lowered=String(status).toLowerCase();
+      var tr=document.createElement('tr'); tr.appendChild(cell(onbName(r))); tr.appendChild(cell(onbContact(r))); tr.appendChild(cell(onbDate(r)));
+      tr.appendChild(cell(onbDocsMini(r),'r'));
+      var td=document.createElement('td'); td.className='r'; td.appendChild(statusChip(status, status)); tr.appendChild(td);
+      var actionTd=document.createElement('td'); actionTd.className='r'; var wrap=make('div','page-table-actions');
+      [['View','view','ghost'],['Resend','resend','ghost']].forEach(function(a){ var b=make('button','btn '+a[2],a[0]); b.type='button'; b.setAttribute('data-super-onb-action',a[1]); b.setAttribute('data-onb-id',id); b.setAttribute('data-onb-name',onbName(r)); wrap.appendChild(b); });
+      if(lowered.indexOf('approv')<0){ var approve=make('button','btn primary','Approve'); approve.type='button'; approve.setAttribute('data-super-onb-action','approve'); approve.setAttribute('data-onb-id',id); approve.setAttribute('data-onb-name',onbName(r)); wrap.appendChild(approve); }
+      if(lowered.indexOf('reject')<0 && lowered.indexOf('declin')<0){ var reject=make('button','btn ghost','Reject'); reject.type='button'; reject.setAttribute('data-super-onb-action','reject'); reject.setAttribute('data-onb-id',id); reject.setAttribute('data-onb-name',onbName(r)); wrap.appendChild(reject); }
+      if(lowered.indexOf('reject')>=0 || lowered.indexOf('declin')>=0){ var del=make('button','btn ghost','Delete'); del.type='button'; del.setAttribute('data-super-onb-action','delete'); del.setAttribute('data-onb-id',id); del.setAttribute('data-onb-name',onbName(r)); wrap.appendChild(del); }
+      actionTd.appendChild(wrap); tr.appendChild(actionTd); obody.appendChild(tr);
+    }); }
+
+    var members=arrayOf(membersRes && (membersRes.members||membersRes.rows));
+    var mbody=$('suMembersBody'); clear(mbody);
+    if(!members.length){ emptyRow(mbody,4,'No members loaded'); }
+    else { members.slice(0,80).forEach(function(m){ var tr=document.createElement('tr'); tr.appendChild(cell(String(pick(m,'fullName','name','email','phone')||'Member'))); tr.appendChild(cell(String(pick(m,'churchName','church_name')||'-'))); tr.appendChild(cell(labelize(pick(m,'role','type'),'Member'))); tr.appendChild(cell(formatDateShort(pick(m,'lastActiveAt','lastSeenAt','createdAt')),'r')); mbody.appendChild(tr); }); }
+  }
+
+  function renderGrowth(analyticsRes, bookingsRes, jobsRes, projectsRes){
+    var a=analyticsRes||{}; var ov=a.overview||a;
+    setText('suVisitors', formatCount(pick(ov,'visitors','siteVisitors','uniqueVisitors','sessions')||0));
+    var bookings=arrayOf(bookingsRes && (bookingsRes.bookings||bookingsRes.rows||bookingsRes.demos)) || (Array.isArray(bookingsRes)?bookingsRes:[]);
+    setText('suBookings', formatCount(bookings.length));
+    setText('suLeads', formatCount(pick(ov,'leads','leadCount')||bookings.length));
+    var jobs=arrayOf(jobsRes && (jobsRes.jobs||jobsRes.rows)) || (Array.isArray(jobsRes)?jobsRes:[]);
+    var jobsMeta=(jobsRes&&jobsRes.meta)||{};
+    setText('suRoles', formatCount(pick(jobsMeta,'count')!==null?pick(jobsMeta,'count'):jobs.length));
+    fillList('suBookingsList', bookings.slice(0,10), function(b){ return listItem('phone-call', String(pick(b,'churchName','name','contactName','email')||'Lead'), String(pick(b,'note','message','status')||'Demo booking'), formatDateShort(pick(b,'scheduledAt','createdAt','date'))); }, 'No demo bookings yet');
+    renderJobs(jobsRes);
+    renderProjects(projectsRes);
+  }
+
+  function renderAdmin(settingsRes, legalRes, auditRes){
+    var settings=(settingsRes&&settingsRes.settings)||{};
+    var rate=settings.rateLimits||{};
+    var analytics=settings.analytics||{};
+    var webhooks=settings.webhooks||{};
+    var tiers=arrayOf(settings.platformTiers);
+    var settingsRows=[
+      { icon:'server', title:'Environment', sub:String(settings.environment||'-'), meta:settings.maintenanceMode?'Maintenance':'Live' },
+      { icon:'shield-lock', title:'Rate limits', sub:'Global '+(rate.globalMax||'-')+' / '+(rate.globalWindowMs||'-')+'ms', meta:'Auth '+(rate.authMax||'-') },
+      { icon:'chart-bar', title:'Analytics', sub:analytics.configured?'Google Analytics configured':'Analytics not configured', meta:String(analytics.measurementId||'') },
+    ].concat(tiers.slice(0,6).map(function(t){ return { icon:'percentage', title:String(t.label||t.code||'Tier'), sub:String(t.feeDisplay||t.summary||'Fee tier'), meta:String(t.code||'') }; }));
+    fillList('suSettingsList', settingsRows, function(r){ return listItem(r.icon, r.title, r.sub, r.meta); }, 'Settings unavailable for this role');
+
+    var docs=arrayOf(legalRes && (legalRes.documents||legalRes.rows));
+    live.legalDocuments=docs;
+    var legalNode=$('suLegalList'); clear(legalNode);
+    if(!docs.length){
+      legalNode.appendChild(listItem('file-text','Legal documents unavailable for this role',live.signedOut?'Sign in to load':'Owner-only editing is available when permitted','-'));
+    } else {
+      docs.forEach(function(d){
+        var item=listItem('file-text', String(pick(d,'title','key')||'Document'), 'v'+String(pick(d,'version')||'1')+' · '+String(pick(d,'updatedBy')||'system'), formatDateShort(pick(d,'updatedAt')));
+        var btn=actionButton('Edit', {'data-super-legal-action':'edit','data-doc-key':String(pick(d,'key')||'')}, 'ghost');
+        btn.disabled=!isSuperOwner();
+        item.appendChild(btn);
+        legalNode.appendChild(item);
+      });
+    }
+
+    var providerRows=[
+      { title:'Payment webhook', sub:webhooks.paymentNotifyUrl||webhooks.providerNotifyUrl?'Configured':'Not configured', meta:webhooks.paymentNotifyUrl?'Paystack':'-' },
+      { title:'Provider callback', sub:webhooks.providerNotifyUrl?'Configured':'Not configured', meta:webhooks.providerNotifyUrl?'Live':'-' },
+      { title:'Legacy PayFast', sub:webhooks.payfastNotifyUrl?'Configured':'Not configured', meta:webhooks.payfastNotifyUrl?'Live':'-' }
+    ];
+    fillList('suProvidersList', providerRows, function(r){ return listItem('plug', r.title, r.sub, r.meta); }, 'No provider settings loaded');
+
+    var logs=arrayOf(auditRes && (auditRes.logs||auditRes.rows));
+    fillList('suAuditList', logs.slice(0,80), function(l){ return listItem('history', String(pick(l,'action','targetType')||'Audit event'), String(pick(l,'churchName','churchId','targetId')||'Platform')+' · '+String(pick(l,'actor','actorEmail')||'system'), formatDateShort(pick(l,'createdAt'))); }, 'No audit logs available');
+  }
+
+  function closeChurchDetail(){
+    var panel=$('suChurchDetailPanel');
+    if(panel) panel.hidden=true;
+    if(live.detailFocusRelease){ live.detailFocusRelease(); live.detailFocusRelease=null; }
+    live.detailChurchId='';
+    live.detailChurch=null;
+    live.detailRaw=null;
+    live.detailTransactions=[];
+  }
+  function platformPayoutRow(p){
+    var tr=document.createElement('tr');
+    tr.appendChild(cell(String(pick(p,'churchName','church_name','name')||'Church')));
+    tr.appendChild(cell(labelize(pick(p,'provider','channel'),'Paystack')));
+    tr.appendChild(cell(formatMoney(payoutAmountValue(p)),'r'));
+    var td=document.createElement('td');
+    td.className='r';
+    td.appendChild(statusChip(labelize(pick(p,'status','state'),'Pending'), pick(p,'status','state')));
+    tr.appendChild(td);
+    return tr;
+  }
+  function previewOffset(offset, length, limit){
+    offset=Math.max(0,Number(offset||0)||0);
+    limit=limit||8;
+    if(length<=limit) return 0;
+    return Math.min(offset, Math.max(0, length - (length % limit || limit)));
+  }
+  function updatePreviewPager(prevId,nextId,offset,length,limit){
+    var prev=$(prevId), next=$(nextId);
+    limit=limit||8;
+    if(prev) prev.disabled=offset<=0 || !length;
+    if(next) next.disabled=(offset+limit)>=length || !length;
+  }
+  function renderPlatformPayoutRows(body, payouts, limit, offset){
+    clear(body);
+    payouts=arrayOf(payouts);
+    if(!payouts.length){ emptyRow(body,4,'No payouts loaded'); return; }
+    offset=previewOffset(offset,payouts.length,limit);
+    payouts.slice(offset, limit ? offset+limit : payouts.length).forEach(function(p){ body.appendChild(platformPayoutRow(p)); });
+  }
+  function renderPlatformPayoutPreview(offset){
+    var payouts=arrayOf(live.platformPayouts);
+    var limit=8;
+    live.platformPayoutOffset=previewOffset(typeof offset==='undefined'?live.platformPayoutOffset:offset,payouts.length,limit);
+    renderPlatformPayoutRows($('suPayoutsBody'), payouts, limit, live.platformPayoutOffset);
+    if(payouts.length){
+      setText('suPayoutsMeta','Showing '+formatCount(live.platformPayoutOffset+1)+'-'+formatCount(Math.min(live.platformPayoutOffset+limit,payouts.length))+' of '+formatCount(payouts.length)+' loaded');
+    } else {
+      setText('suPayoutsMeta','No payouts loaded');
+    }
+    updatePreviewPager('suPayoutsPrev','suPayoutsNext',live.platformPayoutOffset,payouts.length,limit);
+  }
+  async function openSuperPayoutsPage(startOffset){
+    var limit=50;
+    var offset=Math.max(0,Number(startOffset||0)||0);
+    var previousOverflow=document.body.style.overflow;
+    var panel=make('section','beta-full-panel beta-form-panel');
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    var shell=make('div','beta-full-shell');
+    var head=make('div','card beta-full-head');
+    var pageHead=make('div','page-head');
+    var titleWrap=make('div','beta-full-title');
+    var title=make('h2','','Church payouts');
+    title.id='betaSuperPayoutsTitle';
+    titleWrap.appendChild(title);
+    var meta=make('p','','Loading payouts');
+    titleWrap.appendChild(meta);
+    var actions=make('div','beta-full-actions');
+    var prev=make('button','btn ghost','Previous'); prev.type='button';
+    var next=make('button','btn ghost','Next'); next.type='button';
+    var refresh=make('button','btn ghost','Refresh'); refresh.type='button';
+    var close=make('button','btn primary','Close'); close.type='button';
+    actions.appendChild(prev); actions.appendChild(next); actions.appendChild(refresh); actions.appendChild(close);
+    pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
+    var card=make('div','card full-table-card');
+    var scroll=make('div','full-table-scroll');
+    var table=document.createElement('table');
+    table.innerHTML='<thead><tr><th>Church</th><th>Provider</th><th class="r">Amount</th><th class="r">Status</th></tr></thead>';
+    var body=document.createElement('tbody');
+    table.appendChild(body);
+    scroll.appendChild(table);
+    card.appendChild(scroll);
+    shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
+    document.body.style.overflow='hidden';
+    var releaseFocus=activateDialog(panel,done);
+    function done(){
+      document.body.style.overflow=previousOverflow;
+      if(panel.parentNode) panel.parentNode.removeChild(panel);
+      if(releaseFocus){ releaseFocus(); releaseFocus=null; }
+    }
+    async function loadPage(nextOffset){
+      offset=Math.max(0,Number(nextOffset||0)||0);
+      prev.disabled=true; next.disabled=true; refresh.disabled=true;
+      clear(body); emptyRow(body,4,'Loading payouts');
+      meta.textContent='Loading payouts';
+      var search=currentSearch();
+      var searchSuffix=search ? '&churchSearch='+encodeURIComponent(search) : '';
+      var res=await apiRequest('/api/super/payouts?limit='+encodeURIComponent(limit)+'&offset='+encodeURIComponent(offset)+searchSuffix);
+      var payouts=arrayOf(res && (res.payouts||res.rows));
+      clear(body);
+      if(!payouts.length){
+        emptyRow(body,4,offset>0?'No more payouts':'No payouts loaded');
+        meta.textContent=offset>0?'No more payouts':'No payouts loaded';
+      } else {
+        payouts.forEach(function(p){ body.appendChild(platformPayoutRow(p)); });
+        meta.textContent='Showing '+formatCount(offset+1)+'-'+formatCount(offset+payouts.length);
+      }
+      prev.disabled=offset<=0;
+      next.disabled=payouts.length<limit;
+      refresh.disabled=false;
+      scroll.scrollTop=0;
+    }
+    prev.addEventListener('click',function(){ loadPage(offset-limit).catch(function(err){ toast(err&&err.message?err.message:'Could not load previous payouts'); }); });
+    next.addEventListener('click',function(){ loadPage(offset+limit).catch(function(err){ toast(err&&err.message?err.message:'Could not load more payouts'); }); });
+    refresh.addEventListener('click',function(){ loadPage(offset).catch(function(err){ toast(err&&err.message?err.message:'Could not refresh payouts'); }); });
+    close.addEventListener('click',done);
+    await loadPage(offset);
+  }
+  function platformTransactionRow(t){
+    var tr=document.createElement('tr');
+    tr.appendChild(cell(String(pick(t,'churchName','church_name')||'Church')));
+    tr.appendChild(cell(String(pick(t,'memberName','giverName','donorName','payerName','customerName')||'Giving')));
+    tr.appendChild(cell(labelize(pick(t,'provider','channel','paymentMethod'),'Method')));
+    tr.appendChild(cell(formatMoney(amountValue(t)),'r'));
+    var td=document.createElement('td');
+    td.className='r';
+    td.appendChild(statusChip(labelize(pick(t,'status','state'),'Paid'), pick(t,'status','state')));
+    tr.appendChild(td);
+    var actionTd=document.createElement('td');
+    actionTd.className='r';
+    var txId=String(pick(t,'id','transactionId')||'');
+    var refund=make('button','btn ghost','Refund');
+    refund.type='button';
+    refund.setAttribute('data-super-refund-id',txId);
+    refund.disabled=!txId;
+    actionTd.appendChild(refund);
+    tr.appendChild(actionTd);
+    return tr;
+  }
+  function renderPlatformTransactionRows(body, transactions, limit, offset){
+    clear(body);
+    transactions=arrayOf(transactions);
+    if(!transactions.length){ emptyRow(body,6,'No transactions loaded'); return; }
+    offset=previewOffset(offset,transactions.length,limit);
+    transactions.slice(offset, limit ? offset+limit : transactions.length).forEach(function(t){ body.appendChild(platformTransactionRow(t)); });
+  }
+  function renderPlatformTransactionPreview(offset){
+    var transactions=arrayOf(live.platformTransactions);
+    var limit=8;
+    live.platformTxOffset=previewOffset(typeof offset==='undefined'?live.platformTxOffset:offset,transactions.length,limit);
+    renderPlatformTransactionRows($('suTxBody'), transactions, limit, live.platformTxOffset);
+    if(transactions.length){
+      setText('suTxMeta','Showing '+formatCount(live.platformTxOffset+1)+'-'+formatCount(Math.min(live.platformTxOffset+limit,transactions.length))+' of '+formatCount(transactions.length)+' loaded');
+    } else {
+      setText('suTxMeta','No transactions loaded');
+    }
+    updatePreviewPager('suTxPrev','suTxNext',live.platformTxOffset,transactions.length,limit);
+  }
+  async function refundSuperTransaction(transactionId, button){
+    transactionId=String(transactionId||'').trim();
+    if(!transactionId){ toast('No transaction selected'); return; }
+    var reason=await actionModal({
+      title:'Refund transaction',
+      body:'Submit a live provider refund for this transaction. Support users can only request review from the support portal.',
+      input:true,
+      required:true,
+      inputLabel:'Refund reason',
+      placeholder:'Giver requested refund',
+      okText:'Submit refund',
+      danger:true
+    });
+    if(reason===null) return;
+    if(button) button.disabled=true;
+    try{
+      var data=await apiRequest('/api/super/transactions/'+encodeURIComponent(transactionId)+'/refund', { method:'POST', body:{ reason:String(reason||'').trim() } });
+      var refund=data && data.refund || {};
+      if(data && data.manualFollowUp) toast('Refund needs manual provider follow-up.');
+      else if(refund && refund.skipped) toast('Refund already recorded for this transaction.');
+      else toast('Refund submitted.');
+      reloadSuperData();
+    }catch(err){
+      toast(err&&err.message?err.message:'Could not submit refund');
+    }finally{
+      if(button) button.disabled=false;
+    }
+  }
+  async function openSuperTransactionsPage(startOffset){
+    var limit=50;
+    var offset=Math.max(0,Number(startOffset||0)||0);
+    var previousOverflow=document.body.style.overflow;
+    var panel=make('section','beta-full-panel beta-form-panel');
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-labelledby','betaSuperTransactionsTitle');
+    var shell=make('div','beta-full-shell');
+    var head=make('div','card beta-full-head');
+    var pageHead=make('div','page-head');
+    var titleWrap=make('div','beta-full-title');
+    var title=make('h2','','Platform transactions');
+    title.id='betaSuperTransactionsTitle';
+    titleWrap.appendChild(title);
+    var meta=make('p','','Loading transactions');
+    titleWrap.appendChild(meta);
+    var actions=make('div','beta-full-actions');
+    var prev=make('button','btn ghost','Previous'); prev.type='button';
+    var next=make('button','btn ghost','Next'); next.type='button';
+    var refresh=make('button','btn ghost','Refresh'); refresh.type='button';
+    var close=make('button','btn primary','Close'); close.type='button';
+    actions.appendChild(prev); actions.appendChild(next); actions.appendChild(refresh); actions.appendChild(close);
+    pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
+    var card=make('div','card full-table-card');
+    var scroll=make('div','full-table-scroll');
+    var table=document.createElement('table');
+    table.innerHTML='<thead><tr><th>Church</th><th>Giver</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th><th class="r">Actions</th></tr></thead>';
+    var body=document.createElement('tbody');
+    table.appendChild(body);
+    scroll.appendChild(table);
+    card.appendChild(scroll);
+    shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
+    document.body.style.overflow='hidden';
+    var releaseFocus=activateDialog(panel,done);
+    function done(){
+      document.body.style.overflow=previousOverflow;
+      if(panel.parentNode) panel.parentNode.removeChild(panel);
+      if(releaseFocus){ releaseFocus(); releaseFocus=null; }
+    }
+    async function loadPage(nextOffset){
+      offset=Math.max(0,Number(nextOffset||0)||0);
+      prev.disabled=true; next.disabled=true; refresh.disabled=true;
+      clear(body); emptyRow(body,6,'Loading transactions');
+      meta.textContent='Loading transactions';
+      var search=currentSearch();
+      var searchSuffix=search ? '&search='+encodeURIComponent(search) : '';
+      var res=await apiRequest('/api/super/transactions?limit='+encodeURIComponent(limit)+'&offset='+encodeURIComponent(offset)+'&status=ALL'+searchSuffix);
+      var transactions=arrayOf(res && (res.transactions||res.rows));
+      clear(body);
+      if(!transactions.length){
+        emptyRow(body,6,offset>0?'No more transactions':'No transactions loaded');
+        meta.textContent=offset>0?'No more transactions':'No transactions loaded';
+      } else {
+        transactions.forEach(function(t){ body.appendChild(platformTransactionRow(t)); });
+        meta.textContent='Showing '+formatCount(offset+1)+'-'+formatCount(offset+transactions.length);
+      }
+      prev.disabled=offset<=0;
+      next.disabled=transactions.length<limit;
+      refresh.disabled=false;
+      scroll.scrollTop=0;
+    }
+    prev.addEventListener('click',function(){ loadPage(offset-limit).catch(function(err){ toast(err&&err.message?err.message:'Could not load previous transactions'); }); });
+    next.addEventListener('click',function(){ loadPage(offset+limit).catch(function(err){ toast(err&&err.message?err.message:'Could not load more transactions'); }); });
+    refresh.addEventListener('click',function(){ loadPage(offset).catch(function(err){ toast(err&&err.message?err.message:'Could not refresh transactions'); }); });
+    close.addEventListener('click',done);
+    await loadPage(offset);
+  }
+  function transactionRow(t){
+    var tr=document.createElement('tr');
+    tr.appendChild(cell(String(pick(t,'memberName','giverName','donorName','payerName','customerName')||'Giving')));
+    tr.appendChild(cell(String(pick(t,'fundName','fundCode','fund')||'-')));
+    tr.appendChild(cell(labelize(pick(t,'provider','channel','paymentMethod'),'Method')));
+    tr.appendChild(cell(formatMoney(amountValue(t)),'r'));
+    var td=document.createElement('td');
+    td.className='r';
+    td.appendChild(statusChip(labelize(pick(t,'status','state'),'Paid'), pick(t,'status','state')));
+    tr.appendChild(td);
+    var actionTd=document.createElement('td');
+    actionTd.className='r';
+    var txId=String(pick(t,'id','transactionId')||'');
+    var refund=make('button','btn ghost','Refund');
+    refund.type='button';
+    refund.setAttribute('data-super-refund-id',txId);
+    refund.disabled=!txId;
+    actionTd.appendChild(refund);
+    tr.appendChild(actionTd);
+    return tr;
+  }
+  function renderTransactionRows(body, transactions, limit, offset){
+    clear(body);
+    transactions=arrayOf(transactions);
+    if(!transactions.length){ emptyRow(body,6,'No transactions loaded'); return; }
+    offset=previewOffset(offset,transactions.length,limit);
+    var rows=limit ? transactions.slice(offset,offset+limit) : transactions;
+    rows.forEach(function(t){ body.appendChild(transactionRow(t)); });
+  }
+  function renderDetailTransactionPreview(offset){
+    var transactions=arrayOf(live.detailTransactions);
+    var limit=8;
+    live.detailTxOffset=previewOffset(typeof offset==='undefined'?live.detailTxOffset:offset,transactions.length,limit);
+    renderTransactionRows($('suDetailTxBody'), transactions, limit, live.detailTxOffset);
+    if(transactions.length){
+      setText('suDetailTxMeta','Showing '+formatCount(live.detailTxOffset+1)+'-'+formatCount(Math.min(live.detailTxOffset+limit,transactions.length))+' of '+formatCount(transactions.length)+' loaded');
+    } else {
+      setText('suDetailTxMeta','No transactions loaded');
+    }
+    updatePreviewPager('suDetailTxPrev','suDetailTxNext',live.detailTxOffset,transactions.length,limit);
+  }
+  async function openChurchTransactionsPage(startOffset){
+    var church=detailChurch();
+    var id=live.detailChurchId || String(pick(church,'id','churchId')||'');
+    if(!id){ toast('Open a church before viewing transactions'); return; }
+    var limit=50;
+    var offset=Math.max(0,Number(startOffset||0)||0);
+    var previousOverflow=document.body.style.overflow;
+    var panel=make('section','beta-full-panel beta-form-panel');
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-labelledby','betaChurchTransactionsTitle');
+    var shell=make('div','beta-full-shell');
+    var head=make('div','card beta-full-head');
+    var pageHead=make('div','page-head');
+    var titleWrap=make('div','beta-full-title');
+    var title=make('h2','','Transactions');
+    title.id='betaChurchTransactionsTitle';
+    titleWrap.appendChild(title);
+    var meta=make('p','',churchName(church)+' · loading transactions');
+    titleWrap.appendChild(meta);
+    var actions=make('div','beta-full-actions');
+    var prev=make('button','btn ghost','Previous'); prev.type='button';
+    var next=make('button','btn ghost','Next'); next.type='button';
+    var refresh=make('button','btn ghost','Refresh'); refresh.type='button';
+    var close=make('button','btn primary','Close'); close.type='button';
+    actions.appendChild(prev); actions.appendChild(next); actions.appendChild(refresh); actions.appendChild(close);
+    pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
+    var card=make('div','card full-table-card');
+    var scroll=make('div','full-table-scroll');
+    var table=document.createElement('table');
+    table.innerHTML='<thead><tr><th>Giver</th><th>Fund</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th><th class="r">Actions</th></tr></thead>';
+    var body=document.createElement('tbody');
+    table.appendChild(body);
+    scroll.appendChild(table);
+    card.appendChild(scroll);
+    shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
+    document.body.style.overflow='hidden';
+    var releaseFocus=activateDialog(panel,done);
+    function done(){
+      document.body.style.overflow=previousOverflow;
+      if(panel.parentNode) panel.parentNode.removeChild(panel);
+      if(releaseFocus){ releaseFocus(); releaseFocus=null; }
+    }
+    async function loadPage(nextOffset){
+      offset=Math.max(0,Number(nextOffset||0)||0);
+      prev.disabled=true; next.disabled=true; refresh.disabled=true;
+      clear(body); emptyRow(body,6,'Loading transactions');
+      meta.textContent=churchName(church)+' · loading transactions';
+      var res=await apiRequest('/api/super/transactions?limit='+encodeURIComponent(limit)+'&offset='+encodeURIComponent(offset)+'&status=ALL&churchId='+encodeURIComponent(id));
+      var transactions=arrayOf(res && (res.transactions||res.rows));
+      clear(body);
+      if(!transactions.length){
+        emptyRow(body,6,offset>0?'No more transactions':'No transactions loaded');
+      } else {
+        transactions.forEach(function(t){ body.appendChild(transactionRow(t)); });
+      }
+      if(transactions.length){
+        meta.textContent=churchName(church)+' · showing '+formatCount(offset+1)+'-'+formatCount(offset+transactions.length);
+      } else {
+        meta.textContent=churchName(church)+' · '+(offset>0?'no more transactions':'no transactions loaded');
+      }
+      prev.disabled=offset<=0;
+      next.disabled=transactions.length<limit;
+      refresh.disabled=false;
+      scroll.scrollTop=0;
+    }
+    prev.addEventListener('click',function(){ loadPage(offset-limit).catch(function(err){ toast(err&&err.message?err.message:'Could not load previous transactions'); }); });
+    next.addEventListener('click',function(){ loadPage(offset+limit).catch(function(err){ toast(err&&err.message?err.message:'Could not load more transactions'); }); });
+    refresh.addEventListener('click',function(){ loadPage(offset).catch(function(err){ toast(err&&err.message?err.message:'Could not refresh transactions'); }); });
+    close.addEventListener('click',done);
+    await loadPage(offset);
+  }
+  function renderChurchDetail(detailRes, txRes, membersRes, payoutsRes, onboardingRes){
+    var church=(detailRes&&detailRes.church)||detailRes||{};
+    if(detailRes && detailRes.churchOperationsSubscription) church.churchOperationsSubscription=detailRes.churchOperationsSubscription;
+    live.detailRaw=detailRes||{};
+    live.detailChurch=church||{};
+    var detailTransactions=arrayOf(detailRes && (detailRes.transactions||detailRes.recentTransactions));
+    var funds=arrayOf(detailRes && detailRes.funds);
+    var admins=arrayOf(detailRes && detailRes.admins);
+    var bankAccounts=arrayOf(detailRes && detailRes.bankAccounts);
+    var paystackStatus=(detailRes && detailRes.paystackStatus) || {};
+    var transactions=arrayOf(txRes && (txRes.transactions||txRes.rows));
+    if(!transactions.length) transactions=detailTransactions;
+    live.detailTransactions=transactions;
+    live.detailTxOffset=0;
+    var members=arrayOf(membersRes && (membersRes.members||membersRes.rows));
+    var payouts=arrayOf(payoutsRes && (payoutsRes.payouts||payoutsRes.rows));
+
+    setText('suChurchDetailTitle', churchName(church));
+    setText('suChurchDetailMeta', String(pick(church,'joinCode','churchJoinCode')||'-')+' · '+String(pick(church,'contactEmail','pastorEmail','email')||'No email'));
+    setText('suDetailStatus', churchState(church));
+    setText('suDetailPlan', churchPlan(church));
+    setText('suDetailGrowth', labelize(churchGrowthState(church),'Inactive'));
+    setText('suDetailMembers', formatCount((membersRes&&membersRes.meta&&membersRes.meta.count)||members.length||pick(church,'memberCount','membersCount')||0));
+    var detailSub=pick(church,'churchOperationsSubscription','operationsSubscription')||{};
+    var discountBtn=$('suDetailChurchPlusDiscount');
+    if(discountBtn) discountBtn.innerHTML='<i class="ti ti-discount-2" aria-hidden="true"></i> '+(pick(detailSub,'priceOverrideActive')?'Church+ R499 active':'Church+ R499');
+
+    var contacts=[
+      { icon:'user-circle', title:pick(church,'contactName','pastorFullName')||'Primary contact', sub:pick(church,'contactEmail','pastorEmail')||pick(church,'contactPhone','pastorPhone')||'No contact detail', meta:'Contact' },
+      { icon:'building-church', title:pick(church,'addressLine1','city','province')||'Address', sub:[pick(church,'addressLine1'),pick(church,'city'),pick(church,'province')].filter(Boolean).join(', ')||'No address', meta:pick(church,'country')||'' }
+    ];
+    fillList('suDetailContacts', contacts, function(c){ return listItem(c.icon, c.title, c.sub, c.meta); }, 'No contacts loaded');
+    fillList('suDetailPayouts', payouts.slice(0,12), function(p){ return listItem('cash', labelize(pick(p,'provider','channel'),'Payout'), formatDateShort(pick(p,'createdAt','created_at','paidAt','updatedAt')), formatMoney(payoutAmountValue(p))); }, 'No payouts loaded');
+    renderDocumentCards($('suDetailDocuments'), findOnboardingForChurch(church,onboardingRes), { allowReplace:true });
+
+    var fundsBody=$('suDetailFundsBody'); clear(fundsBody);
+    if(!funds.length){ emptyRow(fundsBody,4,'No funds found'); }
+    else { funds.slice(0,80).forEach(function(f){ var tr=document.createElement('tr'); tr.appendChild(cell(String(pick(f,'name','fundName','title')||'Fund'))); tr.appendChild(cell(String(pick(f,'code','fundCode')||'-'))); var td=document.createElement('td'); td.className='r'; var active=pick(f,'active','isActive')!==false; td.appendChild(statusChip(active?'Active':'Disabled', active?'ok':'paused')); tr.appendChild(td); tr.appendChild(cell(formatDateShort(pick(f,'createdAt','created_at')),'r')); fundsBody.appendChild(tr); }); }
+
+    var staffBody=$('suDetailStaffBody'); clear(staffBody);
+    if(!admins.length){ emptyRow(staffBody,4,'No staff found'); }
+    else { admins.slice(0,80).forEach(function(m){ var tr=document.createElement('tr'); tr.appendChild(cell(String(pick(m,'fullName','name','email','phone')||'Staff'))); tr.appendChild(cell(String(pick(m,'phone')||'-'))); tr.appendChild(cell(String(pick(m,'email')||'-'))); var td=document.createElement('td'); td.className='r'; td.appendChild(statusChip(labelize(pick(m,'role','type'),'Staff'), pick(m,'role','type'))); tr.appendChild(td); staffBody.appendChild(tr); }); }
+
+    var settlement=$('suDetailSettlement');
+    if(settlement){
+      clear(settlement);
+      if(paystackStatus && (paystackStatus.connected || paystackStatus.subaccountCode)){
+        settlement.appendChild(listItem('plug-connected','Paystack settlement connected',paystackStatus.accountLast4?'Account ending '+paystackStatus.accountLast4:'Subaccount '+(paystackStatus.subaccountCode||''),'Live'));
+      } else if(paystackStatus && paystackStatus.error){
+        settlement.appendChild(listItem('alert-triangle','Settlement needs attention',paystackStatus.error,'Review'));
+      } else {
+        settlement.appendChild(listItem('plug','Settlement not connected','Add and verify a primary bank account, then connect Paystack.','Setup'));
+      }
+    }
+    var bankBody=$('suDetailBankBody'); clear(bankBody);
+    if(!bankAccounts.length){ emptyRow(bankBody,7,'No bank accounts saved'); }
+    else { bankAccounts.forEach(function(acct){ var tr=document.createElement('tr'); tr.appendChild(cell(String(acct.bankName||'-'))); tr.appendChild(cell(String(acct.accountName||'-'))); tr.appendChild(cell(String(acct.accountNumber||'-'))); tr.appendChild(cell(String(acct.branchCode||'-'))); tr.appendChild(cell(String(acct.accountType||'-'))); var statusTd=document.createElement('td'); statusTd.className='r'; var v=String(acct.verificationStatus||'pending').replace(/_/g,' '); statusTd.appendChild(statusChip(labelize(v,'Pending'), v)); tr.appendChild(statusTd); var actionTd=document.createElement('td'); actionTd.className='r'; var wrap=make('div','page-table-actions'); var verify=make('button','btn ghost','Verify'); verify.type='button'; verify.setAttribute('data-detail-action','verify-bank'); verify.setAttribute('data-bank-id',String(acct.id||'')); if(!acct.id) verify.disabled=true; wrap.appendChild(verify); actionTd.appendChild(wrap); tr.appendChild(actionTd); bankBody.appendChild(tr); }); }
+
+    renderDetailTransactionPreview();
+
+    var membersBody=$('suDetailMembersBody'); clear(membersBody);
+    if(!members.length){ emptyRow(membersBody,4,'No members loaded'); }
+    else { members.slice(0,80).forEach(function(m){ var tr=document.createElement('tr'); tr.appendChild(cell(String(pick(m,'fullName','name','email','phone')||'Member'))); tr.appendChild(cell(String(pick(m,'phone')||'-'))); tr.appendChild(cell(String(pick(m,'email')||'-'))); tr.appendChild(cell(formatDateShort(pick(m,'lastActiveAt','lastSeenAt','createdAt')),'r')); membersBody.appendChild(tr); }); }
+  }
+  async function openChurchDetail(id){
+    var panel=$('suChurchDetailPanel');
+    if(!panel) return;
+    if(live.detailFocusRelease){ live.detailFocusRelease(); live.detailFocusRelease=null; }
+    live.detailChurchId=id;
+    panel.hidden=false;
+    live.detailFocusRelease=activateDialog(panel,closeChurchDetail);
+    setText('suChurchDetailTitle','Loading church');
+    setText('suChurchDetailMeta','Fetching beta workspace data');
+    ['suDetailStatus','suDetailPlan','suDetailGrowth','suDetailMembers'].forEach(function(key){ setText(key,'...'); });
+    fillList('suDetailContacts', [], null, 'Loading contacts');
+    fillList('suDetailPayouts', [], null, 'Loading payouts');
+    fillList('suDetailDocuments', [], null, 'Loading FICA documents');
+    fillList('suDetailSettlement', [], null, 'Loading settlement');
+    emptyRow($('suDetailFundsBody'),4,'Loading funds');
+    emptyRow($('suDetailStaffBody'),4,'Loading staff');
+    emptyRow($('suDetailBankBody'),7,'Loading bank accounts');
+    emptyRow($('suDetailTxBody'),6,'Loading transactions');
+    emptyRow($('suDetailMembersBody'),4,'Loading members');
+    var detail=await apiRequest('/api/super/churches/'+encodeURIComponent(id));
+    var church=(detail&&detail.church)||detail||findChurch(id)||{};
+    var name=churchName(church);
+    var res=await Promise.all([
+      safeRequest('/api/super/transactions?limit=50&offset=0&status=ALL&churchId='+encodeURIComponent(id), { transactions:[] }),
+      safeRequest('/api/super/members?limit=80&offset=0&churchId='+encodeURIComponent(id), { members:[], meta:{} }),
+      safeRequest('/api/super/payouts?limit=20&offset=0&churchSearch='+encodeURIComponent(name), { payouts:[] }),
+      safeRequest('/api/super/church-onboarding?limit=200&offset=0', { requests:[] })
+    ]);
+    renderChurchDetail(detail, res[0], res[1], res[2], res[3]);
+  }
+
+  async function handleChurchAction(btn){
+    var action=btn.getAttribute('data-church-action');
+    var id=btn.getAttribute('data-church-id');
+    var church=findChurch(id)||{};
+    if(!id){ toast('Missing church ID'); return; }
+    try{
+      btn.disabled=true;
+      if(action==='open'){
+        await openChurchDetail(id);
+        return;
+      }
+      if(action==='activate-growth'){
+        var ok=await actionModal({title:'Activate Growth trial',body:'Start a 30-day Growth trial for '+churchName(church)+'?',okText:'Activate'});
+        if(!ok) return;
+        await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/operations-subscription/trial',{method:'POST',body:{}});
+        toast('Growth trial activated');
+        await reloadSuperData();
+        return;
+      }
+      if(action==='toggle-active'){
+        var willActivate=pick(church,'active','isActive')===false;
+        var confirm=await actionModal({title:willActivate?'Enable church':'Pause church',body:(willActivate?'Enable ':'Pause ')+churchName(church)+'?',okText:willActivate?'Enable':'Pause'});
+        if(!confirm) return;
+        await apiRequest('/api/super/churches/'+encodeURIComponent(id),{method:'PATCH',body:{active:willActivate}});
+        toast(willActivate?'Church enabled':'Church paused');
+        await reloadSuperData();
+        return;
+      }
+      if(action==='delete'){
+        var yes=await actionModal({title:'Delete church',body:'Delete '+churchName(church)+'? Churches with payment history cannot be deleted and should stay paused instead.',okText:'Delete',danger:true});
+        if(!yes) return;
+        await apiRequest('/api/super/churches/'+encodeURIComponent(id),{method:'DELETE'});
+        toast('Church deleted');
+        await reloadSuperData();
+      }
+    }catch(err){
+      toast(err&&err.message?err.message:'Action failed');
+    }finally{
+      btn.disabled=false;
+    }
+  }
+
+  var SUPER_EXP_MAP = {
+    'pulse|company income trend':{tab:'money',sub:'Income'},
+    'pulse|payouts by provider':{tab:'money',sub:'Payouts'},
+    'pulse|payout health':{refresh:true},
+    'pulse|church payouts by provider':{tab:'money',sub:'Payouts'},
+    'pulse|needs attention':{refresh:true},
+    'pulse|new churches':{tab:'churches',sub:'Directory'},
+    'pulse|fica review queue':{tab:'churches',sub:'Onboarding'},
+    'money|church payouts':{payoutsFull:true},
+    'money|recent transactions':{txFull:true},
+    'money|platform funds':{tab:'money',sub:'Funds'},
+    'churches|church directory':{tab:'churches',sub:'Directory'},
+    'churches|onboarding requests':{tab:'churches',sub:'Onboarding'},
+    'churches|member directory':{tab:'churches',sub:'Members'},
+    'growth|demo bookings & crm':{tab:'growth',sub:'CRM'},
+    'growth|job listings':{tab:'growth',sub:'Marketplace'},
+    'growth|project reviews':{tab:'growth',sub:'Projects'},
+    'admin|legal & content':{tab:'admin',sub:'Settings'},
+    'admin|platform settings':{tab:'admin',sub:'Settings'},
+    'admin|payment providers':{tab:'admin',sub:'Settings'},
+    'admin|audit log':{tab:'admin',sub:'Audit'}
+  };
+  function expTitle(exp){
+    var card=exp && exp.closest ? exp.closest('.card') : null;
+    var heading=card && card.querySelector('h3') ? card.querySelector('h3') : null;
+    return heading ? heading.textContent.replace(/\s+/g,' ').trim().toLowerCase() : '';
+  }
+  function expPanelKey(exp){
+    var panel=exp && exp.closest ? exp.closest('.panel') : null;
+    return panel ? String(panel.getAttribute('data-panel')||'').toLowerCase() : '';
+  }
+  function expConfig(exp){
+    if(exp && exp.closest && exp.closest('#suChurchDetailPanel')){
+      var detailTitle=expTitle(exp);
+      if(detailTitle.indexOf('recent transactions')===0) return {detailTxFull:true};
+      return {refreshDetail:true};
+    }
+    var pkey=expPanelKey(exp);
+    var title=expTitle(exp);
+    var exact=SUPER_EXP_MAP[pkey+'|'+title];
+    if(exact) return exact;
+    var prefix=pkey+'|';
+    var keys=Object.keys(SUPER_EXP_MAP);
+    for(var i=0;i<keys.length;i++){
+      if(keys[i].indexOf(prefix)===0){
+        var expected=keys[i].slice(prefix.length);
+        if(title.indexOf(expected)===0) return SUPER_EXP_MAP[keys[i]];
+      }
+    }
+    return {refresh:true};
+  }
+  function jumpToSection(tabKey, subLabel){
+    var navBtn=document.querySelector('#nav button[data-tab="'+tabKey+'"]');
+    if(navBtn) navBtn.click();
+    if(subLabel){
+      var panel=document.querySelector('.panel[data-panel="'+tabKey+'"]');
+      var btns=panel ? panel.querySelectorAll('.section-tabs button') : [];
+      for(var i=0;i<btns.length;i++){
+        if(btns[i].textContent.trim().toLowerCase()===String(subLabel).toLowerCase()){
+          btns[i].click();
+          break;
+        }
+      }
+    }
+    window.scrollTo(0,0);
+  }
+  function upgradeExpButtons(){
+    document.querySelectorAll('.exp').forEach(function(el){
+      if(el.getAttribute('data-exp-ready')) return;
+      el.setAttribute('data-exp-ready','1');
+      var cfg=expConfig(el);
+      var card=el.closest('.card');
+      var title=card && card.querySelector('h3') ? card.querySelector('h3').textContent.replace(/\s+/g,' ').trim() : 'tile';
+      Array.from(el.classList).forEach(function(cls){ if(/^ti-/.test(cls)) el.classList.remove(cls); });
+      el.classList.add((cfg.refresh || cfg.refreshDetail) ? 'ti-refresh' : 'ti-arrow-up-right');
+      el.setAttribute('role','button');
+      el.setAttribute('tabindex','0');
+      el.removeAttribute('aria-hidden');
+      el.setAttribute('aria-label',(cfg.refresh || cfg.refreshDetail) ? ('Refresh '+title) : ('Open '+title+' in full view'));
+      el.setAttribute('title',(cfg.refresh || cfg.refreshDetail) ? 'Refresh' : 'Open full view');
+    });
+  }
+  function activateExp(exp){
+    var cfg=expConfig(exp);
+    if(cfg.refreshDetail){
+      if(live.detailChurchId){ openChurchDetail(live.detailChurchId).catch(function(err){ toast(err&&err.message?err.message:'Could not refresh church'); }); }
+      else { reloadSuperData(); }
+      return;
+    }
+    if(cfg.payoutsFull){ openSuperPayoutsPage(0).catch(function(err){ toast(err&&err.message?err.message:'Could not open payouts'); }); return; }
+    if(cfg.txFull){ openSuperTransactionsPage(0).catch(function(err){ toast(err&&err.message?err.message:'Could not open transactions'); }); return; }
+    if(cfg.detailTxFull){ openChurchTransactionsPage(0).catch(function(err){ toast(err&&err.message?err.message:'Could not open transactions'); }); return; }
+    if(cfg.refresh){ toast('Refreshing'); reloadSuperData(); return; }
+    jumpToSection(cfg.tab,cfg.sub);
+  }
+
+  function setupNav(){
+    if(live.bound) return;
+    live.bound=true;
+    setupUserMenu();
+    var nav=$('nav');
+    nav.querySelectorAll('button[data-tab]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var tab=btn.getAttribute('data-tab');
+        nav.querySelectorAll('button[data-tab]').forEach(function(b){ b.classList.toggle('active', b===btn); });
+        document.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('active', p.getAttribute('data-panel')===tab); });
+        window.scrollTo(0,0);
+      });
+    });
+    document.querySelectorAll('.section-tabs').forEach(function(bar){
+      var panel=bar.closest('.panel');
+      var pages=panel.querySelectorAll('.section-page');
+      bar.querySelectorAll('button').forEach(function(btn, idx){
+        btn.addEventListener('click', function(){
+          bar.querySelectorAll('button').forEach(function(b){ b.classList.toggle('active', b===btn); });
+          pages.forEach(function(pg,i){ pg.classList.toggle('active', i===idx); });
+        });
+      });
+    });
+    document.addEventListener('click', function(ev){
+      var exp=ev.target.closest && ev.target.closest('.exp');
+      if(exp){ ev.preventDefault(); ev.stopPropagation(); activateExp(exp); return; }
+      var refundAction=ev.target.closest && ev.target.closest('[data-super-refund-id]');
+      if(refundAction){
+        ev.preventDefault();
+        ev.stopPropagation();
+        refundSuperTransaction(refundAction.getAttribute('data-super-refund-id'), refundAction);
+        return;
+      }
+      var action=ev.target.closest && ev.target.closest('[data-church-action]');
+      if(action){ handleChurchAction(action); }
+      var detailAction=ev.target.closest && ev.target.closest('[data-detail-action]');
+      if(detailAction){
+        var name=detailAction.getAttribute('data-detail-action');
+        if(name==='verify-bank'){
+          detailAction.disabled=true;
+          verifyBankAccount(detailAction.getAttribute('data-bank-id')).catch(function(err){ toast(err&&err.message?err.message:'Bank verification failed'); }).finally(function(){ detailAction.disabled=false; });
+        }
+      }
+      var onboardingAction=ev.target.closest && ev.target.closest('[data-super-onb-action]');
+      if(onboardingAction){ handleSuperOnboardingAction(onboardingAction); }
+      var jobAction=ev.target.closest && ev.target.closest('[data-super-job-action]');
+      if(jobAction){ handleSuperJobAction(jobAction); }
+      var projectAction=ev.target.closest && ev.target.closest('[data-super-project-action]');
+      if(projectAction){ handleSuperProjectAction(projectAction); }
+      var legalAction=ev.target.closest && ev.target.closest('[data-super-legal-action]');
+      if(legalAction){ openLegalDocumentEditor(legalAction.getAttribute('data-doc-key')).catch(function(err){ toast(err&&err.message?err.message:'Could not edit legal document'); }); }
+    });
+    var newChurch=$('suNewChurchBtn'); if(newChurch) newChurch.addEventListener('click',function(){ showChurchProfileForm(null).catch(function(err){ toast(err&&err.message?err.message:'Could not create church'); }); });
+    var newJob=$('suNewJobBtn'); if(newJob) newJob.addEventListener('click',function(){ openJobEditor(null).catch(function(err){ toast(err&&err.message?err.message:'Could not create job'); }); });
+    var applyJobs=$('suApplyJobFilters'); if(applyJobs) applyJobs.addEventListener('click',function(){ refreshJobs().catch(function(err){ toast(err&&err.message?err.message:'Could not load jobs'); }); });
+    ['suJobStatusFilter','suJobScopeFilter'].forEach(function(id){ var node=$(id); if(node) node.addEventListener('change',function(){ refreshJobs().catch(function(err){ toast(err&&err.message?err.message:'Could not load jobs'); }); }); });
+    var jobSearch=$('suJobSearch'); if(jobSearch) jobSearch.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); refreshJobs().catch(function(err){ toast(err&&err.message?err.message:'Could not load jobs'); }); } });
+    var applyProjects=$('suApplyProjectFilters'); if(applyProjects) applyProjects.addEventListener('click',function(){ refreshProjects().catch(function(err){ toast(err&&err.message?err.message:'Could not load projects'); }); });
+    ['suProjectStatusFilter','suProjectChurchFilter'].forEach(function(id){ var node=$(id); if(node) node.addEventListener('change',function(){ refreshProjects().catch(function(err){ toast(err&&err.message?err.message:'Could not load projects'); }); }); });
+    var projectSearch=$('suProjectSearch'); if(projectSearch) projectSearch.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); refreshProjects().catch(function(err){ toast(err&&err.message?err.message:'Could not load projects'); }); } });
+    var detailClose=$('suChurchDetailClose'); if(detailClose) detailClose.addEventListener('click', closeChurchDetail);
+    var detailRefresh=$('suChurchDetailRefresh'); if(detailRefresh) detailRefresh.addEventListener('click', function(){ if(live.detailChurchId) openChurchDetail(live.detailChurchId).catch(function(err){ toast(err&&err.message?err.message:'Could not refresh church'); }); });
+    var suPayoutsPrev=$('suPayoutsPrev'); if(suPayoutsPrev) suPayoutsPrev.addEventListener('click', function(){ renderPlatformPayoutPreview((live.platformPayoutOffset||0)-8); });
+    var suPayoutsNext=$('suPayoutsNext'); if(suPayoutsNext) suPayoutsNext.addEventListener('click', function(){ renderPlatformPayoutPreview((live.platformPayoutOffset||0)+8); });
+    var suTxPrev=$('suTxPrev'); if(suTxPrev) suTxPrev.addEventListener('click', function(){ renderPlatformTransactionPreview((live.platformTxOffset||0)-8); });
+    var suTxNext=$('suTxNext'); if(suTxNext) suTxNext.addEventListener('click', function(){ renderPlatformTransactionPreview((live.platformTxOffset||0)+8); });
+    var detailTxPrev=$('suDetailTxPrev'); if(detailTxPrev) detailTxPrev.addEventListener('click', function(){ renderDetailTransactionPreview((live.detailTxOffset||0)-8); });
+    var detailTxNext=$('suDetailTxNext'); if(detailTxNext) detailTxNext.addEventListener('click', function(){ renderDetailTransactionPreview((live.detailTxOffset||0)+8); });
+    var editChurch=$('suDetailEditChurch'); if(editChurch) editChurch.addEventListener('click',function(){ showChurchProfileForm(detailChurch()).catch(function(err){ toast(err&&err.message?err.message:'Could not edit church'); }); });
+    var inviteAdmin=$('suDetailInviteAdmin'); if(inviteAdmin) inviteAdmin.addEventListener('click',function(){ inviteChurchAdmin().catch(function(err){ toast(err&&err.message?err.message:'Could not invite admin'); }); });
+    var growthTrial=$('suDetailGrowthTrial'); if(growthTrial) growthTrial.addEventListener('click',function(){ setGrowthState('TRIAL').catch(function(err){ toast(err&&err.message?err.message:'Could not start trial'); }); });
+    var churchPlusDiscount=$('suDetailChurchPlusDiscount'); if(churchPlusDiscount) churchPlusDiscount.addEventListener('click',function(){ setChurchPlusDiscount().catch(function(err){ toast(err&&err.message?err.message:'Could not save discount'); }); });
+    var growthGrace=$('suDetailGrowthGrace'); if(growthGrace) growthGrace.addEventListener('click',function(){ setGrowthState('GRACE').catch(function(err){ toast(err&&err.message?err.message:'Could not start grace'); }); });
+    var growthCancel=$('suDetailGrowthCancel'); if(growthCancel) growthCancel.addEventListener('click',function(){ setGrowthState('CANCELLED').catch(function(err){ toast(err&&err.message?err.message:'Could not cancel Growth'); }); });
+    var bankAccounts=$('suDetailBankAccounts'); if(bankAccounts) bankAccounts.addEventListener('click',function(){ editBankAccounts().catch(function(err){ toast(err&&err.message?err.message:'Could not update bank accounts'); }); });
+    var accountantAccess=$('suDetailAccountantAccess'); if(accountantAccess) accountantAccess.addEventListener('click',function(){ editAccountantAccess().catch(function(err){ toast(err&&err.message?err.message:'Could not update accountant access'); }); });
+    var connect=$('suDetailPaystackConnect'); if(connect) connect.addEventListener('click',function(){ connectSettlement().catch(function(err){ toast(err&&err.message?err.message:'Could not connect settlement'); }); });
+    var pause=$('suDetailPaystackPause'); if(pause) pause.addEventListener('click',function(){ pauseSettlement().catch(function(err){ toast(err&&err.message?err.message:'Could not pause settlement'); }); });
+    document.addEventListener('keydown', function(ev){
+      if(ev.key==='Escape' && live.detailChurchId){ closeChurchDetail(); return; }
+      if(ev.key!=='Enter' && ev.key!==' ') return;
+      var exp=ev.target.closest && ev.target.closest('.exp');
+      if(!exp) return;
+      ev.preventDefault();
+      activateExp(exp);
+    });
+    var search=$('portalSearch'); if(search) search.addEventListener('keydown', function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); reloadSuperData(); } });
+    var searchBtn=$('portalSearchBtn'); if(searchBtn) searchBtn.addEventListener('click', reloadSuperData);
+    setupAllTabA11y();
+    upgradeExpButtons();
+  }
+
+  function reloadSuperData(){
+    var q=currentSearch();
+    var searchSuffix=q?'&search='+encodeURIComponent(q):'';
+    setText('suIncome','…'); setText('suPayoutsDue','…'); setText('suChurches','…'); setText('suAlerts','…');
+    return Promise.all([
+      safeRequest('/api/super/dashboard/summary', {}),
+      safeRequest('/api/super/churches?limit=200&offset=0'+searchSuffix, { churches:[], meta:{} }),
+      safeRequest('/api/super/church-onboarding'+(q?'?search='+encodeURIComponent(q):''), { requests:[] }),
+      safeRequest('/api/super/payouts/anomalies', { anomalies:[] }),
+      safeRequest('/api/super/payouts?limit=50&offset=0'+(q?'&churchSearch='+encodeURIComponent(q):''), { payouts:[], summary:{} }),
+      safeRequest('/api/super/funds?limit=100&offset=0'+searchSuffix, { funds:[] }),
+      safeRequest('/api/super/analytics/overview', { overview:{} }),
+      safeRequest('/api/super/bookings/demo', { bookings:[] }),
+      safeRequest(jobEndpoint(), { jobs:[] }),
+      safeRequest(projectsEndpoint(), { projects:[], meta:{} }),
+      safeRequest('/api/super/transactions?limit=50&offset=0&status=ALL'+searchSuffix, { transactions:[] }),
+      safeRequest('/api/super/members?limit=80&offset=0'+searchSuffix, { members:[], meta:{} }),
+      safeRequest('/api/super/settings', { settings:{} }),
+      safeRequest('/api/super/legal-documents', { documents:[] }),
+      safeRequest('/api/super/audit-logs?limit=80&offset=0', { logs:[] })
+    ]).then(function(res){
+      var summary=res[0], churches=res[1], onboarding=res[2], anomalies=res[3], payouts=res[4], funds=res[5], analytics=res[6], bookings=res[7], jobs=res[8], projects=res[9], transactions=res[10], members=res[11], settings=res[12], legal=res[13], audit=res[14];
+      renderPulse(summary, churches, onboarding, anomalies, transactions, payouts);
+      renderMoney(summary, payouts, funds, transactions);
+      renderChurches(churches, onboarding, members);
+      renderGrowth(analytics, bookings, jobs, projects);
+      renderAdmin(settings, legal, audit);
+    });
+  }
+
+  function boot(){
+    setupNav();
+    live.token = getStoredToken();
+    if(!live.token){ redirectToLogin(); return; }
+    apiRequest('/api/super/me').then(function(me){
+      live.profile = (me && me.profile) || me || null; renderIdentity();
+      return reloadSuperData();
+    }).catch(function(err){ if(err&&err.status===401){ redirectToLogin(); return; } renderIdentity(); return reloadSuperData(); });
+  }
+
+  var refresh=$('betaRefreshBtn'); if(refresh) refresh.addEventListener('click', reloadSuperData);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+</body>
+</html>

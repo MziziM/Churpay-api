@@ -29,7 +29,13 @@ import {
   verifyLoginTwoFactorChallenge,
 } from "./login-two-factor.js";
 import { buildBookDemoCustomerEmail, resolveBookDemoDetails } from "./book-demo-email.js";
-import { churchSubscriptionPlanConfig, DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS, loadChurchSubscription, startChurchTrialSubscription } from "./church-subscriptions.js";
+import {
+  churchSubscriptionPlanConfig,
+  DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
+  loadChurchSubscription,
+  setChurchSubscriptionPriceOverride,
+  startChurchTrialSubscription,
+} from "./church-subscriptions.js";
 import {
   connectChurchPaystackSubaccount,
   disablePaystackSubscriptionByCode,
@@ -1255,6 +1261,11 @@ function normalizeChurchOperationsSubscriptionRow(row) {
     pastDueAt: row?.pastDueAt || null,
     cancelledAt: row?.cancelledAt || null,
     note: note || null,
+    priceOverrideEndsAt: row?.priceOverrideEndsAt || null,
+    priceOverrideCycleLimit: Number.isFinite(Number(row?.priceOverrideCycleLimit))
+      ? Number(row.priceOverrideCycleLimit)
+      : null,
+    priceOverrideActive: !!row?.priceOverrideActive,
   };
 }
 
@@ -1303,6 +1314,9 @@ function normalizeChurchOperationsSubscriptionFromCanonical(canonical, legacyFal
     pastDueAt: canonical.pastDueAt || null,
     cancelledAt: canonical.canceledAt || null,
     note: canonical.note || legacyFallback?.note || null,
+    priceOverrideEndsAt: canonical.priceOverrideEndsAt || null,
+    priceOverrideCycleLimit: canonical.priceOverrideCycleLimit || null,
+    priceOverrideActive: !!canonical.priceOverrideActive,
   });
 }
 
@@ -3954,6 +3968,52 @@ router.post("/churches/:churchId/operations-subscription/trial", requireSuperOwn
       return res.status(503).json({ error: "ChurPay Growth subscription is not available yet. Run migrations and retry." });
     }
     console.error("[super/churches/trial] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/churches/:churchId/operations-subscription/discount", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+
+    const planCfg = churchSubscriptionPlanConfig(req.body?.planCode || "CHURCH_PLUS_MONTHLY");
+    const rawPriceCents =
+      typeof req.body?.priceCents !== "undefined"
+        ? Number(req.body.priceCents)
+        : typeof req.body?.priceRand !== "undefined"
+        ? Number(req.body.priceRand) * 100
+        : 49900;
+    const priceCents = Math.trunc(rawPriceCents);
+    if (!Number.isFinite(priceCents) || priceCents <= 0) {
+      return res.status(400).json({ error: "priceCents must be a positive integer." });
+    }
+    const months = Math.min(Math.max(Math.trunc(Number(req.body?.months || 6)), 1), 24);
+    const cycleLimit = Math.trunc(Number(req.body?.cycleLimit || months));
+    const note =
+      normalize(req.body?.note).slice(0, 500) ||
+      `${planCfg.code} discount at R ${(priceCents / 100).toFixed(2)} for ${months} months`;
+
+    const result = await setChurchSubscriptionPriceOverride({
+      churchId,
+      planCode: planCfg.code,
+      priceCents,
+      currency: normalize(req.body?.currency).toUpperCase() || "ZAR",
+      months,
+      cycleLimit: Number.isFinite(cycleLimit) && cycleLimit > 0 ? cycleLimit : months,
+      note,
+      actorType: "SUPER",
+      actorId: req.superAdmin?.email || null,
+    });
+    const subscription = normalizeChurchOperationsSubscriptionFromCanonical(result);
+    return res.json({ ok: true, churchId, subscription });
+  } catch (err) {
+    if (err?.code === "CHURCH_NOT_FOUND") return res.status(404).json({ error: err.message || "Church not found" });
+    if (err?.code === "INVALID_SUBSCRIPTION_PRICE") return res.status(400).json({ error: err.message });
+    if (err?.code === "SUBSCRIPTION_NOT_READY" || err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "ChurPay subscription discounts are not available yet. Run migrations and retry." });
+    }
+    console.error("[super/churches/subscription-discount] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });

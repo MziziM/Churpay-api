@@ -288,6 +288,7 @@
     churchDetailLastActivity: $("churchDetailLastActivity"),
     inviteChurchAdminBtn: $("inviteChurchAdminBtn"),
     startChurchGrowthTrialBtn: $("startChurchGrowthTrialBtn"),
+    grantChurchPlusDiscountBtn: $("grantChurchPlusDiscountBtn"),
     markChurchGrowthPastDueBtn: $("markChurchGrowthPastDueBtn"),
     cancelChurchGrowthBtn: $("cancelChurchGrowthBtn"),
     churchGrowthActionMeta: $("churchGrowthActionMeta"),
@@ -1912,6 +1913,7 @@
       el.openCreateChurchBtn,
       el.inviteChurchAdminBtn,
       el.startChurchGrowthTrialBtn,
+      el.grantChurchPlusDiscountBtn,
       el.markChurchGrowthPastDueBtn,
       el.cancelChurchGrowthBtn,
       el.editChurchDetailsBtn,
@@ -3284,13 +3286,23 @@
       el.startChurchGrowthTrialBtn.disabled = !church || growthStatus === "ACTIVE" || growthStatus === "TRIAL";
       el.startChurchGrowthTrialBtn.textContent = growthStatus === "TRIAL" ? "Growth trial active" : "Start 30-day trial";
     }
+    if (el.grantChurchPlusDiscountBtn) {
+      const discountActive = Boolean(growthSubscription?.priceOverrideActive);
+      el.grantChurchPlusDiscountBtn.disabled = !church;
+      el.grantChurchPlusDiscountBtn.textContent = discountActive ? "Church+ R499 active" : "Church+ R499 discount";
+    }
     if (el.markChurchGrowthPastDueBtn) {
       el.markChurchGrowthPastDueBtn.disabled = !church;
       el.markChurchGrowthPastDueBtn.textContent = "Start 30-day grace";
     }
     if (el.cancelChurchGrowthBtn) el.cancelChurchGrowthBtn.disabled = !church;
     if (el.churchGrowthActionMeta) {
-      const actionHint = detailUnavailable
+      const discountActive = Boolean(growthSubscription?.priceOverrideActive);
+      const discountPrice = Number(growthSubscription?.priceCents || 0) > 0 ? formatMoney(Number(growthSubscription.priceCents) / 100) : "R 499.00";
+      const discountUntil = growthSubscription?.priceOverrideEndsAt ? ` until ${formatDate(growthSubscription.priceOverrideEndsAt)}` : "";
+      const actionHint = discountActive
+        ? `Church+ discount active at ${discountPrice}/month${discountUntil}.`
+        : detailUnavailable
         ? `${unavailableMessage} Core Growth actions are still available.`
         : growthStatus === "ACTIVE"
         ? "Growth is active. Use manual actions only for intervention or support."
@@ -3397,6 +3409,40 @@
       method: "POST",
     });
     toast(options.successMessage || "30-day Growth trial started", "success");
+    await loadChurches();
+    if (state.selectedChurchId === churchId) {
+      await loadChurchDetail(churchId);
+    }
+  }
+
+  async function grantChurchPlusDiscount(churchId, options = {}) {
+    if (!churchId) {
+      toast("Select a church first", "error");
+      return;
+    }
+    const church = selectedChurchById(churchId);
+    const confirmed = await confirmAction({
+      title: options.title || "Grant Church+ discount",
+      body:
+        options.body ||
+        `Grant Church+ at R499/month for 6 months${church?.name ? ` to "${church.name}"` : ""}?\n\n` +
+          "This creates a subscription price override for the next six billing cycles.",
+      okLabel: options.okLabel || "Grant discount",
+      okVariant: options.okVariant || "primary",
+    });
+    if (!confirmed) return;
+
+    await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/operations-subscription/discount`, {
+      method: "POST",
+      body: {
+        planCode: "CHURCH_PLUS_MONTHLY",
+        priceCents: 49900,
+        months: 6,
+        cycleLimit: 6,
+        note: options.note || "Church+ launch discount: R499/month for 6 months.",
+      },
+    });
+    toast(options.successMessage || "Church+ R499 discount saved", "success");
     await loadChurches();
     if (state.selectedChurchId === churchId) {
       await loadChurchDetail(churchId);
@@ -6585,6 +6631,20 @@
         okLabel: "Start trial",
         okVariant: "primary",
         successMessage: "30-day Growth trial started",
+      });
+    });
+
+    el.grantChurchPlusDiscountBtn?.addEventListener("click", () => {
+      const churchId = String(state.selectedChurchId || "").trim();
+      const church = selectedChurchById(churchId);
+      void grantChurchPlusDiscount(churchId, {
+        title: "Grant Church+ R499 discount",
+        body:
+          `Grant Church+ at R499/month for 6 months${church?.name ? ` to "${church.name}"` : ""}?\n\n` +
+          "This is for launch/support discounts and will apply only to this church subscription.",
+        okLabel: "Grant discount",
+        okVariant: "primary",
+        successMessage: "Church+ R499 discount saved",
       });
     });
 

@@ -11830,25 +11830,41 @@ function subscriptionPlanLabel(planConfig) {
   return planConfig?.interval === "year" ? "ChurPay Growth Annual" : "ChurPay Growth Monthly";
 }
 
-async function resolveHostedPaystackGrowthPlanCode(planConfig) {
+async function resolveHostedPaystackGrowthPlanCode(planConfig, { amountCents = null, currency = null, invoiceLimit = null } = {}) {
   if (!paystackHostedGrowthSubscriptionsEnabled()) return null;
+  const effectiveAmountCents = Math.max(0, Math.trunc(Number(amountCents || planConfig?.priceCents || 0)));
+  const safeInvoiceLimit = Math.trunc(Number(invoiceLimit || 0));
+  const hasInvoiceLimit = Number.isFinite(safeInvoiceLimit) && safeInvoiceLimit > 0;
+  const usesDefaultPlan =
+    effectiveAmountCents === Math.trunc(Number(planConfig?.priceCents || 0)) && !hasInvoiceLimit;
   const envKey = hostedPaystackPlanEnvKey(planConfig?.code);
   const configured = String(process.env[envKey] || "").trim();
-  if (configured) return configured;
-  if (hostedPaystackGrowthPlanCache.has(planConfig?.code)) {
-    return hostedPaystackGrowthPlanCache.get(planConfig?.code);
+  if (configured && usesDefaultPlan) return configured;
+  const cacheKey = [
+    planConfig?.code || "GROWTH_MONTHLY",
+    effectiveAmountCents || planConfig?.priceCents || 0,
+    String(currency || planConfig?.currency || "ZAR").trim().toUpperCase() || "ZAR",
+    hasInvoiceLimit ? safeInvoiceLimit : 0,
+  ].join(":");
+  if (hostedPaystackGrowthPlanCache.has(cacheKey)) {
+    return hostedPaystackGrowthPlanCache.get(cacheKey);
   }
 
   try {
+    const isDiscountPlan = !usesDefaultPlan;
+    const amountLabel = `R ${toCurrencyNumber(effectiveAmountCents / 100).toFixed(2)}`;
     const plan = await createPaystackPlan({
-      name: subscriptionPlanLabel(planConfig),
-      amountCents: Number(planConfig?.priceCents || 0),
+      name: isDiscountPlan ? `${subscriptionPlanLabel(planConfig)} ${amountLabel}` : subscriptionPlanLabel(planConfig),
+      amountCents: effectiveAmountCents,
       interval: paystackPlanInterval(planConfig),
-      currency: planConfig?.currency || "ZAR",
-      description: `${subscriptionPlanLabel(planConfig)} subscription for church operations.`,
+      currency: currency || planConfig?.currency || "ZAR",
+      description: isDiscountPlan
+        ? `${subscriptionPlanLabel(planConfig)} discounted subscription for church operations.`
+        : `${subscriptionPlanLabel(planConfig)} subscription for church operations.`,
+      invoiceLimit: hasInvoiceLimit ? safeInvoiceLimit : null,
     });
     const planCode = String(plan?.plan_code || plan?.planCode || "").trim() || null;
-    if (planCode) hostedPaystackGrowthPlanCache.set(planConfig?.code, planCode);
+    if (planCode) hostedPaystackGrowthPlanCache.set(cacheKey, planCode);
     return planCode;
   } catch (err) {
     console.error("[growth-subscription] Paystack hosted plan unavailable", err?.message || err);
@@ -11924,7 +11940,8 @@ function normalizeBaseUrl() {
 
 async function createGrowthSubscriptionCheckout({ churchId, member, subscription }) {
   const planConfig = churchSubscriptionPlanConfig(subscription?.planCode);
-  const amount = toCurrencyNumber(Number(subscription?.priceCents || planConfig.priceCents) / 100);
+  const effectivePriceCents = Math.max(0, Math.trunc(Number(subscription?.priceCents || planConfig.priceCents || 0)));
+  const amount = toCurrencyNumber(effectivePriceCents / 100);
   if (!Number.isFinite(amount) || amount <= 0) {
     const err = new Error("Invalid ChurPay subscription amount.");
     err.code = "INVALID_SUBSCRIPTION_AMOUNT";
@@ -11942,7 +11959,13 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
     .slice(0, 100);
   const checkoutGateway = PaymentGatewayFactory.getByProvider("paystack", { strict: true });
   const checkoutProvider = "paystack";
-  const hostedSubscriptionPlanCode = await resolveHostedPaystackGrowthPlanCode(planConfig);
+  const checkoutCurrency = String(subscription?.currency || planConfig.currency || "ZAR").trim().toUpperCase() || "ZAR";
+  const priceOverrideCycleLimit = Math.trunc(Number(subscription?.priceOverrideCycleLimit || 0));
+  const hostedSubscriptionPlanCode = await resolveHostedPaystackGrowthPlanCode(planConfig, {
+    amountCents: effectivePriceCents,
+    currency: checkoutCurrency,
+    invoiceLimit: Number.isFinite(priceOverrideCycleLimit) && priceOverrideCycleLimit > 0 ? priceOverrideCycleLimit : null,
+  });
 
   const intent = await db.one(
     `
@@ -11964,7 +11987,7 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
     [
       churchId,
       amount,
-      String(subscription?.currency || planConfig.currency || "ZAR").trim().toUpperCase() || "ZAR",
+      checkoutCurrency,
       mPaymentId,
       itemName || "ChurPay Growth Subscription",
       member?.full_name || null,
@@ -11976,6 +11999,11 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
         type: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
         planCode: planConfig.code,
         churchId,
+        subscriptionPriceCents: effectivePriceCents,
+        priceOverrideActive: !!subscription?.priceOverrideActive,
+        priceOverrideEndsAt: subscription?.priceOverrideEndsAt || null,
+        priceOverrideCycleLimit:
+          Number.isFinite(priceOverrideCycleLimit) && priceOverrideCycleLimit > 0 ? priceOverrideCycleLimit : null,
       }),
       checkoutProvider,
     ]
@@ -12008,6 +12036,11 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
           planCode: planConfig.code,
           paymentIntentId: intent.id,
           subscriptionKind: "church_growth",
+          subscriptionPriceCents: effectivePriceCents,
+          priceOverrideActive: !!subscription?.priceOverrideActive,
+          priceOverrideEndsAt: subscription?.priceOverrideEndsAt || null,
+          priceOverrideCycleLimit:
+            Number.isFinite(priceOverrideCycleLimit) && priceOverrideCycleLimit > 0 ? priceOverrideCycleLimit : null,
         },
         paystackPlanCode: hostedSubscriptionPlanCode,
         providerIntentRef: intent.m_payment_id,
@@ -12025,7 +12058,7 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
         billingDate,
         recurringAmount: intent.amount,
         frequency: Number(planConfig.recurringFrequency || 3),
-        cycles: RECURRING_DEFAULT_CYCLES,
+        cycles: Number.isFinite(priceOverrideCycleLimit) && priceOverrideCycleLimit > 0 ? priceOverrideCycleLimit : RECURRING_DEFAULT_CYCLES,
         useMainAccount: true,
         allowMainAccountSettlement: true,
         preferGlobalCredentials: true,

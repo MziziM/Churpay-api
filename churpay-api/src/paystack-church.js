@@ -314,6 +314,7 @@ export async function createPaystackPlan({
   interval = "monthly",
   currency = "ZAR",
   description,
+  invoiceLimit = null,
 } = {}) {
   const body = {
     name: normalize(name),
@@ -321,7 +322,9 @@ export async function createPaystackPlan({
     interval: normalize(interval).toLowerCase(),
     currency: normalize(currency || "ZAR").toUpperCase() || "ZAR",
   };
+  const safeInvoiceLimit = Math.trunc(Number(invoiceLimit || 0));
   if (description) body.description = normalize(description);
+  if (Number.isFinite(safeInvoiceLimit) && safeInvoiceLimit > 0) body.invoice_limit = safeInvoiceLimit;
   if (!body.name) throw Object.assign(new Error("name is required"), { statusCode: 400 });
   if (!body.amount) throw Object.assign(new Error("amountCents is required"), { statusCode: 400 });
   if (!body.interval) throw Object.assign(new Error("interval is required"), { statusCode: 400 });

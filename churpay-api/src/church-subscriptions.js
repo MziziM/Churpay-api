@@ -104,6 +104,33 @@ function addPlanInterval(dateValue, interval = "month") {
   return next;
 }
 
+function addMonths(dateValue, months) {
+  const base = toDateOrNull(dateValue) || new Date();
+  const next = new Date(base.getTime());
+  next.setUTCMonth(next.getUTCMonth() + Math.max(0, Math.trunc(Number(months) || 0)));
+  return next;
+}
+
+function normalizePositiveInt(value) {
+  const parsed = Math.trunc(Number(value || 0));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function priceOverrideActive(row, nowValue = new Date()) {
+  const priceCents = normalizePositiveInt(row?.priceCents ?? row?.price_cents);
+  if (!priceCents) return false;
+  const endsAt = toDateOrNull(row?.priceOverrideEndsAt || row?.price_override_ends_at);
+  if (!endsAt) return true;
+  const now = toDateOrNull(nowValue) || new Date();
+  return endsAt.getTime() >= now.getTime();
+}
+
+function effectiveSubscriptionPriceCents(row, plan) {
+  const overridePrice = normalizePositiveInt(row?.priceCents ?? row?.price_cents);
+  if (overridePrice && priceOverrideActive(row)) return overridePrice;
+  return Number(plan?.priceCents || 0);
+}
+
 function normalizeText(value, maxLen = 320) {
   const text = String(value || "").trim();
   if (!text) return "";
@@ -557,8 +584,11 @@ function normalizeLegacySubscriptionRow(row) {
     updatedAt: row?.updatedAt || null,
     requestedAt: row?.requestedAt || row?.operations_subscription_requested_at || null,
     note: row?.note || row?.operations_subscription_note || null,
-    priceCents: Number.isFinite(Number(row?.priceCents)) ? Number(row.priceCents) : plan.priceCents,
+    priceCents: effectiveSubscriptionPriceCents(row, plan),
     currency: String(row?.currency || plan.currency || "ZAR").trim().toUpperCase() || "ZAR",
+    priceOverrideEndsAt: row?.priceOverrideEndsAt || row?.price_override_ends_at || null,
+    priceOverrideCycleLimit: normalizePositiveInt(row?.priceOverrideCycleLimit || row?.price_override_cycle_limit),
+    priceOverrideActive: priceOverrideActive(row),
     legacy: true,
   };
   const computed = computeSubscriptionAccess(raw);
@@ -599,6 +629,9 @@ export function normalizeChurchSubscriptionRow(row) {
       note: null,
       priceCents: basePlan.priceCents,
       currency: basePlan.currency,
+      priceOverrideEndsAt: null,
+      priceOverrideCycleLimit: null,
+      priceOverrideActive: false,
       legacy: false,
     };
     const computed = computeSubscriptionAccess(fallback);
@@ -640,8 +673,11 @@ export function normalizeChurchSubscriptionRow(row) {
     updatedAt: row.updatedAt || row.updated_at || null,
     requestedAt: row.requestedAt || row.created_at || null,
     note: row.note || null,
-    priceCents: Number.isFinite(Number(row.priceCents)) ? Number(row.priceCents) : plan.priceCents,
+    priceCents: effectiveSubscriptionPriceCents(row, plan),
     currency: String(row.currency || plan.currency || "ZAR").trim().toUpperCase() || "ZAR",
+    priceOverrideEndsAt: row.priceOverrideEndsAt || row.price_override_ends_at || null,
+    priceOverrideCycleLimit: normalizePositiveInt(row.priceOverrideCycleLimit || row.price_override_cycle_limit),
+    priceOverrideActive: priceOverrideActive(row),
     legacy: false,
   };
 
@@ -704,6 +740,11 @@ export async function loadChurchSubscription(churchId, { client = db } = {}) {
         provider_subscription_id as "providerSubscriptionId",
         provider_last_payment_id as "providerLastPaymentId",
         last_event_at as "lastEventAt",
+        price_cents as "priceCents",
+        currency,
+        note,
+        price_override_ends_at as "priceOverrideEndsAt",
+        price_override_cycle_limit as "priceOverrideCycleLimit",
         created_at as "createdAt",
         updated_at as "updatedAt"
       from church_subscriptions
@@ -746,6 +787,11 @@ export async function loadChurchSubscription(churchId, { client = db } = {}) {
             updatedAt: churchCreatedAt.toISOString(),
             requestedAt: null,
             note: null,
+            priceCents: churchSubscriptionPlanConfig(DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE).priceCents,
+            currency: churchSubscriptionPlanConfig(DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE).currency,
+            priceOverrideEndsAt: null,
+            priceOverrideCycleLimit: null,
+            priceOverrideActive: false,
             legacy: false,
           };
           return normalizeChurchSubscriptionRow(synthetic);
@@ -925,6 +971,11 @@ export async function startChurchTrialSubscription({
           canceled_at as "canceledAt",
           provider,
           last_event_at as "lastEventAt",
+          price_cents as "priceCents",
+          currency,
+          note,
+          price_override_ends_at as "priceOverrideEndsAt",
+          price_override_cycle_limit as "priceOverrideCycleLimit",
           created_at as "createdAt",
           updated_at as "updatedAt"
         from church_subscriptions
@@ -973,6 +1024,11 @@ export async function startChurchTrialSubscription({
           canceled_at as "canceledAt",
           provider,
           last_event_at as "lastEventAt",
+          price_cents as "priceCents",
+          currency,
+          note,
+          price_override_ends_at as "priceOverrideEndsAt",
+          price_override_cycle_limit as "priceOverrideCycleLimit",
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
@@ -1005,6 +1061,11 @@ export async function startChurchTrialSubscription({
           canceled_at as "canceledAt",
           provider,
           last_event_at as "lastEventAt",
+          price_cents as "priceCents",
+          currency,
+          note,
+          price_override_ends_at as "priceOverrideEndsAt",
+          price_override_cycle_limit as "priceOverrideCycleLimit",
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
@@ -1061,6 +1122,11 @@ export async function ensureChurchTrialSubscription({
           provider_subscription_id as "providerSubscriptionId",
           provider_last_payment_id as "providerLastPaymentId",
           last_event_at as "lastEventAt",
+          price_cents as "priceCents",
+          currency,
+          note,
+          price_override_ends_at as "priceOverrideEndsAt",
+          price_override_cycle_limit as "priceOverrideCycleLimit",
           created_at as "createdAt",
           updated_at as "updatedAt"
         from church_subscriptions
@@ -1112,6 +1178,11 @@ export async function ensureChurchTrialSubscription({
           provider_subscription_id as "providerSubscriptionId",
           provider_last_payment_id as "providerLastPaymentId",
           last_event_at as "lastEventAt",
+          price_cents as "priceCents",
+          currency,
+          note,
+          price_override_ends_at as "priceOverrideEndsAt",
+          price_override_cycle_limit as "priceOverrideCycleLimit",
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
@@ -1158,6 +1229,11 @@ export async function ensureChurchTrialSubscription({
           provider_subscription_id as "providerSubscriptionId",
           provider_last_payment_id as "providerLastPaymentId",
           last_event_at as "lastEventAt",
+          price_cents as "priceCents",
+          currency,
+          note,
+          price_override_ends_at as "priceOverrideEndsAt",
+          price_override_cycle_limit as "priceOverrideCycleLimit",
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
@@ -1169,6 +1245,208 @@ export async function ensureChurchTrialSubscription({
     }
 
     return before;
+  });
+}
+
+export async function setChurchSubscriptionPriceOverride({
+  churchId,
+  planCode = "CHURCH_PLUS_MONTHLY",
+  priceCents,
+  currency = "ZAR",
+  months = 6,
+  cycleLimit = null,
+  note = null,
+  actorType = "SUPER",
+  actorId = null,
+} = {}) {
+  const id = String(churchId || "").trim();
+  if (!id) throw Object.assign(new Error("churchId is required"), { code: "CHURCH_ID_REQUIRED", statusCode: 400 });
+  const plan = churchSubscriptionPlanConfig(planCode);
+  const safePriceCents = normalizePositiveInt(priceCents);
+  if (!safePriceCents) {
+    throw Object.assign(new Error("priceCents must be a positive integer."), {
+      code: "INVALID_SUBSCRIPTION_PRICE",
+      statusCode: 400,
+    });
+  }
+  const safeMonths = Math.min(Math.max(Math.trunc(Number(months) || 6), 1), 24);
+  const overrideEndsAt = addMonths(new Date(), safeMonths);
+  const safeCycleLimit =
+    normalizePositiveInt(cycleLimit) || (plan.interval === "month" ? safeMonths : null);
+  const safeCurrency = String(currency || plan.currency || "ZAR").trim().toUpperCase() || "ZAR";
+  const safeNote =
+    normalizeText(note, 500) ||
+    `${subscriptionPlanLabel(plan.code)} discount: ${formatMoneyFromCents(safePriceCents, safeCurrency)} for ${safeMonths} month(s)`;
+
+  return db.tx(async (t) => {
+    const church = await t.oneOrNone(
+      "select id, created_at as \"createdAt\" from churches where id = $1 limit 1",
+      [id]
+    );
+    if (!church?.id) {
+      throw Object.assign(new Error("Church not found."), { code: "CHURCH_NOT_FOUND", statusCode: 404 });
+    }
+
+    const current = await t.oneOrNone(
+      `
+      select
+        id,
+        church_id as "churchId",
+        plan_code as "planCode",
+        status,
+        has_access as "hasAccess",
+        trial_starts_at as "trialStartsAt",
+        trial_ends_at as "trialEndsAt",
+        current_period_start as "currentPeriodStart",
+        current_period_end as "currentPeriodEnd",
+        past_due_at as "pastDueAt",
+        grace_ends_at as "graceEndsAt",
+        suspended_at as "suspendedAt",
+        canceled_at as "canceledAt",
+        provider,
+        provider_subscription_id as "providerSubscriptionId",
+        provider_last_payment_id as "providerLastPaymentId",
+        last_event_at as "lastEventAt",
+        price_cents as "priceCents",
+        currency,
+        note,
+        price_override_ends_at as "priceOverrideEndsAt",
+        price_override_cycle_limit as "priceOverrideCycleLimit",
+        created_at as "createdAt",
+        updated_at as "updatedAt"
+      from church_subscriptions
+      where church_id = $1
+      for update
+      `,
+      [id]
+    );
+    const before = current ? normalizeChurchSubscriptionRow(current) : null;
+
+    let row = null;
+    if (current?.churchId) {
+      row = await t.one(
+        `
+        update church_subscriptions
+        set
+          plan_code = $2,
+          price_cents = $3,
+          currency = $4,
+          price_override_ends_at = $5,
+          price_override_cycle_limit = $6,
+          note = $7,
+          last_event_at = now(),
+          updated_at = now()
+        where church_id = $1
+        returning
+          id,
+          church_id as "churchId",
+          plan_code as "planCode",
+          status,
+          has_access as "hasAccess",
+          trial_starts_at as "trialStartsAt",
+          trial_ends_at as "trialEndsAt",
+          current_period_start as "currentPeriodStart",
+          current_period_end as "currentPeriodEnd",
+          past_due_at as "pastDueAt",
+          grace_ends_at as "graceEndsAt",
+          suspended_at as "suspendedAt",
+          canceled_at as "canceledAt",
+          provider,
+          provider_subscription_id as "providerSubscriptionId",
+          provider_last_payment_id as "providerLastPaymentId",
+          last_event_at as "lastEventAt",
+          price_cents as "priceCents",
+          currency,
+          note,
+          price_override_ends_at as "priceOverrideEndsAt",
+          price_override_cycle_limit as "priceOverrideCycleLimit",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [
+          id,
+          plan.code,
+          safePriceCents,
+          safeCurrency,
+          overrideEndsAt.toISOString(),
+          safeCycleLimit,
+          safeNote,
+        ]
+      );
+    } else {
+      const churchCreatedAt = toDateOrNull(church.createdAt);
+      const trialEnd = churchCreatedAt ? addDays(churchCreatedAt, DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS) : null;
+      const shouldKeepSyntheticTrial = !!trialEnd && trialEnd.getTime() >= Date.now();
+      row = await t.one(
+        `
+        insert into church_subscriptions (
+          church_id, plan_code, status, has_access,
+          trial_starts_at, trial_ends_at,
+          current_period_start, current_period_end,
+          provider, price_cents, currency, price_override_ends_at, price_override_cycle_limit,
+          note, last_event_at, created_at, updated_at
+        )
+        values (
+          $1,$2,$3,$4,
+          $5,$6,$5,$6,
+          $7,$8,$9,$10,$11,
+          $12,now(),now(),now()
+        )
+        returning
+          id,
+          church_id as "churchId",
+          plan_code as "planCode",
+          status,
+          has_access as "hasAccess",
+          trial_starts_at as "trialStartsAt",
+          trial_ends_at as "trialEndsAt",
+          current_period_start as "currentPeriodStart",
+          current_period_end as "currentPeriodEnd",
+          past_due_at as "pastDueAt",
+          grace_ends_at as "graceEndsAt",
+          suspended_at as "suspendedAt",
+          canceled_at as "canceledAt",
+          provider,
+          provider_subscription_id as "providerSubscriptionId",
+          provider_last_payment_id as "providerLastPaymentId",
+          last_event_at as "lastEventAt",
+          price_cents as "priceCents",
+          currency,
+          note,
+          price_override_ends_at as "priceOverrideEndsAt",
+          price_override_cycle_limit as "priceOverrideCycleLimit",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [
+          id,
+          plan.code,
+          shouldKeepSyntheticTrial ? "TRIALING" : "SUSPENDED",
+          shouldKeepSyntheticTrial,
+          shouldKeepSyntheticTrial ? churchCreatedAt.toISOString() : null,
+          shouldKeepSyntheticTrial ? trialEnd.toISOString() : null,
+          DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER,
+          safePriceCents,
+          safeCurrency,
+          overrideEndsAt.toISOString(),
+          safeCycleLimit,
+          safeNote,
+        ]
+      );
+    }
+
+    const after = normalizeChurchSubscriptionRow(row);
+    await writeSubscriptionAuditLog(t, {
+      churchId: id,
+      actorType,
+      actorId,
+      action: "PRICE_OVERRIDE_SET",
+      before,
+      after,
+    });
+    await syncLegacyChurchSubscriptionColumns(t, after);
+    await syncSubscriptionPlatformFeeTier(t, after);
+    return after;
   });
 }
 
@@ -1238,6 +1516,11 @@ export async function applySubscriptionPaymentEvent({
         provider_subscription_id as "providerSubscriptionId",
         provider_last_payment_id as "providerLastPaymentId",
         last_event_at as "lastEventAt",
+        price_cents as "priceCents",
+        currency,
+        note,
+        price_override_ends_at as "priceOverrideEndsAt",
+        price_override_cycle_limit as "priceOverrideCycleLimit",
         created_at as "createdAt",
         updated_at as "updatedAt"
       from church_subscriptions
@@ -1273,6 +1556,11 @@ export async function applySubscriptionPaymentEvent({
           provider_subscription_id as "providerSubscriptionId",
           provider_last_payment_id as "providerLastPaymentId",
           last_event_at as "lastEventAt",
+          price_cents as "priceCents",
+          currency,
+          note,
+          price_override_ends_at as "priceOverrideEndsAt",
+          price_override_cycle_limit as "priceOverrideCycleLimit",
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
@@ -1372,6 +1660,11 @@ export async function applySubscriptionPaymentEvent({
         provider_subscription_id as "providerSubscriptionId",
         provider_last_payment_id as "providerLastPaymentId",
         last_event_at as "lastEventAt",
+        price_cents as "priceCents",
+        currency,
+        note,
+        price_override_ends_at as "priceOverrideEndsAt",
+        price_override_cycle_limit as "priceOverrideCycleLimit",
         created_at as "createdAt",
         updated_at as "updatedAt"
       `,
@@ -1515,6 +1808,11 @@ export async function reconcileSubscriptions({ limit = 1000 } = {}) {
             provider_subscription_id as "providerSubscriptionId",
             provider_last_payment_id as "providerLastPaymentId",
             last_event_at as "lastEventAt",
+            price_cents as "priceCents",
+            currency,
+            note,
+            price_override_ends_at as "priceOverrideEndsAt",
+            price_override_cycle_limit as "priceOverrideCycleLimit",
             created_at as "createdAt",
             updated_at as "updatedAt"
           from church_subscriptions
@@ -1620,6 +1918,11 @@ export async function reconcileSubscriptions({ limit = 1000 } = {}) {
             provider_subscription_id as "providerSubscriptionId",
             provider_last_payment_id as "providerLastPaymentId",
             last_event_at as "lastEventAt",
+            price_cents as "priceCents",
+            currency,
+            note,
+            price_override_ends_at as "priceOverrideEndsAt",
+            price_override_cycle_limit as "priceOverrideCycleLimit",
             created_at as "createdAt",
             updated_at as "updatedAt"
           `,
@@ -1685,9 +1988,14 @@ export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, not
           c.name as "churchName",
           s.plan_code as "planCode",
           s.trial_ends_at as "dueAt",
-          coalesce(c.operations_subscription_currency, 'ZAR') as "currency",
+          coalesce(s.currency, c.operations_subscription_currency, 'ZAR') as "currency",
           coalesce(
-            c.operations_subscription_price_cents,
+            case
+              when s.price_cents is not null
+                and (s.price_override_ends_at is null or s.price_override_ends_at >= now())
+              then s.price_cents
+              else null
+            end,
             case
               when s.plan_code = 'CHURCH_PLUS_ANNUAL' then 1499900
               when s.plan_code = 'CHURCH_PLUS_MONTHLY' then 149900
@@ -1711,9 +2019,14 @@ export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, not
           c.name as "churchName",
           s.plan_code as "planCode",
           s.current_period_end as "dueAt",
-          coalesce(c.operations_subscription_currency, 'ZAR') as "currency",
+          coalesce(s.currency, c.operations_subscription_currency, 'ZAR') as "currency",
           coalesce(
-            c.operations_subscription_price_cents,
+            case
+              when s.price_cents is not null
+                and (s.price_override_ends_at is null or s.price_override_ends_at >= now())
+              then s.price_cents
+              else null
+            end,
             case
               when s.plan_code = 'CHURCH_PLUS_ANNUAL' then 1499900
               when s.plan_code = 'CHURCH_PLUS_MONTHLY' then 149900
