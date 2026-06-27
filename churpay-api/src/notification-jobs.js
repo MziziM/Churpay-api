@@ -7,6 +7,12 @@ const CHURCH_SERVICE_MAIN_CATEGORY = "MAIN";
 const CHURCH_SERVICE_CONNECT_GROUP_CATEGORY = "CONNECT_GROUP";
 const SERVICE_ACTION_NOTIFICATION_CATEGORY = "SERVICE_ACTIONS";
 const DEFAULT_SUNDAY_SERVICE_NAME = "Sunday Main Service";
+const SERVICE_NOTIFICATION_TYPES = new Set([
+  "CHECKIN_APOLOGY_REMINDER",
+  "CONNECT_GROUP_REMINDER",
+  "SERVICE_LIVE_CHECKIN",
+  "SUNDAY_SERVICE_REMINDER",
+]);
 
 function parseBool(value, fallback = false) {
   if (typeof value === "undefined" || value === null || value === "") return fallback;
@@ -813,6 +819,7 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
     `
     with live_window as (
       select
+        now() as "nowUtc",
         (now() at time zone $1::text)::date as "localDate",
         (now() - ($2::int * interval '1 minute')) as "windowStartUtc",
         (now() + ($4::int * interval '1 minute')) as "leadUntilUtc"
@@ -826,6 +833,7 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
      and s.starts_at is not null
      and s.starts_at <= lw."leadUntilUtc"
      and s.starts_at > lw."windowStartUtc"
+     and coalesce(s.ends_at, s.starts_at + ($2::int * interval '1 minute')) > lw."nowUtc"
     join churches c
       on c.id = s.church_id
      and coalesce(c.active, true) = true
@@ -849,6 +857,7 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
       s.service_name as "serviceName",
       s.service_date as "serviceDate",
       s.starts_at as "startsAt",
+      s.ends_at as "endsAt",
       s.starts_at <= lw."nowUtc" as "isLiveNow"
     from live_window lw
     join members m
@@ -862,6 +871,7 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
      and s.starts_at is not null
      and s.starts_at <= lw."leadUntilUtc"
      and s.starts_at > lw."windowStartUtc"
+     and coalesce(s.ends_at, s.starts_at + ($2::int * interval '1 minute')) > lw."nowUtc"
     left join church_checkins ci
       on ci.service_id = s.id
      and ci.member_pk = m.id
@@ -905,6 +915,7 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
         serviceId: member.serviceId || null,
         serviceDate: member.serviceDate || null,
         startsAt: member.startsAt || null,
+        endsAt: member.endsAt || null,
       },
     });
     sent += 1;
@@ -976,6 +987,47 @@ async function getNotificationForOutboxRow(row) {
     readAt: null,
     pushSentAt: null,
   };
+}
+
+function payloadData(payload) {
+  return payload?.data && typeof payload.data === "object" ? payload.data : {};
+}
+
+function serviceIdFromPayload(payload) {
+  const data = payloadData(payload);
+  return String(data.serviceId || payload?.serviceId || "").trim();
+}
+
+async function isStaleServiceNotification(payload) {
+  const type = normalizeUpper(payload?.type, "");
+  if (!SERVICE_NOTIFICATION_TYPES.has(type)) return false;
+  const serviceId = serviceIdFromPayload(payload);
+  if (!serviceId) return false;
+
+  const fallbackMinutes = Math.max(
+    1,
+    Math.min(
+      360,
+      parseIntEnv(
+        "SERVICE_NOTIFICATION_STALE_FALLBACK_MINUTES",
+        parseIntEnv("SUNDAY_MAIN_SERVICE_DURATION_MINUTES", 120)
+      )
+    )
+  );
+
+  const row = await db.oneOrNone(
+    `
+    select
+      (
+        coalesce(ends_at, starts_at + ($2::int * interval '1 minute')) <= now()
+      ) as stale
+    from church_services
+    where id=$1
+    limit 1
+    `,
+    [serviceId, fallbackMinutes]
+  );
+  return row?.stale === true;
 }
 
 async function recordDeliveryEvent({
@@ -1099,6 +1151,44 @@ export async function runNotificationOutboxBatch() {
     let successPayload = payload;
 
     try {
+      if (await isStaleServiceNotification(payload)) {
+        provider = "churpay";
+        providerMessageId = `stale-service:${payload.notificationId || row.id}`;
+        successEventType = `${channel}_STALE_SERVICE_SKIPPED`;
+        successStatus = "SKIPPED";
+        successPayload = {
+          ...payload,
+          skipped: { reason: "service_ended" },
+        };
+        await db.none(
+          `
+          update notification_outbox
+          set
+            status='SENT',
+            provider_message_id=coalesce(provider_message_id, $2),
+            last_error=null,
+            next_attempt_at=now(),
+            updated_at=now()
+          where id=$1
+          `,
+          [row.id, providerMessageId]
+        );
+        await recordDeliveryEvent({
+          outboxId: row.id,
+          churchId: row?.churchId || null,
+          memberId: row?.memberId || null,
+          channel,
+          attemptCount,
+          eventType: successEventType,
+          status: successStatus,
+          provider,
+          providerMessageId,
+          payload: successPayload,
+        });
+        sent += 1;
+        continue;
+      }
+
       if (channel === "IN_APP") {
         const shouldSendPush = payload.sendPush !== false;
         providerMessageId = `inapp:${payload.notificationId || row.id}`;
