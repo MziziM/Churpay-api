@@ -2784,6 +2784,29 @@ function VesselMarketingPage({ initialSection = "" }) {
         </div>
       </section>
 
+      <section className="vm-section vm-giving-video" id="how-giving-works" aria-label="How giving works">
+        <div className="vm-container">
+          <div className="vm-section-head">
+            <span className="vm-section-index">How it works</span>
+            <h2>See how giving works.</h2>
+            <p>From a tap to a confirmed gift — watch a member give in seconds.</p>
+          </div>
+          <div className="vm-giving-video-frame">
+            <video
+              className="vm-giving-video-el"
+              src="/assets/marketing/how-giving-works.mp4?v=20260627"
+              poster="/assets/marketing/how-giving-works-poster.jpg?v=20260627"
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              aria-label="A member giving through Churpay"
+            />
+          </div>
+        </div>
+      </section>
+
       <section className="vm-section" id="products">
         <div className="vm-container">
           <div className="vm-section-head">

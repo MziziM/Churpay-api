@@ -12704,6 +12704,26 @@ ul.vm-price-detail {
   border-bottom: 1px solid rgba(16, 16, 16, 0.06);
 }
 
+.vm-giving-video {
+  padding-top: 76px;
+  padding-bottom: 96px;
+}
+
+.vm-giving-video-frame {
+  max-width: 1040px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.vm-giving-video-el {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: transparent;
+}
+
 .vm-church-logo-strip .vm-container {
   display: flex;
   flex-direction: column;
