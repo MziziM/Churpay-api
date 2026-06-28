@@ -2457,8 +2457,15 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
         c.pastor_full_name as "pastorFullName",
         c.pastor_phone as "pastorPhone",
         c.pastor_email as "pastorEmail",
+        coalesce(member_counts.count, 0)::int as "memberCount",
         c.created_at as "createdAt"
       from churches c
+      left join (
+        select church_id, count(*)::int as count
+        from members
+        where coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        group by church_id
+      ) member_counts on member_counts.church_id = c.id
       ${where.length ? `where ${where.join(" and ")}` : ""}
       order by c.created_at desc
       limit $${idx} offset $${idx + 1}
@@ -3108,8 +3115,15 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         c.pastor_full_name as "pastorFullName",
         c.pastor_phone as "pastorPhone",
         c.pastor_email as "pastorEmail",
+        coalesce(member_counts.count, 0)::int as "memberCount",
         c.created_at as "createdAt"
       from churches c
+      left join (
+        select church_id, count(*)::int as count
+        from members
+        where coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        group by church_id
+      ) member_counts on member_counts.church_id = c.id
       where c.id = $1
       `,
       [churchId]
