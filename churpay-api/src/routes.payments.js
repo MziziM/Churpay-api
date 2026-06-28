@@ -28517,18 +28517,6 @@ router.get(
       const limit = parseChurchLifeLimit(req.query?.limit, 80, 300);
       const offset = parseChurchLifeOffset(req.query?.offset);
       const visitorProfileSql = buildVisitorMemberSql("m", "p");
-      const hasHouseholdChildLinks = await hasDbColumn("church_household_children", "child_member_pk");
-      const excludeLinkedChildrenSql = hasHouseholdChildLinks
-        ? `
-          and not exists (
-            select 1
-            from church_household_children c
-            where c.church_id = m.church_id
-              and c.child_member_pk = m.id
-              and coalesce(c.active, true) = true
-          )
-          `
-        : "";
 
       const rows = await db.manyOrNone(
         `
@@ -28571,8 +28559,6 @@ router.get(
           on p.church_id = m.church_id and p.member_pk = m.id
         where m.church_id = $1
           and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
-          ${excludeLinkedChildrenSql}
-          and lower(coalesce(p.household_role, '')) <> 'child'
           and (
             $2 = ''
             or m.member_id ilike $3
@@ -28609,8 +28595,6 @@ router.get(
           on p.church_id = m.church_id and p.member_pk = m.id
         where m.church_id = $1
           and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
-          ${excludeLinkedChildrenSql}
-          and lower(coalesce(p.household_role, '')) <> 'child'
           and (
             $2 = ''
             or m.member_id ilike $3
