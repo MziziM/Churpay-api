@@ -207,9 +207,9 @@
     <div class="page-head">
       <div>
         <h3>Churches</h3>
-        <p>Directory, onboarding review, member visibility, and church workspace actions in beta.</p>
+        <p>Directory, onboarding review, member visibility, and church workspace actions.</p>
       </div>
-      <div class="page-head-actions"><span class="page-pill">Classic parity</span></div>
+      <div class="page-head-actions"><span class="page-pill">Workspace tools</span></div>
     </div>
     <div class="section-tabs" aria-label="Churches sections" data-sub="churches">
       <button class="active" type="button"><span class="ci"><i class="ti ti-list" aria-hidden="true"></i></span><span class="qa-label">Directory</span></button>
@@ -294,7 +294,7 @@
     <div class="page-head">
       <div>
         <h3>Platform admin</h3>
-        <p>Settings, audit activity, legal content, and provider configuration using the admin beta blueprint.</p>
+        <p>Settings, audit activity, legal content, and provider configuration.</p>
       </div>
       <div class="page-head-actions"><span class="page-pill">Owner only</span></div>
     </div>
@@ -336,7 +336,7 @@
             <p id="suChurchDetailMeta">Loading church workspace</p>
           </div>
           <div class="beta-full-actions">
-            <span class="page-pill">Beta page</span>
+            <span class="page-pill">Full page</span>
             <button id="suDetailEditChurch" class="btn ghost" type="button"><i class="ti ti-pencil" aria-hidden="true"></i> Edit</button>
             <button id="suDetailInviteAdmin" class="btn ghost" type="button"><i class="ti ti-user-plus" aria-hidden="true"></i> Invite admin</button>
             <button id="suDetailGrowthTrial" class="btn ghost" type="button"><i class="ti ti-rocket" aria-hidden="true"></i> Growth trial</button>
@@ -710,7 +710,7 @@
       head.appendChild(pageHead);
       var card=make('div','card beta-form-card');
       var form=make('form','drawer-form inline-action-form');
-      form.appendChild(make('p','beta-form-help',opts.input?'Complete the field below to continue.':'This action will post using the live beta workspace.'));
+      form.appendChild(make('p','beta-form-help',opts.input?'Complete the field below to continue.':'This action will post using this portal.'));
       var input=null;
       if(opts.input){
         var label=make('label','field field-wide');
@@ -765,11 +765,11 @@
       var head=make('div','card beta-full-head');
       var pageHead=make('div','page-head');
       var titleWrap=make('div','beta-full-title');
-      var title=make('h2','',opts.title||'Beta action');
+      var title=make('h2','',opts.title||'Portal action');
       title.id='betaFormTitleSuper';
       panel.setAttribute('aria-labelledby','betaFormTitleSuper');
       titleWrap.appendChild(title);
-      titleWrap.appendChild(make('p','',opts.detail||'Complete this action without leaving beta.'));
+      titleWrap.appendChild(make('p','',opts.detail||'Complete this action without leaving this portal.'));
       var actions=make('div','beta-full-actions');
       actions.appendChild(make('span','page-pill',opts.mode||'Live posting'));
       var closeBtn=make('button','btn ghost','Close'); closeBtn.type='button';
@@ -907,7 +907,7 @@
     var editing=!!(church&&church.id);
     var payload=await formModal({
       title:editing?'Edit church':'Create church',
-      detail:editing?'Update identity, contacts, fees and admin modules.':'Create the church record first, then open the beta workspace for bank accounts and access.',
+      detail:editing?'Update identity, contacts, fees and admin modules.':'Create the church record first, then open the workspace for bank accounts and access.',
       submitText:editing?'Update church':'Create church',
       fields:churchFormFields(church||{})
     });
@@ -983,7 +983,7 @@
         detail:'Record the reason for '+churchName(church)+'.',
         submitText:status==='CANCELLED'?'Cancel Growth':'Start grace',
         danger:status==='CANCELLED',
-        fields:[{key:'note',label:'Note',type:'textarea',value:status==='CANCELLED'?'Cancelled from super beta.':'Grace started from super beta.',required:true,wide:true}]
+        fields:[{key:'note',label:'Note',type:'textarea',value:status==='CANCELLED'?'Cancelled from owner portal.':'Grace started from owner portal.',required:true,wide:true}]
       });
       if(!payload) return;
       await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/operations-subscription',{method:'PATCH',body:{status:status,note:payload.note}});
@@ -2033,7 +2033,7 @@
       } else if(action==='approve'){
         var approve=await actionModal({title:'Approve onboarding',body:'Approve '+name+' and create/activate the church workspace?',okText:'Approve'});
         if(!approve) return;
-        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{verificationNote:'Approved from Super Beta'}});
+        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{verificationNote:'Approved from owner portal'}});
         toast('Onboarding approved');
         await reloadSuperData();
         await loadSuperOnboardingDetail(id).catch(function(){});
@@ -2750,7 +2750,7 @@
     panel.hidden=false;
     live.detailFocusRelease=activateDialog(panel,closeChurchDetail);
     setText('suChurchDetailTitle','Loading church');
-    setText('suChurchDetailMeta','Fetching beta workspace data');
+    setText('suChurchDetailMeta','Fetching workspace data');
     ['suDetailStatus','suDetailPlan','suDetailGrowth','suDetailMembers'].forEach(function(key){ setText(key,'...'); });
     fillList('suDetailContacts', [], null, 'Loading contacts');
     fillList('suDetailPayouts', [], null, 'Loading payouts');

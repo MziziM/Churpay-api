@@ -131,7 +131,7 @@
     <div class="page-head">
       <div>
         <h3>Church 360</h3>
-        <p>Read-only church profile, giving, payouts, people, and support-safe actions using beta admin structure.</p>
+        <p>Read-only church profile, giving, payouts, people, and support-safe actions.</p>
       </div>
       <div class="page-head-actions"><span class="page-pill">Read only</span></div>
     </div>
@@ -177,7 +177,7 @@
     <div class="page-head">
       <div>
         <h3>Onboarding review</h3>
-        <p>Review documents, resend verification, approve, or reject churches from the same beta action surface.</p>
+        <p>Review documents, resend verification, approve, or reject churches from one support surface.</p>
       </div>
       <div class="page-head-actions"><span class="page-pill">Live review</span></div>
     </div>
@@ -208,7 +208,7 @@
     <div class="page-head">
       <div>
         <h3>Internal notes</h3>
-        <p>Capture support notes against a church without leaving the beta workspace.</p>
+        <p>Capture support notes against a church without leaving this portal.</p>
       </div>
       <div class="page-head-actions"><span class="page-pill">Browser notes</span></div>
     </div>
@@ -462,7 +462,7 @@
       head.appendChild(pageHead);
       var card=make('div','card beta-form-card');
       var form=make('form','drawer-form inline-action-form');
-      form.appendChild(make('p','beta-form-help',opts.input?'Complete the field below to continue.':'This action will post using the live support beta workspace.'));
+      form.appendChild(make('p','beta-form-help',opts.input?'Complete the field below to continue.':'This action will post using this support portal.'));
       var input=null;
       if(opts.input){
         var label=make('label','field field-wide');
@@ -521,7 +521,7 @@
       var title=make('h2','',opts.title||'Support action');
       title.id='betaFormTitleSupport';
       titleWrap.appendChild(title);
-      titleWrap.appendChild(make('p','',opts.detail||'Complete this action without leaving support beta.'));
+      titleWrap.appendChild(make('p','',opts.detail||'Complete this action without leaving support.'));
       var actions=make('div','beta-full-actions');
       actions.appendChild(make('span','page-pill',opts.mode||'Live posting'));
       var closeBtn=make('button','btn ghost','Close'); closeBtn.type='button';
@@ -633,7 +633,7 @@
   function ticketFormFields(ticket){
     ticket=ticket||{};
     return [
-      { type:'section', label:'Ticket', help:'Create or update a support issue without leaving beta.' },
+      { type:'section', label:'Ticket', help:'Create or update a support issue without leaving this portal.' },
       { key:'churchId', label:'Church', type:'select', value:String(pick(ticket,'churchId')||''), options:ticketChurchOptions(String(pick(ticket,'churchId')||'')), wide:true },
       { key:'subject', label:'Subject', value:ticketSubject(ticket)==='Support ticket'?'':ticketSubject(ticket), required:true, wide:true },
       { key:'body', label:'Notes', type:'textarea', value:String(pick(ticket,'body','description')||''), placeholder:'What should support do next?', wide:true },
@@ -1085,7 +1085,7 @@
       } else if(action==='approve'){
         var approve=await actionModal({title:'Approve onboarding',body:'Approve '+name+' and create/activate the church workspace?',okText:'Approve'});
         if(!approve) return;
-        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{verificationNote:'Approved from Support Beta'}});
+        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{verificationNote:'Approved from support portal'}});
         toast('Onboarding approved');
         await reloadSupportData();
       } else if(action==='reject'){

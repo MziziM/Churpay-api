@@ -318,13 +318,13 @@
         <div id="betaAdminAccessStats" class="mini">
           <div class="m"><span class="l">Signed in as</span><span class="v">Loading</span></div>
           <div class="m"><span class="l">Church role</span><span class="v">Loading</span></div>
-          <div class="m"><span class="l">Beta workspace</span><span class="v">Loading</span></div>
+          <div class="m"><span class="l">Workspace</span><span class="v">Loading</span></div>
         </div></div>
       <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Setup checklist</h3>
         <div id="betaAdminSetupStats" class="mini">
           <div class="m"><span class="l">Profile</span><span class="v">Loading</span></div>
           <div class="m"><span class="l">Permissions</span><span class="v">Ready</span></div>
-          <div class="m"><span class="l">Theme</span><span class="v">Beta</span></div>
+          <div class="m"><span class="l">Theme</span><span class="v">Current portal</span></div>
         </div></div>
     </div></div>
     <div class="row c-2" data-section-page="church-profile">
@@ -341,15 +341,15 @@
     </div>
   </section>
 
-  <p id="betaLiveStatus" class="foot">Admin beta · loading live admin data · current admin remains available from the theme switch.</p>
+  <p id="betaLiveStatus" class="foot">Admin portal · loading church data · the previous portal remains available from the switch.</p>
 </div>
 
 <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
 <aside id="actionDrawer" class="drawer" aria-hidden="true" aria-labelledby="drawerTitle">
   <div class="drawer-head">
     <div>
-      <h2 id="drawerTitle">Beta action</h2>
-      <p id="drawerCopy">This action stays inside the beta workspace.</p>
+      <h2 id="drawerTitle">Portal action</h2>
+      <p id="drawerCopy">Complete this action without leaving the portal.</p>
       <span id="drawerMode" class="drawer-mode live">Live action</span>
     </div>
     <button id="drawerClose" class="drawer-close" type="button" aria-label="Close">×</button>
@@ -833,7 +833,7 @@
     }
     function emptyCue(){
       if(hasLoadFailures()) return 'Loaded data is still accurate';
-      return live.signedOut ? 'Sign in on admin to load' : 'Connected — appears here as soon as there is data';
+      return live.signedOut ? 'Sign in on admin to load' : 'Use the action button above to add the first record.';
     }
     function showEmptyTable(body, message, columns){
       if(!body) return;
@@ -1837,7 +1837,7 @@
       clear(compliance);
       [
         { color: live.church && live.church.active === false ? 'var(--bad)' : 'var(--ok)', title: live.church && live.church.active === false ? 'Church profile paused' : 'Church profile active', detail: live.church && live.church.name ? live.church.name : 'current organization' },
-        { color: live.token ? 'var(--ok)' : 'var(--warn)', title: 'Beta workspace connected', detail: live.token ? 'classic remains available from the switch' : 'sign in required' },
+        { color: live.token ? 'var(--ok)' : 'var(--warn)', title: 'Workspace active', detail: live.token ? 'you can switch to the previous portal anytime' : 'sign in required' },
         { color: live.errors.length ? 'var(--line2)' : 'var(--ok)', title: live.errors.length ? loadFailureText() : 'Live data connected', detail: live.errors.length ? feedSummary(3) + '. Retry.' : 'home, finance, people, and church life loaded' }
       ].forEach(function(row){
         var item=make('div','a');
@@ -1849,12 +1849,12 @@
       renderMini('betaAdminAccessStats', [
         ['Signed in as', profile.name || profile.fullName || profile.email || 'Admin'],
         ['Church role', labelize(profile.role || profile.adminRole || 'Admin')],
-        ['Beta workspace', live.token ? 'Connected' : 'Signed out']
+        ['Workspace', live.token ? 'Active' : 'Signed out']
       ]);
       renderMini('betaAdminSetupStats', [
         ['Profile', live.church && live.church.name ? 'Active' : 'Needs review'],
         ['Permissions', 'Ready'],
-        ['Theme', 'Beta']
+        ['Theme', 'Current portal']
       ]);
       renderMini('betaAdminMonthStats', [
         ['Payroll net', formatMoney(payrollNet)],
@@ -2166,7 +2166,7 @@
         }
       }).catch(function(err){
         liveStatus('Admin beta · could not load live data: ' + (err && err.message ? err.message : 'unknown error'));
-        showToast('Could not load beta data');
+        showToast('Could not load portal data');
       });
     }
 
@@ -2186,7 +2186,7 @@
     };
     var tabLabels = { home:'Search home...', giving:'Search finance...', people:'Search people...', life:'Search church life...', admin:'Search admin...' };
     var betaActionGuide = {
-      recordGiving:{ title:'Record giving', detail:'Post a manual giving record to the same finance endpoint Classic uses.', cta:'Record giving', mode:'Live posting', modeClass:'live', fields:[
+      recordGiving:{ title:'Record giving', detail:'Record a gift received in cash or EFT. It appears in finance immediately.', cta:'Record giving', mode:'Live posting', modeClass:'live', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
         {label:'Donor mode', name:'donorMode', type:'select', options:[{label:'Anonymous', value:'ANONYMOUS'}, {label:'Named donor', value:'NAMED'}, {label:'Unattributed', value:'UNATTRIBUTED'}], required:true},
         {label:'Donor name', name:'donorName', placeholder:'Required only for named donor'},
@@ -2194,10 +2194,10 @@
         {label:'Giving date', name:'donationDate', inputType:'date', value:isoTodayLocal, required:true},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Optional finance note'}
       ] },
-      payOut:{ title:'Payouts', detail:'Refresh live payout records and the next payout estimate in the beta workspace.', cta:'Refresh payouts', mode:'Live data', modeClass:'live', fields:[
+      payOut:{ title:'Payouts', detail:'Refresh payout records and the next payout estimate.', cta:'Refresh payouts', mode:'Live data', modeClass:'live', fields:[
         {label:'View', name:'view', type:'select', options:['Recent payouts','Next payout estimate']}
       ] },
-      saveBudget:{ title:'Save budget', detail:'Create or update a monthly budget line using the same Finance budget endpoint as Classic.', cta:'Save budget', mode:'Live posting', modeClass:'live', fields:[
+      saveBudget:{ title:'Save budget', detail:'Create or update a monthly budget line for finance reporting.', cta:'Save budget', mode:'Live posting', modeClass:'live', fields:[
         {label:'Month', name:'month', inputType:'month', value:defaultBudgetMonth, required:true},
         {label:'Category', name:'category', placeholder:'Utilities, payroll, missions...', required:true},
         {label:'Budget amount', name:'budgetAmount', placeholder:'R 0.00', inputmode:'decimal', required:true},
@@ -2211,13 +2211,13 @@
         {label:'Reference', name:'reference', placeholder:'Optional reference'},
         {label:'Description', name:'description', type:'textarea', placeholder:'Bank interest, refund, venue hire...', required:true}
       ] },
-      recordExpense:{ title:'Record expense', detail:'Submit an expense to the same approval flow Classic Finance uses.', cta:'Record expense', mode:'Live posting', modeClass:'live', fields:[
+      recordExpense:{ title:'Record expense', detail:'Submit an expense for finance approval.', cta:'Record expense', mode:'Live posting', modeClass:'live', fields:[
         {label:'Payee', name:'payee', placeholder:'Supplier or person paid', required:true},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
         {label:'Description', name:'description', type:'textarea', placeholder:'April utilities payment'}
       ] },
-      confirmCashGivings:{ title:'Approve pending cash', detail:'Approve all pending cash giving records that Classic currently shows in Finance.', cta:'Approve pending cash', mode:'Live posting', modeClass:'live', fields:[
+      confirmCashGivings:{ title:'Approve pending cash', detail:'Approve all pending cash giving records awaiting finance review.', cta:'Approve pending cash', mode:'Live posting', modeClass:'live', fields:[
         {label:'Confirmation', name:'confirm', type:'select', options:[{label:'Approve all currently pending cash records', value:'yes'}, {label:'Cancel', value:'no'}], required:true}
       ] },
       rejectCashGivings:{ title:'Reject pending cash', detail:'Reject all pending cash giving records with a saved reason.', cta:'Reject pending cash', mode:'Live posting', modeClass:'live', fields:[
@@ -2259,7 +2259,7 @@
       disconnectPaystack:{ title:'Disconnect Paystack', detail:'Stop this church from using its Paystack subaccount until it is reconnected.', cta:'Disconnect Paystack', mode:'Live posting', modeClass:'live', fields:[
         {label:'Confirmation', name:'confirm', type:'select', options:[{label:'Keep Paystack connected', value:'no'}, {label:'Disconnect Paystack', value:'yes'}], required:true}
       ] },
-      startRecurring:{ title:'Start recurring giving', detail:'Start the same recurring setup flow Classic Finance uses.', cta:'Start recurring setup', mode:'Live posting', modeClass:'live', fields:[
+      startRecurring:{ title:'Start recurring giving', detail:'Set up a recurring gift for a selected fund.', cta:'Start recurring setup', mode:'Live posting', modeClass:'live', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'Frequency', name:'frequency', type:'select', options:[{label:'Monthly', value:'monthly'}, {label:'Weekly', value:'weekly'}, {label:'Quarterly', value:'quarterly'}, {label:'Yearly', value:'yearly'}], required:true},
@@ -2329,11 +2329,11 @@
         {label:'To', name:'to', inputType:'date', value:isoTodayLocal, required:true},
         {label:'Statuses', name:'allStatuses', type:'select', options:[{label:'Finalized only', value:'false'}, {label:'All statuses', value:'true'}]}
       ] },
-      certs:{ title:'18A certificates', detail:'Issue a Section 18A certificate using the live certificate endpoint.', cta:'Issue certificate', mode:'Live posting', modeClass:'live', fields:[
+      certs:{ title:'18A certificates', detail:'Issue a Section 18A certificate for an eligible donor.', cta:'Issue certificate', mode:'Live posting', modeClass:'live', fields:[
         {label:'Donor', name:'donorKey', type:'select', options:section18aDonorOptions, required:true},
         {label:'Tax year', name:'taxYear', inputType:'number', value:function(){ return String((live.section18a && live.section18a.taxYear) || new Date().getFullYear()); }, required:true}
       ] },
-      broadcast:{ title:'Broadcast', detail:'Send an in-app broadcast from beta without leaving the workspace.', cta:'Send broadcast', mode:'Live posting', modeClass:'live', fields:[
+      broadcast:{ title:'Broadcast', detail:'Send an in-app broadcast without leaving this portal.', cta:'Send broadcast', mode:'Live posting', modeClass:'live', fields:[
         {label:'Audience', name:'segmentKey', type:'select', options:[{label:'All members', value:'ALL_MEMBERS'}, {label:'First-time visitors', value:'FIRST_TIME_VISITORS'}, {label:'Missed 3 weeks', value:'MISSED_3_WEEKS'}, {label:'At-risk predicted high', value:'AT_RISK_PREDICTED_HIGH'}], required:true},
         {label:'Title', name:'title', placeholder:'Message title', required:true},
         {label:'Message', name:'body', type:'textarea', placeholder:'Write the message here', required:true}
@@ -2351,7 +2351,7 @@
         {label:'Default audience', name:'defaultSegmentKey', type:'select', options:[{label:'All members', value:'ALL_MEMBERS'}, {label:'First-time visitors', value:'FIRST_TIME_VISITORS'}, {label:'Missed 3 weeks', value:'MISSED_3_WEEKS'}, {label:'At-risk predicted high', value:'AT_RISK_PREDICTED_HIGH'}, {label:'Tag', value:'TAG'}]},
         {label:'Default tag', name:'defaultSegmentTag', placeholder:'Optional tag'}
       ] },
-      addMember:{ title:'Add member', detail:'Create or update a member profile using the same registration endpoint as the admin desk.', cta:'Register member', mode:'Live posting', modeClass:'live', fields:[
+      addMember:{ title:'Add member', detail:'Create or update a member profile.', cta:'Register member', mode:'Live posting', modeClass:'live', fields:[
         {label:'Full name', name:'fullName', placeholder:'Full name', required:true},
         {label:'Phone', name:'phone', placeholder:'0710000000', inputmode:'tel'},
         {label:'WhatsApp number', name:'whatsappNumber', placeholder:'Same as phone if empty', inputmode:'tel'},
@@ -2367,7 +2367,7 @@
         {label:'Contact consent captured', name:'consentContact', inputType:'checkbox', value:false},
         {label:'Data consent captured', name:'consentData', inputType:'checkbox', value:false}
       ] },
-      editMemberProfile:{ title:'Edit member profile', detail:'Update the full member or visitor record from beta using the same People endpoint as Classic.', cta:'Save profile', mode:'Live posting', modeClass:'live', fields:[
+      editMemberProfile:{ title:'Edit member profile', detail:'Update the full member or visitor record.', cta:'Save profile', mode:'Live posting', modeClass:'live', fields:[
         {label:'Person', name:'memberPk', type:'select', options:peopleSelectOptions, required:true},
         {label:'Full name', name:'fullName', placeholder:'Full name', required:true},
         {label:'Phone', name:'phone', placeholder:'0710000000', inputmode:'tel'},
@@ -2392,7 +2392,7 @@
         {label:'Ministry tags', name:'ministryTags', placeholder:'ushers, choir, youth'},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Member notes or pastoral context'}
       ] },
-      createGivingLink:{ title:'New giving link', detail:'Create a live shareable giving link from the beta giving workspace.', cta:'Create link', mode:'Live posting', modeClass:'live', fields:[
+      createGivingLink:{ title:'New giving link', detail:'Create a shareable giving link for a fund.', cta:'Create link', mode:'Live posting', modeClass:'live', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
         {label:'Amount type', name:'amountType', type:'select', options:[{label:'Fixed amount', value:'FIXED'}, {label:'Open amount', value:'OPEN'}], required:true},
         {label:'Fixed amount', name:'amountFixed', placeholder:'R 0.00', inputmode:'decimal'},
@@ -2400,7 +2400,7 @@
         {label:'Max uses', name:'maxUses', inputType:'number', value:'1', required:true},
         {label:'Message', name:'message', type:'textarea', placeholder:'Optional message shown with the link'}
       ] },
-      assignFollowups:{ title:'Assign follow-ups', detail:'Refresh the live follow-up queue while assignment controls are moved into beta.', cta:'Refresh follow-ups', mode:'Live data', modeClass:'live', fields:[
+      assignFollowups:{ title:'Assign follow-ups', detail:'Refresh the care follow-up queue.', cta:'Refresh follow-ups', mode:'Live data', modeClass:'live', fields:[
         {label:'Queue', name:'queue', type:'select', options:['Open visitor follow-ups','First-time visitors','Returning visitors']}
       ] },
       createFollowup:{ title:'Create care follow-up', detail:'Create a live care case for a member or visitor.', cta:'Create follow-up', mode:'Live posting', modeClass:'live', fields:[
@@ -2457,14 +2457,14 @@
         {label:'Event', name:'eventId', type:'select', options:eventSelectOptions, required:true},
         {label:'Ticket or registration reference', name:'ticketReference', placeholder:'Ticket code, phone, email...', required:true}
       ] },
-      childCheckIn:{ title:'Child check-in', detail:'Check a child into the selected service from the beta children desk.', cta:'Check in child', mode:'Live posting', modeClass:'live', fields:[
+      childCheckIn:{ title:'Child check-in', detail:'Check a child into the selected service from the children desk.', cta:'Check in child', mode:'Live posting', modeClass:'live', fields:[
         {label:'Service', name:'serviceId', type:'select', options:serviceSelectOptions, required:true},
         {label:'Child name', name:'childName', placeholder:'Child full name', required:true},
         {label:'Parent reference', name:'parentRef', placeholder:'Parent phone, email, or member ID', required:true},
         {label:'Pickup code', name:'pickupCode', placeholder:'Optional pickup code'},
         {label:'Notes', name:'notes', placeholder:'Allergies or handover notes'}
       ] },
-      childPickup:{ title:'Child pickup', detail:'Record pickup for an open children check-in using the same safety endpoint as Classic.', cta:'Record pickup', mode:'Live posting', modeClass:'live', fields:[
+      childPickup:{ title:'Child pickup', detail:'Record pickup for an open children check-in.', cta:'Record pickup', mode:'Live posting', modeClass:'live', fields:[
         {label:'Open child check-in', name:'checkInId', type:'select', options:childOpenCheckinOptions, required:true},
         {label:'Checkout method', name:'checkoutMethod', type:'select', options:[{label:'Parent', value:'PARENT'}, {label:'Usher', value:'USHER'}, {label:'Teacher', value:'TEACHER'}, {label:'Kiosk', value:'KIOSK'}], required:true},
         {label:'Notes', name:'checkoutNotes', placeholder:'Optional pickup note'}
@@ -2509,7 +2509,7 @@
         {label:'Duration minutes', name:'meetingDurationMinutes', inputType:'number', value:'90'},
         {label:'Description', name:'description', type:'textarea', placeholder:'Optional group notes'}
       ] },
-      createProject:{ title:'Create project', detail:'Submit a church project using the same Classic Projects endpoint.', cta:'Create project', mode:'Live posting', modeClass:'live', fields:[
+      createProject:{ title:'Create project', detail:'Create a project your members can give to.', cta:'Create project', mode:'Live posting', modeClass:'live', fields:[
         {label:'Project title', name:'title', placeholder:'Building fund upgrade', required:true},
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
         {label:'Target amount', name:'targetAmount', placeholder:'R 0.00', inputmode:'decimal'},
@@ -2520,7 +2520,7 @@
         {label:'Cover image URL', name:'coverImageUrl', placeholder:'Optional image URL'},
         {label:'Gallery image URLs', name:'imageUrls', type:'textarea', placeholder:'One image URL or data URL per line, up to 6'}
       ] },
-      createJob:{ title:'Create church job', detail:'Submit a church job advert using the same Classic Church Jobs endpoint.', cta:'Create job', mode:'Live posting', modeClass:'live', fields:[
+      createJob:{ title:'Create church job', detail:'Publish a church job advert for members to view.', cta:'Create job', mode:'Live posting', modeClass:'live', fields:[
         {label:'Job title', name:'title', placeholder:'Youth coordinator', required:true},
         {label:'Employment type', name:'employmentType', type:'select', options:[{label:'Full-time', value:'FULL_TIME'}, {label:'Part-time', value:'PART_TIME'}, {label:'Contract', value:'CONTRACT'}, {label:'Internship', value:'INTERNSHIP'}, {label:'Volunteer', value:'VOLUNTEER'}]},
         {label:'Location', name:'location', placeholder:'South Africa'},
@@ -2532,7 +2532,7 @@
         {label:'Description', name:'description', type:'textarea', placeholder:'Full job description', required:true},
         {label:'Requirements', name:'requirements', type:'textarea', placeholder:'Optional requirements'}
       ] },
-      saveChurchProfile:{ title:'Save church profile', detail:'Update the same church profile Classic Setup saves.', cta:'Save church profile', mode:'Live posting', modeClass:'live', fields:[
+      saveChurchProfile:{ title:'Save church profile', detail:'Update the church profile members see.', cta:'Save church profile', mode:'Live posting', modeClass:'live', fields:[
         {label:'Church name', name:'name', value:function(){ return (live.church && live.church.name) || ''; }, required:true},
         {label:'Join code', name:'joinCode', value:function(){ return (live.church && live.church.joinCode) || ''; }},
         {label:'Logo URL', name:'logoUrl', placeholder:'https://example.com/church-logo.png', value:function(){ return (live.church && live.church.logoUrl) || ''; }},
@@ -2591,13 +2591,13 @@
       cancelSubscription:{ title:'Cancel Church+', detail:'Cancel the live Church+ renewal for this church.', cta:'Cancel subscription', mode:'Live posting', modeClass:'live', fields:[
         {label:'Confirmation', name:'confirm', type:'select', options:[{label:'Cancel the subscription', value:'yes'}, {label:'Do not cancel', value:'no'}], required:true}
       ] },
-      saveAccountantAccess:{ title:'Save accountant access', detail:'Choose which Classic finance tabs accountant users may access.', cta:'Save access', mode:'Live posting', modeClass:'live', fields:[
+      saveAccountantAccess:{ title:'Save accountant access', detail:'Choose which finance areas accountant users may access.', cta:'Save access', mode:'Live posting', modeClass:'live', fields:[
         {label:'Allowed tabs', name:'accountantTabs', value:accountantAccessValue, placeholder:'dashboard,transactions,statements,funds,members', required:true}
       ] },
       exportTransactions:{ title:'Export transactions', detail:'Download live finance transaction rows as CSV.', cta:'Download transactions', mode:'Live export', modeClass:'live', fields:[
         {label:'Scope', name:'scope', type:'select', options:[{label:'Current live export', value:'current'}]}
       ] },
-      exportMembers:{ title:'Export people', detail:'Download the current beta people list as CSV.', cta:'Download people CSV', mode:'Live export', modeClass:'live', fields:[
+      exportMembers:{ title:'Export people', detail:'Download the current people list as CSV.', cta:'Download people CSV', mode:'Live export', modeClass:'live', fields:[
         {label:'People', name:'profileType', type:'select', options:[{label:'All people', value:'ALL'}, {label:'Members', value:'MEMBER'}, {label:'Visitors', value:'VISITOR'}], required:true}
       ] },
       importMembersPreview:{ title:'Preview member import', detail:'Upload a CSV/XLS/XLSX member file and preview create/update/skip counts before importing.', cta:'Preview import', mode:'Live import', modeClass:'live', fields:[
@@ -2613,7 +2613,7 @@
       exportPayrollTaxCsv:{ title:'Export payroll tax certificates', detail:'Download payroll tax certificate CSV for a selected tax year.', cta:'Download CSV', mode:'Live export', modeClass:'live', fields:[
         {label:'Tax year', name:'taxYear', inputType:'number', value:function(){ return String(new Date().getFullYear()); }, required:true}
       ] },
-      editService:{ title:'Edit service', detail:'Update an existing Church Life service from beta.', cta:'Save service', mode:'Live posting', modeClass:'live', fields:[
+      editService:{ title:'Edit service', detail:'Update an existing Church Life service.', cta:'Save service', mode:'Live posting', modeClass:'live', fields:[
         hiddenField('serviceId',''),
         {label:'Service name', name:'serviceName', placeholder:'Sunday Main Service', required:true},
         {label:'Service date', name:'serviceDate', inputType:'date', value:isoTodayLocal, required:true},
@@ -2752,10 +2752,10 @@
         {label:'Status', name:'status', type:'select', options:[{label:'Assigned', value:'ASSIGNED'}, {label:'Confirmed', value:'CONFIRMED'}, {label:'Served', value:'SERVED'}, {label:'Declined', value:'DECLINED'}, {label:'No show', value:'NO_SHOW'}]},
         {label:'Notes', name:'notes', placeholder:'Optional assignment note'}
       ] },
-      settings:{ title:'Portal settings', detail:'Settings remain visible from live admin data while write controls are moved into beta.', cta:'Close', mode:'Live read', modeClass:'live', fields:[
+      settings:{ title:'Portal settings', detail:'Review church settings and setup status.', cta:'Close', mode:'Live read', modeClass:'live', fields:[
         {label:'Area', name:'area', type:'select', options:['Church profile','Payments','Permissions','Theme','Growth']}
       ] },
-      notifications:{ title:'Notifications', detail:'Refresh live beta alerts and dashboard signals.', cta:'Refresh alerts', mode:'Live data', modeClass:'live', fields:[
+      notifications:{ title:'Notifications', detail:'Refresh alerts and dashboard signals.', cta:'Refresh alerts', mode:'Live data', modeClass:'live', fields:[
         {label:'View', name:'view', type:'select', options:['All alerts','Finance','People','Admin']}
       ] },
       filters:{ title:'Filters', detail:'Narrow the current workspace without adding more tabs.', cta:'Apply filters', mode:'Live view', modeClass:'live', fields:[
@@ -2765,11 +2765,11 @@
       ] }
     };
     var betaPanelActions = {
-      home:{ title:'Review dashboard item', detail:'This beta row is live-read; use search or refresh to inspect the current data.', cta:'Close' },
-      giving:{ title:'Review finance row', detail:'This beta row is live-read; use the finance subtabs for payroll, bank imports, payouts, and certificates.', cta:'Close' },
-      people:{ title:'Review person', detail:'This beta row is live-read while person edit controls move into beta.', cta:'Close' },
-      life:{ title:'Review church life item', detail:'This beta row is live-read while service controls move into beta.', cta:'Close' },
-      admin:{ title:'Review admin item', detail:'This beta row is live-read while admin controls move into beta.', cta:'Close' }
+      home:{ title:'Review dashboard item', detail:'Use search or refresh to inspect the current data.', cta:'Close' },
+      giving:{ title:'Review finance row', detail:'Use the finance subtabs for payroll, bank imports, payouts, and certificates.', cta:'Close' },
+      people:{ title:'Review person', detail:'Open the profile actions to update this person.', cta:'Close' },
+      life:{ title:'Review church life item', detail:'Open the related action to manage this service, group, event, or care item.', cta:'Close' },
+      admin:{ title:'Review admin item', detail:'Use the admin actions to manage setup and settings.', cta:'Close' }
     };
     // Static dashboard blocks appear ONLY on each tab's landing key; every other subtab shows just its generated page (no repeated tiles).
     var sectionBlockMap = {
@@ -2793,7 +2793,7 @@
         recurring:{ title:'Recurring', detail:'Live recurring giving rows and cancellation controls.', render:renderRecurringPage, action:'startRecurring' }
       },
       people:{
-        members:{ title:'Members', detail:'Review the live member list, export people, import member CSV/XLSX files, and edit profiles without leaving beta.', render:renderMembersPage, actions:['addMember','editMemberProfile','exportMembers','importMembersPreview','importMembersExecute'] },
+        members:{ title:'Members', detail:'Add members, import a CSV, or edit any profile.', render:renderMembersPage, actions:['addMember','editMemberProfile','exportMembers','importMembersPreview','importMembersExecute'] },
         visitors:{ title:'Visitors', detail:'Review the live visitor list so visitors stop disappearing inside the member table.', render:renderVisitorsPage, actions:['editMemberProfile','exportMembers'] },
         'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup','runAutoFollowups','assignFollowups'] },
         groups:{ title:'Groups', detail:'Review active groups and manage group membership/meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
@@ -2802,24 +2802,24 @@
       life:{
         attendance:{ title:'Attendance', detail:'Review attendance records and live Sunday signals.', render:renderAttendancePage, actions:['recordAttendance'] },
         insights:{ title:'Insights', detail:'Review ministry growth, engagement trend, and at-risk member signals.', render:renderInsightsPage },
-        services:{ title:'Services', detail:'Create, edit, use, stream, record attendance, QR, and remove services from beta.', render:renderServicesPage, actions:['createService','recordAttendance','serviceCheckInQr','permanentCheckInQr'] },
+        services:{ title:'Services', detail:'Create, edit, stream, record attendance, share QR links, and remove services.', render:renderServicesPage, actions:['createService','recordAttendance','serviceCheckInQr','permanentCheckInQr'] },
         'check-in':{ title:'Check-in', detail:'Live service check-in rows plus member, visitor, event, child, CSV import, manual headcount, and QR controls.', render:renderCheckinPage, actions:['checkInMember','checkInVisitor','recordAttendance','importCheckinsCsv','eventCheckIn','childCheckIn','serviceCheckInQr','permanentCheckInQr'] },
-        events:{ title:'Events', detail:'Create, edit, share, and export event registrations from beta.', render:renderEventsPage, actions:['createEvent'] },
+        events:{ title:'Events', detail:'Create, edit, share, and export event registrations.', render:renderEventsPage, actions:['createEvent'] },
         children:{ title:'Children', detail:'Live children check-ins, saved child profiles, open pickups, CSV import, and child desk actions.', render:renderChildrenPage, actions:['addChildProfile','importChildrenCsv','childCheckIn','childPickup'] },
         care:{ title:'Care', detail:'Live care follow-ups and apologies plus care creation controls.', render:renderCarePage, actions:['createFollowup','runAutoFollowups'] },
-        prayer:{ title:'Prayer', detail:'Review prayer requests, assignments, and pastoral prayer work from beta.', render:renderPrayerPage },
+        prayer:{ title:'Prayer', detail:'Review prayer requests, assignments, and pastoral prayer work.', render:renderPrayerPage },
         groups:{ title:'Groups', detail:'Create connect groups, manage members, and create meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
-        volunteers:{ title:'Volunteers', detail:'Review volunteer teams, terms, reviews due, and schedules from beta.', render:renderVolunteersPage, actions:['createVolunteerTeam','assignVolunteer','createSchedule','assignSchedule'] },
+        volunteers:{ title:'Volunteers', detail:'Review volunteer teams, terms, reviews due, and schedules.', render:renderVolunteersPage, actions:['createVolunteerTeam','assignVolunteer','createSchedule','assignSchedule'] },
         broadcasts:{ title:'Broadcasts', detail:'Live broadcasts, audiences, templates, and message usage.', render:renderBroadcastsPage, actions:['broadcast','createBroadcastAudience','createBroadcastTemplate'] }
       },
       admin:{
         'church-profile':{ title:'Church profile', detail:'Live church profile and campuses with update controls.', render:renderChurchProfilePage, actions:['saveChurchProfile'] },
         users:{ title:'Users', detail:'Live device desk accounts and user access controls.', render:renderUsersPage, actions:['saveDeviceAccount'] },
         roles:{ title:'Roles', detail:'Live portal role settings and accountant access controls.', render:renderRolesPage, action:'saveAccountantAccess' },
-        branding:{ title:'Branding', detail:'Live church branding status and beta/classic theme state.', render:renderBrandingPage, actions:['saveChurchProfile'] },
+        branding:{ title:'Branding', detail:'Church branding status and portal theme state.', render:renderBrandingPage, actions:['saveChurchProfile'] },
         integrations:{ title:'Integrations', detail:'Live payment reliability, Paystack setup, messaging usage, WhatsApp consent, templates, and compliance settings.', render:renderIntegrationsPage, actions:['verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate'] },
-        projects:{ title:'Projects', detail:'Review live church projects and submit new projects from beta.', render:renderProjectsPage, actions:['createProject'] },
-        'church-jobs':{ title:'Church Jobs', detail:'Review live church jobs, applications, and submit a new advert from beta.', render:renderJobsPage, actions:['createJob'] },
+        projects:{ title:'Projects', detail:'Create and manage projects your members can give to.', render:renderProjectsPage, actions:['createProject'] },
+        'church-jobs':{ title:'Church Jobs', detail:'Review church jobs, applications, and publish a new advert.', render:renderJobsPage, actions:['createJob'] },
         settings:{ title:'Settings', detail:'Live subscription, reliability, Paystack, audit log, and core admin settings.', render:renderSettingsPage, actions:['saveChurchProfile','verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveDeviceAccount','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate','requestSubscription','cancelSubscription','saveAccountantAccess'] }
       }
     };
@@ -4035,7 +4035,7 @@
       var cfg = betaActionConfig(action);
       var block = make('div','inline-action-card');
       block.appendChild(make('h4','', cfg.title || 'Beta action'));
-      block.appendChild(make('p','', cfg.detail || 'This action stays inside the beta workspace.'));
+      block.appendChild(make('p','', cfg.detail || 'Complete this action without leaving the portal.'));
       var form = make('form','drawer-form inline-action-form');
       form.setAttribute('data-inline-action', action);
       renderDrawerForm(form, cfg.fields || []);
@@ -4079,7 +4079,7 @@
       if(existing) existing.remove();
       var block = make('div','inline-action-card row-action-panel');
       block.appendChild(make('h4','', title || (betaActionConfig(action).title || 'Action')));
-      block.appendChild(make('p','', detail || (betaActionConfig(action).detail || 'Complete this action in beta.')));
+      block.appendChild(make('p','', detail || (betaActionConfig(action).detail || 'Complete this action in this portal.')));
       var form = make('form','drawer-form inline-action-form');
       form.setAttribute('data-inline-action', action);
       renderDrawerForm(form, fields || (betaActionConfig(action).fields || []));
@@ -4135,7 +4135,7 @@
       var head = make('div','page-head');
       var titleWrap = make('div');
       titleWrap.appendChild(make('h3','', cfg.title || 'Beta action'));
-      titleWrap.appendChild(make('p','', cfg.detail || 'Complete this action inside the beta workspace.'));
+      titleWrap.appendChild(make('p','', cfg.detail || 'Complete this action inside this portal.'));
       head.appendChild(titleWrap);
       var headActions = make('div','page-head-actions');
       headActions.appendChild(make('span','page-pill ' + (cfg.modeClass || 'live'), cfg.mode || 'Live action'));
@@ -4408,7 +4408,7 @@
       var head = make('div','page-head');
       var titleWrap = make('div');
       titleWrap.appendChild(make('h3','', details.title || 'Beta page'));
-      titleWrap.appendChild(make('p','', details.detail || 'This section now opens as a full beta page.'));
+      titleWrap.appendChild(make('p','', details.detail || 'This section opens as a full page.'));
       head.appendChild(titleWrap);
       head.appendChild(make('span','page-pill', action || actions.length ? 'Live action' : 'Beta page'));
       card.appendChild(head);
@@ -4428,7 +4428,7 @@
         details.render(card, key, panelName);
       }
       if(!actionList.length && !details.render){
-        card.appendChild(make('p','sub','This beta page is live-read for the selected admin area.'));
+        card.appendChild(make('p','sub','This page is live-read for the selected admin area.'));
       }
       page.appendChild(card);
       var search = document.getElementById('portalSearch');
@@ -4490,7 +4490,7 @@
           {label:'View', name:'view', type:'select', options:['Current live row']}
         ] };
       }
-      return { title:'Beta action', detail:'This beta control is read-only until its matching live endpoint is available here.', cta:'Close', mode:'Live read', modeClass:'live', fields:[
+      return { title:'Portal action', detail:'This control is read-only until the matching live action is available here.', cta:'Close', mode:'Live read', modeClass:'live', fields:[
         {label:'Status', name:'status', type:'select', options:['Read-only in beta']}
       ] };
     }
@@ -6264,7 +6264,7 @@
         ['Tags', personProfileTags(row).join(', ') || '-']
       ]);
       page.appendChild(panel);
-      showToast('Details opened in beta');
+      showToast('Details opened');
     }
     async function updateBetaPersonType(key, profileType, triggerButton){
       var row = betaPersonByKey(key);
@@ -6390,7 +6390,7 @@
       if(existing) existing.remove();
       var block = make('div','inline-action-card row-action-panel');
       block.appendChild(make('h4','', title || 'Details'));
-      block.appendChild(make('p','', detail || 'Live rows loaded from beta.'));
+      block.appendChild(make('p','', detail || 'Live rows loaded.'));
       appendGeneratedTable(block, columns, rows, emptyMessage || 'No rows returned.');
       page.appendChild(block);
       block.scrollIntoView({ behavior:'smooth', block:'nearest' });
@@ -6803,7 +6803,7 @@
       var handler = liveActionHandlers[action];
       var save = form ? form.querySelector('button[type="submit"]') : null;
       if(!handler){
-        showToast('This beta page is read-only.');
+        showToast('This page is read-only.');
         return;
       }
       if(!live.token){
@@ -7004,7 +7004,7 @@
       if((q || status || dateRange) && !matches){
         var empty = make('div','card search-empty');
         empty.appendChild(make('h3','', 'No results'));
-        empty.appendChild(make('p','sub', 'Nothing in this beta workspace matches the current search or filters.'));
+        empty.appendChild(make('p','sub', 'Nothing in this portal matches the current search or filters.'));
 	        panel.appendChild(empty);
 	      }
       return { matches:matches, first:firstMatch };
