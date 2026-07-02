@@ -3108,7 +3108,7 @@
         ]); }}
       ], pendingCashRows, 'No cash giving needs approval.');
       appendTransactionExplorerControls(card, rows);
-      appendPageSubhead(card, 'Transactions', 'Filter and page through live giving rows from the admin transactions endpoint.');
+      appendPageSubhead(card, 'Transactions', 'Filter and page through giving records for this church.');
       appendGeneratedTable(card, [
         {label:'Giver', render:payerName},
         {label:'Fund', render:fundName},
@@ -6498,7 +6498,7 @@
         }
         if(action === 'service-edit'){
           var service = rowById(live.services, id);
-          openInlineActionCard('editService', 'Edit service', 'Update this service from beta.', actionFields('editService', {
+          openInlineActionCard('editService', 'Edit service', 'Update this service in this portal.', actionFields('editService', {
             serviceId:id,
             serviceName:service && (service.serviceName || service.name) || '',
             serviceDate:dateInputValue(service && (service.serviceDate || service.startsAt)) || isoTodayLocal(),
@@ -6521,7 +6521,7 @@
           resultPromise = handleServiceDelete(id);
         }else if(action === 'event-edit'){
           var event = rowById(live.events, id);
-          openInlineActionCard('editEvent', 'Edit event', 'Update this event from beta.', actionFields('editEvent', {
+          openInlineActionCard('editEvent', 'Edit event', 'Update this event in this portal.', actionFields('editEvent', {
             eventId:id,
             title:event && event.title || '',
             startDate:dateInputValue(event && event.startsAt) || isoTodayLocal(),
@@ -6550,7 +6550,7 @@
           resultPromise = downloadAuthenticatedText('/api/admin/church-life/events/' + encodeURIComponent(id) + '/registrations/export.csv', 'event-registrations-' + id + '.csv', 'text/csv;charset=utf-8').then(function(){ return { message:'Event registrations CSV downloaded.', refresh:false }; });
         }else if(action === 'group-edit'){
           var group = rowById(live.groups, id);
-          openInlineActionCard('editGroup', 'Edit group', 'Update this group from beta.', actionFields('editGroup', {
+          openInlineActionCard('editGroup', 'Edit group', 'Update this group in this portal.', actionFields('editGroup', {
             groupId:id,
             name:group && group.name || '',
             groupType:String(group && group.groupType || 'SMALL_GROUP').toUpperCase(),
@@ -6570,7 +6570,7 @@
         }else if(action === 'group-delete'){
           resultPromise = handleGroupDelete(id);
         }else if(action === 'prayer-reply'){
-          openInlineActionCard('replyPrayer', 'Reply to prayer request', 'Send a pastoral reply from beta.', actionFields('replyPrayer', { requestId:id }));
+          openInlineActionCard('replyPrayer', 'Reply to prayer request', 'Send a pastoral reply from this portal.', actionFields('replyPrayer', { requestId:id }));
           return;
         }else if(action === 'prayer-update'){
           var prayer = rowById(live.prayerRequests, id);
@@ -6601,7 +6601,7 @@
           return;
         }else if(action === 'project-edit'){
           var project = rowById(live.projects, id);
-          openInlineActionCard('editProject', 'Edit project', 'Update this project from beta.', actionFields('editProject', {
+          openInlineActionCard('editProject', 'Edit project', 'Update this project in this portal.', actionFields('editProject', {
             projectId:id,
             title:project && project.title || '',
             fundId:project && project.fundId || '',
@@ -6623,7 +6623,7 @@
           resultPromise = Promise.resolve({ message:'Project preview opened.', refresh:false });
         }else if(action === 'job-edit'){
           var job = rowById(live.jobs, id);
-          openInlineActionCard('editJob', 'Edit church job', 'Update this job advert from beta.', actionFields('editJob', {
+          openInlineActionCard('editJob', 'Edit church job', 'Update this job advert in this portal.', actionFields('editJob', {
             jobId:id,
             title:job && job.title || '',
             employmentType:String(job && job.employmentType || 'FULL_TIME').toUpperCase(),
