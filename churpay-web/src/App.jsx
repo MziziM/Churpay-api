@@ -1612,17 +1612,24 @@ const VESSEL_FAQS = [
   },
 ];
 
-const PLATFORM_STATS_PLACEHOLDER = [
+const PLATFORM_STATS_FLOORS = {
+  givingProcessed: 100000,
+  membersManaged: 100,
+  avgWeeklyAttendance: 100,
+};
+
+const PLATFORM_LIVE_STATS = [
   { key: "givingProcessed", value: "—", amount: null, format: "zarCompact", label: "Giving processed" },
   { key: "membersManaged", value: "—", amount: null, format: "compact", label: "Members managed" },
   { key: "avgWeeklyAttendance", value: "—", amount: null, format: "compact", label: "Avg. weekly attendance" },
   { key: "southAfricanBuilt", value: "100%", amount: 100, format: "percent", label: "South African built" },
 ];
 
-const FEATURED_CHURCH_LOGOS_PLACEHOLDER = [
-  { id: "logo-placeholder-1", name: "Partner church", logoUrl: "/assets/brand/churpay-mark.png" },
-  { id: "logo-placeholder-2", name: "Churpay church", logoUrl: "/assets/brand/churpay-mark.png" },
-  { id: "logo-placeholder-3", name: "Growth church", logoUrl: "/assets/brand/churpay-mark.png" },
+const PLATFORM_TRUST_STATS = [
+  { key: "southAfricanBuilt", value: "100%", amount: null, format: "text", label: "South African built" },
+  { key: "popia", value: "POPIA", amount: null, format: "text", label: "Compliant by design" },
+  { key: "paystack", value: "Paystack", amount: null, format: "text", label: "PCI-DSS payments" },
+  { key: "receipts18a", value: "18A", amount: null, format: "text", label: "SARS receipts built in" },
 ];
 
 function formatCompactStatNumber(value) {
@@ -1646,13 +1653,13 @@ function formatAnimatedStatValue(value, format, fallback) {
 }
 
 function normalizePlatformStats(stats) {
-  if (!Array.isArray(stats)) return PLATFORM_STATS_PLACEHOLDER;
+  if (!Array.isArray(stats)) return null;
   const byKey = new Map(stats.map((item) => [String(item?.key || ""), item]));
-  return PLATFORM_STATS_PLACEHOLDER.map((fallback) => {
+  const normalized = PLATFORM_LIVE_STATS.map((fallback) => {
     const item = byKey.get(fallback.key);
     const value = String(item?.value || "").trim();
     const label = String(item?.label || "").trim();
-    const amount = Number(item?.amount);
+    const amount = fallback.key === "southAfricanBuilt" ? 100 : Number(item?.amount);
     return {
       key: fallback.key,
       value: value || fallback.value,
@@ -1661,13 +1668,18 @@ function normalizePlatformStats(stats) {
       label: label || fallback.label,
     };
   });
+  const meetsFloors = normalized.every((item) => {
+    const floor = PLATFORM_STATS_FLOORS[item.key];
+    return floor == null || Number(item.amount) >= floor;
+  });
+  return meetsFloors ? normalized : null;
 }
 
 function AnimatedPlatformStatValue({ stat, active }) {
   const target = Number(stat.amount);
   const [displayValue, setDisplayValue] = useState(() => (
     Number.isFinite(target)
-      ? formatAnimatedStatValue(0, stat.format, stat.value)
+      ? formatAnimatedStatValue(target, stat.format, stat.value)
       : stat.value
   ));
 
@@ -1677,7 +1689,7 @@ function AnimatedPlatformStatValue({ stat, active }) {
       return undefined;
     }
     if (!active) {
-      setDisplayValue(formatAnimatedStatValue(0, stat.format, stat.value));
+      setDisplayValue(formatAnimatedStatValue(target, stat.format, stat.value));
       return undefined;
     }
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -1692,7 +1704,7 @@ function AnimatedPlatformStatValue({ stat, active }) {
     const animate = (now) => {
       const progress = Math.min((now - start) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplayValue(formatAnimatedStatValue(target * eased, stat.format, stat.value));
+      setDisplayValue(formatAnimatedStatValue(target * Math.max(eased, 0.2), stat.format, stat.value));
       if (progress < 1) frame = window.requestAnimationFrame(animate);
     };
     frame = window.requestAnimationFrame(animate);
@@ -2666,7 +2678,7 @@ function EventsPage() {
 function VesselMarketingPage({ initialSection = "" }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [platformStats, setPlatformStats] = useState(PLATFORM_STATS_PLACEHOLDER);
+  const [platformStats, setPlatformStats] = useState(PLATFORM_TRUST_STATS);
   const [featuredChurchLogos, setFeaturedChurchLogos] = useState([]);
   const [statsInView, setStatsInView] = useState(false);
   const statsSectionRef = useRef(null);
@@ -2693,11 +2705,13 @@ function VesselMarketingPage({ initialSection = "" }) {
       fetch(`${API_BASE}/api/public/platform-stats`, { cache: "no-store" })
         .then((response) => (response.ok ? response.json() : null))
         .then((payload) => {
-          if (!cancelled && payload?.stats) {
-            setPlatformStats(normalizePlatformStats(payload.stats));
-          }
+          if (cancelled) return;
+          const nextStats = normalizePlatformStats(payload?.stats);
+          setPlatformStats(nextStats || PLATFORM_TRUST_STATS);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setPlatformStats(PLATFORM_TRUST_STATS);
+        });
     };
     loadStats();
     const timer = window.setInterval(loadStats, 300000);
@@ -2730,17 +2744,18 @@ function VesselMarketingPage({ initialSection = "" }) {
       .then((payload) => {
         if (cancelled) return;
         const rows = Array.isArray(payload?.churches) ? payload.churches : [];
-        setFeaturedChurchLogos(
-          rows
-            .map((church) => ({
-              id: String(church?.id || church?.name || "").trim(),
-              name: String(church?.name || "Churpay church").trim(),
-              logoUrl: String(church?.logoUrl || "").trim(),
-            }))
-            .filter((church) => church.id && church.logoUrl)
-        );
+        const logos = rows
+          .map((church) => ({
+            id: String(church?.id || church?.name || "").trim(),
+            name: String(church?.name || "Churpay church").trim(),
+            logoUrl: String(church?.logoUrl || "").trim(),
+          }))
+          .filter((church) => church.id && church.logoUrl);
+        setFeaturedChurchLogos(logos.length >= 3 ? logos : []);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setFeaturedChurchLogos([]);
+      });
     return () => {
       cancelled = true;
     };
@@ -2749,6 +2764,7 @@ function VesselMarketingPage({ initialSection = "" }) {
   const activeMarketingSection = String(location.hash || "").replace(/^#/, "").trim()
     || String(initialSection || "").trim()
     || (location.pathname === "/pricing" ? "pricing" : location.pathname === "/security" ? "security" : "products");
+  const showChurchLogoStrip = featuredChurchLogos.length >= 3;
 
   return (
     <div className="vm-page">
@@ -2804,18 +2820,20 @@ function VesselMarketingPage({ initialSection = "" }) {
         </div>
       </section>
 
-      <section className="vm-church-logo-strip" aria-label="Churches using Churpay">
-        <div className="vm-container">
-          <p>Churches using Churpay</p>
-          <div className="vm-church-logo-row">
-            {(featuredChurchLogos.length ? featuredChurchLogos : FEATURED_CHURCH_LOGOS_PLACEHOLDER).map((church) => (
-              <div key={church.id} className="vm-church-logo-item" title={church.name || "Churpay church"}>
-                <img src={church.logoUrl} alt={church.name || "Churpay church"} loading="lazy" />
-              </div>
-            ))}
+      {showChurchLogoStrip ? (
+        <section className="vm-church-logo-strip" aria-label="Churches using Churpay">
+          <div className="vm-container">
+            <p>Churches using Churpay</p>
+            <div className="vm-church-logo-row">
+              {featuredChurchLogos.map((church) => (
+                <div key={church.id} className="vm-church-logo-item" title={church.name || "Churpay church"}>
+                  <img src={church.logoUrl} alt={church.name || "Churpay church"} loading="lazy" />
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       <section className="vm-section vm-giving-video" id="how-giving-works" aria-label="How giving works">
         <div className="vm-container">
