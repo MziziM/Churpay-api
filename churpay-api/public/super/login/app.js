@@ -3,6 +3,11 @@
 
   const THEME_KEY = "churpay.admin.theme";
   const TOKEN_KEY = "churpay.super.token";
+  const urlParams = new URLSearchParams(window.location.search);
+  const loginContext = String(urlParams.get("for") || "").toLowerCase() === "support" ? "support" : "owner";
+  const loginDestination = loginContext === "support" ? "/super/support-beta.html" : "/super/";
+  const loginPath = loginContext === "support" ? "/super/login/?for=support" : "/super/login/";
+  const signInLabel = () => (loginContext === "support" ? "Sign in to support" : "Sign in");
 
   function applyTheme() {
     try {
@@ -128,7 +133,7 @@
       const statusData = parseJson(await statusResponse.text()) || {};
       if (!statusResponse.ok || statusData?.valid !== true) {
         showError(statusData?.error || "This reset link is invalid or has already been used.");
-        const cleanUrl = `${window.location.origin}/super/login/`;
+        const cleanUrl = `${window.location.origin}${loginPath}`;
         window.history.replaceState({}, "", cleanUrl);
         return;
       }
@@ -140,7 +145,7 @@
     const newPassword = String(
       (await promptAction({
         title: "Set a new password",
-        body: "Enter your new password to finish resetting your super admin account.",
+        body: loginContext === "support" ? "Enter your new password to finish resetting your support account." : "Enter your new password to finish resetting your owner account.",
         label: "New password",
         placeholder: "Minimum 8 characters",
         okLabel: "Reset password",
@@ -165,7 +170,7 @@
       const data = parseJson(await response.text()) || {};
       if (!response.ok) throw new Error(data?.error || "Failed to reset password");
       showStatus("");
-      const cleanUrl = `${window.location.origin}/super/login/`;
+      const cleanUrl = `${window.location.origin}${loginPath}`;
       window.history.replaceState({}, "", cleanUrl);
       await alertAction({
         title: "Password reset",
@@ -183,6 +188,9 @@
     applyTheme();
 
     const form = document.getElementById("loginForm");
+    const authContextChip = document.getElementById("authContextChip");
+    const authTitle = document.getElementById("authTitle");
+    const authSub = document.getElementById("authSub");
     const credentialFields = document.getElementById("credentialFields");
     const identifierInput = document.getElementById("identifierInput");
     const passwordInput = document.getElementById("passwordInput");
@@ -198,6 +206,21 @@
 
     if (!form || !identifierInput || !passwordInput || !loginBtn || !authError) return;
 
+    if (loginContext === "support") {
+      document.title = "Churpay Support Sign In";
+      const meta = document.querySelector('meta[name="description"]');
+      if (meta) meta.setAttribute("content", "Churpay support workspace login");
+      if (authContextChip) authContextChip.textContent = "Support workspace";
+      if (authTitle) authTitle.textContent = "Support sign in";
+      if (authSub) authSub.textContent = "Help churches with issues, FICA and onboarding";
+      loginBtn.textContent = signInLabel();
+    } else {
+      if (authContextChip) authContextChip.textContent = "Owner workspace";
+      if (authTitle) authTitle.textContent = "Sign in";
+      if (authSub) authSub.textContent = "Manage churches and platform settings";
+      loginBtn.textContent = signInLabel();
+    }
+
     const state = {
       twoFactor: null,
     };
@@ -207,7 +230,7 @@
       fetch("/api/super/me", { headers: { Authorization: `Bearer ${existingToken}` } })
         .then((res) => {
           if (res.ok) {
-            window.location.assign("/super/");
+            window.location.assign(loginDestination);
             return;
           }
           window.localStorage.removeItem(TOKEN_KEY);
@@ -260,7 +283,7 @@
           ? `Enter the 6-digit sign-in code sent to ${masked}.`
           : "Enter the 6-digit sign-in code.";
       }
-      loginBtn.textContent = active ? "Verify code" : "Sign in";
+      loginBtn.textContent = active ? "Verify code" : signInLabel();
       window.setTimeout(() => {
         if (active && twoFactorCodeInput) twoFactorCodeInput.focus();
         else identifierInput.focus();
@@ -309,7 +332,7 @@
       event.preventDefault();
       const email = String(
         (await promptAction({
-          title: "Reset super admin password",
+          title: loginContext === "support" ? "Reset support password" : "Reset owner password",
           body: "Enter the email you use to sign in. We’ll send password reset instructions if the account exists.",
           label: "Email",
           placeholder: "super@churpay.com",
@@ -386,12 +409,12 @@
 
         if (!finalPayload?.token) throw new Error("Login failed");
         window.localStorage.setItem(TOKEN_KEY, finalPayload.token);
-        window.location.assign("/super/");
+        window.location.assign(loginDestination);
       } catch (err) {
         showError(err?.message || "Login failed");
       } finally {
         loginBtn.disabled = false;
-        loginBtn.textContent = state.twoFactor ? "Verify code" : "Sign in";
+        loginBtn.textContent = state.twoFactor ? "Verify code" : signInLabel();
       }
     });
 

@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="description" content="Churpay super admin login" />
+  <meta name="description" content="Churpay workspace login" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#ffffff" />
-  <title>Churpay Super Admin Login</title>
+  <title>Churpay Workspace Login</title>
   <link rel="icon" type="image/png" href="/favicon.png?v=20260510transparentfavicon1" />
   <link rel="shortcut icon" href="/favicon.png?v=20260510transparentfavicon1" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260510transparentfavicon1" />
@@ -21,6 +21,9 @@
   </script>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260512nativeportal24" />
   <link rel="stylesheet" href="/admin/styles.css?v=20260512nativeportal24" />
+  <style>
+    .auth-context-chip{display:inline-flex;align-items:center;align-self:center;height:26px;padding:0 10px;border:1px solid color-mix(in srgb,var(--ok) 28%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--ok) 10%,var(--card));color:var(--ok);font-size:12px;font-weight:800;margin:0 0 10px}
+  </style>
   <script src="/super/login/app.js?v=20260512nativeportal24" defer></script>
 </head>
 <body>
@@ -62,8 +65,9 @@
         <img src="/assets/brand/churpay-brandheader.png?v=20260510header2" alt="Churpay" class="auth-logo auth-logo-lockup" data-logo />
       </div>
       <div class="auth-copy">
-        <h1>Sign in</h1>
-        <p class="auth-sub">Super Admin</p>
+        <p id="authContextChip" class="auth-context-chip">Owner workspace</p>
+        <h1 id="authTitle">Sign in</h1>
+        <p id="authSub" class="auth-sub">Manage churches and platform settings</p>
       </div>
       <form id="loginForm" class="form-grid">
         <div id="credentialFields" class="form-grid">

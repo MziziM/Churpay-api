@@ -10,10 +10,10 @@
   } else {
     try {
       if (!window.localStorage.getItem('churpay.super.token')) {
-        window.location.replace('/super/login/');
+        window.location.replace('/super/login/?for=support');
       }
     } catch (_err) {
-      window.location.replace('/super/login/');
+      window.location.replace('/super/login/?for=support');
     }
   }
 </script>
