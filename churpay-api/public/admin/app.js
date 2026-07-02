@@ -4828,21 +4828,33 @@
     ensureAdminProfile(profile);
     state.profile = profile;
 
-    el.churchName.textContent = profile.fullName || profile.email || profile.phone || "Admin";
     el.adminFullNameInput.value = profile.fullName || "";
     el.adminPhoneInput.value = profile.phone || "";
     el.adminEmailInput.value = profile.email || "";
 
-    if (profile.churchName) {
-      el.adminIdentity.textContent = profile.churchName;
-    } else {
-      el.adminIdentity.textContent = "No church linked";
-    }
+    renderTopbarIdentity();
 
     const canManageFunds = isChurchAdminRole(profile.role);
     if (el.createFundForm) el.createFundForm.classList.toggle("hidden", !canManageFunds);
     if (el.createProjectForm) el.createProjectForm.classList.toggle("hidden", !canManageFunds);
     if (el.createJobForm) el.createJobForm.classList.toggle("hidden", !canManageFunds);
+  }
+
+  function profileIdentityLabel(profile = state.profile) {
+    const name = String(profile?.fullName || profile?.name || "").trim();
+    const contact = String(profile?.email || profile?.phone || "").trim();
+    return [name, contact].filter(Boolean).join(" · ");
+  }
+
+  function renderTopbarIdentity() {
+    const churchName = String(state.church?.name || state.profile?.churchName || "").trim();
+    const adminLabel = profileIdentityLabel();
+    if (el.churchName) el.churchName.textContent = churchName || adminLabel || "Admin";
+    if (!el.adminIdentity) return;
+    const shouldShowAdmin =
+      adminLabel && (!churchName || adminLabel.toLowerCase() !== churchName.toLowerCase());
+    el.adminIdentity.textContent = shouldShowAdmin ? adminLabel : "";
+    el.adminIdentity.hidden = !shouldShowAdmin;
   }
 
   function renderChurchPausedBanner() {
@@ -5005,7 +5017,7 @@
       if (el.churchPastorEmailInput) el.churchPastorEmailInput.value = state.church.pastorEmail || "";
       renderChurchLogoSetupPreview(state.church.logoUrl || "");
       el.saveChurchBtn.textContent = "Update church";
-      el.churchName.textContent = state.church.name || el.churchName.textContent;
+      renderTopbarIdentity();
       if (el.churchGivingLinkInput) el.churchGivingLinkInput.value = publicGivingUrl;
       if (el.copyChurchGivingLinkBtn) el.copyChurchGivingLinkBtn.disabled = !publicGivingUrl || churchPaused;
       if (el.openChurchGivingLinkBtn) el.openChurchGivingLinkBtn.disabled = !publicGivingUrl || churchPaused;
@@ -5028,6 +5040,7 @@
       if (el.churchPastorEmailInput) el.churchPastorEmailInput.value = "";
       renderChurchLogoSetupPreview("");
       el.saveChurchBtn.textContent = "Create church";
+      renderTopbarIdentity();
       if (el.churchGivingLinkInput) el.churchGivingLinkInput.value = "";
       if (el.copyChurchGivingLinkBtn) el.copyChurchGivingLinkBtn.disabled = true;
       if (el.openChurchGivingLinkBtn) el.openChurchGivingLinkBtn.disabled = true;
@@ -11088,21 +11101,23 @@
     const recentRows = Array.isArray(recentData?.transactions) ? recentData.transactions : [];
 
     if (el.financeWeeksSelect) el.financeWeeksSelect.value = String(state.financeWeeks || 12);
-    if (el.financeTodayAmount) el.financeTodayAmount.textContent = formatMoney(calculateDashboardStats().todayTotal || 0);
-    if (el.financeThisMonthAmount) el.financeThisMonthAmount.textContent = formatMoney(overview.thisMonthAmount || 0);
-    if (el.financePreviousMonthAmount) el.financePreviousMonthAmount.textContent = formatMoney(overview.previousMonthAmount || 0);
+    if (el.financeTodayAmount) {
+      el.financeTodayAmount.textContent = recentData?.unavailable ? "—" : formatMoney(calculateDashboardStats().todayTotal || 0);
+    }
+    if (el.financeThisMonthAmount) el.financeThisMonthAmount.textContent = formatOptionalMoney(overview.thisMonthAmount);
+    if (el.financePreviousMonthAmount) el.financePreviousMonthAmount.textContent = formatOptionalMoney(overview.previousMonthAmount);
     if (el.financeThisMonthDonors) el.financeThisMonthDonors.textContent = formatCount(overview.thisMonthDonors || 0);
     if (el.financeThisMonthTransactions) {
       el.financeThisMonthTransactions.textContent = formatCount(overview.thisMonthTransactions || 0);
     }
     if (el.financeThisMonthExpenses) {
-      el.financeThisMonthExpenses.textContent = formatMoney(overview.thisMonthExpenses || 0);
+      el.financeThisMonthExpenses.textContent = formatOptionalMoney(overview.thisMonthExpenses);
     }
     if (el.financePreviousMonthExpenses) {
-      el.financePreviousMonthExpenses.textContent = formatMoney(overview.previousMonthExpenses || 0);
+      el.financePreviousMonthExpenses.textContent = formatOptionalMoney(overview.previousMonthExpenses);
     }
     if (el.financeThisMonthNet) {
-      el.financeThisMonthNet.textContent = formatMoney(overview.thisMonthNet || 0);
+      el.financeThisMonthNet.textContent = formatOptionalMoney(overview.thisMonthNet);
     }
 
     if (el.financeAmountChange) {
@@ -11148,7 +11163,7 @@
 
     if (el.financeRecurringGross) {
       const recurringCount = Number(overview.activeRecurringCount || 0);
-      const recurringAmount = formatMoney(overview.monthlyRecurringGross || 0);
+      const recurringAmount = formatOptionalMoney(overview.monthlyRecurringGross);
       el.financeRecurringGross.textContent = recurringCount
         ? `Recurring monthly: ${recurringAmount} across ${formatCount(recurringCount)} active plan${
             recurringCount === 1 ? "" : "s"
@@ -11385,19 +11400,20 @@
 
     const payouts = Array.isArray(payoutData?.payouts) ? payoutData.payouts : [];
     const summary = payoutData?.summary || {};
-    const thisMonth = summary?.thisMonth || { count: 0, totalZar: 0 };
+    const thisMonth = summary?.thisMonth || {};
     const lastPayout = payouts.find((row) => String(row?.status || "").toUpperCase() === "SUCCESS") || payouts[0] || null;
     const pendingPayout = estimateData?.pendingPayout || null;
     const pendingSummary = estimateData?.pendingSummary || {};
     const pendingCount = Number(pendingSummary?.count || 0);
-    const estimate = Number(estimateData?.estimateZar || 0);
+    const estimateValue = estimateData?.unavailable ? null : estimateData?.estimateZar;
+    const estimate = Number(estimateValue || 0);
     const estimateCount = Number(estimateData?.transactionCount || 0);
 
     if (el.financePayoutsMeta) {
       el.financePayoutsMeta.textContent = "";
       el.financePayoutsMeta.hidden = true;
     }
-    if (el.financeNextPayoutAmount) el.financeNextPayoutAmount.textContent = formatMoney(estimate);
+    if (el.financeNextPayoutAmount) el.financeNextPayoutAmount.textContent = formatOptionalMoney(estimateValue);
     if (el.financeNextPayoutMeta) {
       const expected = estimateData?.expectedSettlementDate ? formatDateOnly(estimateData.expectedSettlementDate) : "-";
       if (pendingCount > 1) {
@@ -11411,13 +11427,15 @@
           : "No pending Paystack estimate yet";
       }
     }
-    if (el.financeLastPayoutAmount) el.financeLastPayoutAmount.textContent = lastPayout ? formatOptionalMoney(lastPayout.netToChurchAmount) : "R 0.00";
+    if (el.financeLastPayoutAmount) el.financeLastPayoutAmount.textContent = lastPayout ? formatOptionalMoney(lastPayout.netToChurchAmount) : "—";
     if (el.financeLastPayoutMeta) {
       el.financeLastPayoutMeta.textContent = lastPayout
         ? `${String(lastPayout.status || "UNKNOWN")} · ${payoutDateLabel(lastPayout)} · Paystack fees ${formatMoney(lastPayout.providerFeeAmount || 0)} · ChurPay fees ${formatMoney(lastPayout.platformFeeAmount || 0)}`
         : "No settled payouts yet";
     }
-    if (el.financeMonthPayoutAmount) el.financeMonthPayoutAmount.textContent = formatMoney(thisMonth.totalZar || 0);
+    if (el.financeMonthPayoutAmount) {
+      el.financeMonthPayoutAmount.textContent = payoutData?.unavailable ? "—" : formatOptionalMoney(thisMonth.totalZar);
+    }
     if (el.financeMonthPayoutMeta) el.financeMonthPayoutMeta.textContent = `${formatCount(thisMonth.count || 0)} payouts`;
 
     if (el.financePayoutsEmpty) el.financePayoutsEmpty.classList.toggle("hidden", payouts.length > 0);
