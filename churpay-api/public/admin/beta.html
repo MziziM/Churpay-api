@@ -56,6 +56,21 @@
   .chart-empty{position:absolute;inset:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;pointer-events:none;color:var(--muted,#6b7280)}
   .chart-empty b{font-size:13px;color:var(--ink,#0f172a)}
   .chart-empty .load-retry{pointer-events:auto}
+  .project-image-uploader{grid-column:1/-1;display:grid;gap:10px;padding:12px;border:1px solid var(--line,#e4eaee);border-radius:14px;background:color-mix(in srgb,var(--faint,#f5f8fa) 70%,var(--card,#fff))}
+  .project-image-uploader__top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .project-image-uploader__top b{font-size:13px;color:var(--ink,#0f172a)}
+  .project-image-uploader__top span{font-size:12px;color:var(--muted,#6b7280)}
+  .project-image-uploader input[type="file"]{width:100%;padding:10px;border:1px dashed var(--line2,#d8e1e8);border-radius:12px;background:var(--card,#fff);font-size:12px}
+  .project-image-help{margin:0;color:var(--muted,#6b7280);font-size:12px;line-height:1.45}
+  .project-image-preview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+  .project-image-preview-grid:empty::before{content:"No pictures yet.";display:block;grid-column:1/-1;padding:12px;border:1px dashed var(--line2,#d8e1e8);border-radius:12px;color:var(--muted,#6b7280);font-size:12px;text-align:center}
+  .project-image-preview-tile{position:relative;overflow:hidden;aspect-ratio:1;border:1px solid var(--line,#e4eaee);border-radius:12px;background:var(--card,#fff)}
+  .project-image-preview-tile img{width:100%;height:100%;object-fit:cover;display:block}
+  .project-image-preview-tile b{position:absolute;left:6px;bottom:6px;padding:3px 6px;border-radius:999px;background:rgba(6,78,59,.86);color:#fff;font-size:10px}
+  .project-image-preview-tile button{position:absolute;right:5px;top:5px;width:24px;height:24px;border:0;border-radius:999px;background:rgba(15,23,42,.76);color:#fff;font-weight:900;cursor:pointer}
+  .project-image-url-details{border:1px solid var(--line,#e4eaee);border-radius:12px;background:var(--card,#fff)}
+  .project-image-url-details summary{cursor:pointer;padding:9px 11px;color:var(--teal,#09a895);font-size:12px;font-weight:800}
+  .project-image-url-details textarea{display:block;width:calc(100% - 22px);min-height:76px;margin:0 11px 11px;border:1px solid var(--line,#e4eaee);border-radius:10px;padding:10px;font:inherit;font-size:12px;resize:vertical}
   body.has-live-errors .ic-btn[data-action="notifications"] b{display:none}
   @media (max-width: 760px){.topnav{grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"logo church classic refresh notify" "search search search search search" "nav nav nav nav nav"}#portalSearchShell{width:100%}.nav{width:100%;justify-self:stretch}}
   @media (max-width: 640px){.church-context{width:100%;max-width:none;border-left:0;padding-left:0}.brand-preview-card{align-items:flex-start}.brand-logo-preview{width:72px;height:72px}}
@@ -460,6 +475,10 @@
     var TOKEN_KEY = 'churpay.admin.token';
     var REQUEST_TIMEOUT_MS = 12000;
     var CHURCH_TIME_ZONE = 'Africa/Johannesburg';
+    var PROJECT_IMAGE_MAX_COUNT = 6;
+    var PROJECT_IMAGE_SOURCE_MAX_BYTES = 2 * 1024 * 1024;
+    var PROJECT_IMAGE_DATA_URL_MAX_LENGTH = 650000;
+    var PROJECT_IMAGE_TOTAL_DATA_URL_MAX_LENGTH = 2200000;
     var built = {};
     var chartRefs = {};
     var T=chartTeal, T7=chartTealDark, T3=chartTealMid, T1=chartTealSoft, CO=chartCoral, AM=chartAmber;
@@ -2517,8 +2536,7 @@
         {label:'Target date', name:'endsAt', inputType:'date'},
         {label:'Summary', name:'summary', placeholder:'Short project summary', required:true},
         {label:'Story', name:'story', type:'textarea', placeholder:'Optional project story'},
-        {label:'Cover image URL', name:'coverImageUrl', placeholder:'Optional image URL'},
-        {label:'Gallery image URLs', name:'imageUrls', type:'textarea', placeholder:'One image URL or data URL per line, up to 6'}
+        {label:'Project pictures', name:'imageUrls', type:'projectImages'}
       ] },
       createJob:{ title:'Create church job', detail:'Publish a church job advert for members to view.', cta:'Create job', mode:'Live posting', modeClass:'live', fields:[
         {label:'Job title', name:'title', placeholder:'Youth coordinator', required:true},
@@ -2653,8 +2671,7 @@
         {label:'Target date', name:'endsAt', inputType:'date'},
         {label:'Summary', name:'summary', placeholder:'Short project summary', required:true},
         {label:'Story', name:'story', type:'textarea', placeholder:'Optional project story'},
-        {label:'Cover image URL', name:'coverImageUrl', placeholder:'Optional image URL'},
-        {label:'Gallery image URLs', name:'imageUrls', type:'textarea', placeholder:'One image URL or data URL per line, up to 6'}
+        {label:'Project pictures', name:'imageUrls', type:'projectImages'}
       ] },
       editJob:{ title:'Edit church job', detail:'Update a job advert and send it back to draft for review.', cta:'Save job', mode:'Live posting', modeClass:'live', fields:[
         hiddenField('jobId',''),
@@ -4647,6 +4664,10 @@
       clear(form);
       form.hidden = false;
       fields.forEach(function(field){
+        if(field.type === 'projectImages'){
+          renderProjectImagesField(form, field);
+          return;
+        }
         if(field.inputType === 'hidden'){
           var hidden = make('input');
           hidden.type = 'hidden';
@@ -4749,6 +4770,200 @@
         reader.onload = function(){ resolve(String(reader.result || '')); };
         reader.readAsDataURL(file);
       });
+    }
+    function formatProjectFileSize(bytes){
+      var n = Number(bytes || 0);
+      if(n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1).replace(/\.0$/, '') + 'MB';
+      return Math.max(1, Math.round(n / 1024)) + 'KB';
+    }
+    function readProjectImageFileDataUrl(file){
+      if(!file) return Promise.reject(new Error('Choose a project image first.'));
+      if(!/^image\/(png|jpe?g|webp)$/i.test(String(file.type || ''))){
+        return Promise.reject(new Error(file.name + ' is not a supported image. Use PNG, JPG, or WebP.'));
+      }
+      if(file.size > PROJECT_IMAGE_SOURCE_MAX_BYTES){
+        return Promise.reject(new Error(file.name + ' is ' + formatProjectFileSize(file.size) + '. Use an image smaller than 2MB or paste a public image URL.'));
+      }
+      return readFileAsDataUrl(file, PROJECT_IMAGE_SOURCE_MAX_BYTES);
+    }
+    function loadProjectImageFromDataUrl(dataUrl){
+      return new Promise(function(resolve, reject){
+        var img = new Image();
+        img.onload = function(){ resolve(img); };
+        img.onerror = function(){ reject(new Error('Could not prepare that project image.')); };
+        img.src = dataUrl;
+      });
+    }
+    function compressProjectImageFile(file){
+      return readProjectImageFileDataUrl(file).then(function(source){
+        if(source.length <= PROJECT_IMAGE_DATA_URL_MAX_LENGTH) return source;
+        return loadProjectImageFromDataUrl(source).then(function(img){
+          var canvas = document.createElement('canvas');
+          var ctx = canvas.getContext('2d');
+          if(!ctx) throw new Error('Could not optimize that image in this browser.');
+          var width = img.naturalWidth || img.width || 1;
+          var height = img.naturalHeight || img.height || 1;
+          var longest = Math.max(width, height);
+          var sizes = [1600, 1280, 960, 720];
+          var qualities = [0.82, 0.74, 0.66, 0.58];
+          var best = source;
+          for(var s=0;s<sizes.length;s+=1){
+            var maxSide = sizes[s];
+            var ratio = longest > maxSide ? maxSide / longest : 1;
+            canvas.width = Math.max(1, Math.round(width * ratio));
+            canvas.height = Math.max(1, Math.round(height * ratio));
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            ctx.drawImage(img,0,0,canvas.width,canvas.height);
+            for(var q=0;q<qualities.length;q+=1){
+              var next = canvas.toDataURL('image/jpeg', qualities[q]);
+              if(!best || next.length < best.length) best = next;
+              if(next.length <= PROJECT_IMAGE_DATA_URL_MAX_LENGTH) return next;
+            }
+          }
+          if(best && best.length <= PROJECT_IMAGE_DATA_URL_MAX_LENGTH) return best;
+          throw new Error(file.name + ' could not be optimized enough. Use a smaller image or paste a public image URL.');
+        });
+      });
+    }
+    function projectImagePayloadLength(urls){
+      var list = Array.isArray(urls) ? urls : normalizeProjectImageUrls(urls);
+      return list.reduce(function(total, item){ return total + String(item || '').length; }, 0);
+    }
+    function assertProjectImagePayloadFits(urls){
+      if(projectImagePayloadLength(urls) > PROJECT_IMAGE_TOTAL_DATA_URL_MAX_LENGTH){
+        throw new Error('Those project pictures are too large together. Remove one image or use public image URLs.');
+      }
+    }
+    function normalizeProjectImageUrls(urls){
+      var seen = {};
+      return (Array.isArray(urls) ? urls.join('\n') : String(urls || ''))
+        .split(/\r?\n|,/)
+        .map(function(item){ return String(item || '').trim(); })
+        .filter(function(item){
+          if(!item || seen[item]) return false;
+          seen[item] = true;
+          return true;
+        })
+        .slice(0, PROJECT_IMAGE_MAX_COUNT);
+    }
+    function getProjectImageWidgetUrls(wrapper){
+      var hidden = wrapper && wrapper.querySelector('input[data-project-images]');
+      return normalizeProjectImageUrls(hidden ? hidden.value : '');
+    }
+    function setProjectImageWidgetUrls(wrapper, urls){
+      if(!wrapper) return;
+      var next = normalizeProjectImageUrls(urls);
+      assertProjectImagePayloadFits(next);
+      var hidden = wrapper.querySelector('input[data-project-images]');
+      var count = wrapper.querySelector('[data-project-image-count]');
+      var textarea = wrapper.querySelector('[data-project-image-url-textarea]');
+      if(hidden) hidden.value = next.join('\n');
+      if(count) count.textContent = next.length + '/' + PROJECT_IMAGE_MAX_COUNT;
+      if(textarea) textarea.value = next.filter(function(url){ return url.indexOf('data:image/') !== 0; }).join('\n');
+      renderProjectImageWidgetPreview(wrapper, next);
+    }
+    function renderProjectImageWidgetPreview(wrapper, urls){
+      var grid = wrapper && wrapper.querySelector('[data-project-image-preview]');
+      if(!grid) return;
+      var list = normalizeProjectImageUrls(urls);
+      clear(grid);
+      list.forEach(function(url, idx){
+        var tile = make('div','project-image-preview-tile');
+        var img = make('img');
+        img.src = url;
+        img.alt = idx === 0 ? 'Project cover preview' : 'Project image preview';
+        tile.appendChild(img);
+        if(idx === 0) tile.appendChild(make('b','', 'Cover'));
+        var remove = make('button','', 'x');
+        remove.type = 'button';
+        remove.setAttribute('aria-label', 'Remove project image');
+        remove.addEventListener('click', function(){
+          var current = getProjectImageWidgetUrls(wrapper);
+          current.splice(idx, 1);
+          setProjectImageWidgetUrls(wrapper, current);
+        });
+        tile.appendChild(remove);
+        grid.appendChild(tile);
+      });
+    }
+    function renderProjectImagesField(form, field){
+      var wrapper = make('div','project-image-uploader field-wide');
+      var initial = typeof field.value === 'function' ? field.value() : field.value;
+      var top = make('div','project-image-uploader__top');
+      top.appendChild(make('b','', field.label || 'Project pictures'));
+      var count = make('span','', '0/' + PROJECT_IMAGE_MAX_COUNT);
+      count.setAttribute('data-project-image-count','true');
+      top.appendChild(count);
+      wrapper.appendChild(top);
+
+      var hidden = make('input');
+      hidden.type = 'hidden';
+      hidden.name = field.name || 'imageUrls';
+      hidden.setAttribute('data-project-images','true');
+      wrapper.appendChild(hidden);
+
+      var file = make('input');
+      file.type = 'file';
+      file.accept = 'image/png,image/jpeg,image/webp';
+      file.multiple = true;
+      wrapper.appendChild(file);
+
+      var help = make('p','project-image-help', 'Add up to 6 PNG, JPG, or WebP images. Churpay optimizes uploads before publishing.');
+      wrapper.appendChild(help);
+
+      var grid = make('div','project-image-preview-grid');
+      grid.setAttribute('data-project-image-preview','true');
+      wrapper.appendChild(grid);
+
+      var details = make('details','project-image-url-details');
+      details.appendChild(make('summary','', 'Add image by URL'));
+      var textarea = make('textarea');
+      textarea.placeholder = 'https://example.com/project-photo.jpg';
+      textarea.setAttribute('data-project-image-url-textarea','true');
+      details.appendChild(textarea);
+      wrapper.appendChild(details);
+
+      textarea.addEventListener('input', function(){
+        var dataUrls = getProjectImageWidgetUrls(wrapper).filter(function(url){ return url.indexOf('data:image/') === 0; });
+        try{
+          setProjectImageWidgetUrls(wrapper, dataUrls.concat(splitImageUrlText(textarea.value)));
+          help.textContent = 'Image URLs will be saved with this project.';
+        }catch(err){
+          help.textContent = err.message || 'Those image URLs could not be saved.';
+        }
+      });
+      file.addEventListener('change', function(){
+        var files = Array.prototype.slice.call(file.files || []);
+        var current = getProjectImageWidgetUrls(wrapper);
+        var room = PROJECT_IMAGE_MAX_COUNT - current.length;
+        if(files.length > room) files = files.slice(0, Math.max(0, room));
+        if(!files.length){
+          help.textContent = 'You can save up to 6 project pictures. Remove one before adding another.';
+          file.value = '';
+          return;
+        }
+        help.textContent = 'Preparing ' + files.length + ' image' + (files.length === 1 ? '' : 's') + '...';
+        files.reduce(function(chain, nextFile){
+          return chain.then(function(){
+            return compressProjectImageFile(nextFile).then(function(dataUrl){
+              var next = current.concat([dataUrl]);
+              assertProjectImagePayloadFits(next);
+              current = next;
+              setProjectImageWidgetUrls(wrapper, current);
+            });
+          });
+        }, Promise.resolve()).then(function(){
+          help.textContent = 'Pictures ready. The first image is used as the cover.';
+          showToast('Project pictures ready.');
+        }).catch(function(err){
+          help.textContent = err.message || 'Could not prepare that image.';
+        }).then(function(){
+          file.value = '';
+        });
+      });
+
+      form.appendChild(wrapper);
+      setProjectImageWidgetUrls(wrapper, initial || '');
     }
     function readFileAsText(file, maxBytes){
       return new Promise(function(resolve, reject){
@@ -5046,10 +5261,11 @@
       return Promise.resolve(body);
     }
     function projectPayloadFromBeta(payload){
-      var imageUrls = splitImageUrlText(payload.imageUrls);
+      var imageUrls = normalizeProjectImageUrls(payload.imageUrls);
       var coverImageUrl = String(payload.coverImageUrl || '').trim();
       if(coverImageUrl && imageUrls.indexOf(coverImageUrl) < 0) imageUrls.unshift(coverImageUrl);
-      imageUrls = imageUrls.slice(0,6);
+      imageUrls = normalizeProjectImageUrls(imageUrls).slice(0, PROJECT_IMAGE_MAX_COUNT);
+      assertProjectImagePayloadFits(imageUrls);
       return {
         title:requirePayload(payload, 'title', 'Project title'),
         fundId:requirePayload(payload, 'fundId', 'Fund'),
@@ -6610,8 +6826,7 @@
             endsAt:dateInputValue(project && project.endsAt),
             summary:project && project.summary || '',
             story:project && project.story || '',
-            coverImageUrl:project && project.coverImageUrl || '',
-            imageUrls:project && arrayOf(project.imageUrls).join('\n') || ''
+            imageUrls:normalizeProjectImageUrls([project && project.coverImageUrl].concat(project ? arrayOf(project.imageUrls) : [])).join('\n')
           }));
           return;
         }else if(action === 'project-share'){
