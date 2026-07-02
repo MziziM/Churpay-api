@@ -288,14 +288,19 @@ function setMetaContent(selector, value) {
   if (node) node.setAttribute("content", value);
 }
 
-function WhatsAppFloatingButton() {
+function WhatsAppFloatingButton({ liftForConsent = false, consentOffset = 0 }) {
+  const offsetStyle = liftForConsent && consentOffset > 0
+    ? { "--whatsapp-consent-offset": `${consentOffset}px` }
+    : undefined;
+
   return (
     <a
-      className="whatsapp-float"
+      className={`whatsapp-float${liftForConsent ? " is-consent-visible" : ""}`}
       href={WHATSAPP_LINK}
       target="_blank"
       rel="noreferrer"
       aria-label="Chat to Churpay on WhatsApp"
+      style={offsetStyle}
     >
       <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
         <path d="M16.04 3.2c-7.05 0-12.78 5.66-12.78 12.62 0 2.22.59 4.39 1.71 6.29L3.2 28.8l6.89-1.79a12.91 12.91 0 0 0 5.95 1.46c7.05 0 12.78-5.66 12.78-12.62S23.09 3.2 16.04 3.2Zm0 23.12c-1.91 0-3.78-.51-5.41-1.48l-.39-.23-4.09 1.06 1.09-3.9-.26-.4a10.25 10.25 0 0 1-1.57-5.55c0-5.77 4.73-10.47 10.54-10.47s10.54 4.7 10.54 10.47-4.73 10.5-10.54 10.5Zm5.78-7.85c-.32-.16-1.88-.92-2.17-1.02-.29-.11-.5-.16-.71.16-.21.31-.81 1.02-.99 1.23-.18.21-.37.24-.69.08-.32-.16-1.34-.49-2.55-1.56-.94-.83-1.58-1.86-1.77-2.17-.18-.32-.02-.49.14-.65.14-.14.32-.37.47-.55.16-.18.21-.31.32-.52.11-.21.05-.39-.03-.55-.08-.16-.71-1.69-.97-2.32-.25-.61-.52-.53-.71-.54h-.61c-.21 0-.55.08-.84.39-.29.32-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.23 3.36 5.39 4.71.75.32 1.34.51 1.8.65.76.24 1.45.2 1.99.12.61-.09 1.88-.76 2.14-1.49.26-.74.26-1.37.18-1.5-.08-.13-.29-.21-.61-.37Z" />
@@ -795,6 +800,8 @@ function Layout({ children }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cookieConsent, setCookieConsent] = useState(() => getStoredCookieConsent());
   const [activeHomeSection, setActiveHomeSection] = useState("products");
+  const [cookieBannerHeight, setCookieBannerHeight] = useState(0);
+  const cookieBannerRef = useRef(null);
   const isAppRoute = location.pathname === "/app" || location.pathname.startsWith("/app/");
   const isStandaloneAccessRoute = isAppRoute || location.pathname === "/members";
   const isHomeRoute = isLandingRoutePath(location.pathname);
@@ -882,6 +889,32 @@ function Layout({ children }) {
   }, [isHomeRoute, landingNavSectionIds]);
 
   const showCookieBanner = !cookieConsent;
+  const whatsappConsentOffset = showCookieBanner && cookieBannerHeight > 0 ? cookieBannerHeight + 28 : 0;
+
+  useEffect(() => {
+    if (!showCookieBanner) {
+      setCookieBannerHeight(0);
+      return undefined;
+    }
+    const banner = cookieBannerRef.current;
+    if (!banner || typeof window === "undefined") return undefined;
+
+    const updateBannerHeight = () => {
+      setCookieBannerHeight(Math.ceil(banner.getBoundingClientRect().height));
+    };
+
+    updateBannerHeight();
+
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(updateBannerHeight);
+      observer.observe(banner);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener("resize", updateBannerHeight);
+    return () => window.removeEventListener("resize", updateBannerHeight);
+  }, [showCookieBanner]);
+
   const onAcceptCookies = () => {
     persistCookieConsent(COOKIE_CONSENT_ACCEPTED);
     setCookieConsent(COOKIE_CONSENT_ACCEPTED);
@@ -905,9 +938,9 @@ function Layout({ children }) {
     return (
       <div className="site-shell vessel-shell">
         <main>{children}</main>
-        <WhatsAppFloatingButton />
+        <WhatsAppFloatingButton liftForConsent={showCookieBanner} consentOffset={whatsappConsentOffset} />
         {showCookieBanner ? (
-          <aside className="cookie-banner" role="region" aria-label="Cookie consent">
+          <aside ref={cookieBannerRef} className="cookie-banner" role="region" aria-label="Cookie consent">
             <div className="cookie-banner__content">
               <h4>Cookie consent</h4>
               <p>
@@ -941,9 +974,9 @@ function Layout({ children }) {
       <main>{children}</main>
 
       <VesselSiteFooter />
-      <WhatsAppFloatingButton />
+      <WhatsAppFloatingButton liftForConsent={showCookieBanner} consentOffset={whatsappConsentOffset} />
       {showCookieBanner ? (
-        <aside className="cookie-banner" role="region" aria-label="Cookie consent">
+        <aside ref={cookieBannerRef} className="cookie-banner" role="region" aria-label="Cookie consent">
           <div className="cookie-banner__content">
             <h4>Cookie consent</h4>
             <p>

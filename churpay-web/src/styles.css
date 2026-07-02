@@ -8332,6 +8332,10 @@ body {
   transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
+.whatsapp-float.is-consent-visible {
+  bottom: max(18px, calc(var(--whatsapp-consent-offset, 18px) + env(safe-area-inset-bottom)));
+}
+
 .whatsapp-float:hover {
   transform: translateY(-2px);
   background: #15803d;
@@ -11166,7 +11170,7 @@ ul.vm-price-detail {
 .vm-footer {
   background: var(--vm-ink);
   color: rgba(255, 255, 255, 0.4);
-  padding: 56px 0 40px;
+  padding: 56px 0 calc(112px + env(safe-area-inset-bottom));
 }
 
 .vm-footer-inner {
