@@ -83,10 +83,76 @@
   .project-thumb img{display:block;width:100%;height:100%;object-fit:cover}
   .project-thumb.is-missing{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:78px;padding:0 7px;border-style:dashed;border-color:color-mix(in srgb,var(--warn,#d97706) 52%,var(--line,#e4eaee));color:var(--warn,#d97706);font-size:11px;font-weight:900;background:color-mix(in srgb,var(--warn,#d97706) 8%,var(--card,#fff))}
   .project-thumb.is-missing i{font-size:14px}
+  .project-setup{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:22px;align-items:start}
+  .project-setup__main{display:grid;gap:16px}
+  .project-setup__panel{border:1px solid var(--line,#e4eaee);border-radius:18px;background:var(--card,#fff);padding:18px}
+  .project-setup__title{margin:0;color:var(--ink,#0f172a);font-size:14px;font-weight:900}
+  .project-setup__copy{margin:3px 0 14px;color:var(--muted,#6b7280);font-size:12px;line-height:1.45}
+  .project-setup-drop{min-height:186px;border:2px dashed color-mix(in srgb,var(--teal,#09a895) 34%,var(--line2,#d8e1e8));border-radius:16px;background:color-mix(in srgb,var(--teal,#09a895) 10%,var(--card,#fff));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:22px;cursor:pointer;transition:border-color .16s ease,background .16s ease,transform .16s ease}
+  .project-setup-drop.dragover,.project-setup-drop:hover{border-color:var(--teal,#09a895);background:color-mix(in srgb,var(--teal,#09a895) 16%,var(--card,#fff));transform:translateY(-1px)}
+  .project-setup-drop i{font-size:32px;color:var(--teal,#09a895)}
+  .project-setup-drop b{font-size:15px;color:var(--ink,#0f172a)}
+  .project-setup-drop span{font-size:12px;color:var(--muted,#6b7280)}
+  .project-setup-gallery{display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .project-setup-gallery.has{display:grid}
+  .project-setup-tile,.project-setup-add{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;border:1px solid var(--line,#e4eaee);background:var(--faint,#f5f8fa)}
+  .project-setup-tile img{width:100%;height:100%;object-fit:cover;display:block}
+  .project-setup-tile.is-optimising::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.68) 50%,transparent 70%);background-size:250% 100%;animation:project-setup-sheen 1s linear infinite}
+  @keyframes project-setup-sheen{to{background-position:-125% 0}}
+  .project-setup-cover{position:absolute;left:7px;top:7px;border-radius:999px;padding:3px 8px;background:rgba(10,90,78,.92);color:#fff;font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+  .project-setup-remove{position:absolute;right:6px;top:6px;width:24px;height:24px;border:0;border-radius:999px;background:rgba(15,23,42,.62);color:#fff;font-weight:900;opacity:0;cursor:pointer}
+  .project-setup-make-cover{position:absolute;left:0;right:0;bottom:0;border:0;background:rgba(15,23,42,.64);color:#fff;font-size:10.5px;font-weight:900;padding:6px 0;opacity:0;cursor:pointer}
+  .project-setup-tile:hover .project-setup-remove,.project-setup-tile:hover .project-setup-make-cover{opacity:1}
+  .project-setup-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px dashed var(--line2,#d8e1e8);background:var(--card,#fff);color:var(--muted,#6b7280);font-size:11px;font-weight:900;cursor:pointer}
+  .project-setup-add i{font-size:20px;color:var(--teal,#09a895)}
+  .project-setup-media-foot{display:flex;align-items:center;gap:10px;margin-top:10px;color:var(--muted,#6b7280);font-size:12px}
+  .project-setup-media-foot button{margin-left:auto;border:0;background:transparent;color:var(--teal,#09a895);font:inherit;font-weight:900;cursor:pointer}
+  .project-setup-url{display:none;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+  .project-setup-url.open{display:grid}
+  .project-setup input,.project-setup select,.project-setup textarea{width:100%;box-sizing:border-box;border:1px solid var(--line,#e4eaee);border-radius:12px;background:var(--card,#fff);color:var(--ink,#0f172a);font:inherit;font-size:14px;padding:12px 13px;outline:none}
+  .project-setup input:focus,.project-setup select:focus,.project-setup textarea:focus{border-color:var(--teal,#09a895);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal,#09a895) 16%,transparent)}
+  .project-setup label{display:grid;gap:7px;color:var(--muted,#6b7280);font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+  .project-setup textarea{resize:vertical}
+  .project-setup__details{display:grid;gap:14px}
+  .project-setup__row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .project-setup__amount{position:relative}
+  .project-setup__amount span{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-weight:900;color:var(--muted,#6b7280)}
+  .project-setup__amount input{padding-left:32px;font-weight:800}
+  .project-setup__chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .project-setup__chips button{border:1px solid var(--line,#e4eaee);border-radius:999px;background:var(--card,#fff);color:var(--muted,#6b7280);font-size:11px;font-weight:900;padding:6px 10px;cursor:pointer}
+  .project-setup__chips button.on{border-color:color-mix(in srgb,var(--teal,#09a895) 40%,var(--line,#e4eaee));background:color-mix(in srgb,var(--teal,#09a895) 12%,var(--card,#fff));color:#0a5a4e}
+  .project-setup__hint{margin-top:6px;color:var(--muted,#6b7280);font-size:11.5px;line-height:1.35}
+  .project-setup__count{float:right;color:var(--muted,#6b7280);font-weight:800;letter-spacing:0;text-transform:none}
+  .project-setup-segment{display:flex;width:max-content;max-width:100%;overflow:hidden;border:1px solid var(--line,#e4eaee);border-radius:999px;background:var(--card,#fff)}
+  .project-setup-segment button{border:0;background:transparent;color:var(--muted,#6b7280);font:inherit;font-size:12px;font-weight:900;padding:9px 14px;cursor:pointer}
+  .project-setup-segment button.on{background:var(--ink,#0f172a);color:#fff}
+  .project-setup__side{position:sticky;top:16px;display:grid;gap:14px}
+  .project-setup-preview{overflow:hidden;border:1px solid var(--line,#e4eaee);border-radius:18px;background:var(--card,#fff);box-shadow:0 14px 40px rgba(15,23,42,.08)}
+  .project-setup-preview__hero{height:174px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--teal,#09a895) 16%,var(--card,#fff));color:#0a5a4e;font-size:12px;font-weight:800;text-align:center}
+  .project-setup-preview__hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .project-setup-preview__count{position:absolute;right:10px;bottom:8px;display:none;border-radius:999px;padding:2px 8px;background:rgba(15,23,42,.58);color:#fff;font-size:10px;font-weight:900}
+  .project-setup-preview__body{padding:16px 18px 18px}
+  .project-setup-preview__church{display:flex;align-items:center;gap:8px;color:var(--muted,#6b7280);font-size:11.5px;font-weight:800}
+  .project-setup-preview__avatar{width:22px;height:22px;border-radius:999px;background:var(--teal,#09a895);color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px}
+  .project-setup-preview h4{margin:10px 0 5px;color:var(--ink,#0f172a);font-size:18px;line-height:1.25}
+  .project-setup-preview__summary{min-height:18px;color:var(--muted,#6b7280);font-size:12.5px;line-height:1.45}
+  .project-setup-preview__bar{height:8px;margin:14px 0 7px;border-radius:999px;overflow:hidden;background:var(--line2,#d8e1e8)}
+  .project-setup-preview__bar i{display:block;height:100%;width:0;background:var(--teal,#09a895)}
+  .project-setup-preview__meta{display:flex;gap:10px;color:var(--muted,#6b7280);font-size:11.5px}
+  .project-setup-preview__meta b{color:var(--ink,#0f172a)}
+  .project-setup-preview__days{margin-left:auto}
+  .project-setup-preview__give{margin-top:14px;border-radius:999px;background:var(--teal,#09a895);color:#fff;text-align:center;font-weight:900;padding:11px 0}
+  .project-setup-ready{border:1px solid var(--line,#e4eaee);border-radius:16px;background:var(--card,#fff);padding:16px 18px}
+  .project-setup-ready b{font-size:13px;color:var(--ink,#0f172a)}
+  .project-setup-ready__item{display:flex;align-items:center;gap:9px;margin-top:9px;color:var(--muted,#6b7280);font-size:12.5px}
+  .project-setup-ready__dot{width:20px;height:20px;border-radius:999px;background:var(--line2,#d8e1e8);color:var(--muted,#6b7280);display:flex;align-items:center;justify-content:center;font-size:11px;flex:none}
+  .project-setup-ready__item.ok{color:var(--ink,#0f172a);font-weight:700}
+  .project-setup-ready__item.ok .project-setup-ready__dot{background:color-mix(in srgb,var(--teal,#09a895) 16%,var(--card,#fff));color:var(--teal,#09a895)}
   body.has-live-errors .ic-btn[data-action="notifications"] b{display:none}
   @media (max-width: 760px){.topnav{grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"logo church classic refresh notify" "search search search search search" "nav nav nav nav nav"}#portalSearchShell{width:100%}.nav{width:100%;justify-self:stretch}}
   @media (max-width: 640px){.section-tabs.is-grouped{display:grid;grid-template-columns:1fr}.section-tab-group{align-items:flex-start}.section-tab-group-label{width:100%;margin-bottom:2px}}
-  @media (max-width: 640px){.church-context{width:100%;max-width:none;border-left:0;padding-left:0}.brand-preview-card{align-items:flex-start}.brand-logo-preview{width:72px;height:72px}}
+  @media (max-width: 980px){.project-setup{grid-template-columns:1fr}.project-setup__side{position:static}.project-setup-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media (max-width: 640px){.church-context{width:100%;max-width:none;border-left:0;padding-left:0}.brand-preview-card{align-items:flex-start}.brand-logo-preview{width:72px;height:72px}.project-setup__row{grid-template-columns:1fr}.project-setup-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
@@ -2605,15 +2671,8 @@
         {label:'Duration minutes', name:'meetingDurationMinutes', inputType:'number', value:'90'},
         {label:'Description', name:'description', type:'textarea', placeholder:'Optional group notes'}
       ] },
-      createProject:{ title:'Create project', detail:'Create a project your members can give to.', cta:'Create project', mode:'Live posting', modeClass:'live', fields:[
-        {label:'Project title', name:'title', placeholder:'Building fund upgrade', required:true},
-        {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
-        {label:'Target amount', name:'targetAmount', placeholder:'R 0.00', inputmode:'decimal'},
-        {label:'Visibility', name:'visibility', type:'select', options:[{label:'Public', value:'PUBLIC'}, {label:'Church only', value:'CHURCH'}]},
-        {label:'Target date', name:'endsAt', inputType:'date'},
-        {label:'Summary', name:'summary', placeholder:'Short project summary', required:true},
-        {label:'Story', name:'story', type:'textarea', placeholder:'Optional project story'},
-        {label:'Project pictures', name:'imageUrls', type:'projectImages'}
+      createProject:{ title:'Create project', detail:'Create a project your members can give to.', cta:'Publish project', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Project setup', type:'projectSetup'}
       ] },
       createJob:{ title:'Create church job', detail:'Publish a church job advert for members to view.', cta:'Create job', mode:'Live posting', modeClass:'live', fields:[
         {label:'Job title', name:'title', placeholder:'Youth coordinator', required:true},
@@ -2741,14 +2800,7 @@
       ] },
       editProject:{ title:'Edit project', detail:'Update a project that is not already approved or archived.', cta:'Save project', mode:'Live posting', modeClass:'live', fields:[
         hiddenField('projectId',''),
-        {label:'Project title', name:'title', placeholder:'Building fund upgrade', required:true},
-        {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
-        {label:'Target amount', name:'targetAmount', placeholder:'R 0.00', inputmode:'decimal'},
-        {label:'Visibility', name:'visibility', type:'select', options:[{label:'Public', value:'PUBLIC'}, {label:'Church only', value:'CHURCH'}]},
-        {label:'Target date', name:'endsAt', inputType:'date'},
-        {label:'Summary', name:'summary', placeholder:'Short project summary', required:true},
-        {label:'Story', name:'story', type:'textarea', placeholder:'Optional project story'},
-        {label:'Project pictures', name:'imageUrls', type:'projectImages'}
+        {label:'Project setup', type:'projectSetup'}
       ] },
       editJob:{ title:'Edit church job', detail:'Update a job advert and send it back to draft for review.', cta:'Save job', mode:'Live posting', modeClass:'live', fields:[
         hiddenField('jobId',''),
@@ -4745,6 +4797,10 @@
       clear(form);
       form.hidden = false;
       fields.forEach(function(field){
+        if(field.type === 'projectSetup'){
+          renderProjectSetupField(form, field);
+          return;
+        }
         if(field.type === 'projectImages'){
           renderProjectImagesField(form, field);
           return;
@@ -5045,6 +5101,399 @@
 
       form.appendChild(wrapper);
       setProjectImageWidgetUrls(wrapper, initial || '');
+    }
+    function projectSetupInitials(name){
+      var words = String(name || 'Church').trim().split(/\s+/).filter(Boolean);
+      return (words[0] && words[0][0] || 'C') + (words[1] && words[1][0] || '');
+    }
+    function projectSetupMoneyInput(value){
+      var n = Number(String(value || '').replace(/[^\d]/g, ''));
+      return isFinite(n) && n > 0 ? n.toLocaleString('en-ZA').replace(/,/g, ' ') : '';
+    }
+    function projectSetupMoneyLabel(value){
+      var n = Number(value || 0);
+      return 'R ' + Math.max(0, n || 0).toLocaleString('en-ZA').replace(/,/g, ' ');
+    }
+    function projectSetupDaysLeft(value){
+      if(!value) return '';
+      var date = new Date(value);
+      if(String(date) === 'Invalid Date') return '';
+      var today = new Date();
+      today.setHours(0,0,0,0);
+      date.setHours(0,0,0,0);
+      var days = Math.ceil((date - today) / 86400000);
+      return days > 0 ? days + ' days left' : '';
+    }
+    function projectSetupInput(labelText, name, options){
+      options = options || {};
+      var label = make('label');
+      label.appendChild(document.createTextNode(labelText));
+      var input;
+      if(options.type === 'textarea'){
+        input = make('textarea');
+        input.rows = options.rows || 2;
+      }else if(options.type === 'select'){
+        input = make('select');
+        arrayOf(typeof options.options === 'function' ? options.options() : options.options).forEach(function(option){
+          var isObject = option && typeof option === 'object';
+          var opt = make('option','', isObject ? option.label : option);
+          opt.value = isObject ? option.value : option;
+          input.appendChild(opt);
+        });
+      }else{
+        input = make('input');
+        input.type = options.inputType || 'text';
+      }
+      input.name = name;
+      if(options.placeholder) input.placeholder = options.placeholder;
+      if(options.maxLength) input.maxLength = options.maxLength;
+      if(options.required) input.required = true;
+      if(options.value != null) input.value = String(options.value);
+      label.appendChild(input);
+      return { label:label, input:input };
+    }
+    function renderProjectSetupField(form, field){
+      var values = (field && field.value && typeof field.value === 'object') ? field.value : {};
+      var wrapper = make('div','project-setup');
+      var images = normalizeProjectImageUrls(values.imageUrls || '');
+      var churchName = live.church && live.church.name || 'Your church';
+
+      var main = make('div','project-setup__main');
+      var media = make('section','project-setup__panel');
+      media.appendChild(make('p','project-setup__title','Photos'));
+      media.appendChild(make('p','project-setup__copy','The first photo is your cover. It is what members see when the project is shared.'));
+      var drop = make('div','project-setup-drop');
+      drop.tabIndex = 0;
+      drop.innerHTML = '<i class="ti ti-photo-up" aria-hidden="true"></i><b>Drag photos here, or browse</b><span>Up to 6 photos · PNG, JPG, or WebP · optimized before publishing</span>';
+      var gallery = make('div','project-setup-gallery');
+      var file = make('input');
+      file.type = 'file';
+      file.accept = 'image/png,image/jpeg,image/webp';
+      file.multiple = true;
+      file.hidden = true;
+      var hiddenImages = make('input');
+      hiddenImages.type = 'hidden';
+      hiddenImages.name = 'imageUrls';
+      var mediaFoot = make('div','project-setup-media-foot');
+      var mediaCount = make('span','', 'No photos yet');
+      var urlToggle = make('button','', 'Add from a link instead');
+      urlToggle.type = 'button';
+      mediaFoot.appendChild(mediaCount);
+      mediaFoot.appendChild(urlToggle);
+      var urlRow = make('div','project-setup-url');
+      var urlInput = make('input');
+      urlInput.type = 'url';
+      urlInput.placeholder = 'https://example.com/project-photo.jpg';
+      var urlAdd = make('button','btn ghost','Add');
+      urlAdd.type = 'button';
+      urlRow.appendChild(urlInput);
+      urlRow.appendChild(urlAdd);
+      media.appendChild(drop);
+      media.appendChild(gallery);
+      media.appendChild(file);
+      media.appendChild(hiddenImages);
+      media.appendChild(mediaFoot);
+      media.appendChild(urlRow);
+      main.appendChild(media);
+
+      var details = make('section','project-setup__panel project-setup__details');
+      details.appendChild(make('p','project-setup__title','Details'));
+      details.appendChild(make('p','project-setup__copy','Keep the title short and the summary specific enough to fit the project card.'));
+      var titleField = projectSetupInput('Project title', 'title', { placeholder:'New auditorium chairs', maxLength:60, required:true, value:values.title || '' });
+      titleField.input.className = 'project-setup-title-input';
+      details.appendChild(titleField.label);
+      var rowOne = make('div','project-setup__row');
+      var fundField = projectSetupInput('Fund', 'fundId', { type:'select', options:fundSelectOptions, required:true, value:values.fundId || '' });
+      var amountWrap = make('div');
+      var amountLabel = make('label');
+      amountLabel.appendChild(document.createTextNode('Target amount'));
+      var amountBox = make('div','project-setup__amount');
+      amountBox.appendChild(make('span','', 'R'));
+      var amountInput = make('input');
+      amountInput.name = 'targetAmount';
+      amountInput.inputMode = 'numeric';
+      amountInput.placeholder = '50 000';
+      amountInput.value = projectSetupMoneyInput(values.targetAmount || '');
+      amountBox.appendChild(amountInput);
+      amountLabel.appendChild(amountBox);
+      var chips = make('div','project-setup__chips');
+      [
+        ['25000','R25k'],
+        ['50000','R50k'],
+        ['100000','R100k'],
+        ['250000','R250k']
+      ].forEach(function(pair){
+        var chip = make('button','', pair[1]);
+        chip.type = 'button';
+        chip.setAttribute('data-project-amount-chip', pair[0]);
+        chips.appendChild(chip);
+      });
+      amountWrap.appendChild(amountLabel);
+      amountWrap.appendChild(chips);
+      rowOne.appendChild(fundField.label);
+      rowOne.appendChild(amountWrap);
+      details.appendChild(rowOne);
+
+      var rowTwo = make('div','project-setup__row');
+      var dateField = projectSetupInput('Target date', 'endsAt', { inputType:'date', value:values.endsAt || '' });
+      dateField.label.appendChild(make('div','project-setup__hint','Adds a days-left countdown members respond to.'));
+      var visWrap = make('div');
+      var visLabel = make('label');
+      visLabel.appendChild(document.createTextNode('Who can see it'));
+      var visibilityInput = make('input');
+      visibilityInput.type = 'hidden';
+      visibilityInput.name = 'visibility';
+      visibilityInput.value = String(values.visibility || 'PUBLIC').toUpperCase() === 'CHURCH' ? 'CHURCH' : 'PUBLIC';
+      var seg = make('div','project-setup-segment');
+      var publicBtn = make('button','', 'Public');
+      publicBtn.type = 'button';
+      publicBtn.setAttribute('data-project-visibility','PUBLIC');
+      var churchBtn = make('button','', 'Members only');
+      churchBtn.type = 'button';
+      churchBtn.setAttribute('data-project-visibility','CHURCH');
+      seg.appendChild(publicBtn);
+      seg.appendChild(churchBtn);
+      var visHelp = make('div','project-setup__hint');
+      visLabel.appendChild(seg);
+      visWrap.appendChild(visLabel);
+      visWrap.appendChild(visibilityInput);
+      visWrap.appendChild(visHelp);
+      rowTwo.appendChild(dateField.label);
+      rowTwo.appendChild(visWrap);
+      details.appendChild(rowTwo);
+
+      var summaryField = projectSetupInput('Short summary', 'summary', { type:'textarea', rows:2, placeholder:'One or two sentences members will see on the project card.', maxLength:140, required:true, value:values.summary || '' });
+      var summaryCount = make('span','project-setup__count','0 / 140');
+      summaryField.label.firstChild.textContent = 'Short summary ';
+      summaryField.label.insertBefore(summaryCount, summaryField.input);
+      details.appendChild(summaryField.label);
+      var storyField = projectSetupInput('The full story', 'story', { type:'textarea', rows:5, placeholder:'Why this project matters, the timeline, and what support unlocks.', value:values.story || '' });
+      details.appendChild(storyField.label);
+      main.appendChild(details);
+
+      var side = make('aside','project-setup__side');
+      var sideTitle = make('p','project-setup__title','How members will see it');
+      side.appendChild(sideTitle);
+      var preview = make('div','project-setup-preview');
+      var hero = make('div','project-setup-preview__hero','Your cover photo appears here');
+      var heroCount = make('span','project-setup-preview__count');
+      hero.appendChild(heroCount);
+      var body = make('div','project-setup-preview__body');
+      var church = make('div','project-setup-preview__church');
+      church.appendChild(make('span','project-setup-preview__avatar', projectSetupInitials(churchName).toUpperCase()));
+      church.appendChild(make('span','', churchName));
+      var previewTitle = make('h4','', 'New auditorium chairs');
+      var previewSummary = make('div','project-setup-preview__summary','One or two sentences members will see on the project card.');
+      var bar = make('div','project-setup-preview__bar');
+      bar.appendChild(make('i'));
+      var meta = make('div','project-setup-preview__meta');
+      var targetLabel = make('span');
+      var days = make('span','project-setup-preview__days');
+      meta.appendChild(targetLabel);
+      meta.appendChild(days);
+      body.appendChild(church);
+      body.appendChild(previewTitle);
+      body.appendChild(previewSummary);
+      body.appendChild(bar);
+      body.appendChild(meta);
+      body.appendChild(make('div','project-setup-preview__give','Give to this project'));
+      preview.appendChild(hero);
+      preview.appendChild(body);
+      side.appendChild(preview);
+      var ready = make('div','project-setup-ready');
+      ready.appendChild(make('b','', 'Ready to publish?'));
+      [
+        ['photo','ti-photo','Add at least one photo'],
+        ['title','ti-abc','Give it a title'],
+        ['amount','ti-target-arrow','Set a target amount'],
+        ['summary','ti-align-left','Write a short summary']
+      ].forEach(function(item){
+        var row = make('div','project-setup-ready__item');
+        row.setAttribute('data-project-check', item[0]);
+        var dot = make('span','project-setup-ready__dot');
+        dot.innerHTML = '<i class="ti ' + item[1] + '" aria-hidden="true"></i>';
+        row.appendChild(dot);
+        row.appendChild(document.createTextNode(item[2]));
+        ready.appendChild(row);
+      });
+      side.appendChild(ready);
+      wrapper.appendChild(main);
+      wrapper.appendChild(side);
+      form.appendChild(wrapper);
+
+      function syncVisibility(){
+        var isChurch = visibilityInput.value === 'CHURCH';
+        publicBtn.classList.toggle('on', !isChurch);
+        churchBtn.classList.toggle('on', isChurch);
+        visHelp.textContent = isChurch ? 'Only signed-in members of your church can see it.' : 'Anyone with the link can view and give.';
+      }
+      function syncAmountChips(){
+        var amount = String(amountInput.value || '').replace(/[^\d]/g, '');
+        Array.prototype.forEach.call(chips.querySelectorAll('[data-project-amount-chip]'), function(chip){
+          chip.classList.toggle('on', chip.getAttribute('data-project-amount-chip') === amount);
+        });
+      }
+      function renderImages(){
+        images = normalizeProjectImageUrls(images);
+        hiddenImages.value = images.join('\n');
+        clear(gallery);
+        gallery.classList.toggle('has', !!images.length);
+        drop.style.display = images.length ? 'none' : 'flex';
+        images.forEach(function(url, index){
+          var tile = make('div','project-setup-tile' + (index === images.length - 1 && url.indexOf('data:image/') === 0 ? ' is-optimising' : ''));
+          var img = make('img');
+          img.src = url;
+          img.alt = index === 0 ? 'Project cover photo' : 'Project photo ' + (index + 1);
+          tile.appendChild(img);
+          if(index === 0) tile.appendChild(make('span','project-setup-cover','Cover'));
+          var remove = make('button','project-setup-remove','x');
+          remove.type = 'button';
+          remove.setAttribute('data-project-remove-image', String(index));
+          tile.appendChild(remove);
+          if(index > 0){
+            var cover = make('button','project-setup-make-cover','Make cover');
+            cover.type = 'button';
+            cover.setAttribute('data-project-cover-image', String(index));
+            tile.appendChild(cover);
+          }
+          gallery.appendChild(tile);
+        });
+        if(images.length && images.length < PROJECT_IMAGE_MAX_COUNT){
+          var add = make('button','project-setup-add');
+          add.type = 'button';
+          add.innerHTML = '<i class="ti ti-plus" aria-hidden="true"></i>Add photo';
+          add.addEventListener('click', function(){ file.click(); });
+          gallery.appendChild(add);
+        }
+        mediaCount.textContent = images.length ? images.length + ' of 6 photos' : 'No photos yet';
+        syncPreview();
+        if(images.length){
+          window.setTimeout(function(){
+            Array.prototype.forEach.call(gallery.querySelectorAll('.is-optimising'), function(tile){ tile.classList.remove('is-optimising'); });
+          }, 700);
+        }
+      }
+      function addImageUrls(nextUrls){
+        var next = normalizeProjectImageUrls(images.concat(nextUrls));
+        assertProjectImagePayloadFits(next);
+        images = next;
+        renderImages();
+      }
+      function addFiles(files){
+        var list = Array.prototype.slice.call(files || []).filter(function(file){ return file instanceof File; });
+        var room = PROJECT_IMAGE_MAX_COUNT - images.length;
+        list = list.slice(0, Math.max(0, room));
+        if(!list.length){
+          showToast('Remove a photo before adding another.');
+          return;
+        }
+        list.reduce(function(chain, nextFile){
+          return chain.then(function(){
+            return compressProjectImageFile(nextFile).then(function(dataUrl){
+              addImageUrls([dataUrl]);
+            });
+          });
+        }, Promise.resolve()).catch(function(err){
+          showToast(err && err.message ? err.message : 'Could not prepare that photo.');
+        }).then(function(){ file.value = ''; });
+      }
+      function setCheck(name, ok){
+        var item = ready.querySelector('[data-project-check="' + name + '"]');
+        if(!item) return;
+        item.classList.toggle('ok', !!ok);
+        var dot = item.querySelector('.project-setup-ready__dot');
+        if(dot) dot.innerHTML = ok ? '<i class="ti ti-check" aria-hidden="true"></i>' : '<i class="ti ti-circle" aria-hidden="true"></i>';
+      }
+      function syncPreview(){
+        var title = String(titleField.input.value || '').trim();
+        var summary = String(summaryField.input.value || '').trim();
+        var amount = parseMoneyInput(amountInput.value);
+        previewTitle.textContent = title || 'New auditorium chairs';
+        previewSummary.textContent = summary || 'One or two sentences members will see on the project card.';
+        summaryCount.textContent = summaryField.input.value.length + ' / 140';
+        targetLabel.innerHTML = '<b>R 0</b>&nbsp;raised of <b>' + projectSetupMoneyLabel(amount || 50000) + '</b>';
+        days.textContent = projectSetupDaysLeft(dateField.input.value);
+        Array.prototype.slice.call(hero.querySelectorAll('img')).forEach(function(img){ img.remove(); });
+        if(images.length){
+          var coverImg = make('img');
+          coverImg.src = images[0];
+          coverImg.alt = '';
+          hero.insertBefore(coverImg, hero.firstChild);
+          heroCount.style.display = images.length > 1 ? 'block' : 'none';
+          heroCount.textContent = '1 / ' + images.length;
+        }else{
+          heroCount.style.display = 'none';
+        }
+        setCheck('photo', images.length > 0);
+        setCheck('title', !!title);
+        setCheck('amount', amount > 0);
+        setCheck('summary', !!summary);
+        var readyToPublish = images.length > 0 && !!title && amount > 0 && !!summary;
+        window.setTimeout(function(){
+          var submit = form.querySelector('button[type="submit"]');
+          if(submit) submit.disabled = !readyToPublish;
+        }, 0);
+      }
+
+      drop.addEventListener('click', function(){ file.click(); });
+      drop.addEventListener('keydown', function(ev){ if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); file.click(); } });
+      ['dragover','dragenter'].forEach(function(type){
+        drop.addEventListener(type, function(ev){ ev.preventDefault(); drop.classList.add('dragover'); });
+      });
+      ['dragleave','drop'].forEach(function(type){
+        drop.addEventListener(type, function(ev){ ev.preventDefault(); drop.classList.remove('dragover'); });
+      });
+      drop.addEventListener('drop', function(ev){ if(ev.dataTransfer) addFiles(ev.dataTransfer.files); });
+      wrapper.addEventListener('paste', function(ev){ if(ev.clipboardData && ev.clipboardData.files && ev.clipboardData.files.length) addFiles(ev.clipboardData.files); });
+      file.addEventListener('change', function(){ addFiles(file.files); });
+      gallery.addEventListener('click', function(ev){
+        var remove = ev.target.closest('[data-project-remove-image]');
+        var cover = ev.target.closest('[data-project-cover-image]');
+        if(remove){
+          images.splice(Number(remove.getAttribute('data-project-remove-image')), 1);
+          renderImages();
+        }else if(cover){
+          var index = Number(cover.getAttribute('data-project-cover-image'));
+          if(index > 0 && index < images.length){
+            images.unshift(images.splice(index, 1)[0]);
+            renderImages();
+          }
+        }
+      });
+      urlToggle.addEventListener('click', function(){ urlRow.classList.toggle('open'); });
+      urlAdd.addEventListener('click', function(){
+        var value = String(urlInput.value || '').trim();
+        if(value){
+          addImageUrls([value]);
+          urlInput.value = '';
+          urlRow.classList.remove('open');
+        }
+      });
+      chips.addEventListener('click', function(ev){
+        var chip = ev.target.closest('[data-project-amount-chip]');
+        if(!chip) return;
+        amountInput.value = projectSetupMoneyInput(chip.getAttribute('data-project-amount-chip'));
+        syncAmountChips();
+        syncPreview();
+      });
+      amountInput.addEventListener('input', function(){
+        amountInput.value = projectSetupMoneyInput(amountInput.value);
+        syncAmountChips();
+        syncPreview();
+      });
+      [titleField.input, fundField.input, dateField.input, summaryField.input, storyField.input].forEach(function(input){
+        input.addEventListener('input', syncPreview);
+        input.addEventListener('change', syncPreview);
+      });
+      seg.addEventListener('click', function(ev){
+        var button = ev.target.closest('[data-project-visibility]');
+        if(!button) return;
+        visibilityInput.value = button.getAttribute('data-project-visibility');
+        syncVisibility();
+      });
+      syncVisibility();
+      syncAmountChips();
+      renderImages();
     }
     function readFileAsText(file, maxBytes){
       return new Promise(function(resolve, reject){
@@ -6675,6 +7124,10 @@
       values = values || {};
       return arrayOf(betaActionConfig(action).fields).map(function(field){
         var next = Object.assign({}, field);
+        if(next.type === 'projectSetup'){
+          next.value = Object.assign({}, values);
+          return next;
+        }
         var name = next.name || next.label;
         if(Object.prototype.hasOwnProperty.call(values, name)) next.value = values[name];
         return next;
