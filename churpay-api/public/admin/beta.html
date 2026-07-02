@@ -75,6 +75,14 @@
   .project-image-url-details{border:1px solid var(--line,#e4eaee);border-radius:12px;background:var(--card,#fff)}
   .project-image-url-details summary{cursor:pointer;padding:9px 11px;color:var(--teal,#09a895);font-size:12px;font-weight:800}
   .project-image-url-details textarea{display:block;width:calc(100% - 22px);min-height:76px;margin:0 11px 11px;border:1px solid var(--line,#e4eaee);border-radius:10px;padding:10px;font:inherit;font-size:12px;resize:vertical}
+  .money-progress{display:grid;gap:5px;min-width:126px}
+  .money-progress__bar{height:7px;overflow:hidden;border-radius:999px;background:var(--line2,#d8e1e8)}
+  .money-progress__bar span{display:block;height:100%;border-radius:inherit;background:var(--teal,#09a895)}
+  .money-progress__label{font-size:11px;font-weight:800;color:var(--muted,#6b7280);white-space:nowrap}
+  .project-thumb{width:34px;height:34px;overflow:hidden;border:1px solid var(--line,#e4eaee);border-radius:8px;background:var(--faint,#f5f8fa)}
+  .project-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+  .project-thumb.is-missing{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:78px;padding:0 7px;border-style:dashed;border-color:color-mix(in srgb,var(--warn,#d97706) 52%,var(--line,#e4eaee));color:var(--warn,#d97706);font-size:11px;font-weight:900;background:color-mix(in srgb,var(--warn,#d97706) 8%,var(--card,#fff))}
+  .project-thumb.is-missing i{font-size:14px}
   body.has-live-errors .ic-btn[data-action="notifications"] b{display:none}
   @media (max-width: 760px){.topnav{grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"logo church classic refresh notify" "search search search search search" "nav nav nav nav nav"}#portalSearchShell{width:100%}.nav{width:100%;justify-self:stretch}}
   @media (max-width: 640px){.section-tabs.is-grouped{display:grid;grid-template-columns:1fr}.section-tab-group{align-items:flex-start}.section-tab-group-label{width:100%;margin-bottom:2px}}
@@ -1043,6 +1051,55 @@
       if(typeof content === 'string' || typeof content === 'number') td.textContent=String(content);
       else if(content) td.appendChild(content);
       return td;
+    }
+    function firstNumericField(row, keys){
+      for(var i=0;i<keys.length;i+=1){
+        var n = numberOrNull(row && row[keys[i]]);
+        if(n !== null) return n;
+      }
+      return null;
+    }
+    function formatProgressTargetAmount(value){
+      return formatShortMoney(value).replace(/^(-?)R/, '$1R ');
+    }
+    function renderMoneyProgress(currentValue, targetValue){
+      var target = numberOrNull(targetValue);
+      if(target === null || target <= 0) return '-';
+      var current = Math.max(0, numberOrNull(currentValue) || 0);
+      var percent = target > 0 ? (current / target) * 100 : 0;
+      var barPercent = Math.max(0, Math.min(100, percent));
+      var wrap = make('div','money-progress');
+      var bar = make('div','money-progress__bar');
+      var fill = make('span');
+      fill.style.width = barPercent.toFixed(2) + '%';
+      bar.appendChild(fill);
+      wrap.appendChild(bar);
+      wrap.appendChild(make('div','money-progress__label', Math.round(percent) + '% of ' + formatProgressTargetAmount(target)));
+      return wrap;
+    }
+    function renderProgressFromFields(row, currentKeys, targetKeys){
+      return renderMoneyProgress(firstNumericField(row, currentKeys), firstNumericField(row, targetKeys));
+    }
+    function projectImageUrls(row){
+      var imageFields = [row && row.coverImageUrl, row && row.imageUrl, row && row.thumbnailUrl, row && row.photoUrl];
+      return normalizeProjectImageUrls(imageFields.concat(row ? arrayOf(row.imageUrls) : []));
+    }
+    function renderProjectThumbnail(row){
+      var urls = projectImageUrls(row);
+      if(urls[0]){
+        var thumb = make('div','project-thumb');
+        var img = make('img');
+        img.src = urls[0];
+        img.alt = (row && row.title ? row.title : 'Project') + ' photo';
+        thumb.appendChild(img);
+        return thumb;
+      }
+      var missing = make('div','project-thumb is-missing');
+      var icon = make('i','ti ti-photo-off');
+      icon.setAttribute('aria-hidden','true');
+      missing.appendChild(icon);
+      missing.appendChild(make('span','', 'No photo'));
+      return missing;
     }
     function payerName(tx){
       return String((tx && (tx.onBehalfOfMemberName || tx.memberName || tx.payerName || tx.memberEmail || tx.memberPhone)) || 'Anonymous').trim() || 'Anonymous';
@@ -3358,6 +3415,7 @@
         {label:'Category', render:function(row){ return row.category || '-'; }},
         {label:'Budget', align:'right', render:function(row){ return formatMoney(firstNumber([row.budgetAmount],0)); }},
         {label:'Actual', align:'right', render:function(row){ return formatMoney(firstNumber([row.actualAmount],0)); }},
+        {label:'Progress', render:function(row){ return renderMoneyProgress(firstNumber([row.actualAmount],0), firstNumber([row.budgetAmount],0)); }},
         {label:'Notes', render:function(row){ return row.notes || '-'; }}
       ], rows, 'No budget rows loaded yet.');
     }
@@ -3373,6 +3431,7 @@
         {label:'Fund', render:function(row){ return row.name || '-'; }},
         {label:'Code', render:function(row){ return row.code || '-'; }},
         {label:'Status', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }},
+        {label:'Progress', render:function(row){ return renderProgressFromFields(row, ['raisedAmount','totalRaised','currentAmount','balance','amount','receivedAmount'], ['targetAmount','goalAmount','campaignTarget','monthlyTarget','budgetAmount']); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Generate QR', action:'fund-qr', id:row.id},
           {label:'New link', action:'fund-link', id:row.id}
@@ -3742,10 +3801,12 @@
         ['Target total', formatMoney(rows.reduce(function(sum,row){ return sum + firstNumber([row.targetAmount],0); },0))]
       ]);
       appendGeneratedTable(card, [
+        {label:'Photo', render:renderProjectThumbnail},
         {label:'Project', render:function(row){ return row.title || '-'; }},
         {label:'Fund', render:function(row){ return row.fundName || row.fundCode || '-'; }},
         {label:'Target', align:'right', render:function(row){ return firstNumber([row.targetAmount],0) > 0 ? formatMoney(row.targetAmount) : 'Open-ended'; }},
         {label:'Raised', align:'right', render:function(row){ return formatMoney(firstNumber([row.raisedAmount],0)); }},
+        {label:'Progress', render:function(row){ return renderMoneyProgress(firstNumber([row.raisedAmount],0), firstNumber([row.targetAmount],0)); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Pending'); }},
         {label:'Visibility', render:function(row){ return String(row.visibility || '').toUpperCase() === 'PUBLIC' ? 'Public' : 'Church'; }},
         {label:'Target date', render:function(row){ return row.endsAt ? formatDateOnly(row.endsAt) : '-'; }},
