@@ -314,6 +314,7 @@ function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen =
   const location = useLocation();
   const navSections = getLandingNavSections(getShellProductForPath(location.pathname));
   const headerTitle = getMarketingHeaderTitle(location.pathname);
+  const showCurrentPageChip = Boolean(headerTitle && location.pathname !== "/projects");
   const closeMenu = () => {
     if (typeof setMobileMenuOpen === "function") setMobileMenuOpen(false);
     if (typeof onNavigate === "function") onNavigate();
@@ -328,7 +329,7 @@ function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen =
         <Link to="/" className="vm-nav-brand" onClick={closeMenu}>
           <img src="/assets/churpay-logo.png?v=20260509finalpng1" alt="Churpay" className="vm-nav-logo" />
         </Link>
-        {headerTitle ? (
+        {showCurrentPageChip ? (
           <Link to={location.pathname} className="vm-nav-current" onClick={closeMenu} aria-current="page">
             {headerTitle}
           </Link>
@@ -2224,6 +2225,7 @@ function ProjectsPage() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [projectsRequestId, setProjectsRequestId] = useState(0);
   const [projectFilter, setProjectFilter] = useState("ALL");
   const [projectSearch, setProjectSearch] = useState("");
   const [activeProject, setActiveProject] = useState(null);
@@ -2241,7 +2243,10 @@ function ProjectsPage() {
         setProjects(rows.filter((project) => project?.title && project?.joinCode));
       })
       .catch(() => {
-        if (!cancelled) setError("We could not load projects right now.");
+        if (!cancelled) {
+          setProjects([]);
+          setError("We could not load projects right now.");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -2249,7 +2254,7 @@ function ProjectsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [projectsRequestId]);
 
   const filteredProjects = useMemo(() => {
     const search = projectSearch.trim().toLowerCase();
@@ -2286,6 +2291,9 @@ function ProjectsPage() {
   const submitProjectSearch = (event) => {
     event.preventDefault();
   };
+  const retryProjects = () => {
+    setProjectsRequestId((current) => current + 1);
+  };
 
   return (
     <div className="vm-page vm-projects-page pj-page">
@@ -2296,11 +2304,46 @@ function ProjectsPage() {
         setMobileMenuOpen={setMobileMenuOpen}
       />
       <main>
+        <section className="pj-wrap pj-head">
+          <div>
+            <p className="pj-eyebrow">Projects · Live from Churpay churches</p>
+            <h1>Give to what your church is <span>building.</span></h1>
+            <p className="pj-lead">Real projects, real targets, real receipts. Every rand is tracked from your tap to the ministry it funds.</p>
+          </div>
+          {projects.length ? (
+            <div className="pj-stats" aria-label="Project stats">
+              <div>
+                <strong>{formatProjectMoneyCompact(projectStats.totalRaised)}</strong>
+                <span>raised across<br />all projects</span>
+              </div>
+              <div>
+                <strong>{projectStats.active}</strong>
+                <span>active projects<br />on Churpay</span>
+              </div>
+              <div>
+                <strong>{projectStats.funded}</strong>
+                <span>fully funded<br />projects</span>
+              </div>
+            </div>
+          ) : null}
+        </section>
         {(loading || error || (!loading && !error && !projects.length)) ? (
           <section className="pj-grid-section">
             <div className="pj-wrap">
             {loading ? <p className="vm-projects-state">Loading approved projects...</p> : null}
-            {!loading && error ? <p className="vm-projects-state">{error}</p> : null}
+            {!loading && error ? (
+              <div className="pj-error-card" role="status">
+                <span className="pj-error-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M12 9v4" />
+                    <path d="M12 17h.01" />
+                    <circle cx="12" cy="12" r="9" />
+                  </svg>
+                </span>
+                <p>{error}</p>
+                <button type="button" className="btn btn-primary" onClick={retryProjects}>Try again</button>
+              </div>
+            ) : null}
             {!loading && !error && !projects.length ? (
               <p className="vm-projects-state">No approved public projects are live yet.</p>
             ) : null}
@@ -2309,27 +2352,6 @@ function ProjectsPage() {
         ) : null}
         {projects.length ? (
           <>
-            <section className="pj-wrap pj-head">
-              <div>
-                <p className="pj-eyebrow">Projects · Live from Churpay churches</p>
-                <h1>Give to what your church is <span>building.</span></h1>
-                <p className="pj-lead">Real projects, real targets, real receipts. Every rand is tracked from your tap to the ministry it funds.</p>
-              </div>
-              <div className="pj-stats" aria-label="Project stats">
-                <div>
-                  <strong>{formatProjectMoneyCompact(projectStats.totalRaised)}</strong>
-                  <span>raised across<br />all projects</span>
-                </div>
-                <div>
-                  <strong>{projectStats.active}</strong>
-                  <span>active projects<br />on Churpay</span>
-                </div>
-                <div>
-                  <strong>{projectStats.funded}</strong>
-                  <span>fully funded<br />projects</span>
-                </div>
-              </div>
-            </section>
             <ProjectCarousel projects={projects} onOpen={(project) => openModal(project, "detail")} onGive={openGivingPage} />
             <div className="pj-filterbar">
               <div className="pj-filter-inner" aria-label="Project filters">

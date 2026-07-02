@@ -14566,6 +14566,43 @@ ul.vm-price-detail {
   text-align: right;
 }
 
+.pj-error-card {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  max-width: 480px;
+  margin: 18px auto 72px;
+  padding: 30px;
+  border: 1px solid var(--pj-line);
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: var(--pj-shadow);
+  text-align: center;
+}
+
+.pj-error-card p {
+  margin: 0;
+  color: var(--pj-muted);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.pj-error-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: var(--pj-teal-wash);
+  color: var(--pj-teal-ink);
+}
+
+.pj-error-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
 .pj-page .carousel-section {
   width: min(1180px, calc(100% - 56px));
   margin: 8px auto 0;
