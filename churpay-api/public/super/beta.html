@@ -72,6 +72,9 @@
   .load-muted{color:var(--muted)!important}
   .load-retry{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--teal);font:inherit;font-weight:800;padding:0;cursor:pointer}
   .empty-state .load-retry{font-size:11.5px;margin-top:4px}
+  .chart-empty{position:absolute;inset:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;pointer-events:none;color:var(--muted)}
+  .chart-empty b{font-size:13px;color:var(--ink)}
+  .chart-empty .load-retry{pointer-events:auto}
   body.has-live-errors .ic-btn b{display:none}
   .ic-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
   .ic-btn[aria-disabled="true"] b{display:none}
@@ -414,7 +417,7 @@
     }
     function valuesFrom(config){ var ds=config&&config.data&&Array.isArray(config.data.datasets)?config.data.datasets:[]; return ds.map(function(d){ return Array.isArray(d.data)?d.data:[]; }); }
     function roundedRect(ctx,x,y,w,h,r){ r=Math.max(0,Math.min(r||0,Math.abs(w)/2,Math.abs(h)/2)); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r); ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h); ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r); ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath(); }
-    function drawLine(canvas,config){ var p=prepareCanvas(canvas),ctx=p.ctx,w=p.w,h=p.h,data=valuesFrom(config)[0]||[]; if(!data.length) return; var min=Math.min.apply(null,data),max=Math.max.apply(null,data),span=Math.max(1,max-min),pad=18; ctx.strokeStyle=chartGrid;ctx.lineWidth=1; for(var i=0;i<4;i++){var y=pad+(h-pad*2)*(i/3);ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-pad,y);ctx.stroke();} ctx.beginPath();ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=config.data.datasets[0].borderColor||T; data.forEach(function(v,i){var x=pad+(w-pad*2)*(i/Math.max(1,data.length-1));var y=h-pad-((v-min)/span)*(h-pad*2);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}); ctx.stroke(); ctx.lineTo(w-pad,h-pad);ctx.lineTo(pad,h-pad);ctx.closePath();ctx.fillStyle=chartFill;ctx.fill(); }
+    function drawLine(canvas,config){ var p=prepareCanvas(canvas),ctx=p.ctx,w=p.w,h=p.h,data=valuesFrom(config)[0]||[]; if(!data.length) return; var min=Math.min(0,Math.min.apply(null,data)),max=Math.max(1,Math.max.apply(null,data)),span=Math.max(1,max-min),pad=18; ctx.strokeStyle=chartGrid;ctx.lineWidth=1; for(var i=0;i<4;i++){var y=pad+(h-pad*2)*(i/3);ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-pad,y);ctx.stroke();} ctx.beginPath();ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=config.data.datasets[0].borderColor||T; data.forEach(function(v,i){var x=pad+(w-pad*2)*(i/Math.max(1,data.length-1));var y=h-pad-((v-min)/span)*(h-pad*2);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}); ctx.stroke(); ctx.lineTo(w-pad,h-pad);ctx.lineTo(pad,h-pad);ctx.closePath();ctx.fillStyle=chartFill;ctx.fill(); }
     function drawBar(canvas,config){ var p=prepareCanvas(canvas),ctx=p.ctx,w=p.w,h=p.h,sets=valuesFrom(config),labels=(config&&config.data&&config.data.labels)||[],horizontal=config&&config.options&&config.options.indexAxis==='y'; if(!sets.length||!sets[0].length) return; var allValues=sets.reduce(function(a,s){return a.concat(s);},[]),max=Math.max.apply(null,allValues),pad=18; ctx.font="600 11px 'Codec Pro',sans-serif";ctx.fillStyle=chartMuted; if(horizontal){ var labelW=72,row=(h-pad*2)/sets[0].length; sets[0].forEach(function(v,i){var y=pad+row*i+row*.5,barW=(w-labelW-pad*2)*(v/Math.max(1,max));ctx.fillText(labels[i]||'',pad,y+4);ctx.fillStyle=T;roundedRect(ctx,labelW+pad,y-7,barW,14,999);ctx.fill();ctx.fillStyle=chartMuted;}); } else { var groups=sets[0].length,groupW=(w-pad*2)/groups,barW=Math.min(18,groupW/(sets.length+1)); sets.forEach(function(data,si){ctx.fillStyle=si?T:T1;data.forEach(function(v,i){var x=pad+i*groupW+si*(barW+4)+groupW*.24,y=h-pad-(v/Math.max(1,max))*(h-pad*2);roundedRect(ctx,x,y,barW,h-pad-y,8);ctx.fill();});}); } }
     function drawDonut(canvas,config){ var dataset=config&&config.data&&config.data.datasets&&config.data.datasets[0]?config.data.datasets[0]:{}; var p=prepareCanvas(canvas),ctx=p.ctx,w=p.w,h=p.h,data=valuesFrom(config)[0]||[],colors=dataset.backgroundColor||[T,T1]; if(!data.length) return; var total=data.reduce(function(a,b){return a+b;},0)||1,cx=w/2,cy=h/2,r=Math.min(w,h)*.42,start=-Math.PI/2; data.forEach(function(v,i){var end=start+(v/total)*Math.PI*2;ctx.beginPath();ctx.lineWidth=Math.max(14,r*.28);ctx.lineCap='round';ctx.strokeStyle=colors[i%colors.length];ctx.arc(cx,cy,r,start,end);ctx.stroke();start=end;}); }
     window.Chart=function(canvas,config){ if(config.type==='doughnut') drawDonut(canvas,config); else if(config.type==='bar') drawBar(canvas,config); else drawLine(canvas,config); return { destroy:function(){} }; };
@@ -424,7 +427,32 @@
   try{ if(window.Chart){ window.Chart.defaults=window.Chart.defaults||{}; window.Chart.defaults.font=window.Chart.defaults.font||{}; window.Chart.defaults.font.family="'Codec Pro',-apple-system,system-ui,sans-serif"; window.Chart.defaults.font.size=11; window.Chart.defaults.color=chartFaint; } }catch(_e){}
   function grad(cv){ var c=cv.getContext('2d'),g=c.createLinearGradient(0,0,0,172); g.addColorStop(0,T1); g.addColorStop(1,cssToken('--card','white')); return g; }
   function destroyChart(id){ try{ if(chartRefs[id]&&chartRefs[id].destroy) chartRefs[id].destroy(); }catch(_e){} chartRefs[id]=null; }
-  function line(id,labels,data,fmt){ var e=document.getElementById(id); if(!e) return; destroyChart(id); chartRefs[id]=new Chart(e,{type:'line',data:{labels:labels,datasets:[{data:data,borderColor:T,backgroundColor:grad(e),fill:true,tension:0.4,borderWidth:2.5,pointRadius:0,pointHoverRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:chartInk,padding:8,displayColors:false,callbacks:{label:function(c){return fmt(c.parsed.y);}}}},scales:{x:{grid:{display:false},border:{display:false}},y:{grid:{color:chartGrid},border:{display:false},ticks:{maxTicksLimit:5,callback:fmt}}}}}); }
+  function chartHasPositiveData(data){ return Array.isArray(data) && data.some(function(value){ return Number(value) > 0; }); }
+  function setChartEmpty(id, options){
+    var e=document.getElementById(id), wrap=e && e.parentElement;
+    if(!wrap) return;
+    var existing=wrap.querySelector(':scope > .chart-empty');
+    if(existing) existing.remove();
+    if(!options) return;
+    var empty=make('div','chart-empty');
+    empty.appendChild(make('b','',options.message || 'No data yet'));
+    if(options.cta){
+      var btn=make('button','load-retry',options.cta);
+      btn.type='button';
+      btn.setAttribute('data-retry-live','1');
+      empty.appendChild(btn);
+    }
+    wrap.appendChild(empty);
+  }
+  function line(id,labels,data,fmt,emptyOptions){
+    var e=document.getElementById(id); if(!e) return;
+    var empty=!chartHasPositiveData(data);
+    var chartLabels=empty?['','','','','','']:(labels&&labels.length?labels:['']);
+    var chartData=empty?[0,0,0,0,0,0]:(data||[]);
+    setChartEmpty(id, empty ? emptyOptions : null);
+    destroyChart(id);
+    chartRefs[id]=new Chart(e,{type:'line',data:{labels:chartLabels,datasets:[{data:chartData,borderColor:empty?chartGrid:T,backgroundColor:empty?cssToken('--mint','honeydew'):grad(e),fill:true,tension:0.4,borderWidth:empty?1.5:2.5,pointRadius:0,pointHoverRadius:empty?0:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{enabled:!empty,backgroundColor:chartInk,padding:8,displayColors:false,callbacks:{label:function(c){return fmt(c.parsed.y);}}}},scales:{x:{grid:{display:false},border:{display:false}},y:{min:0,suggestedMax:empty?1:undefined,grid:{color:chartGrid},border:{display:false},ticks:{maxTicksLimit:5,callback:empty?function(v){ return Number(v)===0 ? '0' : ''; }:fmt}}}}});
+  }
   function hbar(id,labels,data,fmt){ var e=document.getElementById(id); if(!e) return; fmt=fmt||function(v){return 'R'+Math.round(v/1000)+'k';}; destroyChart(id); chartRefs[id]=new Chart(e,{type:'bar',data:{labels:labels,datasets:[{data:data,backgroundColor:T,borderRadius:999,borderSkipped:false,barThickness:13}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,layout:{padding:{right:52}},plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false,grace:'14%'},y:{grid:{display:false},border:{display:false},ticks:{color:chartMuted,font:{size:11.5}}}}},plugins:[{id:'bl'+id,afterDatasetsDraw:function(ch){var ctx=ch.ctx,m=ch.getDatasetMeta(0);ctx.save();ctx.font="600 11px 'Codec Pro',sans-serif";ctx.fillStyle=chartLabel;ctx.textBaseline='middle';m.data.forEach(function(bar,i){ctx.fillText(fmt(ch.data.datasets[0].data[i]),bar.x+9,bar.y);});ctx.restore();}}]}); }
   function donut(id,data,colors){ var e=document.getElementById(id); if(!e) return; destroyChart(id); chartRefs[id]=new Chart(e,{type:'doughnut',data:{labels:[''],datasets:[{data:data,backgroundColor:colors,borderWidth:0,borderRadius:10,spacing:4,cutout:'72%'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:chartInk,padding:8}}}}); }
   function formatShortMoney(v){ var n=numberOrNull(v); if(n===null) n=0; var abs=Math.abs(n), sign=n<0?'-':''; if(abs>=1000000) return sign+'R'+(abs/1000000).toFixed(abs>=10000000?0:1)+'m'; if(abs>=1000) return sign+'R'+Math.round(abs/1000)+'k'; return sign+'R'+Math.round(abs); }
@@ -2115,8 +2143,8 @@
 
     var trend = arrayOf(pick(s,'monthlyTrend','incomeTrend','companyIncomeTrend'));
     if(trend.length<2) trend = deriveMonthlyTrend(txRows, income);
-    if(trend.length>=2){ setText('suTrendSub','Platform fees · last '+trend.length+' months'); line('suTrendChart', trend.map(function(t){return String(pick(t,'label','month')||'');}), trend.map(function(t){return Number(pick(t,'value','amount'))||0;}), moneyAxis); }
-    else { setText('suTrendSub','Not enough history yet'); destroyChart('suTrendChart'); }
+    if(trend.length>=2){ setText('suTrendSub','Platform fees · last '+trend.length+' months'); line('suTrendChart', trend.map(function(t){return String(pick(t,'label','month')||'');}), trend.map(function(t){return Number(pick(t,'value','amount'))||0;}), moneyAxis,{message:'No platform fees recorded yet',cta:'Retry'}); }
+    else { setText('suTrendSub','No platform fee history yet'); line('suTrendChart', ['','','','','',''], [0,0,0,0,0,0], moneyAxis,{message:'No platform fees recorded yet',cta:'Retry'}); }
 
     var churchTotal = Number(churchCount)||0;
     var clearCount = Math.max(0, churchTotal - anomalies.length);
