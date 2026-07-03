@@ -8332,10 +8332,6 @@ body {
   transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
-.whatsapp-float.is-consent-visible {
-  bottom: max(18px, calc(var(--whatsapp-consent-offset, 18px) + env(safe-area-inset-bottom)));
-}
-
 .whatsapp-float:hover {
   transform: translateY(-2px);
   background: #15803d;
@@ -11170,7 +11166,7 @@ ul.vm-price-detail {
 .vm-footer {
   background: var(--vm-ink);
   color: rgba(255, 255, 255, 0.4);
-  padding: 56px 0 calc(112px + env(safe-area-inset-bottom));
+  padding: 56px 0 40px;
 }
 
 .vm-footer-inner {
@@ -14564,43 +14560,6 @@ ul.vm-price-detail {
   font-weight: 700;
   line-height: 1.25;
   text-align: right;
-}
-
-.pj-error-card {
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  max-width: 480px;
-  margin: 18px auto 72px;
-  padding: 30px;
-  border: 1px solid var(--pj-line);
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: var(--pj-shadow);
-  text-align: center;
-}
-
-.pj-error-card p {
-  margin: 0;
-  color: var(--pj-muted);
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1.45;
-}
-
-.pj-error-icon {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 999px;
-  background: var(--pj-teal-wash);
-  color: var(--pj-teal-ink);
-}
-
-.pj-error-icon svg {
-  width: 26px;
-  height: 26px;
 }
 
 .pj-page .carousel-section {

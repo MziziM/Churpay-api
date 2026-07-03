@@ -288,19 +288,14 @@ function setMetaContent(selector, value) {
   if (node) node.setAttribute("content", value);
 }
 
-function WhatsAppFloatingButton({ liftForConsent = false, consentOffset = 0 }) {
-  const offsetStyle = liftForConsent && consentOffset > 0
-    ? { "--whatsapp-consent-offset": `${consentOffset}px` }
-    : undefined;
-
+function WhatsAppFloatingButton() {
   return (
     <a
-      className={`whatsapp-float${liftForConsent ? " is-consent-visible" : ""}`}
+      className="whatsapp-float"
       href={WHATSAPP_LINK}
       target="_blank"
       rel="noreferrer"
       aria-label="Chat to Churpay on WhatsApp"
-      style={offsetStyle}
     >
       <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
         <path d="M16.04 3.2c-7.05 0-12.78 5.66-12.78 12.62 0 2.22.59 4.39 1.71 6.29L3.2 28.8l6.89-1.79a12.91 12.91 0 0 0 5.95 1.46c7.05 0 12.78-5.66 12.78-12.62S23.09 3.2 16.04 3.2Zm0 23.12c-1.91 0-3.78-.51-5.41-1.48l-.39-.23-4.09 1.06 1.09-3.9-.26-.4a10.25 10.25 0 0 1-1.57-5.55c0-5.77 4.73-10.47 10.54-10.47s10.54 4.7 10.54 10.47-4.73 10.5-10.54 10.5Zm5.78-7.85c-.32-.16-1.88-.92-2.17-1.02-.29-.11-.5-.16-.71.16-.21.31-.81 1.02-.99 1.23-.18.21-.37.24-.69.08-.32-.16-1.34-.49-2.55-1.56-.94-.83-1.58-1.86-1.77-2.17-.18-.32-.02-.49.14-.65.14-.14.32-.37.47-.55.16-.18.21-.31.32-.52.11-.21.05-.39-.03-.55-.08-.16-.71-1.69-.97-2.32-.25-.61-.52-.53-.71-.54h-.61c-.21 0-.55.08-.84.39-.29.32-1.1 1.07-1.1 2.61s1.13 3.03 1.29 3.24c.16.21 2.23 3.36 5.39 4.71.75.32 1.34.51 1.8.65.76.24 1.45.2 1.99.12.61-.09 1.88-.76 2.14-1.49.26-.74.26-1.37.18-1.5-.08-.13-.29-.21-.61-.37Z" />
@@ -314,7 +309,6 @@ function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen =
   const location = useLocation();
   const navSections = getLandingNavSections(getShellProductForPath(location.pathname));
   const headerTitle = getMarketingHeaderTitle(location.pathname);
-  const showCurrentPageChip = Boolean(headerTitle && location.pathname !== "/projects");
   const closeMenu = () => {
     if (typeof setMobileMenuOpen === "function") setMobileMenuOpen(false);
     if (typeof onNavigate === "function") onNavigate();
@@ -329,7 +323,7 @@ function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen =
         <Link to="/" className="vm-nav-brand" onClick={closeMenu}>
           <img src="/assets/churpay-logo.png?v=20260509finalpng1" alt="Churpay" className="vm-nav-logo" />
         </Link>
-        {showCurrentPageChip ? (
+        {headerTitle ? (
           <Link to={location.pathname} className="vm-nav-current" onClick={closeMenu} aria-current="page">
             {headerTitle}
           </Link>
@@ -801,8 +795,6 @@ function Layout({ children }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cookieConsent, setCookieConsent] = useState(() => getStoredCookieConsent());
   const [activeHomeSection, setActiveHomeSection] = useState("products");
-  const [cookieBannerHeight, setCookieBannerHeight] = useState(0);
-  const cookieBannerRef = useRef(null);
   const isAppRoute = location.pathname === "/app" || location.pathname.startsWith("/app/");
   const isStandaloneAccessRoute = isAppRoute || location.pathname === "/members";
   const isHomeRoute = isLandingRoutePath(location.pathname);
@@ -890,32 +882,6 @@ function Layout({ children }) {
   }, [isHomeRoute, landingNavSectionIds]);
 
   const showCookieBanner = !cookieConsent;
-  const whatsappConsentOffset = showCookieBanner && cookieBannerHeight > 0 ? cookieBannerHeight + 28 : 0;
-
-  useEffect(() => {
-    if (!showCookieBanner) {
-      setCookieBannerHeight(0);
-      return undefined;
-    }
-    const banner = cookieBannerRef.current;
-    if (!banner || typeof window === "undefined") return undefined;
-
-    const updateBannerHeight = () => {
-      setCookieBannerHeight(Math.ceil(banner.getBoundingClientRect().height));
-    };
-
-    updateBannerHeight();
-
-    if (typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(updateBannerHeight);
-      observer.observe(banner);
-      return () => observer.disconnect();
-    }
-
-    window.addEventListener("resize", updateBannerHeight);
-    return () => window.removeEventListener("resize", updateBannerHeight);
-  }, [showCookieBanner]);
-
   const onAcceptCookies = () => {
     persistCookieConsent(COOKIE_CONSENT_ACCEPTED);
     setCookieConsent(COOKIE_CONSENT_ACCEPTED);
@@ -939,9 +905,9 @@ function Layout({ children }) {
     return (
       <div className="site-shell vessel-shell">
         <main>{children}</main>
-        <WhatsAppFloatingButton liftForConsent={showCookieBanner} consentOffset={whatsappConsentOffset} />
+        <WhatsAppFloatingButton />
         {showCookieBanner ? (
-          <aside ref={cookieBannerRef} className="cookie-banner" role="region" aria-label="Cookie consent">
+          <aside className="cookie-banner" role="region" aria-label="Cookie consent">
             <div className="cookie-banner__content">
               <h4>Cookie consent</h4>
               <p>
@@ -975,9 +941,9 @@ function Layout({ children }) {
       <main>{children}</main>
 
       <VesselSiteFooter />
-      <WhatsAppFloatingButton liftForConsent={showCookieBanner} consentOffset={whatsappConsentOffset} />
+      <WhatsAppFloatingButton />
       {showCookieBanner ? (
-        <aside ref={cookieBannerRef} className="cookie-banner" role="region" aria-label="Cookie consent">
+        <aside className="cookie-banner" role="region" aria-label="Cookie consent">
           <div className="cookie-banner__content">
             <h4>Cookie consent</h4>
             <p>
@@ -1613,24 +1579,17 @@ const VESSEL_FAQS = [
   },
 ];
 
-const PLATFORM_STATS_FLOORS = {
-  givingProcessed: 100000,
-  membersManaged: 100,
-  avgWeeklyAttendance: 100,
-};
-
-const PLATFORM_LIVE_STATS = [
+const PLATFORM_STATS_PLACEHOLDER = [
   { key: "givingProcessed", value: "—", amount: null, format: "zarCompact", label: "Giving processed" },
   { key: "membersManaged", value: "—", amount: null, format: "compact", label: "Members managed" },
   { key: "avgWeeklyAttendance", value: "—", amount: null, format: "compact", label: "Avg. weekly attendance" },
   { key: "southAfricanBuilt", value: "100%", amount: 100, format: "percent", label: "South African built" },
 ];
 
-const PLATFORM_TRUST_STATS = [
-  { key: "southAfricanBuilt", value: "100%", amount: null, format: "text", label: "South African built" },
-  { key: "popia", value: "POPIA", amount: null, format: "text", label: "Compliant by design" },
-  { key: "paystack", value: "Paystack", amount: null, format: "text", label: "PCI-DSS payments" },
-  { key: "receipts18a", value: "18A", amount: null, format: "text", label: "SARS receipts built in" },
+const FEATURED_CHURCH_LOGOS_PLACEHOLDER = [
+  { id: "logo-placeholder-1", name: "Partner church", logoUrl: "/assets/brand/churpay-mark.png" },
+  { id: "logo-placeholder-2", name: "Churpay church", logoUrl: "/assets/brand/churpay-mark.png" },
+  { id: "logo-placeholder-3", name: "Growth church", logoUrl: "/assets/brand/churpay-mark.png" },
 ];
 
 function formatCompactStatNumber(value) {
@@ -1654,13 +1613,13 @@ function formatAnimatedStatValue(value, format, fallback) {
 }
 
 function normalizePlatformStats(stats) {
-  if (!Array.isArray(stats)) return null;
+  if (!Array.isArray(stats)) return PLATFORM_STATS_PLACEHOLDER;
   const byKey = new Map(stats.map((item) => [String(item?.key || ""), item]));
-  const normalized = PLATFORM_LIVE_STATS.map((fallback) => {
+  return PLATFORM_STATS_PLACEHOLDER.map((fallback) => {
     const item = byKey.get(fallback.key);
     const value = String(item?.value || "").trim();
     const label = String(item?.label || "").trim();
-    const amount = fallback.key === "southAfricanBuilt" ? 100 : Number(item?.amount);
+    const amount = Number(item?.amount);
     return {
       key: fallback.key,
       value: value || fallback.value,
@@ -1669,18 +1628,13 @@ function normalizePlatformStats(stats) {
       label: label || fallback.label,
     };
   });
-  const meetsFloors = normalized.every((item) => {
-    const floor = PLATFORM_STATS_FLOORS[item.key];
-    return floor == null || Number(item.amount) >= floor;
-  });
-  return meetsFloors ? normalized : null;
 }
 
 function AnimatedPlatformStatValue({ stat, active }) {
   const target = Number(stat.amount);
   const [displayValue, setDisplayValue] = useState(() => (
     Number.isFinite(target)
-      ? formatAnimatedStatValue(target, stat.format, stat.value)
+      ? formatAnimatedStatValue(0, stat.format, stat.value)
       : stat.value
   ));
 
@@ -1690,7 +1644,7 @@ function AnimatedPlatformStatValue({ stat, active }) {
       return undefined;
     }
     if (!active) {
-      setDisplayValue(formatAnimatedStatValue(target, stat.format, stat.value));
+      setDisplayValue(formatAnimatedStatValue(0, stat.format, stat.value));
       return undefined;
     }
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -1705,7 +1659,7 @@ function AnimatedPlatformStatValue({ stat, active }) {
     const animate = (now) => {
       const progress = Math.min((now - start) / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplayValue(formatAnimatedStatValue(target * Math.max(eased, 0.2), stat.format, stat.value));
+      setDisplayValue(formatAnimatedStatValue(target * eased, stat.format, stat.value));
       if (progress < 1) frame = window.requestAnimationFrame(animate);
     };
     frame = window.requestAnimationFrame(animate);
@@ -2225,7 +2179,6 @@ function ProjectsPage() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [projectsRequestId, setProjectsRequestId] = useState(0);
   const [projectFilter, setProjectFilter] = useState("ALL");
   const [projectSearch, setProjectSearch] = useState("");
   const [activeProject, setActiveProject] = useState(null);
@@ -2243,10 +2196,7 @@ function ProjectsPage() {
         setProjects(rows.filter((project) => project?.title && project?.joinCode));
       })
       .catch(() => {
-        if (!cancelled) {
-          setProjects([]);
-          setError("We could not load projects right now.");
-        }
+        if (!cancelled) setError("We could not load projects right now.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -2254,7 +2204,7 @@ function ProjectsPage() {
     return () => {
       cancelled = true;
     };
-  }, [projectsRequestId]);
+  }, []);
 
   const filteredProjects = useMemo(() => {
     const search = projectSearch.trim().toLowerCase();
@@ -2291,9 +2241,6 @@ function ProjectsPage() {
   const submitProjectSearch = (event) => {
     event.preventDefault();
   };
-  const retryProjects = () => {
-    setProjectsRequestId((current) => current + 1);
-  };
 
   return (
     <div className="vm-page vm-projects-page pj-page">
@@ -2304,46 +2251,11 @@ function ProjectsPage() {
         setMobileMenuOpen={setMobileMenuOpen}
       />
       <main>
-        <section className="pj-wrap pj-head">
-          <div>
-            <p className="pj-eyebrow">Projects · Live from Churpay churches</p>
-            <h1>Give to what your church is <span>building.</span></h1>
-            <p className="pj-lead">Real projects, real targets, real receipts. Every rand is tracked from your tap to the ministry it funds.</p>
-          </div>
-          {projects.length ? (
-            <div className="pj-stats" aria-label="Project stats">
-              <div>
-                <strong>{formatProjectMoneyCompact(projectStats.totalRaised)}</strong>
-                <span>raised across<br />all projects</span>
-              </div>
-              <div>
-                <strong>{projectStats.active}</strong>
-                <span>active projects<br />on Churpay</span>
-              </div>
-              <div>
-                <strong>{projectStats.funded}</strong>
-                <span>fully funded<br />projects</span>
-              </div>
-            </div>
-          ) : null}
-        </section>
         {(loading || error || (!loading && !error && !projects.length)) ? (
           <section className="pj-grid-section">
             <div className="pj-wrap">
             {loading ? <p className="vm-projects-state">Loading approved projects...</p> : null}
-            {!loading && error ? (
-              <div className="pj-error-card" role="status">
-                <span className="pj-error-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M12 9v4" />
-                    <path d="M12 17h.01" />
-                    <circle cx="12" cy="12" r="9" />
-                  </svg>
-                </span>
-                <p>{error}</p>
-                <button type="button" className="btn btn-primary" onClick={retryProjects}>Try again</button>
-              </div>
-            ) : null}
+            {!loading && error ? <p className="vm-projects-state">{error}</p> : null}
             {!loading && !error && !projects.length ? (
               <p className="vm-projects-state">No approved public projects are live yet.</p>
             ) : null}
@@ -2352,6 +2264,27 @@ function ProjectsPage() {
         ) : null}
         {projects.length ? (
           <>
+            <section className="pj-wrap pj-head">
+              <div>
+                <p className="pj-eyebrow">Projects · Live from Churpay churches</p>
+                <h1>Give to what your church is <span>building.</span></h1>
+                <p className="pj-lead">Real projects, real targets, real receipts. Every rand is tracked from your tap to the ministry it funds.</p>
+              </div>
+              <div className="pj-stats" aria-label="Project stats">
+                <div>
+                  <strong>{formatProjectMoneyCompact(projectStats.totalRaised)}</strong>
+                  <span>raised across<br />all projects</span>
+                </div>
+                <div>
+                  <strong>{projectStats.active}</strong>
+                  <span>active projects<br />on Churpay</span>
+                </div>
+                <div>
+                  <strong>{projectStats.funded}</strong>
+                  <span>fully funded<br />projects</span>
+                </div>
+              </div>
+            </section>
             <ProjectCarousel projects={projects} onOpen={(project) => openModal(project, "detail")} onGive={openGivingPage} />
             <div className="pj-filterbar">
               <div className="pj-filter-inner" aria-label="Project filters">
@@ -2700,7 +2633,7 @@ function EventsPage() {
 function VesselMarketingPage({ initialSection = "" }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [platformStats, setPlatformStats] = useState(PLATFORM_TRUST_STATS);
+  const [platformStats, setPlatformStats] = useState(PLATFORM_STATS_PLACEHOLDER);
   const [featuredChurchLogos, setFeaturedChurchLogos] = useState([]);
   const [statsInView, setStatsInView] = useState(false);
   const statsSectionRef = useRef(null);
@@ -2727,13 +2660,11 @@ function VesselMarketingPage({ initialSection = "" }) {
       fetch(`${API_BASE}/api/public/platform-stats`, { cache: "no-store" })
         .then((response) => (response.ok ? response.json() : null))
         .then((payload) => {
-          if (cancelled) return;
-          const nextStats = normalizePlatformStats(payload?.stats);
-          setPlatformStats(nextStats || PLATFORM_TRUST_STATS);
+          if (!cancelled && payload?.stats) {
+            setPlatformStats(normalizePlatformStats(payload.stats));
+          }
         })
-        .catch(() => {
-          if (!cancelled) setPlatformStats(PLATFORM_TRUST_STATS);
-        });
+        .catch(() => {});
     };
     loadStats();
     const timer = window.setInterval(loadStats, 300000);
@@ -2766,18 +2697,17 @@ function VesselMarketingPage({ initialSection = "" }) {
       .then((payload) => {
         if (cancelled) return;
         const rows = Array.isArray(payload?.churches) ? payload.churches : [];
-        const logos = rows
-          .map((church) => ({
-            id: String(church?.id || church?.name || "").trim(),
-            name: String(church?.name || "Churpay church").trim(),
-            logoUrl: String(church?.logoUrl || "").trim(),
-          }))
-          .filter((church) => church.id && church.logoUrl);
-        setFeaturedChurchLogos(logos.length >= 3 ? logos : []);
+        setFeaturedChurchLogos(
+          rows
+            .map((church) => ({
+              id: String(church?.id || church?.name || "").trim(),
+              name: String(church?.name || "Churpay church").trim(),
+              logoUrl: String(church?.logoUrl || "").trim(),
+            }))
+            .filter((church) => church.id && church.logoUrl)
+        );
       })
-      .catch(() => {
-        if (!cancelled) setFeaturedChurchLogos([]);
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -2786,7 +2716,6 @@ function VesselMarketingPage({ initialSection = "" }) {
   const activeMarketingSection = String(location.hash || "").replace(/^#/, "").trim()
     || String(initialSection || "").trim()
     || (location.pathname === "/pricing" ? "pricing" : location.pathname === "/security" ? "security" : "products");
-  const showChurchLogoStrip = featuredChurchLogos.length >= 3;
 
   return (
     <div className="vm-page">
@@ -2842,20 +2771,18 @@ function VesselMarketingPage({ initialSection = "" }) {
         </div>
       </section>
 
-      {showChurchLogoStrip ? (
-        <section className="vm-church-logo-strip" aria-label="Churches using Churpay">
-          <div className="vm-container">
-            <p>Churches using Churpay</p>
-            <div className="vm-church-logo-row">
-              {featuredChurchLogos.map((church) => (
-                <div key={church.id} className="vm-church-logo-item" title={church.name || "Churpay church"}>
-                  <img src={church.logoUrl} alt={church.name || "Churpay church"} loading="lazy" />
-                </div>
-              ))}
-            </div>
+      <section className="vm-church-logo-strip" aria-label="Churches using Churpay">
+        <div className="vm-container">
+          <p>Churches using Churpay</p>
+          <div className="vm-church-logo-row">
+            {(featuredChurchLogos.length ? featuredChurchLogos : FEATURED_CHURCH_LOGOS_PLACEHOLDER).map((church) => (
+              <div key={church.id} className="vm-church-logo-item" title={church.name || "Churpay church"}>
+                <img src={church.logoUrl} alt={church.name || "Churpay church"} loading="lazy" />
+              </div>
+            ))}
           </div>
-        </section>
-      ) : null}
+        </div>
+      </section>
 
       <section className="vm-section vm-giving-video" id="how-giving-works" aria-label="How giving works">
         <div className="vm-container">
