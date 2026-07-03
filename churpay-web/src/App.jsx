@@ -290,10 +290,10 @@ function setMetaContent(selector, value) {
   if (node) node.setAttribute("content", value);
 }
 
-function WhatsAppFloatingButton() {
+function WhatsAppFloatingButton({ lifted = false }) {
   return (
     <a
-      className="whatsapp-float"
+      className={`whatsapp-float${lifted ? " whatsapp-float--lifted" : ""}`}
       href={WHATSAPP_LINK}
       target="_blank"
       rel="noreferrer"
@@ -931,7 +931,7 @@ function Layout({ children }) {
     return (
       <div className="site-shell vessel-shell">
         <main>{children}</main>
-        <WhatsAppFloatingButton />
+        <WhatsAppFloatingButton lifted={showCookieBanner} />
         {showCookieBanner ? (
           <aside className="cookie-banner" role="region" aria-label="Cookie consent">
             <div className="cookie-banner__content">
@@ -967,7 +967,7 @@ function Layout({ children }) {
       <main>{children}</main>
 
       <VesselSiteFooter />
-      <WhatsAppFloatingButton />
+      <WhatsAppFloatingButton lifted={showCookieBanner} />
       {showCookieBanner ? (
         <aside className="cookie-banner" role="region" aria-label="Cookie consent">
           <div className="cookie-banner__content">
