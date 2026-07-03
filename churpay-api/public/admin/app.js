@@ -12744,15 +12744,15 @@
   }
 
   function buildProjectShareUrl(project) {
-    const joinCode = String(state.church?.joinCode || "").trim().toUpperCase();
-    if (!joinCode) return "";
+    const projectKey = String(project?.slug || project?.id || "").trim();
+    if (!projectKey) return "";
     const params = new URLSearchParams();
+    const joinCode = String(state.church?.joinCode || "").trim().toUpperCase();
     const fundCode = String(project?.fundCode || "").trim();
-    const slug = String(project?.slug || "").trim();
+    params.set("project", projectKey);
+    if (joinCode) params.set("joinCode", joinCode);
     if (fundCode) params.set("fund", fundCode);
-    if (slug) params.set("project", slug);
-    const qs = params.toString();
-    return `https://churpay.com/g/${encodeURIComponent(joinCode)}${qs ? `?${qs}` : ""}`;
+    return `https://churpay.com/projects?${params.toString()}`;
   }
 
   async function shareQrLink() {

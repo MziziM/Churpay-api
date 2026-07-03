@@ -4519,7 +4519,7 @@
     }
     function projectPublicLink(row){
       var slug = String(row && (row.slug || row.id) || '').trim();
-      return slug ? publicBase() + '/projects/' + encodeURIComponent(slug) : '';
+      return slug ? 'https://churpay.com/projects?project=' + encodeURIComponent(slug) : '';
     }
     function jobPublicLink(row){
       var slug = String(row && (row.slug || row.id) || '').trim();

@@ -14896,15 +14896,15 @@ function ProjectsScreen({ navigation, route }) {
   const closeGallery = useCallback(() => setGalleryViewer(null), []);
 
   const buildProjectShareUrl = useCallback((project) => {
-    const joinCode = String(project?.joinCode || "").trim().toUpperCase();
-    if (!joinCode) return "";
     const params = new URLSearchParams();
+    const projectKey = String(project?.slug || project?.projectSlug || project?.id || project?.projectId || "").trim();
+    if (!projectKey) return "";
+    const joinCode = String(project?.joinCode || "").trim().toUpperCase();
     const fundCode = String(project?.fundCode || "").trim();
-    const slug = String(project?.slug || "").trim();
+    params.set("project", projectKey);
+    if (joinCode) params.set("joinCode", joinCode);
     if (fundCode) params.set("fund", fundCode);
-    if (slug) params.set("project", slug);
-    const qs = params.toString();
-    return `https://churpay.com/g/${encodeURIComponent(joinCode)}${qs ? `?${qs}` : ""}`;
+    return `https://churpay.com/projects?${params.toString()}`;
   }, []);
 
   const shareProject = useCallback(async (project) => {
@@ -23927,6 +23927,32 @@ function RootNavigator() {
       const checkInAction = String(parsed.searchParams.get("openAction") || parsed.searchParams.get("action") || "checkin").trim().toLowerCase();
       applyServiceActionLink({ serviceId: checkInServiceId, openAction: checkInAction });
       return;
+    }
+
+    const isUniversalProjectLink =
+      proto === "https:" &&
+      APP_EVENT_DEEP_LINK_HOSTS.has(host) &&
+      (path === "/projects" || path === "/projects/");
+
+    if (isUniversalProjectLink) {
+      const projectSlug = String(
+        parsed.searchParams.get("project") ||
+          parsed.searchParams.get("projectSlug") ||
+          parsed.searchParams.get("projectId") ||
+          ""
+      ).trim();
+      const amountRaw = parsed.searchParams.get("amount");
+      const amount = amountRaw ? Number(amountRaw) : null;
+      const safeAmount = Number.isFinite(amount) && amount > 0 ? amount : null;
+      if (projectSlug) {
+        applyProjectLink({
+          joinCode: String(parsed.searchParams.get("joinCode") || parsed.searchParams.get("church") || ""),
+          fundCode: String(parsed.searchParams.get("fund") || parsed.searchParams.get("fundCode") || "") || null,
+          projectSlug,
+          amount: safeAmount,
+        });
+        return;
+      }
     }
 
     const isCustomGiveLink = proto === "churpaydemo:" && host === "give";

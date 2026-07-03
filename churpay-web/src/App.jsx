@@ -1724,8 +1724,46 @@ function buildProjectGivePath(project, options = false) {
   return `/g/${encodeURIComponent(joinCode)}${qs ? `?${qs}` : ""}`;
 }
 
+function slugifyProjectKey(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function getProjectPublicKey(project) {
+  const candidates = [
+    project?.slug,
+    project?.projectSlug,
+    project?.id,
+    project?._id,
+    project?.projectId,
+    slugifyProjectKey(project?.title),
+  ];
+  return String(candidates.find((value) => String(value || "").trim()) || "").trim();
+}
+
+function projectMatchesPublicKey(project, publicKey) {
+  const key = String(publicKey || "").trim().toLowerCase();
+  if (!key) return false;
+  return [
+    project?.slug,
+    project?.projectSlug,
+    project?.id,
+    project?._id,
+    project?.projectId,
+    slugifyProjectKey(project?.title),
+  ].some((value) => String(value || "").trim().toLowerCase() === key);
+}
+
+function buildProjectDetailPath(project) {
+  const publicKey = getProjectPublicKey(project);
+  return `/projects${publicKey ? `?project=${encodeURIComponent(publicKey)}` : ""}`;
+}
+
 function buildProjectShareUrl(project) {
-  const path = buildProjectGivePath(project, false);
+  const path = buildProjectDetailPath(project);
   if (/^https?:\/\//i.test(path)) return path;
   const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://churpay.com";
   return `${origin}${path}`;
@@ -2027,7 +2065,7 @@ function ProjectShareModal({ project, onClose }) {
   );
 }
 
-function ProjectGrid({ projects, onOpen, onGive }) {
+function ProjectGrid({ projects, onOpen }) {
   return (
     <div className="pj-grid">
       {projects.map((project, index) => {
@@ -2065,7 +2103,7 @@ function ProjectGrid({ projects, onOpen, onGive }) {
                 </div>
               </div>
             </button>
-            <button type="button" className="pj-card-give" onClick={() => onGive(project)}>Give</button>
+            <button type="button" className="pj-card-give" onClick={() => onOpen(project)}>View project</button>
           </article>
         );
       })}
@@ -2073,7 +2111,7 @@ function ProjectGrid({ projects, onOpen, onGive }) {
   );
 }
 
-function ProjectCarousel({ projects = [], onOpen, onGive }) {
+function ProjectCarousel({ projects = [], onOpen }) {
   const featured = projects.slice(0, 8);
   const total = featured.length;
   const [current, setCurrent] = useState(0);
@@ -2158,7 +2196,7 @@ function ProjectCarousel({ projects = [], onOpen, onGive }) {
                     <div className="pj-bar"><i style={{ width: hasTarget ? `${progress}%` : "100%" }} /></div>
                   </div>
                   <div className="slide-actions">
-                    <button type="button" className="btn-primary-slide" onClick={(event) => { event.stopPropagation(); onGive(project); }}>Give now</button>
+                    <button type="button" className="btn-primary-slide" onClick={(event) => { event.stopPropagation(); onOpen(project); }}>View project</button>
                     <span className="btn-ghost-slide">Learn more</span>
                   </div>
                 </div>
@@ -2201,6 +2239,7 @@ function ProjectCarousel({ projects = [], onOpen, onGive }) {
 }
 
 function ProjectsPage() {
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -2232,6 +2271,15 @@ function ProjectsPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const publicKey = new URLSearchParams(location.search).get("project");
+    if (!publicKey || !projects.length) return;
+    const project = projects.find((item) => projectMatchesPublicKey(item, publicKey));
+    if (!project) return;
+    setActiveProject(project);
+    setActiveModal("detail");
+  }, [location.search, projects]);
+
   const filteredProjects = useMemo(() => {
     const search = projectSearch.trim().toLowerCase();
     return projects.filter((project) => {
@@ -2261,9 +2309,6 @@ function ProjectsPage() {
     setActiveModal(modal);
   };
   const closeModal = () => setActiveModal(null);
-  const openGivingPage = (project) => {
-    window.location.href = buildProjectGivePath(project);
-  };
   const submitProjectSearch = (event) => {
     event.preventDefault();
   };
@@ -2311,7 +2356,7 @@ function ProjectsPage() {
                 </div>
               </div>
             </section>
-            <ProjectCarousel projects={projects} onOpen={(project) => openModal(project, "detail")} onGive={openGivingPage} />
+            <ProjectCarousel projects={projects} onOpen={(project) => openModal(project, "detail")} />
             <div className="pj-filterbar">
               <div className="pj-filter-inner" aria-label="Project filters">
                 <div className="pj-pills">
@@ -2362,7 +2407,6 @@ function ProjectsPage() {
                   <ProjectGrid
                     projects={filteredProjects}
                     onOpen={(project) => openModal(project, "detail")}
-                    onGive={openGivingPage}
                   />
                 ) : (
                   <p className="vm-projects-state">No projects match this filter.</p>
@@ -2376,10 +2420,11 @@ function ProjectsPage() {
         <ProjectDetailModal
           project={activeProject}
           onClose={closeModal}
-          onGive={openGivingPage}
+          onGive={(project) => openModal(project, "give")}
           onShare={(project) => openModal(project, "share")}
         />
       ) : null}
+      {activeProject && activeModal === "give" ? <ProjectGiveModal project={activeProject} onClose={closeModal} /> : null}
       {activeProject && activeModal === "share" ? <ProjectShareModal project={activeProject} onClose={closeModal} /> : null}
     </div>
   );
