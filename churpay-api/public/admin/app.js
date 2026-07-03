@@ -12746,12 +12746,15 @@
   function buildProjectShareUrl(project) {
     const projectKey = String(project?.slug || project?.id || "").trim();
     if (!projectKey) return "";
-    const params = new URLSearchParams();
     const joinCode = String(state.church?.joinCode || "").trim().toUpperCase();
     const fundCode = String(project?.fundCode || "").trim();
+    const params = new URLSearchParams();
     params.set("project", projectKey);
-    if (joinCode) params.set("joinCode", joinCode);
     if (fundCode) params.set("fund", fundCode);
+    if (joinCode) {
+      params.set("story", "1");
+      return `https://churpay.com/g/${encodeURIComponent(joinCode)}?${params.toString()}`;
+    }
     return `https://churpay.com/projects?${params.toString()}`;
   }
 

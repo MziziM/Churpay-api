@@ -662,11 +662,191 @@ if (superRoutesEnabled) {
   });
 }
 
+function normalizePublicBaseUrl(value, fallback) {
+  return String(value || fallback || "").trim().replace(/\/+$/, "");
+}
+
+function htmlEscape(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function normalizePreviewText(value, max = 240) {
+  return String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function normalizePreviewProjectKey(value) {
+  return String(value || "").trim().toLowerCase().slice(0, 140);
+}
+
+function getPreviewImageCandidates(project) {
+  const images = [];
+  if (project?.coverImageUrl) images.push(project.coverImageUrl);
+  const raw = project?.imageUrls;
+  if (Array.isArray(raw)) {
+    images.push(...raw);
+  } else if (typeof raw === "string" && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) images.push(...parsed);
+    } catch (_) {
+      images.push(raw);
+    }
+  }
+  return images.map((item) => String(item || "").trim()).filter(Boolean);
+}
+
+function requestBaseUrl(req) {
+  return `${req.protocol}://${req.get("host")}`;
+}
+
+function absolutePreviewUrl(req, value) {
+  const url = String(value || "").trim();
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith("//")) return `https:${url}`;
+  const apiBase = normalizePublicBaseUrl(process.env.PUBLIC_BASE_URL, requestBaseUrl(req));
+  if (url.startsWith("/")) return `${apiBase}${url}`;
+  return `${apiBase}/${url}`;
+}
+
+async function loadProjectPreview(joinCode, projectKey) {
+  const normalizedJoinCode = String(joinCode || "").trim();
+  const normalizedProjectKey = normalizePreviewProjectKey(projectKey);
+  if (!normalizedJoinCode || !normalizedProjectKey) return null;
+
+  return db.oneOrNone(
+    `
+    select
+      cp.id,
+      cp.title,
+      cp.slug,
+      cp.summary,
+      cp.story,
+      cp.cover_image_url as "coverImageUrl",
+      coalesce(cp.image_urls, '[]'::jsonb) as "imageUrls",
+      c.name as "churchName",
+      c.join_code as "joinCode",
+      f.code as "fundCode"
+    from churches c
+    join church_projects cp
+      on cp.church_id = c.id
+    left join funds f
+      on f.id = cp.fund_id
+    where upper(c.join_code) = upper($1)
+      and coalesce(c.active, true) = true
+      and upper(coalesce(cp.status, 'DRAFT')) = 'APPROVED'
+      and upper(coalesce(cp.visibility, 'PUBLIC')) = 'PUBLIC'
+      and (cp.starts_at is null or cp.starts_at <= now())
+      and (cp.ends_at is null or cp.ends_at >= now())
+      and (lower(cp.slug) = $2 or cp.id::text = $2)
+    limit 1
+    `,
+    [normalizedJoinCode, normalizedProjectKey]
+  );
+}
+
+function buildProjectStoryTarget(project) {
+  const webBase = normalizePublicBaseUrl(process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL, "https://churpay.com");
+  const projectKey = String(project?.slug || project?.id || "").trim();
+  const params = new URLSearchParams();
+  if (projectKey) params.set("project", projectKey);
+  return `${webBase}/projects${params.toString() ? `?${params.toString()}` : ""}`;
+}
+
+function buildProjectPreviewHtml(req, project) {
+  const title = normalizePreviewText(project?.title, 90) || "Church project";
+  const churchName = normalizePreviewText(project?.churchName, 90);
+  const summary =
+    normalizePreviewText(project?.summary, 260) ||
+    normalizePreviewText(project?.story, 260) ||
+    "See the project story and give securely with Churpay.";
+  const targetUrl = buildProjectStoryTarget(project);
+  const projectKey = String(project?.slug || project?.id || "").trim();
+  const imageCandidates = getPreviewImageCandidates(project);
+  const directImage = imageCandidates.find((image) => !/^data:/i.test(image));
+  const fallbackLogo = `${normalizePublicBaseUrl(process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL, "https://churpay.com")}/assets/churpay-logo-500x250.png`;
+  const imageUrl = directImage
+    ? absolutePreviewUrl(req, directImage)
+    : `${requestBaseUrl(req)}/g/${encodeURIComponent(String(project?.joinCode || ""))}/project-image?project=${encodeURIComponent(projectKey)}`;
+  const previewUrl = `${requestBaseUrl(req)}${req.originalUrl || req.url || ""}`;
+  const safeTitle = churchName ? `${title} | ${churchName}` : `${title} | Churpay`;
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${htmlEscape(safeTitle)}</title>
+  <meta name="description" content="${htmlEscape(summary)}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Churpay" />
+  <meta property="og:title" content="${htmlEscape(safeTitle)}" />
+  <meta property="og:description" content="${htmlEscape(summary)}" />
+  <meta property="og:image" content="${htmlEscape(imageUrl || fallbackLogo)}" />
+  <meta property="og:image:secure_url" content="${htmlEscape(imageUrl || fallbackLogo)}" />
+  <meta property="og:url" content="${htmlEscape(previewUrl)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${htmlEscape(safeTitle)}" />
+  <meta name="twitter:description" content="${htmlEscape(summary)}" />
+  <meta name="twitter:image" content="${htmlEscape(imageUrl || fallbackLogo)}" />
+  <link rel="canonical" href="${htmlEscape(targetUrl)}" />
+  <meta http-equiv="refresh" content="0;url=${htmlEscape(targetUrl)}" />
+</head>
+<body>
+  <main>
+    <h1>${htmlEscape(safeTitle)}</h1>
+    <p>${htmlEscape(summary)}</p>
+    <p><a href="${htmlEscape(targetUrl)}">Open project story</a></p>
+  </main>
+</body>
+</html>`;
+}
+
 // Serve the give landing page
 app.get("/give", (req, res) => {
   res.sendFile(path.join(process.cwd(), "public", "give.html"));
 });
-app.get("/g/:joinCode", (_req, res) => {
+
+app.get("/g/:joinCode/project-image", async (req, res) => {
+  try {
+    const project = await loadProjectPreview(req.params.joinCode, req.query?.project);
+    const [image] = getPreviewImageCandidates(project);
+    if (!project || !image) {
+      return res.redirect(302, "https://churpay.com/assets/churpay-logo-500x250.png");
+    }
+
+    if (/^data:([^;,]+);base64,(.+)$/i.test(image)) {
+      const [, mime, payload] = image.match(/^data:([^;,]+);base64,(.+)$/i);
+      const buffer = Buffer.from(payload, "base64");
+      res.set("Cache-Control", "public, max-age=3600");
+      res.type(mime);
+      return res.send(buffer);
+    }
+
+    return res.redirect(302, absolutePreviewUrl(req, image));
+  } catch (err) {
+    console.error("[project-preview-image]", err?.message || err);
+    return res.redirect(302, "https://churpay.com/assets/churpay-logo-500x250.png");
+  }
+});
+
+app.get("/g/:joinCode", async (req, res) => {
+  if (String(req.query?.story || "") === "1" && req.query?.project) {
+    try {
+      const project = await loadProjectPreview(req.params.joinCode, req.query.project);
+      if (project) {
+        res.set("Cache-Control", "public, max-age=300");
+        res.type("html");
+        return res.send(buildProjectPreviewHtml(req, project));
+      }
+    } catch (err) {
+      console.error("[project-preview]", err?.message || err);
+    }
+  }
   res.sendFile(path.join(process.cwd(), "public", "give.html"));
 });
 

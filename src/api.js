@@ -688,7 +688,7 @@ export function listChurpayProjects({ limit = 30, offset = 0 } = {}) {
   return request(`/public/projects${qs ? `?${qs}` : ""}`, { auth: false });
 }
 
-export function getPublicGiveContext({ joinCode, fundCode, amount } = {}) {
+export function getPublicGiveContext({ joinCode, fundCode, amount, project, projectSlug, projectId } = {}) {
   const code = String(joinCode || "")
     .trim()
     .toUpperCase();
@@ -696,6 +696,8 @@ export function getPublicGiveContext({ joinCode, fundCode, amount } = {}) {
   const params = new URLSearchParams();
   params.append("joinCode", code);
   if (fundCode) params.append("fund", String(fundCode).trim().toLowerCase());
+  const projectKey = String(project || projectSlug || projectId || "").trim();
+  if (projectKey) params.append("project", projectKey);
   if (typeof amount !== "undefined" && amount !== null && amount !== "") {
     params.append("amount", String(amount));
   }
@@ -771,12 +773,14 @@ export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, sa
   return request("/payment-intents", { method: "POST", body });
 }
 
-export function createExternalGivingPaymentIntent({ joinCode, fundId, fundCode, amount, channel, anonymous } = {}) {
+export function createExternalGivingPaymentIntent({ joinCode, fundId, fundCode, amount, channel, anonymous, projectId, projectSlug } = {}) {
   const body = { joinCode, amount };
   if (fundId) body.fundId = fundId;
   if (fundCode) body.fundCode = fundCode;
   if (channel) body.channel = channel;
   if (anonymous) body.anonymous = true;
+  if (projectId) body.projectId = projectId;
+  if (projectSlug) body.projectSlug = projectSlug;
   return request("/external-giving/payment-intents", { method: "POST", body });
 }
 
@@ -790,6 +794,8 @@ export function createExternalCashGiving({
   notes,
   channel,
   anonymous,
+  projectId,
+  projectSlug,
 } = {}) {
   const body = { joinCode, amount };
   if (fundId) body.fundId = fundId;
@@ -799,6 +805,8 @@ export function createExternalCashGiving({
   if (notes) body.notes = notes;
   if (channel) body.channel = channel;
   if (anonymous) body.anonymous = true;
+  if (projectId) body.projectId = projectId;
+  if (projectSlug) body.projectSlug = projectSlug;
   return request("/external-giving/cash-givings", { method: "POST", body });
 }
 

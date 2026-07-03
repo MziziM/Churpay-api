@@ -4519,7 +4519,17 @@
     }
     function projectPublicLink(row){
       var slug = String(row && (row.slug || row.id) || '').trim();
-      return slug ? 'https://churpay.com/projects?project=' + encodeURIComponent(slug) : '';
+      if(!slug) return '';
+      var joinCode = String((row && (row.joinCode || row.churchJoinCode)) || (live.church && live.church.joinCode) || '').trim().toUpperCase();
+      var fundCode = String(row && row.fundCode || '').trim();
+      var params = new URLSearchParams();
+      params.set('project', slug);
+      if(fundCode) params.set('fund', fundCode);
+      if(joinCode){
+        params.set('story', '1');
+        return 'https://churpay.com/g/' + encodeURIComponent(joinCode) + '?' + params.toString();
+      }
+      return 'https://churpay.com/projects?' + params.toString();
     }
     function jobPublicLink(row){
       var slug = String(row && (row.slug || row.id) || '').trim();

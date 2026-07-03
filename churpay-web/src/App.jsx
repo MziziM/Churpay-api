@@ -1762,8 +1762,21 @@ function buildProjectDetailPath(project) {
   return `/projects${publicKey ? `?project=${encodeURIComponent(publicKey)}` : ""}`;
 }
 
+function buildProjectStorySharePath(project) {
+  const joinCode = String(project?.joinCode || "").trim().toUpperCase();
+  const publicKey = getProjectPublicKey(project);
+  if (!joinCode || !publicKey) return buildProjectDetailPath(project);
+
+  const params = new URLSearchParams();
+  const fundCode = String(project?.fundCode || "").trim();
+  if (fundCode) params.set("fund", fundCode);
+  params.set("project", publicKey);
+  params.set("story", "1");
+  return `/g/${encodeURIComponent(joinCode)}?${params.toString()}`;
+}
+
 function buildProjectShareUrl(project) {
-  const path = buildProjectDetailPath(project);
+  const path = buildProjectStorySharePath(project);
   if (/^https?:\/\//i.test(path)) return path;
   const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://churpay.com";
   return `${origin}${path}`;
@@ -6145,6 +6158,15 @@ function LegacyApiRedirectPage() {
   const location = useLocation();
 
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const projectKey = String(params.get("project") || "").trim();
+    if (params.get("story") === "1" && projectKey) {
+      const storyParams = new URLSearchParams();
+      storyParams.set("project", projectKey);
+      window.location.replace(`/projects?${storyParams.toString()}`);
+      return;
+    }
+
     const target = new URL(`${location.pathname}${location.search}${location.hash}`, API_BASE).toString();
     window.location.replace(target);
   }, [location.hash, location.pathname, location.search]);

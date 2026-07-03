@@ -7713,6 +7713,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   const lastPrefillKeyRef = useRef("");
   const routeJoinCode = String(route?.params?.joinCode || "").trim().toUpperCase();
   const routeFundCode = String(route?.params?.fundCode || "").trim().toLowerCase();
+  const routeProjectSlug = String(route?.params?.projectSlug || route?.params?.project || route?.params?.projectId || "").trim();
 
   useEffect(() => {
     if (!routeJoinCode) return;
@@ -7790,6 +7791,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       const externalRes = await getPublicGiveContext({
         joinCode: requestedJoinCode,
         fundCode: routeFundCode || undefined,
+        project: routeProjectSlug || undefined,
         amount: route?.params?.amount,
       });
       const data = externalRes?.data || {};
@@ -7801,6 +7803,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       setExternalContext({
         church,
         fund: data?.fund || null,
+        project: data?.project || null,
       });
       setFunds(contextFunds);
       const preferredFundCode = String(routeFundCode || "").trim().toLowerCase();
@@ -7823,7 +7826,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [loadedJoinCode, navigation, profile?.organizationId || profile?.churchId, route?.params?.amount, routeFundCode, token]);
+  }, [loadedJoinCode, navigation, profile?.organizationId || profile?.churchId, route?.params?.amount, routeFundCode, routeProjectSlug, token]);
 
   useEffect(() => {
     if (loadedJoinCode) {
@@ -7894,6 +7897,8 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
         joinCode: String(externalContext?.church?.joinCode || "").trim().toUpperCase(),
         churchId: externalContext?.church?.id || null,
         churchName: externalContext?.church?.name || null,
+        projectId: externalContext?.project?.id || null,
+        projectSlug: externalContext?.project?.slug || routeProjectSlug || null,
         anonymous: anonymousGiving,
       },
       anonymousGiving,
@@ -12723,6 +12728,8 @@ function ConfirmScreen({ navigation, route }) {
             amount: Number(amount),
             channel: "member_app",
             anonymous: anonymousGiving,
+            projectId: externalGiving?.projectId || undefined,
+            projectSlug: externalGiving?.projectSlug || undefined,
           })
         : await createPaymentIntent({
             fundId: fund.id,
@@ -12845,6 +12852,8 @@ function ConfirmScreen({ navigation, route }) {
             notes: notes?.trim() ? notes.trim() : undefined,
             channel: "member_app",
             anonymous: anonymousGiving,
+            projectId: externalGiving?.projectId || undefined,
+            projectSlug: externalGiving?.projectSlug || undefined,
           })
         : await createCashGiving({
             fundId: fund.id,
@@ -14882,6 +14891,7 @@ function ProjectsScreen({ navigation, route }) {
   const [error, setError] = useState("");
   const [projects, setProjects] = useState([]);
   const [galleryViewer, setGalleryViewer] = useState(null);
+  const [selectedProject, setSelectedProject] = useState(null);
   const galleryScrollRef = useRef(null);
   const galleryImages = Array.isArray(galleryViewer?.images) ? galleryViewer.images : [];
   const galleryIndex = Math.max(0, Math.min(Number(galleryViewer?.index || 0), Math.max(0, galleryImages.length - 1)));
@@ -14895,17 +14905,46 @@ function ProjectsScreen({ navigation, route }) {
 
   const closeGallery = useCallback(() => setGalleryViewer(null), []);
 
+  const closeProjectDetails = useCallback(() => setSelectedProject(null), []);
+
+  const getProjectKey = useCallback((project) => (
+    String(project?.slug || project?.projectSlug || project?.id || project?.projectId || "").trim()
+  ), []);
+
+  const getProjectImages = useCallback((project) => {
+    const imageUrls = Array.isArray(project?.imageUrls) ? project.imageUrls.filter(Boolean).slice(0, 6) : [];
+    if (imageUrls.length) return imageUrls;
+    const coverImageUrl = String(project?.coverImageUrl || "").trim();
+    return coverImageUrl ? [coverImageUrl] : [];
+  }, []);
+
+  const giveToProject = useCallback((project) => {
+    const projectJoinCode = String(project?.joinCode || "").trim().toUpperCase();
+    const projectFundCode = String(project?.fundCode || "").trim().toLowerCase();
+    const projectKey = getProjectKey(project);
+    closeProjectDetails();
+    const stackNavigation = findStackNavigationWithRoute(navigation, "ExternalGiving") || navigation;
+    stackNavigation.navigate("ExternalGiving", {
+      joinCode: projectJoinCode || undefined,
+      fundCode: projectFundCode || undefined,
+      projectSlug: projectKey || undefined,
+    });
+  }, [closeProjectDetails, getProjectKey, navigation]);
+
   const buildProjectShareUrl = useCallback((project) => {
     const params = new URLSearchParams();
-    const projectKey = String(project?.slug || project?.projectSlug || project?.id || project?.projectId || "").trim();
+    const projectKey = getProjectKey(project);
     if (!projectKey) return "";
     const joinCode = String(project?.joinCode || "").trim().toUpperCase();
     const fundCode = String(project?.fundCode || "").trim();
     params.set("project", projectKey);
-    if (joinCode) params.set("joinCode", joinCode);
     if (fundCode) params.set("fund", fundCode);
+    if (joinCode) {
+      params.set("story", "1");
+      return `https://churpay.com/g/${encodeURIComponent(joinCode)}?${params.toString()}`;
+    }
     return `https://churpay.com/projects?${params.toString()}`;
-  }, []);
+  }, [getProjectKey]);
 
   const shareProject = useCallback(async (project) => {
     const url = buildProjectShareUrl(project);
@@ -14972,6 +15011,13 @@ function ProjectsScreen({ navigation, route }) {
     };
     return [...source].sort((a, b) => Number(matchesLinkedProject(b)) - Number(matchesLinkedProject(a)));
   }, [linkedProjectKey, projects]);
+
+  const selectedProjectImages = useMemo(() => getProjectImages(selectedProject), [getProjectImages, selectedProject]);
+  const selectedProjectRaised = Number(selectedProject?.raisedAmount || 0);
+  const selectedProjectTarget = Number(selectedProject?.targetAmount || 0);
+  const selectedProjectProgress = selectedProjectTarget > 0
+    ? Math.max(0, Math.min(100, Math.round((selectedProjectRaised / selectedProjectTarget) * 100)))
+    : 0;
 
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!token) {
@@ -15096,19 +15142,10 @@ function ProjectsScreen({ navigation, route }) {
           </Card>
 
           {projectItems.map((project) => {
-            const projectJoinCode = String(project?.joinCode || "").trim().toUpperCase();
-            const projectFundCode = String(project?.fundCode || "").trim().toLowerCase();
             const raised = Number(project?.raisedAmount || 0);
             const target = Number(project?.targetAmount || 0);
             const progressPct = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : 0;
-            const projectImages = Array.isArray(project?.imageUrls)
-              ? project.imageUrls.filter(Boolean).slice(0, 6)
-              : [];
-            const galleryImages = projectImages.length
-              ? projectImages
-              : String(project?.coverImageUrl || "").trim()
-                ? [String(project.coverImageUrl).trim()]
-                : [];
+            const galleryImages = getProjectImages(project);
             const projectMeta = project?.fallback
               ? project.meta
               : [
@@ -15241,15 +15278,14 @@ function ProjectsScreen({ navigation, route }) {
                   </View>
                 </View>
                 <PrimaryButton
-                  label="Support a project"
+                  label="View details"
+                  variant="ghost"
+                  onPress={() => setSelectedProject(project)}
+                />
+                <PrimaryButton
+                  label="Support this project"
                   variant="secondary"
-                  onPress={() => {
-                    const stackNavigation = findStackNavigationWithRoute(navigation, "ExternalGiving") || navigation;
-                    stackNavigation.navigate("ExternalGiving", {
-                      joinCode: projectJoinCode || undefined,
-                      fundCode: projectFundCode || undefined,
-                    });
-                  }}
+                  onPress={() => giveToProject(project)}
                 />
                 {!project?.fallback ? (
                   <PrimaryButton
@@ -15325,6 +15361,164 @@ function ProjectsScreen({ navigation, route }) {
               ))}
             </View>
           ) : null}
+        </View>
+      </Modal>
+      <Modal visible={!!selectedProject} transparent animationType="slide" onRequestClose={closeProjectDetails}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.42)", justifyContent: "flex-end" }}>
+          <View
+            style={{
+              maxHeight: "92%",
+              borderTopLeftRadius: radius.lg,
+              borderTopRightRadius: radius.lg,
+              backgroundColor: palette.background,
+              overflow: "hidden",
+            }}
+          >
+            <View
+              style={{
+                minHeight: 58,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: spacing.md,
+                paddingHorizontal: spacing.lg,
+                borderBottomWidth: 1,
+                borderBottomColor: palette.border,
+                backgroundColor: palette.card,
+              }}
+            >
+              <Text
+                numberOfLines={1}
+                style={{
+                  flex: 1,
+                  color: palette.text,
+                  fontFamily: Brand.fonts.display,
+                  fontSize: 17,
+                  lineHeight: 22,
+                }}
+              >
+                Project details
+              </Text>
+              <Pressable
+                onPress={closeProjectDetails}
+                style={({ pressed }) => ({
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: palette.focus,
+                  opacity: pressed ? 0.72 : 1,
+                })}
+              >
+                <Ionicons name="close" size={18} color={palette.text} />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl }}>
+              {selectedProjectImages.length ? (
+                <Pressable onPress={() => openGallery(selectedProjectImages, 0)}>
+                  <Image
+                    source={{ uri: selectedProjectImages[0] }}
+                    style={{
+                      width: "100%",
+                      height: 210,
+                      borderRadius: radius.lg,
+                      backgroundColor: palette.focus,
+                    }}
+                    resizeMode="cover"
+                  />
+                </Pressable>
+              ) : null}
+              <View style={{ gap: spacing.xs }}>
+                <Text
+                  style={{
+                    color: palette.text,
+                    fontFamily: Brand.fonts.display,
+                    fontSize: 24,
+                    lineHeight: 29,
+                    letterSpacing: -0.6,
+                  }}
+                >
+                  {selectedProject?.title || "Church project"}
+                </Text>
+                {selectedProject?.churchName ? (
+                  <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                    {selectedProject.churchName}
+                  </Text>
+                ) : null}
+              </View>
+              {selectedProjectTarget > 0 ? (
+                <View style={{ gap: spacing.sm }}>
+                  <View
+                    style={{
+                      height: 8,
+                      borderRadius: radius.pill,
+                      backgroundColor: palette.focus,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: `${selectedProjectProgress}%`,
+                        height: "100%",
+                        borderRadius: radius.pill,
+                        backgroundColor: palette.primary,
+                      }}
+                    />
+                  </View>
+                  <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                    {money(selectedProjectRaised)} raised of {money(selectedProjectTarget)} · {selectedProjectProgress}% funded
+                  </Text>
+                </View>
+              ) : null}
+              {selectedProject?.summary ? (
+                <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15, lineHeight: 22 }}>
+                  {selectedProject.summary}
+                </Text>
+              ) : null}
+              {selectedProject?.story ? (
+                <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 14, lineHeight: 21 }}>
+                  {selectedProject.story}
+                </Text>
+              ) : null}
+              {selectedProjectImages.length > 1 ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+                  {selectedProjectImages.map((uri, index) => (
+                    <Pressable key={`${uri}-${index}`} onPress={() => openGallery(selectedProjectImages, index)}>
+                      <Image
+                        source={{ uri }}
+                        style={{
+                          width: 84,
+                          height: 62,
+                          borderRadius: radius.md,
+                          backgroundColor: palette.focus,
+                        }}
+                        resizeMode="cover"
+                      />
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              ) : null}
+            </ScrollView>
+            <View
+              style={{
+                gap: spacing.sm,
+                padding: spacing.lg,
+                borderTopWidth: 1,
+                borderTopColor: palette.border,
+                backgroundColor: palette.card,
+              }}
+            >
+              <PrimaryButton label="Give to this project" onPress={() => giveToProject(selectedProject)} />
+              <PrimaryButton
+                label="Share project"
+                variant="secondary"
+                onPress={() => {
+                  if (selectedProject) shareProject(selectedProject);
+                }}
+              />
+            </View>
+          </View>
         </View>
       </Modal>
     </Screen>

@@ -12582,10 +12582,13 @@ async function listAdminChurchProjects(churchId) {
       upper(coalesce(cp.visibility, 'PUBLIC')) as visibility,
       cp.created_at as "createdAt",
       cp.updated_at as "updatedAt",
+      c.join_code as "joinCode",
       f.id as "fundId",
       f.name as "fundName",
       f.code as "fundCode"
     from church_projects cp
+    left join churches c
+      on c.id = cp.church_id
     left join funds f
       on f.id = cp.fund_id
     left join project_giving pg
