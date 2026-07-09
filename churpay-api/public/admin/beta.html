@@ -553,7 +553,7 @@
         <div class="lead"><b id="betaGivingTotal">Loading</b><span id="betaGivingTrend" class="up">Live</span></div>
         <div class="cw"><canvas id="cpGivTrend" role="img" aria-label="Weekly giving trend">Giving trend</canvas></div></div>
       <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>By method</h3>
-        <div class="donut"><div class="ring"><canvas id="cpGivMethod" role="img" aria-label="Giving by method">Method donut</canvas><div class="mid"><b id="betaGivingMethodCount">Loading</b><span>gifts</span></div></div>
+        <div class="donut"><div class="ring"><canvas id="cpGivMethod" role="img" aria-label="Giving by method">Method donut</canvas><div class="mid"><b id="betaGivingMethodCount">Loading</b><span id="betaGivingMethodLabel">gifts</span></div></div>
           <div id="betaGivingMethodLegend" class="legend"><span><i style="background:var(--line2)"></i>No live rows yet</span></div></div></div>
       <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>This month</h3>
         <div id="betaGivingMonthStats" class="beta-stat-grid beta-stat-grid-compact">
@@ -1246,6 +1246,9 @@
       var n = Number(String(value || '').replace(/[^\d.-]/g, ''));
       return isFinite(n) ? n : 0;
     }
+    function pluralWord(count, singular, plural){
+      return Number(count) === 1 ? singular : plural;
+    }
     function labelize(value, fallback){
       var text = String(value || fallback || '').trim();
       if(!text) return '';
@@ -1318,7 +1321,7 @@
     }
     function emptyCue(){
       if(hasLoadFailures()) return 'Loaded data is still accurate';
-      return live.signedOut ? 'Sign in on admin to load' : 'Use the action button above to add the first record.';
+      return live.signedOut ? 'Sign in on admin to load' : 'Nothing recorded yet.';
     }
     function showEmptyTable(body, message, columns){
       if(!body) return;
@@ -1417,7 +1420,7 @@
       return role === 'visitor' || notes.indexOf('visitor profile') >= 0;
     }
     function personName(row){
-      return String(row && (row.fullName || row.name || row.visitorName || row.memberName || row.email || row.phone) || 'Person').trim() || 'Person';
+      return String(row && (row.personName || row.fullName || row.name || row.visitorName || row.memberName || row.memberEmail || row.memberPhone || row.email || row.phone) || 'Unnamed person').trim() || 'Unnamed person';
     }
     function personKey(row){
       return String(row && (row.memberPk || row.member_pk || row.id || '') || '').trim();
@@ -1847,7 +1850,7 @@
       var rows = live.recent.slice(0,5);
       if(!rows.length){
         var empty=document.createElement('tr');
-        empty.appendChild(cell('No recent giving loaded yet.', '', 6));
+        empty.appendChild(cell('No recent giving yet.', '', 6));
         empty.firstChild.colSpan = 6;
         body.appendChild(empty);
         return;
@@ -1986,6 +1989,13 @@
     }
     function renderHomeActivationJourney(){
       var node = $('homeActivationJourney');
+      if(!live.loaded){
+        // Never show the activation checklist before live data has answered —
+        // an expired session must read as "sign in", not "your setup is gone".
+        if(node){ node.hidden = true; clear(node); }
+        toggleHomeDashboard(true);
+        return true;
+      }
       var paymentConnected = paymentSetupConnected();
       var fundsReady = activeFunds().length > 0;
       var profileReady = !!(live.church && live.church.name);
@@ -2252,7 +2262,7 @@
         {color: pendingCount ? 'var(--bad)' : 'var(--ok)', title: pendingCount ? pendingCount + ' cash gifts need confirmation' : 'Cash giving is clear', detail: pendingCount ? formatMoney(pendingAmount) + ' waiting in finance' : 'no pending cash reported'},
         {color: ctx.openFollowups.length ? 'var(--warn)' : 'var(--ok)', title: ctx.openFollowups.length ? ctx.openFollowups.length + ' follow-up(s) due' : 'Care follow-ups are clear', detail:ctx.firstTimeCount ? ctx.firstTimeCount + ' first-time visitor(s) in view' : 'no open visitor queue'},
         {color: warnRows ? 'var(--warn)' : 'var(--ok)', title: warnRows ? warnRows + ' recent giving rows need review' : 'Recent giving is reconciled', detail: live.recent.length ? live.recent.length + ' live rows checked' : 'waiting for recent giving rows'},
-        {color:T, title:txs + ' gifts this month', detail:donors !== null ? donors + ' donor(s) captured' : 'live finance activity'},
+        {color:T, title:txs + ' ' + pluralWord(txs, 'gift', 'gifts') + ' this month', detail:donors !== null ? donors + ' ' + pluralWord(donors, 'donor', 'donors') + ' captured' : 'live finance activity'},
         {color:openPaymentAlerts ? 'var(--warn)' : 'var(--ok)', title:openPaymentAlerts ? openPaymentAlerts + ' payment alert(s) open' : 'Payment reliability is clear', detail:labelize((live.reliability && live.reliability.severity) || (live.paymentAlerts && live.paymentAlerts.severity) || 'OK')}
       ];
       rows.forEach(function(row){
@@ -2327,7 +2337,7 @@
       var overview=(live.growth && live.growth.overview) || {};
       var rows = Array.isArray(overview.providerBreakdown) ? overview.providerBreakdown.slice() : [];
       if(rows.length){
-        return rows.map(function(row){ return { label:String(row.provider || row.channel || 'Other'), amount:firstNumber([row.amount],0), count:firstNumber([row.count],0) }; });
+        return rows.map(function(row){ return { label:labelize(String(row.provider || row.channel || 'Other')), amount:firstNumber([row.amount],0), count:firstNumber([row.count],0) }; });
       }
       var byMethod={};
       live.recent.forEach(function(tx){
@@ -2355,7 +2365,7 @@
       var links=firstArrayValue(live.givingLinks, ['givingLinks','links','rows','data']).slice(0,5);
       if(!links.length){
         var empty=document.createElement('tr');
-        var td=cell('No live giving links loaded yet.'); td.colSpan=4; empty.appendChild(td); body.appendChild(empty);
+        var td=cell('No live giving links yet.'); td.colSpan=4; empty.appendChild(td); body.appendChild(empty);
         return;
       }
       links.forEach(function(link){
@@ -2380,7 +2390,7 @@
       var rows=Object.keys(byName).map(function(key){return byName[key];}).sort(function(a,b){return b.amount-a.amount;}).slice(0,4);
       clear(node);
       if(!rows.length){
-        node.appendChild(make('div','it','No recent givers loaded yet.'));
+        node.appendChild(make('div','it','No recent givers yet.'));
         return;
       }
       rows.forEach(function(row){
@@ -2409,7 +2419,9 @@
       var methodData=methods.length ? methods.map(function(row){return row.amount || row.count || 1;}) : [0];
       var total=methodData.reduce(function(sum,value){return sum+value;},0) || 1;
       donut('cpGivMethod',methodData,colors);
-      setText('betaGivingMethodCount', firstNumber([overview.thisMonthTransactions], live.recent.length));
+      var methodGiftCount = firstNumber([overview.thisMonthTransactions], live.recent.length);
+      setText('betaGivingMethodCount', methodGiftCount);
+      setText('betaGivingMethodLabel', pluralWord(methodGiftCount, 'gift', 'gifts'));
       renderLegend('betaGivingMethodLegend', methods.map(function(row){
         var value=row.amount || row.count || 0;
         return { label:row.label, value:Math.round((value/total)*100)+'%' };
@@ -2506,8 +2518,14 @@
       hbar('cpLifeAttend', serviceRows.length ? serviceRows.map(function(row){ return formatDateShort(row.serviceDate); }) : ['No data'], serviceRows.length ? serviceRows.map(function(row){ return attendanceRowTotal(row) || 0; }) : [0], function(v){return formatCount(v);});
       var eventsNode=$('betaLifeEventsList');
       clear(eventsNode);
-      var events=arrayOf(live.events).slice(0,4);
-      if(!events.length){ emptyList('betaLifeEventsList','No upcoming events returned'); }
+      var eventsTodayStart = new Date(new Date().toDateString()).getTime();
+      var events=arrayOf(live.events).filter(function(row){
+        var status = String(row.status || '').toUpperCase();
+        if(status === 'CANCELLED' || status === 'DRAFT') return false;
+        var starts = new Date(row.startsAt || row.startDate || 0).getTime();
+        return starts >= eventsTodayStart;
+      }).sort(function(a,b){ return new Date(a.startsAt || a.startDate || 0) - new Date(b.startsAt || b.startDate || 0); }).slice(0,4);
+      if(!events.length){ emptyList('betaLifeEventsList','No upcoming events scheduled'); }
       events.forEach(function(row){
         var item=make('div','it');
         var icon=make('span','ic'); icon.appendChild(make('i','ti ti-calendar-event'));
@@ -2518,12 +2536,15 @@
         item.appendChild(make('span','meta', formatCount(firstNumber([row.totalRegistrationCount, row.registrationCount],0))));
         eventsNode.appendChild(item);
       });
-      var nextService = services.filter(function(row){ return new Date(row.serviceDate || 0) >= new Date(new Date().toDateString()); })[0] || services[services.length - 1] || null;
+      var upcomingService = services.filter(function(row){ return new Date(row.serviceDate || 0) >= new Date(new Date().toDateString()); })[0] || null;
+      var lastService = upcomingService ? null : (services[services.length - 1] || null);
       var childrenSummary = live.childrenCheckins.summary || {};
       renderMini('betaLifeSundayStats', [
-        ['Next service', nextService ? (nextService.startsAt || formatDateOnly(nextService.serviceDate)) : '-'],
+        upcomingService
+          ? ['Next service', formatDateOnly(upcomingService.serviceDate || upcomingService.startsAt)]
+          : ['Last service', lastService ? formatDateOnly(lastService.serviceDate || lastService.startsAt) : '-'],
         ['Children checked in', formatCount(firstNumber([childrenSummary.open, childrenSummary.count, arrayOf(live.childrenCheckins.checkIns).length],0))],
-        ['Check-in', nextService ? (nextService.published === false ? 'Closed' : 'Ready') : 'No service']
+        ['Check-in', (upcomingService || lastService) ? ((upcomingService || lastService).published === false ? 'Closed' : 'Ready') : 'No service']
       ]);
       renderGroupList('betaLifeGroupsList', arrayOf(live.groups).slice(0,4));
       var broadcastNode=$('betaLifeBroadcastsList');
@@ -2703,7 +2724,7 @@
         safeRequest('/api/admin/budgets' + buildQuery({ month:defaultBudgetMonth() }), { rows:[], summary:{} }),
         safeRequest('/api/admin/cash-givings' + buildQuery({ limit:50, offset:0 }), { cashGivings:[], meta:{} }),
         safeRequest('/api/admin/cash-deposits' + buildQuery({ limit:20, offset:0 }), { deposits:[], meta:{} }),
-        safeRequest('/api/recurring-givings' + buildQuery({ limit:50, offset:0 }), { recurringGivings:[], meta:{} }),
+        safeRequest('/api/admin/recurring-givings' + buildQuery({ limit:50, offset:0 }), { recurringGivings:[], meta:{} }),
         safeOptionalRequest('/api/admin/section18a/settings', { settings:{} }),
         safeRequest('/api/admin/portal-settings', { settings:{} }),
         safeRequest('/api/admin/device-accounts', { accounts:[] }),
@@ -3582,7 +3603,7 @@
       },
       people:{
         members:{ title:'Members', detail:'Add members, import a CSV, or edit any profile.', render:renderMembersPage, actions:['addMember','editMemberProfile','exportMembers','importMembersPreview','importMembersExecute'] },
-        visitors:{ title:'Visitors', detail:'Review the live visitor list so visitors stop disappearing inside the member table.', render:renderVisitorsPage, actions:['editMemberProfile','exportMembers'] },
+        visitors:{ title:'Visitors', detail:'Review visitors, capture their details, and mark returning visitors as members.', render:renderVisitorsPage, actions:['editMemberProfile','exportMembers'] },
         'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup','runAutoFollowups','assignFollowups'] },
         groups:{ title:'Groups', detail:'Review active groups and manage group membership/meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
         'add-member':{ title:'Add member', detail:'Capture a full member profile in People.', action:'addMember' }
@@ -3593,7 +3614,7 @@
         services:{ title:'Services', detail:'Create, edit, stream, record attendance, share QR links, and remove services.', render:renderServicesPage, actions:['createService','recordAttendance','serviceCheckInQr','permanentCheckInQr'] },
         'check-in':{ title:'Check-in', detail:'Live service check-in rows plus member, visitor, event, child, CSV import, manual headcount, and QR controls.', render:renderCheckinPage, actions:['checkInMember','checkInVisitor','recordAttendance','importCheckinsCsv','eventCheckIn','childCheckIn','serviceCheckInQr','permanentCheckInQr'] },
         events:{ title:'Events', detail:'Create, edit, share, and export event registrations.', render:renderEventsPage, actions:['createEvent'] },
-        children:{ title:'Children', detail:'Live children check-ins, saved child profiles, open pickups, CSV import, and child desk actions.', render:renderChildrenPage, actions:['addChildProfile','importChildrenCsv','childCheckIn','childPickup'] },
+        children:{ title:'Children', detail:'Child desk: individual child profiles, check-ins, and pickups. Sunday headcounts (including children) live under Check-in.', render:renderChildrenPage, actions:['addChildProfile','importChildrenCsv','childCheckIn','childPickup'] },
         care:{ title:'Care', detail:'Live care follow-ups and apologies plus care creation controls.', render:renderCarePage, actions:['createFollowup','runAutoFollowups'] },
         prayer:{ title:'Prayer', detail:'Review prayer requests, assignments, and pastoral prayer work.', render:renderPrayerPage },
         groups:{ title:'Groups', detail:'Create connect groups, manage members, and create meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
@@ -3610,7 +3631,7 @@
       },
       admin:{
         'church-profile':{ title:'Church profile', detail:'Live church profile and campuses with update controls.', render:renderChurchProfilePage, actions:['saveChurchProfile'] },
-        users:{ title:'Users', detail:'Live device desk accounts and user access controls.', render:renderUsersPage, actions:['saveDeviceAccount'] },
+        users:{ title:'Users', detail:'Check-in desk device accounts for doors and kids desks. Staff sign-in is managed under Roles.', render:renderUsersPage, actions:['saveDeviceAccount'] },
         roles:{ title:'Roles', detail:'Live portal role settings and accountant access controls.', render:renderRolesPage, action:'saveAccountantAccess' },
         branding:{ title:'Branding', detail:'Church branding status and portal theme state.', render:renderBrandingPage, actions:['saveChurchProfile'] },
         integrations:{ title:'Integrations', detail:'Live payment reliability, Paystack setup, messaging usage, WhatsApp consent, templates, and compliance settings.', render:renderIntegrationsPage, actions:['verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate'] },
@@ -3960,12 +3981,12 @@
         {label:'Amount', align:'right', render:function(row){ return formatMoney(txAmount(row)); }},
         {label:'Status', render:function(row){ return statusKind(row).label; }},
         {label:'Date', render:function(row){ return formatDateTime(row.createdAt || row.created_at || row.paidAt || row.paid_at); }}
-      ], arrayOf(live.recent).slice(0,8), 'No recent transactions loaded yet.');
+      ], arrayOf(live.recent).slice(0,8), 'No recent transactions yet.');
       appendGeneratedTable(card, [
         {label:'Fund', render:function(row){ return row.name || row.code || 'Fund'; }},
         {label:'Code', render:function(row){ return row.code || '-'; }},
         {label:'Status', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }}
-      ], arrayOf(live.funds).slice(0,12), 'No funds loaded yet.');
+      ], arrayOf(live.funds).slice(0,12), 'No funds yet.');
     }
     function appendBetaStatValue(node, value){
       if(value && value.nodeType){
@@ -4251,12 +4272,27 @@
     function renderExpensesPage(card){
       var rows = firstArrayValue(live.expenses, ['expenses']).slice(0,60);
       var logs = firstArrayValue(live.expenseAuditLogs, ['logs']).slice(0,30);
+      var expenseSummary = (live.expenses && live.expenses.summary) || {};
       renderMiniCard(card, [
-        ['Expenses loaded', formatCount(rows.length)],
-        ['Total amount', formatMoney(rows.reduce(function(sum,row){ return sum + firstNumber([row.amount],0); },0))],
-        ['Pending review', formatCount(rows.filter(function(row){ return ['PENDING','SUBMITTED'].indexOf(String(row.status || '').toUpperCase()) >= 0; }).length)],
-        ['Audit logs', formatCount(logs.length)]
+        ['All expenses', formatCount(firstNumber([expenseSummary.totalCount], rows.length))],
+        ['Total amount', formatMoney(firstNumber([expenseSummary.totalAmount], rows.reduce(function(sum,row){ return sum + firstNumber([row.amount],0); },0)))],
+        ['Awaiting review', formatCount(firstNumber([expenseSummary.pendingCount], rows.filter(function(row){ return ['PENDING','SUBMITTED'].indexOf(String(row.status || '').toUpperCase()) >= 0; }).length))],
+        ['Awaiting review total', formatMoney(firstNumber([expenseSummary.pendingTotal], 0))]
       ]);
+      var pendingRows = rows.filter(function(row){ return ['PENDING','SUBMITTED'].indexOf(String(row.status || '').toUpperCase()) >= 0; });
+      if(pendingRows.length){
+        appendPageSubhead(card, 'Awaiting review', 'Bank-confirmed and submitted expenses that still need approval. They already count in money out.');
+        appendGeneratedTable(card, [
+          {label:'Payee', render:function(row){ return row.payee || row.vendor || '-'; }},
+          {label:'Category', render:function(row){ return row.category || '-'; }},
+          {label:'Amount', align:'right', render:function(row){ return formatMoney(firstNumber([row.amount],0)); }},
+          {label:'Date', render:function(row){ return formatDateOnly(row.expenseDate || row.createdAt); }},
+          {label:'Actions', render:function(row){ return actionButtons([
+            {label:'Approve', action:'expense-approve', id:row.id},
+            {label:'Reject', action:'expense-reject', id:row.id, cls:'danger'}
+          ]); }}
+        ], pendingRows, 'Nothing waiting for review.');
+      }
       appendGeneratedTable(card, [
         {label:'Payee', render:function(row){ return row.payee || row.vendor || '-'; }},
         {label:'Category', render:function(row){ return row.category || '-'; }},
@@ -4268,14 +4304,14 @@
           {label:'Reject', action:'expense-reject', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'REJECTED'},
           {label:'Void', action:'expense-void', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'VOID'}
         ]); }}
-      ], rows, 'No expenses loaded yet.');
+      ], rows, 'No expenses yet.');
       appendGeneratedTable(card, [
         {label:'Action', render:function(row){ return labelize(row.action || '-'); }},
         {label:'Payee', render:function(row){ return row.payee || '-'; }},
         {label:'Actor', render:function(row){ return row.actorName || row.actorEmail || '-'; }},
         {label:'Reason', render:function(row){ return row.reason || '-'; }},
         {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
-      ], logs, 'No expense audit logs loaded yet.');
+      ], logs, 'No expense audit logs yet.');
     }
     function renderAssetsPage(card){
       var rows = firstArrayValue(live.assets, ['assets']).slice(0,120);
@@ -4354,7 +4390,7 @@
           {label:'Print payslip', action:'payroll-payslip-print', id:row.id, extra:{ item:payslip && payslip.id }},
           {label:'Bank CSV', action:'payroll-bank-batch', id:row.id, hidden:['APPROVED','PAID'].indexOf(String(row.status || '').toUpperCase()) < 0}
         ]); }}
-      ], runs, 'No payroll runs loaded yet.');
+      ], runs, 'No payroll runs yet.');
       appendGeneratedTable(card, [
         {label:'Payroll report', render:function(row){ return row.label; }},
         {label:'Status', render:function(row){ return row.value; }}
@@ -4370,18 +4406,19 @@
         {label:'Pay type', render:function(row){ return labelize(row.payType || '-'); }},
         {label:'Base salary', align:'right', render:function(row){ return formatMoney(firstNumber([row.baseSalary],0)); }},
         {label:'Status', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }}
-      ], employees, 'No payroll employees loaded yet.');
+      ], employees, 'No payroll employees yet.');
     }
     function renderStatementsPage(card){
       var summary = live.statementSummary && live.statementSummary.summary || {};
       var expenseSummary = live.statementSummary && live.statementSummary.expenses && live.statementSummary.expenses.summary || {};
-      var imports = firstArrayValue(live.statementSummary, ['statementImports','imports','rows']).slice(0,40);
+      var importsBlock = live.statementSummary && live.statementSummary.statementImports || {};
+      var importHistory = firstArrayValue(importsBlock, ['history']).slice(0,24);
       renderMiniCard(card, [
-        ['Net received', formatMoney(firstNumber([summary.netReceivedTotal, summary.netTotal],0))],
-        ['Income', formatMoney(firstNumber([summary.incomeTotal, summary.receivedTotal],0))],
-        ['Expenses', formatMoney(firstNumber([expenseSummary.expenseTotal, expenseSummary.total],0))],
-        ['Rows', formatCount(firstNumber([summary.rowCount, summary.count],0))],
-        ['Imports', formatCount(imports.length)]
+        ['Net received (this month)', formatMoney(firstNumber([summary.netReceivedTotal, summary.netTotal],0))],
+        ['Income (this month)', formatMoney(firstNumber([summary.incomeTotal, summary.receivedTotal],0))],
+        ['Expenses (this month)', formatMoney(firstNumber([expenseSummary.expenseTotal, expenseSummary.total],0))],
+        ['Rows (this month)', formatCount(firstNumber([summary.rowCount, summary.count],0))],
+        ['Imports (all time)', formatCount(importHistory.length)]
       ]);
       appendGeneratedTable(card, [
         {label:'Metric', render:function(row){ return row.label; }},
@@ -4391,14 +4428,17 @@
         {label:'Pending cash', value:formatMoney(firstNumber([summary.pendingCashAmount],0))},
         {label:'Matched rows', value:formatCount(firstNumber([summary.matchedCount],0))},
         {label:'Unmatched rows', value:formatCount(firstNumber([summary.unmatchedCount],0))}
-      ], 'No statement summary loaded yet.');
+      ], 'No statement summary yet.');
+      appendPageSubhead(card, 'Import history', 'Every statement import for this church, newest first.');
       appendGeneratedTable(card, [
-        {label:'Import', render:function(row){ return row.fileName || row.sourceFile || row.id || 'Statement import'; }},
-        {label:'Rows', align:'right', render:function(row){ return formatCount(firstNumber([row.rowCount, row.importedRows, row.totalRows],0)); }},
-        {label:'Imported', align:'right', render:function(row){ return formatCount(firstNumber([row.importedCount, row.importedIncomeCount, row.matchedCount],0)); }},
-        {label:'Status', render:function(row){ return labelize(row.status || row.reviewStatus || 'Imported'); }},
-        {label:'Created', render:function(row){ return formatDateTime(row.createdAt || row.importedAt); }}
-      ], imports, 'No statement imports loaded yet.');
+        {label:'Import', render:function(row){ return row.fileName || 'Statement import'; }},
+        {label:'Covers', render:function(row){ return [formatDateOnly(row.firstDate), formatDateOnly(row.lastDate)].filter(Boolean).join(' – ') || '-'; }},
+        {label:'Rows', align:'right', render:function(row){ return formatCount(firstNumber([row.rowCount],0)); }},
+        {label:'Imported', align:'right', render:function(row){ return formatCount(firstNumber([row.importedCount],0)); }},
+        {label:'Needs review', align:'right', render:function(row){ return formatCount(firstNumber([row.matchPendingCount],0)); }},
+        {label:'Skipped', align:'right', render:function(row){ return formatCount(firstNumber([row.skippedCount],0)); }},
+        {label:'Last activity', render:function(row){ return formatDateTime(row.importedAt); }}
+      ], importHistory, 'No statement imports yet.');
     }
     function startOfMonthIsoLocal(){
       var now = new Date();
@@ -5363,11 +5403,15 @@
         {label:'Bank', render:payoutBankLabel},
         {label:'Reference', render:function(row){ return row.paystackTransferCode || '-'; }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }}
-      ], rows, 'No payout rows loaded yet.');
+      ], rows, 'No payout rows yet.');
     }
     function renderSection18aPage(card){
       var rows = firstArrayValue(live.section18a, ['donors']).slice(0,60);
       var summary = live.section18a && live.section18a.summary || {};
+      if(live.loaded && live.section18a && live.section18a.enabled === false){
+        appendPageSubhead(card, 'Section 18A is not enabled', 'Turn on Section 18A in the settings below to issue donation certificates and IT3(d) exports for donors.');
+        return;
+      }
       renderMiniCard(card, [
         ['Section 18A', live.section18a && live.section18a.enabled ? 'Enabled' : 'Not enabled'],
         ['Donor rows', formatCount(rows.length)],
@@ -5392,7 +5436,7 @@
           {label:'Issue', action:'certificate-issue', id:row.donorKey || row.key || row.email || row.phone, hidden:!!row.certificateId},
           {label:'PDF', action:'certificate-pdf', id:row.certificateId, hidden:!row.certificateId}
         ]); }}
-      ], rows, 'No Section 18A donor rows loaded yet.');
+      ], rows, 'No Section 18A donor rows yet.');
     }
     function renderCashGivingPage(card){
       var cashRows = firstArrayValue(live.cashGivings, ['cashGivings']);
@@ -5420,7 +5464,7 @@
             {label:'Reject', action:'cash-reject', id:cashId, cls:'danger', hidden:!cashId || closed}
           ]);
         }}
-      ], cashRows.slice(0,20), 'No cash giving rows loaded yet.');
+      ], cashRows.slice(0,20), 'No cash giving rows yet.');
       appendPageSubhead(card, 'Cash deposits vs recorded cash', 'Bank deposit minus accepted cash records and saved explanations. Use Finance to explain any remaining balance.');
       appendGeneratedTable(card, [
         {label:'Deposit date', render:function(row){ return formatDateOnly(row.depositDate || row.createdAt); }},
@@ -5438,7 +5482,7 @@
             {label:'Reconcile', action:'cash-deposit-reconcile', id:row.id, hidden:!row.id || status === 'RECONCILED' || !balanced}
           ]);
         }}
-      ], deposits.slice(0,12), 'No cash deposits loaded yet.');
+      ], deposits.slice(0,12), 'No cash deposits yet.');
     }
     function renderBudgetPage(card){
       var rows = firstArrayValue(live.budgets, ['rows','budgets']).slice(0,50);
@@ -5456,7 +5500,7 @@
         {label:'Actual', align:'right', render:function(row){ return formatMoney(firstNumber([row.actualAmount],0)); }},
         {label:'Progress', render:function(row){ return renderMoneyProgress(firstNumber([row.actualAmount],0), firstNumber([row.budgetAmount],0)); }},
         {label:'Notes', render:function(row){ return row.notes || '-'; }}
-      ], rows, 'No budget rows loaded yet.');
+      ], rows, 'No budget rows yet.');
     }
     function renderFundsPage(card){
       var rows = arrayOf(live.funds).slice(0,60);
@@ -5475,7 +5519,14 @@
           {label:'Generate QR', action:'fund-qr', id:row.id},
           {label:'New link', action:'fund-link', id:row.id}
         ]); }}
-      ], rows, 'No funds loaded yet.');
+      ], rows, 'No funds yet.');
+    }
+    function recurringFrequencyLabel(frequency){
+      var raw = String(frequency == null ? '' : frequency).trim();
+      if(!raw) return '-';
+      var byCode = { '1':'Daily', '2':'Weekly', '3':'Monthly', '4':'Quarterly', '5':'Every 6 months', '6':'Yearly' };
+      if(byCode[raw]) return byCode[raw];
+      return labelize(raw);
     }
     function renderRecurringPage(card){
       var rows = firstArrayValue(live.recurringGivings, ['recurringGivings','rows']).slice(0,60);
@@ -5488,13 +5539,13 @@
       appendGeneratedTable(card, [
         {label:'Giver', render:function(row){ return row.memberName || row.donorName || row.customerName || 'Recurring giver'; }},
         {label:'Fund', render:function(row){ return row.fundName || row.fundCode || '-'; }},
-        {label:'Amount', align:'right', render:function(row){ return formatMoney(firstNumber([row.amount],0)); }},
-        {label:'Frequency', render:function(row){ return labelize(row.frequency || '-'); }},
+        {label:'Amount', align:'right', render:function(row){ var amt = firstNumber([row.amount, row.donationAmount],0); return amt ? formatMoney(amt) : '-'; }},
+        {label:'Frequency', render:function(row){ return recurringFrequencyLabel(row.frequency); }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Cancel', action:'recurring-cancel', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'CANCELLED'}
         ]); }}
-      ], rows, 'No recurring giving rows loaded yet.');
+      ], rows, 'No recurring giving rows yet.');
     }
     function renderPeopleTable(card, rows, emptyMessage){
       appendGeneratedTable(card, [
@@ -5515,11 +5566,11 @@
         ['Import preview', 'CSV/XLSX ready'],
         ['Import execute', 'Live parser']
       ]);
-      renderPeopleTable(card, rows, 'No members loaded yet.');
+      renderPeopleTable(card, rows, 'No members yet.');
     }
     function renderVisitorsPage(card){
       var rows = arrayOf(live.profiles).filter(profileIsVisitor).slice(0,50);
-      renderPeopleTable(card, rows, 'No visitors loaded yet.');
+      renderPeopleTable(card, rows, 'No visitors yet.');
     }
     function renderFollowupsPage(card){
       var rows = arrayOf(live.followups).slice(0,60);
@@ -5539,13 +5590,13 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Close', action:'followup-close', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'CLOSED'}
         ]); }}
-      ], rows, 'No follow-ups loaded yet.');
+      ], rows, 'No follow-ups yet.');
       appendGeneratedTable(card, [
         {label:'Visitor', render:function(row){ return personName(row); }},
         {label:'First seen', render:function(row){ return formatDateOnly(row.firstSeenAt || row.serviceDate || row.lastSeenAt); }},
         {label:'Contact', render:function(row){ return [row.phone, row.email].filter(Boolean).join(' | ') || '-'; }},
         {label:'Source', render:function(row){ return labelize(row.rule || row.reason || 'First-time'); }}
-      ], firstTime, 'No first-time visitor suggestions loaded yet.');
+      ], firstTime, 'No first-time visitor suggestions yet.');
     }
     function renderAttendancePage(card){
       var rows = arrayOf(live.attendance && live.attendance.rows).slice(0,30);
@@ -5557,7 +5608,7 @@
         {label:'Date', render:function(row){ return formatDateOnly(attendanceRowDate(row)); }},
         {label:'Total', align:'right', render:function(row){ return formatCount(attendanceRowTotal(row)); }},
         {label:'Guests', align:'right', render:function(row){ return formatCount(attendanceFirstTime(row)); }}
-      ], rows, 'No attendance records loaded yet.');
+      ], rows, 'No attendance records yet.');
     }
     function renderCheckinPage(card){
       var services = arrayOf(live.services).slice(0,20);
@@ -5580,7 +5631,7 @@
           {label:'Child check-in', action:'service-child', id:row.id},
           {label:'Attendance', action:'service-attendance', id:row.id}
         ]); }}
-      ], services, 'No service check-in rows loaded yet.');
+      ], services, 'No service check-in rows yet.');
     }
     function renderChildrenPage(card){
       var rows = firstArrayValue(live.childrenCheckins, ['checkIns']).slice(0,60);
@@ -5600,7 +5651,7 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Record pickup', action:'child-pickup-row', id:row.id, hidden:!!(row.checkedOutAt || row.checked_out_at)}
         ]); }}
-      ], rows, 'No children check-ins loaded yet.');
+      ], rows, 'No children check-ins yet.');
     }
     function renderCarePage(card){
       var apologies = arrayOf(live.apologies).slice(0,40);
@@ -5620,13 +5671,13 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Acknowledge', action:'apology-ack', id:row.id, hidden:String(row.status || '').toUpperCase() === 'ACKNOWLEDGED'}
         ]); }}
-      ], apologies, 'No apologies loaded yet.');
+      ], apologies, 'No apologies yet.');
       appendGeneratedTable(card, [
         {label:'Follow-up', render:function(row){ return row.title || row.visitorName || row.memberName || 'Care case'; }},
         {label:'Person', render:function(row){ return row.memberName || row.visitorName || personName(row); }},
         {label:'Due', render:function(row){ return formatDateOnly(row.dueAt); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Open'); }}
-      ], followups, 'No care follow-ups loaded yet.');
+      ], followups, 'No care follow-ups yet.');
     }
     function renderBroadcastsPage(card){
       var broadcasts = arrayOf(live.broadcasts).slice(0,40);
@@ -5645,18 +5696,18 @@
         {label:'Recipients', align:'right', render:function(row){ return formatCount(firstNumber([row.recipientCount, row.sentCount, row.totalRecipients],0)); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Sent'); }},
         {label:'Sent', render:function(row){ return formatDateTime(row.sentAt || row.createdAt); }}
-      ], broadcasts, 'No broadcasts loaded yet.');
+      ], broadcasts, 'No broadcasts yet.');
       appendGeneratedTable(card, [
         {label:'Audience', render:function(row){ return row.name || '-'; }},
         {label:'Segment', render:function(row){ return labelize(row.segmentKey || '-'); }},
         {label:'Description', render:function(row){ return row.description || '-'; }}
-      ], audiences, 'No broadcast audiences loaded yet.');
+      ], audiences, 'No broadcast audiences yet.');
       appendGeneratedTable(card, [
         {label:'Template', render:function(row){ return row.name || row.title || '-'; }},
         {label:'Title', render:function(row){ return row.title || '-'; }},
         {label:'Default audience', render:function(row){ return labelize(row.defaultSegmentKey || '-'); }},
         {label:'Status', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }}
-      ], templates, 'No broadcast templates loaded yet.');
+      ], templates, 'No broadcast templates yet.');
     }
     function renderServicesPage(card){
       var rows = arrayOf(live.services).slice(0,60);
@@ -5686,7 +5737,7 @@
           {label:'Stream link', action:'service-stream', id:row.id},
           {label:'Delete', action:'service-delete', id:row.id, cls:'danger'}
         ]); }}
-      ], rows, 'No services loaded yet.');
+      ], rows, 'No services yet.');
     }
     function renderEventsPage(card){
       var rows = arrayOf(live.events).slice(0,60);
@@ -5708,7 +5759,7 @@
           {label:'Registrations', action:'event-registrations', id:row.id},
           {label:'Export', action:'event-export', id:row.id}
         ]); }}
-      ], rows, 'No events loaded yet.');
+      ], rows, 'No events yet.');
     }
     function renderGroupsPage(card){
       var rows = arrayOf(live.groups).slice(0,60);
@@ -5731,7 +5782,7 @@
           {label:'New meeting', action:'group-meeting', id:row.id},
           {label:'Delete', action:'group-delete', id:row.id, cls:'danger'}
         ]); }}
-      ], rows, 'No groups loaded yet.');
+      ], rows, 'No groups yet.');
     }
     function renderInsightsPage(card){
       var overview = (live.insights && live.insights.overview) || {};
@@ -5749,7 +5800,7 @@
         {label:'First-time', align:'right', render:function(row){ return formatCount(firstNumber([row.firstTimeVisitors, row.firstTime, row.guests],0)); }},
         {label:'Donors', align:'right', render:function(row){ return formatCount(firstNumber([row.donorCount, row.donors],0)); }},
         {label:'Giving', align:'right', render:function(row){ return formatMoney(firstNumber([row.givingAmount, row.giving],0)); }}
-      ], trend, 'No insights trend loaded yet.');
+      ], trend, 'No insights trend yet.');
       appendGeneratedTable(card, [
         {label:'Name', render:function(row){ return personName(row); }},
         {label:'Last seen', render:function(row){ return formatDateOnly(row.lastServiceDate || row.lastSeenAt || row.lastSeen || row.lastAttendanceDate || row.updatedAt || row.createdAt); }},
@@ -5778,12 +5829,12 @@
           {label:'Assign/status', action:'prayer-update', id:row.id},
           {label:'Close', action:'prayer-close', id:row.id}
         ]); }}
-      ], requests, 'No prayer requests loaded yet.');
+      ], requests, 'No prayer requests yet.');
       appendGeneratedTable(card, [
         {label:'Team', render:function(row){ return labelize(row.team || row.assignedTeam || row.role || 'Prayer team'); }},
         {label:'Member', render:function(row){ return row.memberName || row.fullName || '-'; }},
         {label:'Scope', render:function(row){ return labelize(row.scope || row.assignmentScope || '-'); }}
-      ], assignments, 'No prayer assignments loaded yet.');
+      ], assignments, 'No prayer assignments yet.');
     }
     function renderVolunteersPage(card){
       var terms = arrayOf(live.volunteerTerms).slice(0,50);
@@ -5804,7 +5855,7 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Edit team', action:'ministry-edit', id:row.id}
         ]); }}
-      ], ministries, 'No ministry teams loaded yet.');
+      ], ministries, 'No ministry teams yet.');
       appendGeneratedTable(card, [
         {label:'Volunteer', render:function(row){ return row.memberName || personName(row); }},
         {label:'Team', render:function(row){ return row.ministryName || '-'; }},
@@ -5814,7 +5865,7 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'End term', action:'volunteer-end-term', id:row.id, hidden:String(row.status || '').toUpperCase() === 'ENDED'}
         ]); }}
-      ], terms, 'No volunteer terms loaded yet.');
+      ], terms, 'No volunteer terms yet.');
       appendGeneratedTable(card, [
         {label:'Schedule', render:function(row){ return row.title || row.ministryName || '-'; }},
         {label:'Date', render:function(row){ return formatDateOnly(row.scheduleDate); }},
@@ -5824,7 +5875,7 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Assign', action:'schedule-assign', id:row.id}
         ]); }}
-      ], schedules, 'No volunteer schedules loaded yet.');
+      ], schedules, 'No volunteer schedules yet.');
     }
     function formatJobEmploymentType(value){
       var key = String(value || '').trim().toUpperCase();
@@ -5956,12 +6007,12 @@
         {label:'Contact phone', value:church.contactPhone || church.pastorPhone},
         {label:'Address', value:[church.addressLine1, church.city, church.province, church.country].filter(Boolean).join(', ')},
         {label:'Logo', value:logoDisplayValue(church.logoUrl)}
-      ], 'No church profile loaded yet.');
+      ], 'No church profile yet.');
       appendGeneratedTable(card, [
         {label:'Campus', render:function(row){ return row.name || '-'; }},
         {label:'Code', render:function(row){ return row.code || '-'; }},
         {label:'Status', render:function(row){ return labelize(row.status || (row.active === false ? 'Inactive' : 'Active')); }}
-      ], campuses, 'No campuses loaded yet.');
+      ], campuses, 'No campuses yet.');
     }
     function renderUsersPage(card){
       var rows = firstArrayValue(live.deviceAccounts, ['accounts']).slice(0,50);
@@ -5981,7 +6032,7 @@
           {label:'Reset password', action:'device-reset', id:row.memberId || row.id},
           {label:'Delete', action:'device-delete', id:row.memberId || row.id, cls:'danger'}
         ]); }}
-      ], rows, 'No device accounts loaded yet.');
+      ], rows, 'No device accounts yet.');
     }
     function renderRolesPage(card){
       var settings = live.portalSettings || {};
@@ -6000,7 +6051,7 @@
         {label:'Admin role', value:labelize(live.profile && (live.profile.role || live.profile.adminRole) || 'Admin')},
         {label:'Beta switch', value:'Available from Classic'},
         {label:'Device accounts', value:formatCount(firstArrayValue(live.deviceAccounts, ['accounts']).length)}
-      ], 'No role settings loaded yet.');
+      ], 'No role settings yet.');
     }
     function renderBrandingPage(card){
       var church = live.church || {};
@@ -6019,7 +6070,7 @@
         {label:'Logo', value:logoDisplayValue(church.logoUrl)},
         {label:'Country', value:church.country || 'South Africa'},
         {label:'Beta UI', value:'Simplified dashboard workspace'}
-      ], 'No branding settings loaded yet.');
+      ], 'No branding settings yet.');
     }
     function renderIntegrationsPage(card){
       var consent = live.whatsappConsent && (live.whatsappConsent.consent || live.whatsappConsent) || {};
@@ -6041,7 +6092,7 @@
         {label:'Webhook inbox', value:formatCount(firstNumber([live.reliability && live.reliability.webhookInbox && live.reliability.webhookInbox.total],0)) + ' rows'},
         {label:'Reconciliation alerts', value:formatCount(firstNumber([live.reliability && live.reliability.alerts && live.reliability.alerts.open, alerts.summary && alerts.summary.alerts && alerts.summary.alerts.open],0)) + ' open'},
         {label:'WhatsApp consent', value:consent.whatsappOptIn ? 'Enabled' : 'Disabled'}
-      ], 'No integration status loaded yet.');
+      ], 'No integration status yet.');
       appendGeneratedTable(card, [
         {label:'WhatsApp setting', render:function(row){ return row.label; }},
         {label:'Value', render:function(row){ return row.value; }}
@@ -6050,7 +6101,7 @@
         {label:'Provider', value:labelize(whatsappSettings.provider || 'LOG')},
         {label:'Sender name', value:whatsappSettings.senderName || '-'},
         {label:'Fallback to in-app', value:whatsappSettings.fallbackToInApp === false ? 'Disabled' : 'Enabled'}
-      ], 'No WhatsApp settings loaded yet.');
+      ], 'No WhatsApp settings yet.');
       appendGeneratedTable(card, [
         {label:'Template key', render:function(row){ return row.templateKey || '-'; }},
         {label:'Provider template', render:function(row){ return row.providerTemplateName || '-'; }},
@@ -6058,7 +6109,7 @@
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Active', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }},
         {label:'Fields', render:function(row){ return arrayOf(row.requiredFields).join(', ') || '-'; }}
-      ], whatsappTemplates, 'No WhatsApp templates loaded yet.');
+      ], whatsappTemplates, 'No WhatsApp templates yet.');
     }
     function renderSettingsPage(card){
       var alerts = live.paymentAlerts || {};
@@ -6088,7 +6139,7 @@
         {label:'Grace days left', value:subscriptionData.graceDaysRemaining == null ? '-' : formatCount(subscriptionData.graceDaysRemaining)},
         {label:'Payment alerts', value:labelize(alerts.severity || 'OK')},
         {label:'Live load errors', value:formatCount(live.errors.length)}
-      ], 'No settings summary loaded yet.');
+      ], 'No settings summary yet.');
       appendGeneratedTable(card, [
         {label:'Webhook event', render:function(row){ return row.eventType || row.type || row.providerEventId || row.id || '-'; }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
@@ -6098,7 +6149,7 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Retry', action:'webhook-retry', id:row.id, hidden:['PROCESSED'].indexOf(String(row.status || '').toUpperCase()) >= 0}
         ]); }}
-      ], webhookRows, 'No webhook inbox rows loaded yet.');
+      ], webhookRows, 'No webhook inbox rows yet.');
       appendGeneratedTable(card, [
         {label:'Reconciliation incident', render:function(row){ return row.issueCode || row.intentId || row.id || '-'; }},
         {label:'Severity', render:function(row){ return labelize(row.severity || '-'); }},
@@ -6108,7 +6159,7 @@
           {label:'Resolve', action:'reconciliation-resolve', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'OPEN'},
           {label:'Ignore', action:'reconciliation-ignore', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'OPEN'}
         ]); }}
-      ], reconciliationRows, 'No reconciliation incidents loaded yet.');
+      ], reconciliationRows, 'No reconciliation incidents yet.');
       appendGeneratedTable(card, [
         {label:'Webhook alert', render:function(row){ return row.issueCode || row.scopeKey || row.id || '-'; }},
         {label:'Severity', render:function(row){ return labelize(row.severity || '-'); }},
@@ -6118,27 +6169,27 @@
           {label:'Resolve', action:'alert-resolve', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'OPEN'},
           {label:'Ignore', action:'alert-ignore', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'OPEN'}
         ]); }}
-      ], alertRows, 'No webhook alert incidents loaded yet.');
+      ], alertRows, 'No webhook alert incidents yet.');
       appendGeneratedTable(card, [
         {label:'Outbox', render:function(row){ return row.subject || row.title || row.id || '-'; }},
         {label:'Channel', render:function(row){ return labelize(row.channel || '-'); }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Recipient', render:function(row){ return row.recipientName || row.recipient || row.to || '-'; }},
         {label:'Updated', render:function(row){ return formatDateTime(row.updatedAt || row.createdAt); }}
-      ], outboxRows, 'No notification outbox rows loaded yet.');
+      ], outboxRows, 'No notification outbox rows yet.');
       appendGeneratedTable(card, [
         {label:'Delivery event', render:function(row){ return row.eventType || row.messageType || row.id || '-'; }},
         {label:'Channel', render:function(row){ return labelize(row.channel || '-'); }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Error', render:function(row){ return row.errorMessage || row.reason || '-'; }},
         {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
-      ], deliveryRows, 'No notification delivery events loaded yet.');
+      ], deliveryRows, 'No notification delivery events yet.');
       appendGeneratedTable(card, [
         {label:'Action', render:function(row){ return labelize(row.action || row.event || '-'); }},
         {label:'Actor', render:function(row){ return row.actorName || row.actorEmail || row.userName || '-'; }},
         {label:'Target', render:function(row){ return row.targetType || row.entityType || row.subject || '-'; }},
         {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
-      ], auditRows, 'No church-life audit logs loaded yet.');
+      ], auditRows, 'No church-life audit logs yet.');
     }
     function sectionKeyFromLabel(label){
       return String(label || '').trim().toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'overview';

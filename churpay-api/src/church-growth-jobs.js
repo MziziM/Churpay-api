@@ -808,6 +808,7 @@ export async function sendChurchInAppBroadcast({
   segmentKey,
   segmentTag = "",
   data = null,
+  excludeMemberPks = null,
 }) {
   const cleanTitle = truncate(title, 140);
   const cleanBody = truncate(body, 2000);
@@ -820,7 +821,13 @@ export async function sendChurchInAppBroadcast({
     segmentTag,
     limit: 5000,
   });
-  const recipients = audienceResult.audience;
+  const excludedPkSet =
+    excludeMemberPks && (Array.isArray(excludeMemberPks) || excludeMemberPks instanceof Set)
+      ? new Set(Array.from(excludeMemberPks, (pk) => String(pk)))
+      : null;
+  const recipients = excludedPkSet
+    ? audienceResult.audience.filter((member) => !excludedPkSet.has(String(member.memberPk)))
+    : audienceResult.audience;
 
   const key = audienceResult.segmentKey;
   const tag = audienceResult.segmentTag || null;
@@ -1161,10 +1168,58 @@ export async function runAtRiskAutoCampaignForChurch({ churchId, actorId = null 
     };
   }
 
+  // Per-member cooldown: staying in the at-risk segment must not mean a nudge every
+  // night. Members already messaged by this campaign within the window are excluded;
+  // if nobody fresh remains, the run is skipped entirely.
+  const cooldownDays = Math.min(
+    Math.max(parseIntEnv("CHURCH_GROWTH_AT_RISK_AUTO_CAMPAIGN_COOLDOWN_DAYS", 14), 1),
+    365
+  );
+  const recentlyNudged = await db.manyOrNone(
+    `
+    select distinct r.member_pk as "memberPk"
+    from church_broadcast_recipients r
+    join church_broadcasts b on b.id = r.broadcast_id
+    where r.church_id = $1
+      and coalesce(b.data_json->>'autoCampaignKey', '') = $2
+      and r.status = 'SENT'
+      and r.created_at >= now() - ($3::int * interval '1 day')
+    `,
+    [id, AUTO_CAMPAIGN_KEY_AT_RISK, cooldownDays]
+  );
+  const cooldownPks = new Set(recentlyNudged.map((row) => String(row.memberPk)));
+  const freshAudienceCount = (audiencePreview?.audience || []).filter(
+    (member) => !cooldownPks.has(String(member.memberPk))
+  ).length;
+  if (freshAudienceCount === 0) {
+    const row = await finalizeAutoCampaignRun(runId, {
+      status: "SKIPPED",
+      audienceCount,
+      sentCount: 0,
+      failedCount: 0,
+      details: {
+        reason: "cooldown_no_fresh_audience",
+        cooldownDays,
+        audienceCount,
+        recentlyNudgedCount: cooldownPks.size,
+      },
+    });
+    return {
+      churchId: id,
+      campaignKey: AUTO_CAMPAIGN_KEY_AT_RISK,
+      status: "SKIPPED",
+      reason: "cooldown_no_fresh_audience",
+      sentCount: 0,
+      failedCount: 0,
+      audienceCount,
+      run: row,
+    };
+  }
+
   const titleTemplate = process.env.CHURCH_GROWTH_AT_RISK_AUTO_CAMPAIGN_TITLE || DEFAULT_AT_RISK_AUTO_CAMPAIGN_TITLE;
   const bodyTemplate = process.env.CHURCH_GROWTH_AT_RISK_AUTO_CAMPAIGN_BODY || DEFAULT_AT_RISK_AUTO_CAMPAIGN_BODY;
-  const title = truncate(fillTemplate(titleTemplate, { count: audienceCount }), 140) || DEFAULT_AT_RISK_AUTO_CAMPAIGN_TITLE;
-  const body = truncate(fillTemplate(bodyTemplate, { count: audienceCount }), 2000) || DEFAULT_AT_RISK_AUTO_CAMPAIGN_BODY;
+  const title = truncate(fillTemplate(titleTemplate, { count: freshAudienceCount }), 140) || DEFAULT_AT_RISK_AUTO_CAMPAIGN_TITLE;
+  const body = truncate(fillTemplate(bodyTemplate, { count: freshAudienceCount }), 2000) || DEFAULT_AT_RISK_AUTO_CAMPAIGN_BODY;
 
   try {
     const sent = await sendChurchInAppBroadcast({
@@ -1173,6 +1228,7 @@ export async function runAtRiskAutoCampaignForChurch({ churchId, actorId = null 
       title,
       body,
       segmentKey: "AT_RISK_PREDICTED_HIGH",
+      excludeMemberPks: cooldownPks,
       data: {
         autoCampaign: true,
         autoCampaignKey: AUTO_CAMPAIGN_KEY_AT_RISK,

@@ -14275,7 +14275,7 @@
     if (el.financeMonthPayoutAmount) {
       el.financeMonthPayoutAmount.textContent = payoutData?.unavailable ? "—" : formatOptionalMoney(thisMonth.totalZar);
     }
-    if (el.financeMonthPayoutMeta) el.financeMonthPayoutMeta.textContent = `${formatCount(thisMonth.count || 0)} payouts`;
+    if (el.financeMonthPayoutMeta) el.financeMonthPayoutMeta.textContent = `${formatCount(thisMonth.count || 0)} ${Number(thisMonth.count || 0) === 1 ? "payout" : "payouts"}`;
 
     if (el.financePayoutsEmpty) el.financePayoutsEmpty.classList.toggle("hidden", payouts.length > 0);
     if (!payouts.length) {

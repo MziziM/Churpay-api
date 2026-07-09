@@ -13073,6 +13073,33 @@ async function loadAdminStatementData({
     if (!(err?.code === "42P01" || err?.code === "42703")) throw err;
   }
 
+  // All-time import history (not period-scoped): the audit trail of every statement
+  // import must stay visible even when the selected period has no imports.
+  let importHistory = [];
+  try {
+    importHistory = await db.manyOrNone(
+      `
+      select
+        coalesce(nullif(trim(file_name), ''), 'Statement import') as "fileName",
+        count(*)::int as "rowCount",
+        count(*) filter (where import_status in ('POSTED','CLEARED'))::int as "importedCount",
+        count(*) filter (where import_status = 'MATCH_PENDING')::int as "matchPendingCount",
+        count(*) filter (where import_status in ('DUPLICATE','SKIPPED'))::int as "skippedCount",
+        min(statement_date) as "firstDate",
+        max(statement_date) as "lastDate",
+        max(updated_at) as "importedAt"
+      from statement_import_rows
+      where church_id = $1
+      group by 1
+      order by max(updated_at) desc
+      limit 24
+      `,
+      [churchId]
+    );
+  } catch (err) {
+    if (!(err?.code === "42P01" || err?.code === "42703")) throw err;
+  }
+
   let rows = null;
   if (maxRows) {
     const limited = Math.min(Math.max(Number(maxRows || 1), 1), 50000);
@@ -13159,6 +13186,13 @@ async function loadAdminStatementData({
         duplicateTotal: Number(importSummary.duplicateTotal || 0),
         safeSkippedTotal: Number(importSummary.safeSkippedTotal || 0),
       },
+      history: importHistory.map((row) => ({
+        ...row,
+        rowCount: Number(row.rowCount || 0),
+        importedCount: Number(row.importedCount || 0),
+        matchPendingCount: Number(row.matchPendingCount || 0),
+        skippedCount: Number(row.skippedCount || 0),
+      })),
       rows: importRows.map((row) => ({
         ...row,
         incomeAmount: Number(row.incomeAmount || 0),
@@ -17344,6 +17378,62 @@ router.get("/recurring-givings", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Failed to load recurring givings" });
   }
 });
+
+router.get(
+  "/admin/recurring-givings",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const limit = Math.min(Math.max(Number(req.query.limit || 50), 1), 500);
+      const offset = Math.max(Number(req.query.offset || 0), 0);
+
+      const rows = await db.manyOrNone(
+        `
+        select
+          rg.id,
+          rg.status,
+          rg.frequency,
+          rg.cycles,
+          rg.cycles_completed as "cyclesCompleted",
+          rg.donation_amount as amount,
+          rg.gross_amount as "grossAmount",
+          rg.last_charged_at as "lastChargedAt",
+          rg.next_billing_date as "nextBillingDate",
+          rg.created_at as "createdAt",
+          f.id as "fundId",
+          f.code as "fundCode",
+          f.name as "fundName",
+          coalesce(nullif(trim(m.full_name), ''), m.email, 'Member') as "memberName"
+        from recurring_givings rg
+        left join funds f on f.id = rg.fund_id
+        left join members m on m.id = rg.member_id
+        where rg.church_id = $1
+        order by rg.created_at desc
+        limit $2 offset $3
+        `,
+        [churchId, limit, offset]
+      );
+
+      return res.json({
+        recurringGivings: rows.map((row) => ({
+          ...row,
+          amount: Number(row.amount || 0),
+          grossAmount: Number(row.grossAmount || 0),
+        })),
+        meta: { limit, offset, returned: rows.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.json({ recurringGivings: [], meta: { limit: 0, offset: 0, returned: 0 } });
+      }
+      console.error("[admin/recurring-givings] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Failed to load recurring givings" });
+    }
+  }
+);
 
 router.post("/recurring-givings/:id/cancel", requireAuth, async (req, res) => {
   try {
@@ -45444,6 +45534,19 @@ router.get(
         [...params, limit, offset]
       );
 
+      const summaryRow = await db.one(
+        `
+        select
+          count(*) filter (where coalesce(e.status,'ACTIVE') <> 'VOIDED')::int as "totalCount",
+          coalesce(sum(e.amount) filter (where coalesce(e.status,'ACTIVE') <> 'VOIDED'),0)::numeric(14,2) as "totalAmount",
+          count(*) filter (where upper(coalesce(e.status,'ACTIVE')) = 'PENDING')::int as "pendingCount",
+          coalesce(sum(e.amount) filter (where upper(coalesce(e.status,'ACTIVE')) = 'PENDING'),0)::numeric(14,2) as "pendingTotal"
+        from church_expenses e
+        where e.church_id = $1
+        `,
+        [churchId]
+      );
+
       return res.json({
         expenses: rows.map((row) => ({
           ...row,
@@ -45451,6 +45554,12 @@ router.get(
           vatAmount: Number(row.vatAmount || 0),
           vatRate: row.vatRate === null || row.vatRate === undefined ? null : Number(row.vatRate || 0),
         })),
+        summary: {
+          totalCount: Number(summaryRow.totalCount || 0),
+          totalAmount: Number(summaryRow.totalAmount || 0),
+          pendingCount: Number(summaryRow.pendingCount || 0),
+          pendingTotal: Number(summaryRow.pendingTotal || 0),
+        },
         meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
       });
     } catch (err) {
